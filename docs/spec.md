@@ -1,0 +1,1018 @@
+# Vektor — Specification
+
+Sources: `docs/idea.md` (the Taking / Not taking section — the user's decisions, with links to the research there), `docs/plan/STATE.md`, the user's answers to the spec questions (2026-12-06, 2026-12-07).
+The project is public: people are named by role, currencies are "primary" and "secondary", and the amounts in examples are made up (c.u. — conventional units).
+
+## 1. Goal
+
+A personal finance planner for a person with irregular income: payouts arrive on a schedule, but the amount floats, and there are gaps. The app shows the future by payouts: what will be on each of the upcoming payouts, when the emergency cushion and goals will be reached, where money will fall short. The plan is not reinvented every month: it changes only through an explicit revision that has a date and a reason. Everyday spending does not need to be recorded.
+
+How we will know it worked (checked after 3 periods of real use by one user on Android):
+- the balance of every everyday account in the primary currency that has notifications connected updates by itself (from notifications) at least once every 3 days, and the user never had to reconstruct spending retroactively from a statement;
+- no plan change was made bypassing the app (by editing data manually on the server), and every change has a version with a date and a reason;
+- per period, the user makes at most one plan revision, and all other deviations are recorded as one-offs;
+- payday (confirm the income, allocate, review the queue) takes at most 10 minutes;
+- the feed shows 12 future payouts, and for the emergency cushion and every "as early as possible" goal a forecast date is visible;
+- for every closed payout it is visible how far the forecast made at the start of the previous period diverged from the actual result.
+
+## 2. Users and actors
+
+| Actor | Who | What they want |
+|---|---|---|
+| User | The account owner on the server: a person with irregular income. One server can have several independent users | See the future by payouts, understand how much can be spent now, save without a "new plan every month", not record every expense |
+| Joint payer | Another user of the same server, with their own account and the same primary currency, with whom the user has shared expenses. There can be several joint payers, each with their own ledger | See the shared balance and shares, not count one expense twice |
+| Counterparty | A person outside the app with whom the user has debts or loans. Does not log in, exists only as a record in the user's data | — (an actor only in the data) |
+| Server administrator | The one who deployed the server for themselves (often the user themselves). Works only through console commands on the server. There is no administrator role in the app | Start the server, create accounts and reset passwords without seeing users' financial data |
+| Banking app | An external system on the user's phone (Android) | Sends notifications about transactions, which the client reads |
+| Bank (statement) | An external source of statement files, CSV and PDF | A file that the user downloaded themselves and uploaded to the app |
+
+## 3. Use cases
+
+### General rules
+
+**Terms.**
+- **Savings pot (goal)** — money set aside for an expense that is visible in advance. A savings pot always has a target amount and a kind: "by a date" or "as early as possible". "Goal" and "savings pot" mean the same thing in this document.
+- **Emergency cushion** — money for what cannot be seen in advance. One per account.
+- **Contingency reserve** — a special savings pot with no goal and no contribution, always on an everyday account. It is replenished only from the unspent remainder of the "for people and the unexpected" line (UC-5).
+- **Savings** — savings pots, the emergency cushion and the reserve together.
+- **Plan items** — expected income, mandatory payments, everyday spending for the period, yearly events, the "for people and the unexpected" line, contributions to savings pots and the emergency cushion, the order of priorities.
+
+**Plan and fact.**
+- Planned numbers: plan items and the forecast. Actual ones: balances, transactions, confirmed payouts, deposited contributions, withdrawals, exchanges, settlements.
+- The plan does not become fact on its own. That is done either by a user action (confirm, mark, review), or by an event from an external system (notification, statement) matched to a plan item with the user's confirmation or by a rule the user set in advance (UC-6).
+
+**"Was → became".** When an event changes a derived value (a contribution, a forecast date, the accumulated amount, an exchange rate, shares), the "before" and "after" values are remembered at the moment of the event. Later they are not recalculated from current data.
+
+**Money.** All calculations of the feed, the forecast and "can spend" use only the primary currency. The secondary currency is kept separately (UC-21).
+
+**Account balance.**
+1. A balance snapshot is a value, a kind (available or posted), a source (notification, statement, manual) and the moment for which it is valid.
+2. The truth is the freshest snapshot of the account by moment.
+   - The moment of a notification snapshot is the notification time, of a manual entry the entry time.
+   - A statement snapshot is stated for date D and is valid at the end of day D in the account's time zone. So it is fresher than any snapshot with an exact time on the same day D and older than any snapshot of day D+1.
+   - If the moments are exactly equal, the snapshot recorded later is the truth.
+3. Current available balance = the available balance from this snapshot + the sum of transactions not included in the snapshot.
+   - If the snapshot is posted, open holds (UC-18) with a time no later than the snapshot moment are first subtracted from it. A hold later than the snapshot is counted once — as a transaction not included in the snapshot (item 4).
+   - Cancelled holds are not counted.
+4. Which transactions count as included in the snapshot:
+   - a transaction that arrived in the same notification as the balance ("balance after the transaction") is included in this snapshot and is not added a second time;
+   - a transaction with an exact time (from a notification, manual entry) is included if its time is no later than the snapshot moment;
+   - a transaction with only a date (a statement line) is included if its date is no later than the snapshot date. So statement transactions dated the snapshot day or earlier do not change the current balance.
+5. A duplicate candidate (UC-18) is counted in the balance once until the user decides: the transaction that arrived first is counted. If the user decides "these are different", the second one is added to the balance as well.
+6. "Can spend" and the forecast are calculated from the current available balance.
+7. **New snapshot discrepancy.** When a new snapshot (from a notification, statement or manual entry) becomes the freshest, it is compared with the account's calculated balance at its moment (per items 3–4, taking into account the transactions included in this snapshot). The difference is unaccounted transactions, their source is the snapshot's source:
+   - difference below the large-transaction threshold: negative — everyday spending of the period, positive — reduces the period's everyday spending (as an unlabelled small inflow);
+   - difference at or above the threshold — an unknown large transaction (an expense or an inflow) in the "review" queue (UC-14).
+
+   The first snapshot of an account (when it is created) is compared with nothing. A snapshot that did not become the freshest when recorded creates no discrepancy.
+   - A posted snapshot is compared after subtracting open holds per item 3: the snapshot value minus holds no later than its moment — against the calculated available balance.
+   - When comparing a statement snapshot for date D, lines of the same statement dated D are not considered included in the previous snapshots of day D (item 4): for the calculated balance they are added to them. The exception is lines that have already settled the unknown transaction of the discrepancy of such a day-D snapshot (the "Late-arriving transaction" sub-item): they are considered included in it.
+   - **Late-arriving transaction.** A transaction recorded after the snapshot that produced the discrepancy, but included in it per item 4 (for example, an expense sent from the device after connectivity was restored, or a statement line with the snapshot date), automatically reduces the unreviewed unknown transaction of that discrepancy of the same sign by its amount, not below 0. At zero the item leaves the "review" queue. If the unknown transaction has already been reviewed, a merge with it is offered (UC-18) regardless of the source.
+
+**Time.**
+- An account has a time zone, set during setup. "Today", "payday", "days until payout", "transaction date" are calculated in it. Event moments are stored exactly and shown in the account's time zone.
+- A time zone change takes effect from the moment of the change. Dates of closed periods, confirmed payouts and already recorded transactions do not change. Only "today" and "days until payout" are recalculated.
+
+**Contribution deposited.**
+1. A contribution to a savings pot or the emergency cushion counts as deposited (the accumulated amount grows) only when a transfer transaction to the account of that savings pot or cushion is visible and is assigned to it.
+2. The transfer can come from a notification, from a statement or from manual entry. The assignment is made by the user during review (UC-14) or by a transfer rule the user set in advance (UC-6).
+3. **A transfer between own accounts is one event.** A debit from one own account and a credit to another with the same amount within a ± 3 day window are merged into one transfer automatically, before review and before transfer rules are applied. The assignment (to a savings pot, the emergency cushion, etc.) is applied to the transfer once, no matter how many sides arrived. If the second side arrives after the assignment, it is attached to the already assigned transfer and does not change the accumulated amount.
+   - A merged transfer (both sides visible) immediately gets the assignment "transfer between own accounts", regardless of the large-transaction threshold, and does not count as everyday spending. If one of the sides was recorded as everyday before the merge or sat in the "review" queue, it becomes part of the transfer, and the queue item goes away.
+   - Exception: if one of the sides is a savings account and the transfer rule did not fire, a merged transfer not below the threshold sits in the "review" queue so that the user picks a savings pot or the emergency cushion (UC-6, UC-14). Below the threshold — it is visible in the account history, and can be assigned from there.
+   - A single side without a pair is recorded by the general rule: below the threshold — everyday, not below — into the "review" queue.
+4. Undeposited contribution of the period = the period's planned contribution (with one-off deviations) − the sum of transfers assigned to that savings pot or cushion in this period. If the result is below 0, it is taken as 0. A transfer above the contribution is an additional contribution of this period.
+
+**Belonging to a period.**
+- A plan item (a mandatory payment, a yearly event) belongs to the period that the payout opens if its date is not earlier than the earlier of two dates of this payout — expected and actual (until the payout is confirmed — the expected one). So with a delayed and with an early payout, the items between the two dates fall into the new period and do not fall into the old one's closing list. Examples: the payout was expected on the 15th, confirmed on the 18th — a payment on the 16th is in the new period; expected on the 15th, confirmed on the 13th — a payment on the 14th is in the new period.
+- Transactions belong to a period by actual dates: a period starts with the actual payout date (UC-9).
+
+**Initial period.**
+1. Starts at the moment initial setup (UC-2) completes and lasts until the first confirmed payout (UC-9).
+2. It has no allocation and no planned contributions to savings pots and the emergency cushion: there are no undeposited contributions. A transfer assigned to a savings pot or the cushion increases the accumulated amount as usual (the "Contribution deposited" rule).
+3. In it, the everyday spending plan applies — the full amount per period, without recalculation to the length of the initial period — as do mandatory payments and yearly events dated within it (subtracted as in a regular period). The "for people and the unexpected" line is not counted in the initial period, and the reserve is not replenished when it closes. F₀ (UC-7) is calculated by the usual formula.
+4. The balance at the start of the initial period is the balances entered during setup (UC-2). For an account created later — its first entered balance. Actual everyday spending is calculated from them (UC-4, item 6).
+5. At the first confirmed payout the initial period closes without a list of open items (UC-9, step 2 is skipped). Unpaid payments stay in it as "not marked" and are not carried over to the new period.
+6. For the first payout "forecast → fact" is not shown: there was no previous period with a forecast.
+
+### UC-1. Signing in
+- **Actor:** user (the account is created by the administrator with a console command, UC-27).
+- **Trigger:** first launch of the client or an expired session.
+- **Main flow:**
+  1. The user enters their server address, login and password.
+  2. On the first sign-in with a temporary password the client requires setting a new password.
+  3. The server checks the data, the client opens the feed (or initial setup UC-2, if it has not been completed).
+  4. The session on the device lives until the user signs out or 90 days pass without a single request to the server.
+  5. The user sees a list of their devices with active sessions and can terminate any of them.
+- **Alternative / error:**
+  - Wrong login or password — the message "wrong login or password" without specifying which exactly is wrong. After 5 failed attempts in a row, sign-in for this login is suspended for 15 minutes, and this is shown.
+  - Server unavailable or the address is wrong — the message "server unavailable". The entered address and login are kept, no session is created, there is a retry.
+  - Forgotten password — the administrator sets a new temporary password with a console command (UC-27), all of the user's sessions are terminated.
+- **Result:** the user sees only their own data. Other accounts' data is unavailable both through the client and through the server. The exception is shared-expense ledgers with linked joint payers (UC-22, UC-23).
+
+### UC-2. Initial setup
+- **Actor:** user.
+- **Trigger:** first sign-in to an account with no data.
+- **Main flow:**
+  1. Sets the interface language, the primary currency and the time zone.
+     - Language: Russian or English. By default — the device language if it is one of the two, otherwise English. The language is stored in the account and is the same on all devices.
+     - The default time zone is the device's time zone.
+  2. Chooses modules: debts, second currency, shared expenses, what-if scenarios (UC-24). All are off by default.
+  3. Creates accounts: name, type (everyday or savings), currency (primary; secondary — only if the UC-21 module is enabled in step 2). For each, enters the current balance, the entry time is remembered.
+  4. Sets the large-transaction threshold — one amount in the primary currency for the whole account (example: 200 c.u.). If the second-currency module is enabled, a separate threshold in the second currency is set for its accounts. Thresholds can be changed later in settings; the change does not affect already recorded transactions.
+  5. Moves on to income (UC-3). Mandatory payments, everyday spending, yearly events, savings pots and the emergency cushion can be created right away or later.
+  6. On Android, connecting bank notifications is offered (UC-12). The step can be skipped.
+- **Alternative / error:**
+  - The user interrupts setup — what was entered is saved, and on the next sign-in they continue from the same step.
+  - No accounts at all — the feed shows the empty state "add an account and the current balance" with a single button.
+  - No income (UC-3 not completed) — the feed shows current balances and "can spend", and instead of future payouts — "set up payouts to see the forecast".
+- **Result:** there are accounts with balances and entry times, the feed opens. From the completion of setup the initial period runs (General rules, "Initial period").
+
+### UC-3. Income: payout schedule and expected income
+- **Actor:** user.
+- **Trigger:** setup or a change of terms (a new rate, fewer hours, end of a contract).
+- **Main flow:**
+  1. Sets one payout schedule: a day of the month (example: the 15th) and the receiving account. This schedule defines the periods.
+     - The expected payout date is this day of the month without a shift for weekends. The actual date is refined at confirmation (UC-9).
+     - If the month has no such day (the 31st), the expected date is the last day of the month.
+  2. Sets the expected income per payout with two values: usual and cautious. Each value is either an amount or "rate × hours" (example: 20 c.u. × 120 h = 2,400 c.u.; cautious 20 × 90 = 1,800).
+  3. Each value takes effect from a date. Changes can be set in advance: "from the 1st of next quarter — 1,500 / 1,000", "from date X — 0 (the contract ended)".
+  4. Each change of expected income is a plan version (UC-10).
+  5. Other income (side job, refund, gift) is one-off inflows. They are counted as fact when they arrive (UC-14: the assignment "other income"), do not open a new period and are not included in the forecast in advance.
+- **Alternative / error:**
+  - The cautious value is greater than the usual one — saving is blocked with the message "cautious income cannot be greater than usual".
+  - Effective date in the past — allowed, but not earlier than the start of the current period (UC-10). Within the current period the change applies only to unconfirmed payouts (for example, a delayed one, UC-8). Confirmed payouts and their snapshots are not recalculated.
+  - Income 0 from some date — valid. The feed shows payouts with zero and highlights on which payout the money runs out.
+- **Result:** the feed builds the forecast for future payouts in two variants — usual and cautious.
+
+### UC-4. Mandatory payments and everyday spending per period
+- **Actor:** user.
+- **Trigger:** setup or a new regular payment appearing (rent, communications, a subscription).
+- **Main flow:**
+  1. Creates a payment: name, amount, frequency (every period / once every N periods / once a year / specific dates), day or date, account, validity "from … to …" (optional).
+  2. The payment falls into every period its date belongs to (General rules, "Belonging to a period"), and into the forecast of future payouts.
+  3. In the current period the user marks the payment as paid. Or the app suggests a matching transaction as the payment, and the user confirms it with one action. A matching transaction is an expense from the same account, with an amount that differs from the planned payment amount by no more than 5% of the plan amount, and a date within ± 3 days of the payment date. Without confirmation the payment stays unpaid.
+  4. A payment can be skipped in the current period (a one-off deviation, UC-10): it is marked "skipped" and is no longer counted in this period.
+  5. **Everyday spending per period** is one amount set by the user (food, transport and other small things). It is part of the allocation plan (UC-9) and of the forecast of every future payout (UC-7).
+     - Next to it is a hint: the average actual everyday spending over the last 6 closed periods. The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: accepting it is a plan version (UC-10).
+  6. **Actual everyday spending of a period** is calculated across everyday accounts in the primary currency:
+     - formula: balance at the start of the period + labelled inflows − balance at the end of the period − labelled outflows + my shares in shared expenses paid by a joint payer;
+     - the balance at the start of the period is the calculated balance (the general rule "Account balance") at the start of the actual date of the payout that opened the period, before its credit. For the initial period — the balances entered during setup (General rules, "Initial period"). The balance at the end is the same at the start of the actual date of the next payout (for the current period — the current balance). The payout itself is among the labelled inflows;
+     - labelled inflows — everything reviewed as a payout, other income, a transfer from own account, an exchange from the second currency, receiving on a debt, a received settlement;
+     - labelled outflows — large expenses, payments of mandatory payments, expenses for events, transfers to own accounts (including to savings pots and the emergency cushion), an exchange into the second currency, lending on a debt, a sent settlement, a joint payer's share in a shared expense that I paid;
+     - unlabelled small inflows (refunds, cashback) reduce everyday spending;
+     - transfers between two everyday accounts in the primary currency cancel each other out and do not affect the result;
+     - a merged transfer between own accounts is labelled automatically (the "Contribution deposited" rule, item 3), so it does not count as everyday spending even if it is below the threshold.
+- **Alternative / error:**
+  - Changing a payment amount from some date is a new plan version (UC-10). Past periods show the former amount.
+  - A payment not marked by the end of the period — see period closing in UC-9.
+  - There are no closed periods yet (only the initial one is closed, or none) — the everyday spending hint shows "not enough data: at least 1 closed period needed".
+  - The payout is delayed (UC-8) — a payment dated after its expected date (it is in the deductions of payout 1) can be marked as paid in advance, including through a suggested transaction. When the period opens, it arrives already paid, and its transaction counts as a labelled outflow.
+- **Result:** mandatory payments are part of "can spend" (UC-8) and of the forecast (UC-7), everyday spending — of the allocation and the forecast.
+
+### UC-5. Irregular spending: yearly events, the "for people and the unexpected" line, reserve
+- **Actor:** user.
+- **Trigger:** setup; a known large event appearing; payday.
+- **Main flow:**
+  1. Creates yearly events: name, date or month, expected amount (example: a holiday, 300 c.u., December; a trip, 800 c.u., July 15). An event can repeat every year.
+  2. The event falls into the period that contains its date (General rules, "Belonging to a period"). An event with a month M and no date falls into the period that contains the 1st of month M. The event reduces the forecast of that payout.
+  3. Sets the "for people and the unexpected" line: an amount for each period. The line exists in every period, in the allocation plan and in the forecast of every future payout.
+  4. The app shows a hint: the average amount of large expenses labelled during review as "for people / unexpected" (UC-14) over the last 6 closed periods. The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: the user can accept it as the new line amount (this is a plan version, UC-10) or reject it.
+  5. When the event happened, a large expense is linked to it during review. The difference "expected → spent" is remembered.
+  6. **Contingency reserve.**
+     - The reserve is created when the user first sets the line. At that moment the user chooses the reserve account among everyday accounts in the primary currency, by default — the payout's receiving account. The account can be changed later to another everyday one; this is a plan version.
+     - The reserve is always subtracted from "can spend" (UC-8).
+     - When the period closes (UC-9), the unspent remainder of the line goes to the reserve: the accumulated amount in the reserve grows without a transfer between accounts. This is the only exception to the "Contribution deposited" rule.
+     - The emergency cushion takes no part in this.
+  7. A large expense labelled "for people / unexpected" first uses up the current period's line, and what is not covered — the reserve. It is visible what the expense was covered from.
+- **Alternative / error:**
+  - While there are no labelled expenses, the hint shows "not enough data: at least 1 closed period with labelled expenses needed". A closed initial period does not clear this message.
+  - Initial period (General rules) — yearly events dated within it are counted as usual, the "for people and the unexpected" line does not apply, and the reserve is not replenished when it closes.
+  - The line is not set — the feed shows a warning "forecast without a contingency reserve, most likely overstated".
+  - The expense is larger than the line and reserve combined — the uncovered part simply reduces "can spend" (the money has already left the account), and the emergency cushion is not touched automatically. The user can separately record a withdrawal from the cushion (UC-11).
+  - The event passed with no expense linked — see period closing in UC-9.
+- **Result:** the forecast includes both known events and a contingency reserve, and what is unspent on the unexpected is not lost.
+
+### UC-6. Savings pots (goals), emergency cushion, transfer rules
+- **Actor:** user.
+- **Trigger:** a decision to save.
+- **Main flow:**
+  1. **Savings pot (goal)**: name, the savings account where its money lies, target amount and kind:
+     - "by a date" — the date by which the amount is needed. The deadline is fixed, the contribution can grow:
+       - contribution per period = (goal − accumulated) ÷ number of remaining payouts;
+       - remaining payouts are the payout that opens the current period and all future payouts with an expected date no later than the goal date. A payout on the date itself is included;
+       - the contribution is calculated and fixed when the period opens (UC-9) and does not change within the period;
+       - the contribution is not below 0 and not above what is missing to reach the goal;
+       - when the goal is reached (accumulated ≥ goal), the contribution stops (0), the savings pot is marked "reached" and waits for a spend (UC-11) or archiving (UC-25). The "deadline passed" mark is not set on a reached savings pot;
+     - "as early as possible" — a fixed contribution per period. The forecast shows the date of reaching in the usual and cautious variants. The last contribution is not more than what is missing to reach the goal. When the goal is reached, the contribution stops.
+  2. **Emergency cushion** — one per account, on a savings account.
+     - The user sets the size; the hint is 3 × (mandatory payments + everyday spending + the "for people and the unexpected" line per period) by the current plan.
+     - The contribution is fixed and continues always, including after the cushion is full: the cushion grows without an upper bound.
+     - The size is only a status threshold: "building" (until first reached), "full" (accumulated ≥ size), "recovering" (after a withdrawal, while accumulated < size).
+     - The forecast gives the date the size is reached.
+  3. Savings pots and the emergency cushion are tied to a savings account. The reserve is tied to the everyday account chosen in UC-5.
+     - If the user has no savings account at all, a savings pot or cushion cannot be created. Instead of the form, "savings pots and the cushion need a savings account" is shown with the action "create a savings account".
+     - The accumulated amount is subtracted from "can spend" if the account is everyday (that is, for the reserve).
+     - If the accumulated amount on an account is greater than its available balance, the account shows "set aside more than is in the account: N".
+  4. **Set aside a contribution** — make a transfer to a savings account and assign it to a savings pot or the emergency cushion (the "Contribution deposited" rule, UC-14). One transfer can be split between several savings pots.
+  5. **Transfer rule** — the user sets: "transfer to account A (optionally — from account B) for amount S → savings pot K / emergency cushion".
+     - The amount must match S exactly.
+     - The rule is applied to a transfer after its sides are merged (the "Contribution deposited" rule, item 3) and only once.
+     - Without a source account, the rule fires on a credit to A. If the source account B is set, the rule also fires on a single debit from B for amount S — for savings accounts that have no notifications. A second side that attaches later does not change the accumulated amount.
+     - A matching transfer from any source is assigned automatically, even if its amount is below the large-transaction threshold.
+     - The feed shows "set aside by rule" with the action "cancel assignment".
+  6. **Priorities.** The user sets the order of plan items once: mandatory payments, everyday spending, events, the "for people and the unexpected" line, contributions to each savings pot and the emergency cushion. The order is needed when the payout is not enough (UC-9).
+  7. Changing a goal, contribution, date, size, account or the order of priorities is a plan version (UC-10).
+- **Alternative / error:**
+  - "Not on track for the date". A "by a date" savings pot is marked "not on track" if on at least one of the remaining payouts in the cautious forecast its contribution is greater than what is left of that payout's cautious income after the items that rank higher in the order of priorities.
+    - Two actions are shown: move the date or reduce the amount (both are a plan version with a reason).
+    - One can do nothing — then the contribution keeps growing, and the mark stays.
+  - A goal date in the past at creation — forbidden with a message.
+  - "Deadline passed". It is checked not by calendar date but when the period opened by the last of the remaining payouts closes (that is, when the payout following it is confirmed). The last payout that arrived after the goal date (a delayed one) is still counted: when it is confirmed, the contribution is calculated as usual. If the goal is not reached when its period closes, the savings pot is marked "deadline passed, X of Y reached". In the new and following periods its contribution is 0 until the user sets a new date or switches the savings pot to "as early as possible" (a plan version).
+  - The forecast does not reach an "as early as possible" goal within the feed horizon — "not earlier than in 12 payouts" is shown instead of a date.
+  - A transfer to a savings account without assignment — the accumulated amount does not change. The transfer sits in the "review" queue if it is not below the threshold. If below — it is visible in the account history and can be assigned from there.
+- **Result:** for every savings pot, the reserve and the emergency cushion, the account, accumulated / goal, this period's contribution (deposited / not deposited) and the date (fixed or forecast) are visible.
+
+### UC-7. Payout feed and forecast (main screen)
+- **Actor:** user.
+- **Trigger:** opening the app.
+- **Main flow:**
+  1. At the top — the current period:
+     - dates "from payout to payout";
+     - "can spend" (UC-8);
+     - account balances (available and, if known, posted) with the source and update time;
+     - holds separately;
+     - the number of items in the "review" queue;
+     - warnings: notification silence, "not on track", duplicates, "set aside more than is there", undeposited contributions.
+  2. Below — 12 future payouts, k = 1…12. Period k runs from payout k to payout k+1.
+  3. **Free balance after payout k** (Fₖ) is calculated separately for the usual and the cautious variant:
+     - F₀ = "can spend until payout" (UC-8) − the unspent part of the current period's everyday spending. Unspent part = the period's everyday spending plan − actual everyday spending since the start of the period (UC-4), not below 0;
+     - Fₖ = Fₖ₋₁ + expected income of payout k + expected debt repayments to me dated in period k − (mandatory payments, yearly events, the "for people and the unexpected" line, everyday spending, contributions to savings pots and the emergency cushion of period k) − my debts with a repayment date in period k;
+     - Fₖ carries over cumulatively: both a surplus and a shortfall pass to the next payout;
+     - contributions of period k simultaneously increase the forecast accumulated amount of savings pots and the cushion, and forecast dates are calculated from it.
+  4. For each payout the following are visible:
+     - expected income as a corridor "cautious ↔ usual";
+     - deductions by group;
+     - Fₖ in both variants;
+     - marks: "savings pot X reached", "cushion full", "short by N c.u." (if Fₖ < 0 in the cautious or the usual variant).
+  5. If the what-if module is enabled, one or several scenarios can be turned on (UC-19). They are shown over the main forecast as a separate layer.
+  6. Any payout can be expanded to see what each number is made of.
+  7. In closed periods "forecast → fact" is visible per payout: what the expected amount was in the forecast at the moment the previous period opened and how much arrived (UC-9).
+- **Alternative / error:**
+  - Empty states — see UC-2.
+  - The account balance has not been updated for a long time (more than 3 days) — next to it "updated N days ago" and the action "enter balance" (UC-15) are visible.
+  - No connection to the server — the feed shows the latest data with the mark "data as of <time>" (UC-26).
+  - The expected payout date has passed and the payout is not confirmed — until confirmation it stays in the feed as payout 1 with the mark "delayed". The numbering k does not shift, F₁ is calculated from it. Payments and events dated after its expected date belong to the period after it (deductions of payout 1), not to the current one (UC-8).
+- **Result:** the user sees the future by payouts and the place where money falls short.
+
+### UC-8. "Can spend"
+- **Actor:** user.
+- **Trigger:** opening the feed; any change of balances, transactions or the plan.
+- **Main flow:**
+  1. "Until payout" is calculated as follows:
+     - plus: current available balances of everyday accounts in the primary currency;
+     - minus: the accumulated amounts in savings pots, the reserve and the emergency cushion tied to these accounts;
+     - minus: undeposited contributions of this period (there are none in the initial period — General rules, "Initial period");
+     - minus: unpaid and unskipped mandatory payments before the next payout. A payment mark (including a confirmed transaction with an amount different from the plan) closes the payment entirely;
+     - minus: yearly events before the next payout — for each, the remainder "expected − spent" (spent — linked expenses), not below 0;
+     - minus: the unspent remainder of this period's "for people and the unexpected" line (there is no line in the initial period — General rules, "Initial period");
+     - minus: my debts to counterparties with an expected repayment date before the next payout, including overdue ones (Debts module).
+  2. "Per day" = "until payout" ÷ the number of days to the expected date of the next payout, including today.
+  3. The following are never included in the number: expected but not received income; expected debt repayments to me; the shared balance with joint payers.
+  4. Tapping the number expands the breakdown into these terms, each with an amount and a list of items.
+- **Alternative / error:**
+  - The result is negative — a negative number is shown in red together with the terms. The number is not zeroed.
+  - The expected payout date has passed and the payout is not confirmed — "per day" is not shown. Instead "payout delayed, until payout: X" is visible, where X is "until payout" by the same rules. The boundary of "until the next payout" is still the expected date of the delayed payout: payments and events dated after it belong to the period after the payout and are not subtracted from "can spend" while the payout is delayed. Such a payment can be marked paid in advance (UC-4): when the period opens, it arrives already paid. In the feed it remains payout 1 (UC-7).
+  - The account balance is older than 3 days — the number carries the mark "by the balance as of <date>".
+- **Result:** one number and one number per day, each can be trusted because it is visible what it consists of.
+
+### UC-9. Confirming a payout: closing the period and allocation
+- **Actor:** user.
+- **Trigger:**
+  - the payout arrived — an inflow transaction to the payout account from a notification or a statement, or manual entry;
+  - or the expected payday arrived.
+  The suggestion to confirm is shown only inside the app, in the feed. There is no system notification.
+- **Main flow:**
+  1. The app offers to confirm the payout: the amount from the transaction (or manual entry) and the actual date (by default — the transaction date or today). The expected usual and cautious amounts are shown alongside.
+  2. **Closing the previous period.** For the first payout this step is skipped: the initial period closes without a list (General rules, "Initial period"). Otherwise a list of what remained open is shown:
+     - unmarked mandatory payments;
+     - events with no linked expense;
+     - undeposited contributions (the "Contribution deposited" rule);
+     - the unspent remainder of the "for people and the unexpected" line with the mark "will go to the reserve" (UC-5).
+
+     For payments and events the user chooses:
+     - "paid / happened outside the records";
+     - "skipped" — the item stays in the closed period as skipped and never returns to the new period;
+     - "carry over to the new period" — for this time only, the plan does not change.
+
+     For undeposited contributions the user chooses:
+     - "skipped";
+     - "carry over to the new period" — only for "as early as possible" savings pots and the emergency cushion. For a "by a date" savings pot there is no such option: the shortfall is caught up by the contribution formula when the next period opens (UC-6);
+     - "the transfer happened" — leads to review or manual entry of the transfer (UC-14, UC-15). A contribution cannot be marked as deposited without a transfer.
+
+     If the user has not chosen, the item stays in the closed period as "not marked" and is **not** carried over to the new period. The accumulated amount does not change in this case.
+  3. **Opening the new period.** The allocation shows the payout amount and the plan by items in the order of priorities (UC-6): the period's mandatory payments, everyday spending per period, the period's events, the "for people and the unexpected" line, contributions to savings pots and the emergency cushion. "By a date" contributions are fixed here.
+  4. The user confirms the allocation as is or changes individual items for this period only (a one-off deviation, UC-10).
+  5. The period snapshot is remembered:
+     - the payout amount and date;
+     - the expected amounts at the moment of confirmation;
+     - the forecast of this payout at the moment the previous period opened (usual and cautious); for the first payout there is none;
+     - the allocation and contributions;
+     - the forecast goal dates "before → after".
+- **Alternative / error:**
+  - **The payout is less than the allocation plan.** The missing amount is shown with an offer to cut items from the end of the priority list: what and by how much it would be reduced. The user accepts the offer or edits it manually. The cuts are one-off deviations of this period. Without confirmation nothing is cut.
+  - **The payout is more than the plan.** The surplus is shown as "not allocated" and is part of "can spend". Alongside is an offer to direct it (fully or partly) to the emergency cushion or to one of the savings pots.
+    - Accepting makes this surplus an additional planned contribution of this period. It becomes deposited only after a transfer (the "Contribution deposited" rule).
+    - The plan of following periods does not change.
+  - **There will be no payout.** The user chooses "no payout".
+    - This is a payout confirmation with amount 0 and a date equal to the expected one. The previous period closes (step 2), the new one opens from the expected date.
+    - The allocation shows "short" for the whole plan amount with an offer to cut (as with a payout below the plan).
+    - If later in the same period an inflow not below the large-transaction threshold arrives on the payout account and it is not a merged transfer from an own account, the app asks "is this the delayed payout?". "Yes" — a correction of the payout 0 → X (without a mandatory reason), the difference X is shown in the allocation by the "below / above plan" rules. "No" — the inflow is counted as other income.
+  - **Replace the inflow transaction.** For a confirmed payout the linked transaction can be changed to another inflow to the payout account (for example, if the wrong one was linked first). If the amount of the new transaction is different, this is an amount correction by the rule below.
+  - **Repeated confirmation** (a double tap, a second device, the same transaction arrived both from a notification and from a statement) does not create a second payout or a second period.
+  - **Confirmation cancelled midway** — the period is not opened, nothing is recorded. The feed keeps showing the previous period and "payout awaiting confirmation".
+  - **Correcting the confirmed amount later** — allowed with a reason. The snapshot records "was → became", the allocation is not recalculated by itself: the user is shown the difference as a missing or unallocated amount by the rules above.
+- **Result:** the previous period is closed with marks, the new one is open, only the money actually received is allocated.
+
+### UC-10. Plan revision and one-off deviation
+- **Actor:** user.
+- **Trigger:** life changed (income, a payment, a goal) or a one-time departure from the plan is needed.
+- **Main flow:**
+  1. **Creating** a new plan item, including during initial setup, creates a version "added" with an effective date. A reason is optional.
+  2. **Revision.** Changing or deleting an existing plan item creates a version: effective date, reason (a required text field), what changed "was → became".
+  3. A version takes effect from its effective date. Closed periods show the plan that was in force then.
+  4. The user sees the version history: date, reason, changes, and for goals — the forecast date before and after the edit.
+  5. **One-off deviation** — a change of an item in the current period only: skip a payment, reduce or skip a contribution, move an event, an additional contribution from a surplus. The reason is optional. Following periods use the plan unchanged, what was skipped is not caught up by itself.
+  6. For an "as early as possible" goal a skipped contribution shifts the forecast date and does not change the contribution. For a "by a date" goal it increases the contribution of following periods (by the UC-6 rule).
+- **Alternative / error:**
+  - No reason given on a change or deletion — saving is impossible.
+  - Effective date earlier than the start of the current period — saving is forbidden with the message "closed periods are not rewritten".
+  - The latest version of an item can be undone until the next period begins: the item returns to "was", and the undo also goes into the history. After the next period opens, undo is unavailable.
+- **Result:** the plan changes only by an explicit action, the whole change history is visible.
+
+### UC-11. Spending from a savings pot, withdrawal from the emergency cushion, recovery
+- **Actor:** user.
+- **Trigger:** a large expense or a transfer from a savings account during review (UC-14) or a manual action.
+- **Main flow:**
+  1. **Spending from a savings pot** — planned use. It is either an expense straight from the savings account or a transfer from it to an everyday account with the assignment "from savings pot X". The accumulated amount decreases by the amount. The mark "spent as intended, X c.u." is remembered. The savings pot can then be closed (archived) or continued.
+  2. **Withdrawal from the emergency cushion** — likewise, but with a mandatory reason (text). "Was → became" and the forecast recovery date at the moment of the withdrawal are remembered.
+  3. After a withdrawal the cushion has the status "recovering" if the accumulated amount is below the size. The same fixed contribution continues, the forecast shows the recovery date. When the accumulated amount reaches the size again, the status is "full".
+- **Alternative / error:**
+  - The amount is greater than the accumulated — the savings pot or cushion goes to 0, the rest of the amount becomes an ordinary large expense. This is visible to the user before confirmation.
+  - Withdrawal cancelled — the accumulated amount and status return to "was", the cancellation is written to the history, the transaction returns to the "review" queue.
+- **Result:** savings pots are spent without breaking the plan, withdrawals from the cushion are visible with reasons.
+
+### UC-12. Auto-entry from bank notifications (Android only)
+- **Actor:** user, banking app.
+- **Trigger:** connecting (once); every notification of a banking app.
+- **Main flow (connecting):**
+  1. An explanation screen:
+     - only notifications of the chosen apps are read;
+     - parsing happens on the phone;
+     - the original text is stored only on this phone for 90 days;
+     - parsed transactions and a mark about an unrecognized notification, without its text, go to the server.
+  2. Step-by-step instructions: "Allow restricted settings" for an APK installed not from a store; granting notification access; turning off battery optimization and autostart, with a hint for the phone manufacturer.
+  3. The app checks that access has really been granted and shows the result.
+  4. The user chooses the banking apps to read and ties a template and an account to each (UC-17).
+- **Main flow (notification):**
+  1. A notification from a chosen app is parsed by a template on the device over the whole notification text.
+  2. Amount and sign recognized:
+     - a transfer that matched a transfer rule (UC-6) is assigned by the rule;
+     - a side of a transfer between own accounts that merged with the second side becomes a transfer between own accounts regardless of the threshold (the "Contribution deposited" rule, item 3);
+     - otherwise, if the amount is below the large-transaction threshold for the account currency, the transaction is immediately recorded as everyday on the template's account;
+     - otherwise the transaction goes to the "review" queue (UC-14).
+  3. If the notification contains a balance, it is recorded as a balance snapshot with the source "notification" and the notification time. A transaction from the same notification is considered included in the snapshot. The balance kind (available or posted) is set by the template, by default — available. If the snapshot differs from the calculated balance, the difference is handled by the general rule "Account balance", item 7: below the threshold — everyday spending, not below — an unknown large transaction in the "review" queue.
+  4. A card transaction without a posting mark is treated as a hold (UC-18).
+- **Alternative / error:**
+  - The template did not match or the amount was not recognized — the notification goes to the "review" queue as "unrecognized". The original text is visible only on the phone that caught it, with the action "create a template from this text". On other devices the item is visible without the text, with the mark "text on device <name>", and it can be dismissed or a transaction entered manually in its place (UC-14, step 7). The event is not lost.
+  - A notification with hidden content (Android 15 hides one-time codes) or clearly not about a transaction (a confirmation code, advertising) — ignored without a record.
+  - Notifications from unchosen apps are not read and not saved.
+  - The same notification arrived again (a notification update) — a second transaction is not created.
+  - No connection to the server — transactions accumulate on the device and are sent when the connection appears (UC-26).
+- **Result:** balances update without manual entry, everyday spending does not require attention.
+
+### UC-13. Monitoring notification-listener silence
+- **Actor:** user.
+- **Trigger:** notification access revoked or disabled by the system; no notifications from a chosen app for longer than the threshold.
+- **Main flow:**
+  1. In the feed and on the sources screen, for each banking app the time of the last caught notification is visible.
+  2. Access disabled — the feed shows a banner "bank notifications are not being read" with the action "restore" (leads to UC-12, connecting step 2).
+  3. No notifications from a chosen app for longer than that source's silence threshold (by default 3 days, configurable per source) — a banner "no notifications from <app> for N days: check access or enter the balance".
+  4. One system notification per silence episode. The banner stays until the first new notification or until the user dismisses it.
+- **Alternative / error:** the user consciously does not use the card — can hide the warning until the next notification from this app.
+- **Result:** silent data loss is impossible without being noticed.
+
+### UC-14. "Review" queue
+- **Actor:** user.
+- **Trigger:** there are items in the queue (large, unrecognized, duplicate candidates).
+- **Main flow:**
+  1. A list of items: amount, date, account, original text (on the phone that caught it) or a statement line.
+  2. For each large transaction the user chooses one assignment:
+     - an ordinary large expense: "for people / unexpected" (uses up the line and the reserve, goes into the UC-5 hint) or "other large";
+     - a yearly event (linking, UC-5);
+     - payment of a mandatory payment (UC-4);
+     - a transfer between own accounts; if a transfer to a savings account — "to savings pot X / emergency cushion", if from it — "from savings pot X / from the cushion with a reason" (UC-6, UC-11);
+     - spending from a savings pot or the cushion with a reason (UC-11);
+     - a debt or loan (UC-20, if the module is enabled);
+     - a shared expense with a chosen joint payer (UC-23, if the module is enabled);
+     - an exchange into or from the second currency (UC-21, if the module is enabled);
+     - an inflow: payout (UC-9) or other income (UC-3).
+  3. The two sides of one transfer between own accounts are merged automatically (the "Contribution deposited" rule, item 3). The two sides of an exchange are merged during review (UC-21). If only one side is visible, the user specifies the account of the second side, and for an exchange — also its amount.
+  4. The amount, date and account can be corrected. A reviewed item leaves the queue.
+  5. **Changing the assignment** later, from the transaction history: first the effect of the old assignment is removed (as in deletion per the UC-25 table, step 5), then the effect of the new one is applied. The transaction history remembers "assignment was → became". Snapshots of closed periods do not change.
+  6. The action "mark as everyday" removes the item without an assignment.
+  7. For an unrecognized item there is the action "dismiss": the item leaves the queue, no transaction is created. Alongside — "enter manually instead": manual entry opens (UC-15), after saving the item leaves the queue. Both actions are available on any device, including where there is no original text.
+- **Alternative / error:**
+  - The queue is empty — "nothing to review".
+  - An item sits in the queue — it is already counted in the balance (the general rule "Account balance"), but does not go into the UC-4 and UC-5 hints as labelled until reviewed.
+  - A repeated action on the same item (a double tap, two devices) is applied once.
+  - No connection to the server — review is unavailable, "server connection needed" is shown (UC-26).
+- **Result:** the large and the special are labelled, the everyday is not.
+
+### UC-15. Manual quick entry (all platforms)
+- **Actor:** user.
+- **Trigger:** an expense, inflow or transfer did not come in automatically (iOS, desktop, web, cash); the balance needs correcting.
+- **Main flow:**
+  1. **Transaction:** amount, sign, account (by default the last one), date and time (by default now), assignment (as in UC-14, by default everyday). No more than 3 taps from the feed to saving with default values.
+  2. **Balance:** the user enters the account's current balance and its kind (by default available). It becomes a snapshot with the source "manual" and the entry time.
+  3. The difference between the entered balance and the current calculated one (the general rule "Account balance", item 7) is unaccounted transactions:
+     - a negative difference below the threshold — everyday spending of the period;
+     - a negative difference not below the threshold — an offer to review it as a large expense;
+     - a positive difference below the threshold — reduces everyday spending of the period (as an unlabelled small inflow);
+     - a positive difference not below the threshold — an offer to review it as an inflow.
+- **Alternative / error:**
+  - Amount 0 or empty — saving is impossible.
+  - A date in the future — saving is forbidden with a message (the plan exists for the future).
+  - A date in a closed period — allowed with the warning "period closed, only its fact will change, the plan does not change". The allocation snapshot of the closed period does not change, and the actual everyday spending of this period is recalculated.
+  - Without a connection entry works and is sent later (UC-26). Assignments that require a connection (savings pot, cushion, debt, shared expense, exchange, payout) are unavailable without a connection. The transaction is saved as everyday or as large for review later.
+- **Result:** any data can be entered without automation.
+
+### UC-16. Statement import (all platforms)
+- **Actor:** user, bank (file).
+- **Trigger:** the user uploads a statement file.
+- **Main flow:**
+  1. Chooses a file: CSV, PDF, PDF with attachments (possibly with a password), a signed `.p7s` container with a PDF inside.
+  2. The container is unpacked on the device. If a password is needed, it is requested for every import and is not stored anywhere.
+  3. The app selects a template by file features (headers, file name). If none matched — it offers to choose manually or create a new one (UC-17).
+  4. Preview: recognized lines, the statement period, the total, found duplicates and holds (UC-18), lines that could not be parsed.
+  5. The user confirms. New transactions are recorded, large ones go to the "review" queue, transfers that matched rules are assigned. If the statement has a balance, it is recorded as a posted snapshot at the end of the day for which the statement states it (the general rule "Account balance", item 2). If this snapshot became the freshest and differs from the calculated balance, the difference is handled by item 7 of the same rule: below the threshold — everyday spending, not below — an unknown large transaction in the "review" queue.
+  6. The file itself is not sent to the server. Only the recognized transactions, the balance snapshot and import details (file name, period, time, number of lines) go to the server.
+- **Alternative / error:**
+  - Wrong password — "wrong password", can retry, nothing is recorded.
+  - The file is not recognized or is corrupted — "could not read the file: <reason>", nothing is recorded.
+  - Some lines were not parsed — they are shown separately with line numbers. The user can import the rest (unparsed ones are not recorded) or fix the template and repeat the preview.
+  - The statement overlaps with an already imported one — already known transactions are not duplicated (UC-18).
+  - Re-uploading the same file — the message "this file was already imported on <date>", no new transactions appear.
+  - The `.p7s` signature is invalid — the warning "signature invalid" is shown. Import is possible only after an explicit "import anyway".
+  - No connection to the server — import is unavailable, "server connection needed" is shown.
+- **Result:** transactions and balances from the statement are in the data, without double counting.
+
+### UC-17. Parsing templates
+- **Actor:** user.
+- **Trigger:** a new bank or format; a template stopped matching.
+- **Main flow:**
+  1. A template is of two kinds:
+     - for notifications: the source app, where to look for the amount, sign, balance and its kind, merchant, hold flag, code flag;
+     - for statements: file type, recognition features, encoding, separator, decimal sign, date format, columns or PDF regions → fields, sign, balance.
+  2. A template is edited with forms in the app, without hand-editing text. For advanced users the template text itself (JSON) is also available.
+  3. Preview: on a sample one immediately sees what is recognized. A sample is pasted text or an uploaded file. For notification templates a sample can also be taken from notifications saved on this phone over the last 90 days.
+  4. An account's templates are stored on the server and are the same on all of the user's devices. They are not visible to other accounts.
+  5. Export to a file: without personal data (accounts, amounts, names, card numbers, sample text) and without the app's internal identifiers. Import from a file: on import the user ties the template to their own account.
+  6. Re-run: on the phone that caught the notifications, the notifications saved there (not older than 90 days) can be re-run through the corrected template. New transactions from the re-run go through the duplicate check (UC-18). Already recorded transactions do not change.
+- **Alternative / error:**
+  - A template with an error (a required field not set) — saving is impossible, the error is visible in the field.
+  - The imported template file is corrupted or from an incompatible version — "template not read", nothing changes.
+  - A template deleted — already recorded transactions remain; new notifications from this app go to "unrecognized".
+  - Re-run on a device without saved notifications — "there are no saved notifications on this device".
+- **Result:** a new bank is connected without changing code.
+
+### UC-18. Duplicates and holds
+- **Actor:** user.
+- **Trigger:** one transaction arrived from several sources (notification, statement, manual entry) or a hold became a posting.
+- **Main flow:**
+  1. If a statement has a transaction identifier and it matches — it is the same transaction, merged without questions.
+  2. Otherwise a duplicate candidate is a pair of transactions from different sources (notification / statement / manual entry) on the same account with the same amount and a date within ± 3 days. Two transactions from one source are not a candidate: a repeat of the same notification is cut off by its identifier (UC-12, AC-34). Exception: an already reviewed unknown transaction from a snapshot discrepancy and a late-arriving transaction included in the same snapshot are offered for merging regardless of the source (the general rule "Account balance", item 7). The candidate goes to the "review" queue as "looks like the same" with the options "merge" and "these are different". Until decided, only the first one is counted in the balance (the general rule "Account balance").
+  3. A hold (a transaction from a notification without a posting) is visible separately from the balance. When a statement line similar to it arrives, a merge "hold → posting" is offered, and the final amount is taken from the posting.
+  4. What was merged can be unmerged. The assignment chosen during review stays with the merged transaction.
+  5. Two identical transactions on one day (two identical purchases) are no longer offered for merging after "these are different".
+- **Alternative / error:**
+  - The amount in the notification is in the purchase currency, and in the statement — in the account currency: not merged automatically, but offered as a candidate if the account is the same, the dates are within ± 3 days, and the amounts differ by no more than 10% of the posting amount (the statement line).
+  - A hold hangs for more than 14 days without a posting — it is marked "not posted for a long time" with the actions "cancelled by the bank" (the hold stops reducing the available balance) and "keep".
+- **Result:** one real transaction is counted once.
+
+### UC-19. What-if scenarios (module)
+- **Actor:** user.
+- **Trigger:** the question "what happens if …".
+- **Main flow:**
+  1. Creates a scenario: a name and changes relative to the plan from dates. Examples: a different rate or hours, income 0 from a date, an additional expense, a different contribution.
+  2. Turns the scenario on in the feed — a layer is shown over the main forecast: Fₖ by payouts and the forecast goal dates under the scenario next to the main ones.
+  3. A scenario changes nothing in the plan. Several can be kept, turned on and off.
+  4. "Apply scenario" turns its changes into a plan version (UC-10) with a reason.
+- **Alternative / error:**
+  - A scenario contradicts the plan (for example, a change to an already deleted payment) — such a change is marked "not applicable", ignored in the layer and does not enter the plan on "apply".
+  - No scenarios — an empty state with an example.
+- **Result:** the future under a different income is visible without changing the plan and without calculations outside the app.
+
+### UC-20. Debts and loans with people outside the app (module)
+- **Actor:** user (the counterparty is only a record).
+- **Trigger:** the user lent or borrowed money, received or made a repayment.
+- **Main flow:**
+  1. Creates a counterparty (a name or nickname, set by the user).
+  2. Records "lent", "borrowed" and repayments: amount, date, an optional expected repayment date. A record can be made from the "review" queue (UC-14) or manually.
+  3. For a counterparty the balance "owed to me / I owe" and the history are visible.
+  4. My debt with an expected repayment date before the next payout is subtracted from "can spend" (UC-8) and shown in the forecast on the corresponding payout. An expected repayment to me is shown only in the forecast (UC-7) as an inflow and is not part of "can spend".
+- **Alternative / error:**
+  - The balance became 0 — the debt is closed, the history remains.
+  - A repayment larger than the debt — before confirmation it is shown that the difference will become a debt in the opposite direction. After confirmation the balance changes sign.
+  - The expected date has passed:
+    - the mark "overdue";
+    - the repayment to me is not counted in the forecast until the user sets a new date;
+    - my overdue debt continues to be subtracted from "can spend".
+- **Result:** loans with people are not mixed with spending and income and are visible in one place.
+
+### UC-21. Second currency and exchange (module)
+- **Actor:** user.
+- **Trigger:** there is money in the second currency; an exchange.
+- **Main flow:**
+  1. Creates accounts in the second currency, with balances, transactions, notifications and import — like regular accounts. The large-transaction threshold in the second currency applies to them (UC-2).
+  2. These accounts are not part of the feed, forecast or "can spend" of the primary currency and are not converted by rate. They are shown in a separate block.
+  3. An exchange is one event of two sides: X (the real amount) is debited from account A, Y (the real amount) is credited to account B. The rate Y/X is remembered at the moment of the exchange and does not change afterwards.
+     - An exchange is created manually or during review (UC-14): the debit and the credit are merged into one event.
+     - If only one side is visible, the user enters the second amount and account.
+  4. For the primary currency:
+     - an exchange into the second currency is money leaving, visible as a separate line "exchange into the second currency" in the period;
+     - an exchange back is an inflow as a separate line "exchange from the second currency";
+     - neither counts as everyday or large spending and neither goes into the hints.
+- **Alternative / error:**
+  - Only one amount entered — saving is impossible: both real amounts are needed.
+  - The module is turned off while second-currency accounts exist — see UC-24.
+- **Result:** the second currency is accounted for but does not distort the plan in the primary currency.
+
+### UC-22. Shared expenses: linking two accounts (module)
+- **Actor:** user, joint payer.
+- **Trigger:** the user wants to keep shared expenses with another user of the same server.
+- **Main flow:**
+  1. The user sends an invitation by the joint payer's login on the same server.
+  2. The joint payer sees the invitation and accepts or declines.
+  3. After acceptance the pair gets its own shared expense ledger and a shared balance in their common primary currency. Each other's remaining data is not visible.
+  4. A user can have several links with different joint payers. Each pair has a separate ledger and balance. A member of one pair does not see the partner's ledgers of other pairs.
+- **Alternative / error:**
+  - Login not found — "user not found".
+  - An invitation to oneself or to someone with whom there is already a link — rejected with a message, the invitation is not created.
+  - The accounts' primary currencies differ — the invitation is rejected with the message "only accounts with the same primary currency can be linked".
+  - The invitation declined — the sender sees "declined".
+  - Breaking the link by either side — new shared expenses in this pair are impossible, the history and final balance stay visible to both, read-only.
+- **Result:** two accounts are linked only by the shared ledger of this pair.
+
+### UC-23. Shared expenses: recording and settlement (module)
+- **Actor:** user, joint payer.
+- **Trigger:** one of the pair paid for a shared purchase; settlement.
+- **Main flow:**
+  1. The payer records a shared expense (from "review" or manually), choosing the pair: amount, date, who paid, shares (by default equal, can be in percent or amounts).
+  2. How the expense is counted:
+     - for the payer it is a real outflow of money — the whole amount: it reduces their balance and "can spend";
+     - each of the pair's spending is counted as only their share, it is part of their actual everyday spending of the period (UC-4);
+     - the other's share is not an expense or income of the payer, but a claim in the pair's shared balance: the other owes it to the payer;
+     - one expense is counted once.
+  3. The record is shared immediately: visible to both after synchronization, confirmation by the second is not required.
+  4. The pair's shared balance shows who owes whom how much. It is not part of "can spend" and the forecast.
+  5. Settlement: a transfer between them is recorded as "settlement" and reduces the balance. For each, the transfer in their records is neither an expense nor income, but a settlement.
+  6. Shares remembered at the moment of the expense do not change later when the default shares change.
+- **Alternative / error:**
+  - The sum of shares does not equal the expense amount — saving is impossible.
+  - Editing or deleting a record — allowed to either of the pair. Every edit is saved in the record's history: who, when, "was → became". Both see the history.
+  - One record from two devices at the same time — one is saved.
+- **Result:** a shared balance without double counting.
+
+### UC-24. Modules
+- **Actor:** user.
+- **Trigger:** settings.
+- **Main flow:** the user turns the modules "Debts", "Second currency", "Shared expenses", "What-if scenarios" on and off for themselves. This does not affect other users.
+- **Alternative / error:**
+  - Turning off a module that has data — the data is not deleted but hidden from this user's interface and calculations. Turning it on returns everything as it was.
+  - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on.
+  - Turning off "Second currency" — second-currency accounts are hidden, their notifications continue to be recorded.
+- **Result:** the interface contains only what this user needs.
+
+### UC-25. Archive, deletion, editing transactions, data export
+- **Actor:** user.
+- **Trigger:**
+  - an account is closed, a goal is no longer needed, a counterparty is settled;
+  - a transaction was recorded wrongly;
+  - the user leaves the server or wants a copy of their data.
+- **Main flow:**
+  1. **Accounts.**
+     - An account with transactions cannot be deleted, only archived. It disappears from the feed and calculations, the history remains.
+     - An account without transactions is deleted.
+     - An account to which savings pots, the reserve or the emergency cushion are tied can be neither archived nor deleted until they are re-tied to another account.
+  2. **A savings pot with money on archiving or deletion.**
+     - The user chooses where the money goes: to another savings pot, to the cushion or "release" (it becomes part of "can spend").
+     - The transfer is remembered as a "transfer of accumulated amount" event: from where, to where, amount, date.
+     - The contingency reserve and the emergency cushion cannot be deleted.
+  3. A mandatory payment, a yearly event, a savings pot are deleted as a plan version (UC-10). Past periods show them as they were.
+  4. A counterparty with a nonzero balance — archive only.
+  5. **Editing the amount or deleting a transaction** changes what depends on it by the difference (on deletion — by the whole amount). Every change is remembered as "was → became". Snapshots of closed periods do not change.
+
+     | Transaction assignment | What happens |
+     |---|---|
+     | Payout | Deletion is forbidden while the transaction is linked to a confirmed payout: first the payout must be corrected or the inflow transaction replaced (UC-9). Editing the amount = correcting the payout per UC-9 |
+     | Other income | Only the transaction itself: the balance and "can spend" change |
+     | Transfer between own accounts without savings | The transfer is edited or deleted as a whole, with both sides. The balances of both accounts change |
+     | Transfer to a savings pot or the cushion | The accumulated amount changes by the difference |
+     | Spending from a savings pot / transfer from a savings pot | The accumulated amount changes by the difference in the opposite direction |
+     | Withdrawal from the cushion | The accumulated amount and status are recalculated, the reason is kept. Deletion = cancelling the withdrawal (UC-11) |
+     | Yearly event | "Expected → spent" is recalculated |
+     | Payment of a mandatory payment | On deletion the payment is unpaid again |
+     | "For people / unexpected", current period | The consumption of the line and the reserve of this period is recalculated: first the line, then the reserve (UC-5) |
+     | "For people / unexpected", closed period | The period snapshot does not change. The reserve changes now by the difference in the covered part: when the expense is reduced or deleted it grows by the part that was covered by the line or the reserve; when increased it decreases by the addition, but not below 0. The change is remembered in the reserve history as "was → became" |
+     | Debt or repayment | The counterparty's balance is recalculated |
+     | Shared expense | The record in the pair's ledger is changed or deleted, the joint payer sees this in the record's history (UC-23) |
+     | Settlement | The settlement in the pair's ledger is changed or deleted, the shared balance is recalculated, the joint payer sees the change in the history |
+     | Hold (not posted) | Deletion = "cancelled by the bank" (UC-18): the hold stops reducing the available balance. If the hold is already assigned, its assignment is removed by this table |
+     | Exchange | Deleting or editing either side requires confirming both amounts again. The rate is recalculated and remembered as "was → became" |
+
+     If a transaction was merged, unmerging is offered on deletion.
+  6. **Data export.** The user exports all their data to a file that can be read without the app: accounts, balances, transactions, the plan and its versions, periods, savings, debts, exchanges, their own shared ledgers, templates. Original notification texts are not part of the export: they are only on the phone.
+  7. **Account deletion.**
+     - The user deletes their account by entering the password again and confirming. Export is offered before deletion.
+     - All the account's data is deleted from the server, all its sessions are terminated.
+     - Shared ledgers remain with the joint payers, read-only, the author of the records is shown as "deleted account".
+- **Alternative / error:**
+  - Deletion by mistake — an archive can be restored, deleting a transaction is confirmed.
+  - Account deletion is irreversible, this is stated before confirmation.
+  - Wrong password on account deletion — deletion is not performed.
+- **Result:** no "dangling" entities, the history does not break, the user can take their data and leave.
+
+### UC-26. Several devices and working offline
+- **Actor:** user.
+- **Trigger:** the user works from several devices; the server is unavailable.
+- **Main flow:**
+  1. The account's data is stored on the server, except the original notification texts: they are only on the phone that caught them. A change on one device is visible on another no later than 1 minute later, when both are online.
+  2. Without a connection the client shows the latest data with the mark "data as of <time>". These work: viewing, auto-entry from notifications and manual entry of transactions and balances (UC-15). They are saved on the device and sent when the connection appears.
+  3. Everything else is unavailable without a connection: the plan and its versions, payout confirmation, queue review, import, templates, modules, shared expenses, debts. Such an action shows "server connection needed".
+  4. After the connection is restored everything accumulated is sent once, without duplicates.
+- **Alternative / error:**
+  - The same thing changed on two devices — the latest change is kept. For plan versions and payout confirmation the rule "one event — once" applies (UC-9, UC-10).
+  - A device was offline for a long time (more than 30 days) — after connecting, it is shown how many records were sent.
+- **Result:** data is the same on all devices, notifications are not lost on a poor connection.
+
+### UC-27. Starting and administering the server (console)
+- **Actor:** server administrator.
+- **Trigger:** first server start; a new user; a forgotten password.
+- **Main flow:**
+  1. **First start.** The administrator deploys the server for themselves and starts it. The server starts with no accounts. In the app one can neither sign up nor create an administrator.
+  2. **Creating an account** — a console command on the server: login and temporary password. The password must be changed at first sign-in (UC-1).
+  3. **Password reset** — a console command: a new temporary password. All of the user's sessions are terminated.
+  4. **List of accounts** — a console command: logins and the last sign-in date, without financial data.
+  5. The app has no administrator screens or rights. Users' financial data is not shown through console commands.
+- **Alternative / error:**
+  - Login taken — the command ends with the error "login already exists", nothing is created.
+  - Password reset for a non-existent login — the error "user not found".
+  - Signing in to the app on a server with no accounts — the usual "wrong login or password".
+- **Result:** the server has several independent accounts, managed only from the console.
+
+## 4. Data
+
+Business entities in the user's terms. Everything belongs to one account unless stated otherwise. Orders of magnitude are per user.
+
+| Entity | Fields (business) | Relations | Source | How many | Sensitivity |
+|---|---|---|---|---|---|
+| Account | login, password (temporary or permanent), language (Russian / English), primary currency, time zone, large-transaction threshold (primary currency; second — if the module is enabled), enabled modules, last sign-in date | — | administrator console, UC-2 | 1–10 per server | login and password — secret |
+| Device session | device, time of last request | account | UC-1 | 1–5 | — |
+| Account (bank) | name, type (everyday / savings), currency (primary / second), status (active / archived) | account | UC-2 | 2–10 | financial |
+| Balance snapshot | value, kind (available / posted), source (notification / statement / manual), moment | account, transaction (if it arrived in the same notification) | UC-12, UC-15, UC-16 | tens per month | financial |
+| Transaction | amount, sign, date (and time, if known), account, kind (everyday / large), assignment (UC-14), status (hold / posted / cancelled), source, links to merged sources, original statement line, edit history "was → became" | account; when assigned — savings pot, emergency cushion, reserve, event, payment, counterparty, shared expense, exchange, payout | UC-12, UC-15, UC-16 | 50–300 per month | financial; merchants |
+| Notification source | banking app, template, account, time of last notification, silence threshold (default 3 days), whether the warning is hidden | template, account, device | UC-12, UC-13 | 1–5 | — |
+| Original notification | source app, full text, time, parsing result. **Stored only on the phone that caught it, 90 days** | transaction (if created) | UC-12 | 50–300 per month | may contain part of a card number, names |
+| "Review" queue item | kind (large transaction / unrecognized notification / duplicate candidate), source app (for notifications), time, name of the catching device (for unrecognized), status (waiting / reviewed / dismissed). Contains no original text | transaction (for a large one, including an unknown one from a snapshot discrepancy), a pair of transactions (for a duplicate candidate), the original notification on the catching phone (for unrecognized) | UC-12, UC-14, UC-15, UC-16, UC-18 | units–tens per month | financial |
+| Dismissed duplicate pair | two transactions the user called different, time of decision | transactions | UC-18 | units per month | — |
+| Statement import | file name, "same file" flag, period, time, number of lines, template | transactions | UC-16 | 1–4 per month | the file itself and the password do not reach the server |
+| Parsing template | kind (notification / statement), recognition rules, version; account binding — separate | account (binding) | UC-17 | 1–20 | the exportable part — without personal data and internal identifiers |
+| Transfer rule | destination account, source account (optional), amount, savings pot or emergency cushion | accounts, savings pot / cushion | UC-6 | 1–10 | — |
+| Payout schedule | day of month, receiving account | account | UC-3 | 1 | — |
+| Expected income | usual and cautious (amount or rate × hours), effective from a date | plan version | UC-3 | units per year | financial |
+| Payout | expected date, expected amounts at the moment of confirmation, forecast at the moment the previous period opened, actual amount (can be 0 — "no payout") and date, inflow transaction (replaceable), history of corrections and replacements | period | UC-9 | 12 per year | financial |
+| Period | from a payout to the next payout (initial — from the completion of setup to the first payout), kind (initial / regular), status (open / closed), allocation snapshot, closing marks per item, actual everyday spending | payout | UC-2, UC-9 | 12 per year | financial |
+| Mandatory payment | name, amount, frequency, day, account, from / to; in a period: paid / skipped / carried over / not marked | plan version, transaction | UC-4 | 5–20 | — |
+| Everyday spending per period | amount; hint (average over 6 closed periods) at the moment of display | plan version | UC-4 | 1 | — |
+| Yearly event | name, date or month, amount, repeat; fact: linked expenses, "expected → spent" | plan version, transactions | UC-5 | 5–20 per year | — |
+| "For people and the unexpected" line | amount per period; spent in the period; hint at the moment of display | plan version, reserve | UC-5 | 1 | — |
+| Contingency reserve | everyday account, accumulated; replenishments (line remainders at period closing), expenses (covered spending), corrections "was → became" after editing transactions of closed periods | account, periods, transactions | UC-5, UC-9, UC-25 | 1 | financial |
+| Savings pot (goal) | name, savings account, kind (by a date / as early as possible), target amount, date, contribution, accumulated, status; in a period: planned contribution, deposited (assigned transfers), closing mark | plan version, transactions | UC-6 | 1–10 | financial |
+| Emergency cushion | savings account, size (status threshold), contribution, accumulated, status (building / full / recovering) | withdrawals, transactions | UC-6 | 1 | financial |
+| Order of priorities | an ordered list of plan items | plan version | UC-6 | 1 | — |
+| Cushion withdrawal | amount, reason, "was → became", forecast recovery date at the moment of the withdrawal | cushion, transaction | UC-11 | units per year | personal (reason) |
+| Transfer of accumulated amount | from (savings pot), to (savings pot / cushion / released), amount, date | savings pots, cushion | UC-25 | units per year | financial |
+| Plan version | effective date, kind (added / changed / deleted / undo), reason (required for change and deletion), what changed "was → became", for goals — the forecast date before and after | all plan entities | UC-10 | 10–30 per year | personal (reason) |
+| One-off deviation | period, item, what was changed, reason (optional) | period | UC-9, UC-10 | units per period | — |
+| Scenario | name, changes relative to the plan with dates, on / off | — | UC-19 | 1–5 | — |
+| Counterparty | name or nickname, balance, status | debt records | UC-20 | 1–10 | third parties' personal data (name) |
+| Debt record | kind (lent / borrowed / repayment), amount, date, expected repayment date | counterparty, transaction | UC-20 | units per month | financial |
+| Exchange | debit account and amount, credit account and amount, rate at the moment of the exchange, date, transactions of both sides | two accounts | UC-21 | units per month | financial |
+| Account link (pair) | two accounts, shared primary currency, status (invitation / active / broken), default shares | — | UC-22 | 0–5 per user | shared by two accounts |
+| Shared expense | amount, date, who paid, shares at the moment of the expense, edit history (who, when, was → became) | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair |
+| Settlement | amount, date, who to whom | pair, transactions | UC-23 | units per month | visible to both in the pair |
+
+Personal and sensitive: all financial data, notification texts, reasons for withdrawals and revisions, counterparty names.
+
+Retention periods:
+- the original notification text — only on the phone that caught it, 90 days, then deleted (transactions created from it remain);
+- everything else is kept until the user deletes it or deletes the account (UC-25);
+- statement files and their passwords are not stored anywhere.
+
+## 5. External systems
+
+| System | What for | Direction | Who owns the account/key |
+|---|---|---|---|
+| Own server (self-hosted, homelab) | Storing account data, device synchronization, sign-in, shared expenses; administrator console | client ↔ server; administrator → console | Server administrator |
+| Banking apps on Android (their notifications) | Transactions and balances in real time | bank → client (read-only of notifications on the device) | User (their banking apps) |
+| Android: notification access, "Allow restricted settings", battery and autostart | Operation of the notification listener | system settings, granted by the user | User |
+| Bank statement files (CSV, PDF, containers) | Full history of posted transactions, reconciliation | file → client (uploaded by the user) | User (downloads from their bank) |
+| Release repository (public) | Distributing the APK and desktop builds | repository → user | Project author |
+| Android developer registration (from 2027, "limited distribution") | So that the APK installs on certified devices | — | Project author (a step outside the app) |
+
+There are no paid external APIs. There are no bank APIs or Open Banking (section 9).
+
+## 6. Non-functional requirements
+
+- **Platforms:** Android (all functions, including auto-entry), iOS (without auto-entry: manual entry and import), desktop — macOS and Linux, web. On all of them except auto-entry the functions are the same.
+- **Load:** up to 10 accounts per server, up to 300 transactions and 300 notifications per month per account, history of years.
+- **Latency:**
+  - notification → updated balance and "can spend" on this device — no longer than 5 s;
+  - a change on another online device — no later than 1 min;
+  - the feed of 12 payouts with one scenario turned on opens in no more than 1 s on the reference phone — a 2022 Android smartphone with 4 GB of RAM;
+  - the preview of importing a 1,000-line file — no longer than 10 s on the same phone.
+- **Availability:** the server is a home server, there are no uptime guarantees. Without the server the client remains usable for viewing, auto-entry and manual entry (UC-26).
+- **Privacy:**
+  - account data is isolated, except the shared expense ledgers within each pair;
+  - parsing of notifications and statements is on the device;
+  - original notification texts and statement files are not sent to the server;
+  - client ↔ server communication only over an encrypted channel;
+  - PDF passwords are not saved;
+  - the original notification text is stored on the phone for 90 days;
+  - template export is without personal data and internal identifiers;
+  - the user can export all their data and delete the account (UC-25);
+  - the administrator manages only accounts from the console and does not see financial data;
+  - the public repository contains no user data and no real examples of notifications and statements — only made-up ones.
+- **Interface languages:** Russian and English. The language is chosen per account and is the same on all of the user's devices; changed in settings.
+- **Budget for external APIs:** 0.
+- **Money precision:** amounts are stored and calculated without rounding loss (to the cent). Rounding only on display.
+
+## 7. Constraints
+
+- **Stack (confirmed by the user):** client — Flutter (Android, iOS, desktop, web); own server deployed in the user's home environment (homelab). Server administration — console commands only.
+- **Android distribution:** APK from the releases of the public repository, without Google Play and F-Droid. Consequences described in onboarding:
+  - Android 13+ requires the "Allow restricted settings" step before granting notification access;
+  - from 2027, certified devices require developer registration (free "limited distribution" — up to 50 devices). This is a step of the project author outside the app.
+- **iOS:** the platform does not allow reading other apps' notifications, so there is no auto-entry.
+- **Android 15+:** notifications with one-time codes arrive hidden — such ones are ignored.
+- **Public repository (confirmed, `public: yes`):** the code is open, personal data in documents and test examples is forbidden.
+- **Deadlines and course:** there are no hard requirements or deadline. This is a learning project.
+- **Previous version:** data from it is not migrated, the user starts with a clean account.
+
+## 8. Acceptance criteria
+
+**Sign-in, setup, server**
+- AC-1 (UC-1): with a wrong password sign-in fails, the error text is the same for a wrong login and a wrong password. After 5 wrong attempts in a row the sixth within 15 minutes is rejected even with the correct password, and the user sees when they can retry.
+- AC-2 (UC-1): user A cannot get a single record of user B: neither through the client nor by a direct request to the server with A's session. The exception is the shared ledger of their pair (AC-41).
+- AC-3 (UC-1): terminating a device session in the device list means the next request from that device requires sign-in. A session not used for 90 days also requires sign-in.
+- AC-70 (UC-1): when the server is unavailable, a sign-in attempt shows "server unavailable", no session is created. After reopening the sign-in screen the address and login are filled in.
+- AC-4 (UC-2): a new account without accounts shows one empty state in the feed, "add an account and the current balance". With an account but no income — the balances, "can spend" and the hint "set up payouts".
+- AC-5 (UC-2): setup interrupted after entering accounts continues on the next sign-in from the threshold step, the entered accounts are saved.
+- AC-51 (UC-2, NFR): the language chosen on one device is applied on another device of this account after the next synchronization. All screens are available in Russian and English.
+- AC-71 (UC-2): if the "Second currency" module is not enabled, the second currency cannot be chosen when creating an account. After enabling it can, and the threshold field in the second currency appears.
+- AC-50 (UC-27, UC-1):
+  - on a fresh server without accounts the app does not allow signing up;
+  - a console command creates an account with a temporary password, and the first sign-in to the app requires changing the password;
+  - a console password reset terminates all of the user's sessions;
+  - the app has no administrator screens, and no console command outputs transactions or balances;
+  - creating an existing login again ends with the error "login already exists", and the original account does not change.
+- AC-87 (general rule "Time"): after the account's time zone changes, the dates of closed periods and recorded transactions in the history do not change. "Days until payout" is recalculated.
+
+**Account balance**
+- AC-72 (UC-15, UC-12): a balance snapshot of 1,000 was entered manually at 10:00. A notification about a 50 expense without a balance at 12:00 — the current balance is 950.
+- AC-73 (UC-12): a notification at 12:00 contains a 50 expense and the balance after it, 950, with the previous snapshot 1,000 — the current balance is 950, not 900.
+- AC-74 (UC-16): with a snapshot for the 15th, importing a statement with transactions of the 14th and 15th does not change the current balance. A statement transaction of the 16th (not a duplicate) changes it by its amount.
+- AC-75 (UC-18): a notification about a 45 expense and the same statement line a day later, before review, reduce the balance by 45 once. After "these are different" — by 90.
+- AC-57 (UC-8): an account has a posted balance 1,000 from yesterday's statement and an available 950 from today's notification — "can spend" is calculated from 950. If a statement with a posted balance for today's date (moment — end of today) is then imported, it becomes the truth, and its source and date are visible in the feed.
+- AC-124 (general rule "Account balance", UC-18): a posted snapshot 1,000 from a statement for the 15th. Two holds are open: 40 from the 15th 18:00 and 60 from the 16th 10:00. The current available balance is 900: each hold is subtracted exactly once (the first — as a hold up to the snapshot moment, the second — as a transaction after the snapshot).
+- AC-125 (general rule "Account balance", UC-16): a notification on the 15th at 20:00 with balance 950. Then a statement with a posted balance 1,000 for the 15th is imported — the statement becomes the truth (moment — end of the 15th). A notification on the 16th at 09:00 with balance 980 — the notification becomes the truth again.
+- AC-127 (general rule "Account balance", item 7, UC-12, UC-16), threshold 200, calculated balance 1,000:
+  - a notification about a 50 expense with balance 700 (calculated after the expense — 950) — an unknown large expense of 250 appears in the "review" queue, the 50 expense is recorded as everyday;
+  - a notification about a 50 expense with balance 900 — the period's everyday spending grows by 50 + 50, the queue does not change;
+  - a statement for today's date with a posted balance 1,300, without new lines and without open holds — an unknown inflow of 300 in the queue;
+  - the same, but with an open hold of 300 today (already counted in the calculated 1,000) — the snapshot is compared as 1,300 − 300 = 1,000, there is no discrepancy and no queue item.
+- AC-138 (general rule "Account balance", item 7, UC-15, UC-26), threshold 200, calculated balance 1,000: a phone without a connection recorded an expense of 300 at 10:00. At 12:00 on another device a balance of 700 is entered — an unknown expense of 300 in the queue (source "manual"). After synchronization the 300 expense from 10:00 arrives: the unknown expense decreases to 0 and leaves the queue, the balance stays 700, the 300 expense is counted once. If the unknown expense was already reviewed as "other large" before synchronization, the arrived expense is offered for merging with it.
+- AC-139 (general rule "Account balance", items 4 and 7, UC-16), threshold 200: a notification on the 15th at 12:00 with balance 1,000, no other transactions. Importing a statement with a line −300 dated the 15th and a posted balance 700 for the 15th: the line is not considered included in the 12:00 snapshot, the calculated balance at the end of the 15th is 700, there is no unknown transaction in the queue, the 300 expense is counted once.
+- AC-142 (general rule "Account balance", items 4 and 7, UC-16), threshold 200: on the 15th at 09:00 300 was debited without a notification. A notification on the 15th at 12:00 with balance 1,000 against a calculated 1,300 — an unknown expense of 300 in the queue. Importing a statement with a line −300 dated the 15th and a posted balance 1,000 for the 15th: the line settles the unknown expense down to 0 (the item leaves the queue), and when comparing the statement snapshot the line is considered included in the 12:00 snapshot, so the calculated balance is 1,000 (not 700), and there is no unknown inflow in the queue. The balance is 1,000, the 300 expense is counted once.
+
+**Income, plan, forecast**
+- AC-6 (UC-3): with usual income 2,400 and cautious 1,800 from date D, every future payout from date D shows the corridor 1,800–2,400. An attempt to save cautious 2,500 with usual 2,400 is rejected with a message.
+- AC-76 (UC-3, UC-10): the current period was opened by the payout of January 15. Today is February 17, the February 15 payout is not confirmed (delayed). Changing expected income with effective date February 1 changes the expected amounts of the delayed February 15 payout and all following ones; the snapshot of the January 15 payout (expected amounts at the moment of confirmation) does not change. The same change with effective date January 5 is rejected with the message "closed periods are not rewritten".
+- AC-7 (UC-3, UC-7): if income 0 is set from date X, the feed shows 0 on payouts after X and marks the first payout where Fₖ in the cautious variant is below zero with the label "short by N".
+- AC-8 (UC-7): the feed shows 12 future payouts. For each, income in two variants, deductions by group (mandatory, events, "for people and the unexpected", everyday, contributions) and Fₖ in two variants are visible.
+- AC-9 (UC-7): a large expense of 200 labelled "other large" reduces F₀ and Fₖ of all future payouts by 200 in both variants.
+- AC-77 (UC-7): given "can spend" 400, everyday spending plan 900, actually spent 600 (unspent part 300). Then F₀ = 100. Payout 1: usual income 2,000, deductions 1,800 — F₁ = 300. Payout 2: usual income 2,000, deductions 2,500 — F₂ = −200, on payout 2 "short by 200" is visible.
+- AC-10 (UC-5): a yearly event of 300 falls into the period that contains its date. An event "in month M" without a date — into the period that contains the 1st of month M. Example: payouts on the 15th, the event "December" falls into the period from November 15 to December 14. The event reduces Fₖ of this period by exactly 300 in both variants and does not affect other payouts.
+- AC-11 (UC-5): 2 periods are closed. In the first, large expenses of 150 and 250 are labelled "for people / unexpected", in the second there are no labelled ones. The line hint shows 200 (400 ÷ 2 periods). Until the hint is accepted, the line amount does not change.
+- AC-12 (UC-5): if the "for people and the unexpected" line is not set, the feed has a warning about an overstated forecast.
+- AC-52 (UC-3): the payout schedule is for the 15th. If the 15th is a Saturday, the expected date in the feed stays the 15th. Confirming the payout with an actual date of the 17th (Monday) makes the 17th the start of the new period.
+- AC-53 (UC-3, UC-14): a one-off inflow labelled "other income" increases the balance and "can spend", but does not open a new period and does not appear in the forecast of future payouts.
+- AC-54 (UC-4): everyday spending per period 900 reduces Fₖ of every future payout by 900 in both variants. The hint alongside shows the average actual amount over closed periods and does not change 900 until accepted.
+- AC-140 (UC-4, UC-5, general rule "Initial period"): after the first payout only the initial period is closed — the everyday spending hint and the "for people and the unexpected" line hint show "not enough data: at least 1 closed period needed" (for the line — "… with labelled expenses"), although there were expenses and a labelled expense in the initial period. After the first regular period closes, the hints are calculated from it alone.
+- AC-78 (UC-4): for a period on an everyday account:
+  - at the start 1,000, at the end 1,500;
+  - labelled inflows: payout 2,000;
+  - labelled outflows: transfer to a savings pot 300, large expense 400;
+  - a small unlabelled refund of 20 is already part of the balance.
+
+  Actual everyday spending of the period = 1,000 + 2,000 − 1,500 − 300 − 400 = 800. A transfer of 100 to another everyday account in the primary currency and back does not change the result.
+- AC-79 (UC-4): a transaction −290 from the same account 3 days after the payment date of 300 is offered as its payment. A transaction −280 (difference over 5%) or 4 days later — is not offered. Until the offer is confirmed the payment stays unpaid.
+- AC-80 (UC-15): manual balance entry:
+  - 30 above the calculated one (threshold 200) — the period's everyday spending decreases by 30;
+  - 500 above — an inflow of 500 appears in the "review" queue;
+  - 500 below — a large expense of 500 in the queue.
+
+**"Can spend"**
+- AC-13 (UC-8): with an available balance of 1,000, set aside 200, an unpaid payment of 300 before payout, an unspent line of 100 and 5 days until payout (including today), "until payout 400, per day 80" is shown. The breakdown lists these four terms with amounts.
+- AC-14 (UC-8): an expected but unconfirmed payout does not change "can spend" by a single cent, even if its day has already come.
+- AC-15 (UC-8): a negative result is shown as a negative number, not 0.
+- AC-16 (UC-8, UC-12): after a caught notification about an expense of 30 below the threshold, "can spend" decreases by 30 no later than 5 s later, and the "review" queue does not change.
+- AC-55 (UC-8): the day after the expected payout date, if the payout is not confirmed, "per day" is not shown, and "payout delayed, until payout: X" is visible.
+- AC-137 (UC-8, UC-7): a payout with an expected date of the 15th is delayed, today is the 17th. An unpaid payment of 100 dated the 14th is subtracted from "can spend"; a payment of 200 dated the 16th and a yearly event of 300 dated the 18th are not subtracted and are visible in the deductions of payout 1 in the feed.
+- AC-141 (UC-4, UC-8, UC-9): while the payout of the 15th is delayed, a payment of 200 dated the 16th (in the deductions of payout 1) is marked paid by a transaction −200 from the 16th. After the payout is confirmed the payment in the new period is immediately "paid" and is not subtracted from "can spend", and the −200 transaction is not part of actual everyday spending.
+  - Variant: the payment of the 16th is not paid, the payout is confirmed on the 18th. It is not in the old period's closing list; in the new period it is unpaid and is subtracted from "can spend".
+  - Early payout variant: the payout was expected on the 15th, confirmed on the 13th, the payment of the 14th is not paid. It is not in the old period's closing list; in the new period it is unpaid.
+- AC-128 (UC-7, UC-8): while the delayed payout is not confirmed, it is first in the feed (k = 1) with the mark "delayed", followed by 11 more future payouts, and F₁ is calculated from its expected income.
+- AC-131 (UC-8): a yearly event of 300 before the next payout, with an expense of 120 linked to it — 180 is subtracted from "can spend"; with a linked expense of 350 — 0. A payment of 300 marked paid by a transaction −290 is no longer subtracted either as 300 or as 10.
+- AC-56 (UC-8, UC-20): my debt of 150 with a repayment date before the next payout reduces "can spend" by 150. An expected repayment to me of 150 with the same date does not change "can spend", but increases F₁ in the forecast by 150.
+
+**Contributions and savings**
+- AC-81 (UC-6, UC-8): a planned contribution to a savings pot of 300. Before the transfer "can spend" is reduced by 300 as an "undeposited contribution", the accumulated amount does not change — even after payday. A transfer of 300 to a savings account assigned "to savings pot X" increases the accumulated amount by 300, the contribution is marked deposited, the "undeposited contribution" line disappears.
+- AC-82 (UC-6): the rule "transfer of 100 to a savings account → emergency cushion" is set with a threshold of 200. The next transfer of 100 is assigned to the cushion automatically and does not go into everyday spending. The feed shows "set aside by rule". "Cancel assignment" returns the cushion's accumulated amount to its previous value.
+- AC-83 (UC-9): an "as early as possible" savings pot (or the cushion), contribution 300, 100 transferred. When the period closes the list shows "undeposited 200" with the options "skipped", "carry over", "the transfer happened". Without a choice the item stays "not marked", the accumulated amount does not change, and in the new period the contribution is per plan (300), without an addition of 200. For a "by a date" savings pot in the same situation there is no "carry over" option, and the new period's contribution is calculated by the UC-6 formula (as in AC-26).
+- AC-113 (UC-6, UC-12): the rule "transfer of 100 to savings account A → emergency cushion". Two notifications arrived — a debit of 100 from an everyday account and a credit of 100 to A — within 3 days. They are merged into one transfer, the cushion's accumulated amount grew by 100 once. A transfer of 101 to A is not assigned by the rule.
+- AC-126 (rule "Contribution deposited", UC-12, UC-4), threshold 200: a debit of 100 from everyday account P1 and a credit of 100 to everyday account P2 within 3 days are merged into one transfer with the assignment "transfer between own accounts", although 100 is below the threshold: the period's actual everyday spending does not change, there is no item in the queue. A single debit of 100 from P1 without a pair is recorded as everyday; a single debit of 500 without a pair — in the "review" queue. A merged transfer of 500 from P1 to a savings account without a rule sits in the queue so that a savings pot or the cushion is chosen.
+- AC-134 (UC-6, UC-14): a transfer of 500 to a savings account is split during review: 300 — to savings pot X, 200 — to savings pot Y. The accumulated amount of X grows by 300, of Y — by 200, the transfer is counted in the balance once.
+- AC-114 (UC-6): for an account without a savings account a savings pot or cushion cannot be created: "savings pots and the cushion need a savings account" and the action "create a savings account" are visible. After the account is created the creation form is available.
+- AC-22 (UC-9): the contribution of a "by a date" savings pot, fixed when the period opens, does not change within the period on a withdrawal from this savings pot or a change of balances.
+- AC-84 (UC-6): a "by a date" savings pot:
+  - goal 1,200, accumulated 0, payouts on the 15th;
+  - the goal date is March 15, the current period opens with the January 15 payout. There are 3 remaining payouts (January, February, March), the contribution is 400;
+  - if the goal date is March 14 — 2 payouts, the contribution is 600.
+- AC-27 (UC-6): a "by a date" savings pot is marked "not on track for the date" if on at least one of the remaining payouts in the cautious forecast its contribution is greater than the remainder of the cautious income after the items ranked higher in priority. The deadline and amount do not change until the user makes a revision.
+- AC-85 (UC-6): a "by a date" savings pot, goal 1,200, deadline March 15, payouts on the 15th.
+  - The March 15 payout was delayed and confirmed on March 18: when the period opens the contribution is calculated as for the last remaining payout (the whole missing amount), there is no "deadline passed" mark — neither on March 16 nor after the period opens.
+  - When the next payout (April 15) is confirmed, the period from March 18 closes. If 800 of 1,200 is reached, the savings pot is marked "deadline passed, 800 of 1,200 reached", and the contribution in the open period is 0.
+- AC-130 (UC-6): a "by a date" savings pot, goal 1,200, accumulated 1,250 (transferred above the plan) — the contribution when the period opens is 0, not negative; the savings pot is marked "reached", and the "deadline passed" mark does not appear after the goal date. An "as early as possible" savings pot with a contribution of 300 and 100 missing — this period's planned contribution is 100.
+- AC-28 (UC-11): spending 500 from a savings pot with 800 accumulated leaves 300 in it and creates no cushion withdrawal and no plan version.
+- AC-86 (UC-11): spending 1,000 from a savings pot with 800 accumulated — before confirmation "the savings pot will go to 0, 200 will become a large expense" is visible. After confirmation the savings pot is 0, in the history there is a large expense of 200.
+- AC-29 (UC-11): a cushion withdrawal without a reason is impossible. After the withdrawal "was → became", the status "recovering" and the forecast recovery date are visible. These values in the history do not change with subsequent income changes. The cushion's contribution after the withdrawal is the same as before it.
+- AC-88 (UC-11): cancelling a withdrawal of 300 returns the cushion's accumulated amount and status to the values before the withdrawal. The transaction is back in the "review" queue, there is a record of the cancellation in the history.
+- AC-89 (UC-6): a cushion of size 3,000 with 3,000 accumulated — status "full". In the next period the forecast and plan still contain its contribution, and after a transfer the accumulated amount becomes more than 3,000.
+- AC-30 (UC-6): the forecast date of an "as early as possible" goal is visible in the usual and cautious variants. If the goal is not reached within 12 payouts — "not earlier than in 12 payouts".
+- AC-62 (UC-6): for each savings pot and the cushion the account is visible. If the savings account's available balance is 500 and 700 of set-aside money is tied to it, the account shows "set aside more than is in the account: 200".
+
+**Contingency reserve**
+- AC-60 (UC-5, UC-9): line 300, in the period "for people / unexpected" is labelled 120. When the period closes the reserve increases by 180, and the cushion does not change.
+- AC-61 (UC-5): in a period with line 300 and reserve 180 a large expense of 400 is labelled "for people / unexpected". The line is used up by 300, the reserve — by 100 (80 remains). The cushion does not change, and it is visible what the expense was covered from.
+- AC-90 (UC-5): when the line is first set, the app asks to choose the reserve account. The list has only everyday accounts in the primary currency, by default the payout's receiving account is suggested. The accumulated amount in the reserve reduces "can spend".
+- AC-115 (UC-25, UC-5): in a closed period an expense of 120 "for people / unexpected" was covered by the line. Deleting it does not change that period's snapshot, and the reserve now grows by 120, with a "was → became" entry in the reserve history.
+
+**Payout and period**
+- AC-17 (UC-9): confirming a payout closes the previous period and opens a new one. A double tap, confirmation from a second device or a repeated inflow of the same transaction from a statement does not create a second payout or a second period.
+- AC-18 (UC-9): a mandatory payment marked "skipped" in period N does not appear as unpaid in period N+1. A payment not marked in any way stays in period N as "not marked" and also does not appear in N+1. In N+1 there is only its own planned occurrence, if the payment date falls into it.
+- AC-19 (UC-9): an item carried over "to the new period" appears only in N+1, and in N+2 it does not (if its date does not fall there by plan).
+- AC-20 (UC-9): a payout of 1,500 with an allocation plan of 1,800 (including everyday spending 900) — "short by 300" is visible and an offer to cut items from the end of the priority list by 300 in total. Without confirmation no item is reduced. The accepted cut is visible as one-off deviations, a plan version is not created.
+- AC-58 (UC-9): a payout of 2,000 with a plan of 1,800 (including everyday spending 900) — 200 is visible as "not allocated" and is part of "can spend". Accepting the offer "to the cushion" adds a planned cushion contribution of 200 in this period. The cushion's accumulated amount grows only after a transfer of 200 assigned to the cushion. The next period's plan does not change.
+- AC-91 (UC-9): "no payout" with an expected date of the 15th:
+  - records a payout 0 with the date of the 15th;
+  - closes the previous period per step 2 and opens a new one from the 15th;
+  - shows "short" for the whole allocation plan amount.
+
+  A repeated tap does not create a second period.
+- AC-116 (UC-9): after "no payout", in the same period an inflow of 1,900 arrives on the payout account, and the app asks "is this the delayed payout?".
+  - "Yes" — the payout is corrected 0 → 1,900, the snapshot shows "0 → 1,900", and the allocation shows 1,900 against the plan with a shortfall or surplus. A new period is not opened.
+  - "No" — 1,900 is counted as other income, the payout stays 0.
+- AC-129 (UC-9): after "no payout" (threshold 200) an inflow of 150 on the payout account and a merged transfer of 1,000 from another own account to the payout account do not trigger the question "is this the delayed payout?".
+- AC-117 (UC-9, UC-25): for a confirmed payout the inflow transaction is replaced with another with the same amount — the snapshot and allocation do not change, and the previous transaction can now be deleted. Replacing with a transaction with a different amount requires a reason and is recorded as an amount correction.
+- AC-92 (UC-9): if confirmation is cancelled midway, the period is not opened, no closing mark is saved, the feed shows "payout awaiting confirmation".
+- AC-93 (UC-9): correcting a confirmed payout from 2,000 to 1,800 without a reason is not saved. With a reason the snapshot shows "2,000 → 1,800", the allocation does not change, "short by 200" is visible with an offer to cut.
+- AC-21 (UC-9): the period snapshot stores the expected amounts, the actual amount and the allocation. Changing them later (a new version of expected income) does not change the closed period's snapshot.
+- AC-59 (UC-9, UC-7): the payout forecast shown at the moment a regular (not initial) period N opened (usual 2,400, cautious 1,800), after the payout of 2,100 is confirmed, is visible in the closed period as "forecast 1,800–2,400 → fact 2,100", and does not change with subsequent changes of expected income.
+- AC-122 (general rule "Initial period", UC-2, UC-4, UC-5, UC-8, UC-9): setup was completed on the 3rd, the first payout is expected on the 15th, a savings pot has a contribution of 300, a payment of 100 is dated the 8th.
+  - Until the first payout the "can spend" breakdown has no lines "undeposited contribution" and "for people and the unexpected" (although the line is set to 300), while the payment of 100 and a yearly event of 200 dated the 12th are subtracted until the payment is marked paid and an expense is linked to the event.
+  - The everyday spending plan of the initial period is the full plan amount (900), although the period is shorter than a regular one.
+  - Actual everyday spending of the initial period is calculated from the balances entered during setup.
+  - Confirming the first payout does not show a list of open items, does not replenish the reserve and goes straight to the allocation; an unpaid payment stays in the initial period "not marked" and is not carried over to the new period.
+  - In the closed initial period "forecast → fact" is not shown for the first payout.
+
+**Plan versions and deviations**
+- AC-23 (UC-10): changing or deleting an existing plan item without a reason is not saved. With a reason — it appears in the version history with the effective date, reason and "was → became".
+- AC-94 (UC-10, UC-2): creating a new plan item (including during initial setup) is saved without a reason and appears in the history as "added".
+- AC-95 (UC-10): a revision with an effective date earlier than the start of the current period is rejected with the message "closed periods are not rewritten".
+- AC-96 (UC-10): undoing the latest version of an item before the next period begins returns the item to "was", and a record of the undo appears in the history. After the next period opens the undo action is unavailable.
+- AC-24 (UC-10): a closed period after a revision of a mandatory payment amount shows the former amount.
+- AC-25 (UC-10): a one-off skip of an "as early as possible" goal's contribution in period N shifts the forecast date by one payout (with unchanged income) and does not change the contribution in N+1. The version history is not extended by it.
+- AC-26 (UC-10): a one-off skip of a "by a date" savings pot's contribution increases the contribution fixed when N+1 opens by (skipped ÷ remaining payouts), and no new version appears in the version history.
+
+**Manual entry**
+- AC-49 (UC-15): manually entering an expense with default parameters takes no more than 3 taps from the feed.
+- AC-97 (UC-15): an expense dated tomorrow cannot be saved. An expense dated in a closed period is saved after a warning. That period's allocation snapshot does not change, and its actual everyday spending increases by its amount.
+
+**Auto-entry (Android)**
+- AC-31 (UC-12): without notification access granted, the connection screen shows "access not granted" and the step where it stopped. After granting — "access granted" without restarting the app.
+- AC-32 (UC-12): a notification of a chosen app with an amount not below the threshold appears in the "review" queue and updates the balance if the text contains it. An everyday transaction is not created in that case.
+- AC-33 (UC-12): a notification that the template did not parse appears in "review" as "unrecognized". The full original text is visible on the phone that caught it. A notification with hidden content creates neither a transaction nor a queue item.
+- AC-118 (UC-14, UC-12): on a device where there is no original text, an unrecognized item can be dismissed — it leaves the queue without a transaction. "Enter manually instead" also removes the item after the manual transaction is saved.
+- AC-34 (UC-12): an update of the same notification (same app, same identifier) does not create a second transaction.
+- AC-35 (UC-13): if notification access is revoked, the banner "bank notifications are not being read" appears in the feed on the next opening. If there are no notifications from a chosen app for 3 days, a banner and exactly one system notification for this silence episode appear.
+- AC-63 (UC-12, UC-17, NFR):
+  - the server has no original notification texts: there are only parsed transactions and queue items about unrecognized notifications without text;
+  - on another device an unrecognized item is visible without text, with the mark "text on device <name>";
+  - on the phone that caught it, text older than 90 days is unavailable both in the template preview and for re-run, and the transaction created from it remains.
+
+**Import, templates, duplicates**
+- AC-36 (UC-16): a PDF with an attached CSV and a password is imported after entering the correct password. With a wrong one — "wrong password" and not a single recorded transaction. After import the password is not stored anywhere, and on the next import of the same kind it is asked for again.
+- AC-37 (UC-16): a signed `.p7s` with a PDF inside is unpacked and parsed without external tools.
+- AC-98 (UC-16): a `.p7s` with an invalid signature shows "signature invalid". Without "import anyway" not a single transaction is recorded.
+- AC-99 (UC-16): the file has 100 lines, 3 of which were not parsed. The preview shows 97 and 3 separately with line numbers. After "import the rest" 97 transactions are recorded.
+- AC-38 (UC-16, UC-18): re-importing the same file adds no transactions and shows the date of the first import. Importing a statement that overlaps the previous one by 10 transactions adds only the new ones.
+- AC-64 (UC-16, NFR): during and after import the server does not receive the statement file's contents: the server has only transactions, the balance snapshot and import details (file name, period, time, number of lines).
+- AC-39 (UC-17): changing a template field in the form immediately changes the preview on the sample. The exported template file contains no account names, amounts, sample texts or internal identifiers of the app. Importing the file on another account requires binding an account.
+- AC-100 (UC-17): after a template is deleted, the transactions it already recorded remain, and a new notification from this app goes to "unrecognized".
+- AC-101 (UC-17): re-running a corrected template on the phone that caught the notifications creates transactions from previously unrecognized notifications. For notifications that already have a transaction, a second transaction does not appear.
+- AC-40 (UC-18): a transaction from a notification of 45.00 and a statement line of 45.00 on the same account 2 days later are offered for merging. After "merge" one transaction remains with the assignment from review. After "these are different" the pair is no longer offered. A merge can be undone.
+- AC-102 (UC-18): a hold without a posting after 14 days is marked "not posted for a long time". If there were no balance snapshots after the hold, after "cancelled by the bank" the available balance increases by the hold amount.
+- AC-103 (UC-18): a notification for 50.00 (in the purchase currency) and a statement line for 54.00 on the same account 2 days later are offered as a candidate (difference 4.00 — 7.4% of the posting amount). At 56.00 (difference 6.00 — 10.7%) or at the same 54.00 4 days later — not offered.
+- AC-123 (UC-18): two transactions of 45.00 on the same account from notifications with different identifiers on adjacent days are both recorded and do not become a duplicate candidate: the "review" queue has no "looks like the same" item.
+
+**Modules**
+- AC-41 (UC-22, UC-23): a shared expense of 100 paid by A, with 50/50 shares:
+  - reduces A's "can spend" by 100 (the real outflow of money);
+  - goes into the actual everyday spending of A and B at 50 each;
+  - the shared balance shows both "B owes A 50".
+
+  A settlement of 50 zeroes the balance, and neither gets an expense or income of 50.
+- AC-42 (UC-22): before accepting the invitation B sees not a single record of A. After the link is broken new shared expenses cannot be created, the history is visible to both read-only.
+- AC-65 (UC-22): A has two pairs — with B and with C. An expense in the A–B ledger is not visible to C, and the A–C balance does not change.
+- AC-119 (UC-22): an invitation by a non-existent login shows "user not found", and no invitation is created.
+- AC-104 (UC-22): an invitation to oneself, a repeated invitation to an already linked user, or an invitation to an account with a different primary currency is rejected with a message, and no invitation is created.
+- AC-66 (UC-23): B changes the amount of a shared expense recorded by A from 100 to 120. The record is shared immediately, both see the new value and a history line "B, <time>, 100 → 120", the balance is recalculated by the new shares.
+- AC-43 (UC-20): a debt "lent 200" and a repayment of 200 give the counterparty a balance of 0 and the status "closed". Neither record goes into the period's expenses or income.
+- AC-105 (UC-20): a repayment of 250 on a debt "lent 200", before confirmation, shows "the difference of 50 will become a debt in the opposite direction". After confirmation the balance is "I owe 50".
+- AC-106 (UC-20): a debt to me whose expected repayment date has passed has the mark "overdue", and the repayment disappears from the forecast. My overdue debt continues to be subtracted from "can spend".
+- AC-44 (UC-21): an exchange of 400 of the primary → 9,000 of the second currency:
+  - saves both amounts and the rate 22.5; a later change of balances does not change this exchange's rate;
+  - second-currency accounts are not part of "can spend" and the forecast;
+  - the period shows the line "exchange into the second currency: 400", and it is not part of the spending hints.
+- AC-107 (UC-21, UC-14): a debit of 400 from a primary account and a credit of 9,000 to a second-currency account, reviewed as an exchange, are merged into one exchange event. If only one side is visible, the exchange cannot be saved without entering the second amount.
+- AC-136 (UC-21): an exchange created manually without transactions (primary account → second-currency account, 400 → 9,000) is saved as one event with both amounts and the rate 22.5, and the period shows the line "exchange into the second currency: 400". Without one of the two amounts or accounts saving is impossible.
+- AC-45 (UC-19): turning on the scenario "income 0 from date X" shows a second layer in the feed and does not change a single number of the main forecast and "can spend". "Apply" creates a plan version with a reason.
+- AC-108 (UC-19): a scenario change relating to a deleted payment is marked "not applicable". The layer is calculated without it, and on "apply" it does not enter the plan.
+- AC-46 (UC-24): turning off the "Debts" module hides counterparties and debts from the interface and calculations. Turning it back on shows the same records without loss.
+- AC-109 (UC-24): A turned off "Shared expenses". B adds a record to the pair's ledger, and it is saved for B. After the module is turned on A sees this record and the updated balance.
+- AC-133 (UC-24, UC-21): after turning off "Second currency" its accounts are not visible in the interface. A notification about an expense on such an account, caught at that time, is recorded, and after the module is turned on again the transaction is visible and the account balance accounts for it.
+
+**Archive, deletion, editing, export**
+- AC-47 (UC-25): an account with transactions cannot be deleted, only archived. After archiving it is not part of "can spend" and the forecast, and its transactions are visible in the history.
+- AC-110 (UC-25): an account to which a savings pot is tied can be neither archived nor deleted: it is visible which savings need re-tying. The reserve and the cushion cannot be deleted.
+- AC-132 (UC-25, UC-20): a counterparty with the balance "owed to me 50" has no "delete" action, only "archive". After archiving its debt records remain in the history.
+- AC-111 (UC-25): archiving a savings pot with 500 accumulated and choosing "to the cushion" increases the cushion's accumulated amount by 500. In the history the event "transfer of accumulated amount: savings pot X → cushion, 500".
+- AC-112 (UC-25): editing the amount of a transaction "from savings pot X" from 500 to 400 increases the savings pot's accumulated amount by 100, "was → became" is visible in the history. Deleting a transaction linked to a confirmed payout is forbidden with a message that the payout must first be corrected or the inflow transaction replaced.
+- AC-67 (UC-25): export produces a file containing all of the account's accounts, transactions, plan versions, periods and savings, and it opens without the app.
+- AC-120 (UC-25): deleting an account with a wrong password is not performed: signing in to this account works, the data is in place.
+- AC-121 (UC-14, UC-25): changing the assignment of a transaction of 300 from "to savings pot X" to "to the cushion" decreases X's accumulated amount by 300 and increases the cushion's accumulated amount by 300. In the transaction history "assignment was → became" is visible.
+- AC-68 (UC-25): after A's account is deleted, signing in as A is impossible, A's data is not found on the server. B sees the pair's shared ledger read-only, A's records are signed "deleted account".
+
+**Synchronization and working offline**
+- AC-48 (UC-26): 5 notifications caught without a connection reach the server exactly once each after the connection appears and are visible on another device no later than 1 minute later.
+- AC-69 (UC-26): without a connection manual entry of an expense is saved and visible in this device's feed. An attempt to confirm a payout, change the plan, review the queue or import a statement shows "server connection needed" and changes nothing.
+- AC-135 (UC-26): a device was offline for 31 days and accumulated 40 transactions. After connecting, they are sent once each, and the user sees "40 records sent". After a 2-day break there is no such message.
+
+## 9. Out of scope
+
+- Synchronization with banks via API, Open Banking, banks' personal APIs — and without groundwork "for the future".
+- Auto-entry on iOS (Shortcuts "Transaction", FinanceKit). On iOS — only manual entry and import.
+- Reading SMS.
+- Publishing to Google Play and F-Droid at the start.
+- Monte Carlo and probabilistic forecasts.
+- A forecast based on 12-month averages.
+- The pace "balance ÷ remaining payouts" for "as early as possible" goals.
+- Allocating every expense to envelopes and categories, auto-categorization of everyday spending.
+- A separate "buffer: live on the previous period's income" entity (if desired — an ordinary savings pot).
+- Savings pots without a target amount (except the contingency reserve).
+- Investments.
+- Shared expenses with people outside the app (for them — the Debts module) and between accounts with different primary currencies. Shared access to data, except the pair's shared expense ledger.
+- Statement formats MT940, CAMT, OFX, QIF.
+- A public template catalog (exchange — by file only).
+- Converting the second currency to the primary one by rate for the forecast.
+- Open registration on the server; an administrator role and screens in the app.
+- Marking a contribution as deposited without a transfer transaction.
+- Several payout schedules; forecasting one-off income.
+- A desktop client for Windows.
+- Migrating data from the previous version.
+- Reminders and system notifications, except the warning about notification silence.
+
+## 10. Open questions
+
+None.

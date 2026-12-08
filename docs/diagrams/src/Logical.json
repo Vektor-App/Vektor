@@ -1,16 +1,11 @@
 {
   "name": "Logical",
-  "spacing": 2.3,
+  "spacing": 1.0,
   "frames": [
     {
-      "id": "ext",
-      "label": "EXTERNAL — untrusted input",
-      "kind": "untrusted"
-    },
-    {
       "id": "client",
-      "label": "CLIENT — Flutter app on the user's device (untrusted by the server)",
-      "kind": "plain"
+      "label": "USER'S DEVICE — untrusted by the server",
+      "kind": "untrusted"
     },
     {
       "id": "srv",
@@ -19,6 +14,12 @@
     }
   ],
   "layers": [
+    {
+      "id": "out",
+      "label": "Sources — not our code (TB3)",
+      "color": "grey",
+      "frame": "client"
+    },
     {
       "id": "cui",
       "label": "Presentation",
@@ -54,12 +55,6 @@
       "label": "Data",
       "color": "green",
       "frame": "srv"
-    },
-    {
-      "id": "out",
-      "label": "Sources",
-      "color": "grey",
-      "frame": "ext"
     }
   ],
   "boxes": [
@@ -68,7 +63,7 @@
       "label": "Screens",
       "note": "feed, review, entry, plan…",
       "layer": "cui",
-      "col": 0,
+      "col": 2,
       "type": "code"
     },
     {
@@ -84,7 +79,7 @@
       "label": "StatementImport",
       "note": "unpack, parse, preview",
       "layer": "csvc",
-      "col": 0,
+      "col": 2,
       "type": "code"
     },
     {
@@ -92,7 +87,7 @@
       "label": "NotificationIngest",
       "note": "parse on device",
       "layer": "csvc",
-      "col": 1,
+      "col": 0,
       "type": "code"
     },
     {
@@ -100,7 +95,7 @@
       "label": "SyncEngine",
       "note": "outbox, long-poll",
       "layer": "csvc",
-      "col": 2,
+      "col": 1,
       "type": "code"
     },
     {
@@ -132,7 +127,7 @@
       "label": "CommandService",
       "note": "lock, idempotency, Ingestor",
       "layer": "score",
-      "col": 1,
+      "col": 2,
       "type": "code"
     },
     {
@@ -140,7 +135,7 @@
       "label": "FeedBuilder",
       "note": "engine: can spend, forecast",
       "layer": "score",
-      "col": 2,
+      "col": 1,
       "type": "code"
     },
     {
@@ -155,7 +150,7 @@
       "label": "Banking app",
       "note": "notifications",
       "layer": "out",
-      "col": 0,
+      "col": 2,
       "type": "external"
     },
     {
@@ -164,6 +159,22 @@
       "note": "CSV, PDF, .p7s",
       "layer": "out",
       "col": 1,
+      "type": "external"
+    },
+    {
+      "id": "auth",
+      "label": "AuthService",
+      "note": "sessions, passwords, throttle",
+      "layer": "score",
+      "col": 0,
+      "type": "code"
+    },
+    {
+      "id": "os",
+      "label": "Android system",
+      "note": "notification access, system tray",
+      "layer": "out",
+      "col": 0,
       "type": "external"
     }
   ],
@@ -178,83 +189,182 @@
     {
       "from": "bridge",
       "to": "ingest",
-      "label": "raw notification",
+      "label": "raw notification (RawInbox)",
       "kind": "event",
       "step": 2
     },
     {
       "from": "ingest",
       "to": "local",
-      "label": "saves original, outbox record",
+      "label": "saves original; templates, sources",
+      "kind": "call",
       "step": 3
     },
     {
-      "from": "sync",
-      "to": "local",
-      "label": "outbox ⇄ replica, feed",
-      "kind": "twoway",
+      "from": "ingest",
+      "to": "sync",
+      "label": "records command",
+      "kind": "call",
       "step": 4
     },
     {
       "from": "sync",
-      "to": "api",
-      "label": "commands, sync (HTTPS)",
+      "to": "local",
+      "label": "outbox ⇄ replica, feed; wipe",
       "kind": "twoway",
       "step": 5
+    },
+    {
+      "from": "sync",
+      "to": "api",
+      "label": "commands, sync, auth (HTTPS)",
+      "kind": "twoway",
+      "step": 6
+    },
+    {
+      "from": "api",
+      "to": "auth",
+      "label": "session check, login, password",
+      "kind": "call",
+      "step": 7
     },
     {
       "from": "api",
       "to": "cmd",
       "label": "authorized command",
-      "step": 6
+      "kind": "call",
+      "step": 8
     },
     {
       "from": "cmd",
       "to": "pg",
-      "label": "ledger rows, change log",
-      "step": 7
+      "label": "ledger rows, change log, rev",
+      "kind": "call",
+      "step": 9
+    },
+    {
+      "from": "cmd",
+      "to": "api",
+      "label": "rev bumped (RevNotifier)",
+      "kind": "event",
+      "step": 10
+    },
+    {
+      "from": "api",
+      "to": "pg",
+      "label": "change log page, export",
+      "kind": "call",
+      "step": 11
     },
     {
       "from": "api",
       "to": "feed",
       "label": "FeedView for rev",
-      "step": 8
+      "kind": "call",
+      "step": 12
     },
     {
       "from": "feed",
       "to": "pg",
       "label": "loads UserState",
-      "step": 9
+      "kind": "call",
+      "step": 13
     },
     {
       "from": "local",
       "to": "screens",
       "label": "watch streams",
       "kind": "event",
-      "step": 10
+      "step": 14
+    },
+    {
+      "from": "screens",
+      "to": "sync",
+      "label": "commands, sign-in, export",
+      "kind": "call"
+    },
+    {
+      "from": "screens",
+      "to": "local",
+      "label": "sign-out wipe",
+      "kind": "call"
+    },
+    {
+      "from": "screens",
+      "to": "ingest",
+      "label": "access, sources, re-run",
+      "kind": "call"
+    },
+    {
+      "from": "ingest",
+      "to": "bridge",
+      "label": "watched packages, access (MethodChannel)",
+      "kind": "call"
+    },
+    {
+      "from": "bridge",
+      "to": "os",
+      "label": "access settings, silence notification",
+      "kind": "call"
     },
     {
       "from": "file",
       "to": "import",
-      "label": "picked by user"
+      "label": "picked by user",
+      "kind": "call"
+    },
+    {
+      "from": "import",
+      "to": "local",
+      "label": "reads templates",
+      "kind": "call"
+    },
+    {
+      "from": "import",
+      "to": "sync",
+      "label": "preview, ImportStatement",
+      "kind": "call"
+    },
+    {
+      "from": "auth",
+      "to": "pg",
+      "label": "users, sessions, throttle, auth log",
+      "kind": "call"
     },
     {
       "from": "admin",
-      "to": "pg",
-      "label": "users, sessions (via AuthService)"
+      "to": "auth",
+      "label": "create / reset / list users",
+      "kind": "call"
+    },
+    {
+      "from": "cmd",
+      "to": "feed",
+      "label": "F₁ for the period snapshot",
+      "kind": "call"
+    },
+    {
+      "from": "screens",
+      "to": "import",
+      "label": "choose file ⇄ preview",
+      "kind": "twoway"
     }
   ],
   "steps": {
-    "1": "bank app posts a notification; listener stores it in RawInbox",
-    "2": "NotificationIngest drains RawInbox",
-    "3": "saves original + outbox record; provisional feed",
-    "4": "SyncEngine reads the outbox (later writes replica)",
-    "5": "POST /v1/commands, then GET /v1/sync",
-    "6": "HttpApi passes the command with the user",
-    "7": "ingest under user lock, change log, rev+1",
-    "8": "long-poll wakes, FeedBuilder builds the feed",
-    "9": "FeedBuilder loads UserState via StateLoader",
-    "10": "LocalStore streams update the screens"
+    "1": "bank app posts a notification; the listener stores it in RawInbox",
+    "2": "NotificationIngest drains RawInbox and parses on the device",
+    "3": "saves the original text locally",
+    "4": "records RecordNotification through SyncEngine",
+    "5": "outbox entry; screens show the provisional feed",
+    "6": "POST /v1/commands over HTTPS",
+    "7": "AuthService checks the session",
+    "8": "HttpApi passes the command with the user",
+    "9": "Ingestor under the user's lock; change log, rev+1",
+    "10": "RevNotifier wakes the waiting long-poll",
+    "11": "HttpApi reads the change log page",
+    "12": "FeedBuilder builds the feed for the new rev",
+    "13": "FeedBuilder loads UserState",
+    "14": "SyncEngine applies the batch; LocalStore streams update the screens"
   },
   "steps_title": "One notification, in order"
 }

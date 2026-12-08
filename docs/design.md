@@ -21,22 +21,25 @@ Input: bank notifications parsed on an Android phone, statement files parsed on 
 | Component | Responsibility | Talks to |
 |---|---|---|
 | **Client (Flutter app, `app/`)** | | |
-| Screens | All UI (every UC except UC-27), RU/EN; reads the local replica and the cached `FeedView`; sends commands via SyncEngine | LocalStore, SyncEngine |
-| NotificationBridge | Android only, Kotlin: `NotificationListenerService` for chosen packages → durable `RawInbox`; wakes the Dart capture isolate; `SilenceWorker` posts the silence system notification (UC-13) | NotificationIngest |
-| NotificationIngest | Drains `RawInbox`: stores the original (90 days), parses it with the bound template, enqueues `RecordNotification` | LocalStore, SyncEngine |
-| StatementImport | Unpacks containers, picks a template, parses CSV/PDF, shows the preview, submits parsed lines (UC-16) | SyncEngine |
-| SyncEngine (`packages/vektor_sync`) | Outbox flush (exactly once), online commands, long-poll sync of the replica and `FeedView` | HttpApi, LocalStore |
-| LocalStore | drift/SQLite per (server, login): replica rows, cached `FeedView`, outbox, original notifications, template samples; the session token lives in `SessionPrefs` (OS secure storage), not here | — |
+| Screens | All UI (every UC except UC-27), RU/EN; reads the local replica and the cached `FeedView`; sends commands via SyncEngine; starts imports; `SignOut` wipes LocalStore | SyncEngine, LocalStore, NotificationIngest, StatementImport |
+| NotificationBridge | Android only, Kotlin: `NotificationListenerService` for chosen packages → durable `RawInbox`; wakes the Dart capture isolate; `SilenceWorker` posts the silence system notification (UC-13) | NotificationIngest, Android system |
+| NotificationIngest | Drains `RawInbox`: stores the original (90 days), parses it with the bound template, records `RecordNotification`; `NotificationChannel` (access state, watched packages) | LocalStore, SyncEngine, NotificationBridge |
+| StatementImport | Unpacks containers, picks a template, parses CSV/PDF, shows the preview to Screens, submits parsed lines (UC-16); files through `FileAccess` | Screens, LocalStore, SyncEngine |
+| SyncEngine (`packages/vektor_sync`) | Outbox flush (exactly once), online commands, sign-in, export, long-poll sync of the replica and `FeedView`; wipe on `sessionTerminated` | LocalStore, HttpApi |
+| LocalStore | drift/SQLite per (server, login): replica rows, cached `FeedView`, outbox, original notifications, template samples; the session token lives in `SessionPrefs` (OS secure storage), not here | Screens (streams) |
 | **Server (Dart, `server/`)** | | |
-| HttpApi | shelf router: auth middleware, `TempPasswordGate`, routes of §4.4, body limits, `CommandCodec` decoding | AuthService, CommandService, FeedBuilder, RevNotifier, Exporter |
-| AuthService | Logins, password change, opaque sessions, throttling, temporary-password expiry, auth event log (UC-1, UC-27) | Postgres |
-| CommandService | Executes every `Command`: lock, idempotency, dispatch to handlers (incl. Ingestor, AssignmentService), change log, rev bump | Postgres, FeedBuilder (frozen forecasts), RevNotifier |
-| FeedBuilder | The engine: balances, "can spend", periods, contributions, forecast, hints, warnings, suggestions, scenario layers | StateLoader (→ Postgres) |
-| AdminCli | `vektor-admin create-user / reset-password / list-users` (UC-27) | AuthService (→ Postgres) |
+| HttpApi | shelf router: auth middleware, `TempPasswordGate`, routes of §4.4, body limits, `CommandCodec` decoding; waits on `RevNotifier`, reads `ChangeLog`, streams `Exporter` | AuthService, CommandService, FeedBuilder, Postgres |
+| AuthService | Logins, password change, opaque sessions, throttling, temporary-password expiry, account deletion, auth event log (UC-1, UC-25.7, UC-27) | Postgres |
+| CommandService | Executes every `Command`: lock, idempotency, dispatch to handlers (incl. Ingestor, AssignmentService), change log, rev bump (`RevNotifier` wakes HttpApi) | Postgres, FeedBuilder (frozen forecasts), HttpApi (rev event) |
+| FeedBuilder | The engine: balances, "can spend", periods, contributions, forecast, hints, warnings, suggestions, scenario layers | Postgres (via StateLoader) |
+| AdminCli | `vektor-admin create-user / reset-password / list-users` (UC-27) | AuthService |
 | Postgres | All user data | — |
 | **External** | | |
 | Banking app | Posts notifications on the phone | NotificationBridge |
 | Statement file | CSV / PDF / `.p7s` picked by the user | StatementImport |
+| Android system | Notification-access settings, system tray (silence notification) | — |
+
+"Talks to" lists exactly the outgoing arrows of the Logical diagram.
 
 ## 4. Contracts
 
@@ -47,16 +50,19 @@ Input: bank notifications parsed on an Android phone, statement files parsed on 
 | `Money` | `Money(int minor, Currency c)`; `+`, `-`, `*(int)`, `divCeil(int n)`, `divFloor(int n)`, `isNegative`; mixing currencies throws `CurrencyMismatch`. Stored as `bigint` minor units (NFR money precision) |
 | `Currency` | `code` (ISO 4217), `minorDigits`; const table `currencies` |
 | `LocalDate` | calendar date; `SnapshotMoment(DateTime at, int rank)` — rank 0 = statement day end (`at` = start of D+1 in the user's time zone at recording time), 1 = exact; ordering: by `at`, then `rank`; only when both are equal (spec "exactly equal") the later `recordedAt` wins — spec "Account balance" item 2 |
-| `Clock` | `DateTime now()`; `SystemClock`, `FakeClock` (tests) |
+| `Clock` | `DateTime now()`; `SystemClock`, `FakeClock` (tests). The server reads time only from its `Clock` (never `DateTime.now()`) |
+| `RandomSource` | `List<int> bytes(int n)`, `String uuid()`; `SecureRandomSource` (`Random.secure`), `SeededRandomSource`. Used for tokens, temporary passwords, `CommandId`, `sourceRef`, `DeviceId`. Production entrypoints construct `SecureRandomSource` and `SystemClock` unconditionally; `SeededRandomSource` and `FakeClock` live only in `package:vektor_core/testing.dart`, which no production library imports (static check, T-E3) |
 | `DeviceId` | UUID v4 generated at install, kept in `SessionPrefs` (survives sign-out); device identity for sessions, notification sources and review items; the device name is display-only |
 | `Command` (sealed) | `CommandId id` (UUID v4 from the client) + payload; table 4.3. `offlineCapable` is true only for `RecordTransaction`, `RecordBalance`, `RecordNotification`. `CommandCodec.decode(json)` → `Command` is the only way the server builds a command: known type, no unknown fields, enums, per-field limits (names, merchant ≤ 200 chars; reason ≤ 1,000; `statementLine` ≤ 1,000; template body ≤ 20 KiB), `\|minor\|` ≤ 10¹⁵, lines ≤ 10,000, splits ≤ 20, then `PlanItemData.validate` / `TemplateValidator`; failure → 422 `invalidPayload(field)` |
 | `Assignment` (sealed) | `Everyday`, `PeopleUnexpected`, `LargeOther`, `EventSpend(itemId)`, `PaymentPaid(itemId, occurrence)`, `OwnTransfer`, `ToSavings(List<Split(target, amount)>)`, `FromGoal(goalId)`, `FromCushion(reason)`, `Debt(recordId)`, `Shared(expenseId)`, `Exchange(exchangeId)`, `Payout(payoutId)`, `OtherIncome`, `Settlement(settlementId)` — the UC-14 list |
-| `PlanItemData` (sealed) | `IncomeSchedule(day, accountId)`, `ExpectedIncome(usual, cautious: IncomeValue)` (`IncomeValue` = amount or rate × hours), `MandatoryPayment(name, amount, frequency, day/dates, accountId, from, to)`, `EverydaySpending(amount)`, `YearlyEvent(name, date or month, amount, repeats)`, `PeopleLine(amount)`, `ReserveAccount(accountId)`, `Goal(name, accountId, kind: byDate/asap, target, date?, contribution?)`, `Cushion(accountId, size, contribution)`, `Priorities(List<ItemRef>)`; `validate()` → `List<FieldError>` (e.g. cautious > usual) |
+| `PlanItemData` (sealed) | `IncomeSchedule(day, accountId)`, `ExpectedIncome(usual, cautious: IncomeValue)` (`IncomeValue` = amount or `rate × hours` with decimal rate and hours; `amount()` rounds half-even to the minor unit, AC-160), `MandatoryPayment(name, amount, frequency, day/dates, accountId, from, to)`, `EverydaySpending(amount)`, `YearlyEvent(name, date or month, amount, repeats)`, `PeopleLine(amount)`, `ReserveAccount(accountId)`, `Goal(name, accountId, kind: byDate/asap, target, date?, contribution?)`, `Cushion(accountId, size, contribution)`, `Priorities(List<ItemRef>)`; `validate()` → `List<FieldError>` (e.g. cautious > usual) |
 | `FeedView` | `rev`, `computedFor: LocalDate`, `current: CurrentPeriodView` (dates, balances with source/asOf, holds, reviewCount), `canSpend: CanSpendView`, `payouts: List<PayoutView>` (k = 1…12: income corridor, deductions by group, `F` usual/cautious, marks), `savings: List<SavingsView>`, `warnings`, `suggestions` (confirm payout, payment match, "is this the delayed payout?"), `hints`, `layers: List<ScenarioLayer>` |
 | `CanSpendView` | `untilPayout`, `terms: List<CanSpendTerm(kind, amount, items)>`, `nextExpectedPayout`, `delayed`, `balanceAsOf?`; `perDay(LocalDate today)` → `Money?` (null when delayed; floor division) |
 | `SyncBatch` | `rev`, `changes: List<Change(entity, id, op: upsert/delete, row)>` (≤ 1,000 per batch), `hasMore`, `feed: FeedView?` (only on the last page) |
 | `DomainError` | `code` + `params`; codes in §8; the client localizes them |
 | `ImportLine` | `lineNo, amount, occurredOn, occurredAt?, merchant?, externalId?, statementLine` — the only statement data that leaves the device; unparsed lines, headers and footers never do |
+| `StatementKey` | `of(accountId, ImportLine, int occurrence)` → `String`: with a bank id: SHA-256(`"id"` ‖ accountId ‖ externalId); else SHA-256(`"line"` ‖ accountId ‖ date ‖ amount + normalized `statementLine` (lower case, whitespace runs → one space, trimmed) + occurrence (0-based index among lines of the same request with equal date, amount and normalized text, by `lineNo`) — UC-18.1, AC-158 |
+| `Shares` | `split(Money amount, ShareSpec spec, payer)` → `(payerShare, otherShare)`: equal / percent → the non-payer's share rounded half-even, payer gets the rest; amounts → checked to sum up (`sharesMismatch`) — AC-159 |
 | `Template` (sealed) | No sample texts: samples live only in the client's `template_samples`. `NotificationTemplate(package, amount/sign/balance/balanceKind/merchant/hold/code rules as regex with named groups)`, `StatementTemplate(fileType, features, encoding, separator, decimal, dateFormat, columns or pdfRegions → fields, sign, balance)`; `TemplateValidator.validate(t)` → `List<FieldError>` (also rejects unknown keys in the body); `TemplateExport.toPortable(t)` (drops ids, account bindings, samples) / `fromPortable(json)` throws `TemplateUnreadable` |
 | `ProvisionalFeed` | `apply(FeedView, List<PendingRecord>)` → `FeedView`: for each unsent transaction on an everyday primary account, balance and `untilPayout` change by its signed amount; an unsent `RecordBalance` or the `parsed.balance` of an unsent `RecordNotification` replaces the balance and shifts `untilPayout` by the difference; an unsent hold counts like a transaction (it reduces the available balance), and an unsent posting with the same `notificationKey` and amount as an unsent or known hold replaces it instead of adding; forecast rows untouched; result marked `provisional` |
 
@@ -75,10 +81,10 @@ Every command: `{id, type, payload}`. Result: `{rev, result}`. Handler group in 
 | Command (payload) | UC | Errors |
 |---|---|---|
 | `UpdateSettings(language?, timeZone?, thresholds?, modules?, setupStep?)` [Settings] | 2, 24 | `secondCurrencyModuleOff` |
-| `CreateAccount(name, type, currencyRole, balance)` · `ArchiveAccount` · `DeleteAccount` · `RestoreArchived(kind: account/goal/counterparty, id)` [Accounts] — archive/restore change `status`/`archived_at`, not plan versions; archived goals get no contribution | 2, 25 | `accountHasTransactions`, `accountHasSavings(list)` |
+| `CreateAccount(name, type, currencyRole, balance)` · `ArchiveAccount(accountId, balanceConfirmed)` (rejects while the account is the payout schedule's, a mandatory payment's or a transfer rule's account → `accountInUse(list)`; nonzero balance without `balanceConfirmed` → `balanceNotZero(amount)`; on success sets `account_id = null` on its `notification_sources`; waiting review items and holds are left as they are) · `DeleteAccount` · `RestoreArchived(kind: account/goal/counterparty, id)` [Accounts] — archive/restore change `status`/`archived_at`, not plan versions; archived goals get no contribution | 2, 25 | `accountHasTransactions`, `accountHasSavings(list)`, `accountInUse(list)`, `balanceNotZero` |
 | `RecordTransaction(accountId, amount, occurredAt, intent: everyday/review, assignment?, replacesReviewItemId?)` ★ [Ledger] — `assignment` only online (applied atomically); `replacesReviewItemId` closes an unrecognized item (UC-14.7, AC-118) | 15 | `futureDate`, `zeroAmount` |
 | `RecordBalance(accountId, amount, kind, at)` ★ [Ledger] | 15 | — |
-| `RecordNotification(sourceRef, notificationKey, package, postedAt, deviceId, deviceName, parsed?: {amount, isHold, merchant?, balance?, balanceKind})` ★ [Ledger] — `sourceRef` = client UUID v4 of the stored original; `postedAt` = `Notification.when` (see §5 client-only); `notificationKey` = SHA-256 of Android `StatusBarNotification.key` (the raw key never leaves the phone; used for hold → posting, AC-148); `deviceName` is snapshotted into the review item; `parsed == null` → unrecognized item; clears `warning_hidden` of the source (UC-13.4) | 12 | — |
+| `RecordNotification(sourceRef, notificationKey, package, postedAt, parsed?: {amount, isHold, merchant?, balance?, balanceKind})` ★ [Ledger] — `sourceRef` = client UUID v4 of the stored original; `postedAt` = `Notification.when` (see §5 client-only); `notificationKey` = SHA-256 of Android `StatusBarNotification.key` (the raw key never leaves the phone; used for hold → posting, AC-148); the device id and name come from the session (`sessions.device_id`, `device_name`), the name is snapshotted into the review item; `parsed == null` → unrecognized item with `reason` `notParsed`; the client sends no reason; the Ingestor itself looks up the source (user, session device, `package`): `account_id` null → `reason` `unbound` whatever the client sent (UC-12, AC-162); clears `warning_hidden` of the source (UC-13.4) | 12 | — |
 | `ImportStatement(fileName, fileHash, period, lines: List<ImportLine>, balance?, templateId, signatureInvalidAccepted)` [Ledger] | 16 | `fileAlreadyImported(date)` |
 | `EditTransaction(id, amount?, date?, time?, accountId?)` · `DeleteTransaction(id)` [Ledger] — a side of a transfer edits the transfer as a whole; snapshot inclusion and period membership follow from the new values (derived) | 25 | `payoutLinked`, `exchangeNeedsBothAmounts` |
 | `Assign(transactionId, Assignment, reason?, expectStatus?)` (review: `expectStatus: waiting` → second tap gets `alreadyReviewed`, treated as success; also change of assignment) · `Unassign(transactionId)` (cancel assignment, incl. "set aside by rule": ≥ threshold → item back to waiting, below → everyday, visible in history) · `MarkEveryday(reviewItemId)` · `DismissUnrecognized(reviewItemId)` · `ResolveDuplicate(reviewItemId, merge/different)` · `Unmerge(transactionId)` · `ResolveHold(transactionId, cancelled/keep)` · `CancelWithdrawal(transactionId)` [Review] | 11, 14, 18 | `reasonRequired`, `moduleDisabled`, `splitMismatch` |
@@ -86,14 +92,14 @@ Every command: `{id, type, payload}`. Result: `{rev, result}`. Handler group in 
 | `ConfirmPayout(expectedDate, amount, actualDate, transactionId?, noPayout, closingMarks[], deviations[], surplusTo?)` — one atomic command for the whole UC-9 dialog [Payout] | 9 | — (repeat → existing payout) |
 | `CorrectPayout(payoutId, amount, reason?)` · `ReplacePayoutTransaction(payoutId, transactionId, reason?)` · `AnswerDelayedPayout(transactionId, isPayout)` · `MarkPayment(itemId, occurrence, paid(transactionId?)/skipped/outside)` [Payout] | 4, 9 | `reasonRequired` |
 | `SaveTransferRule` · `DeleteTransferRule` · `ArchiveGoal(goalId, moveTo: MoveTo)` (same rules) [Savings] | 6, 25 | `itemNotDeletable` |
-| `SaveTemplate` · `DeleteTemplate` · `SaveNotificationSource(package, deviceId, templateId, accountId, silenceDays, warningHidden)` [Templates] | 12, 13, 17 | `templateInvalid(fields)` |
+| `SaveTemplate` · `DeleteTemplate` · `SaveNotificationSource(package, templateId, accountId, silenceDays, warningHidden)` · `DeleteNotificationSource(package)` (device from the session, U2) (past transactions stay, AC-174) [Templates] | 12, 13, 17 | `templateInvalid(fields)` |
 | `SaveCounterparty` · `ArchiveCounterparty` · `RecordDebt(counterpartyId, kind, amount, date, expectedDate?, transactionId?)` · `EditDebtRecord` · `DeleteDebtRecord` [Debts] | 20 | `counterpartyHasBalance` |
 | `RecordExchange(from{accountId, amount, transactionId?}, to{…}, date)` [Exchange] | 21 | `exchangeNeedsBothAmounts` |
-| `InvitePartner(login)` · `AnswerInvitation(pairId, accept)` (invitee only; inviter → `notFound`) · `BreakPair(pairId)` · `RecordSharedExpense(pairId, amount, date, payer, shares, transactionId?)` · `EditSharedExpense` · `DeleteSharedExpense` · `RecordSettlement(pairId, amount, date, transactionId?)` [Sharing] — handlers write only `pairs`, `shared_expenses`, `settlements`, `shared_history`; `transactionId` links only the caller's own transaction and is never replicated to the partner; the partner's effects are computed by FeedBuilder | 22, 23 | `userNotFound`, `invitationRejected(self/linked/currency)`, `sharesMismatch`, `pairBroken` |
+| `InvitePartner(login)` · `AnswerInvitation(pairId, accept)` (invitee only; inviter → `notFound`) · `BreakPair(pairId)` · `RecordSharedExpense(pairId, amount, date, payer, shares, transactionId?)` (shares via `Shares.split`) · `EditSharedExpense` · `DeleteSharedExpense` · `RecordSettlement(pairId, amount, date, transactionId?)` [Sharing] — handlers write only `pairs`, `shared_expenses`, `settlements`, `shared_history`; `transactionId` links only the caller's own transaction and is never replicated to the partner; the partner's effects are computed by FeedBuilder | 22, 23 | `userNotFound`, `invitationRejected(self/linked/currency)`, `sharesMismatch`, `pairBroken` |
 | `SaveScenario` · `ToggleScenario` · `DeleteScenario` · `ApplyScenario(id, reason)` [Scenarios] | 19 | `reasonRequired` |
 | `TerminateSession(sessionId)` [Sessions] | 1 | — |
 
-★ offline-capable. All other commands need a connection; the client shows "server connection needed" without sending (AC-69).
+★ offline-capable. All other commands need a connection; the client shows "server connection needed" without sending (AC-69, AC-195).
 
 ### 4.4 HTTP API (HTTPS via the reverse proxy — phase 3; JSON; `Authorization: Bearer <token>`)
 
@@ -105,26 +111,26 @@ Every command: `{id, type, payload}`. Result: `{rev, result}`. Handler group in 
 | GET | `/v1/sync?since=&feedFor=&wait=` | — | `SyncBatch` page; `since=0` replays the compacted change log (full replica for a new device); returns at once if `rev > since` or the cached feed is not for `feedFor`, else after a change or `wait` (≤ 25 s) | 401 `sessionExpired` / `sessionTerminated` | session |
 | POST | `/v1/commands` | `Command` | `CommandResult` | 422 `DomainError`; 403 `passwordChangeRequired` | session |
 | POST | `/v1/import/preview` | `ImportRequest` (as `ImportStatement`) | `ImportPreview(lines: new/known/duplicate/hold, total, alreadyImportedAt?)`; the client adds its own unparsed lines | 422 | session |
-| GET | `/v1/export` | — | `vektor-export-<date>.json` (UC-25.6) | — | session |
+| GET | `/v1/export` | — | `vektor-export-<date>.json`: `{formatVersion: 1, exportedAt, <one list per entity of UC-25.6, always present>}` (AC-171) | — | session |
 | DELETE | `/v1/me` | `{password}` | 204 | 422 `wrongPassword` (throttled like login) | session |
 | GET | `/health` | — | `{status, db}` 200 / 503 (used by phase 3) | — | none |
 
-Body limit: 8 MiB for `/v1/import/preview` and `ImportStatement` (10,000 `ImportLine`s fit), 1 MiB otherwise. `TempPasswordGate` (middleware): a session created with a temporary password may call only `/v1/auth/password` and `/v1/auth/logout`; everything else → 403 `passwordChangeRequired`. Web build is served same-origin, no CORS (phase 3).
+Body limit: 16 MiB for `/v1/import/preview` and `ImportStatement` (10,000 `ImportLine`s of 1,000 characters are about 10 MB of JSON, S-16h), 1 MiB otherwise. `TempPasswordGate` (middleware): a session created with a temporary password may call only `/v1/auth/password` and `/v1/auth/logout`; everything else → 403 `passwordChangeRequired`. Web build is served same-origin, no CORS (phase 3).
 
 ### 4.5 Server classes (`server/lib/src`)
 
 | Class | Methods | Notes |
 |---|---|---|
-| `AuthService` | `login(login, password, deviceId, deviceName)` → `(Session, token)`; `authenticate(token)` → `AuthContext(userId, sessionId, mustChangePassword)` or throws `SessionExpired` (row ended with reason `idle`) / `SessionTerminated` (any other end reason, or unknown token — V1); `changePassword(ctx, current, next)`; `logout(ctx)`; `createUser(login)` → temp password; `resetPassword(login)` → temp password; `listUsers()` → `List<(login, lastSignInAt)>` | Throttle per login string (existing or not) 5 fails → 15 min, shared with current-password checks; stale `login_throttle` rows purged daily; login order: throttle → `verify` (dummy hash for unknown logins) → temporary-password expiry, so a wrong password on an expired temporary password is `wrongCredentials`. Temporary password: 16 chars from `Random.secure`, expires 72 h after create/reset; token: 32 bytes `Random.secure`. `changePassword` checks `PasswordPolicy` and ends the user's other sessions. `AuthLog` writes `auth_events` (login ok/failed/locked/busy, password changed, session ended with reason, reset) with user id, session id, device, client IP — never passwords or tokens; client IP = `X-Forwarded-For` only when the peer address is `VEKTOR_TRUSTED_PROXY`, else the peer address; rows older than 90 days purged daily. A session created with a temporary password ends at `temp_password_expires_at` |
+| `AuthService` | `login(login, password, deviceId, deviceName)` → `(Session, token)`; `authenticate(token)` → `AuthContext(userId, sessionId, mustChangePassword)` or throws `SessionExpired` (row ended with reason `idle`) / `SessionTerminated` (any other end reason, or unknown token — V1); `changePassword(ctx, current, next)`; `logout(ctx)`; `createUser(login)` → temp password; `resetPassword(login)` → temp password; `listUsers()` → `List<(login, lastSignInAt)>`; `deleteMe(ctx, password)` (throttled like login; under the user's advisory lock deletes all user rows, turns sessions into tombstones, nulls `pairs.user_*`, deletes `auth_events`) | Throttle per login string (existing or not) 5 fails → 15 min, shared with current-password checks; stale `login_throttle` rows purged daily; login order: throttle → `verify` (dummy hash for unknown logins) → temporary-password expiry, so a wrong password on an expired temporary password is `wrongCredentials`. Temporary password: 16 chars from `RandomSource` (production `SecureRandomSource`), alphabet index by rejection sampling, expires 72 h after create/reset; token: 32 bytes from `RandomSource`. The failed-attempt count resets after a successful sign-in and when a lock ends (AC-187). `changePassword` checks `PasswordPolicy` and ends the user's other sessions. `AuthLog` writes `auth_events` (user_created, login ok/failed/locked/busy, password changed, session ended with reason, reset) with user id, session id, device, client IP — never passwords or tokens; client IP = `X-Forwarded-For` only when the peer address is `VEKTOR_TRUSTED_PROXY`, else the peer address; rows older than 90 days purged daily. A session created with a temporary password ends at `temp_password_expires_at` |
 | `PasswordHasher` | `hash(String)` → `String`; `verify(String, String)` → `bool` | argon2id (pointycastle), m = 19 MiB, t = 2, p = 1; runs in `Isolate.run`; at most `maxConcurrentHashes` = 2, a request waits ≤ 2 s for a slot, else 429 `loginBusy` |
 | `CommandService` | `execute(AuthContext, Command)` → `CommandResult`; `previewImport(AuthContext, ImportRequest)` → `ImportPreview` | One PG transaction: `pg_advisory_xact_lock(userKey)` (pair commands lock both users in id order) → `applied_commands` lookup (stores `session_id`) → `CommandHandler` from `HandlerRegistry` → `ChangeLog.record` → rev bump → insert `applied_commands` → commit → `RevNotifier.bump`. Preview runs the same `Ingestor` path and rolls back |
 | `CommandHandler<C>` (interface) | `handle(ScopedDb, C)` → `Object?` | One class per group of table 4.3; `HandlerRegistry.of(Command)` → `CommandHandler` |
-| `ScopedDb` | `ScopedDb(Tx, UserId)`; `query(sql, params)` — every store function takes a `ScopedDb` and filters by its user; pair rows via `requireMember(pairId)` | The only way handlers and loaders reach Postgres; raw `Db` is imported only inside `store/` (D-17) |
+| `ScopedDb` | `ScopedDb(Tx, UserId)`; `query(sql, params)` (parameters only, never interpolated SQL; `@internal` as documentation only) — called only by named store functions in `store/` that add `user_id` themselves (every upsert has `user_id` in its conflict target); pair rows via `requireMember(pairId)` | Handlers and loaders call store functions, never `query`; rule `scoped_db_query_outside_store` in `tool/code_rules.dart`: a `.query(` call on `ScopedDb` or an import of `store/db.dart` in a file outside `server/lib/src/store/` fails (D-17) |
 | `ReplicaCodec` | `encode(entity, row, forUser)` → `Map` | Per-entity column whitelist used by `ChangeLog.since` and `Exporter`: `users` → login + settings; `sessions` → id, device_id, device_name, created_at, last_seen_at; a payer's transaction link is omitted for the partner |
-| `Ingestor` | `recordTransaction(ScopedDb, Incoming)` → `TransactionId`; `recordSnapshot(ScopedDb, IncomingSnapshot)` | Order: 1 dedupe by `sourceRef` (transactions) or statement id; a parsed `RecordNotification` whose `sourceRef` matches an unrecognized review item creates the transaction and resolves the item (re-run, UC-17.6); a dismissed item is not revived (no transaction); an item replaced by a manual entry goes on to the duplicate check → 2 hold/posting match and 3 duplicate candidate (`DuplicateMatcher`): a match creates a review item and supersedes the large check (the new side is not counted until decided) → 4 `TransferMatcher` + 5 `TransferRules` → 6 threshold on the resulting (merged) event → 7 `DiscrepancyResolver.lateArrival` reduces a phantom; the late transaction itself keeps its own classification from step 6 (AC-138, AC-142). A snapshot that becomes freshest → `DiscrepancyResolver.compare` (item 7) |
+| `Ingestor` | `recordTransaction(ScopedDb, Incoming)` → `TransactionId`; `recordSnapshot(ScopedDb, IncomingSnapshot)` | Order (spec UC-18.6): 1 dedupe by `sourceRef` (transactions) or `StatementKey` (statement lines; unique per user in `transactions.statement_key`); a parsed `RecordNotification` whose `sourceRef` matches an unrecognized review item creates the transaction and resolves the item (re-run, UC-17.6); a dismissed item is not revived (no transaction); an item replaced by a manual entry goes on to the duplicate check → 2 hold/posting match and 3 duplicate candidate (`DuplicateMatcher`): a match creates a review item and supersedes the large check (the new side is not counted until decided) → 4 `TransferMatcher` + 5 `TransferRules` → 6 threshold on the resulting (merged) event → 7 `DiscrepancyResolver.lateArrival` reduces a phantom; the late transaction itself keeps its own classification from step 6 (AC-138, AC-142). A snapshot that becomes freshest → `DiscrepancyResolver.compare` (item 7) |
 | `TransferMatcher` | `pair(UserState, Transaction t)` → `Transaction?` | Opposite side on another own account, same amount, ± 3 d |
 | `TransferRules` | `match(List<TransferRule>, Transfer)` → `TransferRule?` | Exact amount; source account optional (UC-6.5) |
-| `DuplicateMatcher` | `candidate(UserState, Transaction t)` → `Transaction?`; `holdFor(UserState, Transaction posting)` → `Transaction?` | Other source, ± 3 d, 10 % for notification vs statement; skips `dismissed_pairs`; `holdFor`: a statement posting matches a hold by account, amount (10 % FX tolerance) and ± 3 days; a notification posting matches by `package` + `notification_key` + amount (UC-18.3) |
+| `DuplicateMatcher` | `candidate(UserState, Transaction t)` → `Transaction?`; `holdFor(UserState, Transaction posting)` → `Transaction?` | Other source, ± 3 d, 10 % for notification vs statement (both bounds inclusive, dates in the account's time zone); also a statement line of another import with the same account, date and amount but another `StatementKey` (re-issued statement); skips `dismissed_pairs`; `holdFor`: a statement posting matches a hold by account, amount (10 % FX tolerance) and ± 3 days; a notification posting matches by `package` + `notification_key` + amount (UC-18.3) |
 | `DiscrepancyResolver` | `compare(UserState, BalanceSnapshot s)` → `Money`; `lateArrival(UserState, Transaction t)` → `Transaction?` | Spec "Account balance" item 7 |
 | `AssignmentService` | `assign(ScopedDb, txId, Assignment, reason?)`; `unassign(ScopedDb, txId)` | Unassign: a merged own transfer returns to `OwnTransfer` (history), never everyday; a single unpaired side ≥ threshold returns to the queue (a review item is created if none existed, e.g. rule-assigned), below threshold → everyday. Reverts the old assignment's side records, applies the new one, writes `transaction_history` (UC-14.5, UC-25 table). The assignment lives on `transfers` if the transaction is part of one, else on `transactions`. Spend above accumulated (UC-11): `FromGoal`/`FromCushion` stores `covered` = min(amount, accumulated without this transaction at the transaction's moment) in a `savings_events` row, frozen; the rest counts as a large expense; only an edit of this transaction recomputes `covered` (with history) |
 | `StateLoader` | `load(ScopedDb)` → `UserState` | Immutable aggregate of all the user's rows (+ rows of their pairs) |
@@ -145,18 +151,19 @@ Logging: request log = method, path, status, ms, user id; never bodies or `Autho
 
 | Class | Methods | Notes |
 |---|---|---|
-| `LocalDb` (drift, implements `ReplicaStore`) | replica tables mirroring §5, `feed_cache`, `outbox`, `original_notifications`, `template_samples`; `watchFeed()`, `watchReview()`, … streams; `wipe()` | One file per `sha256(serverUrl + login)`. Android: opened through one drift isolate registered in `IsolateNameServer` as `vektor_db`, shared by the UI and capture engines; web: drift's own web worker, one engine. iOS: file marked `NSURLIsExcludedFromBackupKey` |
-| `SessionPrefs` | `token`, `serverUrl`, `login`, `deviceId` (read/write) | `flutter_secure_storage` (Keychain / Keystore / libsecret; browser storage on web); without a keyring (Linux) the token is kept in memory for this run only, never in a file. The token is never written to `LocalDb`, outbox or logs; `serverUrl` + `login` prefill sign-in (AC-70) |
+| `LocalDb` (drift, implements `ReplicaStore`) | replica tables mirroring §5, `feed_cache`, `outbox`, `original_notifications`, `template_samples`; `saveOriginal(OriginalNotification)`; `watchFeed()`, `watchReview()`, … streams; `wipe()` | One file per `sha256(serverUrl + login)`. Android: opened through one drift isolate registered in `IsolateNameServer` as `vektor_db`, shared by the UI and capture engines; web: drift's own web worker, one engine. iOS: file marked `NSURLIsExcludedFromBackupKey` |
+| `SessionPrefs` | `token`, `serverUrl`, `login`, `deviceId` (read/write) | `flutter_secure_storage` (Keychain / Keystore / libsecret; browser storage on web); without a keyring (Linux) the token is kept in memory for this run only, never in a file; `serverUrl`, `login` and `deviceId` (not secret) go to a plain preferences file. `deviceId` survives sign-out. The token is never written to `LocalDb`, outbox or logs; `serverUrl` + `login` prefill sign-in (AC-70) |
 | `SignOut` | `run({required bool confirmedUnsent})`; `wipeAfterTermination()` | After the unsent-records warning: `ApiClient.logout()` → `LocalDb.wipe()` (deletes the file incl. originals, outbox, samples) → Android: `NotificationChannel.setWatchedPackages([])`, `RawInbox` cleared, capture engine stopped → clear `token`. `SessionTerminated` (401 from another device's termination or an admin reset) → same wipe without logout. `SessionExpired` (90-day idle) keeps the data |
 | `NotificationChannel` | `Stream<RawNotification> drain()`; `bool isAccessGranted()`; `Stream<bool> accessGranted` (re-checked on resume); `openAccessSettings()`; `setWatchedPackages(List<String>)`; `setSilenceConfig(...)` | MethodChannel `vektor/notifications`; `FakeNotificationChannel` in tests |
-| `NotificationIngest` | `drainOnce()` | Per raw notification: skip if `(package, key, textHash, postedAt)` exists (re-delivery); parse with `NotificationParser` via `ParseRunner` (1 s); code-flagged → dropped, never stored; else insert into `original_notifications` with `sourceRef` = new UUID v4; `SyncEngine.record(RecordNotification)`; purge originals > 90 days |
+| `NotificationIngest` | `drainOnce()` | Per raw notification: skip if `(package, key, textHash, postedAt)` exists (re-delivery); parse with `NotificationParser` via `ParseRunner` (1 s); code-flagged → dropped, never stored; else `LocalDb.saveOriginal` with `sourceRef` = new UUID v4; `SyncEngine.record(RecordNotification)` with `parsed` or `parsed: null` — never a `reason` (unknown fields are rejected by `CommandCodec`; the server decides `unbound`); purge originals older than 90 days by `postedAt` date; preview and re-run also filter by age when reading, so a purge not yet run never exposes older texts (AC-175) |
 | `NotificationParser` | `parse(NotificationTemplate, String text)` → `ParsedNotification?` | Also used for preview and re-run (UC-17.3, 17.6); re-run reuses the stored `sourceRef` |
 | `TemplateDraft` | `fromText(String text)` → `NotificationTemplate` | "Create a template from this text": digit runs → `\d` classes (`\d+([.,]\d+)?` for amounts), literal runs longer than `maxLiteralRun` = 24 chars → `.*?`; the text itself goes only to `template_samples` |
 | `ParseRunner` (interface) | `run<T>(Task<T>, Duration timeout)` → `T` (throws `ParseTimeout`) | `IsolateParseRunner` (native: `Isolate.spawn`, killed on timeout); `WorkerParseRunner` (web: Web Worker compiled from `app/web/parse_worker.dart`, `terminate()` on timeout) |
 | `ContainerUnpacker` | `unpack(bytes, {password})` → `Unpacked(files, signature: valid/invalid/none)` | Runs via `ParseRunner` (30 s); decompressed output capped at 100 MiB → `Unreadable(tooLarge)`. `.p7s` CMS: content + signature checked against the signer certificate inside; PDF attachments; throws `WrongPassword`, `Unreadable(reason)` |
+| `FileAccess` (interface; `PlatformFileAccess` over `file_picker` / `file_saver`, `FakeFileAccess` for tests) | `pick(types)` → `PickedFile?`; `save(name, Stream<List<int>> bytes)` | The only way StatementImport reads a picked file and the export (UC-25.6) is saved; the user chooses the location — the saved export is plaintext outside the sandbox (§12 residual risk) |
 | `PdfReader` (interface; `PdfiumReader`, `FakePdfReader` for tests) | `open(bytes, {password})` → `PdfDoc(pages: text runs with boxes, attachments)` | pdfium via `pdfrx` (version pinned) |
 | `StatementParser` | `parse(StatementTemplate, Unpacked)` → `ParsedStatement(lines, unparsed(lineNo, reason), period, balance?)` | Via `ParseRunner`, 30 s; `TemplateMatcher.pick(templates, Unpacked)` → `Template?` |
-| `StatementImport` | `preview(file, password?)` → `ImportPreview`; `confirm(preview, {importAnyway})` | Online only; rejects files > 20 MiB or > 10,000 lines before parsing (`fileTooLarge`); `fileHash` = SHA-256 of file bytes; password kept in memory for one call; sends only `ImportLine`s |
+| `StatementImport` | `preview(file, password?)` → `ImportPreview`; `confirm(preview, {importAnyway})` | Online only; rejects files > 20,000,000 bytes or > 10,000 lines before parsing (`fileTooLarge`, AC-169); `fileHash` = SHA-256 of file bytes; password kept in memory for one call; sends only `ImportLine`s |
 
 Android (Kotlin, `app/android/.../vektor/`): `VektorListenerService` (protected by `BIND_NOTIFICATION_LISTENER_SERVICE`; filters by watched packages; drops notifications with hidden content before writing; writes `RawInbox` SQLite, rows deleted when drained; starts/pings the capture engine with entrypoint `captureMain`), `RawInbox`, `SilenceWorker` (WorkManager, every 6 h: one system notification per silence episode, episode = last caught time). Manifest: `allowBackup=false`, `dataExtractionRules` and `fullBackupContent` exclude everything, every other component `exported=false`.
 
@@ -173,7 +180,7 @@ UI state: screens subscribe to `LocalDb` streams (`StreamBuilder`) and call `Syn
 | Navigation or snackbar after a result | In the same event handler after `await` (guarded by `context.mounted`) |
 | Per-day number for "today" | Computed in `build` from `CanSpendView.perDay(today)` (pure) |
 
-Check: `app/test/code_rules_test.dart` (package `analyzer`) fails if any `pubspec.yaml` depends on `flutter_hooks`, or if an `initState`/`didChangeDependencies` body contains anything other than `super.…()` calls and assignments of constructor calls (scenario 31).
+Check (static, lefthook and CI): `dart run tool/code_rules.dart` (package `analyzer`) fails if any `pubspec.yaml` depends on `flutter_hooks`, or if an `initState`/`didChangeDependencies` body contains anything other than `super.…()` calls and assignments of constructor calls.
 
 ## 5. Data (PostgreSQL)
 
@@ -184,19 +191,19 @@ All tables have `user_id uuid not null` (except pair tables) and `rev bigint` of
 | `users` | login unique, password_hash, password_temporary, temp_password_expires_at, language, primary_currency, second_currency?, time_zone, threshold_primary, threshold_second?, modules text[], setup_step, rev, last_sign_in_at | Personal: login. No financial data |
 | `login_throttle` | login pk, failed_count, locked_until | Also for unknown logins |
 | `auth_events` | at, kind, login, user_id?, session_id?, device_id?, ip | Personal (IP); 90-day retention; deleted with the user |
-| `sessions` | token_hash unique (SHA-256), user_id? (null after user deletion), device_id, device_name, temporary (bool), created_at, last_seen_at, ended_at?, end_reason? (logout/terminated/password_changed/reset/idle/user_deleted/temp_expired) | `last_seen_at` written at most every 10 min; ended rows kept so the device learns why: `idle` rows are never purged (a device back after any time still gets `sessionExpired`, AC-150), other reasons purged after 180 days (an unknown token is `sessionTerminated` anyway). On user deletion the rows become tombstones with only `token_hash`, `end_reason = user_deleted`, `ended_at` (user and device fields nulled), and the user's `auth_events` are deleted at once; replicated via `ReplicaCodec` (no `token_hash`) for the device list (UC-1.5) |
+| `sessions` | token_hash unique (SHA-256), user_id? (null after user deletion), device_id, device_name, temporary (bool), created_at, last_seen_at, ended_at?, end_reason? (logout/terminated/password_changed/reset/idle/user_deleted/temp_expired) | `last_seen_at` written at most every 10 min, so idle expiry can come up to 10 min early (AC-166 edges keep a 1 h margin); ended rows kept so the device learns why: `idle` rows are never purged (a device back after any time still gets `sessionExpired`, AC-150), other reasons purged after 180 days (an unknown token is `sessionTerminated` anyway). On user deletion the rows become tombstones with only `token_hash`, `end_reason = user_deleted`, `ended_at` (user and device fields nulled), and the user's `auth_events` are deleted at once; replicated via `ReplicaCodec` (no `token_hash`) for the device list (UC-1.5) |
 | `applied_commands` | (user_id, command_id) pk, session_id, result jsonb, applied_at | Exactly-once |
 | `change_log` | (user_id, rev) index, unique (user_id, entity, entity_id), op | Sync cursor source; compacted (one row per entity) |
 | `accounts` | name, type, currency_role, status (active/archived), archived_at? | |
 | `balance_snapshots` | account_id, amount, kind, source, moment, moment_rank, recorded_at, transaction_id?, import_id? | |
-| `transactions` | account_id, amount (signed), occurred_at?, occurred_on, source, source_ref (unique per user), notification_key? (SHA-256 of the key), external_id?, status (hold/posted/cancelled), kind (everyday/large/discrepancy), assignment jsonb (null when `transfer_id` is set — the transfer holds it), transfer_id?, merged_into?, discrepancy_of_snapshot?, remaining? (for discrepancy), import_id?, merchant?, statement_line?, deleted_at? | Financial |
+| `transactions` | account_id, amount (signed), occurred_at?, occurred_on, source, source_ref (unique per user), notification_key? (SHA-256 of the key), external_id?, statement_key? (unique per user), status (hold/posted/cancelled), kind (everyday/large/discrepancy), assignment jsonb (null when `transfer_id` is set — the transfer holds it), transfer_id?, merged_into?, discrepancy_of_snapshot?, remaining? (for discrepancy), import_id?, merchant?, statement_line?, deleted_at? | Financial |
 | `transaction_history` | transaction_id, at, field, was, became | "was → became" |
 | `transfers` | debit_tx?, credit_tx?, assignment jsonb, by_rule | One event, two sides |
-| `review_items` | kind (large/unrecognized/duplicate/discrepancy), status, transaction_id?, other_transaction_id?, package?, device_id?, device_name (snapshot at creation, for "text on device <name>"), source_ref? | No text column (AC-63) |
+| `review_items` | kind (large/unrecognized/duplicate/discrepancy), reason? (unrecognized: notParsed/unbound), status, transaction_id?, other_transaction_id?, package?, device_id?, device_name (snapshot at creation, for "text on device <name>"), source_ref? | No text column (AC-63) |
 | `dismissed_pairs` | tx_a, tx_b, at | |
 | `imports` | file_name, file_hash (unique per user), period_from, period_to, line_count, template_id, imported_at | |
 | `templates` | kind, body jsonb (no samples), version | |
-| `notification_sources` | (device_id, package) unique, device_name, template_id, account_id, last_notification_at, silence_days (3), warning_hidden | |
+| `notification_sources` | (user_id, device_id, package) unique — one phone can hold sources of several users (U2, AC-184), device_name, template_id, account_id? (null after `ArchiveAccount`), chosen_at, last_notification_at, silence_days (3), warning_hidden | |
 | `transfer_rules` | to_account, from_account?, amount, target jsonb | |
 | `plan_items` / `plan_versions` | item: kind, status (active/archived/deleted), archived_at?; version: seq, kind (added/changed/deleted/undo), effective_from, reason?, data jsonb, was jsonb, goal_dates jsonb?, created_at | Plan at date D = latest non-undone version per item with `effective_from ≤ D` |
 | `periods` | kind (initial/regular), status, start_date, end_date?, payout_id?, allocation jsonb, next_expected_date, next_forecast jsonb (whole k = 1 `PayoutView`: corridor + F₁), goal_dates jsonb (before → after), closed_at | Snapshot fields frozen (AC-21, AC-59). `next_expected_date` fixes the identity of the next payout when the period opens; a schedule change applies from the payout after it; with no schedule yet (initial period, UC-2), the first schedule sets `next_expected_date` at once |
@@ -217,36 +224,253 @@ Client-only (drift): `original_notifications(id = sourceRef, package, key, text_
 
 ## 6. Flows
 
-Flow 1 (matches the Logical diagram steps ①–⑩): a notification updates "can spend".
+Generated from `docs/scenarios.json` (`flow: true`) by `scenarios.py flows`; do not edit between the markers. S-1 is the Logical diagram's numbered run. S-10 in words: the client collects the whole UC-9 dialog locally (cancel = nothing sent); the Payout handler returns the existing payout if `payouts(expected_date)` exists (AC-17), else closes the open period (marks, `not_marked` for the rest, reserve entries unless initial, deadline-passed marks), inserts the payout with `expected_at_confirm` and `forecast_at_prev_open`, opens the period with fixed by-date contributions and `next_forecast` = F₁ — one transaction. S-17: the server repeats the preview path on confirm and commits; file bytes and password are dropped from memory.
+
+<!-- flows:begin -->
+
+### S-1: A bank notification updates "can spend" (UC-12, UC-8)
+
 ```mermaid
 sequenceDiagram
-  participant B as Banking app
-  participant NB as NotificationBridge
-  participant NI as NotificationIngest
-  participant L as LocalStore
-  participant S as SyncEngine
-  participant A as HttpApi
-  participant C as CommandService
-  participant F as FeedBuilder
-  participant P as Postgres
-  B->>NB: posts notification (1)
-  NB->>NI: raw notification from RawInbox (2)
-  NI->>L: original text + outbox RecordNotification (3); screens show ProvisionalFeed
-  S->>L: reads outbox (4)
-  S->>A: POST /v1/commands (5)
-  A->>C: execute(ctx, cmd) (6)
-  C->>P: lock, ingest, change_log, rev+1 (7)
-  S->>A: GET /v1/sync?since (long-poll wakes)
-  A->>F: build for new rev (8)
-  F->>P: StateLoader.load (9)
-  A-->>S: SyncBatch(changes, feed)
-  S->>L: applyBatch; outbox entry sent (4)
-  L-->>Screens: streams emit (10)
+    participant svc as VektorListenerService
+    participant inbox as RawInbox
+    participant ch as NotificationChannel
+    participant ni as NotificationIngest
+    participant pr2 as ParseRunner
+    participant np as NotificationParser
+    participant db as LocalDb
+    participant engine as SyncEngine
+    participant replica as ReplicaStore
+    participant prov as ProvisionalFeed
+    participant apiclient as ApiClient
+    participant httpapi as HttpApi
+    participant auth as AuthService
+    participant cs as CommandService
+    participant handler as CommandHandler<C>
+    participant ing as Ingestor
+    participant dr as DiscrepancyResolver
+    participant dm as DuplicateMatcher
+    participant tm as TransferMatcher
+    participant tr as TransferRules
+    participant log as ChangeLog
+    participant rev as RevNotifier
+    participant fb as FeedBuilder
+    participant loader as StateLoader
+    participant sdb as ScopedDb
+    participant csc as CanSpendCalculator
+    participant bal as BalanceCalculator
+    participant scope as AppScope
+    alt app removed from the chosen apps (S-1g)
+        Note over svc: no original, no transaction, no queue item; earlier transactions and originals remain
+    else item viewed on a device that did not catch it (S-1j)
+        Note over svc: item without text, "text on device <name>" with the catching device's name
+    else app not chosen (S-1k)
+        Note over svc: no saved text, no transaction, no queue item
+    else UI closed, phone rebooted (M-1.2) (S-1n)
+        Note over svc: notification still caught and recorded; reason: process death and reboot behaviour differ per vendor firmware
+    else reference phone (M-2.3) (S-1o)
+        Note over svc: can spend changes within 5 s; reason: the spec number is defined on the reference phone
+    else otherwise
+        svc->>inbox: listener stores it
+        ch->>inbox: drained over MethodChannel
+        ni->>ch: drain()
+        alt same notification again, reused key, hold then posting (S-1e)
+            Note over svc: re-delivery: one transaction; same key with another time: two (client capture harness)
+        else original older than 90 days (S-1h)
+            Note over svc: 90 days old: in preview and re-run; 91 days: deleted, its transaction remains
+        else otherwise
+            ni->>pr2: parse, 1 s timeout
+            ni->>np: parse()
+            alt template did not match, or hidden content (S-1d)
+                Note over svc: unrecognized item in the queue, full text only on this phone; a hidden-content notification creates nothing
+            else otherwise
+                ni->>db: saveOriginal()
+                ni->>engine: RecordNotification
+                engine->>replica: enqueue()
+                alt no connection (S-1a)
+                    prov->>prov: ProvisionalFeed over the cached feed
+                    Note over svc: record stays in the outbox; feed shows "can spend" 30 lower, marked provisional; sent once later (S-28)
+                else offline: unsent hold 45, then unsent posting with the same key (S-1b)
+                    prov->>prov: posting replaces the unsent hold
+                    Note over svc: provisional balance 45 lower once: the unsent posting replaces the unsent hold
+                else otherwise
+                    engine->>apiclient: POST /v1/commands
+                    alt what reaches the server (S-1i)
+                        Note over svc: no notification text in any outgoing command, review item or template (capture harness with a recording test server)
+                    else otherwise
+                        httpapi->>auth: authenticate()
+                        httpapi->>cs: execute()
+                        cs->>handler: Ledger handler
+                        handler->>ing: recordTransaction()
+                        alt amount at or above the threshold (S-1c)
+                            Note over svc: review item "large", no everyday transaction; balance from the text recorded; exactly 200.00 queued, 199.99 everyday; same edge for a snapshot discrepancy
+                        else notification carries a balance (S-1f)
+                            handler->>ing: recordSnapshot()
+                            ing->>dr: snapshot vs calculated balance
+                            Note over svc: balance 950 in both cases, not 900
+                        else posting after a hold (notification or statement) (S-1l)
+                            Note over svc: merge "hold -> posting" offered; balance changes by 45 once until decided
+                        else snapshot differs from the calculated balance (S-1m)
+                            Note over svc: unknown 250 queued, 50 everyday; 50 + 50 everyday; unknown inflow 300; open hold counted: no item
+                        else otherwise
+                            ing->>dm: 2 hold -> posting
+                            ing->>dm: 3 duplicate
+                            ing->>tm: 4 own transfer
+                            ing->>tr: 5 transfer rule
+                            ing->>dr: 7 phantom
+                            cs->>log: record()
+                            cs->>rev: bump()
+                            engine->>apiclient: GET /v1/sync (long-poll)
+                            httpapi->>rev: wait()
+                            httpapi->>log: since()
+                            httpapi->>fb: feedFor()
+                            fb->>loader: load()
+                            loader->>sdb: query()
+                            fb->>csc: compute()
+                            csc->>bal: current()
+                            engine->>replica: applyBatch()
+                            scope->>db: screens rebuild
+                        end
+                    end
+                end
+            end
+        end
+    end
 ```
 
-Flow 2: payout confirmation (UC-9). The client collects all choices (closing marks, allocation deviations, surplus target) locally; cancel = nothing sent. `ConfirmPayout` → handler: if `payouts(expected_date)` exists → return it (AC-17); else close the open period (write marks, `not_marked` for the rest, reserve replenish/consume entries unless initial, deadline-passed marks), insert the payout with `expected_at_confirm` and `forecast_at_prev_open` (from the closing period's `next_forecast`), open the period (`allocation` with fixed by-date contributions from `ContributionPolicy`, `next_forecast` = F₁ from `FeedBuilder` on the new state) — all in one transaction.
+### S-10: Confirm a payout: close the period, allocate (UC-9)
 
-Flow 3: statement import (UC-16). `ContainerUnpacker` → `TemplateMatcher` → `StatementParser` (isolate) → `POST /v1/import/preview` (Ingestor on a rolled-back transaction marks each line new / known / duplicate candidate / hold match) → user confirms → `ImportStatement` (same lines, `fileHash`) → server repeats the path and commits; the file bytes and password are dropped from memory.
+```mermaid
+sequenceDiagram
+    participant engine as SyncEngine
+    participant apiclient as ApiClient
+    participant httpapi as HttpApi
+    participant auth as AuthService
+    participant cs as CommandService
+    participant handler as CommandHandler<C>
+    participant loader as StateLoader
+    participant cp as ContributionPolicy
+    participant fb as FeedBuilder
+    participant log as ChangeLog
+    participant rev as RevNotifier
+    alt confirmation cancelled midway (S-10a)
+        Note over engine: nothing sent, period not opened, feed shows "payout awaiting confirmation"
+    else linked transaction replaced or amount corrected (S-10g)
+        Note over engine: same amount: snapshot unchanged; different amount or correction needs a reason, "2,000 -> 1,800", short by 200
+    else otherwise
+        engine->>apiclient: ConfirmPayout
+        httpapi->>auth: authenticate()
+        httpapi->>cs: execute()
+        cs->>handler: Payout handler
+        alt same payout confirmed again (double tap, two devices at once, statement repeat) (S-10b)
+            handler->>loader: payout of this expected date exists
+            Note over engine: existing payout returned; one payout, one period
+        else items left open at closing (S-10c)
+            Note over engine: skipped / not marked stay in N; carried appears only in N+1; undeposited asap: skip / carry / transfer happened
+        else payout below the plan (S-10d)
+            Note over engine: "short by 300", cut offer from the end; nothing cut without confirmation
+        else payout above the plan (S-10e)
+            Note over engine: 200 not allocated; "to the cushion" adds a planned contribution only
+        else no payout, inflow later (S-10f)
+            Note over engine: payout 0 on the expected date; "is this the delayed payout?" only for a large non-transfer inflow; yes = 0 -> 1,900
+        else first payout after the initial period (S-10h)
+            Note over engine: no closing list, no reserve, no undeposited or line in the initial period; no forecast -> fact
+        else otherwise
+            handler->>loader: state inside the transaction
+            handler->>cp: fixes by-date contributions
+            handler->>fb: F1 -> next_forecast
+            cs->>log: record()
+            cs->>rev: bump()
+            alt expected income changed after confirmation (S-10i)
+                Note over engine: closed snapshot unchanged: "forecast 1,800-2,400 -> fact 2,100"
+            else withdrawal or balance change within the period (S-10j)
+                Note over engine: by-date contribution fixed at period open does not change
+            end
+        end
+    end
+```
+
+### S-17: Import a statement (UC-16)
+
+```mermaid
+sequenceDiagram
+    participant si as StatementImport
+    participant fa as FileAccess
+    participant cu as ContainerUnpacker
+    participant pr as PdfReader
+    participant tmatch as TemplateMatcher
+    participant sp as StatementParser
+    participant apiclient as ApiClient
+    participant httpapi as HttpApi
+    participant cs as CommandService
+    participant handler as CommandHandler<C>
+    participant ing as Ingestor
+    participant dm as DuplicateMatcher
+    participant engine as SyncEngine
+    participant dr as DiscrepancyResolver
+    participant log as ChangeLog
+    alt file too large (S-17d)
+        Note over si: 25 MB / 12,000 lines rejected before preview; exactly 20,000,000 bytes and 10,000 lines accepted
+    else reference phone (M-2.2) (S-17m)
+        Note over si: 1,000-line preview within 10 s; reason: the spec number is defined on the reference phone
+    else otherwise
+        si->>fa: file picker (FileAccess)
+        si->>cu: unpack()
+        alt PDF needs a password (S-17a)
+            Note over si: wrong: "wrong password", nothing sent; right: parsed; password never stored, asked again
+        else .p7s container (S-17b)
+            Note over si: unpacked and parsed without external tools
+        else .p7s signature invalid (S-17c)
+            Note over si: "signature invalid"; nothing sent without "import anyway"
+        else container expands beyond 100 MiB (S-17l)
+            Note over si: "could not read the file: too large", nothing sent
+        else otherwise
+            cu->>pr: PDF
+            si->>tmatch: pick()
+            alt file not recognized or corrupted (S-17e)
+                Note over si: "could not read the file: <reason>", nothing sent
+            else otherwise
+                si->>sp: parse()
+                alt imported on the web (S-17j)
+                    Note over si: password PDF with attachment parsed in the Web Worker (flutter test --platform chrome)
+                else parsing takes longer than 30 s (S-17k)
+                    Note over si: "could not read the file: timeout", nothing sent
+                else otherwise
+                    si->>apiclient: previewImport()
+                    httpapi->>cs: previewImport()
+                    cs->>handler: Ledger handler, rolled back
+                    handler->>ing: per line
+                    alt same file again or an overlapping statement (S-17f)
+                        Note over si: same file: "already imported on <date>"; overlap adds only new lines; identity without ids by account, date, amount, description, occurrence; re-issued description -> candidate; the same bank id on two accounts: both recorded
+                    else otherwise
+                        ing->>dm: holdFor()
+                        ing->>dm: candidate()
+                        si->>engine: ImportStatement
+                        engine->>apiclient: command()
+                        httpapi->>cs: execute()
+                        cs->>handler: handle()
+                        handler->>ing: recordTransaction()
+                        handler->>ing: statement balance
+                        ing->>dr: compare()
+                        alt statement balance with lines of the snapshot day (S-17h)
+                            ing->>dr: compare()
+                            Note over si: line not included in the 12:00 snapshot; no unknown; 300 counted once
+                        else line settles an unknown of the same day (S-17i)
+                            Note over si: unknown 300 -> 0; statement compared as 1,000; no unknown inflow; the line queued as large
+                        else otherwise
+                            cs->>log: record()
+                            alt what reaches the server (S-17g)
+                                Note over si: only ImportLines, snapshot and import details; no unparsed lines, header or footer
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+```
+
+<!-- flows:end -->
 
 ## 7. States
 
@@ -290,29 +514,28 @@ Flow 3: statement import (UC-16). `ContainerUnpacker` → `TemplateMatcher` → 
 
 | Step | Behaviour | Default |
 |---|---|---|
-| Sign-in | Same `wrongCredentials` for login and password; lock after N fails | N = 5, lock 15 min |
+| Sign-in | Same `wrongCredentials` for login and password; lock after N fails in a row; count reset on success and when the lock ends | N = 5, lock 15 min |
 | Session | 401 `sessionExpired` (idle) → sign-in, LocalDb and outbox kept; 401 `sessionTerminated` (any other end reason or an unknown token) → `SignOut.wipeAfterTermination` | 90 days |
 | Temporary password | Expires; new one only via `reset-password` | 72 h |
 | Password hashing | `Isolate.run`, semaphore; wait for a slot, else 429 `loginBusy` | 2 concurrent, 2 s |
 | New password | `PasswordPolicy`: length, ≠ login, ≠ temporary | ≥ 10 chars |
 | Outbox flush | Network error → retry with backoff; 401 → stop until sign-in; 422 → entry `failed`, user sees reason, can discard | 2 s, ×2, max 60 s |
-| Long-poll | Server holds request; client restarts at once after a batch | 25 s |
+| Long-poll | Server holds request; returns empty after the wait; client restarts at once after a batch or an empty answer (S-28g) | 25 s |
 | Long offline | `FlushReport.wasLongOffline` when `now − lastSyncAt > 30 d` → "N records sent" | 30 days |
 | Sign-out | With unsent outbox: confirmation "N unsent records will be lost"; then LocalDb wiped (U3) | — |
 | Sync paging | Changes per batch; client pages while `hasMore` | 1,000 |
 | Payload | `CommandCodec` limits → 422 `invalidPayload` | names/merchant 200, reason 1,000, statement line 1,000, template 20 KiB, \|minor\| ≤ 10¹⁵, 10,000 lines, 20 splits |
-| Request body | 413 above limit | 8 MiB import routes, 1 MiB others |
-| Import file | `fileTooLarge` on the client before parsing; decompressed container output capped | 20 MiB, 10,000 lines; 100 MiB |
+| Request body | 413 above limit (S-16f); the largest legal preview passes (S-16h) | 16 MiB import routes, 1 MiB others |
+| Import file | `fileTooLarge` on the client before parsing; decompressed container output capped | 20,000,000 bytes (spec "20 MB"), 10,000 lines; 100 MiB |
 | Throttle rows | `login_throttle` rows with `locked_until` older than 1 day purged daily | 1 day |
 | Parsing | `ParseRunner` (isolate / web worker) killed on timeout → notification "unrecognized" / import "could not read the file: timeout" | 1 s / 30 s |
 | Originals on phone | Purged on capture start and daily | 90 days |
-| Matching windows | Transfers, duplicates, payment match; FX tolerance; payment amount tolerance; stale hold | ± 3 days; 10 %; 5 %; 14 days |
-| Staleness | Balance "updated N days ago"; silence threshold per source | 3 days; 3 days |
-| Feed cache | Server LRU by `(user, rev, today)` | 64 |
-| DB | Command fails on PG error → 503, client retries as network error; startup waits for DB | 3 attempts, 2 s |
-| Rounding | Contributions `divCeil` to the minor unit, capped at missing; per day `divFloor`; hints half-even | — |
+| Matching windows | Transfers, duplicates, payment match; FX tolerance; payment amount tolerance — all bounds inclusive, calendar dates in the account's time zone; stale hold from the 15th day after its date | ± 3 days; 10 %; 5 %; > 14 days |
+| Staleness | Balance "updated N days ago" and silence banner when the age is more than the threshold: exactly 72 h → no, 72 h + 1 min → yes (AC-185, AC-186); silence counted from the last notification or from `chosen_at` | 3 days; 3 days |
+| DB | Command fails on PG error → 503, client retries the same command id as a network error (S-28f); startup waits for the DB, then migrates (S-29d) | 3 attempts, 2 s |
+| Rounding | Contributions `divCeil` to the minor unit, capped at missing; per day `divFloor`; hints, rate × hours and shares (`Shares.split`, remainder to the payer) half-even; exchange rate kept as the pair of amounts | — |
 
-Error codes (`DomainError.code`): `wrongCredentials`, `loginLocked`, `passwordChangeRequired`, `wrongPassword`, `weakPassword`, `notFound`, `reasonRequired`, `closedPeriodsNotRewritten`, `cautiousAboveUsual`, `futureDate`, `zeroAmount`, `goalDateInPast`, `needsSavingsAccount`, `undoUnavailable`, `accountHasTransactions`, `accountHasSavings`, `itemNotDeletable`, `moveToRequired`, `alreadyReviewed`, `invalidPayload`, `loginBusy`, `temporaryPasswordExpired`, `sessionExpired`, `sessionTerminated`, `counterpartyHasBalance`, `payoutLinked`, `exchangeNeedsBothAmounts`, `splitMismatch`, `sharesMismatch`, `userNotFound`, `invitationRejected`, `pairBroken`, `moduleDisabled`, `secondCurrencyModuleOff`, `templateInvalid`, `fileAlreadyImported`. Client-only: `connectionNeeded`, `serverUnavailable`, `signatureInvalid`, `couldNotReadFile`, `fileTooLarge`.
+Error codes (`DomainError.code`): `wrongCredentials`, `loginLocked`, `passwordChangeRequired`, `wrongPassword`, `weakPassword`, `notFound`, `reasonRequired`, `closedPeriodsNotRewritten`, `cautiousAboveUsual`, `futureDate`, `zeroAmount`, `goalDateInPast`, `needsSavingsAccount`, `undoUnavailable`, `accountHasTransactions`, `accountHasSavings`, `itemNotDeletable`, `moveToRequired`, `alreadyReviewed`, `invalidPayload`, `loginBusy`, `temporaryPasswordExpired`, `sessionExpired`, `sessionTerminated`, `counterpartyHasBalance`, `payoutLinked`, `exchangeNeedsBothAmounts`, `splitMismatch`, `sharesMismatch`, `userNotFound`, `invitationRejected`, `pairBroken`, `moduleDisabled`, `secondCurrencyModuleOff`, `templateInvalid`, `fileAlreadyImported`, `accountInUse`, `balanceNotZero`. Client-only: `connectionNeeded`, `serverUnavailable`, `signatureInvalid`, `couldNotReadFile`, `fileTooLarge`.
 
 ## 9. Configuration
 
@@ -345,7 +568,7 @@ vektor/
     lib/src/export/             Exporter
     lib/src/admin/              AdminCli
     migrations/                 NNN_*.sql
-    test/                       engine/ (unit, per AC), integration/ (PG), e2e/ (server + two SyncEngines)
+    test/                       engine/ (unit), integration/ (PG), security/ (HTTP), e2e/ (server binary + two SyncEngines)
   app/
     lib/main.dart               UI entrypoint
     lib/capture_main.dart       background entrypoint for NotificationIngest (Android)
@@ -357,7 +580,9 @@ vektor/
     lib/src/import/             ContainerUnpacker, PdfReader, PdfiumReader, FakePdfReader (test), StatementImport
     lib/l10n/                   app_en.arb, app_ru.arb
     android/app/src/main/kotlin/…/vektor/   VektorListenerService, RawInbox, SilenceWorker
-    test/                       parsers and unpacker on made-up fixtures, widgets
+    test/                       unit: parsers, unpacker, ProvisionalFeed, widgets; integration/: capture harness
+    integration_test/           e2e: Flutter integration_test (desktop) and Patrol (Android emulator)
+  tool/                         code_rules.dart and other static checks
 ```
 
 ## 11. Decisions
@@ -366,109 +591,109 @@ vektor/
 **Why:** The user chose Dart on the server to share models (STATE 2026-12-08). Commands, `FeedView` and templates must be one type on both sides; `vektor_sync` is pure Dart so end-to-end sync tests run without Flutter.
 **Rejected:** melos — extra tool for what pub workspaces do; one shared package with the sync engine inside — pulls HTTP client code into the server.
 **Cost:** four `pubspec.yaml` files.
-**Verified by:** scenario 20 (e2e with real `SyncEngine`).
+**Verified by:** S-28, S-28d (e2e with real `SyncEngine`s).
 
 ### D-2: Clients never compute the plan; offline they show a provisional delta
 **By:** user, 2026-12-08.
-**Why:** Principle 1 and the user's decision "the server is the source of truth". `ProvisionalFeed` covers AC-16 (≤ 5 s) and AC-69 offline: unsent records shift balances and "can spend" by their amounts, marked provisional; everything else stays "data as of <time>".
+**Why:** Principle 1 and the user's decision "the server is the source of truth". `ProvisionalFeed` covers AC-16 (≤ 5 s) and AC-69 offline (behaviour at the SyncEngine boundary, S-28c; the texts on screen: widget test S-28h, AC-195): unsent records shift balances and "can spend" by their amounts, marked provisional; everything else stays "data as of <time>".
 **Rejected:** run the full engine on the client — two places where numbers can disagree, needs the whole history on the phone; show nothing until sync — breaks AC-69.
 **Cost:** offline, forecast rows (F₁…F₁₂) do not reflect unsent records until sync.
-**Verified by:** scenarios 1, 2.
+**Verified by:** S-1a, S-1b (`ProvisionalFeed`), S-28c (offline at the UI boundary).
 
 ### D-3: Sync = per-user change log + long-poll
 **By:** user, 2026-12-08.
 **Why:** UC-26 needs ≤ 1 min propagation and offline catch-up; a monotonic per-user `rev` (serialized by the per-user lock, D-5) gives a gap-free cursor; long-poll needs only HTTP, works on web and through any proxy.
 **Rejected:** WebSocket — connection management for no gain at ≤ 10 users; polling every 30 s — wasted requests, slower; CRDT replication — conflicts are already resolved by "last write wins" and "one event once".
 **Cost:** one held request per online device; one server instance (`RevNotifier` is in-process).
-**Verified by:** scenario 19.
+**Verified by:** S-28, S-28d.
 
 ### D-4: All writes are idempotent commands through `POST /v1/commands`
 **Why:** Principle 3. Offline records must be applied exactly once (AC-48, AC-135); one endpoint gives one place for scope checks, locking, change log and history.
 **Rejected:** REST per resource with an `Idempotency-Key` header — the same checks repeated in ~50 routes.
 **Cost:** commands are not cacheable/inspectable as REST resources.
-**Verified by:** scenarios 19, 21; `test_every_command_rejects_foreign_ids`.
+**Verified by:** S-28, S-10b, S-16c, S-2l.
 
 ### D-5: Per-user advisory lock instead of row versions
 **Why:** Ingestion reads many rows (balances, open discrepancies, pairing candidates) and writes others; serializing one user's commands removes races between two devices (AC-17) with no retry logic. Load is ≤ 10 users.
 **Rejected:** SERIALIZABLE + retry — retries everywhere; per-row optimistic versions — does not protect cross-row rules (transfer pairing, late arrival).
 **Cost:** one user's commands run one at a time.
-**Verified by:** scenario 21 (parallel `ConfirmPayout` from two devices).
+**Verified by:** S-10b (parallel `ConfirmPayout` from two devices).
 
 ### D-6: Opaque server-side sessions
 **Why:** UC-1 needs a device list, termination, 90-day idle expiry and revocation on reset — all server state. Token = 32 random bytes, only its SHA-256 is stored.
 **Rejected:** JWT — revocation and idle expiry need the same table anyway.
 **Cost:** one indexed lookup per request.
-**Verified by:** `test_terminated_session_rejected`, `test_idle_90_days_rejected`.
+**Verified by:** S-2g, S-2i, `test_session_end_reasons`.
 
 ### D-7: Facts stored, derived values computed, event values frozen
 **Why:** Principle 2. Editing or reassigning a transaction (UC-25 table) then changes balances and accumulated amounts "by the difference" automatically; only frozen values (`periods.allocation`, `payouts.*_at_*`, `*_history`, `reserve_entries`, `savings_events`) need explicit writes.
 **Rejected:** stored running balances / accumulated columns — every edit must patch them, UC-25 multiplies cases.
 **Cost:** the feed reloads the user's state per new rev (small: ≤ 300 transactions / month).
-**Verified by:** scenarios 13, 14.
+**Verified by:** S-26f (one table-driven test over every row of the UC-25 table, AC-112, AC-180…AC-183), S-6f, S-12a–S-12d, S-15c.
 
 ### D-8: Plan items as versioned JSONB documents
 **Why:** Ten item kinds share one lifecycle (added / changed / deleted / undo, effective date, reason, "was → became"); one `plan_versions` table implements UC-10 once. Typed validation lives in `PlanItemData` (shared).
 **Rejected:** a table per kind with valid-from/valid-to — ten copies of the versioning rules.
 **Cost:** no SQL constraints inside `data`; queries by field go through Dart.
-**Verified by:** scenario 10.
+**Verified by:** S-11, S-11b.
 
 ### D-9: Android capture = Kotlin listener → durable inbox → Dart capture isolate
 **Why:** The listener lives while the app UI is closed; the parser and templates are Dart. `RawInbox` makes a notification survive process death between catch and parse.
 **Rejected:** parse in Kotlin — second parser implementation; a pub plugin that delivers events only to a running UI — notifications lost.
 **Cost:** a second Flutter engine and a shared drift isolate (`IsolateNameServer`).
-**Verified by:** scenario 3; manual checklist M-1.
+**Verified by:** S-1, S-1d, S-1g (Patrol); M-1.
 
 ### D-10: Duplicate, transfer and discrepancy logic only on the server; import preview = rolled-back ingest
 **Why:** Principle 1; preview must show exactly what confirm will do.
 **Rejected:** client-side dedupe against the replica — two implementations.
 **Cost:** import preview needs a connection (already required by UC-16).
-**Verified by:** scenario 16.
+**Verified by:** S-17, S-17f.
 
 ### D-11: Local store = drift (SQLite) on every platform
 **By:** user, 2026-12-08.
 **Why:** One schema for Android/iOS/desktop/web (web via sqlite3 WASM); streams for UI; transactions for outbox.
 **Rejected:** Hive/sembast — no relational queries for history screens; Isar — unmaintained.
 **Cost:** build_runner codegen; web needs the WASM assets.
-**Verified by:** scenario 2.
+**Verified by:** S-28c; `ReplicaStore` contract suite.
 
 ### D-12: Templates are regex rules executed by a killable `ParseRunner`
 **Why:** UC-17 needs arbitrary bank formats edited by forms and as JSON; templates from files are untrusted (ReDoS). Native platforms kill an isolate; the web has no killable isolates, so it uses a Web Worker.
 **Rejected:** keyword-only templates — cannot express all formats; regex on the main isolate / `compute` on web — one bad template freezes the app.
 **Cost:** an isolate or worker hop per parse; a separately compiled `parse_worker.dart` for web.
-**Verified by:** `test_catastrophic_regex_times_out_as_unrecognized` (native), `test_web_worker_parse_timeout` (`flutter test --platform chrome`).
+**Verified by:** S-18f, `test_catastrophic_regex_times_out_as_unrecognized`, `test_web_worker_parse_timeout` (`flutter test --platform chrome`).
 
 ### D-13: `.p7s` signature verified against the signer certificate in the container only
 **By:** user, 2026-12-08.
 **Why:** UC-16 asks only "signature invalid / import anyway"; no trust store is defined.
 **Rejected:** chain validation to bank roots — needs a trust store per bank, outside the spec.
 **Cost:** a self-consistently re-signed file is reported valid.
-**Verified by:** `test_tampered_p7s_reports_invalid` (AC-98).
+**Verified by:** S-17c.
 
 ### D-14: Item marks keyed by (item, occurrence date)
 **Why:** A payment of the next period can be paid while the payout is delayed (UC-4, AC-141) and a carried item must appear exactly once later (AC-19); neither belongs to a period at marking time.
 **Rejected:** marks per period row — needs moving marks when the period opens.
 **Cost:** occurrence dates must be stable — computed by `PeriodCalendar` from the version in force.
-**Verified by:** scenario 8.
+**Verified by:** S-5d, S-10c.
 
 ### D-15: Temporary passwords are generated by `vektor-admin`
 **By:** user, 2026-12-08.
 **Why:** Avoids passwords in shell history; printed once.
 **Rejected:** password as a CLI argument.
 **Cost:** the admin copies the printed value.
-**Verified by:** scenario 24.
+**Verified by:** S-29.
 
 ### D-16: UI state without a framework; no hooks, no side effects in lifecycle methods
 **By:** user, 2026-12-08.
 **Why:** The replica in `LocalDb` is already the observable state (drift streams); a state framework would duplicate it. Keeping lifecycle methods free of I/O makes every side effect start from `main()` or a user event (§4.6 rules table).
 **Rejected:** Riverpod — a second state graph over the drift streams; Bloc — boilerplate per screen; `flutter_hooks` — excluded by the user's rule.
 **Cost:** services are passed explicitly through `AppScope`; futures of one-off actions live in `State` fields.
-**Verified by:** scenario 31 (`code_rules_test.dart`).
+**Verified by:** static check `tool/code_rules.dart` (§13).
 
 ### D-17: Read-path isolation through `ScopedDb`
-**Why:** AC-2 needs every read, not only command ids, scoped to the user. One wrapper that carries the user id, plus a test that raw `Db` is imported only in `store/`, is the smallest mechanism that covers all queries.
+**Why:** AC-2 needs every read, not only command ids, scoped to the user. One wrapper that carries the user id, plus a code rule that `ScopedDb.query` and `store/db.dart` are used only in `store/`, is the smallest mechanism that covers all queries.
 **Rejected:** Postgres row-level security — a second policy language and a session variable per transaction for ≤ 10 users; per-query discipline without a wrapper — not checkable.
 **Cost:** store functions cannot be called without a `ScopedDb`; `AdminCli` uses `AuthService`, not stores.
-**Verified by:** `test_reads_return_only_own_rows`, `test_only_store_imports_raw_db`.
+**Verified by:** S-2l; `tool/code_rules.dart` rule `scoped_db_query_outside_store` (§12 Forbidden code, §13).
 
 ### D-18: TLS with a public CA; the client trusts only the system store
 **By:** user, 2026-12-08.
@@ -498,30 +723,36 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 | TB2 | User ↔ user inside the server | Another authenticated user, incl. a joint payer (only the pair ledger is shared) |
 | TB3 | Banking app / statement file / imported template file → client parsers | Notification text, file bytes, template JSON |
 | TB4 | Administrator console → server | Operator: may manage users, must not read finances through the CLI |
+| TB5 | App sandbox ↔ other apps, OS backup, shared storage (device) | Other apps on the phone, backup services, files the user saves outside the app |
 
 ### Threats (STRIDE)
 | ID | STRIDE | Threat | Boundary | Mitigation | Test |
 |---|---|---|---|---|---|
-| T-S1 | Spoofing | Password guessing | TB1 | argon2id; throttle per login string 5/15 min, also for current-password checks; same error and timing for unknown logins; per-IP limit on `/v1/auth/*` at the proxy (phase 3) | `test_login_lock_after_5` (AC-1), `test_unknown_login_same_response`, `test_wrong_current_password_locks_after_5` |
-| T-S2 | Spoofing | Stolen / old session token | TB1 | 256-bit token from `Random.secure`, SHA-256 at rest, 90-day idle, terminate, password change and reset end other sessions; ended sessions kept with the reason (`idle` never purged, others 180 days); token only in `SessionPrefs` | `test_terminated_token_gets_session_terminated`, `test_idle_token_gets_session_expired`, `test_deleted_user_token_gets_session_terminated`, `test_idle_token_after_purge_window_still_session_expired` (FakeClock + 400 days), `test_deleted_user_tombstones_have_no_device_fields`, `test_unknown_token_gets_session_terminated`, `test_temporary_session_ends_with_temp_password`, `test_expired_temp_with_wrong_password_is_wrong_credentials`, `test_no_keyring_keeps_token_in_memory_only`, `test_terminated_session_rejected` (AC-3), `test_reset_revokes_sessions` (AC-50), `test_password_change_ends_other_sessions`, `test_token_not_in_localdb` |
-| T-S3 | Spoofing | Sign-up, admin via API, or a leaked temporary password used as a full login | TB1 | No such routes; `TempPasswordGate`; 72 h expiry; `PasswordPolicy` | `test_no_signup_or_admin_routes` (AC-50), `test_temp_session_only_password_and_logout`, `test_temp_password_expires_72h`, `test_weak_password_rejected` |
-| T-T1 | Tampering | Command references another user's ids | TB2 | `ScopedDb` on every query; pair rows by membership; foreign id → `notFound` | `test_every_command_rejects_foreign_ids` (AC-2) |
-| T-T2 | Tampering | Replayed / duplicated offline record | TB1 | `applied_commands` per command id | scenario 19 (AC-48) |
-| T-T3 | Tampering | Modified `.p7s` statement | TB3 | CMS signature check, "import anyway" required | `test_tampered_p7s_reports_invalid` (AC-98) |
+| T-S1 | Spoofing | Password guessing | TB1 | argon2id; throttle per login string 5/15 min, also for current-password checks; same error and timing for unknown logins; per-IP limit on `/v1/auth/*` at the proxy (phase 3) | S-2a, S-2d, `test_unknown_login_same_response` |
+| T-S2 | Spoofing | Stolen / old session token | TB1 | 256-bit token from `RandomSource` (production `SecureRandomSource`), SHA-256 at rest, 90-day idle, terminate, password change and reset end other sessions; ended sessions kept with the reason (`idle` never purged, others 180 days); token only in `SessionPrefs` | `test_session_end_reasons` — one table: logout, terminated, password changed, reset, purged after 180 days (→ unknown token), user deleted (tombstone without device fields), temporary password expired, unknown token → `sessionTerminated`; idle, also after 400 days → `sessionExpired`; expired temporary + wrong password → `wrongCredentials`; S-2g, S-2h, S-29; `test_no_keyring_keeps_token_in_memory_only`, `test_token_not_in_localdb`, `test_raw_token_never_stored` (only SHA-256 in `sessions`) |
+| T-S3 | Spoofing | Sign-up, admin via API, or a leaked temporary password used as a full login | TB1 | No such routes; `TempPasswordGate`; 72 h expiry; `PasswordPolicy` | `test_no_signup_or_admin_routes`, S-2e, S-2f, S-2i |
+| T-T1 | Tampering | Command references another user's ids | TB2 | `ScopedDb` on every query; pair rows by membership; foreign id → `notFound` | S-2l |
+| T-T2 | Tampering | Replayed / duplicated offline record | TB1 | `applied_commands` per command id | S-28 |
+| T-T3 | Tampering | Modified `.p7s` statement | TB3 | CMS signature check, "import anyway" required | S-17c |
 | T-T4 | Tampering | Malformed or oversized payload | TB1 | `CommandCodec.decode` limits and validation, unknown fields rejected | `test_codec_rejects_unknown_fields_and_limits` |
-| T-R1 | Repudiation | Plan or shared record changed without trace | TB1/TB2 | Only commands write; versions and `shared_history` with author and time; `applied_commands.session_id`; `AuthLog` with trusted-proxy IP | scenario 10, `test_shared_edit_history` (AC-66), `test_auth_log_has_no_secrets`, `test_xff_ignored_from_untrusted_peer`, `test_auth_events_purged_after_90_days` |
-| T-I1 | Disclosure | Notification text reaches the server | TB3→TB1 | `RecordNotification` has no text field; `review_items` has no text column; templates carry no samples, `TemplateDraft` strips long literals, server rejects unknown template keys | `test_no_text_in_any_outgoing_command` (AC-63), `test_save_template_payload_has_no_sample_text` (no substring of the sample longer than `maxLiteralRun` and no digit run of the sample in the payload), `test_code_flagged_notification_not_stored`, `test_server_rejects_template_body_with_unknown_keys` |
-| T-I2 | Disclosure | Statement file / password leaves the device or is stored | TB3 | Only `ImportLine`s + import details are sent; password is a call argument, never written to `LocalDb` | `test_import_sends_only_lines` (AC-64; also no unparsed lines, headers, footers), `test_password_not_persisted` (AC-36) |
-| T-I3 | Disclosure | Pair partner or other user reads data | TB2 | `ScopedDb`; `requireMember`; change log for pair rows only to members; `ReplicaCodec` drops the payer's transaction link for the partner | `test_reads_return_only_own_rows`, `test_pair_isolation` (AC-42, AC-65), `test_partner_replica_has_no_member_transaction_ids` |
-| T-I4 | Disclosure | Admin CLI prints finances | TB4 | CLI calls only `AuthService` user functions | `test_admin_output_has_no_financial_columns` (AC-50) |
-| T-I5 | Disclosure | Template export leaks personal data | TB3 | `TemplateExport.toPortable` whitelist | `test_portable_template_has_no_personal_fields` (AC-39) |
+| T-R1 | Repudiation | Plan or shared record changed without trace | TB1/TB2 | Only commands write; versions and `shared_history` with author and time; `applied_commands.session_id`; `AuthLog` with trusted-proxy IP | S-11, S-24a, `test_auth_log_has_no_secrets`, `test_xff_ignored_from_untrusted_peer`, `test_auth_events_purged_after_90_days` |
+| T-I1 | Disclosure | Notification text reaches the server | TB3→TB1 | `RecordNotification` has no text field; `review_items` has no text column; templates carry no samples, `TemplateDraft` strips long literals, server rejects unknown template keys | S-1i, `test_save_template_payload_has_no_sample_text` (no substring of the sample longer than `maxLiteralRun` and no digit run of the sample in the payload), `test_code_flagged_notification_not_stored`, `test_server_rejects_template_body_with_unknown_keys` |
+| T-I2 | Disclosure | Statement file / password leaves the device or is stored | TB3 | Only `ImportLine`s + import details are sent; password is a call argument, never written to `LocalDb` | S-17g, S-17a |
+| T-I3 | Disclosure | Pair partner or other user reads data | TB2 | `ScopedDb`; `requireMember`; change log for pair rows only to members; `ReplicaCodec` drops the payer's transaction link for the partner | S-2l, S-23d, `test_partner_replica_has_no_member_transaction_ids` |
+| T-I4 | Disclosure | Admin CLI prints finances | TB4 | CLI calls only `AuthService` user functions | S-29 (output has no financial columns) |
+| T-I5 | Disclosure | Template export leaks personal data | TB3 | `TemplateExport.toPortable` whitelist | `test_portable_template_has_no_personal_fields` |
 | T-I6 | Disclosure | Plain HTTP, forged certificate, logs with bodies or secrets | TB1 | Client requires `https://`, system trust store only (D-18); request log without bodies/`Authorization`; PG detail and DB password redacted | `test_client_rejects_http_url`, `test_request_log_has_no_body`, `test_error_log_redacts_db_url` |
 | T-I7 | Disclosure | Secret columns leave the server through sync or export | TB1 | `ReplicaCodec` whitelist | `test_sync_and_export_never_contain_secret_columns` |
-| T-I8 | Disclosure | Phone data copied by OS backup or another app | device | `allowBackup=false`, extraction rules exclude all, non-exported components, iOS backup exclusion; wipe on sign-out / termination | `test_android_manifest_disables_backup_and_exports`, `test_sign_out_wipes_local_db` |
+| T-I8 | Disclosure | (merged into T-I9) | TB5 | — | — |
 | T-D1 | DoS | Malicious file or regex hangs/explodes the client | TB3 | Size and line limits, decompression cap, `ParseRunner` timeouts (§8) | `test_catastrophic_regex_times_out_as_unrecognized`, `test_oversized_file_rejected`, `test_decompression_cap` |
 | T-D2 | DoS | Huge requests / many long-polls / hash flooding | TB1 | Body limits; one long-poll per session (new one ends the old); hashing semaphore → `loginBusy` | `test_body_limit_413`, `test_hash_semaphore_returns_login_busy` |
-| T-D3 | DoS | Locking a known login by failing on purpose (incl. wrong current passwords with a stolen token, V3) | TB1 | Lock is 15 min only; per-IP limit at the proxy (phase 3); admin can reset | `test_login_lock_after_5`, `test_wrong_current_password_locks_after_5` (AC-155) |
-| T-E1 | Elevation | Deleted user or broken pair still writes | TB2 | Sessions ended with reason `user_deleted`, kept as tombstones; `authenticate` rejects them; `pairBroken` check in Sharing handlers | `test_deleted_user_cannot_sign_in` (AC-68), `test_broken_pair_rejects_expense` (AC-42) |
+| T-D3 | DoS | Locking a known login by failing on purpose (incl. wrong current passwords with a stolen token, V3) | TB1 | Lock is 15 min only; per-IP limit at the proxy (phase 3); admin can reset | S-2a, S-2d |
+| T-E1 | Elevation | Deleted user or broken pair still writes | TB2 | Sessions ended with reason `user_deleted`, kept as tombstones; `authenticate` rejects them; `pairBroken` check in Sharing handlers | S-27c, S-23c |
+| T-T5 | Tampering | SQL injection through command fields | TB1 | Parameters only: `ScopedDb.query(sql, params)`; semgrep rule fails on interpolation into the `sql` argument | semgrep (CI), S-16g, `test_sql_metacharacters_stored_verbatim` (merchant, statement line and name with `'); drop table …` stored and synced back unchanged) |
+| T-S4 | Spoofing | Another user signed in on the same phone takes over a notification source (same `DeviceId`) | TB2 | Device taken from the session; `notification_sources` unique per (user, device, package); upserts include `user_id` in the conflict target | S-13b |
+| T-I9 | Disclosure | Another app or a backup reads the local DB, originals or the token | TB5 | OS sandbox; `allowBackup=false`, extraction rules exclude all, non-exported components, iOS backup exclusion; token in secure storage; wipe on sign-out / termination | source manifest grep (fast), merged-manifest check (CI), `test_token_not_in_localdb`, S-2j, S-2k, S-2m |
+| T-I10 | Disclosure | A component exported by a dependency or a test library in the release APK | TB5 | Merged release manifest checked against an allowlist: `VektorListenerService` with `BIND_NOTIFICATION_LISTENER_SERVICE`, WorkManager services guarded by `BIND_JOB_SERVICE`/signature; any patrol/test component fails | merged-manifest CI job on the release APK |
+| T-E3 | Elevation | Test seams (`SeededRandomSource`, `FakeClock`) reach production and make tokens predictable | TB1 | They live only in `testing.dart` libraries; no file under `server/lib`, `server/bin`, `app/lib`, `packages/*/lib` imports a `testing.dart` (except the `testing.dart` files themselves) | static check (§13) |
 | T-E2 | Elevation | A pair member acts for the other | TB2 | `AnswerInvitation` only by the invitee; Sharing handlers write only pair tables; transaction links only to own transactions | `test_inviter_cannot_accept_own_invitation`, `test_partner_edit_does_not_write_member_transactions` |
 
 ### Residual risks
@@ -534,66 +765,273 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 | A joint payer can record and edit amounts that change my everyday spending (UC-23.3, AC-66) | Spec: no confirmation by the second; every edit is in `shared_history` |
 | pdfium memory-safety bugs on a malicious PDF | Version pinned and updated by Renovate; parsing in an isolate; the file is one the user picked |
 | Deleted data stays in DB backups until rotation | Retention defined in phase 3 |
+| The export file is plaintext JSON wherever the user saves it (TB5) | Required by the spec (UC-25.6: readable without the app); the user picks the location (user decision U3) |
+| `notification_key` is an unsalted SHA-256 of a low-entropy Android key | It only links hold and posting of one user; the key reveals no text (accepted) |
+| An authenticated user can repeat 10,000-line previews | Body and line limits, one user's commands serialized by the lock; ≤ 10 users |
+| No Dart SAST beyond the analyzer and semgrep rules | None exists for Dart; rules below are mandatory |
 | A re-signed `.p7s` passes (D-13) | No trust store in scope |
 | Short literals (≤ 24 chars) of a notification may remain in a template regex | User decision U5; long fragments are stripped |
 | A stolen token can lock its owner out for 15 min by sending wrong current passwords | User decision V3; the lock is short and the owner can terminate the session from another device after it |
 | A password change wipes other devices' unsent records and originals without a warning | User decision V2; stated in spec UC-1.6 |
 | A lost device that never contacts the server again is never wiped | Wipe happens on the next request; OS device lock is the protection |
 | On web, PDF parsing may not be killable (see §14) | Size cap still applies; the user picked the file |
-| Android listener behaviour on vendor firmware; AC-31, AC-35 | Not testable in CI; manual checklist M-1 |
+| Android listener behaviour on vendor firmware | Emulator covers the logic (S-1, S-13, S-14); real firmware only by M-1 |
 
 ### CI security checks
 | Check | Tool |
 |---|---|
-| Lint (no Dart SAST exists) | `dart analyze --fatal-infos` with `lints/recommended` (all packages); optional `semgrep` generic rules; Android `./gradlew lint` |
-| Forbidden code | grep: `badCertificateCallback`, `flutter_hooks`; `test_only_store_imports_raw_db` |
+| Lint and semgrep (no Dart SAST exists) | `dart analyze --fatal-infos` with `lints/recommended` (all packages); `semgrep` with local rules, mandatory: no interpolation in the `sql` argument, `DateTime.now()` and `Random(` forbidden in `server/lib`, `badCertificateCallback`; Android `./gradlew lint` |
+| Forbidden code | grep: `badCertificateCallback`, `flutter_hooks`, `package:postgres` imports outside `server/lib/src/store/`; `tool/code_rules.dart` incl. `scoped_db_query_outside_store` (D-17); Android manifest grep (`allowBackup="false"`, `exported="false"` except the listener) |
 | Dependencies | `osv-scanner` on every `pubspec.lock` and the Gradle lockfile (Gradle dependency locking on); `pdfrx` pinned; Renovate for updates |
 | Test fixtures | Luhn check fails on any 13–19 digit number that passes Luhn in `**/fixtures/**` (no real card numbers) |
 | Secrets | `gitleaks` |
+| Merged release manifest | CI job on the release APK (`apkanalyzer manifest print`) against the allowlist of T-I10; `allowBackup="false"` and extraction rules present |
+| Test seams | No file under `server/lib`, `server/bin`, `app/lib`, `packages/*/lib` imports a `testing.dart` (except the `testing.dart` files themselves) |
 | Image, CI token scope, release signing | Phase 3 (deploy) |
 
 ## 13. Scenarios (tests)
 
-Test levels: **unit** (`server/test/engine`, `packages/*/test`, `app/test`) — each calculation AC has a test `ac<n>_<short>` in `server/test/engine`; **integration** (`server/test/integration`, against `TEST_DATABASE_URL`, database must end with `_test`, cleaned before each test); **e2e** (`server/test/e2e`: in-process server on the test DB + two `SyncEngine`s with `MemoryReplicaStore`); **widget** (`app/test`, `flutter test`; web parts with `--platform chrome`). Test doubles: `FakeClock`, `MemoryReplicaStore`, `FakeNotificationChannel`, `FakePdfReader`; contract tests: `LocalDb` and `MemoryReplicaStore` run the same `ReplicaStore` suite; `PdfiumReader` and `FakePdfReader` the same `PdfReader` suite (desktop `flutter test`). No live tests (no external APIs). Every AC of the spec appears in exactly one line below (level in brackets); security tests are named in §12.
+Steps of every row are in `docs/scenarios.json`; each row is one test whose name starts with its ID (`test('S-17f: same file again …')`); `scenarios.py tests app server packages` must find every e2e / integration ID. Every AC of the spec is in exactly one row (one level per AC). Security tests of §12 carry no AC tag: the row owns the AC.
 
-1. Provisional offline view [unit] — `ProvisionalFeed` with an unsent −30, an unsent notification balance, an unsent hold — balance and `untilPayout` as in §4.1 (AC-16).
-2. Offline gate [unit] — `SyncEngine.submit(ConfirmPayout)` offline — `ConnectionNeeded`, outbox unchanged (AC-69).
-3. Notification capture [widget + integration] — fake channel: re-delivery, reused key with a new time, hold then posted, hidden, unparsable — one / two records, posting merge offered, hidden ignored, unrecognized item (AC-32, AC-33, AC-34, AC-148): `test_redelivery_one_record`, `test_repost_same_text_same_when_one_record`, `test_reused_key_two_purchases_two_records`, `test_code_flagged_notification_not_stored`; server-level `test_hold_update_offered_as_posting_merge` (integration, by `notification_key`).
-4. Balance snapshots [unit] — AC-57, AC-72, AC-73, AC-74, AC-124, AC-125 fixtures — expected balances and sources.
-5. Discrepancy and late arrival [unit] — AC-127, AC-138, AC-139, AC-142, AC-80 — queue and balances as stated.
-6. Can spend [unit] — AC-13, AC-14, AC-15, AC-55, AC-131, AC-137, AC-56 — terms and totals.
-7. Forecast [unit] — AC-6, AC-7, AC-8, AC-9, AC-10, AC-12, AC-30, AC-52, AC-53, AC-54, AC-77, AC-128 — F₀…F₁₂, corridor, marks, goal dates.
-8. Period membership and marks [unit] — AC-141 (three variants), AC-18, AC-19, AC-79 — marks by occurrence, carry-over once, payment match window.
-9. Payout confirmation [integration] — AC-156 (schedule change applies after the next payout), AC-17, AC-20, AC-21, AC-58, AC-59, AC-91, AC-92, AC-93, AC-116, AC-117, AC-129 — one period, frozen snapshot incl. `next_forecast` and goal dates.
-10. Plan versions [unit] — AC-23, AC-24, AC-25, AC-76, AC-94, AC-95, AC-96 — history and rejections.
-11. Contributions and savings [unit] — AC-22, AC-26, AC-27, AC-81, AC-83, AC-84, AC-85, AC-89, AC-130, AC-146 — fixed and catch-up values, statuses.
-12. Transfers and rules [unit] — AC-82, AC-113, AC-126, AC-134 — merged once, rule once, `Unassign` returns the cushion value.
-13. Edits, spends and reassignment [unit] — AC-28, AC-29, AC-86, AC-88, AC-112, AC-115, AC-121 — derived values by difference, `covered` recomputed, history.
-14. Reserve and hints [unit] — AC-11, AC-60, AC-61, AC-78, AC-90 — replenish, coverage order, hint averages.
-15. Initial period [unit] — AC-122, AC-140 — no line, no contributions, no closing list.
-16. Import [integration] — AC-38, AC-99 via preview and confirm — preview equals result; same file rejected.
-17. Duplicates and holds [unit] — AC-40, AC-75, AC-102, AC-103, AC-123; `holdFor` with a statement posting (account, amount with FX tolerance, ± 3 days) and with a notification posting (key rule).
-18. Modules and sharing [integration] — AC-41, AC-42, AC-45, AC-46, AC-65, AC-66, AC-104, AC-108, AC-109, AC-119, AC-133.
-19. Offline batch [e2e] — device A sends 5 notification records twice (retry after a dropped response) — 5 transactions; device B's long-poll receives them within 1 min; 31-day gap reports "40 records sent", 2-day gap does not; a record for an account deleted on B fails on A and is discardable (AC-48, AC-135, AC-143).
-20. Two devices LWW and paging [e2e] — the same setting changed on A then B — B's value everywhere; language applied on the other device; a new device with `since=0` and 2,500 entities gets 3 pages (AC-51, UC-26).
-21. Parallel confirmation [e2e] — two devices send different `ConfirmPayout` for the same expected date concurrently — one payout, one period (the concurrent case of scenario 9).
-22. Isolation [integration] — every command type with user B's ids under A's session — `notFound`, nothing changed; reads for A, B, C (B+C a pair) return only own and own-pair rows (AC-2).
-23. Sign-in and sessions [integration + widget] — AC-1, AC-3, AC-70, AC-149, AC-151, AC-152, AC-155; temporary session limited to password change and logout; end reasons → `sessionExpired` / `sessionTerminated` (§12 T-S2 tests).
-24. Admin CLI [integration] — create, duplicate login, reset, list; output has no financial columns (AC-50, AC-145).
-25. Account deletion and export [integration] — AC-67, AC-68, AC-120; export passes `ReplicaCodec`.
-26. Exchange and debts [unit] — AC-43, AC-44, AC-105, AC-106, AC-107, AC-132, AC-136.
-27. Templates [widget + integration] — AC-39, AC-100, AC-101 (re-run creates only new, unrecognized items resolve), AC-157 (dismissed stays dismissed, replaced → duplicate candidate), `TemplateDraft` strips long literals, regex timeout → unrecognized; privacy of sync payload and statement data (AC-63, AC-64).
-28. Container unpack [widget] — made-up password PDF with CSV attachment, `.p7s` valid / tampered, oversized file (AC-36, AC-37, AC-98, AC-154); the same PDF cases on web (`--platform chrome`, `test_web_pdf_password_and_attachment`).
-29. Entry and setup screens [widget] — expense with defaults in ≤ 3 taps; tomorrow rejected, closed period warns; empty states; setup resumes at the threshold step; second currency only with the module; savings forms need a savings account; "set aside more than is in the account"; manual entry instead of an unrecognized item; time zone change keeps dates (AC-4, AC-5, AC-49, AC-62, AC-71, AC-87, AC-97, AC-114, AC-118).
-30. Localization [widget] — every ARB key exists in `app_en.arb` and `app_ru.arb` (all screens of scenario 20's language rule).
-31. Flutter code rules [widget] — `code_rules_test.dart` over `app/lib` — no `flutter_hooks`, no side effects in `initState`/`didChangeDependencies` (D-16).
-32. Spec defaults and sign-out [widget + e2e] — sign-out warning, wipe on sign-out and on `sessionTerminated` (incl. `RawInbox` cleared, watched packages emptied, capture stopped), data kept on `sessionExpired` (AC-144, AC-150); restore archived; delete a pot with money; archive rules (AC-47, AC-110, AC-111, AC-147, AC-153).
-33. Performance [benchmark, CI report only] — `bench_feed_5_years`: 5 years ≈ 20,000 transactions, `FeedBuilder.build` with one scenario ≤ 300 ms on the server; `test_preview_1000_lines_under_10s` on desktop. Phone timings (feed open ≤ 1 s from cache, 1,000-line preview ≤ 10 s, notification → can spend ≤ 5 s) — manual M-2 on the reference phone.
+**Levels and runners.**
+- **e2e** — against the real `server` binary on the test database. UI flows: Flutter `integration_test` (`app/integration_test/`, Linux desktop build under xvfb in CI). Android notification path (S-1, S-1d, S-1g, S-1k, S-2m, S-13, S-14): Patrol on an Android emulator; S-14 seeds `last_notification_at` and runs the periodic WorkManager job that starts `SilenceWorker` through the WorkManager test driver; notification access is granted/revoked with `adb shell cmd notification allow_listener / disallow_listener`, notifications are posted by a test helper app. Multi-device and offline flows (S-28*): two `vektor_sync` clients with `MemoryReplicaStore` (`server/test/e2e/`). UC-27 (S-29*): runs `vektor-admin` and checks output and exit code.
+- **integration** — `server/test/integration/`: `CommandService` / HTTP routes against PostgreSQL `TEST_DATABASE_URL` (name must end with `_test`; tables truncated before each test). Client capture harness `app/test/integration/`: `FakeNotificationChannel` → `NotificationIngest` → in-memory drift `LocalDb` → `SyncEngine` → the test server (S-1e, S-1h, S-18d, S-26c); with a recording test server it also proves what leaves the device (S-1i, S-17g).
+- **unit** — pure logic: `server/test/engine/` (`FeedBuilder.build`, calculators, matchers on `UserState` fixtures), `packages/*/test/`, `app/test/` (parsers, unpacker, `ProvisionalFeed`, widget tests for empty states and dialogs), `app/android/…/test/` (JVM test of the `SilenceWorker` episode rule).
+- **security** — `server/test/security/` (HTTP against the test server) and the §12 test names; S-1i and S-17g (what leaves the device) run in the client capture harness with a recording test server.
+- **static** — build-time checks with no runtime (S-3f and the static checks below).
+- **manual** — M-n below, each with the reason it cannot be automated.
 
-Manual checklists (per release): M-1 Android device — access not granted / granted without restart (AC-31), revoke → banner and 3-day silence → one system notification (AC-35; not CI-testable: needs the system listener and real time), notification caught with the UI closed. M-2 reference phone — NFR latency timings of scenario 33.
+**Doubles and contract tests.** Doubles only at external boundaries: `FakeClock`, `SeededRandomSource`, `FakeNotificationChannel`, `FakePdfReader`, `FakeFileAccess`, `MemoryReplicaStore` (seams in `package:vektor_core/testing.dart` and per-package `testing.dart`, never imported by production entrypoints). Each has a contract suite that the real implementation also passes: `ReplicaStore` suite (`LocalDb`, `MemoryReplicaStore`); `PdfReader` suite (`PdfiumReader` on desktop `flutter test`, `FakePdfReader`); `FileAccess` suite (`PlatformFileAccess` in `integration_test` on desktop, `FakeFileAccess`); `NotificationChannel` suite (`FakeNotificationChannel` in `flutter test`, the MethodChannel implementation in Patrol on the emulator — without an emulator runner it is item M-1.4).
+
+**Determinism.** Time only from `Clock` (server and client; `FakeClock` in tests, the e2e server takes a fixed `Clock` only through test seeding of rows, never through configuration); randomness only from `RandomSource` (`SeededRandomSource` in tests); each test creates its own users and data; no `sleep` — tests wait for a condition (a sync batch with `rev ≥ n`, a widget finder) with a timeout; a flaky test is a bug, fixed, not retried.
+
+**Static checks** (lefthook and CI): `dart format --set-exit-if-changed`, `dart analyze --fatal-infos`, `tool/code_rules.dart` (no `flutter_hooks`, no side effects in `initState` / `didChangeDependencies`, D-16), rule `scoped_db_query_outside_store` (D-17), no import of a `testing.dart` from any production library (T-E3), ARB completeness (`flutter gen-l10n` with an untranslated-messages file that must be empty — S-3f, AC-176), the §12 CI security checks; the merged release manifest check runs in CI on the release APK (T-I10).
+
+**Performance with a budget.** Only spec numbers: S-1 asserts "can spend" changes within 5 s on the emulator (AC-16); S-28 asserts B sees the records within 1 min (AC-48); `bench_preview_1000_lines` (desktop, CI) fails above 10 s. Phone numbers on the reference phone are M-2.
+
+**Where and when.** Pre-commit (lefthook): format, analyze, static checks, unit tests of changed packages. CI on every MR: everything else — unit, integration and e2e with `resource_group: tests` (one job at a time against the test database), security, contract, the preview benchmark, golden tests after the UI phase; Patrol on the emulator if the CI runner has KVM (decided in phase 3), otherwise M-1 is filled in the MR description. Live tests: none (no external APIs). No pre-push hook.
+
+| ID | Scenario | Level | AC | Expected |
+|---|---|---|---|---|
+| S-1 | A bank notification updates "can spend" (UC-12, UC-8) | e2e | AC-16 | expense 30 below the threshold recorded as everyday; "can spend" on screen is 30 lower within 5 s; review queue unchanged |
+| S-1a | ↳ no connection | unit | — | record stays in the outbox; feed shows "can spend" 30 lower, marked provisional; sent once later (S-28) |
+| S-1b | ↳ offline: unsent hold 45, then unsent posting with the same key | unit | — | provisional balance 45 lower once: the unsent posting replaces the unsent hold |
+| S-1c | ↳ amount at or above the threshold | integration | AC-32, AC-163 | review item "large", no everyday transaction; balance from the text recorded; exactly 200.00 queued, 199.99 everyday; same edge for a snapshot discrepancy |
+| S-1d | ↳ template did not match, or hidden content | e2e | AC-33 | unrecognized item in the queue, full text only on this phone; a hidden-content notification creates nothing |
+| S-1e | ↳ same notification again, reused key, hold then posting | integration | AC-34, AC-148 | re-delivery: one transaction; same key with another time: two (client capture harness) |
+| S-1f | ↳ notification carries a balance | unit | AC-72, AC-73 | balance 950 in both cases, not 900 |
+| S-1g | ↳ app removed from the chosen apps | e2e | AC-174 | no original, no transaction, no queue item; earlier transactions and originals remain |
+| S-1h | ↳ original older than 90 days | integration | AC-175 | 90 days old: in preview and re-run; 91 days: deleted, its transaction remains |
+| S-1i | ↳ what reaches the server | security | AC-63 | no notification text in any outgoing command, review item or template (capture harness with a recording test server) |
+| S-1j | ↳ item viewed on a device that did not catch it | unit | AC-177 | item without text, "text on device <name>" with the catching device's name |
+| S-1k | ↳ app not chosen | e2e | AC-190 | no saved text, no transaction, no queue item |
+| S-1l | ↳ posting after a hold (notification or statement) | integration | AC-178 | merge "hold -> posting" offered; balance changes by 45 once until decided |
+| S-1m | ↳ snapshot differs from the calculated balance | integration | AC-127 | unknown 250 queued, 50 everyday; 50 + 50 everyday; unknown inflow 300; open hold counted: no item |
+| S-1n | ↳ UI closed, phone rebooted (M-1.2) | manual | — | notification still caught and recorded; reason: process death and reboot behaviour differ per vendor firmware |
+| S-1o | ↳ reference phone (M-2.3) | manual | — | can spend changes within 5 s; reason: the spec number is defined on the reference phone |
+| S-2 | Sign in with a temporary password and set a new one (UC-1) | e2e | — | only the password change is allowed until a valid new password; then the feed (or setup) opens and the device is in the device list |
+| S-2a | ↳ wrong password 5 times | integration | AC-1 | same "wrong login or password" for both; the 6th attempt within 15 min is rejected even with the correct password, retry time shown |
+| S-2b | ↳ server unavailable or wrong address | e2e | AC-70 | "server unavailable", no session; reopened sign-in shows the address and login |
+| S-2c | ↳ server busy hashing other passwords | integration | — | 429 "server busy, try again later"; attempt not counted |
+| S-2d | ↳ wrong current password 5 times (password change or account deletion) | integration | AC-155 | sign-in and these actions locked 15 min; 6th attempt with the correct password rejected; "server busy" not counted |
+| S-2e | ↳ new password too weak | integration | AC-149 | 9 chars, = login, = temporary rejected with the reason; 10 chars accepted; until then every other request gets "change the password first" |
+| S-2f | ↳ temporary password older than 72 h | integration | AC-152 | "temporary password expired, ask the administrator"; works after a new reset |
+| S-2g | ↳ session terminated in the device list or idle 90 days | integration | AC-3 | next request from that device requires sign-in |
+| S-2h | ↳ password changed on another device | integration | AC-151 | B's next request requires sign-in; A stays signed in |
+| S-2i | ↳ exactly at a time limit | integration | AC-166 | lock: 14:59 rejected, 15:00 accepted; temporary password: 71:59 works, 72:00 expired; idle: 89 d 23 h works, 90 d sign-in; auth log rows > 90 days purged; throttle rows purged 1 day after the lock |
+| S-2n | ↳ failed-attempt count after success or after a lock | integration | AC-187 | count resets after a successful sign-in, after a correct current password (password change, account deletion) and after the lock ends |
+| S-2j | ↳ user signs out with unsent records | e2e | AC-144 | "3 unsent records will be lost"; cancel keeps them and they are sent later; no warning without unsent records |
+| S-2k | ↳ session ended elsewhere or expired | e2e | AC-150 | signed out or terminated: local data, originals and outbox gone; idle expiry: data kept and sent after sign-in |
+| S-2m | ↳ session ended on Android | e2e | — | RawInbox cleared, watched packages empty, capture engine stopped (Patrol) |
+| S-2l | ↳ A's session uses B's ids | security | AC-2 | notFound for every command type (list derived from the sealed Command type; a type without a foreign-id fixture fails the test); reads return only A's and A's pair rows; nothing changed |
+| S-3 | Initial setup (UC-2) | e2e | — | language, currency, time zone, modules, accounts with balances and the threshold saved; the feed opens in the initial period |
+| S-3a | ↳ setup interrupted after the accounts | integration | AC-5 | next sign-in resumes at the threshold step; accounts kept |
+| S-3b | ↳ no accounts, or no income yet | unit | AC-4 | one empty state "add an account and the current balance"; with an account but no income: balances, can spend, "set up payouts" |
+| S-3c | ↳ second currency without the module | integration | AC-71 | CreateAccount rejected (secondCurrencyModuleOff); after enabling: allowed, second threshold field appears |
+| S-3d | ↳ language changed on one device | integration | AC-51 | the other device's next sync batch carries the language (ARB completeness: S-3f) |
+| S-3e | ↳ time zone changed | integration | AC-87 | dates of closed periods and transactions unchanged; days until payout recalculated |
+| S-3f | ↳ a text missing in one language | static | AC-176 | build fails (flutter gen-l10n untranslated-messages file not empty) |
+| S-4 | Set the payout schedule and expected income (UC-3) | e2e | AC-6 | every payout from date D shows the corridor 1,800-2,400 |
+| S-4a | ↳ effective date in the past, payout delayed | integration | AC-76 | delayed payout and later ones change, confirmed snapshot does not; date before the period: "closed periods are not rewritten" |
+| S-4b | ↳ income 0 from a date | unit | AC-7 | 0 on later payouts; first cautious Fk < 0 marked "short by N" |
+| S-4c | ↳ payout day changed | integration | AC-156 | next expected payout keeps its date, the one after moves; first schedule applies at once |
+| S-4d | ↳ payout day on a weekend | integration | AC-52 | expected date stays the 15th; confirming on the 17th starts the period on the 17th |
+| S-4e | ↳ payout day 31 or an item on the payout date | unit | AC-168 | Jan 31, Feb 28 (29), Mar 31, Apr 30; a payment on the payout date is in the new period |
+| S-4f | ↳ income as rate x hours | unit | AC-160 | 10.25 x 0.5 = 5.12, 10.35 x 0.5 = 5.18 (half to even) |
+| S-4g | ↳ one-off other income | unit | AC-53 | balance and can spend grow; no new period; not in the forecast |
+| S-4h | ↳ cautious above usual | unit | — | cautiousAboveUsual: "cautious income cannot be greater than usual", nothing saved (PlanItemData.validate) |
+| S-5 | Add a mandatory payment and mark it paid (UC-4) | e2e | — | the payment is subtracted from can spend until marked paid, then it is not |
+| S-5a | ↳ a matching transaction appears | unit | AC-79, AC-164 | offered within 5 % and +-3 days (both ends included), not beyond; transfer and duplicate windows likewise; unpaid until confirmed |
+| S-5b | ↳ period's actual everyday spending | unit | AC-78 | 800; a transfer between everyday accounts changes nothing |
+| S-5c | ↳ everyday spending hint | unit | AC-54, AC-140, AC-192 | 900 reduces every Fk; hint = average of closed periods, "not enough data" with only the initial one closed |
+| S-5d | ↳ next period's payment paid while the payout is delayed | integration | AC-141 | after confirmation it is paid in the new period and not everyday spending; unpaid one is not in the closing list (late and early payout) |
+| S-6 | Yearly events, the "people and unexpected" line and the reserve (UC-5) | e2e | AC-90 | reserve account chosen among everyday primary accounts (payout account by default); the reserve reduces can spend |
+| S-6a | ↳ event given by month | unit | AC-10 | falls into the period with the 1st of the month; only that Fk drops by 300 |
+| S-6b | ↳ line hint | unit | AC-11 | hint 200; line unchanged until accepted |
+| S-6c | ↳ line not set | unit | AC-12 | warning about an overstated forecast |
+| S-6d | ↳ period closes with unspent line | integration | AC-60 | reserve +180, cushion unchanged |
+| S-6e | ↳ large expense above the line | unit | AC-61 | line 300 used, reserve 100, 80 left; coverage visible |
+| S-6f | ↳ covered expense of a closed period deleted | integration | AC-115 | closed snapshot unchanged; reserve +120 with was -> became |
+| S-6g | ↳ expense larger than line and reserve | unit | AC-188 | line 300 and reserve 100 used; uncovered 100 reduces can spend; cushion unchanged |
+| S-7 | Create a savings pot and deposit a contribution (UC-6) | e2e | AC-81 | can spend 300 lower as undeposited until the transfer; the assigned transfer adds 300 and the line disappears |
+| S-7a | ↳ no savings account | integration | AC-114 | needsSavingsAccount: "savings pots and the cushion need a savings account"; form available after creating one |
+| S-7b | ↳ contribution of a "by a date" or asap pot | unit | AC-84, AC-146, AC-130 | 400 / 600; 333.34 x 2 then 333.32, per day 33.33; 0 when reached, asap capped at missing |
+| S-7c | ↳ pot not on track | unit | AC-27 | marked "not on track"; date and amount unchanged |
+| S-7d | ↳ deadline passes unreached | integration | AC-85 | delayed last payout still counted; next confirmation marks "deadline passed, 800 of 1,200", contribution 0 |
+| S-7e | ↳ asap goal far away | unit | AC-30 | dates usual and cautious; "not earlier than in 12 payouts" |
+| S-7f | ↳ cushion full | unit | AC-89 | contribution continues, accumulated passes the size |
+| S-7g | ↳ transfer matches a rule or merges | integration | AC-82, AC-113, AC-126 | assigned once by the rule, "cancel assignment" restores; merged sides counted once; merged own transfer not everyday |
+| S-7h | ↳ one transfer split between pots | integration | AC-134 | X +300, Y +200, balance counted once |
+| S-7i | ↳ set aside more than in the account | unit | AC-62 | "set aside more than is in the account: 200" |
+| S-7j | ↳ goal date in the past | integration | — | goalDateInPast, nothing saved |
+| S-8 | Open the payout feed (UC-7) | e2e | AC-8 | 12 payouts, each with the income corridor, deductions by group and Fk usual and cautious |
+| S-8a | ↳ forecast arithmetic | unit | AC-77, AC-9 | F0 = 100, F1 = 300, F2 = -200 "short by 200"; a large 200 lowers every Fk |
+| S-8b | ↳ payout delayed | unit | AC-128 | delayed payout is k = 1 with 11 after it; F1 from its expected income |
+| S-8c | ↳ balance older than 3 days | unit | AC-186 | exactly 72 h: no mark; 72 h 1 min: "updated N days ago", "enter balance" and "by the balance as of" |
+| S-8d | ↳ reference phone, 5-year account (M-2.1) | manual | — | feed with one scenario opens within 1 s from cache; reason: the spec number is defined on the reference phone |
+| S-9 | See "can spend" and its breakdown (UC-8) | e2e | AC-13 | "until payout 400, per day 80"; the breakdown lists the four terms |
+| S-9a | ↳ result negative | unit | AC-15 | negative number shown, not 0 |
+| S-9b | ↳ expected payout not confirmed | unit | AC-14 | can spend unchanged by a cent |
+| S-9c | ↳ payout delayed | unit | AC-55, AC-137 | no per day, "payout delayed, until payout: X"; items after the expected date in payout 1 |
+| S-9d | ↳ events and payments partly settled | unit | AC-131 | 180 / 0 for the event; paid payment not subtracted |
+| S-9e | ↳ debts | unit | AC-56 | my debt -150; repayment to me only in F1 |
+| S-9f | ↳ snapshots of different kinds and sources | unit | AC-57, AC-124, AC-125, AC-74 | freshest snapshot wins (statement = end of day); holds subtracted once; statement lines up to the snapshot day change nothing |
+| S-9g | ↳ balance older than 3 days | unit | — | "by the balance as of <date>" (edge: AC-186) |
+| S-10 | Confirm a payout: close the period, allocate (UC-9) | e2e | — | previous period closed with marks; new period open with the allocation and fixed contributions; feed shows it |
+| S-10a | ↳ confirmation cancelled midway | e2e | AC-92 | nothing sent, period not opened, feed shows "payout awaiting confirmation" |
+| S-10b | ↳ same payout confirmed again (double tap, two devices at once, statement repeat) | integration | AC-17 | existing payout returned; one payout, one period |
+| S-10c | ↳ items left open at closing | integration | AC-18, AC-19, AC-83 | skipped / not marked stay in N; carried appears only in N+1; undeposited asap: skip / carry / transfer happened |
+| S-10d | ↳ payout below the plan | integration | AC-20 | "short by 300", cut offer from the end; nothing cut without confirmation |
+| S-10e | ↳ payout above the plan | integration | AC-58 | 200 not allocated; "to the cushion" adds a planned contribution only |
+| S-10f | ↳ no payout, inflow later | integration | AC-91, AC-116, AC-129 | payout 0 on the expected date; "is this the delayed payout?" only for a large non-transfer inflow; yes = 0 -> 1,900 |
+| S-10g | ↳ linked transaction replaced or amount corrected | integration | AC-117, AC-93 | same amount: snapshot unchanged; different amount or correction needs a reason, "2,000 -> 1,800", short by 200 |
+| S-10h | ↳ first payout after the initial period | integration | AC-122 | no closing list, no reserve, no undeposited or line in the initial period; no forecast -> fact |
+| S-10i | ↳ expected income changed after confirmation | integration | AC-21, AC-59 | closed snapshot unchanged: "forecast 1,800-2,400 -> fact 2,100" |
+| S-10j | ↳ withdrawal or balance change within the period | integration | AC-22 | by-date contribution fixed at period open does not change |
+| S-11 | Revise a plan item with a date and a reason (UC-10) | e2e | AC-23 | the history shows date, reason, was -> became |
+| S-11a | ↳ effective date before the current period | integration | AC-95 | "closed periods are not rewritten" |
+| S-11b | ↳ latest version undone | integration | AC-96 | item back to was, undo in history; unavailable after the next period opens |
+| S-11c | ↳ closed period viewed after a revision | unit | AC-24 | former amount shown |
+| S-11d | ↳ one-off skip of a contribution | integration | AC-25, AC-26 | asap: date shifts one payout, contribution unchanged; by date: N+1 contribution grows; no version |
+| S-11e | ↳ new item created | integration | AC-94 | saved without reason, history "added" |
+| S-11f | ↳ change without a reason | integration | — | reasonRequired, nothing saved |
+| S-12 | Withdraw from the emergency cushion (UC-11) | e2e | — | accumulated lower, status "recovering", reason, was -> became and recovery date shown |
+| S-12a | ↳ spend from a pot within its accumulated | integration | AC-28 | 800 -> 300; no withdrawal, no version |
+| S-12b | ↳ spend above the accumulated | integration | AC-86 | warning first; pot 0, 200 large expense in history |
+| S-12c | ↳ withdrawal without a reason / later income change | integration | AC-29 | reasonRequired; frozen was -> became and recovery date; contribution unchanged |
+| S-12d | ↳ withdrawal cancelled | integration | AC-88 | accumulated and status restored, transaction back in the queue, history entry |
+| S-13 | Connect bank notifications on Android (UC-12) | e2e | AC-31 | "access not granted" at the stopped step; after access is granted (adb on the emulator) "access granted" without restart; source saved for this device |
+| S-13a | ↳ vendor firmware: restricted settings, battery, autostart (M-1.1) | manual | — | steps and hints match the real phone; reason: these system screens differ per manufacturer and cannot be driven in CI |
+| S-13b | ↳ another user on the same phone binds the same app | integration | AC-184 | device taken from the session; A's source unchanged, B sees only its own |
+| S-14 | Notice notification-listener silence (UC-13) | e2e | AC-35 | access revoked: banner "bank notifications are not being read"; more than 3 days without notifications (seeded last notification time, periodic WorkManager job run by its test driver): banner and exactly one system notification |
+| S-14a | ↳ silence episode logic | unit | — | one notification per episode; a new notification starts a new episode (JVM test of SilenceWorker logic) |
+| S-14b | ↳ user hides the warning | integration | — | hidden until the next notification from this app |
+| S-14c | ↳ no chosen apps / not Android | unit | AC-172 | "no banking apps connected" + connect; elsewhere "only on Android"; "never" |
+| S-14d | ↳ exactly at the silence threshold | unit | AC-185 | 72 h: no banner; 72 h 1 min: banner |
+| S-15 | Review a large expense (UC-14) | e2e | — | the item leaves the queue on every device; the line is used |
+| S-15a | ↳ queue empty | unit | — | "nothing to review" |
+| S-15b | ↳ same item reviewed twice (double tap, two devices) | integration | — | alreadyReviewed treated as success; applied once |
+| S-15c | ↳ assignment changed later | integration | AC-121 | X -300, cushion +300; history "assignment was -> became" |
+| S-15d | ↳ unrecognized item on a device without its text | integration | AC-118 | dismiss: gone, no transaction; enter manually: item gone after the transaction is saved |
+| S-15e | ↳ mark as everyday | integration | AC-189 | leaves the queue without assignment; in everyday spending |
+| S-15f | ↳ item still waiting | unit | AC-191 | in balance and can spend, not in the hints |
+| S-16 | Enter an expense manually (UC-15) | e2e | AC-49 | saved in at most 3 taps with defaults; feed updated |
+| S-16a | ↳ balance entered instead | integration | AC-80 | +30: everyday -30; +500: inflow queued; -500: large expense queued |
+| S-16b | ↳ amount 0, date tomorrow or in a closed period | integration | AC-97 | zeroAmount / futureDate rejected; closed period: saved after warning, its everyday spending grows, snapshot unchanged |
+| S-16c | ↳ double tap or resend after a lost response | integration | — | one transaction (same command id) |
+| S-16d | ↳ offline expense arrives after a balance entered elsewhere | integration | AC-138 | unknown 300 reduced to 0 and leaves the queue; balance 700; the expense counted once with its own kind |
+| S-16e | ↳ it arrives after the unknown was already reviewed | integration | AC-194 | merge with the reviewed unknown offered; nothing reduced or double counted until decided |
+| S-16f | ↳ request body over the limit | security | — | 413 above 1 MiB (16 MiB for import routes); nothing written |
+| S-16h | ↳ largest legal import preview | integration | — | 10,000 lines of 1,000 characters pass POST /v1/import/preview without 413 (edge of AC-169) |
+| S-16g | ↳ field too long, 21 splits or amount above 10^15 | security | — | 422 invalidPayload(field), nothing written |
+| S-17 | Import a statement (UC-16) | e2e | AC-99 | preview shows 97 lines and 3 unparsed with numbers; "import the rest" records 97; snapshot and import stored |
+| S-17a | ↳ PDF needs a password | unit | AC-36 | wrong: "wrong password", nothing sent; right: parsed; password never stored, asked again |
+| S-17b | ↳ .p7s container | unit | AC-37 | unpacked and parsed without external tools |
+| S-17c | ↳ .p7s signature invalid | unit | AC-98 | "signature invalid"; nothing sent without "import anyway" |
+| S-17d | ↳ file too large | unit | AC-154, AC-169 | 25 MB / 12,000 lines rejected before preview; exactly 20,000,000 bytes and 10,000 lines accepted |
+| S-17e | ↳ file not recognized or corrupted | unit | — | "could not read the file: <reason>", nothing sent |
+| S-17f | ↳ same file again or an overlapping statement | integration | AC-38, AC-158 | same file: "already imported on <date>"; overlap adds only new lines; identity without ids by account, date, amount, description, occurrence; re-issued description -> candidate; the same bank id on two accounts: both recorded |
+| S-17g | ↳ what reaches the server | security | AC-64 | only ImportLines, snapshot and import details; no unparsed lines, header or footer |
+| S-17h | ↳ statement balance with lines of the snapshot day | integration | AC-139 | line not included in the 12:00 snapshot; no unknown; 300 counted once |
+| S-17i | ↳ line settles an unknown of the same day | integration | AC-142 | unknown 300 -> 0; statement compared as 1,000; no unknown inflow; the line queued as large |
+| S-17j | ↳ imported on the web | unit | — | password PDF with attachment parsed in the Web Worker (flutter test --platform chrome) |
+| S-17k | ↳ parsing takes longer than 30 s | unit | — | "could not read the file: timeout", nothing sent |
+| S-17l | ↳ container expands beyond 100 MiB | unit | — | "could not read the file: too large", nothing sent |
+| S-17m | ↳ reference phone (M-2.2) | manual | — | 1,000-line preview within 10 s; reason: the spec number is defined on the reference phone |
+| S-18 | Create a notification template with the form (UC-17) | e2e | AC-39 | a field change updates the preview at once; template synced; exported file has no accounts, amounts, samples or ids; import asks for an account |
+| S-18a | ↳ template with an error | unit | — | field error, not saved (TemplateValidator) |
+| S-18b | ↳ template file corrupted or incompatible | unit | — | "template not read", nothing changes |
+| S-18c | ↳ template deleted | integration | AC-100 | recorded transactions remain; next notification from the app is unrecognized |
+| S-18d | ↳ re-run with the corrected template | integration | AC-101, AC-157 | only new transactions; unrecognized items resolved; dismissed stays dismissed; replaced -> duplicate of the manual entry |
+| S-18e | ↳ re-run on a device without saved notifications | unit | — | "there are no saved notifications on this device" |
+| S-18f | ↳ regex too slow | unit | — | ParseRunner kills it after 1 s; notification unrecognized |
+| S-19 | Merge a notification with its statement line (UC-18) | e2e | — | notification 45 and statement line 45 two days later shown as "looks like the same"; after merge one transaction |
+| S-19a | ↳ merge, different, unmerge | integration | AC-40 | merge keeps the review assignment; "different" never offered again; unmerge restores both |
+| S-19b | ↳ balance before the decision | unit | AC-75 | 45 once; 90 after "different" |
+| S-19c | ↳ purchase currency differs, or other identifiers | unit | AC-103, AC-123 | 54.00 vs 50.00 (7.4 %) offered, 56.00 or 4 days not; different notification ids: no candidate |
+| S-19d | ↳ hold without posting for long | integration | AC-102, AC-165 | more than 14 days: marked on the 15th day, not on the 14th; cancelled by bank: available +hold |
+| S-19e | ↳ candidate also matches a transfer rule | integration | AC-170 | not assigned, not queued as large while undecided; different: rule assigns; merge: cushion +100 once |
+| S-19f | ↳ statement transaction id matches | integration | — | merged without a question |
+| S-20 | Turn on and apply a what-if scenario (UC-19) | e2e | AC-45 | a second layer appears, main forecast and can spend unchanged; apply creates a plan version with a reason |
+| S-20a | ↳ change refers to a deleted payment | integration | AC-108 | marked "not applicable", ignored in the layer and on apply |
+| S-20b | ↳ no scenarios | unit | — | empty state with an example |
+| S-21 | Record a loan and its repayment (UC-20) | e2e | — | counterparty shows "owed to me 200", then 0 "closed" |
+| S-21a | ↳ lent and fully repaid | integration | AC-43 | balance 0, "closed"; neither record is period income or expense |
+| S-21b | ↳ repayment larger than the debt | integration | AC-105 | warning about 50 the other way; then "I owe 50" |
+| S-21c | ↳ expected date passed | integration | AC-106 | "overdue"; repayment to me leaves the forecast; my debt still in can spend |
+| S-21d | ↳ counterparty with a nonzero balance | integration | AC-132 | only "archive"; records stay in history |
+| S-21e | ↳ no debts, links or pair records yet | unit | AC-173 | the three empty states with their actions |
+| S-22 | Record an exchange into the second currency (UC-21) | e2e | — | both amounts and the rate 22.5 kept; the period shows "exchange into the second currency: 400" |
+| S-22a | ↳ rate and separation | integration | AC-44 | rate stays 22.5; second-currency accounts outside can spend, forecast and hints |
+| S-22b | ↳ sides reviewed as an exchange, or one side only | integration | AC-107 | merged into one event; one side without the second amount: exchangeNeedsBothAmounts |
+| S-22c | ↳ manual exchange without transactions | integration | AC-136 | one event with both amounts; missing amount or account rejected |
+| S-22d | ↳ amounts that do not divide evenly | integration | AC-193 | 400.00 and 9,001.00 stored exactly; rate kept as the pair |
+| S-23 | Link two users for shared expenses (UC-22) | e2e | — | B sees the invitation and accepts; both see an empty shared ledger and nothing else of each other |
+| S-23a | ↳ login not found | integration | AC-119 | "user not found", no invitation |
+| S-23b | ↳ invitation to self, linked user or other currency | integration | AC-104 | rejected with the reason, no invitation |
+| S-23c | ↳ before acceptance, and after the link is broken | integration | AC-42 | B sees nothing of A before; after the break no new expenses (pairBroken), history read-only for both |
+| S-23d | ↳ A has pairs with B and C | security | AC-65 | A-B records invisible to C; A-C balance unchanged |
+| S-23e | ↳ B declines | integration | — | A sees "declined" |
+| S-24 | Record a shared expense and settle it (UC-23) | e2e | AC-41 | A's can spend -100; everyday spending 50 each; both see "B owes A 50"; settlement 50 zeroes it without expense or income |
+| S-24a | ↳ the partner edits the amount | integration | AC-66 | both see 120 and "B, <time>, 100 -> 120"; balance by the new shares |
+| S-24b | ↳ amount does not split evenly | unit | AC-159 | B 50.00, A 50.01; 33 % / 67 % of 100.00 = 33.00 / 67.00 |
+| S-24c | ↳ shares do not add up | integration | — | sharesMismatch, nothing saved |
+| S-24d | ↳ one record from two devices at once | integration | — | one saved (same command id) |
+| S-25 | Turn a module off and on (UC-24) | e2e | AC-46 | debts hidden from the interface and calculations, back unchanged after turning on |
+| S-25a | ↳ shared expenses off while linked | integration | AC-109 | B's new record saved; A sees it and the balance after turning on |
+| S-25b | ↳ second currency off | integration | AC-133 | accounts hidden; a caught notification still recorded and counted after turning on |
+| S-26 | Archive an account and edit a transaction (UC-25) | e2e | AC-47 | archived account is out of can spend and the forecast; its transactions stay in history |
+| S-26a | ↳ savings tied to the account | integration | AC-110 | archive and delete rejected with the list to re-tie; reserve and cushion not deletable |
+| S-26b | ↳ payout, payment or rule account; nonzero balance | integration | AC-161 | accountInUse with the list; balanceNotZero until confirmed |
+| S-26c | ↳ notification for the archived account | integration | AC-162 | "not bound to an account" item, no transaction, no 422: the server decides from the source even when an offline client sent parsed data (the client never sends a reason); waiting item and hold stay; re-run after binding creates it |
+| S-26d | ↳ pot with money archived or deleted | integration | AC-111, AC-153 | destination asked; cushion +500 / +300; "transfer of accumulated amount" |
+| S-26e | ↳ archived item restored | integration | AC-147 | visible and counted again; pot restored with 0, cushion keeps 500 |
+| S-26f | ↳ transaction edited or deleted | integration | AC-112, AC-180, AC-181, AC-182, AC-183 | one table-driven test over every UC-25 row: pot +100 with history; payout-linked deletion rejected; other income, own transfer, withdrawal, event, payment, line, debt, shared expense, settlement, hold, exchange |
+| S-26g | ↳ account with transactions deleted | integration | — | accountHasTransactions; only archive |
+| S-27 | Export the data and delete the account (UC-25) | e2e | — | the JSON file is saved; the account is deleted; this device is signed out and wiped |
+| S-27a | ↳ export contents | integration | AC-67, AC-171 | formatVersion 1, every list present; plain JSON; no original texts, no password hash, no token_hash, no session tokens |
+| S-27b | ↳ wrong password | integration | AC-120 | nothing deleted; sign-in works |
+| S-27c | ↳ after deletion | integration | AC-68 | sign-in impossible, data gone; B sees the pair ledger read-only by "deleted account" |
+| S-28 | Records made offline reach the server once and another device (UC-26) | e2e | AC-48 | 5 records sent twice (dropped response) give 5 transactions; device B shows them within 1 min |
+| S-28a | ↳ device was offline long | integration | AC-135, AC-167 | 31 days: "40 records sent"; 30 days or 2 days: no message (FakeClock, FlushReport) |
+| S-28b | ↳ server rejects one offline record | e2e | AC-143 | "not sent: <reason>" with discard; the others sent |
+| S-28c | ↳ action that needs a connection, offline | e2e | AC-69 | manual expense saved and sent later; payout, plan, review, import refused at the SyncEngine boundary and change nothing |
+| S-28h | ↳ offline texts on screen | unit | AC-195 | widget test: "data as of <time>" mark, the offline expense in the feed, "server connection needed" on a refused action |
+| S-28d | ↳ same setting on two devices; new device | e2e | — | latest change wins everywhere; since=0 with 2,500 entities arrives in 3 pages |
+| S-28e | ↳ network error while sending | e2e | — | retried after 2, 4, ... s (cap 60 s); each record applied once |
+| S-28f | ↳ database error during a command | integration | — | 503; client retries the same command id; no duplicate |
+| S-28g | ↳ nothing changes for 25 s | integration | — | long-poll returns empty at 25 s; the client starts the next one at once |
+| S-29 | Administrator creates a user and resets a password (UC-27) | e2e | AC-50, AC-145 | temporary password printed once, never an argument; first sign-in demands a new password; reset ends all sessions; list shows logins and dates only; auth log has user_created |
+| S-29a | ↳ reset for a missing login | e2e | — | "user not found", exit code 1 |
+| S-29b | ↳ login already exists | e2e | — | "login already exists", exit code 1, original account unchanged |
+| S-29c | ↳ sign-in on a server without users | integration | — | "wrong login or password" (as S-2a) |
+| S-29d | ↳ server starts while the database is down | e2e | — | waits and retries, then migrates and serves /health 200 |
+| S-29e | ↳ sign-up or admin action through the API | security | AC-179 | no such routes: 404; app has no such screens |
+
+**Manual checklists** (per release, results in the MR or release notes; the rows with level `manual` above carry each item and its reason): M-1.1 = S-13a, M-1.2 = S-1n, M-2.1 = S-8d, M-2.2 = S-17m, M-2.3 = S-1o. M-1.4 (only while CI has no emulator): the Patrol rows S-1, S-1d, S-1g, S-1k, S-2m, S-13, S-14 and the `NotificationChannel` contract suite by hand — reason: no emulator runner.
 
 ## 14. Out of scope · Open questions
 
-Out of scope: everything in spec §9; deployment, TLS termination, backups, physical layout and CI pipeline — phase 3 (`docs/deploy.md`, Physical diagram).
+Out of scope: everything in spec §9; deployment, TLS termination, backups, physical layout and CI pipeline — phase 3 (`docs/deploy.md`, Physical diagram). Carried to phase 3: CI release token with least privilege and who may trigger a deploy; nginx default vhost returning 444; Trivy image scan; rollback; CSP / COOP / COEP headers for the web build; per-IP limit on `/v1/auth/*`.
 
-Open questions: **web PDF spike** (first import phase) — can `pdfrx` (pdfium WASM) run inside the `WorkerParseRunner` worker, including password and attachments? If not, on web the PDF step runs without a timeout and only the 20 MiB / 100 MiB caps apply (residual risk in §12). No other open questions. The forks of round 1 (D-2, D-3, D-11, D-16, residual risks for web token and phone storage, one-file design) and the spec-gap defaults (now in `docs/spec.md`: AC-143…AC-147, UC-12, UC-16, UC-25, UC-27) were decided by the user on 2026-12-08.
+Open questions: **Android emulator in CI** — phase 3 decides whether the runner has KVM; until then the Patrol rows are run by hand (M-1.4). **web PDF spike** (first import phase) — can `pdfrx` (pdfium WASM) run inside the `WorkerParseRunner` worker, including password and attachments? If not, on web the PDF step runs without a timeout and only the 20 MB / 100 MiB caps apply (residual risk in §12). No other open questions. The forks of round 1 (D-2, D-3, D-11, D-16, residual risks for web token and phone storage, one-file design) and the spec-gap defaults (now in `docs/spec.md`: AC-143…AC-147, UC-12, UC-16, UC-25, UC-27) were decided by the user on 2026-12-08.

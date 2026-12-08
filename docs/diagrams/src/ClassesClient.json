@@ -9,7 +9,12 @@
     },
     {
       "id": "cap",
-      "label": "app/lib/src/capture, parse",
+      "label": "app/lib/src/capture",
+      "color": "blue"
+    },
+    {
+      "id": "parse",
+      "label": "app/lib/src/parse",
       "color": "blue"
     },
     {
@@ -47,6 +52,7 @@
       "type": "class",
       "methods": [
         "(ReplicaStore methods)",
+        "+ saveOriginal(o: OriginalNotification)",
         "+ watchFeed(): Stream<FeedView>",
         "+ watchReview():",
         "    Stream<List<ReviewItemRow>>",
@@ -54,7 +60,7 @@
       ]
     },
     {
-      "id": "rs",
+      "id": "replica",
       "label": "ReplicaStore (vektor_sync)",
       "layer": "ui",
       "col": 2,
@@ -112,7 +118,7 @@
       "id": "fch",
       "label": "FakeNotificationChannel",
       "layer": "cap",
-      "col": 1,
+      "col": 2,
       "type": "class",
       "stereotype": "test double",
       "methods": [
@@ -123,7 +129,7 @@
       "id": "ni",
       "label": "NotificationIngest",
       "layer": "cap",
-      "col": 2,
+      "col": 1,
       "type": "class",
       "methods": [
         "+ drainOnce()"
@@ -132,8 +138,8 @@
     {
       "id": "np",
       "label": "NotificationParser",
-      "layer": "cap",
-      "col": 3,
+      "layer": "parse",
+      "col": 0,
       "type": "class",
       "methods": [
         "+ parse(t: NotificationTemplate,",
@@ -143,8 +149,8 @@
     {
       "id": "td",
       "label": "TemplateDraft",
-      "layer": "cap",
-      "col": 4,
+      "layer": "parse",
+      "col": 2,
       "type": "class",
       "methods": [
         "+ fromText(text: String):",
@@ -154,39 +160,39 @@
     {
       "id": "pr2",
       "label": "ParseRunner",
-      "layer": "cap",
-      "col": 5,
+      "layer": "parse",
+      "col": 3,
       "type": "interface",
       "methods": [
-        "+ run<T>(task: Task<T>,",
+        "+ run(task: Task<T>,",
         "    timeout: Duration): T"
       ]
     },
     {
       "id": "ipr",
       "label": "IsolateParseRunner",
-      "layer": "cap",
-      "col": 6,
+      "layer": "parse",
+      "col": 4,
       "type": "class",
       "methods": [
-        "+ run<T>(task, timeout): T"
+        "+ run(task, timeout): T"
       ]
     },
     {
       "id": "wpr",
       "label": "WorkerParseRunner",
-      "layer": "cap",
-      "col": 7,
+      "layer": "parse",
+      "col": 6,
       "type": "class",
       "methods": [
-        "+ run<T>(task, timeout): T"
+        "+ run(task, timeout): T"
       ]
     },
     {
       "id": "si",
       "label": "StatementImport",
       "layer": "imp",
-      "col": 0,
+      "col": 2,
       "type": "class",
       "methods": [
         "+ preview(file: PlatformFile,",
@@ -199,7 +205,7 @@
       "id": "cu",
       "label": "ContainerUnpacker",
       "layer": "imp",
-      "col": 1,
+      "col": 3,
       "type": "class",
       "methods": [
         "+ unpack(bytes: Uint8List,",
@@ -207,10 +213,10 @@
       ]
     },
     {
-      "id": "tm",
+      "id": "tmatch",
       "label": "TemplateMatcher",
-      "layer": "cap",
-      "col": 8,
+      "layer": "parse",
+      "col": 5,
       "type": "class",
       "methods": [
         "+ pick(ts: List<Template>,",
@@ -220,8 +226,8 @@
     {
       "id": "sp",
       "label": "StatementParser",
-      "layer": "cap",
-      "col": 9,
+      "layer": "parse",
+      "col": 1,
       "type": "class",
       "methods": [
         "+ parse(t: StatementTemplate,",
@@ -232,7 +238,7 @@
       "id": "pr",
       "label": "PdfReader",
       "layer": "imp",
-      "col": 2,
+      "col": 5,
       "type": "interface",
       "stereotype": "Adapter",
       "methods": [
@@ -244,7 +250,7 @@
       "id": "pdfium",
       "label": "PdfiumReader",
       "layer": "imp",
-      "col": 3,
+      "col": 4,
       "type": "class",
       "methods": [
         "+ open(bytes, password): PdfDoc"
@@ -254,7 +260,7 @@
       "id": "fpdf",
       "label": "FakePdfReader",
       "layer": "imp",
-      "col": 4,
+      "col": 6,
       "type": "class",
       "stereotype": "test double",
       "methods": [
@@ -265,7 +271,7 @@
       "id": "svc",
       "label": "VektorListenerService",
       "layer": "kt",
-      "col": 0,
+      "col": 1,
       "type": "class",
       "methods": [
         "+ onNotificationPosted(sbn)",
@@ -276,7 +282,7 @@
       "id": "inbox",
       "label": "RawInbox",
       "layer": "kt",
-      "col": 1,
+      "col": 0,
       "type": "class",
       "methods": [
         "+ append(n: RawNotification)",
@@ -292,12 +298,60 @@
       "methods": [
         "+ doWork(): Result"
       ]
+    },
+    {
+      "id": "engine",
+      "label": "SyncEngine (vektor_sync)",
+      "layer": "ui",
+      "col": 5,
+      "type": "class",
+      "methods": [
+        "+ record(c: Command)",
+        "+ submit(c: Command): CommandResult",
+        "…"
+      ]
+    },
+    {
+      "id": "apiclient",
+      "label": "ApiClient (vektor_sync)",
+      "layer": "imp",
+      "col": 0,
+      "type": "class",
+      "stereotype": "Adapter",
+      "methods": [
+        "+ previewImport(r: ImportRequest):",
+        "    ImportPreview",
+        "…"
+      ]
+    },
+    {
+      "id": "fa",
+      "label": "FileAccess",
+      "layer": "imp",
+      "col": 1,
+      "type": "interface",
+      "stereotype": "Adapter",
+      "methods": [
+        "+ pick(types: List<String>): PickedFile?",
+        "+ save(name: String, bytes: Stream<List<int>>)"
+      ]
+    },
+    {
+      "id": "ffa",
+      "label": "FakeFileAccess",
+      "layer": "imp",
+      "col": 7,
+      "type": "class",
+      "stereotype": "test double",
+      "methods": [
+        "(same as FileAccess)"
+      ]
     }
   ],
   "edges": [
     {
       "from": "db",
-      "to": "rs",
+      "to": "replica",
       "label": "implements",
       "kind": "implements"
     },
@@ -369,7 +423,7 @@
     },
     {
       "from": "si",
-      "to": "tm",
+      "to": "tmatch",
       "label": "picks template",
       "kind": "depends"
     },
@@ -414,6 +468,42 @@
       "to": "inbox",
       "label": "last caught times",
       "kind": "depends"
+    },
+    {
+      "from": "ni",
+      "to": "db",
+      "label": "saves original",
+      "kind": "depends"
+    },
+    {
+      "from": "ni",
+      "to": "engine",
+      "label": "records command",
+      "kind": "depends"
+    },
+    {
+      "from": "si",
+      "to": "engine",
+      "label": "submits ImportStatement",
+      "kind": "depends"
+    },
+    {
+      "from": "si",
+      "to": "apiclient",
+      "label": "previews import",
+      "kind": "depends"
+    },
+    {
+      "from": "si",
+      "to": "fa",
+      "label": "picks file",
+      "kind": "depends"
+    },
+    {
+      "from": "ffa",
+      "to": "fa",
+      "label": "implements",
+      "kind": "implements"
     }
   ]
 }

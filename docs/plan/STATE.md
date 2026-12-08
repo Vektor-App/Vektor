@@ -2,7 +2,7 @@
 
 **Docs language:** en
 **Phases:** spec ✅ · architecture ✅ · ui ⏳ · deploy ⬜ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
-**Current step:** architecture closed 2026-12-08 → ui (gosyav-kit ui-design): screen inventory
+**Current step:** architecture closed again 2026-12-08 (kit 0.10.1) → ui (gosyav-kit ui-design): screen inventory
 
 ## Decisions
 | Date | Decision | By | Where recorded |
@@ -77,12 +77,32 @@
 | 2026-12-08 | Auth log kept 90 days, with client IP from a trusted proxy only | user | spec.md, design.md |
 | 2026-12-08 | Account deletion deletes the user's sign-in log rows immediately | user | design.md |
 | 2026-12-08 | Architecture phase closed (3 review rounds; leftovers in README Known diagram issues; web PDF spike in design §14) | orchestrator | STATE.md |
+| 2026-12-08 | Architecture reopened: audit against gosyav-kit 0.10.1 (scenarios.json, new testing rules, new spec typical holes) | user | STATE.md |
+| 2026-12-08 | Statement line identity without a bank id: account + date + amount + normalized description + occurrence index within the day | user | spec.md, design.md |
+| 2026-12-08 | Equal-share remainder cent goes to the payer; rate × hours rounded half-even to the cent | user | spec.md |
+| 2026-12-08 | Archiving an account: forbidden while it is the payout/payment/transfer-rule account; nonzero balance needs confirmation; notification sources unbound, their new notifications go to the queue as "not bound to an account" | user | spec.md |
+| 2026-12-08 | Android emulator in CI (KVM): decided in deploy phase; design writes Patrol tests for the notification path, fallback manual M-1 | user | design.md, deploy |
+| 2026-12-08 | Security tests carry no AC tag; the scenario row owns the AC | orchestrator (recommended default) | design.md |
+| 2026-12-08 | design.md ~970 lines accepted (generated Flows + S-n table), one file | user | STATE.md |
+| 2026-12-08 | Re-issued statement line (same account/date/amount, new description) → duplicate candidate in the queue | user | spec.md, design.md |
+| 2026-12-08 | Archived account: waiting review items and open holds stay; unbound-app notifications → unrecognized item with reason `unbound`, re-run after rebinding; silence counted from `chosen_at` | agent:architect (default) | spec.md, design.md |
+| 2026-12-08 | UC-25 edit/delete table is normative, every row: AC per row group + one table-driven integration test | user | spec.md, design.md |
+| 2026-12-08 | Notification sources unique per (user, device, app); DeviceId stable across sign-out; server takes the device from the session | user | spec.md, design.md |
+| 2026-12-08 | Plaintext export file outside the app sandbox accepted as a residual risk | user | design.md §12 |
+| 2026-12-08 | Silence banner and stale-balance marker: more than 3 days (exactly 72 h → not yet) | user | spec.md |
+| 2026-12-08 | Round-5 defaults: all §8 error flows as branches; M-1/M-2 as manual rows; Logical re-layout ≤ ~2:1; on Linux without keyring only the token is secret; overlapping ACs trimmed from the base AC; login counter resets on success and after the lock; hold→posting rule stated in spec; S-14 seeds time + WorkManager test driver | orchestrator (recommended defaults) | spec.md, design.md |
+| 2026-12-08 | Round-6 defaults: import body limit 16 MiB; successful current-password check resets the lock counter; AC-69 split (behaviour e2e, strings widget); no more drawing rounds | orchestrator (recommended defaults) | spec.md, design.md |
+| 2026-12-08 | deviceId stays only in the login request (source of sessions.device_id); idle-expiry edge tests keep a 1 h margin (last_seen_at lags ≤ 10 min) | agent:architect (default) | design.md |
 
 ## Open questions
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 
 ## Out-of-project findings
-- (none)
+| Date | Finding | Where | Does this plan use or worsen it? | Status |
+|---|---|---|---|---|
+| 2026-12-08 | scenarios.py: cannot parse generic methods `run<T>(`; class ids collide across several Classes*.json; meaning of `after` ambiguous for flow scenarios | gosyav-kit plugin | uses — worked around (unique ids, simplified signature, `about` note) | open → plugin fix via distill |
+| 2026-12-08 | drawio_gen.py: no vertical frame stacking, no blue frame style; bands as wide as the widest | gosyav-kit plugin | no — limits drawing only | open → plugin fix via distill |
+| 2026-12-08 | Android emulator (KVM) on the homelab CI runner unknown | homelab CI | uses — Patrol rows; fallback M-1.4 | decide in deploy |
 
 ## Review log
 | Phase | Round | Reviewers | Findings (accepted / rejected) | Fixed in |
@@ -96,6 +116,9 @@
 | architecture | 1 | security-reviewer, spec-critic, diagram-auditor | security: 1 blocker (verified), 10 major, 13 minor; coverage: 12 major, 14 minor; diagrams: 4 high, 9 medium, 8 low — all accepted; 11 questions to the user resolved | architect (revision round 2) |
 | architecture | 2 | security-reviewer, spec-critic, diagram-auditor (re-audit) | round-1 mostly closed; new: 2 major (sessions terminated vs expired — found by two; notification key for hold→posting), ~20 minor, 2 diagram must-fix — all accepted; 4 questions to the user resolved | architect (revision round 3) |
 | architecture | 3 | security-reviewer, spec-critic (re-audit) | round-2 all closed; new: 8 minor (idle tombstone purge — found by two) — all accepted; 1 question resolved | architect (revision round 4, final; checked by the orchestrator) |
+| architecture | 4 | spec-critic (audit vs gosyav-kit 0.10.1) + orchestrator (scenarios.py) | structure: scenarios.json missing, diagrams not walked by scenarios, Flows hand-written, §13 old format; tests vs new testing.md: no real E2E per UC main flow, mixed levels per AC, unit rows needing DB, double without contract test, unneeded tests (→ static checks), perf budget not from spec, no where/when, no RandomSource; spec holes: statement line identity, rounding, archiving an account, exact edges, rule precedence, device id, export format/size, NFR checks, empty states, double submit; 4 questions resolved | new architect: scenarios.json (29 S, 152 branches, 175 AC once each), diagrams, design §6/§13, spec AC-158…175 |
+| architecture | 5 | security-reviewer, spec-critic, diagram-auditor (fresh, kit 0.10.1) | no blockers; security 4 major (ScopedDb.query reachable, manifest check on source not merged, seeded RNG reachable in prod, sources unique per device not user) + 10 minor; coverage 5 major (UC-25 table without AC, S-2k no runner, Linux keyring deviceId, unit rows needing DB, time-driven e2e) + 22 minor; diagrams: §8 error flows missing as branches, Logical ~4:1 unreadable | architect: spec AC-176…194, scenarios 29 S / 183 branches / 194 AC once each, Logical 2 frames ~2.2:1, §12 TB5 + T-T5/S4/I9/I10/E3 + 4 residuals, §13 regenerated; not applied (generator limits): vertical frame stack, blue client frame, ClassesServer band widths — README Known issues |
+| architecture | 6 | same reviewers, targeted re-audit | no blockers; security 8/13 closed, ScopedDb check mechanism doesn't work in one package (major), 6 minor wording/tests; coverage: import body 8 MiB < AC-169 max (major), 6 minor; diagrams closed, 2 label leftovers | architect: code rule scoped_db_query_outside_store, import body 16 MiB + S-16h, AC-195 (AC-69 split), wording fixes; orchestrator check: scenarios.py 0, 195 AC once each, class diagrams 0, Logical 3 crossed labels in Known issues — phase closed |
 
 ## Files produced
 - docs/plan/STATE.md
@@ -105,4 +128,5 @@
 - docs/spec.md
 - README.md
 - docs/design.md
+- docs/scenarios.json
 - docs/diagrams/ (Logical, ClassesCore, ClassesServer, ClassesClient: src/*.json, .drawio, .png)

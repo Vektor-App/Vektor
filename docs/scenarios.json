@@ -1,0 +1,4441 @@
+{
+ "about": "Vektor scenarios: one list for the diagrams, design.md Flows and tests. For flow: true scenarios a branch's `after` counts classes hops (the Flows view); otherwise logical hops.",
+ "scenarios": [
+  {
+   "id": "S-1",
+   "title": "A bank notification updates \"can spend\" (UC-12, UC-8)",
+   "level": "e2e",
+   "ac": [
+    "AC-16"
+   ],
+   "expect": "expense 30 below the threshold recorded as everyday; \"can spend\" on screen is 30 lower within 5 s; review queue unchanged",
+   "flow": true,
+   "logical": [
+    [
+     "bank",
+     "bridge",
+     "posts notification"
+    ],
+    [
+     "bridge",
+     "ingest",
+     "raw notification from RawInbox"
+    ],
+    [
+     "ingest",
+     "local",
+     "saves original; reads template, source"
+    ],
+    [
+     "ingest",
+     "sync",
+     "record(RecordNotification)"
+    ],
+    [
+     "sync",
+     "local",
+     "outbox entry; provisional feed"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "Ingestor: transaction, change log, rev+1"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "local",
+     "screens",
+     "replica and feed streams emit"
+    ]
+   ],
+   "classes": [
+    [
+     "svc",
+     "inbox.append",
+     "listener stores it"
+    ],
+    [
+     "ch",
+     "inbox.takeAll",
+     "drained over MethodChannel"
+    ],
+    [
+     "ni",
+     "ch.drain"
+    ],
+    [
+     "ni",
+     "pr2.run",
+     "parse, 1 s timeout"
+    ],
+    [
+     "ni",
+     "np.parse"
+    ],
+    [
+     "ni",
+     "db.saveOriginal"
+    ],
+    [
+     "ni",
+     "engine.record",
+     "RecordNotification"
+    ],
+    [
+     "engine",
+     "replica.enqueue"
+    ],
+    [
+     "engine",
+     "apiclient.command",
+     "POST /v1/commands"
+    ],
+    [
+     "httpapi",
+     "auth.authenticate"
+    ],
+    [
+     "httpapi",
+     "cs.execute"
+    ],
+    [
+     "cs",
+     "handler.handle",
+     "Ledger handler"
+    ],
+    [
+     "handler",
+     "ing.recordTransaction"
+    ],
+    [
+     "ing",
+     "dm.holdFor",
+     "2 hold -> posting"
+    ],
+    [
+     "ing",
+     "dm.candidate",
+     "3 duplicate"
+    ],
+    [
+     "ing",
+     "tm.pair",
+     "4 own transfer"
+    ],
+    [
+     "ing",
+     "tr.match",
+     "5 transfer rule"
+    ],
+    [
+     "ing",
+     "dr.lateArrival",
+     "7 phantom"
+    ],
+    [
+     "cs",
+     "log.record"
+    ],
+    [
+     "cs",
+     "rev.bump"
+    ],
+    [
+     "engine",
+     "apiclient.sync",
+     "GET /v1/sync (long-poll)"
+    ],
+    [
+     "httpapi",
+     "rev.wait"
+    ],
+    [
+     "httpapi",
+     "log.since"
+    ],
+    [
+     "httpapi",
+     "fb.feedFor"
+    ],
+    [
+     "fb",
+     "loader.load"
+    ],
+    [
+     "loader",
+     "sdb.query"
+    ],
+    [
+     "fb",
+     "csc.compute"
+    ],
+    [
+     "csc",
+     "bal.current"
+    ],
+    [
+     "engine",
+     "replica.applyBatch"
+    ],
+    [
+     "scope",
+     "db.watchFeed",
+     "screens rebuild"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-1a",
+     "after": 8,
+     "if": "no connection",
+     "level": "unit",
+     "ac": [],
+     "expect": "record stays in the outbox; feed shows \"can spend\" 30 lower, marked provisional; sent once later (S-28)",
+     "logical": [
+      [
+       "local",
+       "screens",
+       "provisional feed"
+      ]
+     ],
+     "classes": [
+      [
+       "prov",
+       "prov.apply",
+       "ProvisionalFeed over the cached feed"
+      ]
+     ]
+    },
+    {
+     "id": "S-1b",
+     "after": 8,
+     "if": "offline: unsent hold 45, then unsent posting with the same key",
+     "level": "unit",
+     "ac": [],
+     "expect": "provisional balance 45 lower once: the unsent posting replaces the unsent hold",
+     "classes": [
+      [
+       "prov",
+       "prov.apply",
+       "posting replaces the unsent hold"
+      ]
+     ]
+    },
+    {
+     "id": "S-1c",
+     "after": 13,
+     "if": "amount at or above the threshold",
+     "level": "integration",
+     "ac": [
+      "AC-32",
+      "AC-163"
+     ],
+     "expect": "review item \"large\", no everyday transaction; balance from the text recorded; exactly 200.00 queued, 199.99 everyday; same edge for a snapshot discrepancy",
+     "logical": [
+      [
+       "cmd",
+       "pg",
+       "review item, snapshot"
+      ]
+     ]
+    },
+    {
+     "id": "S-1d",
+     "after": 5,
+     "if": "template did not match, or hidden content",
+     "level": "e2e",
+     "ac": [
+      "AC-33"
+     ],
+     "expect": "unrecognized item in the queue, full text only on this phone; a hidden-content notification creates nothing",
+     "logical": [
+      [
+       "ingest",
+       "local",
+       "original, RecordNotification(parsed: null)"
+      ],
+      [
+       "local",
+       "screens",
+       "item with its text on this phone"
+      ]
+     ]
+    },
+    {
+     "id": "S-1e",
+     "after": 3,
+     "if": "same notification again, reused key, hold then posting",
+     "level": "integration",
+     "ac": [
+      "AC-34",
+      "AC-148"
+     ],
+     "expect": "re-delivery: one transaction; same key with another time: two (client capture harness)",
+     "logical": [
+      [
+       "ingest",
+       "local",
+       "dedupe by package, key, text hash, postedAt"
+      ]
+     ]
+    },
+    {
+     "id": "S-1f",
+     "after": 13,
+     "if": "notification carries a balance",
+     "level": "unit",
+     "ac": [
+      "AC-72",
+      "AC-73"
+     ],
+     "expect": "balance 950 in both cases, not 900",
+     "classes": [
+      [
+       "handler",
+       "ing.recordSnapshot"
+      ],
+      [
+       "ing",
+       "dr.compare",
+       "snapshot vs calculated balance"
+      ]
+     ]
+    },
+    {
+     "id": "S-1g",
+     "after": 0,
+     "if": "app removed from the chosen apps",
+     "level": "e2e",
+     "ac": [
+      "AC-174"
+     ],
+     "expect": "no original, no transaction, no queue item; earlier transactions and originals remain"
+    },
+    {
+     "id": "S-1h",
+     "after": 3,
+     "if": "original older than 90 days",
+     "level": "integration",
+     "ac": [
+      "AC-175"
+     ],
+     "expect": "90 days old: in preview and re-run; 91 days: deleted, its transaction remains",
+     "logical": [
+      [
+       "ingest",
+       "local",
+       "purge originals > 90 days"
+      ]
+     ]
+    },
+    {
+     "id": "S-1i",
+     "after": 9,
+     "if": "what reaches the server",
+     "level": "security",
+     "ac": [
+      "AC-63"
+     ],
+     "expect": "no notification text in any outgoing command, review item or template (capture harness with a recording test server)",
+     "logical": [
+      [
+       "cmd",
+       "pg",
+       "review item without text, deviceName"
+      ]
+     ]
+    },
+    {
+     "id": "S-1j",
+     "after": 0,
+     "if": "item viewed on a device that did not catch it",
+     "level": "unit",
+     "ac": [
+      "AC-177"
+     ],
+     "expect": "item without text, \"text on device <name>\" with the catching device's name"
+    },
+    {
+     "id": "S-1k",
+     "after": 0,
+     "if": "app not chosen",
+     "level": "e2e",
+     "ac": [
+      "AC-190"
+     ],
+     "expect": "no saved text, no transaction, no queue item"
+    },
+    {
+     "id": "S-1l",
+     "after": 13,
+     "if": "posting after a hold (notification or statement)",
+     "level": "integration",
+     "ac": [
+      "AC-178"
+     ],
+     "expect": "merge \"hold -> posting\" offered; balance changes by 45 once until decided",
+     "logical": [
+      [
+       "cmd",
+       "pg",
+       "review item hold -> posting"
+      ]
+     ]
+    },
+    {
+     "id": "S-1m",
+     "after": 13,
+     "if": "snapshot differs from the calculated balance",
+     "level": "integration",
+     "ac": [
+      "AC-127"
+     ],
+     "expect": "unknown 250 queued, 50 everyday; 50 + 50 everyday; unknown inflow 300; open hold counted: no item",
+     "logical": [
+      [
+       "cmd",
+       "pg",
+       "unknown transaction, review item"
+      ]
+     ]
+    },
+    {
+     "id": "S-1n",
+     "after": 0,
+     "if": "UI closed, phone rebooted (M-1.2)",
+     "level": "manual",
+     "ac": [],
+     "expect": "notification still caught and recorded; reason: process death and reboot behaviour differ per vendor firmware"
+    },
+    {
+     "id": "S-1o",
+     "after": 0,
+     "if": "reference phone (M-2.3)",
+     "level": "manual",
+     "ac": [],
+     "expect": "can spend changes within 5 s; reason: the spec number is defined on the reference phone"
+    }
+   ]
+  },
+  {
+   "id": "S-2",
+   "title": "Sign in with a temporary password and set a new one (UC-1)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "only the password change is allowed until a valid new password; then the feed (or setup) opens and the device is in the device list",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "sign in"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/auth/login"
+    ],
+    [
+     "api",
+     "auth",
+     "login"
+    ],
+    [
+     "auth",
+     "pg",
+     "session, throttle, auth log"
+    ],
+    [
+     "screens",
+     "sync",
+     "new password"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/auth/password"
+    ],
+    [
+     "api",
+     "auth",
+     "changePassword"
+    ],
+    [
+     "auth",
+     "pg",
+     "hash, end other sessions"
+    ],
+    [
+     "sync",
+     "api",
+     "GET /v1/sync since=0"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "replica, feed"
+    ],
+    [
+     "local",
+     "screens",
+     "feed or setup"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-2a",
+     "after": 3,
+     "if": "wrong password 5 times",
+     "level": "integration",
+     "ac": [
+      "AC-1"
+     ],
+     "expect": "same \"wrong login or password\" for both; the 6th attempt within 15 min is rejected even with the correct password, retry time shown",
+     "logical": [
+      [
+       "auth",
+       "pg",
+       "failed count, locked until"
+      ]
+     ]
+    },
+    {
+     "id": "S-2b",
+     "after": 1,
+     "if": "server unavailable or wrong address",
+     "level": "e2e",
+     "ac": [
+      "AC-70"
+     ],
+     "expect": "\"server unavailable\", no session; reopened sign-in shows the address and login",
+     "logical": [
+      [
+       "sync",
+       "api",
+       "connection refused"
+      ]
+     ]
+    },
+    {
+     "id": "S-2c",
+     "after": 3,
+     "if": "server busy hashing other passwords",
+     "level": "integration",
+     "ac": [],
+     "expect": "429 \"server busy, try again later\"; attempt not counted"
+    },
+    {
+     "id": "S-2d",
+     "after": 7,
+     "if": "wrong current password 5 times (password change or account deletion)",
+     "level": "integration",
+     "ac": [
+      "AC-155"
+     ],
+     "expect": "sign-in and these actions locked 15 min; 6th attempt with the correct password rejected; \"server busy\" not counted"
+    },
+    {
+     "id": "S-2e",
+     "after": 7,
+     "if": "new password too weak",
+     "level": "integration",
+     "ac": [
+      "AC-149"
+     ],
+     "expect": "9 chars, = login, = temporary rejected with the reason; 10 chars accepted; until then every other request gets \"change the password first\""
+    },
+    {
+     "id": "S-2f",
+     "after": 3,
+     "if": "temporary password older than 72 h",
+     "level": "integration",
+     "ac": [
+      "AC-152"
+     ],
+     "expect": "\"temporary password expired, ask the administrator\"; works after a new reset"
+    },
+    {
+     "id": "S-2g",
+     "after": 9,
+     "if": "session terminated in the device list or idle 90 days",
+     "level": "integration",
+     "ac": [
+      "AC-3"
+     ],
+     "expect": "next request from that device requires sign-in"
+    },
+    {
+     "id": "S-2h",
+     "after": 9,
+     "if": "password changed on another device",
+     "level": "integration",
+     "ac": [
+      "AC-151"
+     ],
+     "expect": "B's next request requires sign-in; A stays signed in"
+    },
+    {
+     "id": "S-2i",
+     "after": 3,
+     "if": "exactly at a time limit",
+     "level": "integration",
+     "ac": [
+      "AC-166"
+     ],
+     "expect": "lock: 14:59 rejected, 15:00 accepted; temporary password: 71:59 works, 72:00 expired; idle: 89 d 23 h works, 90 d sign-in; auth log rows > 90 days purged; throttle rows purged 1 day after the lock"
+    },
+    {
+     "id": "S-2n",
+     "after": 3,
+     "if": "failed-attempt count after success or after a lock",
+     "level": "integration",
+     "ac": [
+      "AC-187"
+     ],
+     "expect": "count resets after a successful sign-in, after a correct current password (password change, account deletion) and after the lock ends"
+    },
+    {
+     "id": "S-2j",
+     "after": 0,
+     "if": "user signs out with unsent records",
+     "level": "e2e",
+     "ac": [
+      "AC-144"
+     ],
+     "expect": "\"3 unsent records will be lost\"; cancel keeps them and they are sent later; no warning without unsent records",
+     "logical": [
+      [
+       "screens",
+       "local",
+       "counts unsent; wipes after confirmation"
+      ],
+      [
+       "screens",
+       "sync",
+       "logout"
+      ],
+      [
+       "sync",
+       "api",
+       "POST /v1/auth/logout"
+      ],
+      [
+       "api",
+       "auth",
+       "ends session"
+      ]
+     ]
+    },
+    {
+     "id": "S-2k",
+     "after": 9,
+     "if": "session ended elsewhere or expired",
+     "level": "e2e",
+     "ac": [
+      "AC-150"
+     ],
+     "expect": "signed out or terminated: local data, originals and outbox gone; idle expiry: data kept and sent after sign-in",
+     "logical": [
+      [
+       "sync",
+       "local",
+       "sessionTerminated: wipe"
+      ]
+     ]
+    },
+    {
+     "id": "S-2m",
+     "after": 9,
+     "if": "session ended on Android",
+     "level": "e2e",
+     "ac": [],
+     "expect": "RawInbox cleared, watched packages empty, capture engine stopped (Patrol)",
+     "logical": [
+      [
+       "screens",
+       "ingest",
+       "stop capture"
+      ],
+      [
+       "ingest",
+       "bridge",
+       "watched packages [], clear RawInbox"
+      ]
+     ]
+    },
+    {
+     "id": "S-2l",
+     "after": 6,
+     "if": "A's session uses B's ids",
+     "level": "security",
+     "ac": [
+      "AC-2"
+     ],
+     "expect": "notFound for every command type (list derived from the sealed Command type; a type without a foreign-id fixture fails the test); reads return only A's and A's pair rows; nothing changed",
+     "logical": [
+      [
+       "api",
+       "cmd",
+       "command with B's id"
+      ],
+      [
+       "cmd",
+       "pg",
+       "ScopedDb finds nothing"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-3",
+   "title": "Initial setup (UC-2)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "language, currency, time zone, modules, accounts with balances and the threshold saved; the feed opens in the initial period",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "UpdateSettings, CreateAccount per step"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "settings, accounts, snapshots, setup step"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-3a",
+     "after": 5,
+     "if": "setup interrupted after the accounts",
+     "level": "integration",
+     "ac": [
+      "AC-5"
+     ],
+     "expect": "next sign-in resumes at the threshold step; accounts kept"
+    },
+    {
+     "id": "S-3b",
+     "after": 8,
+     "if": "no accounts, or no income yet",
+     "level": "unit",
+     "ac": [
+      "AC-4"
+     ],
+     "expect": "one empty state \"add an account and the current balance\"; with an account but no income: balances, can spend, \"set up payouts\"",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-3c",
+     "after": 4,
+     "if": "second currency without the module",
+     "level": "integration",
+     "ac": [
+      "AC-71"
+     ],
+     "expect": "CreateAccount rejected (secondCurrencyModuleOff); after enabling: allowed, second threshold field appears"
+    },
+    {
+     "id": "S-3d",
+     "after": 5,
+     "if": "language changed on one device",
+     "level": "integration",
+     "ac": [
+      "AC-51"
+     ],
+     "expect": "the other device's next sync batch carries the language (ARB completeness: S-3f)"
+    },
+    {
+     "id": "S-3e",
+     "after": 5,
+     "if": "time zone changed",
+     "level": "integration",
+     "ac": [
+      "AC-87"
+     ],
+     "expect": "dates of closed periods and transactions unchanged; days until payout recalculated"
+    },
+    {
+     "id": "S-3f",
+     "after": 0,
+     "if": "a text missing in one language",
+     "level": "static",
+     "ac": [
+      "AC-176"
+     ],
+     "expect": "build fails (flutter gen-l10n untranslated-messages file not empty)"
+    }
+   ]
+  },
+  {
+   "id": "S-4",
+   "title": "Set the payout schedule and expected income (UC-3)",
+   "level": "e2e",
+   "ac": [
+    "AC-6"
+   ],
+   "expect": "every payout from date D shows the corridor 1,800-2,400",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "AddPlanItem(IncomeSchedule, ExpectedIncome)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "plan versions"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-4a",
+     "after": 4,
+     "if": "effective date in the past, payout delayed",
+     "level": "integration",
+     "ac": [
+      "AC-76"
+     ],
+     "expect": "delayed payout and later ones change, confirmed snapshot does not; date before the period: \"closed periods are not rewritten\""
+    },
+    {
+     "id": "S-4b",
+     "after": 8,
+     "if": "income 0 from a date",
+     "level": "unit",
+     "ac": [
+      "AC-7"
+     ],
+     "expect": "0 on later payouts; first cautious Fk < 0 marked \"short by N\"",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-4c",
+     "after": 5,
+     "if": "payout day changed",
+     "level": "integration",
+     "ac": [
+      "AC-156"
+     ],
+     "expect": "next expected payout keeps its date, the one after moves; first schedule applies at once"
+    },
+    {
+     "id": "S-4d",
+     "after": 5,
+     "if": "payout day on a weekend",
+     "level": "integration",
+     "ac": [
+      "AC-52"
+     ],
+     "expect": "expected date stays the 15th; confirming on the 17th starts the period on the 17th"
+    },
+    {
+     "id": "S-4e",
+     "after": 8,
+     "if": "payout day 31 or an item on the payout date",
+     "level": "unit",
+     "ac": [
+      "AC-168"
+     ],
+     "expect": "Jan 31, Feb 28 (29), Mar 31, Apr 30; a payment on the payout date is in the new period",
+     "classes": [
+      [
+       "fc",
+       "cal.expectedDates"
+      ],
+      [
+       "fc",
+       "cal.belongsToNew"
+      ]
+     ]
+    },
+    {
+     "id": "S-4f",
+     "after": 8,
+     "if": "income as rate x hours",
+     "level": "unit",
+     "ac": [
+      "AC-160"
+     ],
+     "expect": "10.25 x 0.5 = 5.12, 10.35 x 0.5 = 5.18 (half to even)"
+    },
+    {
+     "id": "S-4g",
+     "after": 8,
+     "if": "one-off other income",
+     "level": "unit",
+     "ac": [
+      "AC-53"
+     ],
+     "expect": "balance and can spend grow; no new period; not in the forecast",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-4h",
+     "after": 1,
+     "if": "cautious above usual",
+     "level": "unit",
+     "ac": [],
+     "expect": "cautiousAboveUsual: \"cautious income cannot be greater than usual\", nothing saved (PlanItemData.validate)"
+    }
+   ]
+  },
+  {
+   "id": "S-5",
+   "title": "Add a mandatory payment and mark it paid (UC-4)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "the payment is subtracted from can spend until marked paid, then it is not",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "AddPlanItem(MandatoryPayment), MarkPayment"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "plan version, item mark"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-5a",
+     "after": 8,
+     "if": "a matching transaction appears",
+     "level": "unit",
+     "ac": [
+      "AC-79",
+      "AC-164"
+     ],
+     "expect": "offered within 5 % and +-3 days (both ends included), not beyond; transfer and duplicate windows likewise; unpaid until confirmed",
+     "classes": [
+      [
+       "ing",
+       "tm.pair"
+      ],
+      [
+       "ing",
+       "dm.candidate"
+      ]
+     ]
+    },
+    {
+     "id": "S-5b",
+     "after": 8,
+     "if": "period's actual everyday spending",
+     "level": "unit",
+     "ac": [
+      "AC-78"
+     ],
+     "expect": "800; a transfer between everyday accounts changes nothing",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-5c",
+     "after": 8,
+     "if": "everyday spending hint",
+     "level": "unit",
+     "ac": [
+      "AC-54",
+      "AC-140",
+      "AC-192"
+     ],
+     "expect": "900 reduces every Fk; hint = average of closed periods, \"not enough data\" with only the initial one closed",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-5d",
+     "after": 5,
+     "if": "next period's payment paid while the payout is delayed",
+     "level": "integration",
+     "ac": [
+      "AC-141"
+     ],
+     "expect": "after confirmation it is paid in the new period and not everyday spending; unpaid one is not in the closing list (late and early payout)"
+    }
+   ]
+  },
+  {
+   "id": "S-6",
+   "title": "Yearly events, the \"people and unexpected\" line and the reserve (UC-5)",
+   "level": "e2e",
+   "ac": [
+    "AC-90"
+   ],
+   "expect": "reserve account chosen among everyday primary accounts (payout account by default); the reserve reduces can spend",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "AddPlanItem(YearlyEvent, PeopleLine, ReserveAccount)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "plan versions"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-6a",
+     "after": 8,
+     "if": "event given by month",
+     "level": "unit",
+     "ac": [
+      "AC-10"
+     ],
+     "expect": "falls into the period with the 1st of the month; only that Fk drops by 300",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-6b",
+     "after": 8,
+     "if": "line hint",
+     "level": "unit",
+     "ac": [
+      "AC-11"
+     ],
+     "expect": "hint 200; line unchanged until accepted",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-6c",
+     "after": 8,
+     "if": "line not set",
+     "level": "unit",
+     "ac": [
+      "AC-12"
+     ],
+     "expect": "warning about an overstated forecast",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-6d",
+     "after": 5,
+     "if": "period closes with unspent line",
+     "level": "integration",
+     "ac": [
+      "AC-60"
+     ],
+     "expect": "reserve +180, cushion unchanged"
+    },
+    {
+     "id": "S-6e",
+     "after": 8,
+     "if": "large expense above the line",
+     "level": "unit",
+     "ac": [
+      "AC-61"
+     ],
+     "expect": "line 300 used, reserve 100, 80 left; coverage visible",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-6f",
+     "after": 5,
+     "if": "covered expense of a closed period deleted",
+     "level": "integration",
+     "ac": [
+      "AC-115"
+     ],
+     "expect": "closed snapshot unchanged; reserve +120 with was -> became"
+    },
+    {
+     "id": "S-6g",
+     "after": 8,
+     "if": "expense larger than line and reserve",
+     "level": "unit",
+     "ac": [
+      "AC-188"
+     ],
+     "expect": "line 300 and reserve 100 used; uncovered 100 reduces can spend; cushion unchanged",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-7",
+   "title": "Create a savings pot and deposit a contribution (UC-6)",
+   "level": "e2e",
+   "ac": [
+    "AC-81"
+   ],
+   "expect": "can spend 300 lower as undeposited until the transfer; the assigned transfer adds 300 and the line disappears",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "AddPlanItem(Goal), later Assign(ToSavings)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "plan version, transfer assignment"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-7a",
+     "after": 4,
+     "if": "no savings account",
+     "level": "integration",
+     "ac": [
+      "AC-114"
+     ],
+     "expect": "needsSavingsAccount: \"savings pots and the cushion need a savings account\"; form available after creating one"
+    },
+    {
+     "id": "S-7b",
+     "after": 8,
+     "if": "contribution of a \"by a date\" or asap pot",
+     "level": "unit",
+     "ac": [
+      "AC-84",
+      "AC-146",
+      "AC-130"
+     ],
+     "expect": "400 / 600; 333.34 x 2 then 333.32, per day 33.33; 0 when reached, asap capped at missing",
+     "classes": [
+      [
+       "fc",
+       "cp.byDate"
+      ],
+      [
+       "fc",
+       "cp.asap"
+      ],
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-7c",
+     "after": 8,
+     "if": "pot not on track",
+     "level": "unit",
+     "ac": [
+      "AC-27"
+     ],
+     "expect": "marked \"not on track\"; date and amount unchanged",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-7d",
+     "after": 5,
+     "if": "deadline passes unreached",
+     "level": "integration",
+     "ac": [
+      "AC-85"
+     ],
+     "expect": "delayed last payout still counted; next confirmation marks \"deadline passed, 800 of 1,200\", contribution 0"
+    },
+    {
+     "id": "S-7e",
+     "after": 8,
+     "if": "asap goal far away",
+     "level": "unit",
+     "ac": [
+      "AC-30"
+     ],
+     "expect": "dates usual and cautious; \"not earlier than in 12 payouts\"",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-7f",
+     "after": 8,
+     "if": "cushion full",
+     "level": "unit",
+     "ac": [
+      "AC-89"
+     ],
+     "expect": "contribution continues, accumulated passes the size",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-7g",
+     "after": 5,
+     "if": "transfer matches a rule or merges",
+     "level": "integration",
+     "ac": [
+      "AC-82",
+      "AC-113",
+      "AC-126"
+     ],
+     "expect": "assigned once by the rule, \"cancel assignment\" restores; merged sides counted once; merged own transfer not everyday"
+    },
+    {
+     "id": "S-7h",
+     "after": 5,
+     "if": "one transfer split between pots",
+     "level": "integration",
+     "ac": [
+      "AC-134"
+     ],
+     "expect": "X +300, Y +200, balance counted once"
+    },
+    {
+     "id": "S-7i",
+     "after": 8,
+     "if": "set aside more than in the account",
+     "level": "unit",
+     "ac": [
+      "AC-62"
+     ],
+     "expect": "\"set aside more than is in the account: 200\"",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-7j",
+     "after": 4,
+     "if": "goal date in the past",
+     "level": "integration",
+     "ac": [],
+     "expect": "goalDateInPast, nothing saved"
+    }
+   ]
+  },
+  {
+   "id": "S-8",
+   "title": "Open the payout feed (UC-7)",
+   "level": "e2e",
+   "ac": [
+    "AC-8"
+   ],
+   "expect": "12 payouts, each with the income corridor, deductions by group and Fk usual and cautious",
+   "logical": [
+    [
+     "local",
+     "screens",
+     "cached feed at once"
+    ],
+    [
+     "sync",
+     "api",
+     "GET /v1/sync"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for today"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "feed"
+    ],
+    [
+     "local",
+     "screens",
+     "12 payouts"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-8a",
+     "after": 4,
+     "if": "forecast arithmetic",
+     "level": "unit",
+     "ac": [
+      "AC-77",
+      "AC-9"
+     ],
+     "expect": "F0 = 100, F1 = 300, F2 = -200 \"short by 200\"; a large 200 lowers every Fk",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-8b",
+     "after": 4,
+     "if": "payout delayed",
+     "level": "unit",
+     "ac": [
+      "AC-128"
+     ],
+     "expect": "delayed payout is k = 1 with 11 after it; F1 from its expected income",
+     "classes": [
+      [
+       "fb",
+       "fc.forecast"
+      ]
+     ]
+    },
+    {
+     "id": "S-8c",
+     "after": 4,
+     "if": "balance older than 3 days",
+     "level": "unit",
+     "ac": [
+      "AC-186"
+     ],
+     "expect": "exactly 72 h: no mark; 72 h 1 min: \"updated N days ago\", \"enter balance\" and \"by the balance as of\"",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-8d",
+     "after": 0,
+     "if": "reference phone, 5-year account (M-2.1)",
+     "level": "manual",
+     "ac": [],
+     "expect": "feed with one scenario opens within 1 s from cache; reason: the spec number is defined on the reference phone"
+    }
+   ]
+  },
+  {
+   "id": "S-9",
+   "title": "See \"can spend\" and its breakdown (UC-8)",
+   "level": "e2e",
+   "ac": [
+    "AC-13"
+   ],
+   "expect": "\"until payout 400, per day 80\"; the breakdown lists the four terms",
+   "logical": [
+    [
+     "local",
+     "screens",
+     "cached feed at once"
+    ],
+    [
+     "sync",
+     "api",
+     "GET /v1/sync"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for today"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "feed"
+    ],
+    [
+     "local",
+     "screens",
+     "can spend with breakdown"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-9a",
+     "after": 4,
+     "if": "result negative",
+     "level": "unit",
+     "ac": [
+      "AC-15"
+     ],
+     "expect": "negative number shown, not 0",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-9b",
+     "after": 4,
+     "if": "expected payout not confirmed",
+     "level": "unit",
+     "ac": [
+      "AC-14"
+     ],
+     "expect": "can spend unchanged by a cent",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-9c",
+     "after": 4,
+     "if": "payout delayed",
+     "level": "unit",
+     "ac": [
+      "AC-55",
+      "AC-137"
+     ],
+     "expect": "no per day, \"payout delayed, until payout: X\"; items after the expected date in payout 1",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-9d",
+     "after": 4,
+     "if": "events and payments partly settled",
+     "level": "unit",
+     "ac": [
+      "AC-131"
+     ],
+     "expect": "180 / 0 for the event; paid payment not subtracted",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-9e",
+     "after": 4,
+     "if": "debts",
+     "level": "unit",
+     "ac": [
+      "AC-56"
+     ],
+     "expect": "my debt -150; repayment to me only in F1",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    },
+    {
+     "id": "S-9f",
+     "after": 4,
+     "if": "snapshots of different kinds and sources",
+     "level": "unit",
+     "ac": [
+      "AC-57",
+      "AC-124",
+      "AC-125",
+      "AC-74"
+     ],
+     "expect": "freshest snapshot wins (statement = end of day); holds subtracted once; statement lines up to the snapshot day change nothing",
+     "classes": [
+      [
+       "csc",
+       "bal.current"
+      ]
+     ]
+    },
+    {
+     "id": "S-9g",
+     "after": 4,
+     "if": "balance older than 3 days",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"by the balance as of <date>\" (edge: AC-186)",
+     "classes": [
+      [
+       "fb",
+       "csc.compute"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-10",
+   "title": "Confirm a payout: close the period, allocate (UC-9)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "previous period closed with marks; new period open with the allocation and fixed contributions; feed shows it",
+   "flow": true,
+   "logical": [
+    [
+     "local",
+     "screens",
+     "suggestion: confirm payout"
+    ],
+    [
+     "screens",
+     "sync",
+     "ConfirmPayout (whole dialog)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "close period, payout, open period"
+    ],
+    [
+     "cmd",
+     "feed",
+     "F1 for next_forecast"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "classes": [
+    [
+     "engine",
+     "apiclient.command",
+     "ConfirmPayout"
+    ],
+    [
+     "httpapi",
+     "auth.authenticate"
+    ],
+    [
+     "httpapi",
+     "cs.execute"
+    ],
+    [
+     "cs",
+     "handler.handle",
+     "Payout handler"
+    ],
+    [
+     "handler",
+     "loader.load",
+     "state inside the transaction"
+    ],
+    [
+     "handler",
+     "cp.byDate",
+     "fixes by-date contributions"
+    ],
+    [
+     "handler",
+     "fb.build",
+     "F1 -> next_forecast"
+    ],
+    [
+     "cs",
+     "log.record"
+    ],
+    [
+     "cs",
+     "rev.bump"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-10a",
+     "after": 0,
+     "if": "confirmation cancelled midway",
+     "level": "e2e",
+     "ac": [
+      "AC-92"
+     ],
+     "expect": "nothing sent, period not opened, feed shows \"payout awaiting confirmation\""
+    },
+    {
+     "id": "S-10b",
+     "after": 4,
+     "if": "same payout confirmed again (double tap, two devices at once, statement repeat)",
+     "level": "integration",
+     "ac": [
+      "AC-17"
+     ],
+     "expect": "existing payout returned; one payout, one period",
+     "classes": [
+      [
+       "handler",
+       "loader.load",
+       "payout of this expected date exists"
+      ]
+     ]
+    },
+    {
+     "id": "S-10c",
+     "after": 4,
+     "if": "items left open at closing",
+     "level": "integration",
+     "ac": [
+      "AC-18",
+      "AC-19",
+      "AC-83"
+     ],
+     "expect": "skipped / not marked stay in N; carried appears only in N+1; undeposited asap: skip / carry / transfer happened"
+    },
+    {
+     "id": "S-10d",
+     "after": 4,
+     "if": "payout below the plan",
+     "level": "integration",
+     "ac": [
+      "AC-20"
+     ],
+     "expect": "\"short by 300\", cut offer from the end; nothing cut without confirmation"
+    },
+    {
+     "id": "S-10e",
+     "after": 4,
+     "if": "payout above the plan",
+     "level": "integration",
+     "ac": [
+      "AC-58"
+     ],
+     "expect": "200 not allocated; \"to the cushion\" adds a planned contribution only"
+    },
+    {
+     "id": "S-10f",
+     "after": 4,
+     "if": "no payout, inflow later",
+     "level": "integration",
+     "ac": [
+      "AC-91",
+      "AC-116",
+      "AC-129"
+     ],
+     "expect": "payout 0 on the expected date; \"is this the delayed payout?\" only for a large non-transfer inflow; yes = 0 -> 1,900"
+    },
+    {
+     "id": "S-10g",
+     "after": 0,
+     "if": "linked transaction replaced or amount corrected",
+     "level": "integration",
+     "ac": [
+      "AC-117",
+      "AC-93"
+     ],
+     "expect": "same amount: snapshot unchanged; different amount or correction needs a reason, \"2,000 -> 1,800\", short by 200"
+    },
+    {
+     "id": "S-10h",
+     "after": 4,
+     "if": "first payout after the initial period",
+     "level": "integration",
+     "ac": [
+      "AC-122"
+     ],
+     "expect": "no closing list, no reserve, no undeposited or line in the initial period; no forecast -> fact"
+    },
+    {
+     "id": "S-10i",
+     "after": 9,
+     "if": "expected income changed after confirmation",
+     "level": "integration",
+     "ac": [
+      "AC-21",
+      "AC-59"
+     ],
+     "expect": "closed snapshot unchanged: \"forecast 1,800-2,400 -> fact 2,100\""
+    },
+    {
+     "id": "S-10j",
+     "after": 9,
+     "if": "withdrawal or balance change within the period",
+     "level": "integration",
+     "ac": [
+      "AC-22"
+     ],
+     "expect": "by-date contribution fixed at period open does not change"
+    }
+   ]
+  },
+  {
+   "id": "S-11",
+   "title": "Revise a plan item with a date and a reason (UC-10)",
+   "level": "e2e",
+   "ac": [
+    "AC-23"
+   ],
+   "expect": "the history shows date, reason, was -> became",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "RevisePlanItem(date, reason)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "plan version"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-11a",
+     "after": 4,
+     "if": "effective date before the current period",
+     "level": "integration",
+     "ac": [
+      "AC-95"
+     ],
+     "expect": "\"closed periods are not rewritten\""
+    },
+    {
+     "id": "S-11b",
+     "after": 5,
+     "if": "latest version undone",
+     "level": "integration",
+     "ac": [
+      "AC-96"
+     ],
+     "expect": "item back to was, undo in history; unavailable after the next period opens"
+    },
+    {
+     "id": "S-11c",
+     "after": 8,
+     "if": "closed period viewed after a revision",
+     "level": "unit",
+     "ac": [
+      "AC-24"
+     ],
+     "expect": "former amount shown",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    },
+    {
+     "id": "S-11d",
+     "after": 5,
+     "if": "one-off skip of a contribution",
+     "level": "integration",
+     "ac": [
+      "AC-25",
+      "AC-26"
+     ],
+     "expect": "asap: date shifts one payout, contribution unchanged; by date: N+1 contribution grows; no version"
+    },
+    {
+     "id": "S-11e",
+     "after": 5,
+     "if": "new item created",
+     "level": "integration",
+     "ac": [
+      "AC-94"
+     ],
+     "expect": "saved without reason, history \"added\""
+    },
+    {
+     "id": "S-11f",
+     "after": 4,
+     "if": "change without a reason",
+     "level": "integration",
+     "ac": [],
+     "expect": "reasonRequired, nothing saved"
+    }
+   ]
+  },
+  {
+   "id": "S-12",
+   "title": "Withdraw from the emergency cushion (UC-11)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "accumulated lower, status \"recovering\", reason, was -> became and recovery date shown",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "Assign(FromCushion(reason))"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "savings event"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-12a",
+     "after": 5,
+     "if": "spend from a pot within its accumulated",
+     "level": "integration",
+     "ac": [
+      "AC-28"
+     ],
+     "expect": "800 -> 300; no withdrawal, no version"
+    },
+    {
+     "id": "S-12b",
+     "after": 5,
+     "if": "spend above the accumulated",
+     "level": "integration",
+     "ac": [
+      "AC-86"
+     ],
+     "expect": "warning first; pot 0, 200 large expense in history"
+    },
+    {
+     "id": "S-12c",
+     "after": 4,
+     "if": "withdrawal without a reason / later income change",
+     "level": "integration",
+     "ac": [
+      "AC-29"
+     ],
+     "expect": "reasonRequired; frozen was -> became and recovery date; contribution unchanged"
+    },
+    {
+     "id": "S-12d",
+     "after": 5,
+     "if": "withdrawal cancelled",
+     "level": "integration",
+     "ac": [
+      "AC-88"
+     ],
+     "expect": "accumulated and status restored, transaction back in the queue, history entry"
+    }
+   ]
+  },
+  {
+   "id": "S-13",
+   "title": "Connect bank notifications on Android (UC-12)",
+   "level": "e2e",
+   "ac": [
+    "AC-31"
+   ],
+   "expect": "\"access not granted\" at the stopped step; after access is granted (adb on the emulator) \"access granted\" without restart; source saved for this device",
+   "logical": [
+    [
+     "screens",
+     "ingest",
+     "access state, chosen apps"
+    ],
+    [
+     "ingest",
+     "bridge",
+     "isAccessGranted, openAccessSettings"
+    ],
+    [
+     "bridge",
+     "os",
+     "notification access settings"
+    ],
+    [
+     "ingest",
+     "bridge",
+     "setWatchedPackages"
+    ],
+    [
+     "screens",
+     "sync",
+     "SaveNotificationSource(device, package, template, account)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "notification source"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-13a",
+     "after": 3,
+     "if": "vendor firmware: restricted settings, battery, autostart (M-1.1)",
+     "level": "manual",
+     "ac": [],
+     "expect": "steps and hints match the real phone; reason: these system screens differ per manufacturer and cannot be driven in CI"
+    },
+    {
+     "id": "S-13b",
+     "after": 4,
+     "if": "another user on the same phone binds the same app",
+     "level": "integration",
+     "ac": [
+      "AC-184"
+     ],
+     "expect": "device taken from the session; A's source unchanged, B sees only its own"
+    }
+   ]
+  },
+  {
+   "id": "S-14",
+   "title": "Notice notification-listener silence (UC-13)",
+   "level": "e2e",
+   "ac": [
+    "AC-35"
+   ],
+   "expect": "access revoked: banner \"bank notifications are not being read\"; more than 3 days without notifications (seeded last notification time, periodic WorkManager job run by its test driver): banner and exactly one system notification",
+   "logical": [
+    [
+     "screens",
+     "ingest",
+     "access state on resume"
+    ],
+    [
+     "ingest",
+     "bridge",
+     "isAccessGranted"
+    ],
+    [
+     "bridge",
+     "os",
+     "silence: one system notification per episode"
+    ],
+    [
+     "local",
+     "screens",
+     "cached feed at once"
+    ],
+    [
+     "sync",
+     "api",
+     "GET /v1/sync"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for today"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "feed"
+    ],
+    [
+     "local",
+     "screens",
+     "silence banner"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-14a",
+     "after": 0,
+     "if": "silence episode logic",
+     "level": "unit",
+     "ac": [],
+     "expect": "one notification per episode; a new notification starts a new episode (JVM test of SilenceWorker logic)"
+    },
+    {
+     "id": "S-14b",
+     "after": 3,
+     "if": "user hides the warning",
+     "level": "integration",
+     "ac": [],
+     "expect": "hidden until the next notification from this app"
+    },
+    {
+     "id": "S-14c",
+     "after": 0,
+     "if": "no chosen apps / not Android",
+     "level": "unit",
+     "ac": [
+      "AC-172"
+     ],
+     "expect": "\"no banking apps connected\" + connect; elsewhere \"only on Android\"; \"never\""
+    },
+    {
+     "id": "S-14d",
+     "after": 3,
+     "if": "exactly at the silence threshold",
+     "level": "unit",
+     "ac": [
+      "AC-185"
+     ],
+     "expect": "72 h: no banner; 72 h 1 min: banner",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-15",
+   "title": "Review a large expense (UC-14)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "the item leaves the queue on every device; the line is used",
+   "logical": [
+    [
+     "local",
+     "screens",
+     "queue items"
+    ],
+    [
+     "screens",
+     "sync",
+     "Assign(PeopleUnexpected)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "assignment, item reviewed"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-15a",
+     "after": 1,
+     "if": "queue empty",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"nothing to review\""
+    },
+    {
+     "id": "S-15b",
+     "after": 5,
+     "if": "same item reviewed twice (double tap, two devices)",
+     "level": "integration",
+     "ac": [],
+     "expect": "alreadyReviewed treated as success; applied once"
+    },
+    {
+     "id": "S-15c",
+     "after": 6,
+     "if": "assignment changed later",
+     "level": "integration",
+     "ac": [
+      "AC-121"
+     ],
+     "expect": "X -300, cushion +300; history \"assignment was -> became\""
+    },
+    {
+     "id": "S-15d",
+     "after": 5,
+     "if": "unrecognized item on a device without its text",
+     "level": "integration",
+     "ac": [
+      "AC-118"
+     ],
+     "expect": "dismiss: gone, no transaction; enter manually: item gone after the transaction is saved"
+    },
+    {
+     "id": "S-15e",
+     "after": 5,
+     "if": "mark as everyday",
+     "level": "integration",
+     "ac": [
+      "AC-189"
+     ],
+     "expect": "leaves the queue without assignment; in everyday spending"
+    },
+    {
+     "id": "S-15f",
+     "after": 1,
+     "if": "item still waiting",
+     "level": "unit",
+     "ac": [
+      "AC-191"
+     ],
+     "expect": "in balance and can spend, not in the hints",
+     "classes": [
+      [
+       "fb",
+       "fb.build"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-16",
+   "title": "Enter an expense manually (UC-15)",
+   "level": "e2e",
+   "ac": [
+    "AC-49"
+   ],
+   "expect": "saved in at most 3 taps with defaults; feed updated",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "record(RecordTransaction)"
+    ],
+    [
+     "sync",
+     "local",
+     "outbox entry"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "transaction"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-16a",
+     "after": 6,
+     "if": "balance entered instead",
+     "level": "integration",
+     "ac": [
+      "AC-80"
+     ],
+     "expect": "+30: everyday -30; +500: inflow queued; -500: large expense queued",
+     "classes": [
+      [
+       "ing",
+       "dr.compare"
+      ]
+     ]
+    },
+    {
+     "id": "S-16b",
+     "after": 5,
+     "if": "amount 0, date tomorrow or in a closed period",
+     "level": "integration",
+     "ac": [
+      "AC-97"
+     ],
+     "expect": "zeroAmount / futureDate rejected; closed period: saved after warning, its everyday spending grows, snapshot unchanged"
+    },
+    {
+     "id": "S-16c",
+     "after": 5,
+     "if": "double tap or resend after a lost response",
+     "level": "integration",
+     "ac": [],
+     "expect": "one transaction (same command id)"
+    },
+    {
+     "id": "S-16d",
+     "after": 6,
+     "if": "offline expense arrives after a balance entered elsewhere",
+     "level": "integration",
+     "ac": [
+      "AC-138"
+     ],
+     "expect": "unknown 300 reduced to 0 and leaves the queue; balance 700; the expense counted once with its own kind"
+    },
+    {
+     "id": "S-16e",
+     "after": 6,
+     "if": "it arrives after the unknown was already reviewed",
+     "level": "integration",
+     "ac": [
+      "AC-194"
+     ],
+     "expect": "merge with the reviewed unknown offered; nothing reduced or double counted until decided"
+    },
+    {
+     "id": "S-16f",
+     "after": 2,
+     "if": "request body over the limit",
+     "level": "security",
+     "ac": [],
+     "expect": "413 above 1 MiB (16 MiB for import routes); nothing written"
+    },
+    {
+     "id": "S-16h",
+     "after": 2,
+     "if": "largest legal import preview",
+     "level": "integration",
+     "ac": [],
+     "expect": "10,000 lines of 1,000 characters pass POST /v1/import/preview without 413 (edge of AC-169)"
+    },
+    {
+     "id": "S-16g",
+     "after": 4,
+     "if": "field too long, 21 splits or amount above 10^15",
+     "level": "security",
+     "ac": [],
+     "expect": "422 invalidPayload(field), nothing written"
+    }
+   ]
+  },
+  {
+   "id": "S-17",
+   "title": "Import a statement (UC-16)",
+   "level": "e2e",
+   "ac": [
+    "AC-99"
+   ],
+   "expect": "preview shows 97 lines and 3 unparsed with numbers; \"import the rest\" records 97; snapshot and import stored",
+   "flow": true,
+   "logical": [
+    [
+     "screens",
+     "import",
+     "choose file; preview; confirm"
+    ],
+    [
+     "file",
+     "import",
+     "picked by user"
+    ],
+    [
+     "import",
+     "local",
+     "reads templates"
+    ],
+    [
+     "import",
+     "sync",
+     "previewImport"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/import/preview"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "previewImport"
+    ],
+    [
+     "cmd",
+     "pg",
+     "Ingestor on a rolled-back transaction"
+    ],
+    [
+     "import",
+     "screens",
+     "shows the preview"
+    ],
+    [
+     "import",
+     "sync",
+     "ImportStatement"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "transactions, snapshot, import"
+    ]
+   ],
+   "classes": [
+    [
+     "si",
+     "fa.pick",
+     "file picker (FileAccess)"
+    ],
+    [
+     "si",
+     "cu.unpack"
+    ],
+    [
+     "cu",
+     "pr.open",
+     "PDF"
+    ],
+    [
+     "si",
+     "tmatch.pick"
+    ],
+    [
+     "si",
+     "sp.parse"
+    ],
+    [
+     "si",
+     "apiclient.previewImport"
+    ],
+    [
+     "httpapi",
+     "cs.previewImport"
+    ],
+    [
+     "cs",
+     "handler.handle",
+     "Ledger handler, rolled back"
+    ],
+    [
+     "handler",
+     "ing.recordTransaction",
+     "per line"
+    ],
+    [
+     "ing",
+     "dm.holdFor"
+    ],
+    [
+     "ing",
+     "dm.candidate"
+    ],
+    [
+     "si",
+     "engine.submit",
+     "ImportStatement"
+    ],
+    [
+     "engine",
+     "apiclient.command"
+    ],
+    [
+     "httpapi",
+     "cs.execute"
+    ],
+    [
+     "cs",
+     "handler.handle"
+    ],
+    [
+     "handler",
+     "ing.recordTransaction"
+    ],
+    [
+     "handler",
+     "ing.recordSnapshot",
+     "statement balance"
+    ],
+    [
+     "ing",
+     "dr.compare"
+    ],
+    [
+     "cs",
+     "log.record"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-17a",
+     "after": 2,
+     "if": "PDF needs a password",
+     "level": "unit",
+     "ac": [
+      "AC-36"
+     ],
+     "expect": "wrong: \"wrong password\", nothing sent; right: parsed; password never stored, asked again"
+    },
+    {
+     "id": "S-17b",
+     "after": 2,
+     "if": ".p7s container",
+     "level": "unit",
+     "ac": [
+      "AC-37"
+     ],
+     "expect": "unpacked and parsed without external tools"
+    },
+    {
+     "id": "S-17c",
+     "after": 2,
+     "if": ".p7s signature invalid",
+     "level": "unit",
+     "ac": [
+      "AC-98"
+     ],
+     "expect": "\"signature invalid\"; nothing sent without \"import anyway\""
+    },
+    {
+     "id": "S-17d",
+     "after": 0,
+     "if": "file too large",
+     "level": "unit",
+     "ac": [
+      "AC-154",
+      "AC-169"
+     ],
+     "expect": "25 MB / 12,000 lines rejected before preview; exactly 20,000,000 bytes and 10,000 lines accepted"
+    },
+    {
+     "id": "S-17e",
+     "after": 4,
+     "if": "file not recognized or corrupted",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"could not read the file: <reason>\", nothing sent"
+    },
+    {
+     "id": "S-17f",
+     "after": 9,
+     "if": "same file again or an overlapping statement",
+     "level": "integration",
+     "ac": [
+      "AC-38",
+      "AC-158"
+     ],
+     "expect": "same file: \"already imported on <date>\"; overlap adds only new lines; identity without ids by account, date, amount, description, occurrence; re-issued description -> candidate; the same bank id on two accounts: both recorded"
+    },
+    {
+     "id": "S-17g",
+     "after": 19,
+     "if": "what reaches the server",
+     "level": "security",
+     "ac": [
+      "AC-64"
+     ],
+     "expect": "only ImportLines, snapshot and import details; no unparsed lines, header or footer"
+    },
+    {
+     "id": "S-17h",
+     "after": 18,
+     "if": "statement balance with lines of the snapshot day",
+     "level": "integration",
+     "ac": [
+      "AC-139"
+     ],
+     "expect": "line not included in the 12:00 snapshot; no unknown; 300 counted once",
+     "classes": [
+      [
+       "ing",
+       "dr.compare"
+      ]
+     ]
+    },
+    {
+     "id": "S-17i",
+     "after": 18,
+     "if": "line settles an unknown of the same day",
+     "level": "integration",
+     "ac": [
+      "AC-142"
+     ],
+     "expect": "unknown 300 -> 0; statement compared as 1,000; no unknown inflow; the line queued as large"
+    },
+    {
+     "id": "S-17j",
+     "after": 5,
+     "if": "imported on the web",
+     "level": "unit",
+     "ac": [],
+     "expect": "password PDF with attachment parsed in the Web Worker (flutter test --platform chrome)"
+    },
+    {
+     "id": "S-17k",
+     "after": 5,
+     "if": "parsing takes longer than 30 s",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"could not read the file: timeout\", nothing sent"
+    },
+    {
+     "id": "S-17l",
+     "after": 2,
+     "if": "container expands beyond 100 MiB",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"could not read the file: too large\", nothing sent"
+    },
+    {
+     "id": "S-17m",
+     "after": 0,
+     "if": "reference phone (M-2.2)",
+     "level": "manual",
+     "ac": [],
+     "expect": "1,000-line preview within 10 s; reason: the spec number is defined on the reference phone"
+    }
+   ]
+  },
+  {
+   "id": "S-18",
+   "title": "Create a notification template with the form (UC-17)",
+   "level": "e2e",
+   "ac": [
+    "AC-39"
+   ],
+   "expect": "a field change updates the preview at once; template synced; exported file has no accounts, amounts, samples or ids; import asks for an account",
+   "logical": [
+    [
+     "screens",
+     "ingest",
+     "preview on the sample"
+    ],
+    [
+     "screens",
+     "sync",
+     "SaveTemplate"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "template (no samples)"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-18a",
+     "after": 1,
+     "if": "template with an error",
+     "level": "unit",
+     "ac": [],
+     "expect": "field error, not saved (TemplateValidator)"
+    },
+    {
+     "id": "S-18b",
+     "after": 1,
+     "if": "template file corrupted or incompatible",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"template not read\", nothing changes"
+    },
+    {
+     "id": "S-18c",
+     "after": 6,
+     "if": "template deleted",
+     "level": "integration",
+     "ac": [
+      "AC-100"
+     ],
+     "expect": "recorded transactions remain; next notification from the app is unrecognized"
+    },
+    {
+     "id": "S-18d",
+     "after": 6,
+     "if": "re-run with the corrected template",
+     "level": "integration",
+     "ac": [
+      "AC-101",
+      "AC-157"
+     ],
+     "expect": "only new transactions; unrecognized items resolved; dismissed stays dismissed; replaced -> duplicate of the manual entry",
+     "logical": [
+      [
+       "screens",
+       "ingest",
+       "re-run"
+      ],
+      [
+       "ingest",
+       "local",
+       "originals up to 90 days"
+      ],
+      [
+       "ingest",
+       "sync",
+       "record(RecordNotification), same sourceRef"
+      ]
+     ]
+    },
+    {
+     "id": "S-18e",
+     "after": 1,
+     "if": "re-run on a device without saved notifications",
+     "level": "unit",
+     "ac": [],
+     "expect": "\"there are no saved notifications on this device\""
+    },
+    {
+     "id": "S-18f",
+     "after": 1,
+     "if": "regex too slow",
+     "level": "unit",
+     "ac": [],
+     "expect": "ParseRunner kills it after 1 s; notification unrecognized",
+     "classes": [
+      [
+       "ni",
+       "pr2.run"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S-19",
+   "title": "Merge a notification with its statement line (UC-18)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "notification 45 and statement line 45 two days later shown as \"looks like the same\"; after merge one transaction",
+   "logical": [
+    [
+     "import",
+     "sync",
+     "ImportStatement"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "duplicate candidate review item"
+    ],
+    [
+     "local",
+     "screens",
+     "\"looks like the same\""
+    ],
+    [
+     "screens",
+     "sync",
+     "ResolveDuplicate(merge)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "merged"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-19a",
+     "after": 6,
+     "if": "merge, different, unmerge",
+     "level": "integration",
+     "ac": [
+      "AC-40"
+     ],
+     "expect": "merge keeps the review assignment; \"different\" never offered again; unmerge restores both"
+    },
+    {
+     "id": "S-19b",
+     "after": 5,
+     "if": "balance before the decision",
+     "level": "unit",
+     "ac": [
+      "AC-75"
+     ],
+     "expect": "45 once; 90 after \"different\"",
+     "classes": [
+      [
+       "csc",
+       "bal.current"
+      ]
+     ]
+    },
+    {
+     "id": "S-19c",
+     "after": 4,
+     "if": "purchase currency differs, or other identifiers",
+     "level": "unit",
+     "ac": [
+      "AC-103",
+      "AC-123"
+     ],
+     "expect": "54.00 vs 50.00 (7.4 %) offered, 56.00 or 4 days not; different notification ids: no candidate",
+     "classes": [
+      [
+       "ing",
+       "dm.candidate"
+      ]
+     ]
+    },
+    {
+     "id": "S-19d",
+     "after": 0,
+     "if": "hold without posting for long",
+     "level": "integration",
+     "ac": [
+      "AC-102",
+      "AC-165"
+     ],
+     "expect": "more than 14 days: marked on the 15th day, not on the 14th; cancelled by bank: available +hold"
+    },
+    {
+     "id": "S-19e",
+     "after": 4,
+     "if": "candidate also matches a transfer rule",
+     "level": "integration",
+     "ac": [
+      "AC-170"
+     ],
+     "expect": "not assigned, not queued as large while undecided; different: rule assigns; merge: cushion +100 once"
+    },
+    {
+     "id": "S-19f",
+     "after": 4,
+     "if": "statement transaction id matches",
+     "level": "integration",
+     "ac": [],
+     "expect": "merged without a question"
+    }
+   ]
+  },
+  {
+   "id": "S-20",
+   "title": "Turn on and apply a what-if scenario (UC-19)",
+   "level": "e2e",
+   "ac": [
+    "AC-45"
+   ],
+   "expect": "a second layer appears, main forecast and can spend unchanged; apply creates a plan version with a reason",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "SaveScenario, ToggleScenario, ApplyScenario"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "scenario, plan version"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-20a",
+     "after": 5,
+     "if": "change refers to a deleted payment",
+     "level": "integration",
+     "ac": [
+      "AC-108"
+     ],
+     "expect": "marked \"not applicable\", ignored in the layer and on apply"
+    },
+    {
+     "id": "S-20b",
+     "after": 0,
+     "if": "no scenarios",
+     "level": "unit",
+     "ac": [],
+     "expect": "empty state with an example"
+    }
+   ]
+  },
+  {
+   "id": "S-21",
+   "title": "Record a loan and its repayment (UC-20)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "counterparty shows \"owed to me 200\", then 0 \"closed\"",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "SaveCounterparty, RecordDebt"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "counterparty, debt records"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-21a",
+     "after": 5,
+     "if": "lent and fully repaid",
+     "level": "integration",
+     "ac": [
+      "AC-43"
+     ],
+     "expect": "balance 0, \"closed\"; neither record is period income or expense"
+    },
+    {
+     "id": "S-21b",
+     "after": 5,
+     "if": "repayment larger than the debt",
+     "level": "integration",
+     "ac": [
+      "AC-105"
+     ],
+     "expect": "warning about 50 the other way; then \"I owe 50\""
+    },
+    {
+     "id": "S-21c",
+     "after": 8,
+     "if": "expected date passed",
+     "level": "integration",
+     "ac": [
+      "AC-106"
+     ],
+     "expect": "\"overdue\"; repayment to me leaves the forecast; my debt still in can spend"
+    },
+    {
+     "id": "S-21d",
+     "after": 4,
+     "if": "counterparty with a nonzero balance",
+     "level": "integration",
+     "ac": [
+      "AC-132"
+     ],
+     "expect": "only \"archive\"; records stay in history"
+    },
+    {
+     "id": "S-21e",
+     "after": 0,
+     "if": "no debts, links or pair records yet",
+     "level": "unit",
+     "ac": [
+      "AC-173"
+     ],
+     "expect": "the three empty states with their actions"
+    }
+   ]
+  },
+  {
+   "id": "S-22",
+   "title": "Record an exchange into the second currency (UC-21)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "both amounts and the rate 22.5 kept; the period shows \"exchange into the second currency: 400\"",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "RecordExchange"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "exchange"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-22a",
+     "after": 5,
+     "if": "rate and separation",
+     "level": "integration",
+     "ac": [
+      "AC-44"
+     ],
+     "expect": "rate stays 22.5; second-currency accounts outside can spend, forecast and hints"
+    },
+    {
+     "id": "S-22b",
+     "after": 4,
+     "if": "sides reviewed as an exchange, or one side only",
+     "level": "integration",
+     "ac": [
+      "AC-107"
+     ],
+     "expect": "merged into one event; one side without the second amount: exchangeNeedsBothAmounts"
+    },
+    {
+     "id": "S-22c",
+     "after": 4,
+     "if": "manual exchange without transactions",
+     "level": "integration",
+     "ac": [
+      "AC-136"
+     ],
+     "expect": "one event with both amounts; missing amount or account rejected"
+    },
+    {
+     "id": "S-22d",
+     "after": 4,
+     "if": "amounts that do not divide evenly",
+     "level": "integration",
+     "ac": [
+      "AC-193"
+     ],
+     "expect": "400.00 and 9,001.00 stored exactly; rate kept as the pair"
+    }
+   ]
+  },
+  {
+   "id": "S-23",
+   "title": "Link two users for shared expenses (UC-22)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "B sees the invitation and accepts; both see an empty shared ledger and nothing else of each other",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "InvitePartner(login)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "pair invited"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped for both users"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page (B)"
+    ],
+    [
+     "sync",
+     "local",
+     "B's replica"
+    ],
+    [
+     "local",
+     "screens",
+     "invitation on B"
+    ],
+    [
+     "screens",
+     "sync",
+     "AnswerInvitation(accept)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "pair active"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-23a",
+     "after": 4,
+     "if": "login not found",
+     "level": "integration",
+     "ac": [
+      "AC-119"
+     ],
+     "expect": "\"user not found\", no invitation"
+    },
+    {
+     "id": "S-23b",
+     "after": 4,
+     "if": "invitation to self, linked user or other currency",
+     "level": "integration",
+     "ac": [
+      "AC-104"
+     ],
+     "expect": "rejected with the reason, no invitation"
+    },
+    {
+     "id": "S-23c",
+     "after": 13,
+     "if": "before acceptance, and after the link is broken",
+     "level": "integration",
+     "ac": [
+      "AC-42"
+     ],
+     "expect": "B sees nothing of A before; after the break no new expenses (pairBroken), history read-only for both"
+    },
+    {
+     "id": "S-23d",
+     "after": 13,
+     "if": "A has pairs with B and C",
+     "level": "security",
+     "ac": [
+      "AC-65"
+     ],
+     "expect": "A-B records invisible to C; A-C balance unchanged"
+    },
+    {
+     "id": "S-23e",
+     "after": 12,
+     "if": "B declines",
+     "level": "integration",
+     "ac": [],
+     "expect": "A sees \"declined\""
+    }
+   ]
+  },
+  {
+   "id": "S-24",
+   "title": "Record a shared expense and settle it (UC-23)",
+   "level": "e2e",
+   "ac": [
+    "AC-41"
+   ],
+   "expect": "A's can spend -100; everyday spending 50 each; both see \"B owes A 50\"; settlement 50 zeroes it without expense or income",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "RecordSharedExpense, RecordSettlement"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "shared expense, settlement, history"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-24a",
+     "after": 5,
+     "if": "the partner edits the amount",
+     "level": "integration",
+     "ac": [
+      "AC-66"
+     ],
+     "expect": "both see 120 and \"B, <time>, 100 -> 120\"; balance by the new shares"
+    },
+    {
+     "id": "S-24b",
+     "after": 4,
+     "if": "amount does not split evenly",
+     "level": "unit",
+     "ac": [
+      "AC-159"
+     ],
+     "expect": "B 50.00, A 50.01; 33 % / 67 % of 100.00 = 33.00 / 67.00"
+    },
+    {
+     "id": "S-24c",
+     "after": 4,
+     "if": "shares do not add up",
+     "level": "integration",
+     "ac": [],
+     "expect": "sharesMismatch, nothing saved"
+    },
+    {
+     "id": "S-24d",
+     "after": 4,
+     "if": "one record from two devices at once",
+     "level": "integration",
+     "ac": [],
+     "expect": "one saved (same command id)"
+    }
+   ]
+  },
+  {
+   "id": "S-25",
+   "title": "Turn a module off and on (UC-24)",
+   "level": "e2e",
+   "ac": [
+    "AC-46"
+   ],
+   "expect": "debts hidden from the interface and calculations, back unchanged after turning on",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "UpdateSettings(modules)"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "modules"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-25a",
+     "after": 5,
+     "if": "shared expenses off while linked",
+     "level": "integration",
+     "ac": [
+      "AC-109"
+     ],
+     "expect": "B's new record saved; A sees it and the balance after turning on"
+    },
+    {
+     "id": "S-25b",
+     "after": 5,
+     "if": "second currency off",
+     "level": "integration",
+     "ac": [
+      "AC-133"
+     ],
+     "expect": "accounts hidden; a caught notification still recorded and counted after turning on"
+    }
+   ]
+  },
+  {
+   "id": "S-26",
+   "title": "Archive an account and edit a transaction (UC-25)",
+   "level": "e2e",
+   "ac": [
+    "AC-47"
+   ],
+   "expect": "archived account is out of can spend and the forecast; its transactions stay in history",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "ArchiveAccount, EditTransaction"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "account status, transaction history"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView for rev"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "applies batch"
+    ],
+    [
+     "local",
+     "screens",
+     "streams emit"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-26a",
+     "after": 4,
+     "if": "savings tied to the account",
+     "level": "integration",
+     "ac": [
+      "AC-110"
+     ],
+     "expect": "archive and delete rejected with the list to re-tie; reserve and cushion not deletable"
+    },
+    {
+     "id": "S-26b",
+     "after": 4,
+     "if": "payout, payment or rule account; nonzero balance",
+     "level": "integration",
+     "ac": [
+      "AC-161"
+     ],
+     "expect": "accountInUse with the list; balanceNotZero until confirmed"
+    },
+    {
+     "id": "S-26c",
+     "after": 5,
+     "if": "notification for the archived account",
+     "level": "integration",
+     "ac": [
+      "AC-162"
+     ],
+     "expect": "\"not bound to an account\" item, no transaction, no 422: the server decides from the source even when an offline client sent parsed data (the client never sends a reason); waiting item and hold stay; re-run after binding creates it",
+     "logical": [
+      [
+       "ingest",
+       "sync",
+       "record(RecordNotification, parsed)"
+      ],
+      [
+       "cmd",
+       "pg",
+       "review item unbound"
+      ]
+     ]
+    },
+    {
+     "id": "S-26d",
+     "after": 5,
+     "if": "pot with money archived or deleted",
+     "level": "integration",
+     "ac": [
+      "AC-111",
+      "AC-153"
+     ],
+     "expect": "destination asked; cushion +500 / +300; \"transfer of accumulated amount\""
+    },
+    {
+     "id": "S-26e",
+     "after": 5,
+     "if": "archived item restored",
+     "level": "integration",
+     "ac": [
+      "AC-147"
+     ],
+     "expect": "visible and counted again; pot restored with 0, cushion keeps 500"
+    },
+    {
+     "id": "S-26f",
+     "after": 5,
+     "if": "transaction edited or deleted",
+     "level": "integration",
+     "ac": [
+      "AC-112",
+      "AC-180",
+      "AC-181",
+      "AC-182",
+      "AC-183"
+     ],
+     "expect": "one table-driven test over every UC-25 row: pot +100 with history; payout-linked deletion rejected; other income, own transfer, withdrawal, event, payment, line, debt, shared expense, settlement, hold, exchange"
+    },
+    {
+     "id": "S-26g",
+     "after": 4,
+     "if": "account with transactions deleted",
+     "level": "integration",
+     "ac": [],
+     "expect": "accountHasTransactions; only archive"
+    }
+   ]
+  },
+  {
+   "id": "S-27",
+   "title": "Export the data and delete the account (UC-25)",
+   "level": "e2e",
+   "ac": [],
+   "expect": "the JSON file is saved; the account is deleted; this device is signed out and wiped",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "export()"
+    ],
+    [
+     "sync",
+     "api",
+     "GET /v1/export"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "pg",
+     "export rows through ReplicaCodec"
+    ],
+    [
+     "screens",
+     "sync",
+     "deleteMe(password)"
+    ],
+    [
+     "sync",
+     "api",
+     "DELETE /v1/me"
+    ],
+    [
+     "api",
+     "auth",
+     "deleteMe: password, data, sessions"
+    ],
+    [
+     "auth",
+     "pg",
+     "deletes user rows; session tombstones"
+    ],
+    [
+     "sync",
+     "local",
+     "sessionTerminated: wipe"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-27a",
+     "after": 4,
+     "if": "export contents",
+     "level": "integration",
+     "ac": [
+      "AC-67",
+      "AC-171"
+     ],
+     "expect": "formatVersion 1, every list present; plain JSON; no original texts, no password hash, no token_hash, no session tokens"
+    },
+    {
+     "id": "S-27b",
+     "after": 7,
+     "if": "wrong password",
+     "level": "integration",
+     "ac": [
+      "AC-120"
+     ],
+     "expect": "nothing deleted; sign-in works"
+    },
+    {
+     "id": "S-27c",
+     "after": 8,
+     "if": "after deletion",
+     "level": "integration",
+     "ac": [
+      "AC-68"
+     ],
+     "expect": "sign-in impossible, data gone; B sees the pair ledger read-only by \"deleted account\""
+    }
+   ]
+  },
+  {
+   "id": "S-28",
+   "title": "Records made offline reach the server once and another device (UC-26)",
+   "level": "e2e",
+   "ac": [
+    "AC-48"
+   ],
+   "expect": "5 records sent twice (dropped response) give 5 transactions; device B shows them within 1 min",
+   "logical": [
+    [
+     "screens",
+     "sync",
+     "record x5 while offline"
+    ],
+    [
+     "sync",
+     "local",
+     "outbox entry"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/commands"
+    ],
+    [
+     "api",
+     "auth",
+     "authenticates session"
+    ],
+    [
+     "api",
+     "cmd",
+     "authorized command"
+    ],
+    [
+     "cmd",
+     "pg",
+     "applied_commands: once each"
+    ],
+    [
+     "cmd",
+     "api",
+     "rev bumped: B's long-poll wakes"
+    ],
+    [
+     "api",
+     "pg",
+     "change log page (B)"
+    ],
+    [
+     "api",
+     "feed",
+     "FeedView"
+    ],
+    [
+     "feed",
+     "pg",
+     "loads UserState"
+    ],
+    [
+     "sync",
+     "local",
+     "B's replica"
+    ],
+    [
+     "local",
+     "screens",
+     "B shows them"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-28a",
+     "after": 6,
+     "if": "device was offline long",
+     "level": "integration",
+     "ac": [
+      "AC-135",
+      "AC-167"
+     ],
+     "expect": "31 days: \"40 records sent\"; 30 days or 2 days: no message (FakeClock, FlushReport)"
+    },
+    {
+     "id": "S-28b",
+     "after": 6,
+     "if": "server rejects one offline record",
+     "level": "e2e",
+     "ac": [
+      "AC-143"
+     ],
+     "expect": "\"not sent: <reason>\" with discard; the others sent"
+    },
+    {
+     "id": "S-28c",
+     "after": 1,
+     "if": "action that needs a connection, offline",
+     "level": "e2e",
+     "ac": [
+      "AC-69"
+     ],
+     "expect": "manual expense saved and sent later; payout, plan, review, import refused at the SyncEngine boundary and change nothing"
+    },
+    {
+     "id": "S-28h",
+     "after": 1,
+     "if": "offline texts on screen",
+     "level": "unit",
+     "ac": [
+      "AC-195"
+     ],
+     "expect": "widget test: \"data as of <time>\" mark, the offline expense in the feed, \"server connection needed\" on a refused action",
+     "logical": [
+      [
+       "local",
+       "screens",
+       "data as of <time>"
+      ]
+     ]
+    },
+    {
+     "id": "S-28d",
+     "after": 6,
+     "if": "same setting on two devices; new device",
+     "level": "e2e",
+     "ac": [],
+     "expect": "latest change wins everywhere; since=0 with 2,500 entities arrives in 3 pages"
+    },
+    {
+     "id": "S-28e",
+     "after": 2,
+     "if": "network error while sending",
+     "level": "e2e",
+     "ac": [],
+     "expect": "retried after 2, 4, ... s (cap 60 s); each record applied once"
+    },
+    {
+     "id": "S-28f",
+     "after": 5,
+     "if": "database error during a command",
+     "level": "integration",
+     "ac": [],
+     "expect": "503; client retries the same command id; no duplicate"
+    },
+    {
+     "id": "S-28g",
+     "after": 6,
+     "if": "nothing changes for 25 s",
+     "level": "integration",
+     "ac": [],
+     "expect": "long-poll returns empty at 25 s; the client starts the next one at once"
+    }
+   ]
+  },
+  {
+   "id": "S-29",
+   "title": "Administrator creates a user and resets a password (UC-27)",
+   "level": "e2e",
+   "ac": [
+    "AC-50",
+    "AC-145"
+   ],
+   "expect": "temporary password printed once, never an argument; first sign-in demands a new password; reset ends all sessions; list shows logins and dates only; auth log has user_created",
+   "logical": [
+    [
+     "admin",
+     "auth",
+     "create-user"
+    ],
+    [
+     "auth",
+     "pg",
+     "user, temporary password hash"
+    ],
+    [
+     "screens",
+     "sync",
+     "sign in with the temporary password"
+    ],
+    [
+     "sync",
+     "api",
+     "POST /v1/auth/login"
+    ],
+    [
+     "api",
+     "auth",
+     "login"
+    ],
+    [
+     "auth",
+     "pg",
+     "session"
+    ],
+    [
+     "admin",
+     "auth",
+     "list-users, reset-password"
+    ],
+    [
+     "auth",
+     "pg",
+     "end sessions"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-29a",
+     "after": 6,
+     "if": "reset for a missing login",
+     "level": "e2e",
+     "ac": [],
+     "expect": "\"user not found\", exit code 1"
+    },
+    {
+     "id": "S-29b",
+     "after": 1,
+     "if": "login already exists",
+     "level": "e2e",
+     "ac": [],
+     "expect": "\"login already exists\", exit code 1, original account unchanged"
+    },
+    {
+     "id": "S-29c",
+     "after": 3,
+     "if": "sign-in on a server without users",
+     "level": "integration",
+     "ac": [],
+     "expect": "\"wrong login or password\" (as S-2a)"
+    },
+    {
+     "id": "S-29d",
+     "after": 0,
+     "if": "server starts while the database is down",
+     "level": "e2e",
+     "ac": [],
+     "expect": "waits and retries, then migrates and serves /health 200"
+    },
+    {
+     "id": "S-29e",
+     "after": 3,
+     "if": "sign-up or admin action through the API",
+     "level": "security",
+     "ac": [
+      "AC-179"
+     ],
+     "expect": "no such routes: 404; app has no such screens"
+    }
+   ]
+  }
+ ]
+}

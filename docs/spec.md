@@ -67,7 +67,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
    The first snapshot of an account (when it is created) is compared with nothing. A snapshot that did not become the freshest when recorded creates no discrepancy.
    - A posted snapshot is compared after subtracting open holds per item 3: the snapshot value minus holds no later than its moment — against the calculated available balance.
    - When comparing a statement snapshot for date D, lines of the same statement dated D are not considered included in the previous snapshots of day D (item 4): for the calculated balance they are added to them. The exception is lines that have already settled the unknown transaction of the discrepancy of such a day-D snapshot (the "Late-arriving transaction" sub-item): they are considered included in it.
-   - **Late-arriving transaction.** A transaction recorded after the snapshot that produced the discrepancy, but included in it per item 4 (for example, an expense sent from the device after connectivity was restored, or a statement line with the snapshot date), automatically reduces the unreviewed unknown transaction of that discrepancy of the same sign by its amount, not below 0. At zero the item leaves the "review" queue. If the unknown transaction has already been reviewed, a merge with it is offered (UC-18) regardless of the source.
+   - **Late-arriving transaction.** A transaction recorded after the snapshot that produced the discrepancy, but included in it per item 4 (for example, an expense sent from the device after connectivity was restored, or a statement line with the snapshot date), automatically reduces the unreviewed unknown transaction of that discrepancy of the same sign by its amount, not below 0. At zero the item leaves the "review" queue. If the unknown transaction has already been reviewed, a merge with it is offered (UC-18) regardless of the source. The late transaction itself is recorded by the usual rules: for example, an expense at or above the threshold from a notification or statement goes to the "review" queue as a large one, and a manual entry keeps the kind it was entered with.
 
 **Time.**
 - An account has a time zone, set during setup. "Today", "payday", "days until payout", "transaction date" are calculated in it. Event moments are stored exactly and shown in the account's time zone.
@@ -99,14 +99,18 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Trigger:** first launch of the client or an expired session.
 - **Main flow:**
   1. The user enters their server address, login and password.
-  2. On the first sign-in with a temporary password the client requires setting a new password.
+  2. On the first sign-in with a temporary password the client requires setting a new password. Nothing else is available until it is set. The new password has at least 10 characters and differs from the login and from the temporary password. A temporary password is valid for 72 hours after it was issued.
   3. The server checks the data, the client opens the feed (or initial setup UC-2, if it has not been completed).
-  4. The session on the device lives until the user signs out or 90 days pass without a single request to the server.
+  4. The session on the device lives until the user signs out or 90 days pass without a single request to the server. Changing the password ends all the user's other sessions.
   5. The user sees a list of their devices with active sessions and can terminate any of them.
+  6. Signing out deletes this account's data from the device, including original notification texts and unsent records (after the warning below). If the session was terminated from another device or by a password change or reset, the device also deletes this account's data at the next request. If the session expired after 90 days without requests, the data stays on the device until the next sign-in. A password change gives no warning about other devices: their unsent records and original notification texts are deleted at their next request.
 - **Alternative / error:**
   - Wrong login or password — the message "wrong login or password" without specifying which exactly is wrong. After 5 failed attempts in a row, sign-in for this login is suspended for 15 minutes, and this is shown.
+  - A wrong current password when changing the password or deleting the account counts toward the same 5 attempts and the same 15-minute suspension.
+  - The server is busy checking other passwords — "server busy, try again later"; nothing is counted as a failed attempt.
   - Server unavailable or the address is wrong — the message "server unavailable". The entered address and login are kept, no session is created, there is a retry.
   - Forgotten password — the administrator sets a new temporary password with a console command (UC-27), all of the user's sessions are terminated.
+  - Signing out while records made offline have not been sent yet — the warning "N unsent records will be lost" with a confirmation. Without confirmation the user stays signed in and nothing is lost.
 - **Result:** the user sees only their own data. Other accounts' data is unavailable both through the client and through the server. The exception is shared-expense ledgers with linked joint payers (UC-22, UC-23).
 
 ### UC-2. Initial setup
@@ -133,6 +137,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Main flow:**
   1. Sets one payout schedule: a day of the month (example: the 15th) and the receiving account. This schedule defines the periods.
      - The expected payout date is this day of the month without a shift for weekends. The actual date is refined at confirmation (UC-9).
+     - A change of the payout day applies from the payout after the next one: the next expected payout keeps its date. The first schedule (when there was none) applies at once.
      - If the month has no such day (the 31st), the expected date is the last day of the month.
   2. Sets the expected income per payout with two values: usual and cautious. Each value is either an amount or "rate × hours" (example: 20 c.u. × 120 h = 2,400 c.u.; cautious 20 × 90 = 1,800).
   3. Each value takes effect from a date. Changes can be set in advance: "from the 1st of next quarter — 1,500 / 1,000", "from date X — 0 (the contract ended)".
@@ -153,7 +158,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
   3. In the current period the user marks the payment as paid. Or the app suggests a matching transaction as the payment, and the user confirms it with one action. A matching transaction is an expense from the same account, with an amount that differs from the planned payment amount by no more than 5% of the plan amount, and a date within ± 3 days of the payment date. Without confirmation the payment stays unpaid.
   4. A payment can be skipped in the current period (a one-off deviation, UC-10): it is marked "skipped" and is no longer counted in this period.
   5. **Everyday spending per period** is one amount set by the user (food, transport and other small things). It is part of the allocation plan (UC-9) and of the forecast of every future payout (UC-7).
-     - Next to it is a hint: the average actual everyday spending over the last 6 closed periods. The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: accepting it is a plan version (UC-10).
+     - Next to it is a hint: the average actual everyday spending over the last 6 closed periods, rounded to the cent (half to even). The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: accepting it is a plan version (UC-10).
   6. **Actual everyday spending of a period** is calculated across everyday accounts in the primary currency:
      - formula: balance at the start of the period + labelled inflows − balance at the end of the period − labelled outflows + my shares in shared expenses paid by a joint payer;
      - the balance at the start of the period is the calculated balance (the general rule "Account balance") at the start of the actual date of the payout that opened the period, before its credit. For the initial period — the balances entered during setup (General rules, "Initial period"). The balance at the end is the same at the start of the actual date of the next payout (for the current period — the current balance). The payout itself is among the labelled inflows;
@@ -176,7 +181,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
   1. Creates yearly events: name, date or month, expected amount (example: a holiday, 300 c.u., December; a trip, 800 c.u., July 15). An event can repeat every year.
   2. The event falls into the period that contains its date (General rules, "Belonging to a period"). An event with a month M and no date falls into the period that contains the 1st of month M. The event reduces the forecast of that payout.
   3. Sets the "for people and the unexpected" line: an amount for each period. The line exists in every period, in the allocation plan and in the forecast of every future payout.
-  4. The app shows a hint: the average amount of large expenses labelled during review as "for people / unexpected" (UC-14) over the last 6 closed periods. The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: the user can accept it as the new line amount (this is a plan version, UC-10) or reject it.
+  4. The app shows a hint: the average amount of large expenses labelled during review as "for people / unexpected" (UC-14) over the last 6 closed periods, rounded to the cent (half to even). The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: the user can accept it as the new line amount (this is a plan version, UC-10) or reject it.
   5. When the event happened, a large expense is linked to it during review. The difference "expected → spent" is remembered.
   6. **Contingency reserve.**
      - The reserve is created when the user first sets the line. At that moment the user chooses the reserve account among everyday accounts in the primary currency, by default — the payout's receiving account. The account can be changed later to another everyday one; this is a plan version.
@@ -198,7 +203,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Main flow:**
   1. **Savings pot (goal)**: name, the savings account where its money lies, target amount and kind:
      - "by a date" — the date by which the amount is needed. The deadline is fixed, the contribution can grow:
-       - contribution per period = (goal − accumulated) ÷ number of remaining payouts;
+       - contribution per period = (goal − accumulated) ÷ number of remaining payouts, rounded up to the cent;
        - remaining payouts are the payout that opens the current period and all future payouts with an expected date no later than the goal date. A payout on the date itself is included;
        - the contribution is calculated and fixed when the period opens (UC-9) and does not change within the period;
        - the contribution is not below 0 and not above what is missing to reach the goal;
@@ -276,7 +281,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
      - minus: yearly events before the next payout — for each, the remainder "expected − spent" (spent — linked expenses), not below 0;
      - minus: the unspent remainder of this period's "for people and the unexpected" line (there is no line in the initial period — General rules, "Initial period");
      - minus: my debts to counterparties with an expected repayment date before the next payout, including overdue ones (Debts module).
-  2. "Per day" = "until payout" ÷ the number of days to the expected date of the next payout, including today.
+  2. "Per day" = "until payout" ÷ the number of days to the expected date of the next payout, including today, rounded down to the cent.
   3. The following are never included in the number: expected but not received income; expected debt repayments to me; the shared balance with joint payers.
   4. Tapping the number expands the breakdown into these terms, each with an amount and a list of items.
 - **Alternative / error:**
@@ -372,7 +377,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
      - parsed transactions and a mark about an unrecognized notification, without its text, go to the server.
   2. Step-by-step instructions: "Allow restricted settings" for an APK installed not from a store; granting notification access; turning off battery optimization and autostart, with a hint for the phone manufacturer.
   3. The app checks that access has really been granted and shows the result.
-  4. The user chooses the banking apps to read and ties a template and an account to each (UC-17).
+  4. The user chooses the banking apps to read and ties a template and an account to each (UC-17). The list is per phone: each phone that catches notifications has its own apps, bindings and silence thresholds.
 - **Main flow (notification):**
   1. A notification from a chosen app is parsed by a template on the device over the whole notification text.
   2. Amount and sign recognized:
@@ -386,7 +391,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
   - The template did not match or the amount was not recognized — the notification goes to the "review" queue as "unrecognized". The original text is visible only on the phone that caught it, with the action "create a template from this text". On other devices the item is visible without the text, with the mark "text on device <name>", and it can be dismissed or a transaction entered manually in its place (UC-14, step 7). The event is not lost.
   - A notification with hidden content (Android 15 hides one-time codes) or clearly not about a transaction (a confirmation code, advertising) — ignored without a record.
   - Notifications from unchosen apps are not read and not saved.
-  - The same notification arrived again (a notification update) — a second transaction is not created.
+  - The same notification arrived again (same app, identifier, text and time) — a second transaction is not created. A notification with the same identifier but a different time or text is a new notification. If it repeats a hold of the same app, identifier and amount with a posting mark, the merge "hold → posting" is offered (UC-18).
   - No connection to the server — transactions accumulate on the device and are sent when the connection appears (UC-26).
 - **Result:** balances update without manual entry, everyday spending does not require attention.
 
@@ -459,10 +464,11 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Alternative / error:**
   - Wrong password — "wrong password", can retry, nothing is recorded.
   - The file is not recognized or is corrupted — "could not read the file: <reason>", nothing is recorded.
+  - The file is larger than 20 MB or has more than 10,000 lines — "file too large: at most 20 MB and 10,000 lines, export a shorter period", nothing is recorded.
   - Some lines were not parsed — they are shown separately with line numbers. The user can import the rest (unparsed ones are not recorded) or fix the template and repeat the preview.
   - The statement overlaps with an already imported one — already known transactions are not duplicated (UC-18).
   - Re-uploading the same file — the message "this file was already imported on <date>", no new transactions appear.
-  - The `.p7s` signature is invalid — the warning "signature invalid" is shown. Import is possible only after an explicit "import anyway".
+  - The `.p7s` signature is invalid (it does not match the content or the signer certificate contained in the file; the certificate chain is not checked) — the warning "signature invalid" is shown. Import is possible only after an explicit "import anyway".
   - No connection to the server — import is unavailable, "server connection needed" is shown.
 - **Result:** transactions and balances from the statement are in the data, without double counting.
 
@@ -477,7 +483,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
   3. Preview: on a sample one immediately sees what is recognized. A sample is pasted text or an uploaded file. For notification templates a sample can also be taken from notifications saved on this phone over the last 90 days.
   4. An account's templates are stored on the server and are the same on all of the user's devices. They are not visible to other accounts.
   5. Export to a file: without personal data (accounts, amounts, names, card numbers, sample text) and without the app's internal identifiers. Import from a file: on import the user ties the template to their own account.
-  6. Re-run: on the phone that caught the notifications, the notifications saved there (not older than 90 days) can be re-run through the corrected template. New transactions from the re-run go through the duplicate check (UC-18). Already recorded transactions do not change.
+  6. Re-run: on the phone that caught the notifications, the notifications saved there (not older than 90 days) can be re-run through the corrected template. New transactions from the re-run go through the duplicate check (UC-18). Already recorded transactions do not change. An "unrecognized" item whose notification now produces a transaction leaves the "review" queue. A dismissed item is not revived by a re-run; for an item replaced by a manual entry, the new transaction goes through the duplicate check against that entry.
 - **Alternative / error:**
   - A template with an error (a required field not set) — saving is impossible, the error is visible in the field.
   - The imported template file is corrupted or from an incompatible version — "template not read", nothing changes.
@@ -490,7 +496,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Trigger:** one transaction arrived from several sources (notification, statement, manual entry) or a hold became a posting.
 - **Main flow:**
   1. If a statement has a transaction identifier and it matches — it is the same transaction, merged without questions.
-  2. Otherwise a duplicate candidate is a pair of transactions from different sources (notification / statement / manual entry) on the same account with the same amount and a date within ± 3 days. Two transactions from one source are not a candidate: a repeat of the same notification is cut off by its identifier (UC-12, AC-34). Exception: an already reviewed unknown transaction from a snapshot discrepancy and a late-arriving transaction included in the same snapshot are offered for merging regardless of the source (the general rule "Account balance", item 7). The candidate goes to the "review" queue as "looks like the same" with the options "merge" and "these are different". Until decided, only the first one is counted in the balance (the general rule "Account balance").
+  2. Otherwise a duplicate candidate is a pair of transactions from different sources (notification / statement / manual entry) on the same account with the same amount and a date within ± 3 days. Two transactions from one source are not a candidate: a repeat of the same notification is cut off by its app, identifier, text and time (UC-12, AC-34). Exception: an already reviewed unknown transaction from a snapshot discrepancy and a late-arriving transaction included in the same snapshot are offered for merging regardless of the source (the general rule "Account balance", item 7). The candidate goes to the "review" queue as "looks like the same" with the options "merge" and "these are different". Until decided, only the first one is counted in the balance (the general rule "Account balance").
   3. A hold (a transaction from a notification without a posting) is visible separately from the balance. When a statement line similar to it arrives, a merge "hold → posting" is offered, and the final amount is taken from the posting.
   4. What was merged can be unmerged. The assignment chosen during review stays with the merged transaction.
   5. Two identical transactions on one day (two identical purchases) are no longer offered for merging after "these are different".
@@ -607,7 +613,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
   2. **A savings pot with money on archiving or deletion.**
      - The user chooses where the money goes: to another savings pot, to the cushion or "release" (it becomes part of "can spend").
      - The transfer is remembered as a "transfer of accumulated amount" event: from where, to where, amount, date.
-     - The contingency reserve and the emergency cushion cannot be deleted.
+     - The contingency reserve, the emergency cushion and the "for people and the unexpected" line cannot be deleted.
   3. A mandatory payment, a yearly event, a savings pot are deleted as a plan version (UC-10). Past periods show them as they were.
   4. A counterparty with a nonzero balance — archive only.
   5. **Editing the amount or deleting a transaction** changes what depends on it by the difference (on deletion — by the whole amount). Every change is remembered as "was → became". Snapshots of closed periods do not change.
@@ -631,13 +637,13 @@ How we will know it worked (checked after 3 periods of real use by one user on A
      | Exchange | Deleting or editing either side requires confirming both amounts again. The rate is recalculated and remembered as "was → became" |
 
      If a transaction was merged, unmerging is offered on deletion.
-  6. **Data export.** The user exports all their data to a file that can be read without the app: accounts, balances, transactions, the plan and its versions, periods, savings, debts, exchanges, their own shared ledgers, templates. Original notification texts are not part of the export: they are only on the phone.
+  6. **Data export.** The user exports all their data to one JSON file that can be read without the app: accounts, balances, transactions, the plan and its versions, periods, savings, debts, exchanges, their own shared ledgers, templates. Original notification texts are not part of the export: they are only on the phone.
   7. **Account deletion.**
      - The user deletes their account by entering the password again and confirming. Export is offered before deletion.
      - All the account's data is deleted from the server, all its sessions are terminated.
      - Shared ledgers remain with the joint payers, read-only, the author of the records is shown as "deleted account".
 - **Alternative / error:**
-  - Deletion by mistake — an archive can be restored, deleting a transaction is confirmed.
+  - Deletion by mistake — an archived account, savings pot or counterparty can be restored, deleting a transaction is confirmed. Money moved out of a savings pot when it was archived does not return with it.
   - Account deletion is irreversible, this is stated before confirmation.
   - Wrong password on account deletion — deletion is not performed.
 - **Result:** no "dangling" entities, the history does not break, the user can take their data and leave.
@@ -653,6 +659,7 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Alternative / error:**
   - The same thing changed on two devices — the latest change is kept. For plan versions and payout confirmation the rule "one event — once" applies (UC-9, UC-10).
   - A device was offline for a long time (more than 30 days) — after connecting, it is shown how many records were sent.
+  - The server rejects a record made offline (for example, its account was deleted on another device meanwhile) — the record is shown on that device as "not sent: <reason>" with the action "discard". Other records are sent as usual.
 - **Result:** data is the same on all devices, notifications are not lost on a poor connection.
 
 ### UC-27. Starting and administering the server (console)
@@ -660,8 +667,8 @@ How we will know it worked (checked after 3 periods of real use by one user on A
 - **Trigger:** first server start; a new user; a forgotten password.
 - **Main flow:**
   1. **First start.** The administrator deploys the server for themselves and starts it. The server starts with no accounts. In the app one can neither sign up nor create an administrator.
-  2. **Creating an account** — a console command on the server: login and temporary password. The password must be changed at first sign-in (UC-1).
-  3. **Password reset** — a console command: a new temporary password. All of the user's sessions are terminated.
+  2. **Creating an account** — a console command on the server with a login. The command generates a temporary password and prints it once; the password is not passed as a command argument. The password must be changed at first sign-in (UC-1).
+  3. **Password reset** — a console command: a new temporary password is generated and printed once. All of the user's sessions are terminated.
   4. **List of accounts** — a console command: logins and the last sign-in date, without financial data.
   5. The app has no administrator screens or rights. Users' financial data is not shown through console commands.
 - **Alternative / error:**
@@ -716,6 +723,7 @@ Personal and sensitive: all financial data, notification texts, reasons for with
 
 Retention periods:
 - the original notification text — only on the phone that caught it, 90 days, then deleted (transactions created from it remain);
+- the sign-in log on the server (time, login, device, IP address, result, session ends) — 90 days, then deleted;
 - everything else is kept until the user deletes it or deletes the account (UC-25);
 - statement files and their passwords are not stored anywhere.
 
@@ -751,6 +759,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - the original notification text is stored on the phone for 90 days;
   - template export is without personal data and internal identifiers;
   - the user can export all their data and delete the account (UC-25);
+  - the server keeps a sign-in log with IP addresses for 90 days only;
   - the administrator manages only accounts from the console and does not see financial data;
   - the public repository contains no user data and no real examples of notifications and statements — only made-up ones.
 - **Interface languages:** Russian and English. The language is chosen per account and is the same on all of the user's devices; changed in settings.
@@ -776,6 +785,10 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-2 (UC-1): user A cannot get a single record of user B: neither through the client nor by a direct request to the server with A's session. The exception is the shared ledger of their pair (AC-41).
 - AC-3 (UC-1): terminating a device session in the device list means the next request from that device requires sign-in. A session not used for 90 days also requires sign-in.
 - AC-70 (UC-1): when the server is unavailable, a sign-in attempt shows "server unavailable", no session is created. After reopening the sign-in screen the address and login are filled in.
+- AC-149 (UC-1): setting a new password of 9 characters, equal to the login or equal to the temporary password is rejected with the reason; a 10-character password different from both is accepted. Until it is accepted, every other action shows "change the password first".
+- AC-150 (UC-1): after sign-out (and after confirming the unsent-records warning) this account's data, original notification texts and unsent records are no longer on the device. A device whose session was terminated from another device deletes them at its next request; a device whose session expired after 90 idle days keeps them, and they are sent after the next sign-in.
+- AC-151 (UC-1): changing the password on device A makes the next request from device B require sign-in; A stays signed in.
+- AC-144 (UC-1): a device has 3 unsent offline records. Signing out shows "3 unsent records will be lost"; cancelling keeps the user signed in and the 3 records are sent after the connection appears. With no unsent records sign-out has no warning.
 - AC-4 (UC-2): a new account without accounts shows one empty state in the feed, "add an account and the current balance". With an account but no income — the balances, "can spend" and the hint "set up payouts".
 - AC-5 (UC-2): setup interrupted after entering accounts continues on the next sign-in from the threshold step, the entered accounts are saved.
 - AC-51 (UC-2, NFR): the language chosen on one device is applied on another device of this account after the next synchronization. All screens are available in Russian and English.
@@ -786,6 +799,9 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - a console password reset terminates all of the user's sessions;
   - the app has no administrator screens, and no console command outputs transactions or balances;
   - creating an existing login again ends with the error "login already exists", and the original account does not change.
+- AC-145 (UC-27): the create-account and password-reset commands accept no password argument; each prints a generated temporary password exactly once, and the server stores only its hash.
+- AC-152 (UC-27, UC-1): signing in with a temporary password 73 hours after it was issued is rejected with "temporary password expired, ask the administrator"; after a new reset it works.
+- AC-155 (UC-1): 5 wrong current passwords when changing the password (or deleting the account) suspend sign-in and these actions for this login for 15 minutes, and the sixth attempt with the correct password is rejected. When the server answers "server busy", the attempt is not counted.
 - AC-87 (general rule "Time"): after the account's time zone changes, the dates of closed periods and recorded transactions in the history do not change. "Days until payout" is recalculated.
 
 **Account balance**
@@ -801,9 +817,9 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - a notification about a 50 expense with balance 900 — the period's everyday spending grows by 50 + 50, the queue does not change;
   - a statement for today's date with a posted balance 1,300, without new lines and without open holds — an unknown inflow of 300 in the queue;
   - the same, but with an open hold of 300 today (already counted in the calculated 1,000) — the snapshot is compared as 1,300 − 300 = 1,000, there is no discrepancy and no queue item.
-- AC-138 (general rule "Account balance", item 7, UC-15, UC-26), threshold 200, calculated balance 1,000: a phone without a connection recorded an expense of 300 at 10:00. At 12:00 on another device a balance of 700 is entered — an unknown expense of 300 in the queue (source "manual"). After synchronization the 300 expense from 10:00 arrives: the unknown expense decreases to 0 and leaves the queue, the balance stays 700, the 300 expense is counted once. If the unknown expense was already reviewed as "other large" before synchronization, the arrived expense is offered for merging with it.
+- AC-138 (general rule "Account balance", item 7, UC-15, UC-26), threshold 200, calculated balance 1,000: a phone without a connection recorded an expense of 300 at 10:00. At 12:00 on another device a balance of 700 is entered — an unknown expense of 300 in the queue (source "manual"). After synchronization the 300 expense from 10:00 arrives: the unknown expense decreases to 0 and leaves the queue, the balance stays 700, the 300 expense is counted once and keeps the kind it was entered with. If the unknown expense was already reviewed as "other large" before synchronization, the arrived expense is offered for merging with it.
 - AC-139 (general rule "Account balance", items 4 and 7, UC-16), threshold 200: a notification on the 15th at 12:00 with balance 1,000, no other transactions. Importing a statement with a line −300 dated the 15th and a posted balance 700 for the 15th: the line is not considered included in the 12:00 snapshot, the calculated balance at the end of the 15th is 700, there is no unknown transaction in the queue, the 300 expense is counted once.
-- AC-142 (general rule "Account balance", items 4 and 7, UC-16), threshold 200: on the 15th at 09:00 300 was debited without a notification. A notification on the 15th at 12:00 with balance 1,000 against a calculated 1,300 — an unknown expense of 300 in the queue. Importing a statement with a line −300 dated the 15th and a posted balance 1,000 for the 15th: the line settles the unknown expense down to 0 (the item leaves the queue), and when comparing the statement snapshot the line is considered included in the 12:00 snapshot, so the calculated balance is 1,000 (not 700), and there is no unknown inflow in the queue. The balance is 1,000, the 300 expense is counted once.
+- AC-142 (general rule "Account balance", items 4 and 7, UC-16), threshold 200: on the 15th at 09:00 300 was debited without a notification. A notification on the 15th at 12:00 with balance 1,000 against a calculated 1,300 — an unknown expense of 300 in the queue. Importing a statement with a line −300 dated the 15th and a posted balance 1,000 for the 15th: the line settles the unknown expense down to 0 (the item leaves the queue), and when comparing the statement snapshot the line is considered included in the 12:00 snapshot, so the calculated balance is 1,000 (not 700), and there is no unknown inflow in the queue. The balance is 1,000, the 300 expense is counted once; the −300 line itself is in the "review" queue as a large expense.
 
 **Income, plan, forecast**
 - AC-6 (UC-3): with usual income 2,400 and cautious 1,800 from date D, every future payout from date D shows the corridor 1,800–2,400. An attempt to save cautious 2,500 with usual 2,400 is rejected with a message.
@@ -815,6 +831,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-10 (UC-5): a yearly event of 300 falls into the period that contains its date. An event "in month M" without a date — into the period that contains the 1st of month M. Example: payouts on the 15th, the event "December" falls into the period from November 15 to December 14. The event reduces Fₖ of this period by exactly 300 in both variants and does not affect other payouts.
 - AC-11 (UC-5): 2 periods are closed. In the first, large expenses of 150 and 250 are labelled "for people / unexpected", in the second there are no labelled ones. The line hint shows 200 (400 ÷ 2 periods). Until the hint is accepted, the line amount does not change.
 - AC-12 (UC-5): if the "for people and the unexpected" line is not set, the feed has a warning about an overstated forecast.
+- AC-156 (UC-3): the payout day is the 15th; on March 3 it is changed to the 20th. The expected date of the next payout stays March 15; the April payout is expected on April 20. Variant: with no schedule yet, setting the 20th on March 3 makes March 20 the next expected payout.
 - AC-52 (UC-3): the payout schedule is for the 15th. If the 15th is a Saturday, the expected date in the feed stays the 15th. Confirming the payout with an actual date of the 17th (Monday) makes the 17th the start of the new period.
 - AC-53 (UC-3, UC-14): a one-off inflow labelled "other income" increases the balance and "can spend", but does not open a new period and does not appear in the forecast of future payouts.
 - AC-54 (UC-4): everyday spending per period 900 reduces Fₖ of every future payout by 900 in both variants. The hint alongside shows the average actual amount over closed periods and does not change 900 until accepted.
@@ -859,6 +876,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - goal 1,200, accumulated 0, payouts on the 15th;
   - the goal date is March 15, the current period opens with the January 15 payout. There are 3 remaining payouts (January, February, March), the contribution is 400;
   - if the goal date is March 14 — 2 payouts, the contribution is 600.
+- AC-146 (UC-6, UC-8): a "by a date" savings pot, goal 1,000.00, accumulated 0, 3 remaining payouts — the contribution is 333.34; after two deposited contributions of 333.34 the last one is 333.32. "Until payout" 100.00 with 3 days to the payout — "per day" is 33.33.
 - AC-27 (UC-6): a "by a date" savings pot is marked "not on track for the date" if on at least one of the remaining payouts in the cautious forecast its contribution is greater than the remainder of the cautious income after the items ranked higher in priority. The deadline and amount do not change until the user makes a revision.
 - AC-85 (UC-6): a "by a date" savings pot, goal 1,200, deadline March 15, payouts on the 15th.
   - The March 15 payout was delayed and confirmed on March 18: when the period opens the contribution is calculated as for the last remaining payout (the whole missing amount), there is no "deadline passed" mark — neither on March 16 nor after the period opens.
@@ -924,7 +942,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-32 (UC-12): a notification of a chosen app with an amount not below the threshold appears in the "review" queue and updates the balance if the text contains it. An everyday transaction is not created in that case.
 - AC-33 (UC-12): a notification that the template did not parse appears in "review" as "unrecognized". The full original text is visible on the phone that caught it. A notification with hidden content creates neither a transaction nor a queue item.
 - AC-118 (UC-14, UC-12): on a device where there is no original text, an unrecognized item can be dismissed — it leaves the queue without a transaction. "Enter manually instead" also removes the item after the manual transaction is saved.
-- AC-34 (UC-12): an update of the same notification (same app, same identifier) does not create a second transaction.
+- AC-34 (UC-12): the same notification delivered again (same app, identifier, text and time) does not create a second transaction.
 - AC-35 (UC-13): if notification access is revoked, the banner "bank notifications are not being read" appears in the feed on the next opening. If there are no notifications from a chosen app for 3 days, a banner and exactly one system notification for this silence episode appear.
 - AC-63 (UC-12, UC-17, NFR):
   - the server has no original notification texts: there are only parsed transactions and queue items about unrecognized notifications without text;
@@ -936,14 +954,17 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-37 (UC-16): a signed `.p7s` with a PDF inside is unpacked and parsed without external tools.
 - AC-98 (UC-16): a `.p7s` with an invalid signature shows "signature invalid". Without "import anyway" not a single transaction is recorded.
 - AC-99 (UC-16): the file has 100 lines, 3 of which were not parsed. The preview shows 97 and 3 separately with line numbers. After "import the rest" 97 transactions are recorded.
+- AC-154 (UC-16): a file of 25 MB or with 12,000 lines is rejected before the preview with "file too large", and nothing is recorded.
 - AC-38 (UC-16, UC-18): re-importing the same file adds no transactions and shows the date of the first import. Importing a statement that overlaps the previous one by 10 transactions adds only the new ones.
 - AC-64 (UC-16, NFR): during and after import the server does not receive the statement file's contents: the server has only transactions, the balance snapshot and import details (file name, period, time, number of lines).
 - AC-39 (UC-17): changing a template field in the form immediately changes the preview on the sample. The exported template file contains no account names, amounts, sample texts or internal identifiers of the app. Importing the file on another account requires binding an account.
+- AC-157 (UC-17): an "unrecognized" item dismissed earlier does not come back and creates no transaction after a re-run with a corrected template. For an item replaced by a manual expense of 45.00, the re-run transaction of 45.00 is offered as a duplicate of that entry.
 - AC-100 (UC-17): after a template is deleted, the transactions it already recorded remain, and a new notification from this app goes to "unrecognized".
-- AC-101 (UC-17): re-running a corrected template on the phone that caught the notifications creates transactions from previously unrecognized notifications. For notifications that already have a transaction, a second transaction does not appear.
+- AC-101 (UC-17): re-running a corrected template on the phone that caught the notifications creates transactions from previously unrecognized notifications. For notifications that already have a transaction, a second transaction does not appear. The "unrecognized" items of the notifications that now have a transaction leave the "review" queue.
 - AC-40 (UC-18): a transaction from a notification of 45.00 and a statement line of 45.00 on the same account 2 days later are offered for merging. After "merge" one transaction remains with the assignment from review. After "these are different" the pair is no longer offered. A merge can be undone.
 - AC-102 (UC-18): a hold without a posting after 14 days is marked "not posted for a long time". If there were no balance snapshots after the hold, after "cancelled by the bank" the available balance increases by the hold amount.
 - AC-103 (UC-18): a notification for 50.00 (in the purchase currency) and a statement line for 54.00 on the same account 2 days later are offered as a candidate (difference 4.00 — 7.4% of the posting amount). At 56.00 (difference 6.00 — 10.7%) or at the same 54.00 4 days later — not offered.
+- AC-148 (UC-12, UC-18): a notification delivered twice with the same app, identifier, text and time creates one transaction. Two purchases of 45.00 whose notifications reuse the same identifier but have different times create two transactions. A notification about a hold of 45.00 followed by one with the same identifier, amount 45.00 and a posting mark — the merge "hold → posting" is offered, and until it is decided the balance changes by 45.00 once.
 - AC-123 (UC-18): two transactions of 45.00 on the same account from notifications with different identifiers on adjacent days are both recorded and do not become a duplicate candidate: the "review" queue has no "looks like the same" item.
 
 **Modules**
@@ -981,6 +1002,8 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-112 (UC-25): editing the amount of a transaction "from savings pot X" from 500 to 400 increases the savings pot's accumulated amount by 100, "was → became" is visible in the history. Deleting a transaction linked to a confirmed payout is forbidden with a message that the payout must first be corrected or the inflow transaction replaced.
 - AC-67 (UC-25): export produces a file containing all of the account's accounts, transactions, plan versions, periods and savings, and it opens without the app.
 - AC-120 (UC-25): deleting an account with a wrong password is not performed: signing in to this account works, the data is in place.
+- AC-153 (UC-25): deleting a savings pot with 300 accumulated asks where the money goes (another savings pot, the cushion, "release"); after choosing the cushion it grows by 300 and the history has "transfer of accumulated amount". The cushion, the reserve and the "for people and the unexpected" line have no "delete" action.
+- AC-147 (UC-25): an archived account, savings pot or counterparty is restored by one action and is again visible and part of calculations as before archiving. A savings pot whose 500 were moved to the cushion when archived is restored with 0 accumulated, and the cushion keeps the 500.
 - AC-121 (UC-14, UC-25): changing the assignment of a transaction of 300 from "to savings pot X" to "to the cushion" decreases X's accumulated amount by 300 and increases the cushion's accumulated amount by 300. In the transaction history "assignment was → became" is visible.
 - AC-68 (UC-25): after A's account is deleted, signing in as A is impossible, A's data is not found on the server. B sees the pair's shared ledger read-only, A's records are signed "deleted account".
 
@@ -988,6 +1011,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-48 (UC-26): 5 notifications caught without a connection reach the server exactly once each after the connection appears and are visible on another device no later than 1 minute later.
 - AC-69 (UC-26): without a connection manual entry of an expense is saved and visible in this device's feed. An attempt to confirm a payout, change the plan, review the queue or import a statement shows "server connection needed" and changes nothing.
 - AC-135 (UC-26): a device was offline for 31 days and accumulated 40 transactions. After connecting, they are sent once each, and the user sees "40 records sent". After a 2-day break there is no such message.
+- AC-143 (UC-26): device A offline records an expense on account P; meanwhile P is deleted on device B (it had no transactions). After A connects, the expense is shown on A as "not sent: <reason>", the other records from A are sent, and "discard" removes it from A.
 
 ## 9. Out of scope
 

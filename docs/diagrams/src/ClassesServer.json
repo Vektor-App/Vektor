@@ -1,0 +1,462 @@
+{
+  "name": "ClassesServer",
+  "box_width": 360,
+  "layers": [
+    {
+      "id": "http",
+      "label": "server/lib/src/http, auth, admin",
+      "color": "green"
+    },
+    {
+      "id": "cmd",
+      "label": "server/lib/src/commands",
+      "color": "green"
+    },
+    {
+      "id": "led",
+      "label": "server/lib/src/ledger",
+      "color": "green"
+    },
+    {
+      "id": "eng",
+      "label": "server/lib/src/engine",
+      "color": "green"
+    },
+    {
+      "id": "store",
+      "label": "server/lib/src/store, export",
+      "color": "green"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "cli",
+      "label": "AdminCli",
+      "layer": "http",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ run(args: List<String>): int"
+      ]
+    },
+    {
+      "id": "auth",
+      "label": "AuthService",
+      "layer": "http",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ login(login, password, deviceId,",
+        "    deviceName): (Session, String)",
+        "+ authenticate(token): AuthContext",
+        "+ changePassword(ctx, current, next)",
+        "+ logout(ctx: AuthContext)",
+        "+ createUser(login): String",
+        "+ resetPassword(login): String",
+        "+ listUsers(): List<(String, DateTime?)>"
+      ]
+    },
+    {
+      "id": "hash",
+      "label": "PasswordHasher",
+      "layer": "http",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ hash(p: String): String",
+        "+ verify(p: String, h: String): bool"
+      ]
+    },
+    {
+      "id": "api",
+      "label": "HttpApi",
+      "layer": "http",
+      "col": 3,
+      "type": "class",
+      "methods": [
+        "+ router(): Router"
+      ]
+    },
+    {
+      "id": "cs",
+      "label": "CommandService",
+      "layer": "cmd",
+      "col": 3,
+      "type": "class",
+      "stereotype": "Invoker",
+      "methods": [
+        "+ execute(ctx: AuthContext,",
+        "    c: Command): CommandResult",
+        "+ previewImport(ctx: AuthContext,",
+        "    r: ImportRequest): ImportPreview"
+      ]
+    },
+    {
+      "id": "handler",
+      "label": "CommandHandler<C>",
+      "layer": "cmd",
+      "col": 1,
+      "type": "interface",
+      "stereotype": "Registry",
+      "methods": [
+        "+ handle(db: ScopedDb, c: C): Object?"
+      ]
+    },
+    {
+      "id": "ing",
+      "label": "Ingestor",
+      "layer": "led",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ recordTransaction(db: ScopedDb,",
+        "    i: Incoming): TransactionId",
+        "+ recordSnapshot(db: ScopedDb,",
+        "    i: IncomingSnapshot)"
+      ]
+    },
+    {
+      "id": "asg",
+      "label": "AssignmentService",
+      "layer": "led",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ assign(db: ScopedDb, id: TransactionId,",
+        "    a: Assignment, reason: String?)",
+        "+ unassign(db: ScopedDb, id: TransactionId)"
+      ]
+    },
+    {
+      "id": "tm",
+      "label": "TransferMatcher",
+      "layer": "led",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ pair(s: UserState, t: Transaction):",
+        "    Transaction?"
+      ]
+    },
+    {
+      "id": "tr",
+      "label": "TransferRules",
+      "layer": "led",
+      "col": 3,
+      "type": "class",
+      "methods": [
+        "+ match(rules: List<TransferRule>,",
+        "    t: Transfer): TransferRule?"
+      ]
+    },
+    {
+      "id": "dm",
+      "label": "DuplicateMatcher",
+      "layer": "led",
+      "col": 4,
+      "type": "class",
+      "methods": [
+        "+ candidate(s: UserState, t: Transaction):",
+        "    Transaction?",
+        "+ holdFor(s: UserState, posting:",
+        "    Transaction): Transaction?"
+      ]
+    },
+    {
+      "id": "dr",
+      "label": "DiscrepancyResolver",
+      "layer": "led",
+      "col": 5,
+      "type": "class",
+      "methods": [
+        "+ compare(s: UserState,",
+        "    snap: BalanceSnapshot): Money",
+        "+ lateArrival(s: UserState,",
+        "    t: Transaction): Transaction?"
+      ]
+    },
+    {
+      "id": "loader",
+      "label": "StateLoader",
+      "layer": "eng",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ load(db: ScopedDb): UserState"
+      ]
+    },
+    {
+      "id": "fb",
+      "label": "FeedBuilder",
+      "layer": "eng",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ feedFor(db: ScopedDb, now: DateTime):",
+        "    FeedView",
+        "+ build(s: UserState, now: DateTime):",
+        "    FeedView"
+      ]
+    },
+    {
+      "id": "csc",
+      "label": "CanSpendCalculator",
+      "layer": "eng",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ compute(s: UserState, p: Plan,",
+        "    today: LocalDate): CanSpendView"
+      ]
+    },
+    {
+      "id": "bal",
+      "label": "BalanceCalculator",
+      "layer": "eng",
+      "col": 3,
+      "type": "class",
+      "methods": [
+        "+ current(s: UserState, a: AccountId,",
+        "    at: DateTime): AccountBalance",
+        "+ calculatedAt(s, a, m: SnapshotMoment,",
+        "    importId?): Money"
+      ]
+    },
+    {
+      "id": "fc",
+      "label": "Forecaster",
+      "layer": "eng",
+      "col": 4,
+      "type": "class",
+      "methods": [
+        "+ forecast(s, p, c: CanSpendView,",
+        "    today, scenario?):",
+        "    (List<PayoutView>, List<SavingsView>)"
+      ]
+    },
+    {
+      "id": "cal",
+      "label": "PeriodCalendar",
+      "layer": "eng",
+      "col": 5,
+      "type": "class",
+      "methods": [
+        "+ expectedDates(from, count):",
+        "    List<LocalDate>",
+        "+ periodOf(d: LocalDate): PeriodRef",
+        "+ occurrences(item, from, to):",
+        "    List<LocalDate>",
+        "+ belongsToNew(itemDate, payout): bool"
+      ]
+    },
+    {
+      "id": "cp",
+      "label": "ContributionPolicy",
+      "layer": "eng",
+      "col": 6,
+      "type": "class",
+      "methods": [
+        "+ byDate(target, accumulated,",
+        "    remaining: int): Money",
+        "+ asap(contribution, missing): Money"
+      ]
+    },
+    {
+      "id": "sdb",
+      "label": "ScopedDb",
+      "layer": "store",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ query(sql, params): Result",
+        "+ requireMember(pairId: PairId)"
+      ]
+    },
+    {
+      "id": "codec",
+      "label": "ReplicaCodec",
+      "layer": "store",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ encode(entity, row, forUser): Map"
+      ]
+    },
+    {
+      "id": "log",
+      "label": "ChangeLog",
+      "layer": "store",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ record(tx, users, entity, id, op)",
+        "+ since(db: ScopedDb, rev: int,",
+        "    limit: int): (List<Change>, bool)"
+      ]
+    },
+    {
+      "id": "rev",
+      "label": "RevNotifier",
+      "layer": "store",
+      "col": 3,
+      "type": "class",
+      "stereotype": "Observer",
+      "methods": [
+        "+ bump(user: UserId, rev: int)",
+        "+ wait(user: UserId, since: int,",
+        "    t: Duration): Future<void>"
+      ]
+    },
+    {
+      "id": "exp",
+      "label": "Exporter",
+      "layer": "store",
+      "col": 4,
+      "type": "class",
+      "methods": [
+        "+ export(db: ScopedDb):",
+        "    Stream<List<int>>"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "cli",
+      "to": "auth",
+      "label": "user commands",
+      "kind": "depends"
+    },
+    {
+      "from": "api",
+      "to": "auth",
+      "label": "authenticates",
+      "kind": "depends"
+    },
+    {
+      "from": "auth",
+      "to": "hash",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "api",
+      "to": "cs",
+      "label": "executes commands",
+      "kind": "depends"
+    },
+    {
+      "from": "api",
+      "to": "fb",
+      "label": "builds feed",
+      "kind": "depends"
+    },
+    {
+      "from": "api",
+      "to": "rev",
+      "label": "waits",
+      "kind": "depends"
+    },
+    {
+      "from": "api",
+      "to": "exp",
+      "label": "exports",
+      "kind": "depends"
+    },
+    {
+      "from": "cs",
+      "to": "handler",
+      "label": "1..*",
+      "kind": "assoc"
+    },
+    {
+      "from": "cs",
+      "to": "log",
+      "label": "records changes",
+      "kind": "depends"
+    },
+    {
+      "from": "handler",
+      "to": "ing",
+      "label": "records transactions",
+      "kind": "depends"
+    },
+    {
+      "from": "handler",
+      "to": "asg",
+      "label": "assigns",
+      "kind": "depends"
+    },
+    {
+      "from": "ing",
+      "to": "tm",
+      "label": "pairs transfers",
+      "kind": "depends"
+    },
+    {
+      "from": "ing",
+      "to": "tr",
+      "label": "applies rules",
+      "kind": "depends"
+    },
+    {
+      "from": "ing",
+      "to": "dm",
+      "label": "finds duplicates",
+      "kind": "depends"
+    },
+    {
+      "from": "ing",
+      "to": "dr",
+      "label": "reconciles",
+      "kind": "depends"
+    },
+    {
+      "from": "fb",
+      "to": "loader",
+      "label": "loads",
+      "kind": "depends"
+    },
+    {
+      "from": "fb",
+      "to": "csc",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "csc",
+      "to": "bal",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "fb",
+      "to": "fc",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "fc",
+      "to": "cal",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "fc",
+      "to": "cp",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "loader",
+      "to": "sdb",
+      "label": "queries",
+      "kind": "depends"
+    },
+    {
+      "from": "exp",
+      "to": "codec",
+      "label": "encodes",
+      "kind": "depends"
+    }
+  ]
+}

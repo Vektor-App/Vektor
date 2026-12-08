@@ -1,0 +1,419 @@
+{
+  "name": "ClassesClient",
+  "box_width": 360,
+  "layers": [
+    {
+      "id": "ui",
+      "label": "app/lib/src/ui, local",
+      "color": "blue"
+    },
+    {
+      "id": "cap",
+      "label": "app/lib/src/capture, parse",
+      "color": "blue"
+    },
+    {
+      "id": "imp",
+      "label": "app/lib/src/import",
+      "color": "blue"
+    },
+    {
+      "id": "kt",
+      "label": "app/android (Kotlin)",
+      "color": "blue"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "scope",
+      "label": "AppScope",
+      "layer": "ui",
+      "col": 0,
+      "type": "class",
+      "stereotype": "InheritedWidget",
+      "attrs": [
+        "+ sync: SyncEngine",
+        "+ db: LocalDb"
+      ],
+      "methods": [
+        "+ of(c: BuildContext): AppScope"
+      ]
+    },
+    {
+      "id": "db",
+      "label": "LocalDb",
+      "layer": "ui",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "(ReplicaStore methods)",
+        "+ watchFeed(): Stream<FeedView>",
+        "+ watchReview():",
+        "    Stream<List<ReviewItemRow>>",
+        "+ wipe()"
+      ]
+    },
+    {
+      "id": "rs",
+      "label": "ReplicaStore (vektor_sync)",
+      "layer": "ui",
+      "col": 2,
+      "type": "interface",
+      "stereotype": "Repository",
+      "methods": [
+        "+ applyBatch(b: SyncBatch)",
+        "+ enqueue(c: Command)",
+        "+ pending(): List<OutboxEntry>",
+        "…"
+      ]
+    },
+    {
+      "id": "prefs",
+      "label": "SessionPrefs",
+      "layer": "ui",
+      "col": 3,
+      "type": "class",
+      "attrs": [
+        "+ token: String?",
+        "+ serverUrl: String?",
+        "+ login: String?",
+        "+ deviceId: DeviceId"
+      ],
+      "methods": []
+    },
+    {
+      "id": "so",
+      "label": "SignOut",
+      "layer": "ui",
+      "col": 4,
+      "type": "class",
+      "methods": [
+        "+ run(confirmedUnsent: bool)",
+        "+ wipeAfterTermination()"
+      ]
+    },
+    {
+      "id": "ch",
+      "label": "NotificationChannel",
+      "layer": "cap",
+      "col": 0,
+      "type": "interface",
+      "stereotype": "Adapter",
+      "methods": [
+        "+ drain(): Stream<RawNotification>",
+        "+ isAccessGranted(): bool",
+        "+ accessGranted: Stream<bool>",
+        "+ openAccessSettings()",
+        "+ setWatchedPackages(p: List<String>)",
+        "+ setSilenceConfig(c: SilenceConfig)"
+      ]
+    },
+    {
+      "id": "fch",
+      "label": "FakeNotificationChannel",
+      "layer": "cap",
+      "col": 1,
+      "type": "class",
+      "stereotype": "test double",
+      "methods": [
+        "(same as NotificationChannel)"
+      ]
+    },
+    {
+      "id": "ni",
+      "label": "NotificationIngest",
+      "layer": "cap",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ drainOnce()"
+      ]
+    },
+    {
+      "id": "np",
+      "label": "NotificationParser",
+      "layer": "cap",
+      "col": 3,
+      "type": "class",
+      "methods": [
+        "+ parse(t: NotificationTemplate,",
+        "    text: String): ParsedNotification?"
+      ]
+    },
+    {
+      "id": "td",
+      "label": "TemplateDraft",
+      "layer": "cap",
+      "col": 4,
+      "type": "class",
+      "methods": [
+        "+ fromText(text: String):",
+        "    NotificationTemplate"
+      ]
+    },
+    {
+      "id": "pr2",
+      "label": "ParseRunner",
+      "layer": "cap",
+      "col": 5,
+      "type": "interface",
+      "methods": [
+        "+ run<T>(task: Task<T>,",
+        "    timeout: Duration): T"
+      ]
+    },
+    {
+      "id": "ipr",
+      "label": "IsolateParseRunner",
+      "layer": "cap",
+      "col": 6,
+      "type": "class",
+      "methods": [
+        "+ run<T>(task, timeout): T"
+      ]
+    },
+    {
+      "id": "wpr",
+      "label": "WorkerParseRunner",
+      "layer": "cap",
+      "col": 7,
+      "type": "class",
+      "methods": [
+        "+ run<T>(task, timeout): T"
+      ]
+    },
+    {
+      "id": "si",
+      "label": "StatementImport",
+      "layer": "imp",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ preview(file: PlatformFile,",
+        "    password: String?): ImportPreview",
+        "+ confirm(p: ImportPreview,",
+        "    importAnyway: bool)"
+      ]
+    },
+    {
+      "id": "cu",
+      "label": "ContainerUnpacker",
+      "layer": "imp",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ unpack(bytes: Uint8List,",
+        "    password: String?): Unpacked"
+      ]
+    },
+    {
+      "id": "tm",
+      "label": "TemplateMatcher",
+      "layer": "cap",
+      "col": 8,
+      "type": "class",
+      "methods": [
+        "+ pick(ts: List<Template>,",
+        "    u: Unpacked): Template?"
+      ]
+    },
+    {
+      "id": "sp",
+      "label": "StatementParser",
+      "layer": "cap",
+      "col": 9,
+      "type": "class",
+      "methods": [
+        "+ parse(t: StatementTemplate,",
+        "    u: Unpacked): ParsedStatement"
+      ]
+    },
+    {
+      "id": "pr",
+      "label": "PdfReader",
+      "layer": "imp",
+      "col": 2,
+      "type": "interface",
+      "stereotype": "Adapter",
+      "methods": [
+        "+ open(bytes: Uint8List,",
+        "    password: String?): PdfDoc"
+      ]
+    },
+    {
+      "id": "pdfium",
+      "label": "PdfiumReader",
+      "layer": "imp",
+      "col": 3,
+      "type": "class",
+      "methods": [
+        "+ open(bytes, password): PdfDoc"
+      ]
+    },
+    {
+      "id": "fpdf",
+      "label": "FakePdfReader",
+      "layer": "imp",
+      "col": 4,
+      "type": "class",
+      "stereotype": "test double",
+      "methods": [
+        "+ open(bytes, password): PdfDoc"
+      ]
+    },
+    {
+      "id": "svc",
+      "label": "VektorListenerService",
+      "layer": "kt",
+      "col": 0,
+      "type": "class",
+      "methods": [
+        "+ onNotificationPosted(sbn)",
+        "+ onListenerDisconnected()"
+      ]
+    },
+    {
+      "id": "inbox",
+      "label": "RawInbox",
+      "layer": "kt",
+      "col": 1,
+      "type": "class",
+      "methods": [
+        "+ append(n: RawNotification)",
+        "+ takeAll(): List<RawNotification>"
+      ]
+    },
+    {
+      "id": "silence",
+      "label": "SilenceWorker",
+      "layer": "kt",
+      "col": 2,
+      "type": "class",
+      "methods": [
+        "+ doWork(): Result"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "db",
+      "to": "rs",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "scope",
+      "to": "db",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "so",
+      "to": "prefs",
+      "label": "clears token",
+      "kind": "depends"
+    },
+    {
+      "from": "so",
+      "to": "db",
+      "label": "wipes",
+      "kind": "depends"
+    },
+    {
+      "from": "fch",
+      "to": "ch",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "ni",
+      "to": "ch",
+      "label": "drains",
+      "kind": "depends"
+    },
+    {
+      "from": "ni",
+      "to": "np",
+      "label": "parses notification",
+      "kind": "depends"
+    },
+    {
+      "from": "ni",
+      "to": "pr2",
+      "label": "runs parser",
+      "kind": "depends"
+    },
+    {
+      "from": "td",
+      "to": "np",
+      "label": "drafts template for",
+      "kind": "depends"
+    },
+    {
+      "from": "ipr",
+      "to": "pr2",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "wpr",
+      "to": "pr2",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "si",
+      "to": "cu",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "si",
+      "to": "tm",
+      "label": "picks template",
+      "kind": "depends"
+    },
+    {
+      "from": "si",
+      "to": "sp",
+      "label": "parses statement",
+      "kind": "depends"
+    },
+    {
+      "from": "cu",
+      "to": "pr",
+      "label": "1",
+      "kind": "assoc"
+    },
+    {
+      "from": "pdfium",
+      "to": "pr",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "fpdf",
+      "to": "pr",
+      "label": "implements",
+      "kind": "implements"
+    },
+    {
+      "from": "svc",
+      "to": "inbox",
+      "label": "writes",
+      "kind": "depends"
+    },
+    {
+      "from": "ch",
+      "to": "inbox",
+      "label": "reads via MethodChannel",
+      "kind": "depends"
+    },
+    {
+      "from": "silence",
+      "to": "inbox",
+      "label": "last caught times",
+      "kind": "depends"
+    }
+  ]
+}

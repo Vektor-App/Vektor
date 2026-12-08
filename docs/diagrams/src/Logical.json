@@ -1,0 +1,260 @@
+{
+  "name": "Logical",
+  "spacing": 2.3,
+  "frames": [
+    {
+      "id": "ext",
+      "label": "EXTERNAL — untrusted input",
+      "kind": "untrusted"
+    },
+    {
+      "id": "client",
+      "label": "CLIENT — Flutter app on the user's device (untrusted by the server)",
+      "kind": "plain"
+    },
+    {
+      "id": "srv",
+      "label": "SERVER — Dart process + PostgreSQL (trusted)",
+      "kind": "trusted"
+    }
+  ],
+  "layers": [
+    {
+      "id": "cui",
+      "label": "Presentation",
+      "color": "blue",
+      "frame": "client"
+    },
+    {
+      "id": "csvc",
+      "label": "Client services",
+      "color": "blue",
+      "frame": "client"
+    },
+    {
+      "id": "cdata",
+      "label": "Local data",
+      "color": "blue",
+      "frame": "client"
+    },
+    {
+      "id": "sapi",
+      "label": "API / console",
+      "color": "green",
+      "frame": "srv"
+    },
+    {
+      "id": "score",
+      "label": "Core",
+      "color": "green",
+      "frame": "srv"
+    },
+    {
+      "id": "sdata",
+      "label": "Data",
+      "color": "green",
+      "frame": "srv"
+    },
+    {
+      "id": "out",
+      "label": "Sources",
+      "color": "grey",
+      "frame": "ext"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "screens",
+      "label": "Screens",
+      "note": "feed, review, entry, plan…",
+      "layer": "cui",
+      "col": 0,
+      "type": "code"
+    },
+    {
+      "id": "bridge",
+      "label": "NotificationBridge",
+      "note": "Android, Kotlin + RawInbox",
+      "layer": "cui",
+      "col": 1,
+      "type": "code"
+    },
+    {
+      "id": "import",
+      "label": "StatementImport",
+      "note": "unpack, parse, preview",
+      "layer": "csvc",
+      "col": 0,
+      "type": "code"
+    },
+    {
+      "id": "ingest",
+      "label": "NotificationIngest",
+      "note": "parse on device",
+      "layer": "csvc",
+      "col": 1,
+      "type": "code"
+    },
+    {
+      "id": "sync",
+      "label": "SyncEngine",
+      "note": "outbox, long-poll",
+      "layer": "csvc",
+      "col": 2,
+      "type": "code"
+    },
+    {
+      "id": "local",
+      "label": "LocalStore",
+      "note": "drift: replica, feed, outbox, originals",
+      "layer": "cdata",
+      "col": 1,
+      "type": "store"
+    },
+    {
+      "id": "api",
+      "label": "HttpApi",
+      "note": "auth, /v1/*",
+      "layer": "sapi",
+      "col": 1,
+      "type": "code"
+    },
+    {
+      "id": "admin",
+      "label": "AdminCli",
+      "note": "vektor-admin",
+      "layer": "sapi",
+      "col": 0,
+      "type": "code"
+    },
+    {
+      "id": "cmd",
+      "label": "CommandService",
+      "note": "lock, idempotency, Ingestor",
+      "layer": "score",
+      "col": 1,
+      "type": "code"
+    },
+    {
+      "id": "feed",
+      "label": "FeedBuilder",
+      "note": "engine: can spend, forecast",
+      "layer": "score",
+      "col": 2,
+      "type": "code"
+    },
+    {
+      "id": "pg",
+      "label": "Postgres",
+      "layer": "sdata",
+      "col": 1,
+      "type": "store"
+    },
+    {
+      "id": "bank",
+      "label": "Banking app",
+      "note": "notifications",
+      "layer": "out",
+      "col": 0,
+      "type": "external"
+    },
+    {
+      "id": "file",
+      "label": "Statement file",
+      "note": "CSV, PDF, .p7s",
+      "layer": "out",
+      "col": 1,
+      "type": "external"
+    }
+  ],
+  "edges": [
+    {
+      "from": "bank",
+      "to": "bridge",
+      "label": "posts notification",
+      "kind": "event",
+      "step": 1
+    },
+    {
+      "from": "bridge",
+      "to": "ingest",
+      "label": "raw notification",
+      "kind": "event",
+      "step": 2
+    },
+    {
+      "from": "ingest",
+      "to": "local",
+      "label": "saves original, outbox record",
+      "step": 3
+    },
+    {
+      "from": "sync",
+      "to": "local",
+      "label": "outbox ⇄ replica, feed",
+      "kind": "twoway",
+      "step": 4
+    },
+    {
+      "from": "sync",
+      "to": "api",
+      "label": "commands, sync (HTTPS)",
+      "kind": "twoway",
+      "step": 5
+    },
+    {
+      "from": "api",
+      "to": "cmd",
+      "label": "authorized command",
+      "step": 6
+    },
+    {
+      "from": "cmd",
+      "to": "pg",
+      "label": "ledger rows, change log",
+      "step": 7
+    },
+    {
+      "from": "api",
+      "to": "feed",
+      "label": "FeedView for rev",
+      "step": 8
+    },
+    {
+      "from": "feed",
+      "to": "pg",
+      "label": "loads UserState",
+      "step": 9
+    },
+    {
+      "from": "local",
+      "to": "screens",
+      "label": "watch streams",
+      "kind": "event",
+      "step": 10
+    },
+    {
+      "from": "file",
+      "to": "import",
+      "label": "picked by user"
+    },
+    {
+      "from": "admin",
+      "to": "pg",
+      "label": "users, sessions (via AuthService)"
+    }
+  ],
+  "steps": {
+    "1": "bank app posts a notification; listener stores it in RawInbox",
+    "2": "NotificationIngest drains RawInbox",
+    "3": "saves original + outbox record; provisional feed",
+    "4": "SyncEngine reads the outbox (later writes replica)",
+    "5": "POST /v1/commands, then GET /v1/sync",
+    "6": "HttpApi passes the command with the user",
+    "7": "ingest under user lock, change log, rev+1",
+    "8": "long-poll wakes, FeedBuilder builds the feed",
+    "9": "FeedBuilder loads UserState via StateLoader",
+    "10": "LocalStore streams update the screens"
+  },
+  "steps_title": "One notification, in order"
+}

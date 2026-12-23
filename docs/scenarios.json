@@ -2401,7 +2401,7 @@
    "ac": [
     "AC-35"
    ],
-   "expect": "access revoked: banner \"bank notifications are not being read\"; more than 3 days without notifications (seeded last notification time, periodic WorkManager job run by its test driver): banner and exactly one system notification",
+   "expect": "access revoked: banner \"bank notifications are not being read\"; more than 3 days without notifications (seeded last notification time, periodic WorkManager job run by its test driver): banner and, with notifications allowed, exactly one system notification",
    "logical": [
     [
      "screens",
@@ -3363,7 +3363,7 @@
    "ac": [
     "AC-45"
    ],
-   "expect": "a second layer appears, main forecast and can spend unchanged; apply creates a plan version with a reason",
+   "expect": "a second layer appears, main forecast and can spend unchanged; apply creates a plan version with a reason, the scenario is then off and still in the list",
    "logical": [
     [
      "screens",
@@ -3425,12 +3425,12 @@
     {
      "id": "S-20a",
      "after": 5,
-     "if": "change refers to a deleted payment",
+     "if": "change refers to a deleted payment or a closed period",
      "level": "integration",
      "ac": [
       "AC-108"
      ],
-     "expect": "marked \"not applicable\", ignored in the layer and on apply"
+     "expect": "deleted payment: marked \"not applicable\", ignored in the layer and on apply; change dated before the current period: apply refused with closedPeriodsNotRewritten, plan and scenario unchanged"
     },
     {
      "id": "S-20b",

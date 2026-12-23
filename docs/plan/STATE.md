@@ -1,8 +1,8 @@
 # Planning state — Vektor
 
 **Docs language:** en
-**Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ✅ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
-**Current step:** deploy phase closed: docs/deploy.md, Physical diagram, scenarios S-30…S-33; real values and the user's commands are in docs/plan/research/notes.md (private) → next: implementation plan, on the user's command
+**Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ✅ · implementation plan ✅   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
+**Current step:** planning is complete: docs/plan/implementation.md, 71 phases → next: build phase 1 (`/gosyav-kit:build-phase 1`), on the user's command
 
 ## Decisions
 | Date | Decision | By | Where recorded |
@@ -119,6 +119,14 @@
 | 2026-12-23 | iOS app built by hand from a Mac, not in releases | user | spec.md §7, deploy.md §5 |
 | 2026-12-23 | `/health` shows only up / down; images signed with cosign and checked before a deploy; after a restore, passwords changed since the dump are reset | orchestrator (recommended defaults) | design.md §4.4, deploy.md |
 | 2026-12-23 | Infrastructure is prepared before the code exists; container id, address and domain confirmed | user | private notes |
+| 2026-12-23 | Application id for Android, iOS and macOS: `app.vektor` | user | design.md |
+| 2026-12-23 | Before the first APK: edit and delete of manual transactions, simple review (everyday / keep as large); the rest of UC-14 and UC-25 stays in its own phases | user | plan/implementation.md |
+| 2026-12-23 | After "apply" a scenario is turned off and stays in the list | user | spec.md UC-19, design.md |
+| 2026-12-23 | A scenario change dated before the current period is refused on "apply" (follows from UC-10) | orchestrator | design.md |
+| 2026-12-23 | "Set aside by rule" stays in the feed until the current period closes | user | spec.md UC-6, design.md |
+| 2026-12-23 | Permission to show notifications is asked when the first banking app is saved; if refused, only the banner works | user | spec.md UC-12, UC-13, design.md |
+| 2026-12-23 | The banking app list shows all apps with a launcher icon, without notification counters | user | spec.md UC-12, design.md, ui.md |
+| 2026-12-23 | Plan gaps closed with the recommended options: Playwright for the web check, test-only seed server, `transactions.hold_kept_at`, `SilenceConfig` fields, payload types, replica rebuild on a client schema upgrade, 16 MiB body only for imports | orchestrator (recommended defaults) | design.md, deploy.md |
 
 ## Open questions
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
@@ -152,6 +160,8 @@
 | ui | 3 | spec-critic (targeted: the user's three decisions and round-2 fixes of UC-14…25) | round-2 findings on the listed screens closed; new: 1 major (no command to edit or delete a settlement), 5 minor — all accepted | orchestrator: spec UC-23, design §4.1 and §4.3, ledger artboards; scenarios.py 0. Phase closed |
 | deploy | 1 | infra-reviewer, security-reviewer | infra: 1 blocker (protected environments are not in GitLab CE), 10 major, 10 minor; security: 9 major, 17 minor — accepted; 4 questions to the user resolved | orchestrator: deploy.md, design §12 (TB6–TB9), spec AC-199, scenarios, diagram, 2 mock-ups |
 | deploy | 2 | same reviewers, targeted re-check | no blockers; 1 major (restore: deleting an account again), 2 minor open, 6 wording — all fixed; checked by the orchestrator against the files, no third round. Phase closed | orchestrator |
+| implementation plan | 1 | architect (review mode), spec-critic | no blockers; design side 13 major, 19 minor, 5 phase sizes; coverage side 18 major, 6 minor — accepted; 6 questions to the user resolved | plan-breaker (65 → 70 phases), architect (design §4–§13, deploy §5, spec UC-6/12/13/19, AC-35/45/108) |
+| implementation plan | 2 | same reviewers, targeted re-check | round 1 closed (one item partly); new: about 11 major, 16 minor, no blockers — all accepted | plan-breaker (71 phases), orchestrator (design §4.1, §4.6, §9, ui.md rows 15 and 31); fixes checked by the orchestrator against the file and by script, no third round. Phase closed |
 
 ## Files produced
 - docs/plan/STATE.md
@@ -168,3 +178,8 @@
 - docs/ui/prompt.md
 - docs/deploy.md
 - docs/diagrams/ Physical (src, .drawio, .png)
+- docs/plan/implementation.md
+
+## Build
+| Phase | Status | Verify | Deviations | Date |
+|---|---|---|---|---|

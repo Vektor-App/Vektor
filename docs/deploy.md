@@ -113,16 +113,22 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 | Job | What |
 |---|---|
 | `static` | Format, analyze, `tool/code_rules.dart`, semgrep, manifest grep, ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
-| `audit` | `osv-scanner` on every lockfile; blocks; an exception needs a comment with the reason |
+| `audit` | `osv-scanner` on every lockfile (pub, Gradle, npm of the web check); blocks; an exception needs a comment with the reason |
 | `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test` |
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |
-| `e2e-android` | Patrol on the emulator (KVM enabled by a udev rule) |
-| `web` | Web build, header check and the CSP check in a browser |
+| `e2e-android` | `./gradlew lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
+| `web` | Web build, header check and the CSP check (§3) in a browser: Playwright opens the build served by the real server, so the headers are the real ones. It lives in `tool/web_check/` with its own `package-lock.json`, installed by `npm ci` |
 | `compat` | The previous release starts on the new schema (§3) |
 
 Token permission: `contents: read`, not kept after checkout. No secrets are used, so fork pull requests run the same checks; runs of outside contributors need approval, and `pull_request_target` is not used. A new push cancels the older run only in pull requests.
 
 A weekly scheduled run repeats `audit` and scans the image of the latest release, because new vulnerabilities appear without code changes.
+
+Golden images are produced only on the Linux runner, because fonts render differently elsewhere. A manual run of `ci.yml` (`workflow_dispatch`, input `update_goldens`) regenerates them in `e2e-desktop` and uploads them as an artifact; the maintainer looks at them and commits them by hand, the workflow writes nothing to the repository.
+
+### `conventions.yml` — every pull request
+
+Checks the title, the branch name and the commit subjects against the project conventions; it also runs when the title is edited. The values reach the script through the environment, not by substitution into its text. Token permission: `contents: read`, no secrets.
 
 ### `release.yml` — tag `v*`
 
@@ -136,7 +142,7 @@ Release jobs restore no caches. The APK signing key exists only in the `release`
 
 The iOS app is not part of a release: the maintainer builds it from the tag in Xcode and installs it on their own device. With a free Apple account the signature has to be renewed often. Everyone else uses the web version on iOS.
 
-Repository rules: `master` accepts changes only with green CI and no force push; only the maintainer creates `v*` tags, and nobody moves or deletes them. All actions are pinned by commit SHA; Renovate proposes updates without automerge and with a minimum release age.
+Repository rules: `master` accepts changes only with green CI and no force push; only the maintainer creates `v*` tags, and nobody moves or deletes them. All actions are pinned by commit SHA; Renovate proposes updates (actions, pub, Gradle and npm packages) without automerge and with a minimum release age.
 
 ## 6. Deploy (private GitLab project `vektor-deploy`)
 

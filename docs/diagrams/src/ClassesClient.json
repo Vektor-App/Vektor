@@ -110,6 +110,7 @@
         "+ isAccessGranted(): bool",
         "+ accessGranted: Stream<bool>",
         "+ openAccessSettings()",
+        "+ listApps(): List<AppInfo>",
         "+ setWatchedPackages(p: List<String>)",
         "+ setSilenceConfig(c: SilenceConfig)"
       ]

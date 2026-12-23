@@ -225,7 +225,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - The rule is applied to a transfer after its sides are merged (the "Contribution deposited" rule, item 3) and only once.
      - Without a source account, the rule fires on a credit to A. If the source account B is set, the rule also fires on a single debit from B for amount S — for savings accounts that have no notifications. A second side that attaches later does not change the accumulated amount.
      - A matching transfer from any source is assigned automatically, even if its amount is below the large-transaction threshold.
-     - The feed shows "set aside by rule" with the action "cancel assignment".
+     - The feed shows "set aside by rule" with the action "cancel assignment". The line stays until the period in which the rule fired closes; after that the assignment can still be cancelled from the account history (UC-14).
   6. **Priorities.** The user sets the order of plan items once: mandatory payments, everyday spending, events, the "for people and the unexpected" line, contributions to each savings pot and the emergency cushion. The order is needed when the payout is not enough (UC-9).
   7. Changing a goal, contribution, date, size, account or the order of priorities is a plan version (UC-10).
 - **Alternative / error:**
@@ -379,7 +379,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - parsed transactions and a mark about an unrecognized notification, without its text, go to the server.
   2. Step-by-step instructions: "Allow restricted settings" for an APK installed not from a store; granting notification access; turning off battery optimization and autostart, with a hint for the phone manufacturer.
   3. The app checks that access has really been granted and shows the result.
-  4. The user chooses the banking apps to read and ties a template and an account to each (UC-17). The list is per phone and per account: each phone that catches notifications has its own apps, bindings and silence thresholds, and another account signed in on the same phone sees and changes only its own list.
+  4. The user chooses the banking apps to read and ties a template and an account to each (UC-17). The choice is offered among all apps of the phone that have a launcher icon, without notification counts: notifications of unchosen apps are not read. When the first app is saved, Android asks for permission to show notifications: Vektor needs it for the silence warning (UC-13). A refusal does not stop the connection. The list of chosen apps is per phone and per account: each phone that catches notifications has its own apps, bindings and silence thresholds, and another account signed in on the same phone sees and changes only its own list.
 - **Main flow (notification):**
   1. A notification from a chosen app is parsed by a template on the device over the whole notification text.
   2. Amount and sign recognized:
@@ -406,7 +406,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   1. In the feed and on the sources screen, for each banking app the time of the last caught notification is visible.
   2. Access disabled — the feed shows a banner "bank notifications are not being read" with the action "restore" (leads to UC-12, connecting step 2).
   3. No notifications from a chosen app for longer than that source's silence threshold (by default 3 days, configurable per source) — a banner "no notifications from <app> for N days: check access or enter the balance".
-  4. One system notification per silence episode. The banner stays until the first new notification or until the user dismisses it.
+  4. One system notification per silence episode, if the user allowed Vektor to show notifications (UC-12); otherwise only the banner in the feed. The banner stays until the first new notification or until the user dismisses it.
 - **Alternative / error:**
   - The user consciously does not use the card — can hide the warning until the next notification from this app.
   - No banking apps chosen yet — the sources screen shows "no banking apps connected" with the action "connect" (UC-12); on iOS, desktop and web — "auto-entry from notifications is available only on Android". A chosen app with no caught notification yet shows "never" as the last notification time; its silence is counted from the moment it was chosen.
@@ -521,8 +521,9 @@ How we will know it worked (checked manually by the user after 3 periods of real
   1. Creates a scenario: a name and changes relative to the plan from dates. Examples: a different rate or hours, income 0 from a date, an additional expense, a different contribution.
   2. Turns the scenario on in the feed — a layer is shown over the main forecast: Fₖ by payouts and the forecast goal dates under the scenario next to the main ones.
   3. A scenario changes nothing in the plan. Several can be kept, turned on and off.
-  4. "Apply scenario" turns its changes into a plan version (UC-10) with a reason.
+  4. "Apply scenario" turns its changes into a plan version (UC-10) with a reason. The scenario is then turned off and stays in the list.
 - **Alternative / error:**
+  - A change is dated before the start of the current period — "apply" is refused with the message "closed periods are not rewritten" (UC-10); neither the plan nor the scenario changes.
   - A scenario contradicts the plan (for example, a change to an already deleted payment) — such a change is marked "not applicable", ignored in the layer and does not enter the plan on "apply".
   - No scenarios — an empty state with an example.
 - **Result:** the future under a different income is visible without changing the plan and without calculations outside the app.
@@ -961,7 +962,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-33 (UC-12): a notification that the template did not parse appears in "review" as "unrecognized". The full original text is visible on the phone that caught it. A notification with hidden content creates neither a transaction nor a queue item.
 - AC-118 (UC-14, UC-12): on a device where there is no original text, an unrecognized item can be dismissed — it leaves the queue without a transaction. "Enter manually instead" also removes the item after the manual transaction is saved.
 - AC-34 (UC-12): the same notification delivered again (same app, identifier, text and time) does not create a second transaction.
-- AC-35 (UC-13): if notification access is revoked, the banner "bank notifications are not being read" appears in the feed on the next opening. If there are no notifications from a chosen app for more than 3 days (exact edge: AC-185), a banner and exactly one system notification for this silence episode appear.
+- AC-35 (UC-13): if notification access is revoked, the banner "bank notifications are not being read" appears in the feed on the next opening. If there are no notifications from a chosen app for more than 3 days (exact edge: AC-185), a banner and, if Vektor is allowed to show notifications, exactly one system notification for this silence episode appear.
 - AC-63 (UC-12, UC-17, NFR):
   - the server has no original notification texts: there are only parsed transactions and queue items about unrecognized notifications without text;
   - (the other device's view: AC-177; the 90-day limit on the phone: AC-175)
@@ -1005,8 +1006,8 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - the period shows the line "exchange into the second currency: 400", and it is not part of the spending hints.
 - AC-107 (UC-21, UC-14): a debit of 400 from a primary account and a credit of 9,000 to a second-currency account, reviewed as an exchange, are merged into one exchange event. If only one side is visible, the exchange cannot be saved without entering the second amount.
 - AC-136 (UC-21): an exchange created manually without transactions (primary account → second-currency account, 400 → 9,000) is saved as one event with both amounts and the rate 22.5, and the period shows the line "exchange into the second currency: 400". Without one of the two amounts or accounts saving is impossible.
-- AC-45 (UC-19): turning on the scenario "income 0 from date X" shows a second layer in the feed and does not change a single number of the main forecast and "can spend". "Apply" creates a plan version with a reason.
-- AC-108 (UC-19): a scenario change relating to a deleted payment is marked "not applicable". The layer is calculated without it, and on "apply" it does not enter the plan.
+- AC-45 (UC-19): turning on the scenario "income 0 from date X" shows a second layer in the feed and does not change a single number of the main forecast and "can spend". "Apply" creates a plan version with a reason; after it the scenario is off and still in the list.
+- AC-108 (UC-19): a scenario change relating to a deleted payment is marked "not applicable". The layer is calculated without it, and on "apply" it does not enter the plan. "Apply" of a scenario with a change dated before the start of the current period is refused with "closed periods are not rewritten", and nothing changes.
 - AC-46 (UC-24): turning off the "Debts" module hides counterparties and debts from the interface and calculations. Turning it back on shows the same records without loss.
 - AC-109 (UC-24): A turned off "Shared expenses". B adds a record to the pair's ledger, and it is saved for B. After the module is turned on A sees this record and the updated balance.
 - AC-133 (UC-24, UC-21): after turning off "Second currency" its accounts are not visible in the interface. A notification about an expense on such an account, caught at that time, is recorded, and after the module is turned on again the transaction is visible and the account balance accounts for it.

@@ -32,7 +32,7 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 12 | Quick entry: transaction | UC-15; AC-49, 97 | `RecordTransaction` | default; amount empty; future date; closed period warning; offline (assignments unavailable); transfer | phone | `UC-15_Entry_*` (7) |
 | 13 | Quick entry: balance | UC-15; AC-80 | `RecordBalance` | default; difference offered for review; positive difference, small and large | phone | `UC-15_Balance_*` (5) |
 | 14 | Account history | UC-14, UC-25; AC-121 | transactions of one account, holds | normal; empty; hold "not posted for a long time"; "set aside more than is in the account"; archived | phone, desktop | `UC-14_History_*` (7) |
-| 15 | Transaction | UC-14, UC-18, UC-25; AC-112, 183 | `transactionHistory` | normal; merged (unmerge); edit; delete confirmation; deletion forbidden; delete a merged one | phone | `UC-25_Transaction_*` (7) |
+| 15 | Transaction | UC-14, UC-18, UC-25; AC-112, 183 | `transactionHistory` | normal; merged (unmerge); edit; delete confirmation; deletion forbidden; delete a merged one; "cancel assignment" of an assignment made by a rule (no mock-up) | phone | `UC-25_Transaction_*` (7) |
 | 16 | Plan | UC-4, UC-5, UC-10; AC-12 | `PlanItemData`, `hints` | normal; empty; line not set; hint not enough data | phone, desktop | `UC-10_Plan_*` (6) |
 | 17 | Plan item form | UC-3, UC-4, UC-5, UC-10; AC-6, 23, 90, 95 | `PlanItemData.validate()` | create; revise with a reason; one-off deviation; validation error; "closed periods are not rewritten"; yearly event; people line for the first time; frequency; payout day; income by rate × hours; delete with a reason; move an event once; reason for quick changes (priorities, hint, account) | phone | `UC-10_Plan_item_*` (15) |
 | 18 | Priorities | UC-6 | `Priorities` | normal | phone | `UC-6_Priorities_*` (2) |
@@ -48,7 +48,7 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 28 | Import statement | UC-16; AC-36, 98, 99, 154 | `ImportPreview` | choose file; password; wrong password; reading; choose template; preview; unparsed lines; already imported; signature invalid; could not read; too large; done; every line read | phone, desktop | `UC-16_Import_*` (17) |
 | 29 | Templates | UC-17; AC-100 | `Template` | list; empty; import from a file; "template not read"; delete; new: which kind | phone | `UC-17_Templates_*` (7) |
 | 30 | Template editor | UC-17; AC-39, 101 | `NotificationTemplate`, `StatementTemplate`, `TemplateValidator` | notification form with preview; statement form with preview; JSON text; field error; re-run result; no saved notifications; choose a sample; statement form for PDF | phone, desktop | `UC-17_Editor_*` (10) |
-| 31 | Scenarios (module) | UC-19; AC-45, 108 | `ScenarioLayer` | list; empty with an example; form; change "not applicable"; apply with a reason; kind of change; change forms (income, extra expense, contribution, plan item) | phone | `UC-19_Scenarios_*` (11) |
+| 31 | Scenarios (module) | UC-19; AC-45, 108 | `ScenarioLayer` | list; empty with an example; form; change "not applicable"; apply with a reason; kind of change; change forms (income, extra expense, contribution, plan item); apply refused "closed periods are not rewritten"; off after apply (no mock-ups) | phone | `UC-19_Scenarios_*` (11) |
 | 32 | Debts (module) | UC-20; AC-105, 106, 173 | `counterparties`, `debtRecords` | list; empty; counterparty; overdue; closed; opposite direction warning; add a counterparty; record; archived | phone | `UC-20_Debts_*` (10) |
 | 33 | Exchange (module) | UC-21; AC-136, 183 | `exchanges` | form; one amount missing; edit with both amounts | phone | `UC-21_Exchange_*` (4) |
 | 34 | Joint payers (module) | UC-22; AC-104, 119, 173 | `pairs` | list; empty; received invitation; invite; rejected; declined; own login; already linked | phone | `UC-22_Pairs_*` (10) |
@@ -122,3 +122,4 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 ## Known gaps
 
 - Navigation is not part of the spec, it is set here: bottom bar Feed · Review · Plan · Savings · More on the phone, the same items as a side bar on desktop, and a separate add button on the feed (AC-49, at most 3 taps).
+- `UC-12_Connect_choose_apps`: the line under each app ("2 notifications today", "last on Mar 2", "no notifications yet") is not built, because notifications of unchosen apps are not read (UC-12). The list shows names only.

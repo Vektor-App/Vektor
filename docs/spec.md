@@ -657,6 +657,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   7. **Account deletion.**
      - The user deletes their account by entering the password again and confirming. Export is offered before deletion.
      - All the account's data is deleted from the server, including its sign-in log entries; all its sessions are terminated.
+     - Server backups keep a copy for up to 15 days. This is stated before confirmation.
      - Shared ledgers remain with the joint payers, read-only, the author of the records is shown as "deleted account".
 - **Alternative / error:**
   - Deletion by mistake — an archived account, savings pot or counterparty can be restored, deleting a transaction is confirmed. Money moved out of a savings pot when it was archived does not return with it.
@@ -740,6 +741,7 @@ Personal and sensitive: all financial data, notification texts, reasons for with
 Retention periods:
 - the original notification text — only on the phone that caught it, 90 days, then deleted (transactions created from it remain);
 - the sign-in log on the server (time, login, device, IP address, result, session ends) — 90 days, then deleted; deleted at once with the account (UC-25);
+- server backups keep deleted data and old log entries for up to 15 days more, while backups run normally;
 - everything else is kept until the user deletes it or deletes the account (UC-25);
 - statement files and their passwords are not stored anywhere.
 
@@ -761,7 +763,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - **Platforms:** Android (all functions, including auto-entry), iOS (without auto-entry: manual entry and import), desktop — macOS and Linux, web. On all of them except auto-entry the functions are the same.
 - **Load:** up to 10 accounts per server, up to 300 transactions and 300 notifications per month per account, history of years. Check: manual check M-2 on the reference phone with a 5-year account (feed below).
 - **Latency:**
-  - notification → updated balance and "can spend" on this device — no longer than 5 s. Check: AC-16 (automated on the Android emulator if CI has one, else manual check M-1.4) and M-2 on the reference phone;
+  - notification → updated balance and "can spend" on this device — no longer than 5 s. Check: AC-16 (automated on the Android emulator in CI) and M-2 on the reference phone;
   - a change on another online device — no later than 1 min. Check: AC-48;
   - the feed of 12 payouts with one scenario turned on opens in no more than 1 s on the reference phone — a 2022 Android smartphone with 4 GB of RAM. Check: M-2;
   - the preview of importing a 1,000-line file — no longer than 10 s on the same phone. Check: M-2; in CI the same preview on desktop must also fit 10 s.
@@ -789,7 +791,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - **Android distribution:** APK from the releases of the public repository, without Google Play and F-Droid. Consequences described in onboarding:
   - Android 13+ requires the "Allow restricted settings" step before granting notification access;
   - from 2027, certified devices require developer registration (free "limited distribution" — up to 50 devices). This is a step of the project author outside the app.
-- **iOS:** the platform does not allow reading other apps' notifications, so there is no auto-entry.
+- **iOS:** the platform does not allow reading other apps' notifications, so there is no auto-entry. The iOS app is not in the releases: the project author builds it by hand from a Mac for their own device; others use the web version.
 - **Android 15+:** notifications with one-time codes arrive hidden — such ones are ignored.
 - **Public repository (confirmed, `public: yes`):** the code is open, personal data in documents and test examples is forbidden.
 - **Deadlines and course:** there are no hard requirements or deadline. This is a learning project.
@@ -1069,6 +1071,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-195 (UC-26): without a connection the feed shows the mark "data as of <time>" and the offline-saved expense in it, and a refused online-only action shows "server connection needed".
 - AC-196 (UC-25, general rule "Account balance", item 4): the account has a balance of 1,000 from a notification at 14:20. Deleting an expense of 240 made the day before and labelled "for people / unexpected" (line 180 and reserve 60 used) leaves the balance at 1,000, returns 180 to the line and 60 to the reserve, creates no item in the "review" queue, and the period's actual everyday spending grows by 240.
 - AC-197 (UC-4): a payment of 24 skipped in the current period and then brought back is unpaid and is subtracted from "can spend" again. After the period is closed a skipped payment cannot be brought back.
+- AC-199 (UC-25): before confirmation the account deletion screen says that the deletion cannot be undone and that server backups keep a copy for up to 15 days, in the user's language.
 - AC-198 (UC-23): A records a shared expense of 100 with "what for" = "Groceries": both see the text. B changes it to "Dinner": both see "Dinner" and a history line "B, <time>, Groceries → Dinner", the balance does not change. A record without "what for" is saved too.
 
 ## 9. Out of scope

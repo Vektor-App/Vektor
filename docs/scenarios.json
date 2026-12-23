@@ -449,6 +449,28 @@
      "ac": [],
      "expect": "can spend changes within 5 s; reason: the spec number is defined on the reference phone"
     }
+   ],
+   "physical": [
+    [
+     "clients",
+     "cf",
+     "POST /v1/commands"
+    ],
+    [
+     "cf",
+     "nginx",
+     "proxied request"
+    ],
+    [
+     "nginx",
+     "app",
+     "HTTP"
+    ],
+    [
+     "app",
+     "pg",
+     "transaction"
+    ]
    ]
   },
   {
@@ -4206,6 +4228,16 @@
       "AC-68"
      ],
      "expect": "sign-in impossible, data gone; B sees the pair ledger read-only by \"deleted account\""
+    },
+    {
+     "id": "S-27d",
+     "after": 4,
+     "if": "deletion screen",
+     "level": "unit",
+     "ac": [
+      "AC-199"
+     ],
+     "expect": "widget test in both languages: cannot be undone; backups keep a copy for up to 15 days"
     }
    ]
   },
@@ -4456,7 +4488,271 @@
      ],
      "expect": "no such routes: 404; app has no such screens"
     }
+   ],
+   "physical": [
+    [
+     "maint",
+     "node",
+     "SSH"
+    ],
+    [
+     "node",
+     "app",
+     "vektor-admin"
+    ],
+    [
+     "app",
+     "nginx",
+     "DATABASE_URL request"
+    ],
+    [
+     "nginx",
+     "inf",
+     "secrets"
+    ],
+    [
+     "app",
+     "pg",
+     "user row"
+    ]
    ]
+  },
+  {
+   "id": "S-30",
+   "title": "Release: a tag builds and publishes the image and the apps",
+   "level": "ops",
+   "ac": [],
+   "expect": "release has the APK, desktop builds, checksums and the image digest",
+   "physical": [
+    [
+     "maint",
+     "gha",
+     "tag v*"
+    ],
+    [
+     "gha",
+     "ghcr",
+     "image, apps"
+    ],
+    [
+     "clients",
+     "ghcr",
+     "downloads the APK"
+    ]
+   ],
+   "branches": []
+  },
+  {
+   "id": "S-31",
+   "title": "Deploy a released image by digest",
+   "level": "ops",
+   "ac": [],
+   "expect": "container recreated, migrations applied, /health 200 by the public address",
+   "physical": [
+    [
+     "maint",
+     "gitlab",
+     "starts the job with IMAGE_DIGEST"
+    ],
+    [
+     "runner",
+     "gitlab",
+     "takes the job"
+    ],
+    [
+     "runner",
+     "nginx",
+     "OIDC login"
+    ],
+    [
+     "nginx",
+     "inf",
+     "deploy secrets"
+    ],
+    [
+     "runner",
+     "ghcr",
+     "image by digest"
+    ],
+    [
+     "runner",
+     "node",
+     "upload, destroy, create, start"
+    ],
+    [
+     "node",
+     "app",
+     "starts the container"
+    ],
+    [
+     "app",
+     "nginx",
+     "application secrets"
+    ],
+    [
+     "nginx",
+     "inf",
+     "DATABASE_URL"
+    ],
+    [
+     "app",
+     "pg",
+     "migrations"
+    ],
+    [
+     "runner",
+     "cf",
+     "GET /health"
+    ],
+    [
+     "cf",
+     "nginx",
+     "GET /health"
+    ],
+    [
+     "nginx",
+     "app",
+     "GET /health"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-31a",
+     "after": 13,
+     "if": "any step after the destroy fails, or health does not become 200",
+     "level": "ops",
+     "ac": [],
+     "expect": "container recreated from last_good, job red",
+     "physical": [
+      [
+       "runner",
+       "node",
+       "recreate from the previous digest"
+      ],
+      [
+       "node",
+       "app",
+       "starts the previous image"
+      ]
+     ]
+    },
+    {
+     "id": "S-31b",
+     "after": 2,
+     "if": "input is not exactly one digest",
+     "level": "ops",
+     "ac": [],
+     "expect": "job stops, the container is untouched"
+    },
+    {
+     "id": "S-31c",
+     "after": 5,
+     "if": "image was not signed by release.yml",
+     "level": "ops",
+     "ac": [],
+     "expect": "job stops, the container is untouched"
+    },
+    {
+     "id": "S-31d",
+     "after": 6,
+     "if": "the job is killed after the destroy",
+     "level": "ops",
+     "ac": [],
+     "expect": "the next run knows last_good and deploys"
+    }
+   ]
+  },
+  {
+   "id": "S-32",
+   "title": "Nightly backup",
+   "level": "ops",
+   "ac": [],
+   "expect": "readable dump on the backup disk, files older than 14 days deleted, monitor up",
+   "physical": [
+    [
+     "backup",
+     "pg",
+     "pg_dump"
+    ],
+    [
+     "backup",
+     "disk",
+     "dump"
+    ],
+    [
+     "backup",
+     "kuma",
+     "push"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-32a",
+     "after": 3,
+     "if": "the database must be restored",
+     "level": "ops",
+     "ac": [],
+     "expect": "data as of the dump; sessions ended; accounts deleted since are deleted again, changed passwords are reset",
+     "physical": [
+      [
+       "maint",
+       "node",
+       "SSH"
+      ],
+      [
+       "node",
+       "disk",
+       "reads the dump"
+      ],
+      [
+       "node",
+       "pg",
+       "pg_restore"
+      ]
+     ]
+    },
+    {
+     "id": "S-32b",
+     "after": 0,
+     "if": "no dump for 26 h",
+     "level": "ops",
+     "ac": [],
+     "expect": "the monitor is down"
+    },
+    {
+     "id": "S-32c",
+     "after": 1,
+     "if": "the dump is cut",
+     "level": "ops",
+     "ac": [],
+     "expect": "not renamed, nothing deleted, no push"
+    }
+   ]
+  },
+  {
+   "id": "S-33",
+   "title": "Availability monitoring",
+   "level": "ops",
+   "ac": [],
+   "expect": "monitor up while /health is 200, down when it is not",
+   "physical": [
+    [
+     "kuma",
+     "cf",
+     "GET /health"
+    ],
+    [
+     "cf",
+     "nginx",
+     "GET /health"
+    ],
+    [
+     "nginx",
+     "app",
+     "GET /health"
+    ]
+   ],
+   "branches": []
   }
  ]
 }

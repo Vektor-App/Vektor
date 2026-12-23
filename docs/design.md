@@ -101,7 +101,7 @@ Every command: `{id, type, payload}`. Result: `{rev, result}`. Handler group in 
 
 ★ offline-capable. All other commands need a connection; the client shows "server connection needed" without sending (AC-69, AC-195).
 
-### 4.4 HTTP API (HTTPS via the reverse proxy — phase 3; JSON; `Authorization: Bearer <token>`)
+### 4.4 HTTP API (HTTPS via the reverse proxy — `docs/deploy.md` §4; JSON; `Authorization: Bearer <token>`)
 
 | Method | Path | Request | Response | Errors | Auth |
 |---|---|---|---|---|---|
@@ -113,9 +113,9 @@ Every command: `{id, type, payload}`. Result: `{rev, result}`. Handler group in 
 | POST | `/v1/import/preview` | `ImportRequest` (as `ImportStatement`) | `ImportPreview(lines: new/known/duplicate/hold, total, alreadyImportedAt?)`; the client adds its own unparsed lines | 422 | session |
 | GET | `/v1/export` | — | `vektor-export-<date>.json`: `{formatVersion: 1, exportedAt, <one list per entity of UC-25.6, always present>}` (AC-171) | — | session |
 | DELETE | `/v1/me` | `{password}` | 204 | 422 `wrongPassword` (throttled like login) | session |
-| GET | `/health` | — | `{status, db}` 200 / 503 (used by phase 3) | — | none |
+| GET | `/health` | — | `{status: up}` 200 / `{status: down}` 503; PostgreSQL checked with a 2 s timeout, the reason only in the log | — | none |
 
-Body limit: 16 MiB for `/v1/import/preview` and `ImportStatement` (10,000 `ImportLine`s of 1,000 characters are about 10 MB of JSON, S-16h), 1 MiB otherwise. `TempPasswordGate` (middleware): a session created with a temporary password may call only `/v1/auth/password` and `/v1/auth/logout`; everything else → 403 `passwordChangeRequired`. Web build is served same-origin, no CORS (phase 3).
+Body limit: 16 MiB for `/v1/import/preview` and `ImportStatement` (10,000 `ImportLine`s of 1,000 characters are about 10 MB of JSON, S-16h), 1 MiB otherwise. `TempPasswordGate` (middleware): a session created with a temporary password may call only `/v1/auth/password` and `/v1/auth/logout`; everything else → 403 `passwordChangeRequired`. `HttpApi` serves the web build from the same origin, no CORS; paths and security headers — `docs/deploy.md` §3.
 
 ### 4.5 Server classes (`server/lib/src`)
 
@@ -184,7 +184,7 @@ Check (static, lefthook and CI): `dart run tool/code_rules.dart` (package `analy
 
 ## 5. Data (PostgreSQL)
 
-All tables have `user_id uuid not null` (except pair tables) and `rev bigint` of the last change; money is `bigint` minor units; local dates are `date`, moments `timestamptz`. Ids are UUID v4. Migrations: `server/migrations/NNN_name.sql`, applied at start by `Migrator` (`schema_migrations`).
+All tables have `user_id uuid not null` (except pair tables) and `rev bigint` of the last change; money is `bigint` minor units; local dates are `date`, moments `timestamptz`. Ids are UUID v4. Migrations: `server/migrations/NNN_name.sql`, applied at start by `Migrator` (`schema_migrations`): all pending ones in one transaction; migrations unknown to this version are ignored, so the previous image starts after a rollback; add-only rule — `docs/deploy.md` §3.
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -541,10 +541,10 @@ Error codes (`DomainError.code`): `wrongCredentials`, `loginLocked`, `passwordCh
 
 `server/.env.example`:
 ```
-DATABASE_URL=            # postgres://user:password@host:5432/vektor  (secret; from Infisical in deploy)
+DATABASE_URL=            # postgres://user:password@host:5432/vektor?sslmode=disable  (secret; from Infisical in deploy; sslmode is always explicit)
 VEKTOR_HTTP_PORT=8080    # plain HTTP behind the TLS reverse proxy
 VEKTOR_LOG_LEVEL=info    # info | debug; bodies are never logged
-VEKTOR_TRUSTED_PROXY=    # address of the reverse proxy; X-Forwarded-For is used only from it (phase 3 fills it)
+VEKTOR_TRUSTED_PROXY=    # address of the reverse proxy; X-Forwarded-For is used only from it (docs/deploy.md §7)
 TEST_DATABASE_URL=       # integration tests only; database name must end with _test
 ```
 Limits of §8 are constants in `server/lib/src/limits.dart` and `packages/vektor_core/lib/src/limits.dart`, not configuration. The client has no configuration file: the server address is entered at sign-in (UC-1); `https://` is required except `http://localhost` in debug builds.
@@ -697,9 +697,9 @@ vektor/
 
 ### D-18: TLS with a public CA; the client trusts only the system store
 **By:** user, 2026-12-08.
-**Why:** Clients on phones and in browsers must verify the server without custom trust; a public certificate (Let's Encrypt via DNS challenge — phase 3) works everywhere.
+**Why:** Clients on phones and in browsers must verify the server without custom trust; a public certificate works everywhere. In the homelab clients see Cloudflare's certificate, and nginx behind it has a Let's Encrypt one (DNS challenge, `docs/deploy.md` §4).
 **Rejected:** self-signed / pinned certificate — `badCertificateCallback` code paths on every platform, impossible on web.
-**Cost:** a DNS name and certificate renewal in phase 3.
+**Cost:** a DNS name and certificate renewal.
 **Verified by:** CI grep forbids `badCertificateCallback`; `test_client_rejects_http_url`.
 
 ## 12. Security
@@ -707,15 +707,15 @@ vektor/
 ### Assets
 | Asset | Why it matters |
 |---|---|
-| Financial data in Postgres and its backups | Personal; isolation between users is a spec requirement (AC-2); backups keep deleted data until rotation (phase 3) |
+| Financial data in Postgres and its backups | Personal; isolation between users is a spec requirement (AC-2); backups keep deleted data for up to 15 days (`docs/deploy.md` §8) |
 | Passwords, temporary passwords, session tokens | Full access to a user's data |
 | Original notification texts and template samples (phone) | May contain card fragments and names; must never leave the phone |
 | Statement files, PDF passwords (client memory) | Full bank history; must not be stored or sent |
 | Pair ledgers | Shared by exactly two users |
-| `DATABASE_URL`, release signing key, CI release token | DB access; ability to ship a malicious APK (phase 3 storage) |
+| `DATABASE_URL`, release signing key, CI release token | DB access; ability to ship a malicious APK (storage — `docs/deploy.md` §7) |
 
 ### Trust boundaries
-Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
+Reference: Logical diagram (frames). Physical boundaries — Physical diagram, `docs/deploy.md` §2.
 
 | ID | Boundary | Untrusted side |
 |---|---|---|
@@ -724,11 +724,15 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 | TB3 | Banking app / statement file / imported template file → client parsers | Notification text, file bytes, template JSON |
 | TB4 | Administrator console → server | Operator: may manage users, must not read finances through the CLI |
 | TB5 | App sandbox ↔ other apps, OS backup, shared storage (device) | Other apps on the phone, backup services, files the user saves outside the app |
+| TB6 | GitHub (source, CI, releases, GHCR) → devices and the deploy job | Outside contributors, dependencies and actions, anyone who can write a release or a package |
+| TB7 | Cloudflare / nginx → server | Request headers; direct requests from the application VLAN |
+| TB8 | Deploy job → Proxmox, Infisical | Other jobs on the same runner |
+| TB9 | Shared PostgreSQL and its dumps | Roles of other applications; anyone with a copy of a dump |
 
 ### Threats (STRIDE)
 | ID | STRIDE | Threat | Boundary | Mitigation | Test |
 |---|---|---|---|---|---|
-| T-S1 | Spoofing | Password guessing | TB1 | argon2id; throttle per login string 5/15 min, also for current-password checks; same error and timing for unknown logins; per-IP limit on `/v1/auth/*` at the proxy (phase 3) | S-2a, S-2d, `test_unknown_login_same_response` |
+| T-S1 | Spoofing | Password guessing | TB1 | argon2id; throttle per login string 5/15 min, also for current-password checks; same error and timing for unknown logins; per-IP limit on sign-in, password change and account deletion at the proxy (`docs/deploy.md` §4) | S-2a, S-2d, `test_unknown_login_same_response` |
 | T-S2 | Spoofing | Stolen / old session token | TB1 | 256-bit token from `RandomSource` (production `SecureRandomSource`), SHA-256 at rest, 90-day idle, terminate, password change and reset end other sessions; ended sessions kept with the reason (`idle` never purged, others 180 days); token only in `SessionPrefs` | `test_session_end_reasons` — one table: logout, terminated, password changed, reset, purged after 180 days (→ unknown token), user deleted (tombstone without device fields), temporary password expired, unknown token → `sessionTerminated`; idle, also after 400 days → `sessionExpired`; expired temporary + wrong password → `wrongCredentials`; S-2g, S-2h, S-29; `test_no_keyring_keeps_token_in_memory_only`, `test_token_not_in_localdb`, `test_raw_token_never_stored` (only SHA-256 in `sessions`) |
 | T-S3 | Spoofing | Sign-up, admin via API, or a leaked temporary password used as a full login | TB1 | No such routes; `TempPasswordGate`; 72 h expiry; `PasswordPolicy` | `test_no_signup_or_admin_routes`, S-2e, S-2f, S-2i |
 | T-T1 | Tampering | Command references another user's ids | TB2 | `ScopedDb` on every query; pair rows by membership; foreign id → `notFound` | S-2l |
@@ -746,13 +750,20 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 | T-I8 | Disclosure | (merged into T-I9) | TB5 | — | — |
 | T-D1 | DoS | Malicious file or regex hangs/explodes the client | TB3 | Size and line limits, decompression cap, `ParseRunner` timeouts (§8) | `test_catastrophic_regex_times_out_as_unrecognized`, `test_oversized_file_rejected`, `test_decompression_cap` |
 | T-D2 | DoS | Huge requests / many long-polls / hash flooding | TB1 | Body limits; one long-poll per session (new one ends the old); hashing semaphore → `loginBusy` | `test_body_limit_413`, `test_hash_semaphore_returns_login_busy` |
-| T-D3 | DoS | Locking a known login by failing on purpose (incl. wrong current passwords with a stolen token, V3) | TB1 | Lock is 15 min only; per-IP limit at the proxy (phase 3); admin can reset | S-2a, S-2d |
+| T-D3 | DoS | Locking a known login by failing on purpose (incl. wrong current passwords with a stolen token, V3) | TB1 | Lock is 15 min only and does not end sessions; repeating it is a residual risk | S-2a, S-2d |
 | T-E1 | Elevation | Deleted user or broken pair still writes | TB2 | Sessions ended with reason `user_deleted`, kept as tombstones; `authenticate` rejects them; `pairBroken` check in Sharing handlers | S-27c, S-23c |
 | T-T5 | Tampering | SQL injection through command fields | TB1 | Parameters only: `ScopedDb.query(sql, params)`; semgrep rule fails on interpolation into the `sql` argument | semgrep (CI), S-16g, `test_sql_metacharacters_stored_verbatim` (merchant, statement line and name with `'); drop table …` stored and synced back unchanged) |
 | T-S4 | Spoofing | Another user signed in on the same phone takes over a notification source (same `DeviceId`) | TB2 | Device taken from the session; `notification_sources` unique per (user, device, package); upserts include `user_id` in the conflict target | S-13b |
 | T-I9 | Disclosure | Another app or a backup reads the local DB, originals or the token | TB5 | OS sandbox; `allowBackup=false`, extraction rules exclude all, non-exported components, iOS backup exclusion; token in secure storage; wipe on sign-out / termination | source manifest grep (fast), merged-manifest check (CI), `test_token_not_in_localdb`, S-2j, S-2k, S-2m |
 | T-I10 | Disclosure | A component exported by a dependency or a test library in the release APK | TB5 | Merged release manifest checked against an allowlist: `VektorListenerService` with `BIND_NOTIFICATION_LISTENER_SERVICE`, WorkManager services guarded by `BIND_JOB_SERVICE`/signature; any patrol/test component fails | merged-manifest CI job on the release APK |
 | T-E3 | Elevation | Test seams (`SeededRandomSource`, `FakeClock`) reach production and make tokens predictable | TB1 | They live only in `testing.dart` libraries; no file under `server/lib`, `server/bin`, `app/lib`, `packages/*/lib` imports a `testing.dart` (except the `testing.dart` files themselves) | static check (§13) |
+| T-S5 | Spoofing | A forged image is deployed, or a forged app is downloaded | TB6 | Keyless signature bound to `release.yml` and a `v*` tag, checked before the deploy; signed APK and checksums (`docs/deploy.md` §5, §6) | S-31c |
+| T-I11 | Disclosure | The APK signing key is stolen by a build dependency | TB6 | Key only in the `sign` job, which runs no project code; approval | `static` CI job: `ANDROID_*` only in `sign` |
+| T-S6 | Spoofing | A client forges its address for the sign-in log or the limit | TB7 | nginx sets `X-Forwarded-For`; the server trusts only nginx | `test_xff_ignored_from_untrusted_peer`, `docs/deploy.md` §10 |
+| T-E4 | Elevation | Someone else starts a deploy or takes the deploy secrets | TB8 | Private project with one member, protected branch, identity bound to it | `docs/deploy.md` §10 (unprotected branch, job log) |
+| T-D4 | DoS | A failed or killed deploy leaves no working version | TB8 | Both images on the node before the destroy, `last_good` in the container description | S-31a, S-31d |
+| T-I12 | Disclosure | Another application's role reads the database, or `vektor` reads others | TB9 | `CONNECT` revoked, `pg_hba.conf` per role, database and address | `docs/deploy.md` §10 |
+| T-T6 | Tampering | A cut dump replaces good ones; a restore brings back deleted accounts or old passwords | TB9 | Full read before rotation; restore steps 2, 5 and 6 | S-32a, S-32c |
 | T-E2 | Elevation | A pair member acts for the other | TB2 | `AnswerInvitation` only by the invitee; Sharing handlers write only pair tables; transaction links only to own transactions | `test_inviter_cannot_accept_own_invitation`, `test_partner_edit_does_not_write_member_transactions` |
 
 ### Residual risks
@@ -760,11 +771,13 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 |---|---|
 | The administrator with DB access can read everything; `reset-password` is a visible takeover path | Self-hosted; spec limits only the console commands (UC-27); the reset ends all sessions, so the user notices |
 | `LocalDb` and originals on the phone are not encrypted beyond the OS sandbox | Accepted by the user (2026-12-08): device lock and app sandbox; key management would add a feature not in the spec |
-| Web client keeps the token in browser storage | Accepted by the user (2026-12-08): Flutter web renders to canvas (no user HTML); CSP and COOP/COEP headers are phase-3 deliverables; cookies would add CSRF handling |
+| Web client keeps the token in browser storage | Accepted by the user (2026-12-08): Flutter web renders to canvas (no user HTML); CSP and COOP/COEP headers — `docs/deploy.md` §3; cookies would add CSRF handling |
 | `InvitePartner` reveals whether a login exists and its primary currency (AC-104, AC-119) | Required by the spec messages; ≤ 10 users who know each other |
 | A joint payer can record and edit amounts that change my everyday spending (UC-23.3, AC-66) | Spec: no confirmation by the second; every edit is in `shared_history` |
 | pdfium memory-safety bugs on a malicious PDF | Version pinned and updated by Renovate; parsing in an isolate; the file is one the user picked |
-| Deleted data stays in DB backups until rotation | Retention defined in phase 3 |
+| Deleted data stays in DB backups until rotation | 14 daily dumps, gone within 15 days while backups succeed (`docs/deploy.md` §8); the user is told (AC-199) |
+| A stranger who knows a login can keep its sign-in locked (T-D3) | User decision, 2026-12-23: signed-in devices keep working; hard-to-guess logins |
+| Cloudflare can read the traffic and keeps connection metadata, including client addresses | User decision, 2026-12-23: public access without a VPN |
 | The export file is plaintext JSON wherever the user saves it (TB5) | Required by the spec (UC-25.6: readable without the app); the user picks the location (user decision U3) |
 | `notification_key` is an unsalted SHA-256 of a low-entropy Android key | It only links hold and posting of one user; the key reveals no text (accepted) |
 | An authenticated user can repeat 10,000-line previews | Body and line limits, one user's commands serialized by the lock; ≤ 10 users |
@@ -787,7 +800,7 @@ Reference: Logical diagram (frames). Physical boundaries — phase 3 (deploy).
 | Secrets | `gitleaks` |
 | Merged release manifest | CI job on the release APK (`apkanalyzer manifest print`) against the allowlist of T-I10; `allowBackup="false"` and extraction rules present |
 | Test seams | No file under `server/lib`, `server/bin`, `app/lib`, `packages/*/lib` imports a `testing.dart` (except the `testing.dart` files themselves) |
-| Image, CI token scope, release signing | Phase 3 (deploy) |
+| Image, CI token scope, release signing | Trivy, per-job token permissions, protected environment `release` — `docs/deploy.md` §5 |
 
 ## 13. Scenarios (tests)
 
@@ -798,10 +811,11 @@ Steps of every row are in `docs/scenarios.json`; each row is one test whose name
 - **integration** — `server/test/integration/`: `CommandService` / HTTP routes against PostgreSQL `TEST_DATABASE_URL` (name must end with `_test`; tables truncated before each test). Client capture harness `app/test/integration/`: `FakeNotificationChannel` → `NotificationIngest` → in-memory drift `LocalDb` → `SyncEngine` → the test server (S-1e, S-1h, S-18d, S-26c); with a recording test server it also proves what leaves the device (S-1i, S-17g).
 - **unit** — pure logic: `server/test/engine/` (`FeedBuilder.build`, calculators, matchers on `UserState` fixtures), `packages/*/test/`, `app/test/` (parsers, unpacker, `ProvisionalFeed`, widget tests for empty states and dialogs), `app/android/…/test/` (JVM test of the `SilenceWorker` episode rule).
 - **security** — `server/test/security/` (HTTP against the test server) and the §12 test names; S-1i and S-17g (what leaves the device) run in the client capture harness with a recording test server.
+- **ops** — release, deploy, backup and monitoring: proven by the checks of `docs/deploy.md` §10, not by application tests.
 - **static** — build-time checks with no runtime (S-3f and the static checks below).
 - **manual** — M-n below, each with the reason it cannot be automated.
 
-**Doubles and contract tests.** Doubles only at external boundaries: `FakeClock`, `SeededRandomSource`, `FakeNotificationChannel`, `FakePdfReader`, `FakeFileAccess`, `MemoryReplicaStore` (seams in `package:vektor_core/testing.dart` and per-package `testing.dart`, never imported by production entrypoints). Each has a contract suite that the real implementation also passes: `ReplicaStore` suite (`LocalDb`, `MemoryReplicaStore`); `PdfReader` suite (`PdfiumReader` on desktop `flutter test`, `FakePdfReader`); `FileAccess` suite (`PlatformFileAccess` in `integration_test` on desktop, `FakeFileAccess`); `NotificationChannel` suite (`FakeNotificationChannel` in `flutter test`, the MethodChannel implementation in Patrol on the emulator — without an emulator runner it is item M-1.4).
+**Doubles and contract tests.** Doubles only at external boundaries: `FakeClock`, `SeededRandomSource`, `FakeNotificationChannel`, `FakePdfReader`, `FakeFileAccess`, `MemoryReplicaStore` (seams in `package:vektor_core/testing.dart` and per-package `testing.dart`, never imported by production entrypoints). Each has a contract suite that the real implementation also passes: `ReplicaStore` suite (`LocalDb`, `MemoryReplicaStore`); `PdfReader` suite (`PdfiumReader` on desktop `flutter test`, `FakePdfReader`); `FileAccess` suite (`PlatformFileAccess` in `integration_test` on desktop, `FakeFileAccess`); `NotificationChannel` suite (`FakeNotificationChannel` in `flutter test`, the MethodChannel implementation in Patrol on the emulator).
 
 **Determinism.** Time only from `Clock` (server and client; `FakeClock` in tests, the e2e server takes a fixed `Clock` only through test seeding of rows, never through configuration); randomness only from `RandomSource` (`SeededRandomSource` in tests); each test creates its own users and data; no `sleep` — tests wait for a condition (a sync batch with `rev ≥ n`, a widget finder) with a timeout; a flaky test is a bug, fixed, not retried.
 
@@ -809,7 +823,7 @@ Steps of every row are in `docs/scenarios.json`; each row is one test whose name
 
 **Performance with a budget.** Only spec numbers: S-1 asserts "can spend" changes within 5 s on the emulator (AC-16); S-28 asserts B sees the records within 1 min (AC-48); `bench_preview_1000_lines` (desktop, CI) fails above 10 s. Phone numbers on the reference phone are M-2.
 
-**Where and when.** Pre-commit (lefthook): format, analyze, static checks, unit tests of changed packages. CI on every MR: everything else — unit, integration and e2e with `resource_group: tests` (one job at a time against the test database), security, contract, the preview benchmark, golden tests after the UI phase; Patrol on the emulator if the CI runner has KVM (decided in phase 3), otherwise M-1 is filled in the MR description. Live tests: none (no external APIs). No pre-push hook.
+**Where and when.** Pre-commit (lefthook): format, analyze, static checks, unit tests of changed packages. CI on every MR: everything else — unit, integration and e2e (each job has its own PostgreSQL service container), security, contract, the preview benchmark, golden tests after the UI phase; Patrol on the Android emulator (GitHub-hosted runner with KVM). Jobs — `docs/deploy.md` §5. Live tests: none (no external APIs). No pre-push hook.
 
 | ID | Scenario | Level | AC | Expected |
 |---|---|---|---|---|
@@ -1014,6 +1028,7 @@ Steps of every row are in `docs/scenarios.json`; each row is one test whose name
 | S-27a | ↳ export contents | integration | AC-67, AC-171 | formatVersion 1, every list present; plain JSON; no original texts, no password hash, no token_hash, no session tokens |
 | S-27b | ↳ wrong password | integration | AC-120 | nothing deleted; sign-in works |
 | S-27c | ↳ after deletion | integration | AC-68 | sign-in impossible, data gone; B sees the pair ledger read-only by "deleted account" |
+| S-27d | ↳ deletion screen | unit | AC-199 | widget test in both languages: cannot be undone; backups keep a copy for up to 15 days |
 | S-28 | Records made offline reach the server once and another device (UC-26) | e2e | AC-48 | 5 records sent twice (dropped response) give 5 transactions; device B shows them within 1 min |
 | S-28a | ↳ device was offline long | integration | AC-135, AC-167 | 31 days: "40 records sent"; 30 days or 2 days: no message (FakeClock, FlushReport) |
 | S-28b | ↳ server rejects one offline record | e2e | AC-143 | "not sent: <reason>" with discard; the others sent |
@@ -1029,11 +1044,22 @@ Steps of every row are in `docs/scenarios.json`; each row is one test whose name
 | S-29c | ↳ sign-in on a server without users | integration | — | "wrong login or password" (as S-2a) |
 | S-29d | ↳ server starts while the database is down | e2e | — | waits and retries, then migrates and serves /health 200 |
 | S-29e | ↳ sign-up or admin action through the API | security | AC-179 | no such routes: 404; app has no such screens |
+| S-30 | Release: a tag builds and publishes the image and the apps | ops | — | release has the APK, desktop builds, checksums and the image digest |
+| S-31 | Deploy a released image by digest | ops | — | container recreated, migrations applied, /health 200 by the public address |
+| S-31a | ↳ any step after the destroy fails, or health does not become 200 | ops | — | container recreated from last_good, job red |
+| S-31b | ↳ input is not exactly one digest | ops | — | job stops, the container is untouched |
+| S-31c | ↳ image was not signed by release.yml | ops | — | job stops, the container is untouched |
+| S-31d | ↳ the job is killed after the destroy | ops | — | the next run knows last_good and deploys |
+| S-32 | Nightly backup | ops | — | readable dump on the backup disk, files older than 14 days deleted, monitor up |
+| S-32a | ↳ the database must be restored | ops | — | data as of the dump; sessions ended; accounts deleted since are deleted again, changed passwords are reset |
+| S-32b | ↳ no dump for 26 h | ops | — | the monitor is down |
+| S-32c | ↳ the dump is cut | ops | — | not renamed, nothing deleted, no push |
+| S-33 | Availability monitoring | ops | — | monitor up while /health is 200, down when it is not |
 
-**Manual checklists** (per release, results in the MR or release notes; the rows with level `manual` above carry each item and its reason): M-1.1 = S-13a, M-1.2 = S-1n, M-2.1 = S-8d, M-2.2 = S-17m, M-2.3 = S-1o. M-1.4 (only while CI has no emulator): the Patrol rows S-1, S-1d, S-1g, S-1k, S-2m, S-13, S-14 and the `NotificationChannel` contract suite by hand — reason: no emulator runner.
+**Manual checklists** (per release, results in the MR or release notes; the rows with level `manual` above carry each item and its reason): M-1.1 = S-13a, M-1.2 = S-1n, M-2.1 = S-8d, M-2.2 = S-17m, M-2.3 = S-1o.
 
 ## 14. Out of scope · Open questions
 
-Out of scope: everything in spec §9; deployment, TLS termination, backups, physical layout and CI pipeline — phase 3 (`docs/deploy.md`, Physical diagram). Carried to phase 3: CI release token with least privilege and who may trigger a deploy; nginx default vhost returning 444; Trivy image scan; rollback; CSP / COOP / COEP headers for the web build; per-IP limit on `/v1/auth/*`.
+Out of scope: everything in spec §9; deployment, TLS termination, backups, physical layout and CI pipeline — `docs/deploy.md` and the Physical diagram.
 
-Open questions: **Android emulator in CI** — phase 3 decides whether the runner has KVM; until then the Patrol rows are run by hand (M-1.4). **web PDF spike** (first import phase) — can `pdfrx` (pdfium WASM) run inside the `WorkerParseRunner` worker, including password and attachments? If not, on web the PDF step runs without a timeout and only the 20 MB / 100 MiB caps apply (residual risk in §12). No other open questions. The forks of round 1 (D-2, D-3, D-11, D-16, residual risks for web token and phone storage, one-file design) and the spec-gap defaults (now in `docs/spec.md`: AC-143…AC-147, UC-12, UC-16, UC-25, UC-27) were decided by the user on 2026-12-08.
+Open questions: **web PDF spike** (first import phase) — can `pdfrx` (pdfium WASM) run inside the `WorkerParseRunner` worker, including password and attachments? If not, on web the PDF step runs without a timeout and only the 20 MB / 100 MiB caps apply (residual risk in §12). No other open questions. The forks of round 1 (D-2, D-3, D-11, D-16, residual risks for web token and phone storage, one-file design) and the spec-gap defaults (now in `docs/spec.md`: AC-143…AC-147, UC-12, UC-16, UC-25, UC-27) were decided by the user on 2026-12-08.

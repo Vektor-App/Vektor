@@ -57,7 +57,7 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal | phone | `UC-2_Settings_*` (2) |
 | 38 | Accounts | UC-2, UC-25; AC-110, 161 | `accounts` | list; form; cannot archive (list of what to change first); nonzero balance confirmation; archived; form with one currency; delete | phone | `UC-25_Accounts_*` (8) |
 | 39 | Devices | UC-1; AC-3 | sessions | normal; terminate confirmation | phone | `UC-1_Devices_*` (3) |
-| 40 | Data and account | UC-1, UC-25; AC-67, 120, 144 | `export()`, `deleteMe()` | export; exporting; sign out with unsent records; delete account; wrong password; delete: suspended, server busy | phone | `UC-25_Data_*` (8) |
+| 40 | Data and account | UC-1, UC-25; AC-67, 120, 144, 199 | `export()`, `deleteMe()` | export; exporting; sign out with unsent records; delete account; wrong password; delete: suspended, server busy | phone | `UC-25_Data_*` (8) |
 | 41 | Payment in the current period | UC-4; AC-18, 79, 141 | `itemMarks`, `MarkPayment` | not paid, with a suggested transaction; skipped; paid in advance | phone | `UC-4_Payment_*` (4) |
 | 42 | Correct a payout | UC-9; AC-93, 117 | `CorrectPayout`, `ReplacePayoutTransaction` | new amount; reason missing; replace the transaction | phone | `UC-9_Correct_*` (3) |
 

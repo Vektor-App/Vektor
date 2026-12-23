@@ -1,8 +1,8 @@
 # Planning state — Vektor
 
 **Docs language:** en
-**Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ⬜ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
-**Current step:** ui phase closed: 42 screens, 314 artboards in style "Warm road" (light, dark, desktop) in the Design artifact "Vektor" and in docs/ui → next: deploy (gosyav-kit deploy), on the user's command
+**Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ✅ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
+**Current step:** deploy phase closed: docs/deploy.md, Physical diagram, scenarios S-30…S-33; real values and the user's commands are in docs/plan/research/notes.md (private) → next: implementation plan, on the user's command
 
 ## Decisions
 | Date | Decision | By | Where recorded |
@@ -108,6 +108,17 @@
 | 2026-12-23 | Shared expense gets an optional "what for", visible to both | user | spec.md UC-23, AC-198, design.md §4.3 |
 | 2026-12-23 | A skipped payment can be brought back while its period is current | user | spec.md UC-4, AC-197, design.md §4.3 |
 | 2026-12-23 | Ledger record deleted: stays marked "deleted"; the linked transaction stays without an assignment; `EditSettlement`, `DeleteSettlement` added | orchestrator (recommended default) | spec.md UC-23, design.md §4.3 |
+| 2026-12-23 | Public access through Cloudflare; it can read the traffic (residual risk) | user | deploy.md §4, §11 |
+| 2026-12-23 | Tests and builds on GitHub hosted runners; the emulator runs there, M-1.4 removed | user | deploy.md §5, design.md §13 |
+| 2026-12-23 | Deploy: manual job by digest in a new private GitLab project `vektor-deploy`; real addresses only there | orchestrator (follows from GitHub runners and the public repo) | deploy.md §6 |
+| 2026-12-23 | Backups only on the second disk of the same machine, 14 days | user | deploy.md §8, §11 |
+| 2026-12-23 | Migrations by the server at start; add-only, rollback one release back | user (rules: orchestrator) | deploy.md §3, design.md §5 |
+| 2026-12-23 | Lockout of a known login by a stranger — accepted risk | user | deploy.md §11, design.md §12 |
+| 2026-12-23 | Backups keep deleted data up to 15 days: stated in the spec and on the deletion screen | user | spec.md UC-25, AC-199, docs/ui |
+| 2026-12-23 | No alert notifications; the user looks at Uptime Kuma | user | deploy.md §8, §11 |
+| 2026-12-23 | iOS app built by hand from a Mac, not in releases | user | spec.md §7, deploy.md §5 |
+| 2026-12-23 | `/health` shows only up / down; images signed with cosign and checked before a deploy; after a restore, passwords changed since the dump are reset | orchestrator (recommended defaults) | design.md §4.4, deploy.md |
+| 2026-12-23 | Infrastructure is prepared before the code exists; container id, address and domain confirmed | user | private notes |
 
 ## Open questions
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
@@ -117,7 +128,9 @@
 |---|---|---|---|---|
 | 2026-12-08 | scenarios.py: cannot parse generic methods `run<T>(`; class ids collide across several Classes*.json; meaning of `after` ambiguous for flow scenarios | gosyav-kit plugin | uses — worked around (unique ids, simplified signature, `about` note) | open → plugin fix via distill |
 | 2026-12-08 | drawio_gen.py: no vertical frame stacking, no blue frame style; bands as wide as the widest | gosyav-kit plugin | no — limits drawing only | open → plugin fix via distill |
-| 2026-12-08 | Android emulator (KVM) on the homelab CI runner unknown | homelab CI | uses — Patrol rows; fallback M-1.4 | decide in deploy |
+| 2026-12-08 | No KVM on the homelab CI runner | homelab CI | no — the emulator runs on GitHub | closed 2026-12-23 |
+| 2026-12-23 | A shared CI identity is broader than it needs to be | homelab | no — Vektor has its own identity | open (user), details in private notes |
+| 2026-12-23 | Backups of the other shared services | homelab | partly — only `vektor` is dumped | open (user), details in private notes |
 
 ## Review log
 | Phase | Round | Reviewers | Findings (accepted / rejected) | Fixed in |
@@ -137,6 +150,8 @@
 | ui | 1 | spec-critic ×2 (UC-1…13+26; UC-14…25) | 7 blocker, 33 major, 17 minor: missing forms and states, texts, numbers; almost all accepted, two left as open questions | orchestrator: about 65 artboards added, texts and data fixed, spec UC-7/14/23, design §4.3 |
 | ui | 2 | same reviewers, targeted re-check (texts; dark theme and desktop layouts only by automatic check and the orchestrator's eye) | no blockers; 6 major, about 14 minor | orchestrator: fixed in the artboards, design and docs; one became an open question |
 | ui | 3 | spec-critic (targeted: the user's three decisions and round-2 fixes of UC-14…25) | round-2 findings on the listed screens closed; new: 1 major (no command to edit or delete a settlement), 5 minor — all accepted | orchestrator: spec UC-23, design §4.1 and §4.3, ledger artboards; scenarios.py 0. Phase closed |
+| deploy | 1 | infra-reviewer, security-reviewer | infra: 1 blocker (protected environments are not in GitLab CE), 10 major, 10 minor; security: 9 major, 17 minor — accepted; 4 questions to the user resolved | orchestrator: deploy.md, design §12 (TB6–TB9), spec AC-199, scenarios, diagram, 2 mock-ups |
+| deploy | 2 | same reviewers, targeted re-check | no blockers; 1 major (restore: deleting an account again), 2 minor open, 6 wording — all fixed; checked by the orchestrator against the files, no third round. Phase closed | orchestrator |
 
 ## Files produced
 - docs/plan/STATE.md
@@ -151,3 +166,5 @@
 - docs/ui.md
 - docs/ui/README.md, docs/ui/tokens.json, docs/ui/screens/ (314 PNG)
 - docs/ui/prompt.md
+- docs/deploy.md
+- docs/diagrams/ Physical (src, .drawio, .png)

@@ -69,7 +69,15 @@ Not drawn, listed in `docs/design.md` §4.5: PlanResolver, EverydaySpending, Sav
 
 ### 2.3 Physical
 
-*Planned for phase 3 (deploy).* `docs/diagrams/src/Physical.json` and `docs/deploy.md` will describe how the server and PostgreSQL run in the homelab, TLS termination, backups and CI.
+![Physical diagram](docs/diagrams/Physical.png)
+
+Two frames: the internet (red, dashed) and the homelab, where each layer is one VLAN. Green is our code, the other boxes are services we run or use; every arrow has its protocol and port, and "in-process" means a command run on the node itself.
+- **A request:** **Vektor clients** → **Cloudflare** → **nginx** → **Vektor server** → **PostgreSQL 17**. The server takes its secrets from **Infisical** through nginx when it starts.
+- **A release:** the **Maintainer** pushes a tag, **GitHub Actions** tests, builds and signs, and publishes to **GHCR and Releases**, where clients download the apps.
+- **A deploy:** the Maintainer starts a job in the private **GitLab** project. The **GitLab runner** takes the image by digest and tells the **Proxmox node** to recreate the container, then checks health by the public address.
+- **Operations:** the **Backup job** dumps the database to the **Backup disk** every night and reports to **Uptime Kuma**, which also watches the public health address; it sends no notifications. The Maintainer manages users and restores from the node's console.
+
+**Source:** `docs/diagrams/src/Physical.json` → `docs/diagrams/Physical.drawio`
 
 ## 3. Key decisions
 
@@ -112,7 +120,7 @@ Tests are named after the scenarios (`S-n`) in `docs/scenarios.json`; where they
 
 ## 6. Deployment
 
-*Planned for phase 3 (deploy)*: the Dart server and PostgreSQL in the user's homelab behind a TLS reverse proxy; web build hosting; the APK and desktop builds published as public repository releases. Details, rollback and CI will be in `docs/deploy.md`.
+GitHub Actions tests every change; a `v*` tag builds the signed server image, the signed APK and the desktop builds (the iOS app is built by hand). The homelab deploys the image by digest with a manual job, checks `/health`, and returns to the previous image if the check fails. The server applies database migrations at start and serves the web build itself. The database is dumped every night and kept for 14 days. Details, restore steps and accepted risks: `docs/deploy.md`.
 
 ## 7. Project structure
 
@@ -144,7 +152,7 @@ app/android/…/kotlin/      VektorListenerService, RawInbox, SilenceWorker
 - `docs/idea.md` — problem, analogs, what is in and out
 - `docs/spec.md` — use cases, acceptance criteria, NFRs
 - `docs/design.md` — architecture: the source of truth for code
-- `docs/deploy.md` — phase 3
+- `docs/deploy.md` — deployment, CI and releases, backup and restore
 - `docs/plan/` — planning state and implementation plan
 
 Diagrams are edited only through their JSON specs in `docs/diagrams/src/`. To regenerate one:

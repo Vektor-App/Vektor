@@ -1,0 +1,334 @@
+{
+  "name": "Physical",
+  "spacing": 1.2,
+  "frames": [
+    {
+      "id": "net",
+      "label": "INTERNET — outside the homelab",
+      "kind": "untrusted"
+    },
+    {
+      "id": "home",
+      "label": "HOMELAB — Proxmox, one VLAN per layer",
+      "kind": "machine"
+    }
+  ],
+  "layers": [
+    {
+      "id": "people",
+      "label": "People and devices",
+      "color": "grey",
+      "frame": "net"
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "color": "purple",
+      "frame": "net"
+    },
+    {
+      "id": "edge",
+      "label": "Edge",
+      "color": "orange",
+      "frame": "net"
+    },
+    {
+      "id": "stor",
+      "label": "Storage VLAN",
+      "color": "teal",
+      "frame": "home"
+    },
+    {
+      "id": "mgmt",
+      "label": "Management VLAN — the node",
+      "color": "grey",
+      "frame": "home"
+    },
+    {
+      "id": "app",
+      "label": "Application VLAN",
+      "color": "green",
+      "frame": "home"
+    },
+    {
+      "id": "dev",
+      "label": "Dev VLAN",
+      "color": "purple",
+      "frame": "home"
+    },
+    {
+      "id": "work",
+      "label": "Workers VLAN",
+      "color": "yellow",
+      "frame": "home"
+    },
+    {
+      "id": "infra",
+      "label": "Infrastructure VLAN",
+      "color": "blue",
+      "frame": "home"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "maint",
+      "label": "Maintainer",
+      "note": "home network, VPN or SSH key",
+      "layer": "people",
+      "col": 1,
+      "type": "external"
+    },
+    {
+      "id": "clients",
+      "label": "Vektor clients",
+      "note": "Android, iOS, desktop, web",
+      "layer": "people",
+      "col": 0,
+      "type": "external"
+    },
+    {
+      "id": "cf",
+      "label": "Cloudflare",
+      "note": "TLS, proxy",
+      "layer": "edge",
+      "col": 0,
+      "type": "external"
+    },
+    {
+      "id": "gha",
+      "label": "GitHub Actions",
+      "note": "tests, builds, signing",
+      "layer": "github",
+      "col": 1,
+      "type": "external"
+    },
+    {
+      "id": "ghcr",
+      "label": "GHCR and Releases",
+      "note": "image, APK, desktop",
+      "layer": "github",
+      "col": 0,
+      "type": "external"
+    },
+    {
+      "id": "gitlab",
+      "label": "GitLab",
+      "note": "private project vektor-deploy",
+      "layer": "dev",
+      "col": 0,
+      "type": "service"
+    },
+    {
+      "id": "runner",
+      "label": "GitLab runner",
+      "note": "deploy job",
+      "layer": "work",
+      "col": 0,
+      "type": "service"
+    },
+    {
+      "id": "nginx",
+      "label": "nginx",
+      "note": "reverse proxy, rate limit",
+      "layer": "infra",
+      "col": 1,
+      "type": "service"
+    },
+    {
+      "id": "inf",
+      "label": "Infisical",
+      "note": "secrets",
+      "layer": "infra",
+      "col": 0,
+      "type": "service"
+    },
+    {
+      "id": "kuma",
+      "label": "Uptime Kuma",
+      "note": "monitors",
+      "layer": "infra",
+      "col": 2,
+      "type": "service"
+    },
+    {
+      "id": "app",
+      "label": "Vektor server",
+      "note": "API, web build, migrations",
+      "layer": "app",
+      "col": 1,
+      "type": "code"
+    },
+    {
+      "id": "node",
+      "label": "Proxmox node",
+      "note": "runs the containers",
+      "layer": "mgmt",
+      "col": 0,
+      "type": "host"
+    },
+    {
+      "id": "backup",
+      "label": "Backup job",
+      "note": "daily, 14 days",
+      "layer": "mgmt",
+      "col": 2,
+      "type": "job"
+    },
+    {
+      "id": "pg",
+      "label": "PostgreSQL 17",
+      "note": "database vektor",
+      "layer": "stor",
+      "col": 2,
+      "type": "store"
+    },
+    {
+      "id": "disk",
+      "label": "Backup disk",
+      "note": "second disk of the node",
+      "layer": "mgmt",
+      "col": 1,
+      "type": "store"
+    }
+  ],
+  "edges": [
+    {
+      "from": "clients",
+      "to": "cf",
+      "label": "API, web HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "cf",
+      "to": "nginx",
+      "label": "HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "nginx",
+      "to": "app",
+      "label": "HTTP :3000",
+      "kind": "call"
+    },
+    {
+      "from": "app",
+      "to": "pg",
+      "label": "SQL TCP :5432",
+      "kind": "call"
+    },
+    {
+      "from": "app",
+      "to": "nginx",
+      "label": "secrets HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "nginx",
+      "to": "inf",
+      "label": "HTTP :8080",
+      "kind": "call"
+    },
+    {
+      "from": "maint",
+      "to": "gha",
+      "label": "pushes tag HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "gha",
+      "to": "ghcr",
+      "label": "publishes HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "clients",
+      "to": "ghcr",
+      "label": "downloads HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "maint",
+      "to": "gitlab",
+      "label": "starts deploy HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "runner",
+      "to": "gitlab",
+      "label": "takes job HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "runner",
+      "to": "nginx",
+      "label": "secrets HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "runner",
+      "to": "ghcr",
+      "label": "image HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "runner",
+      "to": "node",
+      "label": "Proxmox API HTTPS :8006",
+      "kind": "call"
+    },
+    {
+      "from": "node",
+      "to": "app",
+      "label": "recreates, console (in-process)",
+      "kind": "call"
+    },
+    {
+      "from": "runner",
+      "to": "cf",
+      "label": "health HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "kuma",
+      "to": "cf",
+      "label": "health HTTPS :443",
+      "kind": "call"
+    },
+    {
+      "from": "maint",
+      "to": "node",
+      "label": "console SSH :22",
+      "kind": "call"
+    },
+    {
+      "from": "backup",
+      "to": "pg",
+      "label": "pg_dump, pct exec (in-process)",
+      "kind": "call"
+    },
+    {
+      "from": "backup",
+      "to": "disk",
+      "label": "writes dump (in-process)",
+      "kind": "call"
+    },
+    {
+      "from": "backup",
+      "to": "kuma",
+      "label": "done signal HTTP :3001",
+      "kind": "call"
+    },
+    {
+      "from": "node",
+      "to": "disk",
+      "label": "reads dump (in-process)",
+      "kind": "call"
+    },
+    {
+      "from": "node",
+      "to": "pg",
+      "label": "pg_restore, pct exec (in-process)",
+      "kind": "call"
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+# Vektor — UI
+
+All 42 screens are drawn in every state listed below: light theme for all states, dark for the normal state of each screen.
+
+## Direction
+
+"Warm road", approved by the user on 2026-12-23, light and dark. The forecast chart sits right under the main number, a payout without marks takes one line, red marks only the first shortfall. Rules and palette: `docs/ui/prompt.md`; how it looks: `docs/ui/screens/`.
+
+## Tokens
+
+`docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
+
+## Screens
+
+Frames: phone 390 × 844 (Android, iOS), desktop 1440 × 900 (macOS, Linux, web). Every screen exists on every platform unless the States column says otherwise. "Desktop" in the Frames column marks the screens whose layout changes on a wide window and which get their own desktop artboard; the rest are shown there as a dialog or a centred column of phone width.
+
+States common to all screens, drawn once: offline mark "data as of &lt;time&gt;" and the refusal "server connection needed" (UC-26, AC-195). A state in the table is listed only when it adds something to them.
+
+| # | Screen | UC / AC | Data (design.md) | States | Frames | PNG |
+|---|---|---|---|---|---|---|
+| 1 | Sign in | UC-1; AC-1, 70, 152, 166 | `LoginRequest`, `SessionPrefs` | empty; prefilled; signing in; wrong login or password; suspended until time; server unavailable; server busy; temporary password expired | phone | `UC-1_Sign_in_*` (9) |
+| 2 | New password | UC-1; AC-149, 151, 155 | `changePassword` | forced after a temporary password; from settings; rejected with the reason; wrong current password; suspended; server busy | phone | `UC-1_New_password_*` (9) |
+| 3 | Setup | UC-2; AC-5, 71 | `Account`, modules, threshold | language, currency, time zone; modules; accounts; threshold; income; notifications offer (Android); resumed at a step; threshold for the second currency | phone | `UC-2_Setup_*` (9) |
+| 4 | Feed | UC-7, UC-8, UC-13; AC-4, 8, 55, 57, 128 | `FeedView`, `CanSpendView`, `SyncStatus` | normal; loading (first sync); no accounts; no income; initial period; negative "can spend"; stale balance; payout awaiting confirmation; payout delayed; warnings; offline with unsent records; "N records sent"; "not sent: &lt;reason&gt;"; scenario layer on; second-currency block; suggested payment; income 0 from a date; forecast without a reserve, set aside by rule, duplicate, posted balance; payout today | phone, desktop | `UC-7_Feed_*` (19) |
+| 5 | Can spend breakdown | UC-8; AC-13, 15, 122, 131 | `CanSpendView.terms` | normal; negative; initial period; delayed payout; with debts | phone | `UC-8_Breakdown_*` (6) |
+| 6 | Payout details | UC-7; AC-7, 8, 59 | `PayoutView` | future payout; short by N; delayed; closed period "forecast → fact"; list of closed periods; closed period with exchange; with debts | phone | `UC-7_Payout_*` (8) |
+| 7 | Confirm payout: income | UC-9; AC-17, 92 | `suggestions`, `Payout` | from a transaction; manual; "no payout"; "is this the delayed payout?" | phone | `UC-9_Income_*` (5) |
+| 8 | Confirm payout: close period | UC-9; AC-18, 19, 83 | `ItemMark` | open items; nothing open; carry-over unavailable for a "by a date" pot | phone | `UC-9_Close_*` (3) |
+| 9 | Confirm payout: allocation | UC-9; AC-20, 58, 91, 93 | allocation, `Priorities`, `Deviation` | equal to plan; short by N with offered cuts; not allocated N; no payout; after a correction; period with an event | phone, desktop | `UC-9_Allocation_*` (8) |
+| 10 | Review queue | UC-14, UC-18; AC-33, 40, 118, 177 | `watchReview()` | items of each kind (large, unknown discrepancy, own transfer, unrecognized with and without text, "not bound to an account", duplicate, hold → posting); "nothing to review" | phone, desktop | `UC-14_Review_*` (6) |
+| 11 | Assign transaction | UC-14, UC-11, UC-20, UC-21, UC-23; AC-29, 86, 107, 134 | `Assignment` | expense; inflow; transfer to savings with a split; from a pot above the accumulated amount; cushion withdrawal with a reason; exchange with the second side missing; module options hidden; second steps: debt, shared expense, settlement, which payment, which event, own transfer with one side | phone | `UC-14_Assign_*` (15) |
+| 12 | Quick entry: transaction | UC-15; AC-49, 97 | `RecordTransaction` | default; amount empty; future date; closed period warning; offline (assignments unavailable); transfer | phone | `UC-15_Entry_*` (7) |
+| 13 | Quick entry: balance | UC-15; AC-80 | `RecordBalance` | default; difference offered for review; positive difference, small and large | phone | `UC-15_Balance_*` (5) |
+| 14 | Account history | UC-14, UC-25; AC-121 | transactions of one account, holds | normal; empty; hold "not posted for a long time"; "set aside more than is in the account"; archived | phone, desktop | `UC-14_History_*` (7) |
+| 15 | Transaction | UC-14, UC-18, UC-25; AC-112, 183 | `transactionHistory` | normal; merged (unmerge); edit; delete confirmation; deletion forbidden; delete a merged one | phone | `UC-25_Transaction_*` (7) |
+| 16 | Plan | UC-4, UC-5, UC-10; AC-12 | `PlanItemData`, `hints` | normal; empty; line not set; hint not enough data | phone, desktop | `UC-10_Plan_*` (6) |
+| 17 | Plan item form | UC-3, UC-4, UC-5, UC-10; AC-6, 23, 90, 95 | `PlanItemData.validate()` | create; revise with a reason; one-off deviation; validation error; "closed periods are not rewritten"; yearly event; people line for the first time; frequency; payout day; income by rate × hours; delete with a reason; move an event once; reason for quick changes (priorities, hint, account) | phone | `UC-10_Plan_item_*` (15) |
+| 18 | Priorities | UC-6 | `Priorities` | normal | phone | `UC-6_Priorities_*` (2) |
+| 19 | Plan history | UC-10; AC-96 | `planVersions` | normal; undo available; undo unavailable | phone | `UC-10_Plan_history_*` (3) |
+| 20 | Savings | UC-5, UC-6; AC-62, 114 | `SavingsView` | normal; no savings account; no pots; archived pots | phone, desktop | `UC-6_Savings_*` (6) |
+| 21 | Savings pot | UC-6, UC-11; AC-27, 30, 85, 130 | `Goal`, `SavingsView` | on track; not on track; reached; deadline passed; "not earlier than in 12 payouts"; archive; delete; spent as intended | phone | `UC-6_Pot_*` (9) |
+| 22 | Emergency cushion | UC-6, UC-11; AC-29, 88, 89 | `Cushion`, withdrawals | building; full; recovering; cancel a withdrawal; after money moved from a pot | phone | `UC-6_Cushion_*` (6) |
+| 23 | Contingency reserve | UC-5; AC-61, 115 | `reserveEntries` | normal; empty | phone | `UC-5_Reserve_*` (3) |
+| 24 | Savings pot or cushion form | UC-6, UC-10; AC-84 | `Goal`, `Cushion` | by a date; as early as possible; cushion with a hint; goal date in the past; edit | phone | `UC-6_Savings_form_*` (6) |
+| 25 | Transfer rules | UC-6; AC-82 | `transferRules` | list; empty; form; edit | phone | `UC-6_Rules_*` (5) |
+| 26 | Notification sources | UC-12, UC-13; AC-172 | `notificationSources`, `accessGranted` | normal; none connected; access disabled; silent source; one source; not Android | phone | `UC-13_Sources_*` (7) |
+| 27 | Connect notifications | UC-12; AC-31 | `NotificationChannel` | explanation; restricted settings; access; battery; access not granted; access granted; choose apps | phone (Android only) | `UC-12_Connect_*` (8) |
+| 28 | Import statement | UC-16; AC-36, 98, 99, 154 | `ImportPreview` | choose file; password; wrong password; reading; choose template; preview; unparsed lines; already imported; signature invalid; could not read; too large; done; every line read | phone, desktop | `UC-16_Import_*` (17) |
+| 29 | Templates | UC-17; AC-100 | `Template` | list; empty; import from a file; "template not read"; delete; new: which kind | phone | `UC-17_Templates_*` (7) |
+| 30 | Template editor | UC-17; AC-39, 101 | `NotificationTemplate`, `StatementTemplate`, `TemplateValidator` | notification form with preview; statement form with preview; JSON text; field error; re-run result; no saved notifications; choose a sample; statement form for PDF | phone, desktop | `UC-17_Editor_*` (10) |
+| 31 | Scenarios (module) | UC-19; AC-45, 108 | `ScenarioLayer` | list; empty with an example; form; change "not applicable"; apply with a reason; kind of change; change forms (income, extra expense, contribution, plan item) | phone | `UC-19_Scenarios_*` (11) |
+| 32 | Debts (module) | UC-20; AC-105, 106, 173 | `counterparties`, `debtRecords` | list; empty; counterparty; overdue; closed; opposite direction warning; add a counterparty; record; archived | phone | `UC-20_Debts_*` (10) |
+| 33 | Exchange (module) | UC-21; AC-136, 183 | `exchanges` | form; one amount missing; edit with both amounts | phone | `UC-21_Exchange_*` (4) |
+| 34 | Joint payers (module) | UC-22; AC-104, 119, 173 | `pairs` | list; empty; received invitation; invite; rejected; declined; own login; already linked | phone | `UC-22_Pairs_*` (10) |
+| 35 | Shared ledger (module) | UC-23; AC-41, 66 | `sharedExpenses`, `settlements`, `sharedHistory` | normal; empty; record form; shares do not add up; settlement; read-only after the link is broken; "deleted account"; one record with history; edit; default shares; break the link; one settlement; delete a record | phone | `UC-23_Ledger_*` (14) |
+| 36 | More | UC-24, UC-25 | modules, unsent records count | all modules on; all modules off; unsent records | phone | `UC-24_More_*` (4) |
+| 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal | phone | `UC-2_Settings_*` (2) |
+| 38 | Accounts | UC-2, UC-25; AC-110, 161 | `accounts` | list; form; cannot archive (list of what to change first); nonzero balance confirmation; archived; form with one currency; delete | phone | `UC-25_Accounts_*` (8) |
+| 39 | Devices | UC-1; AC-3 | sessions | normal; terminate confirmation | phone | `UC-1_Devices_*` (3) |
+| 40 | Data and account | UC-1, UC-25; AC-67, 120, 144 | `export()`, `deleteMe()` | export; exporting; sign out with unsent records; delete account; wrong password; delete: suspended, server busy | phone | `UC-25_Data_*` (8) |
+| 41 | Payment in the current period | UC-4; AC-18, 79, 141 | `itemMarks`, `MarkPayment` | not paid, with a suggested transaction; skipped; paid in advance | phone | `UC-4_Payment_*` (4) |
+| 42 | Correct a payout | UC-9; AC-93, 117 | `CorrectPayout`, `ReplacePayoutTransaction` | new amount; reason missing; replace the transaction | phone | `UC-9_Correct_*` (3) |
+
+UC-27 has no screens: console only.
+
+"Today" on the artboards is March 3. States that need time to pass (delayed payout, full cushion, withdrawal, reached or expired goal, overdue debt, open items at closing) and examples of other goals are drawn on their own later or earlier date and do not have to match the feed; module screens show the same person with the modules on.
+
+## Components
+
+Names are the same in the mock-ups and in the code. `design.md` §4.6 has no widget classes; the last column names the data each widget shows.
+
+| Component | Where used | Maps to (design.md) | Notes |
+|---|---|---|---|
+| `SunBlock` | feed, amounts, balances, import preview | `CanSpendView`, main amount of the screen | At most one per screen: the main number |
+| `AppCard` ("Card" in the prompt) | everywhere | — | Radius 28, no shadow; renamed so as not to clash with Material `Card` |
+| `PayoutRoad` | feed, payout | `FeedView.payouts`, `PayoutView` | Vertical line with nodes; ok = green flag, first shortfall = red sign |
+| `HistoryRoad` | plan history, transaction history, debts, shared ledger, reserve | `planVersions`, `transactionHistory`, `debtRecords`, `sharedHistory`, `reserveEntries` | The same line with small nodes |
+| `ForecastChart` | feed | `FeedView`, `ScenarioLayer` | Usual and cautious lines of 12 payouts, zero line, first shortfall |
+| `AccountRow` | feed, accounts | `accounts`, balances | Name, amount, source and time |
+| `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
+| `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
+| `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock` |
+| `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
+| `Chip` | filters, choices of 2–4 options | — | Selected = accent fill |
+| `Pill` | states in lists | — | One line, never wraps |
+| `ModuleSwitch` | setup, settings, scenarios | modules, scenario on/off | Name and a line of explanation |
+| `StepBar` | setup, connect notifications, confirm payout | — | With "Step N of M" in words |
+| `EmptyState` | all empty states | — | Title, a line, one action |
+| `TemplatePreview` | template editor | `NotificationParser`, `StatementParser` | The sample with recognized parts marked, and the result |
+| `BottomBar` / `SideBar` | main sections | — | Phone / wide window |
+
+## Copy
+
+Texts quoted in the spec are used word for word and are not repeated here. The rest was written for the mock-ups; the PNG files show each text in place. Texts that explain a rule:
+
+| Screen | Text |
+|---|---|
+| Sign in | "The road from payout to payout"; "There is no sign-up here: the account is created by the administrator of the server."; server busy: "This attempt was not counted." |
+| New password | "At least 10 characters, not the login and not the temporary password."; no warning about other devices (UC-1) |
+| Setup | "Start with the basics"; "Add what you need. You can change this later in settings."; "What is a large expense for you?"; "When and how much?"; "Let the balance update itself" |
+| Connect notifications | "What the app will read"; "Allow restricted settings"; "Give access to notifications"; "Keep the app awake"; "Choose banking apps" |
+| Import | "The file stays on this device. Only transactions, the balance and the file name go to the server."; "It is not saved: you enter it for each import." (password); "No template fits this file" |
+| Templates | "A template tells the app where the amount, the date and the balance are."; delete: "Recorded transactions stay. New notifications of this app will go to review as unrecognized." |
+| Template editor | "What is recognized"; "Save and run again on saved notifications"; "For those who know regular expressions. The form shows the same template." |
+| Scenarios | "Scenarios do not change the plan"; empty: "What happens if you work less?"; "One change is ignored. It is not counted in the feed and will not get into the plan." |
+| Debts | "It is in the forecast, not in “can spend”."; "The repayment is out of the forecast until you set a new date." |
+| Exchange | "Both real amounts are needed."; "A separate line of the period, not everyday spending." |
+| Joint payers | "Only the shared ledger is visible to the other."; "Sam will see only the shared ledger, nothing else." |
+| Shared ledger | "Not part of “can spend”"; "The history stays for both of you, new records are not possible."; "The shares are 90.00, the expense is 100.00" |
+| Settings | "A module that is off hides its data and does not delete it." |
+| Accounts | "This account cannot be archived yet. Change these first:" |
+| Data and account | "One JSON file with everything … Notification texts are not in it: they are only on the phone."; "Everything is deleted from the server, and all devices are signed out." |
+
+Android system notification for a silent source (UC-13): title "No notifications from <app> for N days", text "Check access or enter the balance."
+
+Russian texts are written with the code (string catalogue); labels run 20–30% longer, so they may wrap, buttons must not clip.
+
+## Source
+
+Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), last transfer 2026-12-23 (all four parts).
+
+## Known gaps
+
+- Navigation is not part of the spec, it is set here: bottom bar Feed · Review · Plan · Savings · More on the phone, the same items as a side bar on desktop, and a separate add button on the feed (AC-49, at most 3 taps).

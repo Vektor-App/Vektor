@@ -1168,6 +1168,16 @@
       "AC-141"
      ],
      "expect": "after confirmation it is paid in the new period and not everyday spending; unpaid one is not in the closing list (late and early payout)"
+    },
+    {
+     "id": "S-5e",
+     "after": 5,
+     "if": "skipped payment brought back",
+     "level": "integration",
+     "ac": [
+      "AC-197"
+     ],
+     "expect": "unpaid and subtracted from can spend again; rejected in a closed period"
     }
    ]
   },
@@ -1739,7 +1749,7 @@
       "AC-55",
       "AC-137"
      ],
-     "expect": "no per day, \"payout delayed, until payout: X\"; items after the expected date in payout 1",
+     "expect": "payday itself: no per day, \"until payout: X\" without \"delayed\"; from the next day: no per day, \"payout delayed, until payout: X\"; items after the expected date in payout 1",
      "classes": [
       [
        "fb",
@@ -3857,6 +3867,16 @@
      "level": "integration",
      "ac": [],
      "expect": "one saved (same command id)"
+    },
+    {
+     "id": "S-24e",
+     "after": 5,
+     "if": "\"what for\" added and edited",
+     "level": "integration",
+     "ac": [
+      "AC-198"
+     ],
+     "expect": "both see the text and \"B, <time>, Groceries -> Dinner\"; balance unchanged; empty text is saved"
     }
    ]
   },
@@ -4087,9 +4107,10 @@
       "AC-180",
       "AC-181",
       "AC-182",
-      "AC-183"
+      "AC-183",
+      "AC-196"
      ],
-     "expect": "one table-driven test over every UC-25 row: pot +100 with history; payout-linked deletion rejected; other income, own transfer, withdrawal, event, payment, line, debt, shared expense, settlement, hold, exchange"
+     "expect": "one table-driven test over every UC-25 row: pot +100 with history; payout-linked deletion rejected; other income, own transfer, withdrawal, event, payment, line, debt, shared expense, settlement, hold, exchange; a transaction included in the freshest snapshot leaves the balance"
     },
     {
      "id": "S-26g",

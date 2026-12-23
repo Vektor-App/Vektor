@@ -1,8 +1,8 @@
 # Planning state — Vektor
 
 **Docs language:** en
-**Phases:** spec ✅ · architecture ✅ · ui ⏳ · deploy ⬜ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
-**Current step:** architecture closed again 2026-12-08 (kit 0.10.1) → ui (gosyav-kit ui-design): screen inventory
+**Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ⬜ · implementation plan ⬜   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
+**Current step:** ui phase closed: 42 screens, 314 artboards in style "Warm road" (light, dark, desktop) in the Design artifact "Vektor" and in docs/ui → next: deploy (gosyav-kit deploy), on the user's command
 
 ## Decisions
 | Date | Decision | By | Where recorded |
@@ -93,6 +93,21 @@
 | 2026-12-08 | Round-5 defaults: all §8 error flows as branches; M-1/M-2 as manual rows; Logical re-layout ≤ ~2:1; on Linux without keyring only the token is secret; overlapping ACs trimmed from the base AC; login counter resets on success and after the lock; hold→posting rule stated in spec; S-14 seeds time + WorkManager test driver | orchestrator (recommended defaults) | spec.md, design.md |
 | 2026-12-08 | Round-6 defaults: import body limit 16 MiB; successful current-password check resets the lock counter; AC-69 split (behaviour e2e, strings widget); no more drawing rounds | orchestrator (recommended defaults) | spec.md, design.md |
 | 2026-12-08 | deviceId stays only in the login request (source of sessions.device_id); idle-expiry edge tests keep a 1 h margin (last_seen_at lags ≤ 10 min) | agent:architect (default) | design.md |
+| 2026-12-23 | Visual direction: C "Warm road", to be refined (A with the chart from B was tried and not taken) | user | docs/ui.md |
+| 2026-12-23 | C2 (refined C) approved; the payout road (list like a git log) stays; dark theme is needed | user | docs/ui.md, docs/ui/prompt.md |
+| 2026-12-23 | Main number of the feed: "per day" large, "until payout" under it; while a payout is delayed, "until payout" takes its place | orchestrator (recommended default) | docs/ui/prompt.md |
+| 2026-12-23 | Variants not taken are removed from the repo; docs/ui holds one style, a README with the artifact link, PNG of all screens | user | docs/ui/README.md |
+| 2026-12-23 | Payday itself (payout not confirmed): no "per day", "until payout" is the main number, no "delayed" mark yet; "delayed" from the next day | user | spec.md UC-8, AC-55 |
+| 2026-12-23 | Draw all remaining screens without stopping between parts | user | docs/ui/ |
+| 2026-12-23 | Payout list marks only the first shortfall; later negative payouts show the number, the mark is on their own page | orchestrator (recommended default) | spec.md UC-7 |
+| 2026-12-23 | Review: a transaction can also be assigned as a settlement with a joint payer | orchestrator (recommended default) | spec.md UC-14 |
+| 2026-12-23 | Default shares of a pair are set on the ledger page by either member: `SetDefaultShares` | orchestrator (recommended default) | spec.md UC-23, design.md §4.3 |
+| 2026-12-23 | `RecordDebt`, `RecordSharedExpense`, `RecordSettlement` take `accountId` to create the transaction in the same step | orchestrator (recommended default) | design.md §4.3 |
+| 2026-12-23 | Navigation: bottom bar Feed · Review · Plan · Savings · More, side bar on desktop | orchestrator (recommended default) | docs/ui.md |
+| 2026-12-23 | Editing or deleting a transaction included in the freshest balance snapshot does not change the balance | user | spec.md UC-25, AC-180, AC-196 |
+| 2026-12-23 | Shared expense gets an optional "what for", visible to both | user | spec.md UC-23, AC-198, design.md §4.3 |
+| 2026-12-23 | A skipped payment can be brought back while its period is current | user | spec.md UC-4, AC-197, design.md §4.3 |
+| 2026-12-23 | Ledger record deleted: stays marked "deleted"; the linked transaction stays without an assignment; `EditSettlement`, `DeleteSettlement` added | orchestrator (recommended default) | spec.md UC-23, design.md §4.3 |
 
 ## Open questions
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
@@ -119,6 +134,9 @@
 | architecture | 4 | spec-critic (audit vs gosyav-kit 0.10.1) + orchestrator (scenarios.py) | structure: scenarios.json missing, diagrams not walked by scenarios, Flows hand-written, §13 old format; tests vs new testing.md: no real E2E per UC main flow, mixed levels per AC, unit rows needing DB, double without contract test, unneeded tests (→ static checks), perf budget not from spec, no where/when, no RandomSource; spec holes: statement line identity, rounding, archiving an account, exact edges, rule precedence, device id, export format/size, NFR checks, empty states, double submit; 4 questions resolved | new architect: scenarios.json (29 S, 152 branches, 175 AC once each), diagrams, design §6/§13, spec AC-158…175 |
 | architecture | 5 | security-reviewer, spec-critic, diagram-auditor (fresh, kit 0.10.1) | no blockers; security 4 major (ScopedDb.query reachable, manifest check on source not merged, seeded RNG reachable in prod, sources unique per device not user) + 10 minor; coverage 5 major (UC-25 table without AC, S-2k no runner, Linux keyring deviceId, unit rows needing DB, time-driven e2e) + 22 minor; diagrams: §8 error flows missing as branches, Logical ~4:1 unreadable | architect: spec AC-176…194, scenarios 29 S / 183 branches / 194 AC once each, Logical 2 frames ~2.2:1, §12 TB5 + T-T5/S4/I9/I10/E3 + 4 residuals, §13 regenerated; not applied (generator limits): vertical frame stack, blue client frame, ClassesServer band widths — README Known issues |
 | architecture | 6 | same reviewers, targeted re-audit | no blockers; security 8/13 closed, ScopedDb check mechanism doesn't work in one package (major), 6 minor wording/tests; coverage: import body 8 MiB < AC-169 max (major), 6 minor; diagrams closed, 2 label leftovers | architect: code rule scoped_db_query_outside_store, import body 16 MiB + S-16h, AC-195 (AC-69 split), wording fixes; orchestrator check: scenarios.py 0, 195 AC once each, class diagrams 0, Logical 3 crossed labels in Known issues — phase closed |
+| ui | 1 | spec-critic ×2 (UC-1…13+26; UC-14…25) | 7 blocker, 33 major, 17 minor: missing forms and states, texts, numbers; almost all accepted, two left as open questions | orchestrator: about 65 artboards added, texts and data fixed, spec UC-7/14/23, design §4.3 |
+| ui | 2 | same reviewers, targeted re-check (texts; dark theme and desktop layouts only by automatic check and the orchestrator's eye) | no blockers; 6 major, about 14 minor | orchestrator: fixed in the artboards, design and docs; one became an open question |
+| ui | 3 | spec-critic (targeted: the user's three decisions and round-2 fixes of UC-14…25) | round-2 findings on the listed screens closed; new: 1 major (no command to edit or delete a settlement), 5 minor — all accepted | orchestrator: spec UC-23, design §4.1 and §4.3, ledger artboards; scenarios.py 0. Phase closed |
 
 ## Files produced
 - docs/plan/STATE.md
@@ -130,3 +148,6 @@
 - docs/design.md
 - docs/scenarios.json
 - docs/diagrams/ (Logical, ClassesCore, ClassesServer, ClassesClient: src/*.json, .drawio, .png)
+- docs/ui.md
+- docs/ui/README.md, docs/ui/tokens.json, docs/ui/screens/ (314 PNG)
+- docs/ui/prompt.md

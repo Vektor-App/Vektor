@@ -157,7 +157,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   1. Creates a payment: name, amount, frequency (every period / once every N periods / once a year / specific dates), day or date, account, validity "from … to …" (optional).
   2. The payment falls into every period its date belongs to (General rules, "Belonging to a period"), and into the forecast of future payouts.
   3. In the current period the user marks the payment as paid. Or the app suggests a matching transaction as the payment, and the user confirms it with one action. A matching transaction is an expense from the same account, with an amount that differs from the planned payment amount by no more than 5% of the plan amount, and a date within ± 3 days of the payment date. Without confirmation the payment stays unpaid.
-  4. A payment can be skipped in the current period (a one-off deviation, UC-10): it is marked "skipped" and is no longer counted in this period.
+  4. A payment can be skipped in the current period (a one-off deviation, UC-10): it is marked "skipped" and is no longer counted in this period. While this period is current, the user can bring the payment back: it is unpaid and counted again.
   5. **Everyday spending per period** is one amount set by the user (food, transport and other small things). It is part of the allocation plan (UC-9) and of the forecast of every future payout (UC-7).
      - Next to it is a hint: the average actual everyday spending over the last 6 closed periods, rounded to the cent (half to even). The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: accepting it is a plan version (UC-10).
   6. **Actual everyday spending of a period** is calculated across everyday accounts in the primary currency:
@@ -259,7 +259,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - expected income as a corridor "cautious ↔ usual";
      - deductions by group;
      - Fₖ in both variants;
-     - marks: "savings pot X reached", "cushion full", "short by N c.u." (if Fₖ < 0 in the cautious or the usual variant).
+     - marks: "savings pot X reached", "cushion full", "short by N c.u." (if Fₖ < 0 in the cautious or the usual variant). In the list of payouts the first shortfall carries the mark; later negative payouts show the negative number, and the mark is on the payout's own page.
   5. If the what-if module is enabled, one or several scenarios can be turned on (UC-19). They are shown over the main forecast as a separate layer.
   6. Any payout can be expanded to see what each number is made of.
   7. In closed periods "forecast → fact" is visible per payout: what the expected amount was in the forecast at the moment the previous period opened and how much arrived (UC-9).
@@ -287,6 +287,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   4. Tapping the number expands the breakdown into these terms, each with an amount and a list of items.
 - **Alternative / error:**
   - The result is negative — a negative number is shown in red together with the terms. The number is not zeroed.
+  - Today is the expected payout date and the payout is not confirmed — 0 days are left, so "per day" is not shown. "Until payout: X" is the main number, without the mark "delayed", with the actions "confirm payout" and "no payout".
   - The expected payout date has passed and the payout is not confirmed — "per day" is not shown. Instead "payout delayed, until payout: X" is visible, where X is "until payout" by the same rules. The boundary of "until the next payout" is still the expected date of the delayed payout: payments and events dated after it belong to the period after the payout and are not subtracted from "can spend" while the payout is delayed. Such a payment can be marked paid in advance (UC-4): when the period opens, it arrives already paid. In the feed it remains payout 1 (UC-7).
   - The account balance is older than 3 days — the number carries the mark "by the balance as of <date>".
 - **Result:** one number and one number per day, each can be trusted because it is visible what it consists of.
@@ -424,6 +425,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - spending from a savings pot or the cushion with a reason (UC-11);
      - a debt or loan (UC-20, if the module is enabled);
      - a shared expense with a chosen joint payer (UC-23, if the module is enabled);
+     - a settlement with a joint payer (UC-23, if the module is enabled);
      - an exchange into or from the second currency (UC-21, if the module is enabled);
      - an inflow: payout (UC-9) or other income (UC-3).
   3. The two sides of one transfer between own accounts are merged automatically (the "Contribution deposited" rule, item 3). The two sides of an exchange are merged during review (UC-21). If only one side is visible, the user specifies the account of the second side, and for an exchange — also its amount.
@@ -582,7 +584,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Actor:** user, joint payer.
 - **Trigger:** one of the pair paid for a shared purchase; settlement.
 - **Main flow:**
-  1. The payer records a shared expense (from "review" or manually), choosing the pair: amount, date, who paid, shares (by default equal, can be in percent or amounts). Equal and percent shares are calculated for the one who did not pay, rounded to the cent half to even; the payer's share is the rest, so a remaining cent goes to the payer.
+  1. The payer records a shared expense (from "review" or manually), choosing the pair: amount, date, who paid, "what for" (optional, visible to both), shares (by default equal, can be in percent or amounts). Equal and percent shares are calculated for the one who did not pay, rounded to the cent half to even; the payer's share is the rest, so a remaining cent goes to the payer.
   2. How the expense is counted:
      - for the payer it is a real outflow of money — the whole amount: it reduces their balance and "can spend";
      - each of the pair's spending is counted as only their share, it is part of their actual everyday spending of the period (UC-4);
@@ -591,11 +593,12 @@ How we will know it worked (checked manually by the user after 3 periods of real
   3. The record is shared immediately: visible to both after synchronization, confirmation by the second is not required.
   4. The pair's shared balance shows who owes whom how much. It is not part of "can spend" and the forecast.
   5. Settlement: a transfer between them is recorded as "settlement" and reduces the balance. For each, the transfer in their records is neither an expense nor income, but a settlement.
-  6. Shares remembered at the moment of the expense do not change later when the default shares change.
+  6. The pair's default shares (equal or in percent) are set on the ledger's page by either of the two. Shares remembered at the moment of the expense do not change later when the default shares change.
 - **Alternative / error:**
   - A pair with no records yet — "no shared expenses yet", balance 0.
   - The sum of shares does not equal the expense amount — saving is impossible.
-  - Editing or deleting a record — allowed to either of the pair. Every edit is saved in the record's history: who, when, "was → became". Both see the history.
+  - Editing or deleting a record — allowed to either of the pair. Every edit is saved in the record's history: who, when, "was → became". Both see the history. A deleted record stays in the ledger marked "deleted" and is not counted.
+  - Editing or deleting a record from the ledger does not change the amount of the transaction linked to it. After deletion the transaction stays and loses its assignment: one at or above the large-transaction threshold returns to the "review" queue, a smaller one is everyday spending. The same holds for a debt record deleted from the counterparty's page (UC-20).
   - One record from two devices at the same time — one is saved.
 - **Result:** a shared balance without double counting.
 
@@ -629,6 +632,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   3. A mandatory payment, a yearly event, a savings pot are deleted as a plan version (UC-10). Past periods show them as they were.
   4. A counterparty with a nonzero balance — archive only.
   5. **Editing the amount or deleting a transaction** changes what depends on it by the difference (on deletion — by the whole amount). Every change is remembered as "was → became". Snapshots of closed periods do not change.
+     - The account balance changes only if the transaction is not included in the freshest balance snapshot (the general rule "Account balance", item 4). If it is included, the balance stays: the snapshot is the truth, and its discrepancy is not recalculated. The other consequences in the table still apply. The removed amount becomes unlabelled, so for an expense from an everyday account it counts as everyday spending (UC-4).
 
      | Transaction assignment | What happens |
      |---|---|
@@ -728,7 +732,7 @@ Business entities in the user's terms. Everything belongs to one account unless 
 | Debt record | kind (lent / borrowed / repayment), amount, date, expected repayment date | counterparty, transaction | UC-20 | units per month | financial |
 | Exchange | debit account and amount, credit account and amount, rate at the moment of the exchange, date, transactions of both sides | two accounts | UC-21 | units per month | financial |
 | Account link (pair) | two accounts, shared primary currency, status (invitation / active / broken), default shares | — | UC-22 | 0–5 per user | shared by two accounts |
-| Shared expense | amount, date, who paid, shares at the moment of the expense, edit history (who, when, was → became) | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair |
+| Shared expense | amount, date, who paid, "what for" (optional), shares at the moment of the expense, edit history (who, when, was → became) | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair |
 | Settlement | amount, date, who to whom | pair, transactions | UC-23 | units per month | visible to both in the pair |
 
 Personal and sensitive: all financial data, notification texts, reasons for withdrawals and revisions, counterparty names.
@@ -866,7 +870,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-14 (UC-8): an expected but unconfirmed payout does not change "can spend" by a single cent, even if its day has already come.
 - AC-15 (UC-8): a negative result is shown as a negative number, not 0.
 - AC-16 (UC-8, UC-12): after a caught notification about an expense of 30 below the threshold, "can spend" decreases by 30 no later than 5 s later, and the "review" queue does not change.
-- AC-55 (UC-8): the day after the expected payout date, if the payout is not confirmed, "per day" is not shown, and "payout delayed, until payout: X" is visible.
+- AC-55 (UC-8): on the expected payout date itself, if the payout is not confirmed, "per day" is not shown and "until payout: X" is visible without the mark "delayed". The day after the expected payout date, if the payout is not confirmed, "per day" is not shown, and "payout delayed, until payout: X" is visible.
 - AC-137 (UC-8, UC-7): a payout with an expected date of the 15th is delayed, today is the 17th. An unpaid payment of 100 dated the 14th is subtracted from "can spend"; a payment of 200 dated the 16th and a yearly event of 300 dated the 18th are not subtracted and are visible in the deductions of payout 1 in the feed.
 - AC-141 (UC-4, UC-8, UC-9): while the payout of the 15th is delayed, a payment of 200 dated the 16th (in the deductions of payout 1) is marked paid by a transaction −200 from the 16th. After the payout is confirmed the payment in the new period is immediately "paid" and is not subtracted from "can spend", and the −200 transaction is not part of actual everyday spending.
   - Variant: the payment of the 16th is not paid, the payout is confirmed on the 18th. It is not in the old period's closing list; in the new period it is unpaid and is subtracted from "can spend".
@@ -1047,7 +1051,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-177 (UC-12): on a device that did not catch the notification, an unrecognized item is shown without text, with the mark "text on device <name>", where the name is the catching device's name at the time of the item.
 - AC-178 (UC-12, UC-18): a notification about a hold of 45.00 followed by one with the same app, identifier, amount 45.00 and a posting mark — the merge "hold → posting" is offered, and until it is decided the balance changes by 45.00 once. A statement line of 45.00 on the same account 2 days after a hold of 45.00 is offered the same way.
 - AC-179 (UC-27, UC-1): the server has no sign-up route and no administrator route: a request to create a user or act as an administrator through the app's server interface is rejected, and the app has no such screens.
-- AC-180 (UC-25): editing an "other income" transaction from 300 to 250 lowers the balance and "can spend" by 50 and changes nothing else. Deleting a transfer of 100 between two everyday accounts deletes both sides and restores both balances.
+- AC-180 (UC-25), the transactions are not included in the freshest balance snapshot: editing an "other income" transaction from 300 to 250 lowers the balance and "can spend" by 50 and changes nothing else. Deleting a transfer of 100 between two everyday accounts deletes both sides and restores both balances.
 - AC-181 (UC-25): deleting a cushion withdrawal of 300 is its cancellation: accumulated amount and status return, the reason stays in the history. Editing an expense linked to a yearly event of 300 from 120 to 200 changes "expected → spent" to 300 → 200. Deleting the transaction that paid a mandatory payment makes the payment unpaid again.
 - AC-182 (UC-25): in the current period, an expense of 400 "for people / unexpected" (line 300, reserve 100 used) edited to 250 uses the line 250 and the reserve 0. Deleting a debt repayment of 200 returns the counterparty balance by 200. Editing a shared expense from 100 to 80 recalculates the pair balance by the stored shares, and deleting a settlement of 50 restores the shared balance; the joint payer sees both in the history.
 - AC-183 (UC-25): deleting an assigned hold of 40 makes it "cancelled by the bank": it stops reducing the available balance and its assignment is removed. Editing either side of an exchange 400 → 9,000 cannot be saved without both amounts; after saving 400 → 8,800 the rate is shown as "22.5 → 22".
@@ -1063,6 +1067,9 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-193 (UC-21): an exchange of 400.00 → 9,001.00 stores both amounts exactly: the rate is kept as the pair 400.00 / 9,001.00 (22.5025), not as a rounded number, and the second account's balance grows by exactly 9,001.00.
 - AC-194 (UC-15, UC-18): in the AC-138 situation, if the unknown expense of 300 was already reviewed as "other large" before synchronization, the arriving expense is offered for merging with it, and nothing is reduced or counted twice until the user decides.
 - AC-195 (UC-26): without a connection the feed shows the mark "data as of <time>" and the offline-saved expense in it, and a refused online-only action shows "server connection needed".
+- AC-196 (UC-25, general rule "Account balance", item 4): the account has a balance of 1,000 from a notification at 14:20. Deleting an expense of 240 made the day before and labelled "for people / unexpected" (line 180 and reserve 60 used) leaves the balance at 1,000, returns 180 to the line and 60 to the reserve, creates no item in the "review" queue, and the period's actual everyday spending grows by 240.
+- AC-197 (UC-4): a payment of 24 skipped in the current period and then brought back is unpaid and is subtracted from "can spend" again. After the period is closed a skipped payment cannot be brought back.
+- AC-198 (UC-23): A records a shared expense of 100 with "what for" = "Groceries": both see the text. B changes it to "Dinner": both see "Dinner" and a history line "B, <time>, Groceries → Dinner", the balance does not change. A record without "what for" is saved too.
 
 ## 9. Out of scope
 

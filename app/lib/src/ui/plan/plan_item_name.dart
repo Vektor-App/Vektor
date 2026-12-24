@@ -25,6 +25,14 @@ MandatoryPayment? paymentOn(List<PlanItem> items, String id, LocalDate date) {
   return data is MandatoryPayment ? data : null;
 }
 
+/// The same for the yearly event [id].
+YearlyEvent? eventOn(List<PlanItem> items, String id, LocalDate date) {
+  final item = items.where((item) => item.id == id).firstOrNull;
+  final data = item?.at(date) ?? item?.versions.firstOrNull?.data;
+
+  return data is YearlyEvent ? data : null;
+}
+
 /// The one item of a kind that is not a list, in force on [today] or planned
 /// for later.
 PlanItem? planItemOf<T extends PlanItemData>(
@@ -34,7 +42,8 @@ PlanItem? planItemOf<T extends PlanItemData>(
     .where((item) => item.contentFrom(today).any((data) => data is T))
     .firstOrNull;
 
-/// What is in force on [today], and a line for each change planned for later,
+/// What is in force on [today], and a line for each change planned for later, also
+/// for the deletion,
 /// in the words of [laterOf], by default those of [textOf].
 String planItemLines<T extends PlanItemData>(
   BuildContext context,
@@ -53,6 +62,8 @@ String planItemLines<T extends PlanItemData>(
           dayText(context, effectiveFrom, today: today),
           (laterOf ?? textOf)(data),
         ),
+    if (item.deletedFrom case final day? when day.compareTo(today) > 0)
+      texts.planDeletedLater(dayText(context, day, today: today)),
   ].join('\n');
 }
 

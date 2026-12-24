@@ -224,20 +224,17 @@ void main() {
     }
   });
 
-  testApp('the forecast says that it is most likely overstated', (
-    tester,
-    app,
-  ) async {
+  testApp('the forecast says what it does not subtract', (tester, app) async {
     await openFeed(app);
 
     expect(
       find.text(
         'Forecast without a contingency reserve, most likely overstated',
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
-      find.text('Yearly events, savings and debts are not subtracted yet.'),
+      find.text('Savings and debts are not subtracted yet.'),
       findsOneWidget,
     );
   });
@@ -257,6 +254,7 @@ void main() {
               payouts: payouts,
               today: LocalDate(2026, 12, 24),
               isProvisional: isProvisional,
+              onSetLine: null,
             ),
           ),
         ),

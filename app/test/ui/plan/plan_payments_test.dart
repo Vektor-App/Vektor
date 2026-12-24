@@ -245,7 +245,7 @@ void main() {
     expect(find.textContaining('The first payment'), findsNothing);
   });
 
-  testApp('after a lost answer the button still says what it adds', (
+  testApp('after a lost answer the payment is not added twice', (
     tester,
     app,
   ) async {
@@ -258,8 +258,15 @@ void main() {
       ..losesAnswerTo = 'POST /v1/commands';
     await app.submit();
     await app.waitFor(find.text('Server unavailable'));
-    expect(find.text('Add the payment'), findsOneWidget);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.textContaining('it will not be added twice'), findsOneWidget);
+    // Another amount would be another payment.
+    expect(tester.widget<TextField>(app.field('Amount')).enabled, isFalse);
+
+    app.server.losesSync = false;
+    await app.goOnline();
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.text('every period, on the 5th'));
+    expect(app.server.applied, hasLength(1));
   });
 
   testApp('once every few periods is counted from the first payment', (
@@ -501,11 +508,12 @@ void main() {
     );
     expect(find.text('Spent since Nov 15'), findsOneWidget);
     expect(find.text('410.00'), findsOneWidget);
-    expect(find.text('Not enough data'), findsOneWidget);
+    // Of the line too.
+    expect(find.text('Not enough data'), findsNWidgets(2));
     expect(find.text('At least 1 closed period needed.'), findsOneWidget);
     expect(find.text('Use it as the new amount'), findsNothing);
 
-    await app.tap(find.textContaining('not set'));
+    await app.tap(find.text('not set\nfood, transport and other small things'));
     await app.waitFor(find.text('For each period'));
     expect(find.text('food, transport and other small things'), findsOneWidget);
     expect(find.text('Enter an amount, 0 is fine.'), findsOneWidget);
@@ -521,6 +529,33 @@ void main() {
       'data': EverydaySpending(euros(900)).toJson(),
       'effectiveFrom': '2026-12-24',
     });
+  });
+
+  testApp('after a lost answer the first everyday amount cannot be changed', (
+    tester,
+    app,
+  ) async {
+    await openPlan(
+      app,
+      edit: (feed) => withPayments(withForecast(feed), [], spent: 410),
+    );
+    await app.tap(find.text('not set\nfood, transport and other small things'));
+    await app.waitFor(find.text('For each period'));
+    await tester.enterText(app.field('For each period'), '900');
+    await tester.pump();
+    app.server
+      ..losesSync = true
+      ..losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.textContaining('it will not be added twice'));
+    final field = tester.widget<TextField>(app.field('For each period'));
+    expect(field.enabled, isFalse);
+
+    app.server.losesSync = false;
+    await app.goOnline();
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.text('900.00'));
+    expect(app.server.applied, hasLength(1));
   });
 
   testApp('S-5c the hint changes nothing until it is taken with a reason', (

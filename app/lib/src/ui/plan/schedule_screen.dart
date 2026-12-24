@@ -7,10 +7,12 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../day_text.dart';
+import '../done_message.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'plan_item_text.dart';
 import 'reason_field.dart';
 import 'schedule_fields.dart';
 
@@ -93,6 +95,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
         AppCard(
           child: Column(
@@ -126,18 +129,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ? texts.payoutDayStays(text(nextPayout))
                 : texts.payoutDayStaysThen(
                     text(nextPayout),
-                    text(_inNextMonth(nextPayout, _day)),
+                    text(inNextMonth(nextPayout, _day)),
                   ),
             text: texts.payoutDayStaysText,
           ),
       ],
     );
   }
-}
-
-/// [day] of the month after [date], or the last one of a shorter month.
-LocalDate _inNextMonth(LocalDate date, int day) {
-  final last = DateTime.utc(date.year, date.month + 2, 0);
-
-  return LocalDate(last.year, last.month, day < last.day ? day : last.day);
 }

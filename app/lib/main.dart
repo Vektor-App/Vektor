@@ -10,6 +10,7 @@ import 'src/local/theme_setting.dart';
 import 'src/local/time_zone.dart';
 import 'src/ui/app_scope.dart';
 import 'src/ui/auth/auth_view.dart';
+import 'src/ui/done_message.dart';
 import 'src/ui/theme.dart';
 
 Future<void> main() async {
@@ -65,6 +66,7 @@ class VektorApp extends StatelessWidget {
       ...GlobalMaterialLocalizations.delegates,
     ],
     home: home,
+    navigatorObservers: [DoneMessageObserver()],
     builder: (context, child) => CallbackShortcuts(
       bindings: const {
         SingleActivator(LogicalKeyboardKey.escape): _handleEscape,

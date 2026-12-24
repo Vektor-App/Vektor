@@ -20,6 +20,7 @@ class ForecastChart extends StatelessWidget {
     required this.payouts,
     required this.today,
     required this.isProvisional,
+    required this.onSetLine,
     super.key,
   });
 
@@ -31,6 +32,10 @@ class ForecastChart extends StatelessWidget {
 
   /// Some records are only on this device, the forecast does not have them.
   final bool isProvisional;
+
+  /// Opens the form of the "people and the unexpected" line. Null when it is
+  /// set: without it the forecast is too good.
+  final VoidCallback? onSetLine;
 
   @override
   Widget build(BuildContext context) {
@@ -62,14 +67,23 @@ class ForecastChart extends StatelessWidget {
           ?_shortfall(context),
           if (isProvisional)
             WarningBlock(tone: Tone.info, title: texts.roadUnsent),
-          // The title goes when the server says that the line is not set (phase
-          // 31), the parts of the text when the forecast subtracts them: events
-          // in phase 31, savings in 33, debts in 62.
-          WarningBlock(
-            tone: Tone.warn,
-            title: texts.roadOverstated,
-            text: texts.roadOverstatedText,
-          ),
+          // The parts of the last text go when the forecast subtracts them:
+          // savings in phase 33, debts in 62.
+          onSetLine != null
+              ? WarningBlock(
+                  tone: Tone.warn,
+                  title: texts.roadOverstated,
+                  text:
+                      '${texts.lineOverstatedText}\n'
+                      '${texts.roadOverstatedText}',
+                  actions: [
+                    TextButton(
+                      onPressed: onSetLine,
+                      child: Text(texts.lineSetAmount),
+                    ),
+                  ],
+                )
+              : WarningBlock(tone: Tone.info, title: texts.roadOverstatedText),
         ],
       ),
     );

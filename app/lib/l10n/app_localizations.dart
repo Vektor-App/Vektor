@@ -2653,7 +2653,7 @@ abstract class AppLocalizations {
   /// No description provided for @roadOverstatedText.
   ///
   /// In en, this message translates to:
-  /// **'Yearly events, savings and debts are not subtracted yet.'**
+  /// **'Savings and debts are not subtracted yet.'**
   String get roadOverstatedText;
 
   /// No description provided for @roadUnsent.
@@ -3111,6 +3111,552 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The balance of {account} is from {moment}. Transactions before that time are in it already and do not change it.'**
   String transactionIncluded(String account, String moment);
+
+  /// No description provided for @planNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes here do not rewrite closed periods.'**
+  String get planNote;
+
+  /// No description provided for @planSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan is saved'**
+  String get planSaved;
+
+  /// No description provided for @planUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been added already. Try again to find out: it will not be added twice.'**
+  String get planUnconfirmed;
+
+  /// No description provided for @planCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Each payout has to cover'**
+  String get planCover;
+
+  /// No description provided for @planCoverNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Without yearly events.'**
+  String get planCoverNoEvents;
+
+  /// No description provided for @planCoverNoPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Without payments that do not come every period.'**
+  String get planCoverNoPayments;
+
+  /// No description provided for @planCoverIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected {cautious} to {usual}.'**
+  String planCoverIncome(String cautious, String usual);
+
+  /// No description provided for @planGone.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not in the plan any more'**
+  String get planGone;
+
+  /// No description provided for @planGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It or its account was deleted on another device.'**
+  String get planGoneText;
+
+  /// No description provided for @planDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete from the plan'**
+  String get planDelete;
+
+  /// No description provided for @planDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete from the plan?'**
+  String get planDeleteTitle;
+
+  /// No description provided for @planDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed periods keep it.'**
+  String get planDeleteHint;
+
+  /// No description provided for @planDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'It is deleted from the plan'**
+  String get planDeleted;
+
+  /// No description provided for @planDeletedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted from {date}'**
+  String planDeletedFrom(String date);
+
+  /// No description provided for @planDeletedFromText.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can still be changed.'**
+  String get planDeletedFromText;
+
+  /// No description provided for @planDeletedMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a day before {date} in “From”.'**
+  String planDeletedMissing(String date);
+
+  /// No description provided for @planDeletedLater.
+  ///
+  /// In en, this message translates to:
+  /// **'from {date}: deleted from the plan'**
+  String planDeletedLater(String date);
+
+  /// No description provided for @planHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan history'**
+  String get planHistory;
+
+  /// No description provided for @planLastChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Last change on {date}'**
+  String planLastChange(String date);
+
+  /// No description provided for @planChangedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, from {date}'**
+  String planChangedFrom(String day, String date);
+
+  /// No description provided for @planHistoryAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added'**
+  String planHistoryAdded(String name);
+
+  /// No description provided for @planHistoryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted'**
+  String planHistoryDeleted(String name);
+
+  /// No description provided for @planHistoryUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, undone'**
+  String planHistoryUndone(String name);
+
+  /// No description provided for @planReasonSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'“{reason}”'**
+  String planReasonSaid(String reason);
+
+  /// No description provided for @planUndoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo is available until the next period begins.'**
+  String get planUndoNote;
+
+  /// No description provided for @planUndoOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo: {name}'**
+  String planUndoOf(String name);
+
+  /// No description provided for @planUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the change?'**
+  String get planUndoTitle;
+
+  /// No description provided for @planUndoText.
+  ///
+  /// In en, this message translates to:
+  /// **'The change and its undo stay in the history.'**
+  String get planUndoText;
+
+  /// No description provided for @planUndoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added from {date} on. Undo takes it out of the plan.'**
+  String planUndoAdded(String date);
+
+  /// No description provided for @planUndoReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'The reserve stays: it will be on {isPayouts, select, true{the payout account} other{the account}} {account}.'**
+  String planUndoReserve(String isPayouts, String account);
+
+  /// No description provided for @planUndoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it the payouts and the forecast are not counted'**
+  String get planUndoIncome;
+
+  /// No description provided for @planUndoIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'You can set it again in the Plan section.'**
+  String get planUndoIncomeText;
+
+  /// No description provided for @planUndoDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'It will be in the plan again.'**
+  String get planUndoDeleted;
+
+  /// No description provided for @planUndoRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Undoing'**
+  String get planUndoRunning;
+
+  /// No description provided for @planUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'The change is undone'**
+  String get planUndone;
+
+  /// No description provided for @planUndoGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This change cannot be undone any more'**
+  String get planUndoGone;
+
+  /// No description provided for @planUndoGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan has changed on another device, or a new period has begun.'**
+  String get planUndoGoneText;
+
+  /// No description provided for @planEffectMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} more with each payout'**
+  String planEffectMore(String amount);
+
+  /// No description provided for @planEffectLess.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} less with each payout'**
+  String planEffectLess(String amount);
+
+  /// No description provided for @planEffectShort.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious, on {date} you are short by {now} instead of {was}.'**
+  String planEffectShort(String date, String now, String was);
+
+  /// No description provided for @planEffectMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious, the first shortfall moves from {from} to {to}.'**
+  String planEffectMoves(String from, String to);
+
+  /// No description provided for @planEffectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no shortfall any more, even if income is cautious.'**
+  String get planEffectNone;
+
+  /// No description provided for @planEffectNew.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious, you will be short by {amount} on {date}.'**
+  String planEffectNew(String amount, String date);
+
+  /// No description provided for @lineWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'medicine, repairs, help to others'**
+  String get lineWhat;
+
+  /// No description provided for @lineEachText.
+  ///
+  /// In en, this message translates to:
+  /// **'for each period, the rest goes to the reserve'**
+  String get lineEachText;
+
+  /// No description provided for @lineOverstatedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Set an amount for people and the unexpected.'**
+  String get lineOverstatedText;
+
+  /// No description provided for @lineSetAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the amount'**
+  String get lineSetAmount;
+
+  /// No description provided for @lineAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the reserve on'**
+  String get lineAccount;
+
+  /// No description provided for @lineAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'What is left of the line at the end of a period stays there as a reserve.'**
+  String get lineAccountText;
+
+  /// No description provided for @lineNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an everyday account first: the reserve is kept on it.'**
+  String get lineNoAccount;
+
+  /// No description provided for @lineNoDataText.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 1 closed period with labelled expenses needed.'**
+  String get lineNoDataText;
+
+  /// No description provided for @eventsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'A holiday, insurance, gifts: what comes once a year.'**
+  String get eventsNone;
+
+  /// No description provided for @eventAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an event'**
+  String get eventAdd;
+
+  /// No description provided for @eventNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New event'**
+  String get eventNew;
+
+  /// No description provided for @eventKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly event'**
+  String get eventKind;
+
+  /// No description provided for @eventAddIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the event'**
+  String get eventAddIt;
+
+  /// No description provided for @eventAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected amount'**
+  String get eventAmount;
+
+  /// No description provided for @eventOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'A date'**
+  String get eventOnDate;
+
+  /// No description provided for @eventInMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'A month'**
+  String get eventInMonth;
+
+  /// No description provided for @eventDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get eventDate;
+
+  /// No description provided for @eventDateMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the date of the event.'**
+  String get eventDateMissing;
+
+  /// No description provided for @eventMonthMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the month of the event.'**
+  String get eventMonthMissing;
+
+  /// No description provided for @eventMonthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It is counted in the period that has the 1st of that month.'**
+  String get eventMonthHint;
+
+  /// No description provided for @eventThisPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'It is subtracted in this period, before the next payout.'**
+  String get eventThisPeriod;
+
+  /// No description provided for @eventFromPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'It is subtracted from the payout on {date}.'**
+  String eventFromPayout(String date);
+
+  /// No description provided for @eventRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get eventRepeat;
+
+  /// No description provided for @eventEveryYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Every year'**
+  String get eventEveryYear;
+
+  /// No description provided for @eventOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Only once'**
+  String get eventOnce;
+
+  /// No description provided for @eventEachYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, every year'**
+  String eventEachYear(String date);
+
+  /// No description provided for @eventCountsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts from the event on {date}.'**
+  String eventCountsFrom(String date);
+
+  /// No description provided for @feedAfterPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'In everyday accounts, less the plan and the reserve'**
+  String get feedAfterPlan;
+
+  /// No description provided for @breakdownOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On {account}'**
+  String breakdownOn(String account);
+
+  /// No description provided for @breakdownSpentOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, spent {spent} of {planned}'**
+  String breakdownSpentOf(String day, String spent, String planned);
+
+  /// No description provided for @breakdownLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{planned} for the period, spent {spent}'**
+  String breakdownLine(String planned, String spent);
+
+  /// No description provided for @reserveIn.
+  ///
+  /// In en, this message translates to:
+  /// **'In the reserve'**
+  String get reserveIn;
+
+  /// No description provided for @reserveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On {account}, not part of “can spend”'**
+  String reserveOn(String account);
+
+  /// No description provided for @reserveLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Line for each period'**
+  String get reserveLine;
+
+  /// No description provided for @reserveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left in this period'**
+  String get reserveLeft;
+
+  /// No description provided for @reserveLineLater.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts from the next payout on.'**
+  String get reserveLineLater;
+
+  /// No description provided for @reserveExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses of this period'**
+  String get reserveExpenses;
+
+  /// No description provided for @reserveByLine.
+  ///
+  /// In en, this message translates to:
+  /// **'from the line {amount}'**
+  String reserveByLine(String amount);
+
+  /// No description provided for @reserveByReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'from the reserve {amount}'**
+  String reserveByReserve(String amount);
+
+  /// No description provided for @reserveUncovered.
+  ///
+  /// In en, this message translates to:
+  /// **'not covered {amount}'**
+  String reserveUncovered(String amount);
+
+  /// No description provided for @reserveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'It fills by itself'**
+  String get reserveEmpty;
+
+  /// No description provided for @reserveEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'When a period closes, the unspent part of “for people and the unexpected” comes here.'**
+  String get reserveEmptyText;
+
+  /// No description provided for @reserveChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the account'**
+  String get reserveChange;
+
+  /// No description provided for @reserveReplenish.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest of {from} – {to}'**
+  String reserveReplenish(String from, String to);
+
+  /// No description provided for @reserveReplenishOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest of a closed period'**
+  String get reserveReplenishOther;
+
+  /// No description provided for @reserveConsume.
+  ///
+  /// In en, this message translates to:
+  /// **'Not covered by the line'**
+  String get reserveConsume;
+
+  /// No description provided for @reserveCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Correction of a closed period'**
+  String get reserveCorrection;
+
+  /// No description provided for @planUndoFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {date}'**
+  String planUndoFrom(String date);
 }
 
 class _AppLocalizationsDelegate

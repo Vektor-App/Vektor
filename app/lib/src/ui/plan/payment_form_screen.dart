@@ -9,6 +9,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../day_text.dart';
+import '../done_message.dart';
 import '../entry/entry_builder.dart';
 import '../labeled_field.dart';
 import '../money_text.dart';
@@ -16,8 +17,12 @@ import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import 'date_field.dart';
+import 'delete_item_screen.dart';
 import 'payment_fields.dart';
 import 'payment_input.dart';
+import 'plan_effect.dart';
+import 'plan_item_text.dart';
+import 'plan_note.dart';
 import 'reason_field.dart';
 
 /// A new mandatory payment, or another one from some day on (UC-4, UC-10).
@@ -27,7 +32,7 @@ class PaymentFormScreen extends StatefulWidget {
     required this.currency,
     required this.accounts,
     required this.today,
-    required this.firstDay,
+    required this.feed,
     required this.from,
     this.item,
     super.key,
@@ -44,8 +49,8 @@ class PaymentFormScreen extends StatefulWidget {
   /// Of the user.
   final LocalDate today;
 
-  /// Of the current period: closed ones are not rewritten. Null without one.
-  final LocalDate? firstDay;
+  /// Closed periods are not rewritten. Null when there is none now.
+  final FeedView? feed;
 
   /// The day that is shown first.
   final LocalDate from;
@@ -113,14 +118,11 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final PaymentFormScreen(
-      :data,
-      :currency,
-      :accounts,
-      :today,
-      :firstDay,
-      :item,
-    ) = widget;
+    final PaymentFormScreen(:data, :currency, :accounts, :today, :feed, :item) =
+        widget;
+    // Of the current period.
+    final firstDay = feed?.current.start;
+    final deletedFrom = item?.deletedFrom;
     final PaymentInput(:kind, :until) = _input;
     String text(LocalDate day) => dayText(context, day, today: today);
 
@@ -133,6 +135,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
     );
     final payment = _input.read(currency, accountId: account.id, from: _from);
     final was = _on(_from);
+    final shownFirst = _on(widget.from) ?? _first;
     final reason = _reason.text.trim();
     final start = switch (_input.start) {
       final start? when start.compareTo(_from) > 0 => start,
@@ -150,6 +153,8 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
             : endError ??
                   (item == null
                       ? null
+                      : deletedFrom != null && _from.compareTo(deletedFrom) >= 0
+                      ? texts.planDeletedMissing(text(deletedFrom))
                       : '${payment?.toJson()}' == '${was?.toJson()}'
                       ? texts.planUnchanged
                       : reason.isEmpty
@@ -177,7 +182,29 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
       runningLabel: item == null ? texts.accountAdding : texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      unconfirmedText: item == null ? texts.planUnconfirmed : null,
+      finalRefusal: item == null ? null : (error) => planRefusal(texts, error),
+      onDone: () => closeWith(context, texts.planSaved),
+      secondary: item == null || deletedFrom != null
+          ? null
+          : ({required mayBeApplied}) => DeleteItemButton(
+              isEnabled: !mayBeApplied,
+              builder: (context) => DeleteItemScreen(
+                data: data,
+                item: item,
+                text: [
+                  shownFirst!.name,
+                  moneyText(context, shownFirst.amount),
+                  frequencyText(context, shownFirst, today),
+                ].join(', '),
+                today: today,
+                firstDay: firstDay,
+                from: widget.from,
+              ),
+            ),
       builder: (errorOf, _) => [
+        if (deletedFrom != null)
+          PlannedDeletion(day: deletedFrom, today: today),
         SunBlock(
           child: AmountField(
             label: texts.entryAmount,
@@ -191,6 +218,17 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
             onChanged: (_) => _handleChange(),
           ),
         ),
+        if (item != null && was != null && payment != null)
+          if (_isOfEachPayout(was, payment))
+            PlanEffect(
+              // Only the server knows the dates of another day.
+              feed: _hasSameDates(was, payment) ? feed : null,
+              item: item,
+              from: _from,
+              was: was.amount,
+              amount: payment.amount,
+              today: today,
+            ),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,6 +245,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                 input: _input,
                 today: today,
                 firstDay: firstDay,
+                nextPayout: feed?.canSpend.nextExpectedPayout,
                 from: item == null ? _from : null,
                 onChanged: _handleChange,
                 onFrom: _handleFrom,
@@ -253,6 +292,18 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
       ],
     );
   }
+
+  /// Then another amount changes every payout in the same way.
+  bool _isOfEachPayout(MandatoryPayment was, MandatoryPayment payment) =>
+      was.amount != payment.amount &&
+      was.frequency is EveryPeriod &&
+      payment.frequency is EveryPeriod &&
+      was.to == null &&
+      payment.to == null;
+
+  bool _hasSameDates(MandatoryPayment was, MandatoryPayment payment) =>
+      '${was.frequency.toJson()}' == '${payment.frequency.toJson()}' &&
+      was.from == payment.from;
 
   bool get _isNameLong => _input.name.text.trim().length > maxNameLength;
 

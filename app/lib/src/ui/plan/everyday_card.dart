@@ -12,9 +12,8 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../theme.dart';
-import '../tone.dart';
-import '../warning_block.dart';
-import 'everyday_screen.dart';
+import 'hint_block.dart';
+import 'period_amount_screen.dart';
 import 'plan_item_name.dart';
 
 /// The everyday spending: planned, actual and usual (UC-4.5).
@@ -51,11 +50,12 @@ class EverydayCard extends StatelessWidget {
         : spent - plannedNow;
     void openForm({Money? amount}) => Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => EverydayScreen(
+        builder: (_) => PeriodAmountScreen(
+          kind: PeriodAmount.everyday,
           data: data,
           currency: currency,
           today: today,
-          firstDay: feed?.current.start,
+          feed: feed,
           from: item == null
               ? today
               : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
@@ -127,9 +127,10 @@ class EverydayCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppCard.rowPadding,
               ),
-              child: _Hint(
+              child: HintBlock(
                 hint: feed.hints.everyday,
                 planned: planned?.amount,
+                noData: texts.everydayNoDataText,
                 onUse: (amount) => openForm(amount: amount),
               ),
             ),
@@ -150,46 +151,5 @@ class EverydayCard extends StatelessWidget {
     if (start != null && day.compareTo(start) < 0) day = start;
 
     return (item?.at(day) as EverydaySpending?)?.amount;
-  }
-}
-
-/// The average of the closed periods. It changes nothing by itself.
-class _Hint extends StatelessWidget {
-  const _Hint({required this.hint, required this.planned, required this.onUse});
-
-  final Hint hint;
-  final Money? planned;
-
-  /// Opens the form with this amount.
-  final ValueChanged<Money> onUse;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-    final Hint(:amount, :periods) = hint;
-
-    if (amount == null) {
-      return WarningBlock(
-        tone: Tone.info,
-        title: texts.everydayNoData,
-        text: texts.everydayNoDataText,
-      );
-    }
-
-    return WarningBlock(
-      tone: Tone.info,
-      title: texts.everydayUsually(moneyText(context, amount)),
-      text: [
-        texts.everydayAverage(periods),
-        if (amount.isNegative) texts.everydayBack,
-      ].join('\n'),
-      actions: [
-        if (amount.minor > 0 && amount != planned)
-          TextButton(
-            onPressed: () => onUse(amount),
-            child: Text(texts.everydayUse),
-          ),
-      ],
-    );
   }
 }

@@ -193,6 +193,10 @@ void main() {
     (tester) async {
       final client = http.Client();
       addTearDown(client.close);
+      // After the first payout and before the last one.
+      final today = _today();
+      final day = DateTime.utc(today.year, today.month, today.day + 60);
+      final trip = LocalDate(day.year, day.month, day.day);
       await seed(
         client,
         plan: (card) => [
@@ -202,6 +206,13 @@ void main() {
             cautious: IncomeAmount(Money(240000, eur)),
           ),
           EverydaySpending(Money(90000, eur)),
+          PeopleLine(Money(30000, eur)),
+          YearlyEvent(
+            name: 'Trip',
+            date: trip,
+            amount: Money(120000, eur),
+            repeats: false,
+          ),
           // On the day of the payout, so each has one.
           MandatoryPayment(
             name: 'Rent',
@@ -220,9 +231,15 @@ void main() {
       // 1,000 less the 900 that are still to be spent.
       var usual = 10000;
       var cautious = 10000;
-      for (final PayoutView(:deductions, :freeBalance) in payouts) {
-        usual += 280000 - 90000 - 78000;
-        cautious += 240000 - 90000 - 78000;
+      for (final (i, PayoutView(:deductions, :freeBalance))
+          in payouts.indexed) {
+        final hasTrip =
+            payouts[i].expectedDate.compareTo(trip) <= 0 &&
+            i + 1 < payouts.length &&
+            payouts[i + 1].expectedDate.compareTo(trip) > 0;
+        final out = 90000 + 78000 + 30000 + (hasTrip ? 120000 : 0);
+        usual += 280000 - out;
+        cautious += 240000 - out;
         expect(
           {
             for (final PayoutDeduction(:kind, :amount) in deductions)
@@ -231,6 +248,8 @@ void main() {
           {
             PayoutDeductionKind.payments: -78000,
             PayoutDeductionKind.everyday: -90000,
+            PayoutDeductionKind.line: -30000,
+            if (hasTrip) PayoutDeductionKind.events: -120000,
           },
         );
         expect(freeBalance.usual.minor, usual);
@@ -241,6 +260,8 @@ void main() {
       expect(find.text('Mandatory payments'), findsOneWidget);
       expect(find.text('-780.00'), findsOneWidget);
       expect(find.text('-900.00'), findsOneWidget);
+      expect(find.text('-300.00'), findsOneWidget);
+      expect(find.textContaining('most likely overstated'), findsNothing);
 
       await tap(tester, find.text('What it is made of').last);
       await waitFor(tester, find.text('Free after'));

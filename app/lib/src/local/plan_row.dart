@@ -1,7 +1,16 @@
 import 'package:vektor_core/vektor_core.dart';
 
 /// A row of `plan_versions` in the replica.
-typedef PlanRow = ({String itemId, int seq, PlanVersion version});
+typedef PlanRow = ({
+  String itemId,
+  int seq,
+  PlanVersion version,
+
+  /// Instead of what this version is. Null when there was nothing.
+  PlanItemData? was,
+  String? reason,
+  DateTime madeAt,
+});
 
 /// Throws an [Exception] if the row cannot be read.
 PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
@@ -12,6 +21,9 @@ PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
     'kind': final String kind,
     'effective_from': final String effectiveFrom,
     'data': final data,
+    'was': final was,
+    'reason': final String? reason,
+    'created_at': final String madeAt,
   }
       when PlanVersionKind.values.any((value) => value.name == kind) =>
     (
@@ -23,13 +35,16 @@ PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
         effectiveFrom: LocalDate.parse(effectiveFrom),
         data: data == null ? null : PlanItemData.fromJson(data),
       ),
+      was: was == null ? null : PlanItemData.fromJson(was),
+      reason: reason,
+      madeAt: DateTime.parse(madeAt),
     ),
   _ => throw const FormatException('Not a plan version'),
 };
 
 /// The items of the [rows], by their ids.
 List<PlanItem> planItemsOf(List<PlanRow> rows) {
-  final sorted = [...rows]..sort((a, b) => a.seq.compareTo(b.seq));
+  final sorted = [...rows]..sort(_bySeq);
   final ids = {for (final row in rows) row.itemId}.toList()..sort();
 
   return [
@@ -37,9 +52,20 @@ List<PlanItem> planItemsOf(List<PlanRow> rows) {
       PlanItem(
         id: id,
         versions: [
-          for (final (:itemId, seq: _, :version) in sorted)
-            if (itemId == id) version,
+          for (final row in sorted)
+            if (row.itemId == id) row.version,
         ],
       ),
   ];
 }
+
+/// The last one first.
+List<PlanRow> planHistoryOf(List<PlanRow> rows) => [...rows]
+  ..sort(
+    (a, b) => switch (b.madeAt.compareTo(a.madeAt)) {
+      0 => _bySeq(b, a),
+      final byTime => byTime,
+    },
+  );
+
+int _bySeq(PlanRow a, PlanRow b) => a.seq.compareTo(b.seq);

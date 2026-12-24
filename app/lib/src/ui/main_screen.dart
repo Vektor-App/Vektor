@@ -33,6 +33,9 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   var _selected = 0;
 
+  /// The section keeps what it shows when a turned phone gets the other menu.
+  final _keys = [for (var i = 0; i < 5; i++) GlobalKey()];
+
   void _handleSelect(int index) => setState(() => _selected = index);
 
   @override
@@ -52,34 +55,38 @@ class _MainScreenState extends State<MainScreen> {
     ];
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
     final MainScreen(:session, :settings) = widget;
-    final section = switch (_selected) {
-      0 => FeedSection(
-        data: session.data,
-        currency: settings.primaryCurrency!,
-        timeZone: settings.timeZone!,
-        onReview: () => _handleSelect(1),
-      ),
-      1 => ReviewSection(
-        data: session.data,
-        currency: settings.primaryCurrency!,
-        timeZone: settings.timeZone!,
-      ),
-      2 => PlanSection(
-        data: session.data,
-        currency: settings.primaryCurrency!,
-        timeZone: settings.timeZone!,
-      ),
-      3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
-      _ => MoreSection(session: session, settings: settings),
-    };
+    final section = KeyedSubtree(
+      key: _keys[_selected],
+      child: switch (_selected) {
+        0 => FeedSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+          onReview: () => _handleSelect(1),
+        ),
+        1 => ReviewSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+        ),
+        2 => PlanSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+        ),
+        3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
+        _ => MoreSection(session: session, settings: settings),
+      },
+    );
 
+    // Tab goes through the whole section, also below the edge, and through the
+    // menu apart from it.
     return Scaffold(
       body: SafeArea(
         child: isWide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tab goes through the menu, then through the section.
                   FocusTraversalGroup(
                     child: SideBar(
                       items: items,
@@ -90,7 +97,7 @@ class _MainScreenState extends State<MainScreen> {
                   Expanded(child: FocusTraversalGroup(child: section)),
                 ],
               )
-            : section,
+            : FocusTraversalGroup(child: section),
       ),
       bottomNavigationBar: isWide
           ? null

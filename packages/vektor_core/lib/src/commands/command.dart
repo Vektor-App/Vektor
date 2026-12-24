@@ -265,6 +265,20 @@ class Assign extends Command {
   final ExpectedStatus? expectStatus;
 }
 
+/// Undoes a decision of the review: the transaction waits there again.
+class Unassign extends Command {
+  const Unassign(
+    super.id, {
+    required this.transactionId,
+    required this.assignment,
+  });
+
+  final String transactionId;
+
+  /// The one that the user undoes. Another one by now stays.
+  final Assignment assignment;
+}
+
 /// Takes a large transaction or a difference out of the "review" queue.
 class MarkEveryday extends Command {
   const MarkEveryday(super.id, {required this.reviewItemId});

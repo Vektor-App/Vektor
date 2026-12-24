@@ -8,6 +8,7 @@ import '../app_card.dart';
 import '../history/transaction_text.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../theme.dart';
 import '../whole_words.dart';
 
@@ -26,6 +27,8 @@ class ReviewCard extends StatelessWidget {
     required this.isBusy,
     required this.onChoose,
     required this.onEdit,
+    this.threshold,
+    this.isAgain = false,
     this.running,
     this.refusal,
     super.key,
@@ -33,7 +36,13 @@ class ReviewCard extends StatelessWidget {
 
   final ReviewSummary summary;
 
-  /// A choice of any card is on its way.
+  /// Of the user: from which amount an expense or an income is large.
+  final Money? threshold;
+
+  /// The user has just undone a decision about it.
+  final bool isAgain;
+
+  /// An action of any card is on its way.
   final bool isBusy;
 
   /// The one of this card that is.
@@ -63,13 +72,20 @@ class ReviewCard extends StatelessWidget {
         spacing: AppSpace.betweenCards,
         children: [
           for (final child in [
-            summary,
-            if (transaction.kind == TransactionKind.discrepancy)
-              Text(
-                isExpense
-                    ? texts.reviewBalanceLower
-                    : texts.reviewBalanceHigher,
-              ),
+            if (isAgain)
+              SeenWhole(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    summary,
+                    Semantics(liveRegion: true, child: Text(texts.reviewAgain)),
+                  ],
+                ),
+              )
+            else
+              summary,
+            for (final text in _why(context)) Text(text),
             ?refusal,
             Wrap(
               spacing: AppSpace.inline,
@@ -112,6 +128,28 @@ class ReviewCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Why it is here, and what a choice changes.
+  List<String> _why(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ReviewSummary(:transaction, :account) = summary;
+    final threshold = this.threshold;
+    final isExpense = transaction.minor < 0;
+    final isDifference = transaction.kind == TransactionKind.discrepancy;
+
+    return [
+      if (isDifference)
+        isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher
+      else if (threshold != null && transaction.minor.abs() >= threshold.minor)
+        texts.reviewThreshold(moneyText(context, threshold)),
+      if (account?.type == AccountType.savings)
+        texts.reviewSavingsAccount
+      else
+        isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
+      if (isDifference)
+        isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
+    ];
+  }
 }
 
 /// What it was, from which account and when.
@@ -135,13 +173,15 @@ class ReviewSummary extends StatelessWidget {
   final DateTime now;
   final String timeZone;
 
+  /// Null: it is in the archive.
+  Account? get account => accounts
+      .where((account) => account.id == transaction.accountId)
+      .firstOrNull;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final account = accounts
-        .where((account) => account.id == transaction.accountId)
-        .firstOrNull;
     final moment = transactionMomentText(context, transaction, now, timeZone);
 
     return MergeSemantics(

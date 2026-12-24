@@ -202,7 +202,9 @@ class UserData {
         DeleteAccount() ||
         DeleteTransaction() ||
         DeletePlanItem() => code == DomainErrorCode.notFound,
-        MarkEveryday() || Assign(expectStatus: ExpectedStatus.waiting) =>
+        MarkEveryday() ||
+        Assign(expectStatus: ExpectedStatus.waiting) ||
+        Unassign() =>
           code == DomainErrorCode.alreadyReviewed ||
               code == DomainErrorCode.notFound,
         _ => false,

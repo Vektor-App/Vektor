@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/review/review_card.dart';
+import 'package:vektor_app/src/ui/tone.dart';
+import 'package:vektor_app/src/ui/warning_block.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/contrast.dart';
@@ -30,6 +32,12 @@ void main() {
         for (final (parent, background) in [
           (find.byType(ReviewSummary), scheme.surface),
           (find.byType(Badge), scheme.primary),
+          (
+            find.byWidgetPredicate(
+              (widget) => widget is WarningBlock && widget.tone == Tone.ok,
+            ),
+            Tone.ok.colors(tester.element(find.byType(Badge).first)).background,
+          ),
         ]) {
           final texts = find.descendant(
             of: parent,

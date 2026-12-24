@@ -1758,13 +1758,13 @@ abstract class AppLocalizations {
   /// No description provided for @reviewNote.
   ///
   /// In en, this message translates to:
-  /// **'Everyday spending is already taken care of.'**
+  /// **'They are in your balances already. Say what they were.'**
   String get reviewNote;
 
   /// No description provided for @reviewOfflineText.
   ///
   /// In en, this message translates to:
-  /// **'You can look, choices are available when the connection is back.'**
+  /// **'You can look. You can choose and undo when the connection is back.'**
   String get reviewOfflineText;
 
   /// No description provided for @reviewUnsentText.
@@ -1803,6 +1803,48 @@ abstract class AppLocalizations {
   /// **'The balance is higher than the app counted.'**
   String get reviewBalanceHigher;
 
+  /// No description provided for @reviewThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'At or above your threshold of {threshold}.'**
+  String reviewThreshold(String threshold);
+
+  /// No description provided for @reviewExpenseNow.
+  ///
+  /// In en, this message translates to:
+  /// **'For now it counts as everyday spending. \"Mark as everyday\" leaves it there, \"Keep as large\" takes it out.'**
+  String get reviewExpenseNow;
+
+  /// No description provided for @reviewIncomeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'For now it counts as a refund and lowers your everyday spending. \"Mark as everyday\" leaves it so, \"Other income\" takes it out.'**
+  String get reviewIncomeNow;
+
+  /// No description provided for @reviewSavingsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a savings account: your everyday spending does not change.'**
+  String get reviewSavingsAccount;
+
+  /// No description provided for @reviewForgotExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot an expense since the balance before this one? Add it with the time you paid, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.'**
+  String get reviewForgotExpense;
+
+  /// No description provided for @reviewForgotIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot an income since the balance before this one? Add it with the time it came, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.'**
+  String get reviewForgotIncome;
+
+  /// No description provided for @reviewAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'It waits for review again.'**
+  String get reviewAgain;
+
   /// No description provided for @reviewDoneEveryday.
   ///
   /// In en, this message translates to:
@@ -1821,11 +1863,11 @@ abstract class AppLocalizations {
   /// **'{amount}: other income'**
   String reviewDoneIncome(String amount);
 
-  /// No description provided for @reviewDoneElsewhere.
+  /// No description provided for @reviewDoneBefore.
   ///
   /// In en, this message translates to:
-  /// **'{amount}: already reviewed on another device'**
-  String reviewDoneElsewhere(String amount);
+  /// **'{amount}: already reviewed'**
+  String reviewDoneBefore(String amount);
 
   /// No description provided for @paymentAdd.
   ///
@@ -3183,6 +3225,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete the transaction?'**
   String get transactionDeleteTitle;
+
+  /// No description provided for @transactionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction is deleted'**
+  String get transactionDeleted;
 
   /// No description provided for @transactionDeleteText.
   ///

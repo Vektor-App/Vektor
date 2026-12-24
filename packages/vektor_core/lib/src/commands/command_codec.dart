@@ -28,6 +28,7 @@ abstract final class CommandCodec {
           'undoPlanVersion' => _undoPlanVersion,
           'markPayment' => _markPayment,
           'assign' => _assign,
+          'unassign' => _unassign,
           'markEveryday' => _markEveryday,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
@@ -150,6 +151,13 @@ abstract final class CommandCodec {
           'transactionId': command.transactionId,
           'assignment': command.assignment.toJson(),
           'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
+      Unassign() => (
+        'unassign',
+        {
+          'transactionId': command.transactionId,
+          'assignment': command.assignment.toJson(),
         },
       ),
       MarkEveryday() => (
@@ -286,6 +294,12 @@ Command _assign(CommandId id, JsonFields payload) => Assign(
     'expectStatus',
     readEnum(ExpectedStatus.values),
   ),
+);
+
+Command _unassign(CommandId id, JsonFields payload) => Unassign(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
+  assignment: payload.required('assignment', Assignment.fromJson),
 );
 
 Command _markEveryday(CommandId id, JsonFields payload) =>

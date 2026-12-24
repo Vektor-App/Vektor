@@ -40,7 +40,7 @@ class PayoutHandler implements CommandHandler<MarkPayment> {
       if (old == null) return null;
 
       await deleteItemMark(db, item.id, old.item.occurrence!);
-      if (was != null) await _assignments.unassign(db, was);
+      if (was != null) await _assignments.undoPayment(db, was);
 
       return null;
     }
@@ -65,7 +65,7 @@ class PayoutHandler implements CommandHandler<MarkPayment> {
     );
 
     if (paidWith != was) {
-      if (was != null) await _assignments.unassign(db, was);
+      if (was != null) await _assignments.undoPayment(db, was);
 
       if (paidWith != null) {
         await _assignments.assign(

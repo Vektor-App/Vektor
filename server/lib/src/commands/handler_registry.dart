@@ -40,6 +40,6 @@ class HandlerRegistry {
     DeletePlanItem() ||
     UndoPlanVersion() => _plan,
     MarkPayment() => _payout,
-    Assign() || MarkEveryday() => _review,
+    Assign() || Unassign() || MarkEveryday() => _review,
   };
 }

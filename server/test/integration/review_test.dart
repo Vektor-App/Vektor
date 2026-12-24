@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -299,23 +301,82 @@ void main() {
     }
   });
 
-  test('a side of a transfer is not assigned on its own', () async {
+  Future<void> transfer(String transaction) => server.rows('''
+    WITH t AS (
+      INSERT INTO transfers (user_id, id, debit_tx, by_rule)
+      SELECT user_id, '$_otherId', id, false FROM transactions
+      WHERE id = '$transaction' RETURNING user_id, id
+    )
+    UPDATE transactions SET transfer_id = t.id FROM t
+    WHERE transactions.id = '$transaction'
+  ''');
+
+  Future<Reply> unassign(String transaction, Json shown, {String? by}) =>
+      server.command(by ?? token, 'unassign', {
+        'transactionId': transaction,
+        'assignment': shown,
+      });
+
+  test('a side of a transfer is not decided on its own', () async {
     final large = await record(-250);
-    await server.rows('''
-      WITH t AS (
-        INSERT INTO transfers (user_id, id, debit_tx, by_rule)
-        SELECT user_id, '$_otherId', id, false FROM transactions
-        WHERE id = '$large' RETURNING user_id, id
-      )
-      UPDATE transactions SET transfer_id = t.id FROM t
-      WHERE transactions.id = '$large'
-    ''');
+    await transfer(large);
 
     await refuses(
       () => assign(large, _largeOther),
       'invalidPayload',
       'payload.transactionId',
     );
+    final item = (await itemOf(large)).first! as String;
+    await refuses(
+      () => markEveryday(item),
+      'invalidPayload',
+      'payload.reviewItemId',
+    );
+    await refuses(
+      () => unassign(large, _largeOther),
+      'invalidPayload',
+      'payload.transactionId',
+    );
+  });
+
+  test('an item of another kind is not marked as everyday', () async {
+    final large = await record(-250);
+
+    for (final (kind, transaction) in [
+      ('unrecognized', 'NULL'),
+      ('duplicate', "'$large'"),
+    ]) {
+      await server.rows('''
+        INSERT INTO review_items (user_id, id, kind, status, transaction_id)
+        SELECT id, '$_otherId', '$kind', 'waiting', $transaction FROM users
+      ''');
+
+      await refuses(() => markEveryday(_otherId), 'notFound');
+      await server.rows("DELETE FROM review_items WHERE id = '$_otherId'");
+    }
+  });
+
+  test('a purpose with records of its own stays', () async {
+    final large = await record(-250);
+
+    for (final purpose in [
+      {'type': 'peopleUnexpected'},
+      {'type': 'eventSpend', 'itemId': _otherId},
+      {'type': 'ownTransfer'},
+    ]) {
+      await server.rows(
+        "UPDATE transactions SET assignment = '${jsonEncode(purpose)}' "
+        "WHERE id = '$large'",
+      );
+      await server.rows("UPDATE review_items SET status = 'reviewed'");
+
+      for (final send in [
+        () => assign(large, _largeOther, isReview: false),
+        () => unassign(large, purpose),
+      ]) {
+        await refuses(send, 'invalidPayload', 'payload.transactionId');
+      }
+    }
   });
 
   group('a paid payment', () {
@@ -408,6 +469,160 @@ void main() {
       expect((await itemOf(second)).last, 'waiting');
       expect(await numbers(), [90, 610, 1]);
     });
+  });
+
+  group('a decision that is undone', () {
+    test('waits again, whatever it was', () async {
+      final large = await record(-250);
+      final inflow = await record(320);
+      final missing = await recordBalance(500);
+      final before = await numbers();
+      expect(before.last, 3);
+
+      for (final (id, assignment) in [
+        (large, _largeOther),
+        (inflow, _otherIncome),
+        (missing, _largeOther),
+        (missing, _everyday),
+      ]) {
+        final item = (await itemOf(id)).first! as String;
+        await applied(
+          assignment == _everyday ? markEveryday(item) : assign(id, assignment),
+        );
+        expect((await numbers()).last, 2);
+
+        await applied(unassign(id, assignment));
+
+        expect(await numbers(), before);
+        expect(await itemOf(id), [item, 'waiting']);
+        expect(await assignmentOf(id), isNull);
+        expect((await history(id)).last, ['assignment', assignment, null]);
+      }
+
+      // And can be decided again.
+      await applied(assign(large, _largeOther));
+    });
+
+    test('waits again also after a payment that was undone', () async {
+      final large = await record(-250);
+      final item = (await itemOf(large)).first! as String;
+      await applied(markEveryday(item));
+      await applied(assign(large, _largeOther, isReview: false));
+
+      await applied(unassign(large, _largeOther));
+
+      expect(await assignmentOf(large), isNull);
+      expect((await itemOf(large)).last, 'waiting');
+    });
+
+    test('once more changes nothing', () async {
+      final large = await record(-250);
+      await applied(assign(large, _largeOther));
+      await applied(unassign(large, _largeOther));
+      final rev = (await feed()).rev;
+
+      await applied(unassign(large, _largeOther));
+
+      expect((await feed()).rev, rev);
+      expect(await history(large), hasLength(2));
+    });
+
+    test('is only the one that was shown', () async {
+      final large = await record(-250);
+      final item = (await itemOf(large)).first! as String;
+      await applied(assign(large, _largeOther));
+      // Another device has changed its mind.
+      await applied(unassign(large, _largeOther));
+      await applied(markEveryday(item));
+
+      await refuses(() => unassign(large, _largeOther), 'alreadyReviewed');
+
+      expect(await assignmentOf(large), _everyday);
+    });
+
+    test('is one of the review', () async {
+      final everyday = await record(-30, intent: 'everyday');
+      await refuses(() => unassign(everyday, _everyday), 'alreadyReviewed');
+      // It has never been in the queue.
+      await applied(assign(everyday, _largeOther, isReview: false));
+      await refuses(
+        () => unassign(everyday, _largeOther),
+        'invalidPayload',
+        'payload.transactionId',
+      );
+
+      final large = await record(-250);
+      const people = {'type': 'peopleUnexpected'};
+      await server.rows('''
+        UPDATE transactions SET assignment = '{"type": "peopleUnexpected"}'
+        WHERE id = '$large'
+      ''');
+      await server.rows("UPDATE review_items SET status = 'reviewed'");
+      await refuses(
+        () => unassign(large, people),
+        'invalidPayload',
+        'payload.transactionId',
+      );
+      await refuses(() => unassign(large, _largeOther), 'alreadyReviewed');
+    });
+
+    test('is not a side of a transfer', () async {
+      final large = await record(-250);
+      await applied(assign(large, _largeOther));
+      final other = await record(-10, intent: 'everyday');
+      await server.rows(
+        "UPDATE transactions SET merged_into = '$large' WHERE id = '$other'",
+      );
+
+      await refuses(
+        () => unassign(large, _largeOther),
+        'invalidPayload',
+        'payload.transactionId',
+      );
+    });
+
+    test('is not of a deleted transaction or of another user', () async {
+      final large = await record(-250);
+      await applied(assign(large, _largeOther));
+      await server.createUser('boris', _password);
+      final boris = await server.token('boris', _password);
+      await setUpUser(boris);
+      await refuses(() => unassign(large, _largeOther, by: boris), 'notFound');
+
+      await send('deleteTransaction', {'transactionId': large});
+      await refuses(() => unassign(large, _largeOther), 'notFound');
+    });
+  });
+
+  test('S-15a: the advice for a difference is right', () async {
+    server.clock.advance(const Duration(minutes: 1));
+    final between = server.clock.now();
+    final missing = await recordBalance(500);
+    Future<Object?> spend(DateTime at) {
+      server.clock.advance(const Duration(minutes: 1));
+
+      return send('recordTransaction', {
+        'accountId': card,
+        'amount': _money(-120),
+        'occurredAt': at.toIso8601String(),
+        'intent': 'everyday',
+      });
+    }
+
+    Future<Object?> left() async => (await server.rows(
+      "SELECT remaining FROM transactions WHERE id = '$missing'",
+    )).single.single;
+
+    // "Now" is after the balance.
+    server.clock.advance(const Duration(minutes: 1));
+    await spend(server.clock.now());
+    expect(await left(), -50000);
+    // Before the balance that was there first.
+    await spend(between.subtract(const Duration(days: 1)));
+    expect(await left(), -50000);
+    // When it was paid.
+    await spend(between);
+    expect(await left(), -38000);
   });
 
   test('the same purpose again changes nothing', () async {

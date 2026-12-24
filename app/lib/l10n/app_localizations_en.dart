@@ -1053,11 +1053,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Large and unclear transactions will appear here.';
 
   @override
-  String get reviewNote => 'Everyday spending is already taken care of.';
+  String get reviewNote =>
+      'They are in your balances already. Say what they were.';
 
   @override
   String get reviewOfflineText =>
-      'You can look, choices are available when the connection is back.';
+      'You can look. You can choose and undo when the connection is back.';
 
   @override
   String get reviewUnsentText =>
@@ -1080,6 +1081,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'The balance is higher than the app counted.';
 
   @override
+  String reviewThreshold(String threshold) {
+    return 'At or above your threshold of $threshold.';
+  }
+
+  @override
+  String get reviewExpenseNow =>
+      'For now it counts as everyday spending. \"Mark as everyday\" leaves it there, \"Keep as large\" takes it out.';
+
+  @override
+  String get reviewIncomeNow =>
+      'For now it counts as a refund and lowers your everyday spending. \"Mark as everyday\" leaves it so, \"Other income\" takes it out.';
+
+  @override
+  String get reviewSavingsAccount =>
+      'It is a savings account: your everyday spending does not change.';
+
+  @override
+  String get reviewForgotExpense =>
+      'Forgot an expense since the balance before this one? Add it with the time you paid, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.';
+
+  @override
+  String get reviewForgotIncome =>
+      'Forgot an income since the balance before this one? Add it with the time it came, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.';
+
+  @override
+  String get reviewAgain => 'It waits for review again.';
+
+  @override
   String reviewDoneEveryday(String amount) {
     return '$amount: marked as everyday';
   }
@@ -1095,8 +1124,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reviewDoneElsewhere(String amount) {
-    return '$amount: already reviewed on another device';
+  String reviewDoneBefore(String amount) {
+    return '$amount: already reviewed';
   }
 
   @override
@@ -1932,6 +1961,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionDeleteTitle => 'Delete the transaction?';
+
+  @override
+  String get transactionDeleted => 'The transaction is deleted';
 
   @override
   String get transactionDeleteText => 'It cannot be brought back.';

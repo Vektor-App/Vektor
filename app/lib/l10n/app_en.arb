@@ -616,14 +616,28 @@
   "breakdownNextPeriodText": "They are not subtracted here.",
   "reviewEmpty": "Nothing to review",
   "reviewEmptyText": "Large and unclear transactions will appear here.",
-  "reviewNote": "Everyday spending is already taken care of.",
-  "reviewOfflineText": "You can look, choices are available when the connection is back.",
+  "reviewNote": "They are in your balances already. Say what they were.",
+  "reviewOfflineText": "You can look. You can choose and undo when the connection is back.",
   "reviewUnsentText": "If something in it has to be reviewed, it appears here when it is sent.",
   "reviewEveryday": "Mark as everyday",
   "reviewKeepLarge": "Keep as large",
   "reviewKeepIncome": "Other income",
   "reviewBalanceLower": "The balance is lower than the app counted.",
   "reviewBalanceHigher": "The balance is higher than the app counted.",
+  "reviewThreshold": "At or above your threshold of {threshold}.",
+  "@reviewThreshold": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewExpenseNow": "For now it counts as everyday spending. \"Mark as everyday\" leaves it there, \"Keep as large\" takes it out.",
+  "reviewIncomeNow": "For now it counts as a refund and lowers your everyday spending. \"Mark as everyday\" leaves it so, \"Other income\" takes it out.",
+  "reviewSavingsAccount": "It is a savings account: your everyday spending does not change.",
+  "reviewForgotExpense": "Forgot an expense since the balance before this one? Add it with the time you paid, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.",
+  "reviewForgotIncome": "Forgot an income since the balance before this one? Add it with the time it came, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.",
+  "reviewAgain": "It waits for review again.",
   "reviewDoneEveryday": "{amount}: marked as everyday",
   "@reviewDoneEveryday": {
     "placeholders": {
@@ -648,8 +662,8 @@
       }
     }
   },
-  "reviewDoneElsewhere": "{amount}: already reviewed on another device",
-  "@reviewDoneElsewhere": {
+  "reviewDoneBefore": "{amount}: already reviewed",
+  "@reviewDoneBefore": {
     "placeholders": {
       "amount": {
         "type": "String"
@@ -1262,6 +1276,7 @@
   "transactionNotSaved": "Not saved",
   "transactionNotSavedText": "The transaction or the account was deleted on another device.",
   "transactionDeleteTitle": "Delete the transaction?",
+  "transactionDeleted": "The transaction is deleted",
   "transactionDeleteText": "It cannot be brought back.",
   "transactionEffect": "What will change",
   "transactionStays": "{account} stays {amount}",

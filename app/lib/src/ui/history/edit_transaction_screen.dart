@@ -9,6 +9,7 @@ import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../done_message.dart';
 import '../entry/closed_period.dart';
 import '../entry/entry_builder.dart';
 import '../entry/moment_field.dart';
@@ -19,6 +20,7 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'balance_effect.dart';
+import 'delete_transaction_screen.dart';
 import 'transaction_gone.dart';
 import 'transaction_text.dart';
 
@@ -30,6 +32,7 @@ class EditTransactionScreen extends StatefulWidget {
     required this.currency,
     required this.timeZone,
     required this.transaction,
+    this.canDelete = false,
     super.key,
   });
 
@@ -43,6 +46,9 @@ class EditTransactionScreen extends StatefulWidget {
 
   /// One that can be corrected, as it was when the screen was opened.
   final AccountTransaction transaction;
+
+  /// Where it was opened from has no "Delete".
+  final bool canDelete;
 
   @override
   State<EditTransactionScreen> createState() => _EditTransactionScreenState();
@@ -70,6 +76,24 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     super.dispose();
   }
 
+  Future<void> _handleDelete(AccountTransaction current) async {
+    final EditTransactionScreen(:data, :currency, :timeZone) = widget;
+    final isDeleted = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => DeleteTransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: current,
+        ),
+      ),
+    );
+
+    if (isDeleted == true && mounted) {
+      closeWith(context, AppLocalizations.of(context).transactionDeleted);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -93,6 +117,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   /// Another device can have changed [current] since the screen was opened.
   Widget _buildForm(BuildContext context, AccountTransaction current) {
     final texts = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final EditTransactionScreen(:data, :currency, :timeZone, :transaction) =
         widget;
 
@@ -156,6 +181,13 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           runningLabel: texts.saving,
           staysAboveKeyboard: true,
           unconfirmedText: texts.transactionUnconfirmed,
+          secondary: !widget.canDelete
+              ? null
+              : ({required mayBeApplied}) => TextButton(
+                  onPressed: mayBeApplied ? null : () => _handleDelete(current),
+                  style: controlStyle(scheme, content: scheme.error),
+                  child: Text(texts.deleteAction),
+                ),
           finalRefusal: (error) => error.code != DomainErrorCode.notFound
               ? null
               : Semantics(
@@ -185,9 +217,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               _was.isNegative
                   ? texts.transactionWrongExpense
                   : texts.transactionWrongIncome,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             AppCard(
               child: Column(

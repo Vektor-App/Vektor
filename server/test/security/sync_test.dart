@@ -212,6 +212,11 @@ void main() {
         transactionId: transaction,
         assignment: const LargeOther(),
       ),
+      Unassign: (id) => Unassign(
+        id,
+        transactionId: transaction,
+        assignment: const LargeOther(),
+      ),
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };

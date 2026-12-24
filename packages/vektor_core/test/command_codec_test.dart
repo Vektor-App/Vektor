@@ -92,6 +92,10 @@ void main() {
         'assignment': {'type': 'otherIncome'},
         'expectStatus': 'waiting',
       }),
+      _command('unassign', {
+        'transactionId': _id,
+        'assignment': {'type': 'largeOther'},
+      }),
       _command('markEveryday', {'reviewItemId': _id}),
       _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
       _plan('revisePlanItem'),

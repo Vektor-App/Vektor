@@ -19,9 +19,13 @@ class AssignmentService {
     Assignment assignment,
   ) => _replace(db, transactionId, assignment);
 
-  /// What waited in the queue before the last assignment waits again, what the
-  /// user had marked as everyday stays so.
-  Future<void> unassign(ScopedDb db, String transactionId) async {
+  /// It waits in the "review" queue again.
+  Future<void> unassign(ScopedDb db, String transactionId) =>
+      _replace(db, transactionId, null);
+
+  /// It is not `PaymentPaid` any more. What waited in the queue before waits
+  /// again, what the user had marked as everyday stays so.
+  Future<void> undoPayment(ScopedDb db, String transactionId) async {
     final before = await findPreviousAssignment(db, transactionId);
 
     await _replace(db, transactionId, before is Everyday ? before : null);

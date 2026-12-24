@@ -494,6 +494,10 @@ class FakeServer {
     'markEveryday' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
     'assign' => !_isInReview(payload['transactionId']),
+    'unassign' =>
+      !_isInReview(payload['transactionId']) &&
+          '${transactions[payload['transactionId']]!['assignment']}' !=
+              '${payload['assignment']}',
     _ => false,
   };
 
@@ -688,6 +692,11 @@ class FakeServer {
           payload['transactionId']! as String,
           Assignment.fromJson(payload['assignment']),
         );
+        change();
+
+        return null;
+      case 'unassign':
+        review(payload['transactionId']! as String, null);
         change();
 
         return null;

@@ -106,6 +106,13 @@ Future<void> walkReview(
   await app.settle();
   await check('decided');
 
+  await app.tap(find.text(isRussian ? 'Отменить' : 'Undo'));
+  await app.waitFor(
+    find.text(isRussian ? 'Снова ждёт разбора.' : 'It waits for review again.'),
+  );
+  await app.settle();
+  await check('undone');
+
   server.losesAnswerTo = 'POST /v1/commands';
   server.commandRefusal = ('sharesMismatch', const {});
   await app.tap(everyday.first);
@@ -127,6 +134,7 @@ Future<void> walkReview(
   server
     ..review(waiting.inflow, const OtherIncome())
     ..review(waiting.expense, const LargeOther())
+    ..review(waiting.missing, const Everyday())
     ..change();
   await app.waitFor(
     find.text(isRussian ? 'Разбирать нечего' : 'Nothing to review'),

@@ -11,7 +11,6 @@ import '../empty_state.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/edit_transaction_screen.dart';
-import '../history/transaction_text.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../section.dart';
@@ -20,6 +19,8 @@ import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'decided_card.dart';
+import 'keeps_height.dart';
 import 'review_builder.dart';
 import 'review_card.dart';
 
@@ -49,8 +50,12 @@ class ReviewSection extends StatefulWidget {
 }
 
 class _ReviewSectionState extends State<ReviewSection> with SingleAction {
-  /// The last one: its result is shown in the place of the card.
-  ({String transactionId, ReviewChoice choice})? _last;
+  /// What was decided here, by the id of the transaction. Its card stays until
+  /// the user leaves, so that the list does not move and it can be undone.
+  final _decided = <String, ReviewChoice>{};
+
+  /// The transaction of the last action, and whether it was an undo.
+  ({String id, bool isUndo})? _last;
 
   void _handleChoose(
     AccountTransaction transaction,
@@ -60,7 +65,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     final data = widget.data;
     final id = data.newCommandId();
 
-    _last = (transactionId: transaction.id, choice: choice);
+    _decided[transaction.id] = choice;
+    _last = (id: transaction.id, isUndo: false);
     start(
       () => data.submit(switch (choice) {
         ReviewChoice.everyday => MarkEveryday(id, reviewItemId: itemId),
@@ -74,6 +80,22 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     );
   }
 
+  void _handleUndo(AccountTransaction transaction) {
+    final data = widget.data;
+    final id = data.newCommandId();
+
+    _last = (id: transaction.id, isUndo: true);
+    start(
+      () => data.submit(
+        Unassign(
+          id,
+          transactionId: transaction.id,
+          assignment: transaction.assignment!,
+        ),
+      ),
+    );
+  }
+
   void _handleEdit(AccountTransaction transaction) {
     final ReviewSection(:data, :currency, :timeZone) = widget;
 
@@ -84,6 +106,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           currency: currency,
           timeZone: timeZone,
           transaction: transaction,
+          canDelete: true,
         ),
       ),
     );
@@ -95,43 +118,48 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
 
     return ReviewBuilder(
       data: widget.data,
-      builder: (_, review) => FeedDataBuilder(
-        data: widget.data,
-        timeZone: widget.timeZone,
-        builder: (context, shown) {
-          if (review == null || shown == null) {
-            return _layout(
-              title: texts.review,
-              child: AppCard(child: Text(texts.devicesLoading)),
-            );
-          }
+      builder: (_, review) => StreamBuilder(
+        stream: widget.data.settings,
+        builder: (_, settings) => FeedDataBuilder(
+          data: widget.data,
+          timeZone: widget.timeZone,
+          builder: (context, shown) {
+            if (review == null || shown == null) {
+              return _layout(
+                title: texts.review,
+                child: AppCard(child: Text(texts.devicesLoading)),
+              );
+            }
 
-          final count = review.waiting.length;
+            final count = review.waiting.length;
+            final last = _last;
 
-          return buildAction(
-            ({required isRunning, required isEdited, required error}) =>
-                _layout(
-                  title: count == 0 ? texts.review : texts.feedReview(count),
-                  subtitle: shown.offlineSince != null
-                      ? dataAsOfText(texts, shown)
-                      : count == 0
-                      ? null
-                      : texts.reviewNote,
-                  child: _Queue(
-                    doneId: review.waiting.containsKey(_last?.transactionId)
+            return buildAction(
+              ({required isRunning, required isEdited, required error}) =>
+                  _layout(
+                    title: count == 0 ? texts.review : texts.feedReview(count),
+                    subtitle: shown.offlineSince != null
+                        ? dataAsOfText(texts, shown)
+                        : count == 0 && _decided.isEmpty
                         ? null
-                        : _last?.transactionId,
-                    children: _content(
-                      context,
-                      review,
-                      shown,
-                      isRunning: isRunning,
-                      error: error,
+                        : texts.reviewNote,
+                    child: _Queue(
+                      done: last?.isUndo == review.waiting.containsKey(last?.id)
+                          ? last
+                          : null,
+                      children: _content(
+                        context,
+                        review,
+                        shown,
+                        settings.data?.threshold,
+                        isRunning: isRunning,
+                        error: error,
+                      ),
                     ),
                   ),
-                ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -150,7 +178,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
   List<Widget> _content(
     BuildContext context,
     ReviewData review,
-    FeedData shown, {
+    FeedData shown,
+    Money? threshold, {
     required bool isRunning,
     required DomainError? error,
   }) {
@@ -165,8 +194,14 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
       timeZone: widget.timeZone,
     );
 
+    final decided = {
+      for (final transaction in transactions)
+        if (!waiting.containsKey(transaction.id))
+          transaction.id: ?_decided[transaction.id],
+    };
+
     return [
-      if (isOffline && waiting.isNotEmpty)
+      if (isOffline && (waiting.isNotEmpty || decided.isNotEmpty))
         WarningBlock(
           tone: Tone.warn,
           title: texts.connectionNeeded,
@@ -180,30 +215,57 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           text: texts.reviewUnsentText,
         ),
       for (final transaction in transactions)
-        if (waiting[transaction.id] case final itemId?)
-          if (!isOffline)
-            ReviewCard(
-              key: ValueKey(transaction.id),
-              summary: summaryOf(transaction),
-              isBusy: isRunning,
-              running: isRunning && transaction.id == _last?.transactionId
-                  ? _last?.choice
-                  : null,
-              refusal: error != null && transaction.id == _last?.transactionId
+        if (waiting.containsKey(transaction.id) ||
+            decided.containsKey(transaction.id))
+          _Place(
+            key: ValueKey(transaction.id),
+            keepsHeight: _decided.containsKey(transaction.id) && !isOffline,
+            builder: (takeFocus) {
+              final isLast = transaction.id == _last?.id;
+              final isUndo = isLast && _last!.isUndo;
+              final isDecided = decided.containsKey(transaction.id);
+              // After a lost answer the change can still come.
+              final refusal = isLast && isUndo == isDecided && error != null
                   ? RefusalBlock(code: error.code)
-                  : null,
-              onChoose: (choice) => _handleChoose(transaction, itemId, choice),
-              onEdit: transaction.canBeCorrected
-                  ? () => _handleEdit(transaction)
-                  : null,
-            )
-          else
-            AppCard(
-              key: ValueKey(transaction.id),
-              child: summaryOf(transaction),
-            )
-        else if (transaction.id == _last?.transactionId)
-          _done(context, transaction),
+                  : null;
+
+              if (decided[transaction.id] case final choice?) {
+                return DecidedCard(
+                  summary: summaryOf(transaction),
+                  choice: choice,
+                  isLast: isLast,
+                  isRunning: isRunning && isUndo,
+                  refusal: refusal,
+                  onUndo: isRunning || isOffline
+                      ? null
+                      : () {
+                          takeFocus();
+                          _handleUndo(transaction);
+                        },
+                );
+              }
+
+              if (isOffline) return AppCard(child: summaryOf(transaction));
+
+              return ReviewCard(
+                summary: summaryOf(transaction),
+                threshold: threshold,
+                isBusy: isRunning,
+                isAgain: isUndo,
+                running: isRunning && isLast && !isUndo
+                    ? _decided[transaction.id]
+                    : null,
+                refusal: refusal,
+                onChoose: (choice) {
+                  takeFocus();
+                  _handleChoose(transaction, waiting[transaction.id]!, choice);
+                },
+                onEdit: transaction.canBeCorrected
+                    ? () => _handleEdit(transaction)
+                    : null,
+              );
+            },
+          ),
       if (waiting.isEmpty)
         if (!widget.data.isLoaded)
           WarningBlock(
@@ -221,52 +283,36 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           AppCard(child: Text(texts.devicesLoading)),
     ];
   }
+}
 
-  /// In the place of the card.
-  Widget _done(BuildContext context, AccountTransaction transaction) {
-    final texts = AppLocalizations.of(context);
-    final amount = signedText(
-      context,
-      Money(transaction.minor, widget.currency),
-    );
-    final assignment = transaction.assignment;
-    final title = switch (_last!.choice) {
-      ReviewChoice.everyday when assignment is Everyday =>
-        texts.reviewDoneEveryday(amount),
-      ReviewChoice.keep when assignment is LargeOther => texts.reviewDoneLarge(
-        amount,
-      ),
-      ReviewChoice.keep when assignment is OtherIncome =>
-        texts.reviewDoneIncome(amount),
-      _ => null,
-    };
+/// A transaction in the list, first to decide about and then decided.
+class _Place extends StatelessWidget {
+  const _Place({required this.keepsHeight, required this.builder, super.key});
 
-    return Focus(
-      key: ValueKey('done ${transaction.id}'),
-      // The button that had the keyboard focus is gone.
-      autofocus: true,
-      child: SeenWhole(
-        child: Semantics(
-          liveRegion: true,
-          child: WarningBlock(
-            tone: title == null ? Tone.info : Tone.ok,
-            title: title ?? texts.reviewDoneElsewhere(amount),
-            text: title == null
-                ? transactionKindText(texts, transaction)
-                : null,
-          ),
-        ),
+  final bool keepsHeight;
+
+  /// `takeFocus` is for a button that will be gone: the keyboard goes on from
+  /// this place.
+  final Widget Function(VoidCallback takeFocus) builder;
+
+  @override
+  Widget build(BuildContext context) => KeepsHeight(
+    keeps: keepsHeight,
+    child: Focus(
+      skipTraversal: true,
+      includeSemantics: false,
+      child: Builder(
+        builder: (context) => builder(Focus.of(context).requestFocus),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Queue extends StatefulWidget {
-  const _Queue({required this.doneId, required this.children});
+  const _Queue({required this.done, required this.children});
 
-  /// The transaction with the result of the last choice. Null while there is no
-  /// result.
-  final String? doneId;
+  /// The last action. Null until its result is there.
+  final ({String id, bool isUndo})? done;
   final List<Widget> children;
 
   @override
@@ -278,8 +324,8 @@ class _QueueState extends State<_Queue> {
   void didUpdateWidget(_Queue oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // It is lower than the card was, and can be above the edge.
-    if (widget.doneId != null && widget.doneId != oldWidget.doneId) {
+    // The button was at the end of the card: the result can be above the edge.
+    if (widget.done != null && widget.done != oldWidget.done) {
       unawaited(_showResult());
     }
   }

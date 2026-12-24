@@ -261,15 +261,20 @@ Future<({String status, String transactionId})?> findReviewItem(
       : (status: row[0]! as String, transactionId: row[1]! as String);
 }
 
-/// Whether the transaction waits for the user to say what it was.
-Future<bool> isInReview(ScopedDb db, String transactionId) async {
+/// Whether the transaction waits for the user to say what it was, or, with
+/// another [status], whether the user has said it there.
+Future<bool> isInReview(
+  ScopedDb db,
+  String transactionId, {
+  String status = 'waiting',
+}) async {
   final rows = await db.query(
     r'''
     SELECT 1 FROM review_items
     WHERE user_id = $1::uuid AND transaction_id = $2::uuid
-      AND kind IN ('large', 'discrepancy') AND status = 'waiting'
+      AND kind IN ('large', 'discrepancy') AND status = $3
     ''',
-    [db.userId.value, transactionId],
+    [db.userId.value, transactionId, status],
   );
 
   return rows.isNotEmpty;

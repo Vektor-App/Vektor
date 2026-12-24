@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
+import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -46,6 +50,29 @@ void main() {
             )
             .every((button) => button.enabled),
   );
+
+  /// The first text of the control that has the keyboard focus.
+  String? focused(WidgetTester tester) {
+    final context = FocusManager.instance.primaryFocus!.context!;
+    final texts = find.descendant(
+      of: find.byElementPredicate((element) => element == context),
+      matching: find.byType(Text),
+    );
+
+    return texts.evaluate().isEmpty
+        ? null
+        : tester.widget<Text>(texts.first).data;
+  }
+
+  Future<void> tab(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+  }
+
+  /// The focus is on the card, or on something in it.
+  bool isFocusIn(WidgetTester tester, String amount) => tester
+      .getRect(card(amount))
+      .contains(FocusManager.instance.primaryFocus!.rect.center);
 
   /// What a screen reader is told about [finder].
   SemanticsData read(WidgetTester tester, Finder finder) =>
@@ -168,7 +195,7 @@ void main() {
             'expectStatus': 'waiting',
           },
         });
-        expect(find.text(amount), findsNothing);
+        expect(card(amount, action), findsNothing);
         expect(find.text('2 things to review'), findsOneWidget);
         expect(
           read(tester, find.text(done)).flagsCollection.isLiveRegion,
@@ -199,6 +226,7 @@ void main() {
 
       await app.tap(card('+320.00', 'Other income'));
       await app.waitFor(find.text('Nothing to review'));
+      await waitForChoices(app);
       expect(find.text('+320.00: other income').hitTestable(), findsOneWidget);
     });
 
@@ -239,11 +267,13 @@ void main() {
       expect(find.byType(WarningBlock), findsNothing);
 
       app.server.change();
-      await app.waitFor(
-        find.text('-240.00: already reviewed on another device'),
-      );
+      await app.waitFor(find.text('-240.00: already reviewed'));
       // What it is now.
       expect(find.text('everyday'), findsOneWidget);
+      expect(
+        tester.widget<WarningBlock>(find.byType(WarningBlock)).tone,
+        Tone.info,
+      );
     });
 
     testApp('of what another device has deleted is not an error', (
@@ -259,7 +289,40 @@ void main() {
       expect(find.byType(WarningBlock), findsNothing);
     });
 
-    testApp('whose answer was lost can be repeated', (tester, app) async {
+    for (final (again, done) in [
+      ('Keep as large', '-240.00: kept as large'),
+      // The first one stays, and it can be undone.
+      ('Mark as everyday', '-240.00: already reviewed'),
+    ]) {
+      testApp('whose answer was lost is repeated with "$again"', (
+        tester,
+        app,
+      ) async {
+        final sync = Completer<void>();
+        await openReview(app);
+        app.server
+          ..losesAnswerTo = _command
+          ..syncHeld = sync.future;
+        await app.tap(card('-240.00', 'Keep as large'));
+        await app.waitFor(find.text('Server unavailable'));
+
+        await app.tap(card('-240.00', again));
+        await app.settle();
+        sync.complete();
+
+        await app.waitFor(find.text(done));
+        await waitForChoices(app);
+        expect(app.server.applied, hasLength(1));
+        await app.tap(card('-240.00', 'Undo'));
+        await app.waitFor(card('-240.00', 'Keep as large'));
+        expect(app.server.applied, hasLength(2));
+      });
+    }
+
+    testApp('whose answer was lost is shown when it comes back', (
+      tester,
+      app,
+    ) async {
       final sync = Completer<void>();
       await openReview(app);
       app.server
@@ -277,49 +340,276 @@ void main() {
       expect(app.server.applied, hasLength(1));
     });
 
-    testApp('goes on with the keyboard from where it was', (tester, app) async {
+    for (final size in const [
+      Size(390, 844),
+      Size(390, 480),
+      Size(1440, 900),
+    ]) {
+      testApp('goes on with the keyboard from where it was: ${size.width} × '
+          '${size.height}', (tester, app) async {
+        await openReview(app);
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        // The first card, a difference.
+        for (var i = 0; i < 20 && focused(tester) != 'Mark as everyday'; i++) {
+          await tab(tester);
+        }
+        await app.act(() => tester.sendKeyEvent(LogicalKeyboardKey.enter));
+        await app.waitFor(find.text('-500.00: marked as everyday'));
+        await waitForChoices(app);
+        expect(isFocusIn(tester, '-500.00'), isTrue);
+        await tab(tester);
+        expect(focused(tester), 'Undo');
+        await tab(tester);
+
+        expect(focused(tester), 'Mark as everyday');
+        expect(isFocusIn(tester, '+320.00'), isTrue);
+      });
+    }
+  });
+
+  group('"Undo"', () {
+    for (final (amount, action, assignment) in [
+      ('-240.00', 'Keep as large', 'largeOther'),
+      ('-500.00', 'Mark as everyday', 'everyday'),
+      ('+320.00', 'Other income', 'otherIncome'),
+    ]) {
+      testApp('puts back what was decided with "$action"', (tester, app) async {
+        final semantics = tester.ensureSemantics();
+        await openReview(app);
+        final height = tester.getSize(card(amount)).height;
+        await app.tap(card(amount, action));
+        await app.waitFor(card(amount, 'Undo'));
+        await waitForChoices(app);
+        expect(tester.getSize(card(amount)).height, height);
+        expect(find.bySemanticsLabel('Undo, $amount'), findsOneWidget);
+
+        await app.tap(card(amount, 'Undo'));
+        await app.waitFor(card(amount, action));
+
+        expect(app.server.applied.last['type'], 'unassign');
+        expect(payload(app)['assignment'], {'type': assignment});
+        expect(find.text('3 things to review'), findsOneWidget);
+        final again = card(amount, 'It waits for review again.');
+        expect(again.hitTestable(), findsOneWidget);
+        expect(read(tester, again).flagsCollection.isLiveRegion, isTrue);
+        await waitForChoices(app);
+        await app.tap(card(amount, action));
+        await app.waitFor(card(amount, 'Undo'));
+        semantics.dispose();
+      });
+    }
+
+    testApp('is there for every decision, also after the last one', (
+      tester,
+      app,
+    ) async {
       await openReview(app);
-      String? focused() {
-        final context = FocusManager.instance.primaryFocus!.context!;
-        final texts = find.descendant(
-          of: find.byElementPredicate((element) => element == context),
-          matching: find.byType(Text),
-        );
 
-        return texts.evaluate().isEmpty
-            ? null
-            : tester.widget<Text>(texts.first).data;
+      for (final amount in ['-500.00', '+320.00', '-240.00']) {
+        await app.tap(card(amount, 'Mark as everyday'));
+        await app.waitFor(card(amount, 'Undo'));
+        await waitForChoices(app);
       }
 
-      Future<void> tab() async {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-      }
+      expect(find.text('Nothing to review'), findsOneWidget);
+      expect(find.text('Undo'), findsNWidgets(3));
+      await app.tap(card('-500.00', 'Undo'));
+      await app.waitFor(find.text('1 thing to review'));
+      expect(find.text('Nothing to review'), findsNothing);
+    });
 
-      // The first card, a difference.
-      for (var i = 0; i < 20 && focused() != 'Mark as everyday'; i++) {
-        await tab();
-      }
-      await app.act(() => tester.sendKeyEvent(LogicalKeyboardKey.enter));
-      await app.waitFor(find.text('-500.00: marked as everyday'));
+    testApp('waits for the connection', (tester, app) async {
+      await openReview(app);
+      await app.tap(card('-240.00', 'Keep as large'));
+      await app.waitFor(card('-240.00', 'Undo'));
       await waitForChoices(app);
-      await tab();
 
-      expect(focused(), 'Mark as everyday');
+      await app.goOffline();
+      await app.waitFor(find.text('Server connection needed'));
+
       expect(
         tester
-            .getRect(card('+320.00'))
-            .contains(
-              tester.getCenter(
-                find.byElementPredicate(
-                  (element) =>
-                      element == FocusManager.instance.primaryFocus!.context,
-                ),
-              ),
-            ),
-        isTrue,
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
+            .enabled,
+        isFalse,
+      );
+      expect(
+        find.text(
+          'You can look. You can choose and undo when the connection is back.',
+        ),
+        findsOneWidget,
       );
     });
+
+    testApp('whose answer was lost can be repeated', (tester, app) async {
+      final sync = Completer<void>();
+      await openReview(app);
+      await app.tap(card('-240.00', 'Keep as large'));
+      await app.waitFor(card('-240.00', 'Undo'));
+      await waitForChoices(app);
+      app.server
+        ..losesAnswerTo = _command
+        ..syncHeld = sync.future;
+
+      await app.tap(card('-240.00', 'Undo'));
+      await app.waitFor(card('-240.00', 'Server unavailable'));
+      await app.tap(card('-240.00', 'Undo'));
+      sync.complete();
+
+      await app.waitFor(card('-240.00', 'Keep as large'));
+      expect(find.text('Server unavailable'), findsNothing);
+      expect(find.text('3 things to review'), findsOneWidget);
+    });
+
+    testApp('does not undo what another device has decided since', (
+      tester,
+      app,
+    ) async {
+      final waiting = await openReview(app);
+      await app.tap(card('-240.00', 'Keep as large'));
+      await app.waitFor(card('-240.00', 'Undo'));
+      await waitForChoices(app);
+      app.server.review(waiting.expense, const Everyday());
+
+      await app.tap(card('-240.00', 'Undo'));
+      await app.settle();
+      app.server.change();
+
+      await app.waitFor(find.text('-240.00: already reviewed'));
+      expect(app.server.applied, hasLength(1));
+      expect(
+        app.server.transactions[waiting.expense]!['assignment'],
+        const Everyday().toJson(),
+      );
+    });
+  });
+
+  for (final (name, size, scale) in [
+    ('a phone', const Size(390, 844), 1.0),
+    ('a small phone, a large font', const Size(320, 700), 2.0),
+    ('a wide window', const Size(1440, 900), 1.0),
+  ]) {
+    testApp('a second fast tap decides nothing more: $name', (
+      tester,
+      app,
+    ) async {
+      await openReview(app);
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+
+      for (final (index, (amount, action)) in [
+        ('-500.00', 'Mark as everyday'),
+        ('+320.00', 'Other income'),
+        ('-240.00', 'Keep as large'),
+      ].indexed) {
+        await tester.ensureVisible(card(amount, action));
+        await tester.pumpAndSettle();
+        final place = tester.getCenter(card(amount, action));
+        await app.act(() => tester.tapAt(place));
+        await app.waitFor(card(amount, 'Undo'));
+        await waitForChoices(app);
+
+        await app.act(() => tester.tapAt(place));
+        await app.settle();
+
+        expect(app.server.applied, hasLength(index + 1), reason: amount);
+      }
+    });
+  }
+
+  testApp('after an app update the queue is not called empty', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    addWaiting(app, card);
+    app.server
+      ..editFeed = _withThree
+      ..change();
+    await app.waitFor(find.text('3 things to review'));
+    await app.goOffline();
+    final db = app.session.db;
+    await app.act(() async {
+      await db.delete(db.reviewItems).go();
+      await db
+          .update(db.syncState)
+          .write(const SyncStateCompanion(rev: Value(0)));
+      await db.load();
+    });
+    await app.waitUntil(
+      () => find.byType(Badge).evaluate().every((e) => !_isShown(e)),
+    );
+
+    // The feed counts what cannot be shown yet.
+    expect(find.text('3 things to review'), findsNothing);
+    await openReviewTab(app);
+    expect(find.text('The transactions are not loaded yet'), findsOneWidget);
+    expect(find.text('Nothing to review'), findsNothing);
+  });
+
+  testApp('a card says why it is there and what a choice changes', (
+    tester,
+    app,
+  ) async {
+    final waiting = await openReview(app);
+    const forNow =
+        'For now it counts as everyday spending. "Mark as everyday" '
+        'leaves it there, "Keep as large" takes it out.';
+    const refund =
+        'For now it counts as a refund and lowers your everyday '
+        'spending. "Mark as everyday" leaves it so, "Other income" takes it '
+        'out.';
+    const threshold = 'At or above your threshold of 200.00.';
+
+    expect(card('-240.00', threshold), findsOneWidget);
+    expect(card('-240.00', forNow), findsOneWidget);
+    expect(card('+320.00', threshold), findsOneWidget);
+    expect(card('+320.00', refund), findsOneWidget);
+    expect(card('-500.00', threshold), findsNothing);
+    expect(card('-500.00', forNow), findsOneWidget);
+    expect(
+      card(
+        '-500.00',
+        'Forgot an expense since the balance before this one? Add it with the '
+            'time you paid, and the difference gets smaller. The time "now" does '
+            'not help: it is after this balance. Decide about the rest here.',
+      ),
+      findsOneWidget,
+    );
+
+    // Corrected to a small one, or left for later by the user.
+    app.server
+      ..transactions[waiting.expense]!['amount'] = -19999
+      ..transactions[waiting.inflow]!['amount'] = 20000
+      ..change();
+    await app.waitFor(find.text('-199.99'));
+    expect(card('-199.99', threshold), findsNothing);
+    expect(card('-199.99', forNow), findsOneWidget);
+    expect(card('+200.00', threshold), findsOneWidget);
+  });
+
+  testApp('on a savings account a choice changes no everyday spending', (
+    tester,
+    app,
+  ) async {
+    final (card: _, cash: _, :savings) = await openFeed(app);
+    app.server
+      ..addToReview(
+        app.server.addTransaction(savings, -30000, columns: {'kind': 'large'}),
+      )
+      ..change();
+    await openReviewTab(app);
+    await app.waitFor(find.text('-300.00'));
+
+    expect(
+      find.text(
+        'It is a savings account: your everyday spending does not change.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('For now it counts'), findsNothing);
   });
 
   testApp('a record from this device is corrected and still waits', (
@@ -341,6 +631,26 @@ void main() {
     expect(find.text('3 things to review'), findsOneWidget);
   });
 
+  testApp('a record from this device can be deleted from its edit', (
+    tester,
+    app,
+  ) async {
+    await openReview(app);
+    await app.tap(card('-240.00', 'Edit'));
+    await app.waitFor(find.byType(EditTransactionScreen));
+
+    await app.tap(find.text('Delete'));
+    await app.waitFor(find.byType(DeleteTransactionScreen));
+    await app.tap(find.text('Delete'));
+
+    await app.waitFor(find.text('2 things to review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditTransactionScreen), findsNothing);
+    expect(find.byType(DeleteTransactionScreen), findsNothing);
+    expect(find.text('-240.00'), findsNothing);
+    expect(find.text('The transaction is deleted'), findsOneWidget);
+  });
+
   testApp('without a connection the queue can only be read', (
     tester,
     app,
@@ -352,7 +662,7 @@ void main() {
 
     expect(
       find.text(
-        'You can look, choices are available when the connection is back.',
+        'You can look. You can choose and undo when the connection is back.',
       ),
       findsOneWidget,
     );
@@ -444,23 +754,33 @@ void main() {
     });
   });
 
+  testApp('Tab goes through every card before the menu', (tester, app) async {
+    await openReview(app);
+    tester.view.physicalSize = const Size(390, 480);
+    await tester.pumpAndSettle();
+    final seen = <String?>[];
+
+    for (var i = 0; i < 20 && !seen.contains('Feed'); i++) {
+      await tab(tester);
+      seen.add(focused(tester));
+    }
+
+    expect(seen.sublist(seen.indexOf('Mark as everyday')), [
+      'Mark as everyday',
+      'Keep as large',
+      'Mark as everyday',
+      'Other income',
+      'Edit',
+      'Mark as everyday',
+      'Keep as large',
+      'Edit',
+      'Feed',
+    ]);
+  });
+
   testApp('the button of the feed leads to the queue', (tester, app) async {
     final (:card, cash: _, savings: _) = await openFeed(app);
-    app.server.editFeed = (feed) {
-      final next = regular(feed);
-
-      return FeedView(
-        rev: next.rev,
-        computedFor: next.computedFor,
-        canSpend: next.canSpend,
-        current: CurrentPeriodView(
-          kind: next.current.kind,
-          start: next.current.start,
-          balances: next.current.balances,
-          reviewCount: 3,
-        ),
-      );
-    };
+    app.server.editFeed = _withThree;
     addWaiting(app, card);
     app.server.change();
     await app.waitFor(find.text('3 things to review'));
@@ -526,6 +846,23 @@ void main() {
     // What it is, and what it became.
     expect(find.textContaining('other income'), findsNWidgets(2));
   });
+}
+
+/// Three things wait.
+FeedView _withThree(FeedView feed) {
+  final next = regular(feed);
+
+  return FeedView(
+    rev: next.rev,
+    computedFor: next.computedFor,
+    canSpend: next.canSpend,
+    current: CurrentPeriodView(
+      kind: next.current.kind,
+      start: next.current.start,
+      balances: next.current.balances,
+      reviewCount: 3,
+    ),
+  );
 }
 
 bool _isShown(Element element) => (element.widget as Badge).isLabelVisible;

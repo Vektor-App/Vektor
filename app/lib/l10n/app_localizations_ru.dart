@@ -1060,11 +1060,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewEmptyText => 'Здесь появятся крупные и непонятные операции.';
 
   @override
-  String get reviewNote => 'Повседневные траты уже учтены.';
+  String get reviewNote => 'В остатках они уже есть. Скажите, что это было.';
 
   @override
   String get reviewOfflineText =>
-      'Посмотреть можно сейчас, а решить — когда появится связь.';
+      'Посмотреть можно сейчас, а решить и отменить — когда появится связь.';
 
   @override
   String get reviewUnsentText =>
@@ -1086,6 +1086,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewBalanceHigher => 'Остаток больше, чем насчитало приложение.';
 
   @override
+  String reviewThreshold(String threshold) {
+    return 'Не меньше вашего порога $threshold.';
+  }
+
+  @override
+  String get reviewExpenseNow =>
+      'Пока считается повседневной тратой. «Отметить повседневной» так и оставит, «Оставить крупной» уберёт её из повседневных.';
+
+  @override
+  String get reviewIncomeNow =>
+      'Пока считается возвратом и уменьшает повседневные траты. «Отметить повседневной» так и оставит, «Другой доход» на них не влияет.';
+
+  @override
+  String get reviewSavingsAccount =>
+      'Это накопительный счёт: повседневные траты не изменятся.';
+
+  @override
+  String get reviewForgotExpense =>
+      'Забыли записать трату после прошлого остатка? Добавьте её со временем оплаты, и разница уменьшится. Время «сейчас» не подойдёт: оно позже этого остатка. Остальное решите здесь.';
+
+  @override
+  String get reviewForgotIncome =>
+      'Забыли записать доход после прошлого остатка? Добавьте его со временем, когда он пришёл, и разница уменьшится. Время «сейчас» не подойдёт: оно позже этого остатка. Остальное решите здесь.';
+
+  @override
+  String get reviewAgain => 'Снова ждёт разбора.';
+
+  @override
   String reviewDoneEveryday(String amount) {
     return '$amount: теперь повседневная';
   }
@@ -1101,8 +1129,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String reviewDoneElsewhere(String amount) {
-    return '$amount: уже разобрана на другом устройстве';
+  String reviewDoneBefore(String amount) {
+    return '$amount: уже разобрана';
   }
 
   @override
@@ -1934,6 +1962,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionDeleteTitle => 'Удалить операцию?';
+
+  @override
+  String get transactionDeleted => 'Операция удалена';
 
   @override
   String get transactionDeleteText => 'Вернуть её будет нельзя.';

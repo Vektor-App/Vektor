@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
+import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
@@ -209,6 +211,88 @@ void main() {
       );
     });
   }
+
+  testApp('of two errors the one at the focus is seen', (tester, app) async {
+    app.server.users['alex'] = (password: password, isTemporary: false);
+    await show(tester, app, 640, 2);
+    await app.signIn();
+    unawaited(
+      Navigator.of(tester.element(find.byType(MainScreen))).push(
+        MaterialPageRoute<void>(builder: (_) => const NewPasswordScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await fill(tester, ['', 'another horse', 'another house']);
+
+    await tester.showKeyboard(fields().last);
+    await app.act(
+      () => tester.testTextInput.receiveAction(TextInputAction.done),
+    );
+    await settle(tester);
+
+    expect(find.text(texts.newPasswordNotRepeated), findsOneWidget);
+    expectWhole(tester, find.text(texts.passwordEmpty));
+    expectWhole(tester, fields().first);
+  });
+
+  testApp('a screen reader reaches the field below the message', (
+    tester,
+    app,
+  ) async {
+    await show(tester, app, 640, 2);
+    await fill(tester, ['vektor.example.org', 'alex', 'wrong horse']);
+    await submit(tester, app, withKey: true);
+    final label = tester.getRect(fields().last);
+    expect(label.bottom, greaterThan(640 - _keyboard));
+
+    tester.semantics.performAction(
+      find.semantics.byLabel(RegExp(texts.signInPassword)),
+      SemanticsAction.showOnScreen,
+      checkForAction: false,
+    );
+    await tester.pump();
+
+    expectWhole(tester, fields().last);
+  });
+
+  testApp('a refused amount is seen with its reason', (tester, app) async {
+    app.server
+      ..settings['setup_step'] = 'threshold'
+      ..commandRefusal = (
+        'invalidPayload',
+        const {'field': 'payload.thresholds'},
+      );
+    await show(tester, app, 568, 2);
+    await app.signIn();
+    await app.waitFor(fields());
+    await fill(tester, ['200']);
+
+    await submit(tester, app, withKey: true);
+
+    expectWhole(tester, find.text(texts.amountRefused));
+  });
+
+  testApp('a refusal that ends the form is seen', (tester, app) async {
+    app.server
+      ..addAccount('Cash')
+      ..commandRefusal = ('accountHasTransactions', const {});
+    await show(tester, app, 400, 2);
+    await app.signIn();
+    for (final step in [
+      find.text(texts.more),
+      find.text(texts.accounts),
+      find.byTooltip(RegExp('Cash')),
+    ]) {
+      await app.waitFor(step);
+      await app.tap(step);
+    }
+    await app.waitFor(find.byType(DeleteAccountScreen));
+
+    await app.submit();
+    await settle(tester);
+
+    expectWhole(tester, find.text(texts.accountHasTransactions));
+  });
 
   testApp('the field is seen again as soon as something is typed', (
     tester,

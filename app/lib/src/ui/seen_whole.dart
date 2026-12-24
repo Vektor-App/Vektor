@@ -15,11 +15,19 @@ class SeenWhole extends SingleChildRenderObjectWidget {
     super.key,
   });
 
-  /// Scrolls to the message below [root], if there is one.
-  static void showMessage(RenderObject root) {
-    if (root is _RenderSeenWhole && root.hasMessage) return root.showOnScreen();
+  /// Scrolls to the first message below [root], if there is one.
+  static void showMessage(RenderObject root) => _show(root);
 
-    root.visitChildren(showMessage);
+  static bool _show(RenderObject root) {
+    if (root is _RenderSeenWhole && root.hasMessage) {
+      root.showOnScreen();
+      return true;
+    }
+
+    var isShown = false;
+    root.visitChildren((child) => isShown = isShown || _show(child));
+
+    return isShown;
   }
 
   /// False: nothing special.
@@ -50,7 +58,10 @@ class _RenderSeenWhole extends RenderProxyBox {
   }) {
     final viewport = RenderAbstractViewport.maybeOf(this) as RenderBox?;
 
-    if (!hasMessage || viewport == null) {
+    // Without a part of it a screen reader asks for exactly this [descendant].
+    final isAsked = descendant != null && rect == null;
+
+    if (!hasMessage || isAsked || viewport == null) {
       return super.showOnScreen(
         descendant: descendant,
         rect: rect,

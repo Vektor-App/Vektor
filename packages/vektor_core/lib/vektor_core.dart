@@ -17,6 +17,8 @@ export 'src/plan/payment_frequency.dart';
 export 'src/plan/plan_item_data.dart';
 export 'src/plan/priority_ref.dart';
 export 'src/random/random_source.dart';
+export 'src/sync/change.dart';
+export 'src/sync/sync_batch.dart';
 export 'src/time/clock.dart';
 export 'src/time/local_date.dart';
 export 'src/time/snapshot_moment.dart';

@@ -16,6 +16,7 @@ import 'package:vektor_server/src/store/command_store.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
 import 'package:vektor_server/src/store/rev_notifier.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 import 'test_database.dart';
 
@@ -52,6 +53,8 @@ class AuthHarness {
       checkDatabase: db.ping,
       auth: auth,
       commands: testCommandService(db, clock, revs),
+      sync: SyncStore(db),
+      revs: revs,
       clock: clock,
       log: Log(clock, log),
     ).handler;
@@ -173,6 +176,10 @@ class AuthHarness {
     body: {'id': id ?? random.uuid(), 'type': type, 'payload': payload},
   );
 
+  /// [wait] is in seconds.
+  Future<Reply> sync(String token, {int since = 0, int wait = 0}) =>
+      request('GET', '/v1/sync?since=$since&wait=$wait', token: token);
+
   /// The id of the open session of [login] on [deviceId].
   Future<String> sessionId(String login, String deviceId) async {
     final found = await rows(
@@ -214,17 +221,7 @@ class AuthHarness {
     await (blocker ?? db).transaction((tx) async {
       await tx.execute(hold);
       reply = send();
-      final waited = Stopwatch()..start();
-
-      while ((await rows(
-            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-            'AND datname = current_database()',
-          )).length <
-          requests) {
-        if (waited.elapsed > const Duration(seconds: 10)) {
-          fail('The request does not wait for a lock');
-        }
-      }
+      await waitForLock(db, requests);
 
       for (final sql in change) {
         await tx.execute(sql);
@@ -250,6 +247,23 @@ class AuthHarness {
     ];
 
     return content.map((row) => row.single).join('\n');
+  }
+}
+
+/// Completes when [requests] transactions of the database wait for a lock.
+Future<void> waitForLock(Db db, [int requests = 1]) async {
+  final waited = Stopwatch()..start();
+
+  while ((await db.transaction(
+        (tx) => tx.execute(
+          "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+          'AND datname = current_database()',
+        ),
+      )).length <
+      requests) {
+    if (waited.elapsed > const Duration(seconds: 10)) {
+      fail('The request does not wait for a lock');
+    }
   }
 }
 

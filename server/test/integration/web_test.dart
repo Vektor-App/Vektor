@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:vektor_core/testing.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/log.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
 
@@ -66,6 +67,8 @@ void main() {
       },
       auth: server.auth,
       commands: testCommandService(server.db, clock),
+      sync: SyncStore(server.db),
+      revs: server.revs,
       clock: clock,
       log: Log(clock, output),
       web: web.parent,

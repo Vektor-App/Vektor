@@ -10,6 +10,7 @@ import 'package:vektor_server/src/http/request_log.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
 import '../support/database_proxy.dart';
@@ -49,6 +50,8 @@ void main() {
       checkDatabase: () async {},
       auth: server.auth,
       commands: testCommandService(server.db, clock),
+      sync: SyncStore(server.db),
+      revs: server.revs,
       clock: clock,
       log: log,
     );

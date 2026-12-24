@@ -6,6 +6,8 @@ import 'package:vektor_core/testing.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/db.dart';
+import 'package:vektor_server/src/store/rev_notifier.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
 import '../support/database_proxy.dart';
@@ -31,6 +33,8 @@ void main() {
       checkDatabase: db.ping,
       auth: testAuthService(db, clock),
       commands: testCommandService(db, clock),
+      sync: SyncStore(db),
+      revs: RevNotifier(),
       clock: clock,
       log: Log(clock, output),
     ).handler;

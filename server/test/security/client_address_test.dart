@@ -6,6 +6,7 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/log.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
 
@@ -24,6 +25,8 @@ void main() {
       checkDatabase: server.db.ping,
       auth: server.auth,
       commands: testCommandService(server.db, server.clock),
+      sync: SyncStore(server.db),
+      revs: server.revs,
       clock: server.clock,
       log: Log(server.clock, server.log),
       trustedProxy: trustedProxy == null ? null : InternetAddress(trustedProxy),

@@ -15,6 +15,7 @@ import 'package:vektor_server/src/store/command_store.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
 import 'package:vektor_server/src/store/rev_notifier.dart';
+import 'package:vektor_server/src/store/sync_store.dart';
 
 void main() {
   const clock = SystemClock();
@@ -93,6 +94,8 @@ Future<void> _run(Clock clock, Log log) async {
         checkDatabase: db.ping,
         auth: auth,
         commands: CommandService(CommandStore(db, revs), clock),
+        sync: SyncStore(db),
+        revs: revs,
         clock: clock,
         log: log,
         web: hasWeb ? web : null,
@@ -115,7 +118,7 @@ Future<void> _run(Clock clock, Log log) async {
 
       await stop;
       purges.cancel();
-      await _close(server);
+      await _close(server, revs);
     }
   } catch (e) {
     log.error('server', e);
@@ -129,9 +132,11 @@ Future<void> _run(Clock clock, Log log) async {
 }
 
 /// Lets open requests finish within [httpStopTimeout], then cuts them:
-/// [HttpServer.close] does not wait for them itself.
-Future<void> _close(HttpServer server) async {
+/// [HttpServer.close] does not wait for them itself. Those that wait for changes
+/// are answered at once.
+Future<void> _close(HttpServer server, RevNotifier revs) async {
   await server.close();
+  await revs.close();
   final waited = Stopwatch()..start();
 
   while (server.connectionsInfo().total > 0 &&

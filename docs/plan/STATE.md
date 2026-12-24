@@ -150,6 +150,7 @@
 | 2026-12-24 | `VEKTOR_TRUSTED_PROXY` is one IP address; the server does not start with a wrong value | orchestrator, to be confirmed by the user | design.md, deploy.md |
 | 2026-12-24 | `login_locked` is logged once per lock and a busy server is not logged there: refused requests must not fill the disk | orchestrator, to be confirmed by the user | design.md §4.5, deploy.md §11 |
 | 2026-12-24 | The log keeps the login of existing accounts only, the lock key is a SHA-256 of the login without a secret: a password typed into the login field is not stored as text | orchestrator, to be confirmed by the user | design.md §4.5, §5 |
+| 2026-12-24 | One long-poll per session; a client whose wait ends early without changes pauses for 2 s, so two browser tabs do not end each other in a loop | orchestrator, to be confirmed by the user | design.md §4.4, phase 12 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -217,3 +218,4 @@
 | 8 — Sign-in core and `vektor-admin` | ✅ | all local commands green, 2 review rounds; `vektor-admin` on the deployed container still to be checked by the user | user lock, dummy hash and the 1 MiB body limit taken from phases 9 and 10 | 2026-12-24 |
 | 9 — Sign-in limits, expiry, audit log | ✅ | all local commands green, 2 security review rounds without blocker or major | migration 003 replaces the empty `login_throttle` columns; the proxy limit and a forged `X-Forwarded-For` still to be checked by the user after the deploy (deploy §10) | 2026-12-24 |
 | 10 — Command pipeline | ✅ | all local commands green, 2 review rounds | idle expiry, `last_seen_at` and the purge of ended sessions taken from phase 9; currencies and thresholds of `UpdateSettings` wait for phase 15 | 2026-12-24 |
+| 11 — Sync endpoint | ✅ | all local commands green | sync rows use the column names; a closed connection is noticed only when the wait ends (≤ 25 s); after a rollback an entity unknown to the old image makes sync answer 500 | 2026-12-24 |

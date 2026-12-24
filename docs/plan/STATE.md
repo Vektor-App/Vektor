@@ -135,6 +135,8 @@
 | 2026-12-24 | Currencies are set in `UpdateSettings`. The primary one is fixed once there is an account or an active or broken pair, the second one once there is an account in it; a change of currency needs a new threshold | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | Money in JSON is `{"minor", "currency"}`; amounts stay within ±(2^53 − 1), so the web client counts exactly; "every N periods" is at most 120 | orchestrator, to be confirmed by the user | design.md §4.1, §8 |
 | 2026-12-24 | Commands are read strictly, stored data skips unknown fields, the client skips records it cannot read: an older app works with a newer server | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | Logins: 1–200 characters, no spaces, case-sensitive; passwords up to 1,000 characters; the sign-in answer carries `user {id, login}`, errors are `{"code", "params"}`; `reset-password` also lifts the sign-in lock | orchestrator, to be confirmed by the user | design.md |
+| 2026-12-24 | A second sign-in from the same device keeps both sessions for now, to be decided before the device screen | orchestrator, to be confirmed by the user | plan/implementation.md phase 14 |
 
 ## Open questions
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
@@ -195,3 +197,4 @@
 | 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |
 | 2 — Server health and first e2e | ✅ | all local commands green on the merged code, 2 review rounds | `test-pg` on port 5434 locally; pool of 10 connections, stop within 8 s; Gradle constraints for guava and junit in debug and profile; `postgres` 3.7.2 (3.8.0 was 3 days old) | 2026-12-24 |
 | 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |
+| 8 — Sign-in core and `vektor-admin` | ✅ | all local commands green, 2 review rounds; `vektor-admin` on the deployed container still to be checked by the user | user lock, dummy hash and the 1 MiB body limit taken from phases 9 and 10 | 2026-12-24 |

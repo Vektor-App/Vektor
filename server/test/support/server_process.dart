@@ -4,6 +4,22 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+/// Compiles `bin/<name>.dart` into `build/<name>`.
+Future<void> buildBinary(String name) async {
+  Directory('build').createSync();
+  final result = await Process.run(Platform.resolvedExecutable, [
+    'compile',
+    'exe',
+    'bin/$name.dart',
+    '-o',
+    'build/$name',
+  ]);
+
+  if (result.exitCode != 0) {
+    throw StateError('${result.stdout}${result.stderr}');
+  }
+}
+
 /// The compiled server binary. It is the same file `tool/with_server.sh` runs.
 class ServerProcess {
   ServerProcess._(this._process) {
@@ -18,27 +34,12 @@ class ServerProcess {
         .then((_) => _changes.close());
   }
 
-  static const _binary = 'build/server';
-
-  static Future<void> build() async {
-    Directory('build').createSync();
-    final result = await Process.run(Platform.resolvedExecutable, [
-      'compile',
-      'exe',
-      'bin/server.dart',
-      '-o',
-      _binary,
-    ]);
-
-    if (result.exitCode != 0) {
-      throw StateError('${result.stdout}${result.stderr}');
-    }
-  }
+  static Future<void> build() => buildBinary('server');
 
   static Future<ServerProcess> start(String databaseUrl) async {
     final server = ServerProcess._(
       await Process.start(
-        _binary,
+        'build/server',
         [],
         environment: {'DATABASE_URL': databaseUrl, 'VEKTOR_HTTP_PORT': '0'},
       ),

@@ -3,9 +3,12 @@ import 'dart:io';
 
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_server/src/auth/auth_service.dart';
+import 'package:vektor_server/src/auth/password_hasher.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/limits.dart';
 import 'package:vektor_server/src/log.dart';
+import 'package:vektor_server/src/store/auth_store.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
 
@@ -48,7 +51,13 @@ Future<void> _run(Clock clock, Log log) async {
     await Future.any([Migrator(db, migrations, log).run(), stop]);
 
     if (!isStopping) {
-      final api = HttpApi(checkDatabase: db.ping, clock: clock, log: log);
+      final random = SecureRandomSource();
+      final api = HttpApi(
+        checkDatabase: db.ping,
+        auth: AuthService(AuthStore(db), PasswordHasher(random), clock, random),
+        clock: clock,
+        log: log,
+      );
       final server = await shelf_io.serve(
         api.handler,
         InternetAddress.anyIPv4,

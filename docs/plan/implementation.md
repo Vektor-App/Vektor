@@ -238,12 +238,13 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 2. Tokens 32 bytes and temporary passwords 16 characters (rejection sampling) from `RandomSource`; only SHA-256 of a token is stored; 72 h expiry; session of a temporary password ends at `temp_password_expires_at`.
 3. `changePassword` checks `PasswordPolicy` and ends the other sessions; `authenticate` throws `SessionExpired` / `SessionTerminated` by end reason (V1).
 4. `AdminCli`: `create-user`, `reset-password`, `list-users` through `AuthService` only; no password arguments; errors "login already exists", "user not found" with exit code 1.
-5. `AuthLog` writes `auth_events` (`user_created`, login ok/failed/busy, password changed, session ended, reset); no passwords or tokens.
+5. Body limit 1 MiB for every route → 413, with a place for a limit per path (phase 54); passwords over 1,000 characters are not hashed. Routes that need a session are registered only in `SessionRouter`, which passes them the `AuthContext`.
+6. `AuthLog` writes `auth_events` (`user_created`, login ok/failed/busy, password changed, session ended, reset); no passwords or tokens.
 
 **Tests that must go green:**
 - E2E: `S-29` printed once, first sign-in demands a change, reset ends sessions, list has logins and dates only — `server/test/e2e/admin_test.dart`; `S-29a`, `S-29b`
 - Integration: `S-29c`, `S-2e`, `S-2h`
-- Security: `S-29e` no sign-up or admin routes, `test_no_signup_or_admin_routes`, `test_raw_token_never_stored`, `test_hash_semaphore_returns_login_busy`, `test_auth_log_has_no_secrets`
+- Security: `S-29e` no sign-up or admin routes, `test_no_signup_or_admin_routes`, `test_raw_token_never_stored`, `test_hash_semaphore_returns_login_busy`, `test_auth_log_has_no_secrets`, `test_body_limit_413`
 - Contract: `SeededRandomSource` and `SecureRandomSource` satisfy the same length and format checks
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security test/e2e)`; `scenarios.py tests app server packages --only S-29,S-29a,S-29b,S-29c,S-2e,S-2h`. `👤 user` after the next deploy: `pct exec <ctid> -- vektor-admin create-user <login>` and `list-users` work without typing a secret.
@@ -262,10 +263,11 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 1. Throttle per login string (existing or not): 5 fails → 15 min, shared with current-password checks; reset on success and when the lock ends; `loginBusy` not counted. Order: throttle → `verify` (dummy hash for unknown logins) → temporary-password expiry.
 2. Purge at server start and then every 24 h by a timer in `bin/server.dart`: `auth_events` older than 90 days, `login_throttle` rows with `locked_until` older than 1 day; 90-day idle expiry; ended sessions other than `idle` purged after 180 days; `last_seen_at` written at most every 10 min.
 3. Client IP = `X-Forwarded-For` only from `VEKTOR_TRUSTED_PROXY`.
-4. `👤 user` After the next deploy: deploy §10 checks of the proxy limit and of a forged `X-Forwarded-For`.
+4. `resetPassword` deletes the `login_throttle` row of the login: the new temporary password works at once.
+5. `👤 user` After the next deploy: deploy §10 checks of the proxy limit and of a forged `X-Forwarded-For`.
 
 **Tests that must go green:**
-- Integration: `S-2a`, `S-2c`, `S-2f`, `S-2i`; `test_wrong_current_password_locks_sign_in`, `test_failed_count_resets` (password change only; `S-2d` and `S-2n` also need account deletion, phase 61)
+- Integration: `S-2a`, `S-2c`, `S-2f`, `S-2i`; `test_wrong_current_password_locks_sign_in`, `test_reset_password_lifts_lock`, `test_failed_count_resets` (password change only; `S-2d` and `S-2n` also need account deletion, phase 61)
 - Security: `test_unknown_login_same_response`, `test_session_end_reasons` (password changed, reset, temporary expired, unknown token, idle incl. 400 days; other rows added in phase 10 and phase 61), `test_xff_ignored_from_untrusted_peer`, `test_auth_events_purged_after_90_days`
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `scenarios.py tests app server packages --only S-2a,S-2c,S-2f,S-2i`.
@@ -288,11 +290,10 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 1. `CommandService.execute`: one transaction — `pg_advisory_xact_lock` (pair commands: both users in id order) → `applied_commands` → handler → `ChangeLog.record` (compacting) → rev → insert → commit → `RevNotifier.bump`. PG error → 503.
 2. `ScopedDb.query` parameters only, called only from store functions; upserts have `user_id` in the conflict target.
 3. Wire `AuthService` to the change log: every start or end of a session runs under the user's lock and records `sessions` with a rev bump; `last_seen_at` does not bump the rev (§4.5).
-4. Body limit 1 MiB → 413.
 
 **Tests that must go green:**
 - Integration: `S-2g`, `S-28f`
-- Security: `test_body_limit_413`, `test_session_end_reasons` (logout, terminated, 180-day purge)
+- Security: `test_session_end_reasons` (logout, terminated, 180-day purge)
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `semgrep --config tool/semgrep --error`; `scenarios.py tests app server packages --only S-2g,S-28f`.
 
@@ -378,6 +379,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Files / modules:** `app/lib/src/ui/auth/` (sign in, new password, devices), `ui/more/`, `app/lib/src/local/sign_out.dart` (`SignOut.run`, `wipeAfterTermination`), `server/test/support/seed_server.dart`
 
 **Steps:**
+0. Before the devices screen, ask the user: a second sign-in from the same device keeps both sessions, so the device is listed twice; keep, or end the old session (needs a new end reason).
 1. Screens and every state of `ui.md` rows 1, 2, 39; actions start in `onPressed`, result shown with `FutureBuilder`; address and login prefilled from `SessionPrefs`; `deviceId` created at install.
 2. `SignOut`: warning with the number of unsent records → `logout` → `wipe` → clear token. `onWipe` → `wipeAfterTermination`. `SessionExpired` keeps data.
 3. After sign-in an empty main screen with `BottomBar` / `SideBar` placeholders opens (setup: phase 17, feed: phase 19). "More" lists Devices and Sign out; later phases add their entries.

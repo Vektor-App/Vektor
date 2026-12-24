@@ -11,6 +11,7 @@ import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
 
+import '../support/auth_harness.dart';
 import '../support/database_proxy.dart';
 import '../support/server_process.dart';
 import '../support/test_database.dart';
@@ -43,12 +44,18 @@ void main() {
   }
 
   test('test_request_log_has_no_body', () async {
-    final api = HttpApi(checkDatabase: () async {}, clock: clock, log: log);
+    final server = await AuthHarness.start();
+    final api = HttpApi(
+      checkDatabase: () async {},
+      auth: server.auth,
+      clock: clock,
+      log: log,
+    );
 
-    expect(await post(api.handler), 404);
+    expect(await post(api.handler), 401);
     expect(
       output.toString(),
-      '2026-12-24T00:00:00.000Z info POST /v1/commands 404 0ms user=-\n',
+      '2026-12-24T00:00:00.000Z info POST /v1/commands 401 0ms user=-\n',
     );
   });
 

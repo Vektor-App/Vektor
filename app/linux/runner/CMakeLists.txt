@@ -24,8 +24,9 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # libgcc_s goes before the engine. The engine exports its own _Unwind_*
 # functions, and with them an exception that a plugin throws and catches itself
 # ends the process: flutter_secure_storage does so without a keyring.
-target_link_options(${BINARY_NAME} PRIVATE "LINKER:--no-as-needed")
-target_link_libraries(${BINARY_NAME} PRIVATE gcc_s)
+# The runner itself does not use it, hence --no-as-needed, for it alone.
+target_link_libraries(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" gcc_s "-Wl,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

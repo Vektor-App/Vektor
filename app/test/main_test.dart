@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,22 @@ void main() {
       utf8.decode(file!.readAsBytesSync()),
       startsWith('not a database at all'),
     );
+  });
+
+  // The text of a database error can hold data of the user.
+  testWidgets('the log has only the type of the error', (tester) async {
+    SharedPreferencesAsyncPlatform.instance = _BrokenPreferences();
+    final log = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => log.add(message);
+
+    try {
+      await start(tester);
+    } finally {
+      debugPrint = print;
+    }
+
+    expect(log, ['The start has failed: FormatException']);
   });
 
   testWidgets('preferences that cannot be read, in Russian', (tester) async {

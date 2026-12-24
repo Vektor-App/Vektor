@@ -335,6 +335,7 @@ class SyncEngine {
       changes: changes,
       hasMore: false,
       feed: page.feed,
+      feedJson: page.feedJson,
     );
   }
 

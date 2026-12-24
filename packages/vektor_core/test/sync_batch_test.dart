@@ -42,4 +42,33 @@ void main() {
 
     expect(batch.changes.single.entity, 'rockets');
   });
+
+  test(
+    'a feed stays as the server has sent it, also one that cannot be read',
+    () {
+      const readable = {
+        'rev': 7,
+        'computedFor': '2026-12-24',
+        'current': <String, Object?>{},
+        'canSpend': {
+          'untilPayout': {'minor': 5, 'currency': 'EUR'},
+        },
+      };
+
+      for (final (feed, isReadable) in [
+        ({...readable, 'news': 1}, true),
+        ({...readable, 'canSpend': 5}, false),
+      ]) {
+        final batch = SyncBatch.fromJson({
+          'rev': 7,
+          'changes': <Object?>[],
+          'hasMore': false,
+          'feed': feed,
+        });
+
+        expect(batch.feed != null, isReadable);
+        expect(batch.toJson()['feed'], feed);
+      }
+    },
+  );
 }

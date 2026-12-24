@@ -97,6 +97,9 @@ class FakeServer {
   /// Changes the feed: by default only the [balances] are in it, entered today.
   FeedView Function(FeedView feed)? editFeed;
 
+  /// Fields of the feed of a newer server, instead of the usual ones.
+  var newerFeed = const <String, Object?>{};
+
   final _results = <String, Object?>{};
   final _deletedAccounts = <String>{};
   var _rev = 1;
@@ -325,7 +328,7 @@ class FakeServer {
       ],
     ],
     'hasMore': false,
-    'feed': ?_feed()?.toJson(),
+    if (_feed()?.toJson() case final feed?) 'feed': {...feed, ...newerFeed},
   };
 
   FeedView? _feed() {

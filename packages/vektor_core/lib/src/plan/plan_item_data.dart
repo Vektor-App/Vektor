@@ -69,6 +69,9 @@ sealed class PlanItemData {
     },
   );
 
+  /// The kind of the plan item: `type` in the JSON.
+  String get type => toJson()['type']! as String;
+
   /// Empty when the data can be saved. Rules that need the current date or
   /// other rows are checked by the server.
   List<FieldError> validate();
@@ -157,7 +160,9 @@ class MandatoryPayment extends PlanItemData {
       ..._amount('amount', amount),
       for (final error in frequency.validate())
         FieldError('frequency.${error.field}', error.code),
-      if (from == null && frequency is EveryNPeriods) const FieldError('from'),
+      if (from == null && frequency is EveryNPeriods ||
+          from != null && from.year > maxPlanYear)
+        const FieldError('from'),
       if (from != null && to != null && to.compareTo(from) < 0)
         const FieldError('to'),
     ];

@@ -1,0 +1,391 @@
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../engine/period_calendar.dart';
+import '../../engine/state_loader.dart';
+import '../../engine/user_state.dart';
+import '../../store/period_store.dart';
+import '../../store/plan_store.dart';
+import '../../store/scoped_db.dart';
+import '../command_handler.dart';
+
+/// The plan and its versions (UC-10). A version is never changed: each event
+/// adds one with what was before it and after it.
+class PlanHandler implements CommandHandler {
+  PlanHandler(this._clock, this._random);
+
+  final Clock _clock;
+  final RandomSource _random;
+
+  @override
+  Future<Object?> handle(ScopedDb db, Command command) async {
+    final state = await StateLoader.load(db);
+
+    return switch (command) {
+      AddPlanItem() => _add(db, state, command),
+      RevisePlanItem() => _revise(db, state, command),
+      DeletePlanItem() => _delete(db, state, command),
+      UndoPlanVersion() => _undo(db, state, command),
+      _ => throw ArgumentError.value(command, 'command'),
+    };
+  }
+
+  Future<Object?> _add(
+    ScopedDb db,
+    UserState? state,
+    AddPlanItem command,
+  ) async {
+    final AddPlanItem(:data, :effectiveFrom) = command;
+
+    // The currency or the time zone is not set yet.
+    if (state == null) throw DomainError.invalidPayload('payload.data');
+
+    _checkDate(state, effectiveFrom);
+    _checkData(state, data);
+
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.added,
+      effectiveFrom: effectiveFrom,
+      data: data,
+    );
+    final item = PlanItem(id: _random.uuid(), versions: [version]);
+
+    if (_overlapsAnother(state, item)) {
+      throw DomainError.invalidPayload('payload.kind');
+    }
+
+    await insertPlanItem(db, id: item.id, kind: data.type);
+    await _insertVersion(db, item.id, version, reason: command.reason);
+
+    if (data is IncomeSchedule) await _updateNextPayout(db, state, item);
+
+    return {'itemId': item.id};
+  }
+
+  Future<Object?> _revise(
+    ScopedDb db,
+    UserState? state,
+    RevisePlanItem command,
+  ) async {
+    final RevisePlanItem(:data, :effectiveFrom) = command;
+    final (item, was) = _find(state, command.itemId, effectiveFrom);
+
+    if (data.type != item.made.first.data!.type) {
+      throw DomainError.invalidPayload('payload.data.type');
+    }
+
+    _checkDate(state!, effectiveFrom);
+    _checkData(state, data);
+
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.changed,
+      effectiveFrom: effectiveFrom,
+      data: data,
+    );
+    final revised = _with(item, version);
+
+    // It would start before the end of the one that it has replaced.
+    if (_overlapsAnother(state, revised)) {
+      throw DomainError.invalidPayload('payload.effectiveFrom');
+    }
+
+    await _insertVersion(
+      db,
+      item.id,
+      version,
+      reason: command.reason,
+      was: was,
+    );
+
+    if (data is IncomeSchedule) await _updateNextPayout(db, state, revised);
+
+    return null;
+  }
+
+  Future<Object?> _delete(
+    ScopedDb db,
+    UserState? state,
+    DeletePlanItem command,
+  ) async {
+    final DeletePlanItem(:effectiveFrom) = command;
+    final (item, was) = _find(state, command.itemId, effectiveFrom);
+
+    if (item.made.first.data
+        case Cushion() || PeopleLine() || ReserveAccount()) {
+      throw const DomainError(DomainErrorCode.itemNotDeletable);
+    }
+
+    _checkDate(state!, effectiveFrom);
+
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.deleted,
+      effectiveFrom: effectiveFrom,
+    );
+    await _insertVersion(
+      db,
+      item.id,
+      version,
+      reason: command.reason,
+      was: was,
+    );
+    await setPlanItemStatus(db, item.id, 'deleted');
+
+    if (item.made.first.data is IncomeSchedule) {
+      await _updateNextPayout(db, state, _with(item, version));
+    }
+
+    return null;
+  }
+
+  Future<Object?> _undo(
+    ScopedDb db,
+    UserState? state,
+    UndoPlanVersion command,
+  ) async {
+    final item = _item(state, command.itemId);
+    final last = item?.made.lastOrNull;
+
+    if (item == null) throw const DomainError(DomainErrorCode.notFound);
+
+    // Another device may have undone it already: a second undo must not cancel
+    // the version before it.
+    if (last == null || last.id != command.versionId || last.isFixed) {
+      throw _undoUnavailable;
+    }
+
+    final before = PlanItem(
+      id: item.id,
+      versions: item.made.sublist(0, item.made.length - 1),
+    );
+
+    // Since then the account may have been deleted, or another item of the kind
+    // may have replaced a deleted one.
+    if (before
+            .contentFrom(last.effectiveFrom)
+            .any((content) => _accountError(state!, content) != null) ||
+        _overlapsAnother(state!, before)) {
+      throw _undoUnavailable;
+    }
+
+    await _insertVersion(
+      db,
+      item.id,
+      PlanVersion(
+        id: _random.uuid(),
+        kind: PlanVersionKind.undo,
+        effectiveFrom: last.effectiveFrom,
+        data: before.at(last.effectiveFrom),
+      ),
+      was: item.at(last.effectiveFrom),
+    );
+    await setPlanItemStatus(
+      db,
+      item.id,
+      before.made.isEmpty || before.deletedFrom != null ? 'deleted' : 'active',
+    );
+
+    if (item.made.first.data is IncomeSchedule) {
+      await _updateNextPayout(db, state, before);
+    }
+
+    return null;
+  }
+
+  /// The next payout stays when a schedule that has started changes (UC-3.1).
+  /// It is set when there is none yet, and found again when the schedule
+  /// [changed] was planned for later or no longer has a day in force.
+  Future<void> _updateNextPayout(
+    ScopedDb db,
+    UserState state,
+    PlanItem changed,
+  ) async {
+    final period = state.openPeriod;
+
+    if (period == null) return;
+
+    final today = state.timeZone.dateOf(_clock.now());
+    final next = period.nextExpectedDate;
+    final was = _item(state, changed.id);
+    final others = state.planItems.where(
+      (item) =>
+          item.id != changed.id &&
+          item.made.firstOrNull?.data is IncomeSchedule,
+    );
+    final isStarted =
+        was != null && _hasStarted(was, today) && _hasStarted(changed, today);
+    final isOwn = was != null && next != null && _pays(was, next);
+
+    if (next != null &&
+        (isStarted ||
+            others.any(
+              (item) =>
+                  _hasStarted(item, today) && (_pays(item, next) || !isOwn),
+            ))) {
+      return;
+    }
+
+    final date = PeriodCalendar.firstPayout([...others, changed], today);
+
+    if (date != next) await setNextExpected(db, period.id, date);
+  }
+
+  Future<void> _insertVersion(
+    ScopedDb db,
+    String itemId,
+    PlanVersion version, {
+    String? reason,
+    PlanItemData? was,
+  }) => insertPlanVersion(
+    db,
+    id: version.id,
+    itemId: itemId,
+    kind: version.kind.name,
+    effectiveFrom: version.effectiveFrom,
+    reason: reason,
+    was: was,
+    data: version.data,
+    at: _clock.now(),
+  );
+
+  static const _undoUnavailable = DomainError(DomainErrorCode.undoUnavailable);
+
+  /// The item to change from [date], with its content on this date. Nothing is
+  /// left to change after a deletion.
+  static (PlanItem, PlanItemData?) _find(
+    UserState? state,
+    String id,
+    LocalDate date,
+  ) {
+    final item = _item(state, id);
+
+    if (item == null || item.made.isEmpty || _isDeletedOn(item, date)) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    return (item, item.at(date));
+  }
+
+  static PlanItem? _item(UserState? state, String id) => state?.planItems
+      .where((item) => item.id == id && !item.isArchived)
+      .firstOrNull;
+
+  static bool _isDeletedOn(PlanItem item, LocalDate date) =>
+      item.deletedFrom != null && item.deletedFrom!.compareTo(date) <= 0;
+
+  /// Closed periods show the plan that was in force then (UC-10.3). Before the
+  /// end of the setup there is no period.
+  static void _checkDate(UserState state, LocalDate effectiveFrom) {
+    final start = state.openPeriod?.start;
+
+    if (start != null && effectiveFrom.compareTo(start) < 0) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+  }
+
+  /// What [PlanItemData.validate] cannot know.
+  static void _checkData(UserState state, PlanItemData data) {
+    for (final (field, amount) in _amounts(data)) {
+      if (amount.currency != state.currency) {
+        throw DomainError.invalidPayload('payload.data.$field');
+      }
+    }
+
+    if (_accountError(state, data) case final error?) throw error;
+
+    if (data is Priorities) {
+      for (final PriorityRef(:itemId) in data.order) {
+        final goal = itemId == null ? null : _item(state, itemId);
+
+        if (itemId != null &&
+            (goal?.made.firstOrNull?.data is! Goal ||
+                goal?.deletedFrom != null)) {
+          throw const DomainError(DomainErrorCode.notFound);
+        }
+      }
+    }
+  }
+
+  static List<(String, Money)> _amounts(PlanItemData data) => switch (data) {
+    ExpectedIncome(:final usual, :final cautious) => [
+      ('usual', usual.amount()),
+      ('cautious', cautious.amount()),
+    ],
+    MandatoryPayment(:final amount) ||
+    EverydaySpending(:final amount) ||
+    YearlyEvent(:final amount) ||
+    PeopleLine(:final amount) => [('amount', amount)],
+    Goal(:final target, :final contribution) => [
+      ('target', target),
+      if (contribution != null) ('contribution', contribution),
+    ],
+    Cushion(:final size, :final contribution) => [
+      ('size', size),
+      ('contribution', contribution),
+    ],
+    IncomeSchedule() || ReserveAccount() || Priorities() => const [],
+  };
+
+  /// The account of [data] is an active one in the primary currency. Savings are
+  /// on a savings account, the reserve is on an everyday one (UC-5, UC-6).
+  static DomainError? _accountError(UserState state, PlanItemData data) {
+    final (id, type) = switch (data) {
+      IncomeSchedule(:final accountId) ||
+      MandatoryPayment(:final accountId) => (accountId, null),
+      ReserveAccount(:final accountId) => (accountId, AccountType.everyday),
+      Goal(:final accountId) ||
+      Cushion(:final accountId) => (accountId, AccountType.savings),
+      _ => (null, null),
+    };
+    if (id == null) return null;
+
+    final account = state.activeAccounts
+        .where((account) => account.id == id)
+        .firstOrNull;
+    if (account == null) return const DomainError(DomainErrorCode.notFound);
+
+    return type == null || account.type == type
+        ? null
+        : DomainError.invalidPayload('payload.data.accountId');
+  }
+
+  static PlanItem _with(PlanItem item, PlanVersion version) =>
+      PlanItem(id: item.id, versions: [...item.made, version]);
+
+  /// Not when the creation is undone or the deletion is not after the start.
+  static bool _isEverInForce(PlanItem item) =>
+      item.versions.any((version) => version.data != null);
+
+  static bool _hasStarted(PlanItem item, LocalDate today) =>
+      _isEverInForce(item) &&
+      item.versions.first.effectiveFrom.compareTo(today) <= 0;
+
+  /// Whether [date] is a payout of a version of the schedule [item].
+  static bool _pays(PlanItem item, LocalDate date) => item.made.any(
+    (version) => switch (version.data) {
+      final IncomeSchedule data =>
+        PeriodCalendar.firstExpected(data, date) == date,
+      _ => false,
+    },
+  );
+
+  /// Whether [item] is in force on one day with another item of its kind. Only
+  /// payments, events and goals are lists.
+  static bool _overlapsAnother(UserState state, PlanItem item) {
+    final data = item.made.firstOrNull?.data;
+
+    return data is! MandatoryPayment &&
+        data is! YearlyEvent &&
+        data is! Goal &&
+        _isEverInForce(item) &&
+        state.planItems.any(
+          (other) =>
+              other.id != item.id &&
+              other.made.firstOrNull?.data?.type == data?.type &&
+              _isEverInForce(other) &&
+              !_isDeletedOn(other, item.versions.first.effectiveFrom) &&
+              !_isDeletedOn(item, other.versions.first.effectiveFrom),
+        );
+  }
+}

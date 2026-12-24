@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../../engine/state_loader.dart';
 import '../../store/account_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
@@ -63,8 +64,55 @@ class AccountsHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.accountHasTransactions);
     }
 
+    await _checkPlan(db, id);
+
     await deleteAccount(db, id);
 
     return null;
+  }
+
+  /// The plan items on the account have to be moved to another one first
+  /// (UC-25.1). The refusal lists their ids.
+  Future<void> _checkPlan(ScopedDb db, String accountId) async {
+    final state = await StateLoader.load(db);
+    // There is no plan before the currency and the time zone are set.
+    if (state == null) return;
+
+    final today = state.timeZone.dateOf(_clock.now());
+    final savings = <String>[];
+    final others = <String>[];
+
+    for (final item in state.planItems) {
+      final content = item.contentFrom(today);
+
+      if (content.any(
+        (data) => switch (data) {
+          Goal(accountId: final id) ||
+          Cushion(accountId: final id) ||
+          ReserveAccount(accountId: final id) => id == accountId,
+          _ => false,
+        },
+      )) {
+        savings.add(item.id);
+      }
+
+      if (content.any(
+        (data) => switch (data) {
+          IncomeSchedule(accountId: final id) ||
+          MandatoryPayment(accountId: final id) => id == accountId,
+          _ => false,
+        },
+      )) {
+        others.add(item.id);
+      }
+    }
+
+    if (savings.isNotEmpty) {
+      throw DomainError(DomainErrorCode.accountHasSavings, {'list': savings});
+    }
+
+    if (others.isNotEmpty) {
+      throw DomainError(DomainErrorCode.accountInUse, {'list': others});
+    }
   }
 }

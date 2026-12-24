@@ -21,6 +21,7 @@ void main() {
   final first = added(EverydaySpending(eur(900)), from: '01-01');
   final second = changed(EverydaySpending(eur(800)), from: '03-01');
   final undo = PlanVersion(
+    id: 'version',
     kind: PlanVersionKind.undo,
     effectiveFrom: day('03-01'),
   );
@@ -55,6 +56,7 @@ void main() {
 
   test('a deletion is final, whatever was planned after its date', () {
     final deleted = PlanVersion(
+      id: 'version',
       kind: PlanVersionKind.deleted,
       effectiveFrom: day('03-01'),
     );

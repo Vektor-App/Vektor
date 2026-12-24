@@ -1,6 +1,7 @@
 import 'package:test/test.dart' hide Skip;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/feed_builder.dart';
+import 'package:vektor_server/src/engine/plan_resolver.dart';
 import 'package:vektor_server/src/engine/user_state.dart';
 
 import '../support/user_state.dart';
@@ -55,6 +56,58 @@ void main() {
     final late = _canSpend(december, '12-16 00:00');
     expect(late.perDay(day('12-16')), isNull);
     expect(late.delayed, isTrue);
+  });
+
+  test('S-11c: closed period viewed after a revision', () {
+    // 300 on the 10th, revised to 350 on the first day of the period of
+    // December 15.
+    final rent = PlanItem(
+      id: _rent,
+      versions: [
+        added(
+          payment(300, frequency: const EveryPeriod(10)),
+          from: '2026-01-01',
+        ),
+        changed(payment(350, frequency: const EveryPeriod(10)), from: '12-15'),
+      ],
+    );
+    final closed = PeriodRef(
+      id: 'closed',
+      kind: PeriodKind.initial,
+      start: day('11-15'),
+      end: day('12-15'),
+      nextExpectedDate: day('12-15'),
+    );
+    final revised = state(
+      snapshots: [balance(1000, '12-15 10:00')],
+      planItems: [rent],
+      payouts: [
+        ConfirmedPayout(
+          id: 'payout',
+          dates: (expected: day('12-15'), actual: day('12-15')),
+        ),
+      ],
+      periods: [
+        closed,
+        PeriodRef(
+          id: 'open',
+          kind: PeriodKind.regular,
+          start: day('12-15'),
+          payoutId: 'payout',
+          nextExpectedDate: day('2027-01-15'),
+        ),
+      ],
+    );
+    Money rentOn(LocalDate date) =>
+        (PlanResolver.planAt(revised, date).items[_rent]! as MandatoryPayment)
+            .amount;
+
+    // The payment of December 10 as the closed period had it.
+    expect(rentOn(closed.start), eur(300));
+    expect(rentOn(day('12-10')), eur(300));
+    expect(rentOn(day('12-14')), eur(300));
+    // That of January 10.
+    expect(_canSpend(revised, '12-16 12:00').untilPayout, eur(650));
   });
 
   test('S-9g: balance older than 3 days', () {

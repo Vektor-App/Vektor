@@ -649,20 +649,21 @@ The e2e `S-15` comes in phase 43.
 **Covers:** UC-10 (server); S-11a, S-11c, S-11e, S-11f; D-8.
 **Depends on:** 16.
 
-**Files / modules:** `commands/handlers/plan.dart` (`AddPlanItem`, `RevisePlanItem`, `DeletePlanItem`, `UndoPlanVersion`)
+**Files / modules:** `commands/handlers/plan.dart` (`AddPlanItem`, `RevisePlanItem`, `DeletePlanItem`, `UndoPlanVersion(itemId, versionId)`), `commands/handlers/accounts.dart` (`DeleteAccount`)
 
 **Steps:**
 1. The version in force on D as in design §5 (latest `effective_from ≤ D`, then seq; a deletion is final); `was` stored at the event.
 2. Errors `reasonRequired`, `closedPeriodsNotRewritten`, `undoUnavailable`, `itemNotDeletable`; `PlanItemData.validate`; an amount not in the primary currency → `invalidPayload`.
 3. The first payout schedule sets `next_expected_date` at once; a later change applies from the payout after the next one.
+4. `DeleteAccount` refuses an account that the plan uses: `accountHasSavings(list)` (pots, cushion, reserve), `accountInUse(list)` (payout schedule, mandatory payments), rules in design §4.3 (UC-25.1).
 
 **Tests that must go green:**
-- Integration: `S-11a`, `S-11e`, `S-11f`
+- Integration: `S-11a`, `S-11e`, `S-11f`; `DeleteAccount` with items in force, planned for later, moved to another account, deleted and archived; an undo that needs a deleted account
 - Unit: `S-11c`
 
 **Verify:** `(cd server && dart test test/engine && dart test -j 1 test/integration)`; `scenarios.py tests app server packages --only S-11a,S-11e,S-11f`.
 
-**Not in this phase:** `MoveTo` for goals (34), `SetDeviation` (39), S-11b (38).
+**Not in this phase:** `MoveTo` for goals (34), `SetDeviation` (39), S-11b (38), `ArchiveAccount` and transfer rules in `accountInUse` (60).
 
 ## Phase 27 — Forecaster
 
@@ -689,10 +690,11 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-4, S-4c, S-8; AC-6, AC-8, AC-156; screens 4 (road, chart), 6 (future), 17 (payout day, income).
 **Depends on:** 20, 27.
 
-**Files / modules:** `app/lib/src/ui/feed/` (`PayoutRoad`, `ForecastChart`), `ui/payout/` (details), `ui/plan/` (income and schedule forms), `ui/setup/` (income step)
+**Files / modules:** `app/lib/src/ui/feed/` (`PayoutRoad`, `ForecastChart`), `ui/payout/` (details), `ui/plan/` (income and schedule forms), `ui/setup/` (income step), `ui/accounts/` (refusals of the deletion)
 
 **Steps:**
 1. Forms validate with `PlanItemData.validate`; reason field on revision.
+   The account deletion screen (`ui/accounts/delete_account_screen.dart`) explains `accountInUse` and `accountHasSavings`, until now shown as "The server has refused the request": en "This account is used in the plan" / "First choose another account for: {items}.", ru «Счёт используется в плане» / «Сначала выберите другой счёт для: {items}.»; `{items}` are the names of the plan items of `params.list` from the replica, for the schedule "payout schedule" / «график выплат». Widget test of both codes.
 2. Road: one line per payout, first shortfall red; chart under the main number (usual, cautious, zero line).
 3. `👤 user` Release: push a tag, deploy the server, then install the APK (Rules).
 
@@ -779,6 +781,7 @@ The e2e `S-15` comes in phase 43.
 **Steps:**
 1. All states of rows 16, 17, 19, 23 except priorities (phase 36) and the one-off deviation (phase 42).
 2. Yearly event, line with reserve account choice, everyday amount, accept a hint as a new version.
+3. History: undo sends `UndoPlanVersion(itemId, versionId)` with the id of the last version that is not cancelled (`planVersions` of the replica); `undoUnavailable` when another device was faster.
 
 **Tests that must go green:**
 - E2E: `S-11`, `S-6` (the reserve amount is seeded as a `reserve_entries` row) — `app/integration_test/desktop/plan_test.dart`
@@ -910,7 +913,7 @@ The e2e `S-15` comes in phase 43.
 1. One transaction: existing payout for `expectedDate` is returned; else close marks (`not_marked` for the rest), reserve entries unless initial, deadline-passed marks, payout with `expected_at_confirm` and `forecast_at_prev_open`, open period with fixed by-date contributions and `next_forecast`.
 2. Closing marks: `outside` (shown as "paid / happened outside the records"), `skipped`, `carried` (once); undeposited: skip / carry (asap and cushion only).
    **A carried payment is subtracted:** `CanSpendCalculator` adds to the payments of the open period those with the mark `carried` and `carried_to` = this period, with the amount of the version in force on their occurrence, until they are marked again. Until this step a carried payment is in no "can spend".
-3. First payout: no list. Undo is unavailable after the next period opens.
+3. First payout: no list. `UndoPlanVersion(itemId, versionId)` is `undoUnavailable` after the next period opens.
 4. The period snapshot freezes `goal_dates` before → after (UC-9.5).
 5. `PayoutToConfirm` suggestion from an inflow on the payout account (its amount and date) or on payday (UC-9).
 6. `EditTransaction` / `DeleteTransaction` reject a transaction linked to a confirmed payout → `payoutLinked`.
@@ -1381,8 +1384,8 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `handlers/accounts.dart` (`ArchiveAccount`, `RestoreArchived`), `ui/accounts/`, `ui/savings/`
 
 **Steps:**
-1. `accountInUse`, `accountHasSavings`, `balanceNotZero`; sources unbound; items and holds left.
-2. Pot with money: destination choice; restored pot starts at 0.
+1. `ArchiveAccount`: `accountInUse`, `accountHasSavings` by the check of `DeleteAccount` (phase 26), `balanceNotZero`; sources unbound; items and holds left. The accounts of a transfer rule count in `accountInUse` for both commands.
+2. Pot with money: destination choice; restored pot starts at 0. The account of an archived pot can be deleted meanwhile: restoring such a pot needs another account.
 
 **Tests that must go green:**
 - E2E: `S-26` — `app/integration_test/desktop/archive_test.dart`

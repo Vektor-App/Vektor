@@ -295,6 +295,7 @@ void main() {
             from: '03-10',
           ),
           PlanVersion(
+            id: 'version',
             kind: PlanVersionKind.deleted,
             effectiveFrom: day('05-01'),
           ),
@@ -418,6 +419,7 @@ void main() {
           fromNovember(
             changing(on(20), [
               PlanVersion(
+                id: 'version',
                 kind: PlanVersionKind.deleted,
                 effectiveFrom: day('12-10'),
               ),

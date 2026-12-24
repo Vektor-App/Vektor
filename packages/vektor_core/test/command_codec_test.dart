@@ -25,6 +25,22 @@ Map<String, Object?> _account([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+/// A command of the plan with all fields but [without].
+Map<String, Object?> _plan(
+  String type, [
+  Map<String, Object?> changes = const {},
+  String? without,
+]) => _command(
+  type,
+  {
+    'itemId': _id,
+    'data': {'type': 'everydaySpending', 'amount': _money(90000)},
+    'effectiveFrom': '2027-01-01',
+    'reason': 'New terms',
+    ...changes,
+  }..remove(without),
+);
+
 Map<String, Object?> _settings(Map<String, Object?> payload) =>
     _command('updateSettings', payload);
 
@@ -53,6 +69,10 @@ void main() {
       _account({'type': 'savings', 'currencyRole': 'second'}),
       _command('deleteAccount', {'accountId': _id}),
       _command('terminateSession', {'sessionId': _id}),
+      _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
+      _plan('revisePlanItem'),
+      _plan('deletePlanItem', {}, 'data'),
+      _command('undoPlanVersion', {'itemId': _id, 'versionId': _id}),
       _settings({}),
       _settings({
         'language': 'ru',
@@ -143,6 +163,91 @@ void main() {
     );
   });
 
+  test('CommandCodec checks a change of the plan', () {
+    Map<String, Object?> add(Map<String, Object?> changes) => _plan(
+      'addPlanItem',
+      {'kind': 'everydaySpending', ...changes},
+      'itemId',
+    );
+    DomainError errorOf(Map<String, Object?> json) {
+      try {
+        CommandCodec.decode(json);
+      } on DomainError catch (error) {
+        return error;
+      }
+
+      fail('Accepted: $json');
+    }
+
+    // A blank reason is none. Only a new item needs none.
+    for (final reason in [null, '', ' \n']) {
+      final added = CommandCodec.decode(add({'reason': reason}));
+      expect((added as AddPlanItem).reason, isNull);
+
+      for (final (type, without) in [
+        ('revisePlanItem', null),
+        ('deletePlanItem', 'data'),
+      ]) {
+        final error = errorOf(_plan(type, {'reason': reason}, without));
+        expect(error.code, DomainErrorCode.reasonRequired, reason: type);
+        expect(error.params, isEmpty);
+      }
+    }
+
+    expect(
+      errorOf(
+        _plan('revisePlanItem', {
+          'data': {
+            'type': 'expectedIncome',
+            'usual': {'type': 'incomeAmount', 'value': _money(240000)},
+            'cautious': {'type': 'incomeAmount', 'value': _money(250000)},
+          },
+        }),
+      ).code,
+      DomainErrorCode.cautiousAboveUsual,
+    );
+
+    for (final (json, field) in [
+      (add({'kind': 'peopleLine'}), 'kind'),
+      (add({'effectiveFrom': '9999-01-01'}), 'effectiveFrom'),
+      (add({'effectiveFrom': '2027-02-29'}), 'effectiveFrom'),
+      (add({'reason': 'a' * 1001}), 'reason'),
+      (
+        add({
+          'data': {'type': 'everydaySpending', 'amount': _money(-1)},
+        }),
+        'data.amount',
+      ),
+      (
+        add({
+          'data': {
+            'type': 'everydaySpending',
+            'amount': _money(1),
+            'note': 'x',
+          },
+        }),
+        'data.note',
+      ),
+      // Comes with the savings.
+      (
+        _plan('deletePlanItem', {
+          'moveTo': {'kind': 'release'},
+        }, 'data'),
+        'moveTo',
+      ),
+      (_command('undoPlanVersion', {'versionId': _id}), 'itemId'),
+      (_command('undoPlanVersion', {'itemId': _id}), 'versionId'),
+    ]) {
+      final error = errorOf(json);
+      expect(error.code, DomainErrorCode.invalidPayload, reason: field);
+      expect(error.params, {'field': 'payload.$field'});
+    }
+
+    CommandCodec.decode(
+      add({'effectiveFrom': '9998-12-31', 'reason': 'a' * 1000}),
+    );
+  });
+
   test('test_codec_rejects_unknown_fields_and_limits', () {
     const limit = 1000000000000000;
 
@@ -201,6 +306,7 @@ void main() {
         '2026-12-24T10:00:60Z',
         '2026-12-24T10:00:00+24:00',
         '20261224T100000Z',
+        '2026-12-24T10:00:00Zx',
       ]) ...[
         (_transaction({'occurredAt': moment}), 'payload.occurredAt'),
         (_balance({'at': moment}), 'payload.at'),

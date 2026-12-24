@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
 import 'package:vektor_app/src/ui/feed/forecast_chart.dart';
+import 'package:vektor_app/src/ui/feed/feed_section.dart';
 import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_app/src/ui/payout/payout_screen.dart';
+import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -16,6 +18,19 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
+
+/// On the screen.
+Rect _rectOf(SemanticsNode node) {
+  var rect = node.rect;
+
+  for (SemanticsNode? at = node; at != null; at = at.parent) {
+    if (at.transform case final transform?) {
+      rect = MatrixUtils.transformRect(transform, rect);
+    }
+  }
+
+  return rect;
+}
 
 void main() {
   // The letters of the tests are too wide for the columns.
@@ -355,6 +370,106 @@ void main() {
     await tester.pump();
     expect(left(ForecastChart), left(CanSpendBlock));
   });
+
+  testApp('in a wide window the columns are read one after another', (
+    tester,
+    app,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final name in ['Cash', 'Joint', 'Spare', 'Travel']) {
+      app.server.addAccount(name, minor: 100);
+    }
+    // Each old balance has a button.
+    await openFeed(
+      app,
+      size: const Size(1440, 1600),
+      edit: (feed) {
+        final FeedView(:rev, :computedFor, :current, :canSpend, :payouts) =
+            withForecast(feed);
+
+        return FeedView(
+          rev: rev,
+          computedFor: computedFor,
+          current: CurrentPeriodView(
+            kind: current.kind,
+            start: current.start,
+            balances: [
+              for (final BalanceView(:accountId, :available, :source, :holds)
+                  in current.balances)
+                BalanceView(
+                  accountId: accountId,
+                  available: available,
+                  source: source,
+                  asOf: DateTime.utc(2026, 12, 10),
+                  holds: holds,
+                ),
+            ],
+          ),
+          canSpend: canSpend,
+          payouts: payouts,
+        );
+      },
+    );
+    bool isRight(double x) =>
+        x >= tester.getTopLeft(find.byType(ForecastChart)).dx;
+    final feed = tester.getRect(find.byType(FeedSection));
+
+    final read = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (find.semantics
+                .byPredicate((other) => other.id == node.id)
+                .evaluate()
+                .isNotEmpty &&
+            _rectOf(node).left > feed.left)
+          isRight(_rectOf(node).left),
+    ];
+    expect(read, containsAll([true, false]));
+    expect(read, [...read.where((it) => !it), ...read.where((it) => it)]);
+
+    final reached = <bool>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.rect;
+      if (focused.left > feed.left) reached.add(isRight(focused.left));
+    }
+    // Round once, from the first one of the left column.
+    final first = reached.indexOf(false);
+    final right = reached.indexOf(true, first);
+    final next = reached.indexOf(false, right);
+    expect(right - first, greaterThan(5));
+    expect(next < 0 ? reached.length - right : next - right, greaterThan(12));
+    semantics.dispose();
+  });
+
+  for (final language in ['ru', 'en']) {
+    testApp('"delayed" is whole on a small phone in a large font: $language', (
+      tester,
+      app,
+    ) async {
+      await openFeed(
+        app,
+        edit: (feed) => withForecast(feed, delayed: true),
+        size: const Size(320, 568),
+        textScale: 2,
+        locale: Locale(language),
+      );
+
+      final label = find.descendant(
+        of: find.descendant(
+          of: find.byType(PayoutRoad),
+          matching: find.byType(Pill),
+        ),
+        matching: find.byType(RichText),
+      );
+      final text = tester.renderObject<RenderParagraph>(label);
+      expect(text.didExceedMaxLines, isFalse);
+      expect(
+        tester.getRect(label).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(PayoutRoad)).right),
+      );
+    });
+  }
 
   testApp('a payout opens its page', (tester, app) async {
     await openFeed(app);

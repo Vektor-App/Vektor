@@ -2,15 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
-import '../day_text.dart';
-import '../labeled_field.dart';
-import '../picker_scale.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import 'date_field.dart';
 import 'income_fields.dart';
 import 'income_input.dart';
 import 'reason_field.dart';
@@ -66,26 +63,10 @@ class _IncomeScreenState extends State<IncomeScreen> {
 
   ExpectedIncome? _on(LocalDate day) => widget.item.at(day) as ExpectedIncome?;
 
-  Future<void> _handleFromTap() async {
-    final IncomeScreen(:today, :firstDay) = widget;
-    DateTime date(LocalDate day) => DateTime(day.year, day.month, day.day);
-
-    final day = await showDatePicker(
-      context: context,
-      initialDate: date(_from),
-      currentDate: date(today),
-      firstDate: firstDay == null ? DateTime(2000) : date(firstDay),
-      lastDate: DateTime(today.year + 10, 12, 31),
-      builder: (_, child) => PickerScale(child: child!),
-    );
-
-    if (day != null && mounted) setState(() => _from = dayOf(day));
-  }
-
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final IncomeScreen(:data, :currency, :item, :today) = widget;
+    final IncomeScreen(:data, :currency, :item, :today, :firstDay) = widget;
 
     final income = _income.read(currency);
     final reason = _reason.text.trim();
@@ -127,10 +108,12 @@ class _IncomeScreenState extends State<IncomeScreen> {
                 currency: currency,
                 onChanged: () => setState(() {}),
               ),
-              LabeledField.choice(
+              DateField(
                 label: texts.planFrom,
-                value: dayText(context, _from, today: today),
-                onTap: _handleFromTap,
+                value: _from,
+                today: today,
+                first: firstDay,
+                onChanged: (day) => setState(() => _from = day),
               ),
               ReasonField(
                 controller: _reason,

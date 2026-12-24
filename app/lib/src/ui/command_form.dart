@@ -37,7 +37,8 @@ class CommandForm extends StatefulWidget {
     this.isDestructive = false,
     this.staysAboveKeyboard = false,
     this.mainAction,
-    this.other,
+    this.others = const [],
+    this.isApplied,
     this.secondary,
     super.key,
   }) : assert(
@@ -104,8 +105,12 @@ class CommandForm extends StatefulWidget {
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
 
-  /// Another command that needs no fields, with a button under the main one.
-  final ({String label, Command Function(CommandId id) command})? other;
+  /// Other commands that need no fields, with a button each under the main one.
+  final List<OtherCommand> others;
+
+  /// The data shows that the last command has done its work. Then a lost answer
+  /// is not an error any more.
+  final bool Function(Command command)? isApplied;
 
   /// A button under the main one. The command may be applied while it runs and
   /// after a lost answer.
@@ -114,6 +119,14 @@ class CommandForm extends StatefulWidget {
   @override
   State<CommandForm> createState() => _CommandFormState();
 }
+
+typedef OtherCommand = ({
+  String label,
+  Command Function(CommandId id) command,
+
+  /// The most likely one after the main button.
+  bool isFilled,
+});
 
 /// They say nothing about whether the command was applied before.
 const _isUndecided = {
@@ -206,13 +219,17 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
   Widget _buildForm(BuildContext context, {required bool isOnline}) {
     final texts = AppLocalizations.of(context);
-    final CommandForm(:label, :missing, :mainAction, :other) = widget;
+    final CommandForm(:label, :missing, :mainAction, :others) = widget;
 
     return buildAction(({
       required isRunning,
       required isEdited,
       required error,
     }) {
+      if (_last case final last? when widget.isApplied?.call(last) ?? false) {
+        error = null;
+      }
+
       final unconfirmedText = _isUnconfirmed ? widget.unconfirmedText : null;
       final isLocked = isRunning || unconfirmedText != null;
       final isReconnected =
@@ -231,12 +248,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           code == DomainErrorCode.serverUnavailable && _isSame ||
           (code == DomainErrorCode.connectionNeeded ||
                   code == DomainErrorCode.loginBusy) &&
-              (other == null || _isSame);
+              (others.isEmpty || _isSame);
 
       final submitLabel = isRunning
           ? widget.runningLabel
-          // Under another main button it would not say what is tried.
-          : canRepeat && mainAction == null
+          // The name of the action says what is tried, "Continue" does not.
+          : canRepeat &&
+                mainAction == null &&
+                (label == null ||
+                    label == texts.continueAction ||
+                    unconfirmedText != null)
           ? texts.tryAgain
           : label;
       final onSubmit =
@@ -263,11 +284,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
           ?button,
-          if (other case (:final label, :final command))
-            TextButton(
-              onPressed: isRunning ? null : () => _send(command),
-              child: Text(label),
-            ),
+          for (final (:label, :command, :isFilled) in others)
+            isFilled
+                ? SecondaryButton(
+                    label: label,
+                    onPressed: isRunning ? null : () => _send(command),
+                  )
+                : TextButton(
+                    onPressed: isRunning ? null : () => _send(command),
+                    child: Text(label),
+                  ),
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
         keyboardAction: widget.staysAboveKeyboard ? button : null,

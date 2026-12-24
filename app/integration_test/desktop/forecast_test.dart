@@ -202,6 +202,13 @@ void main() {
             cautious: IncomeAmount(Money(240000, eur)),
           ),
           EverydaySpending(Money(90000, eur)),
+          // On the day of the payout, so each has one.
+          MandatoryPayment(
+            name: 'Rent',
+            amount: Money(78000, eur),
+            frequency: const EveryPeriod(15),
+            accountId: card,
+          ),
         ],
       );
 
@@ -214,19 +221,31 @@ void main() {
       var usual = 10000;
       var cautious = 10000;
       for (final PayoutView(:deductions, :freeBalance) in payouts) {
-        usual += 280000 - 90000;
-        cautious += 240000 - 90000;
-        expect(deductions.single.amount.minor, -90000);
+        usual += 280000 - 90000 - 78000;
+        cautious += 240000 - 90000 - 78000;
+        expect(
+          {
+            for (final PayoutDeduction(:kind, :amount) in deductions)
+              kind: amount.minor,
+          },
+          {
+            PayoutDeductionKind.payments: -78000,
+            PayoutDeductionKind.everyday: -90000,
+          },
+        );
         expect(freeBalance.usual.minor, usual);
         expect(freeBalance.cautious.minor, cautious);
       }
       // The first one is open.
       expect(find.text('2,400.00 to 2,800.00'), findsOneWidget);
+      expect(find.text('Mandatory payments'), findsOneWidget);
+      expect(find.text('-780.00'), findsOneWidget);
       expect(find.text('-900.00'), findsOneWidget);
 
       await tap(tester, find.text('What it is made of').last);
       await waitFor(tester, find.text('Free after'));
       expect(find.text('Everyday spending before it'), findsOneWidget);
+      expect(find.textContaining('Rent, '), findsOneWidget);
 
       await close(tester);
     },

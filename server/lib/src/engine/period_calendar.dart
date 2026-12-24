@@ -96,6 +96,15 @@ abstract final class PeriodCalendar {
           _isOnceAMonth(item.at(a)) &&
           _isOnceAMonth(item.at(b));
 
+  /// Whether [ref] is the occurrence of [item] on [date].
+  static bool isOf(PlanItem item, LocalDate date, ItemRef ref) =>
+      ref.itemId == item.id &&
+      ref.occurrence != null &&
+      isSameOccurrence(item, ref.occurrence!, date);
+
+  static ItemMark? markOf(UserState state, PlanItem item, LocalDate date) =>
+      state.itemMarks.where((mark) => isOf(item, date, mark.item)).firstOrNull;
+
   /// Whether a payment or an event of [itemDate] belongs to the period that
   /// [payout] opens, not to the one before.
   static bool belongsToNew(LocalDate itemDate, PayoutDates payout) =>

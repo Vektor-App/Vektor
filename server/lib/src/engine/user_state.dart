@@ -273,10 +273,13 @@ class ConfirmedPayout {
 enum MarkKind { paid, skipped, outside, carried, notMarked }
 
 class ItemMark {
-  const ItemMark({required this.item, required this.kind});
+  const ItemMark({required this.item, required this.kind, this.transactionId});
 
   final ItemRef item;
   final MarkKind kind;
+
+  /// What the payment was paid with.
+  final String? transactionId;
 }
 
 class Deviation {

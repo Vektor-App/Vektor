@@ -603,7 +603,7 @@ void main() {
       ('Cash', '-10.00'),
       ('Card', '1,684.20'),
       ('Unpaid payments', '-64.00'),
-      ('Payment on Jan 5, 2027', '64.00'),
+      ('Mandatory payment', '64.00'),
     ];
     // Each amount is right after its label, beside or under it.
     final tops = [

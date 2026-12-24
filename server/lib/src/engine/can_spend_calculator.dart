@@ -9,13 +9,14 @@ abstract final class CanSpendCalculator {
   static CanSpendView compute(UserState state, DateTime now) {
     final today = state.timeZone.dateOf(now);
     final payout = state.openPeriod?.nextExpectedDate;
+    final (from, to) = paymentDates(state, today);
     final terms = [
       _term(CanSpendTermKind.balances, state, [
         for (final account in state.everydayAccounts)
           if (BalanceCalculator.current(state, account.id) case final balance?)
             CanSpendItem(id: account.id, amount: balance.available),
       ]),
-      if (_currentPayments(state, today) case final items when items.isNotEmpty)
+      if (payments(state, from, to) case final items when items.isNotEmpty)
         _term(CanSpendTermKind.payments, state, items),
     ];
 
@@ -28,19 +29,48 @@ abstract final class CanSpendCalculator {
     );
   }
 
-  /// The mandatory payments of the current period that are not settled. Without
-  /// a payout schedule the period has no end: those of the month ahead.
-  static List<CanSpendItem> _currentPayments(UserState state, LocalDate today) {
+  /// The first day of the payments of the current period, and the first one
+  /// after them. Without a payout schedule the period has no end: then it is a
+  /// month from [today].
+  static (LocalDate, LocalDate) paymentDates(UserState state, LocalDate today) {
     final period = state.openPeriod;
     final opening = state.payouts
         .where((payout) => payout.id == period?.payoutId)
         .firstOrNull;
-    final from = opening == null
-        ? period?.start ?? today
-        : PeriodCalendar.firstItemDate(opening.dates);
-    final to = period?.nextExpectedDate ?? monthAfter(today);
 
-    return payments(state, from, to);
+    return (
+      opening == null
+          ? period?.start ?? today
+          : PeriodCalendar.firstItemDate(opening.dates),
+      period?.nextExpectedDate ?? monthAfter(today),
+    );
+  }
+
+  /// The mandatory payments that the user can mark, by date: those of the
+  /// current period, and while the payout is late, those of the month ahead. One
+  /// that is marked stays when the payout moves before it.
+  static List<PaymentView> markablePayments(UserState state, LocalDate today) {
+    if (state.openPeriod == null) return const [];
+
+    final (from, to) = paymentDates(state, today);
+    final end = today.compareTo(to) > 0 ? monthAfter(today) : to;
+    // The day of a payment can have changed within its month.
+    final last = [
+      end,
+      for (final mark in state.itemMarks)
+        if (mark.item.occurrence case final date?) monthAfter(date),
+    ].reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+
+    return [
+      for (final payment in _paymentViews(state, from, last))
+        if (payment.occurrence.compareTo(end) < 0 ||
+            payment.mark != PaymentMark.unpaid)
+          payment,
+    ]..sort((a, b) {
+      final byDate = a.occurrence.compareTo(b.occurrence);
+
+      return byDate != 0 ? byDate : a.itemId.compareTo(b.itemId);
+    });
   }
 
   /// The mandatory payments from [from] up to [to], without [to], that are not
@@ -50,58 +80,60 @@ abstract final class CanSpendCalculator {
     LocalDate from,
     LocalDate to,
   ) => [
+    for (final PaymentView(:itemId, :occurrence, :amount, :mark)
+        in _paymentViews(state, from, to))
+      if (mark == PaymentMark.unpaid)
+        CanSpendItem(
+          id: itemId,
+          amount: Money(0, state.currency) - amount,
+          occurrence: occurrence,
+        ),
+  ];
+
+  static List<PaymentView> _paymentViews(
+    UserState state,
+    LocalDate from,
+    LocalDate to,
+  ) => [
     for (final item in state.planItems)
       if (!item.isArchived)
         for (final date in PeriodCalendar.occurrences(item, from, to))
           if (item.at(date) case final MandatoryPayment payment)
-            if (_left(state, item, payment, date) case final left?)
-              CanSpendItem(
-                id: item.id,
-                amount: Money(0, state.currency) - left,
-                occurrence: date,
-              ),
+            _paymentView(state, item, payment, date),
   ];
 
-  /// What is still to pay of [payment] of [date]. Null when nothing is: a mark
-  /// closes the payment, whatever was paid. A deviation of the open period
-  /// replaces the plan.
-  static Money? _left(
+  /// A mark settles the payment, whatever was paid. A deviation of the open
+  /// period replaces the plan.
+  static PaymentView _paymentView(
     UserState state,
     PlanItem item,
     MandatoryPayment payment,
     LocalDate date,
   ) {
-    bool isOf(ItemRef ref) =>
-        ref.itemId == item.id &&
-        ref.occurrence != null &&
-        PeriodCalendar.isSameOccurrence(item, ref.occurrence!, date);
-
-    final isSettled = state.itemMarks.any(
-      (mark) =>
-          isOf(mark.item) &&
-          const {
-            MarkKind.paid,
-            MarkKind.skipped,
-            MarkKind.outside,
-          }.contains(mark.kind),
-    );
-
-    if (isSettled) return null;
-
+    final mark = PeriodCalendar.markOf(state, item, date);
     final change = state.deviations
         .where(
           (deviation) =>
               deviation.periodId == state.openPeriod?.id &&
-              isOf(deviation.item),
+              PeriodCalendar.isOf(item, date, deviation.item),
         )
         .lastOrNull
         ?.change;
 
-    return switch (change) {
-      Skip() => null,
-      SetAmount(:final amount) => amount,
-      _ => payment.amount,
-    };
+    return PaymentView(
+      itemId: item.id,
+      occurrence: date,
+      amount: change is SetAmount ? change.amount : payment.amount,
+      mark: switch (mark?.kind) {
+        MarkKind.paid => PaymentMark.paid,
+        MarkKind.skipped => PaymentMark.skipped,
+        MarkKind.outside => PaymentMark.outside,
+        MarkKind.carried ||
+        MarkKind.notMarked ||
+        null => change is Skip ? PaymentMark.skipped : PaymentMark.unpaid,
+      },
+      transactionId: mark?.transactionId,
+    );
   }
 
   /// The moment of the oldest balance, if it is too old.

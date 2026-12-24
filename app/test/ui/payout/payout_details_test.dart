@@ -8,13 +8,37 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/forecast.dart';
 
+/// Another name from February on.
+final _rent = [
+  PlanItem(
+    id: rentId,
+    versions: [
+      for (final (id, name, from) in [
+        ('1', 'Rent', LocalDate(2026, 12, 1)),
+        ('2', 'Flat', LocalDate(2027, 2, 1)),
+      ])
+        PlanVersion(
+          id: id,
+          kind: PlanVersionKind.added,
+          effectiveFrom: from,
+          data: MandatoryPayment(
+            name: name,
+            amount: euros(880),
+            frequency: const EveryPeriod(20),
+            accountId: rentId,
+          ),
+        ),
+    ],
+  ),
+];
+
 void main() {
   Future<void> show(
     WidgetTester tester,
     FeedView feed, {
     int index = 0,
     bool isDelayed = false,
-    Map<String, String> names = const {},
+    List<PlanItem> plan = const [],
   }) => tester.pumpWidget(
     MaterialApp(
       theme: lightTheme,
@@ -26,7 +50,7 @@ void main() {
             index: index,
             today: LocalDate(2026, 12, 24),
             isDelayed: isDelayed,
-            names: names,
+            plan: plan,
           ),
         ),
       ),
@@ -55,7 +79,7 @@ void main() {
 
   testWidgets('the first payout starts from "can spend"', (tester) async {
     final feed = withForecast(emptyFeed);
-    await show(tester, feed, names: {rentId: 'Rent'});
+    await show(tester, feed, plan: _rent);
 
     expect(rows(tester), {
       'You can spend before it': euros(980.2),

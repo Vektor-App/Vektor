@@ -107,7 +107,8 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     itemMarks: _rows(
       await db.query(r'''
-      SELECT item_id::text, occurrence, mark FROM item_marks
+      SELECT item_id::text, occurrence, mark, transaction_id::text
+      FROM item_marks
       WHERE user_id = $1::uuid
       ''', user),
     ),

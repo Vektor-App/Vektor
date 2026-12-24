@@ -1743,17 +1743,551 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 entry is saved and waits} other{{count} entries are saved and wait}} for your decision. You will see them here.'**
   String reviewSoonWaiting(int count);
 
-  /// No description provided for @planSoon.
+  /// No description provided for @paymentAdd.
   ///
   /// In en, this message translates to:
-  /// **'The plan will be here soon'**
-  String get planSoon;
+  /// **'Add a payment'**
+  String get paymentAdd;
 
-  /// No description provided for @planSoonText.
+  /// No description provided for @paymentNew.
   ///
   /// In en, this message translates to:
-  /// **'Mandatory payments, everyday spending and events of the year.'**
-  String get planSoonText;
+  /// **'New payment'**
+  String get paymentNew;
+
+  /// No description provided for @paymentKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandatory payment'**
+  String get paymentKind;
+
+  /// No description provided for @paymentAddIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the payment'**
+  String get paymentAddIt;
+
+  /// No description provided for @paymentNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account first: payments are taken from it.'**
+  String get paymentNoAccount;
+
+  /// No description provided for @paymentHowOften.
+  ///
+  /// In en, this message translates to:
+  /// **'How often'**
+  String get paymentHowOften;
+
+  /// No description provided for @paymentEveryPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Every period'**
+  String get paymentEveryPeriod;
+
+  /// No description provided for @paymentEveryPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'Once every few periods'**
+  String get paymentEveryPeriods;
+
+  /// No description provided for @paymentOnceAYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a year'**
+  String get paymentOnceAYear;
+
+  /// No description provided for @paymentOnDates.
+  ///
+  /// In en, this message translates to:
+  /// **'On certain dates'**
+  String get paymentOnDates;
+
+  /// No description provided for @paymentPeriodIs.
+  ///
+  /// In en, this message translates to:
+  /// **'A period goes from payout to payout.'**
+  String get paymentPeriodIs;
+
+  /// No description provided for @paymentEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Every'**
+  String get paymentEvery;
+
+  /// No description provided for @paymentPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 period} other{{count} periods}}'**
+  String paymentPeriods(int count);
+
+  /// No description provided for @paymentMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get paymentMonth;
+
+  /// No description provided for @paymentMonthMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the month of the payment.'**
+  String get paymentMonthMissing;
+
+  /// No description provided for @paymentDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get paymentDay;
+
+  /// No description provided for @paymentDayMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the day of the payment.'**
+  String get paymentDayMissing;
+
+  /// No description provided for @paymentStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting on'**
+  String get paymentStart;
+
+  /// No description provided for @paymentFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'The first payment is on {date}.'**
+  String paymentFirst(String date);
+
+  /// No description provided for @paymentMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} has already passed'**
+  String paymentMissed(String date);
+
+  /// No description provided for @paymentMissedText.
+  ///
+  /// In en, this message translates to:
+  /// **'That payment is not subtracted from “can spend”.'**
+  String get paymentMissedText;
+
+  /// No description provided for @paymentMissedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count it too'**
+  String get paymentMissedCount;
+
+  /// No description provided for @paymentUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until'**
+  String get paymentUntil;
+
+  /// No description provided for @paymentNoEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'No end date'**
+  String get paymentNoEnd;
+
+  /// No description provided for @paymentNoEndSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the end date'**
+  String get paymentNoEndSet;
+
+  /// No description provided for @paymentEndEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose {date} or a later day.'**
+  String paymentEndEarly(String date);
+
+  /// No description provided for @paymentDateAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a date'**
+  String get paymentDateAdd;
+
+  /// No description provided for @paymentDateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {date}'**
+  String paymentDateDelete(String date);
+
+  /// No description provided for @paymentDatesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a date.'**
+  String get paymentDatesMissing;
+
+  /// No description provided for @paymentDateEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} is before the change. Choose an earlier day in “From”.'**
+  String paymentDateEarly(String date);
+
+  /// No description provided for @paymentFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments before this day stay as they are.'**
+  String get paymentFromHint;
+
+  /// No description provided for @paymentEveryPeriodOn.
+  ///
+  /// In en, this message translates to:
+  /// **'every period, on {day}'**
+  String paymentEveryPeriodOn(String day);
+
+  /// No description provided for @paymentEveryPeriodsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'once every {count} periods, on {day}'**
+  String paymentEveryPeriodsOn(int count, String day);
+
+  /// No description provided for @paymentOnceAYearOn.
+  ///
+  /// In en, this message translates to:
+  /// **'once a year, on {date}'**
+  String paymentOnceAYearOn(String date);
+
+  /// No description provided for @paymentDatesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'on {dates}'**
+  String paymentDatesOn(String dates);
+
+  /// No description provided for @paymentUntilOn.
+  ///
+  /// In en, this message translates to:
+  /// **'until {date}'**
+  String paymentUntilOn(String date);
+
+  /// No description provided for @paymentsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments of this period'**
+  String get paymentsNow;
+
+  /// No description provided for @paymentsMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments of the month ahead'**
+  String get paymentsMonth;
+
+  /// No description provided for @paymentUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paid yet'**
+  String get paymentUnpaid;
+
+  /// No description provided for @paymentUnpaidAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Next period, not paid yet'**
+  String get paymentUnpaidAhead;
+
+  /// No description provided for @paymentPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get paymentPaid;
+
+  /// No description provided for @paymentPaidAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid in advance'**
+  String get paymentPaidAhead;
+
+  /// No description provided for @paymentSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped in this period'**
+  String get paymentSkipped;
+
+  /// No description provided for @paymentOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid with other money'**
+  String get paymentOutside;
+
+  /// No description provided for @paymentLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {state}'**
+  String paymentLine(String date, String state);
+
+  /// No description provided for @paymentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandatory payment, {date}'**
+  String paymentOn(String date);
+
+  /// No description provided for @paymentWhich.
+  ///
+  /// In en, this message translates to:
+  /// **'Which transaction paid it?'**
+  String get paymentWhich;
+
+  /// No description provided for @paymentExpenseOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense on {account}'**
+  String paymentExpenseOn(String account);
+
+  /// No description provided for @paymentLooksRight.
+  ///
+  /// In en, this message translates to:
+  /// **'looks right'**
+  String get paymentLooksRight;
+
+  /// No description provided for @paymentChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a transaction'**
+  String get paymentChoose;
+
+  /// No description provided for @paymentChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another transaction'**
+  String get paymentChooseOther;
+
+  /// No description provided for @paymentPaidWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid with this transaction'**
+  String get paymentPaidWith;
+
+  /// No description provided for @paymentPaidWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid, without a transaction'**
+  String get paymentPaidWithout;
+
+  /// No description provided for @paymentMarkPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid'**
+  String get paymentMarkPaid;
+
+  /// No description provided for @paymentMarkPaidAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid in advance'**
+  String get paymentMarkPaidAhead;
+
+  /// No description provided for @paymentMarkUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as not paid'**
+  String get paymentMarkUnpaid;
+
+  /// No description provided for @paymentSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip it in this period'**
+  String get paymentSkip;
+
+  /// No description provided for @paymentBringBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring it back'**
+  String get paymentBringBack;
+
+  /// No description provided for @paymentNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted in this period'**
+  String get paymentNotCounted;
+
+  /// No description provided for @paymentNext.
+  ///
+  /// In en, this message translates to:
+  /// **'The next one is on {date}, the plan does not change.'**
+  String paymentNext(String date);
+
+  /// No description provided for @paymentPlanSame.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan does not change.'**
+  String get paymentPlanSame;
+
+  /// No description provided for @paymentNextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to the next period'**
+  String get paymentNextPeriod;
+
+  /// No description provided for @paymentNextPeriodText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is delayed. If you mark it now, it is already paid when the period opens.'**
+  String get paymentNextPeriodText;
+
+  /// No description provided for @paymentSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not subtracted from “can spend”'**
+  String get paymentSettled;
+
+  /// No description provided for @paymentLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'A transaction is linked to it.'**
+  String get paymentLinked;
+
+  /// No description provided for @paymentGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment is not in the current period any more'**
+  String get paymentGone;
+
+  /// No description provided for @paymentChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment has changed'**
+  String get paymentChanged;
+
+  /// No description provided for @paymentChangedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back and open it again.'**
+  String get paymentChangedText;
+
+  /// No description provided for @paymentIsThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the {name} payment?'**
+  String paymentIsThis(String name);
+
+  /// No description provided for @paymentPlanHas.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan has {amount} on {date}.'**
+  String paymentPlanHas(String amount, String date);
+
+  /// No description provided for @paymentYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, paid'**
+  String get paymentYes;
+
+  /// No description provided for @paymentOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the payment'**
+  String get paymentOpen;
+
+  /// No description provided for @paymentConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The {name} payment is marked as paid'**
+  String paymentConfirmed(String name);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @alreadyReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction is already sorted'**
+  String get alreadyReviewed;
+
+  /// No description provided for @alreadyReviewedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It has another purpose. If the payment is paid, mark it without a transaction.'**
+  String get alreadyReviewedText;
+
+  /// No description provided for @planWas.
+  ///
+  /// In en, this message translates to:
+  /// **'was {amount}'**
+  String planWas(String amount);
+
+  /// No description provided for @planFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed periods keep the old plan.'**
+  String get planFromHint;
+
+  /// No description provided for @everydayNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'not set'**
+  String get everydayNotSet;
+
+  /// No description provided for @everydayWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'food, transport and other small things'**
+  String get everydayWhat;
+
+  /// No description provided for @everydayEach.
+  ///
+  /// In en, this message translates to:
+  /// **'For each period'**
+  String get everydayEach;
+
+  /// No description provided for @everydayEachText.
+  ///
+  /// In en, this message translates to:
+  /// **'for each period: food, transport and other small things'**
+  String get everydayEachText;
+
+  /// No description provided for @everydayMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount, 0 is fine.'**
+  String get everydayMissing;
+
+  /// No description provided for @everydaySpentSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent since {date}'**
+  String everydaySpentSince(String date);
+
+  /// No description provided for @everydayOver.
+  ///
+  /// In en, this message translates to:
+  /// **'It is {amount} more than planned.'**
+  String everydayOver(String amount);
+
+  /// No description provided for @everydayBack.
+  ///
+  /// In en, this message translates to:
+  /// **'More came back than was spent.'**
+  String get everydayBack;
+
+  /// No description provided for @everydayUsually.
+  ///
+  /// In en, this message translates to:
+  /// **'Usually you spend {amount}'**
+  String everydayUsually(String amount);
+
+  /// No description provided for @everydayAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The average of 1 closed period.} other{The average of {count} closed periods.}}'**
+  String everydayAverage(int count);
+
+  /// No description provided for @everydayUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it as the new amount'**
+  String get everydayUse;
+
+  /// No description provided for @everydayNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough data'**
+  String get everydayNoData;
+
+  /// No description provided for @everydayNoDataText.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 1 closed period needed.'**
+  String get everydayNoDataText;
 
   /// No description provided for @savingsSoon.
   ///

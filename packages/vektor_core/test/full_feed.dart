@@ -20,7 +20,23 @@ Map<String, Object?> fullFeed() => {
       },
     ],
     'reviewCount': 2,
+    'everydaySpent': _eur(60000),
     'everydayLeft': _eur(30000),
+    'payments': [
+      {
+        'itemId': _id,
+        'occurrence': '2026-12-20',
+        'amount': _eur(30000),
+        'mark': 'paid',
+        'transactionId': _id,
+      },
+      {
+        'itemId': _id,
+        'occurrence': '2027-01-08',
+        'amount': _eur(30000),
+        'mark': 'unpaid',
+      },
+    ],
   },
   'canSpend': {
     'untilPayout': _eur(60000),

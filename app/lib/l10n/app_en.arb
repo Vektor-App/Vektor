@@ -621,8 +621,267 @@
       }
     }
   },
-  "planSoon": "The plan will be here soon",
-  "planSoonText": "Mandatory payments, everyday spending and events of the year.",
+  "paymentAdd": "Add a payment",
+  "paymentNew": "New payment",
+  "paymentKind": "Mandatory payment",
+  "paymentAddIt": "Add the payment",
+  "paymentNoAccount": "Add an account first: payments are taken from it.",
+  "paymentHowOften": "How often",
+  "paymentEveryPeriod": "Every period",
+  "paymentEveryPeriods": "Once every few periods",
+  "paymentOnceAYear": "Once a year",
+  "paymentOnDates": "On certain dates",
+  "paymentPeriodIs": "A period goes from payout to payout.",
+  "paymentEvery": "Every",
+  "paymentPeriods": "{count, plural, =1{1 period} other{{count} periods}}",
+  "@paymentPeriods": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentMonth": "Month",
+  "paymentMonthMissing": "Choose the month of the payment.",
+  "paymentDay": "Day",
+  "paymentDayMissing": "Choose the day of the payment.",
+  "paymentStart": "Starting on",
+  "paymentFirst": "The first payment is on {date}.",
+  "@paymentFirst": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMissed": "{date} has already passed",
+  "@paymentMissed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMissedText": "That payment is not subtracted from “can spend”.",
+  "paymentMissedCount": "Count it too",
+  "paymentUntil": "Until",
+  "paymentNoEnd": "No end date",
+  "paymentNoEndSet": "Remove the end date",
+  "paymentEndEarly": "Choose {date} or a later day.",
+  "@paymentEndEarly": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentDateAdd": "Add a date",
+  "paymentDateDelete": "Delete {date}",
+  "@paymentDateDelete": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentDatesMissing": "Add a date.",
+  "paymentDateEarly": "{date} is before the change. Choose an earlier day in “From”.",
+  "@paymentDateEarly": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentFromHint": "Payments before this day stay as they are.",
+  "paymentEveryPeriodOn": "every period, on {day}",
+  "@paymentEveryPeriodOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentEveryPeriodsOn": "once every {count} periods, on {day}",
+  "@paymentEveryPeriodsOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentOnceAYearOn": "once a year, on {date}",
+  "@paymentOnceAYearOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentDatesOn": "on {dates}",
+  "@paymentDatesOn": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentUntilOn": "until {date}",
+  "@paymentUntilOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsNow": "Payments of this period",
+  "paymentsMonth": "Payments of the month ahead",
+  "paymentUnpaid": "Not paid yet",
+  "paymentUnpaidAhead": "Next period, not paid yet",
+  "paymentPaid": "Paid",
+  "paymentPaidAhead": "Paid in advance",
+  "paymentSkipped": "Skipped in this period",
+  "paymentOutside": "Paid with other money",
+  "paymentLine": "{date} · {state}",
+  "@paymentLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentOn": "Mandatory payment, {date}",
+  "@paymentOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentWhich": "Which transaction paid it?",
+  "paymentExpenseOn": "Expense on {account}",
+  "@paymentExpenseOn": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentLooksRight": "looks right",
+  "paymentChoose": "Choose a transaction",
+  "paymentChooseOther": "Choose another transaction",
+  "paymentPaidWith": "Paid with this transaction",
+  "paymentPaidWithout": "Paid, without a transaction",
+  "paymentMarkPaid": "Mark as paid",
+  "paymentMarkPaidAhead": "Mark as paid in advance",
+  "paymentMarkUnpaid": "Mark as not paid",
+  "paymentSkip": "Skip it in this period",
+  "paymentBringBack": "Bring it back",
+  "paymentNotCounted": "Not counted in this period",
+  "paymentNext": "The next one is on {date}, the plan does not change.",
+  "@paymentNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPlanSame": "The plan does not change.",
+  "paymentNextPeriod": "It belongs to the next period",
+  "paymentNextPeriodText": "The payout is delayed. If you mark it now, it is already paid when the period opens.",
+  "paymentSettled": "It is not subtracted from “can spend”",
+  "paymentLinked": "A transaction is linked to it.",
+  "paymentGone": "This payment is not in the current period any more",
+  "paymentChanged": "This payment has changed",
+  "paymentChangedText": "Go back and open it again.",
+  "paymentIsThis": "Is this the {name} payment?",
+  "@paymentIsThis": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPlanHas": "The plan has {amount} on {date}.",
+  "@paymentPlanHas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentYes": "Yes, paid",
+  "paymentOpen": "Open the payment",
+  "paymentConfirmed": "The {name} payment is marked as paid",
+  "@paymentConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
+  "alreadyReviewed": "This transaction is already sorted",
+  "alreadyReviewedText": "It has another purpose. If the payment is paid, mark it without a transaction.",
+  "planWas": "was {amount}",
+  "@planWas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planFromHint": "Closed periods keep the old plan.",
+  "everydayNotSet": "not set",
+  "everydayWhat": "food, transport and other small things",
+  "everydayEach": "For each period",
+  "everydayEachText": "for each period: food, transport and other small things",
+  "everydayMissing": "Enter an amount, 0 is fine.",
+  "everydaySpentSince": "Spent since {date}",
+  "@everydaySpentSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "everydayOver": "It is {amount} more than planned.",
+  "@everydayOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "everydayBack": "More came back than was spent.",
+  "everydayUsually": "Usually you spend {amount}",
+  "@everydayUsually": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "everydayAverage": "{count, plural, =1{The average of 1 closed period.} other{The average of {count} closed periods.}}",
+  "@everydayAverage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "everydayUse": "Use it as the new amount",
+  "everydayNoData": "Not enough data",
+  "everydayNoDataText": "At least 1 closed period needed.",
   "savingsSoon": "The savings will be here soon",
   "savingsSoonText": "Goals, the emergency cushion and what goes into them.",
   "incomeExpected": "Expected income",

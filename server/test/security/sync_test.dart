@@ -192,6 +192,12 @@ void main() {
           DeletePlanItem(id, itemId: item, effectiveFrom: from, reason: 'x'),
       UndoPlanVersion: (id) =>
           UndoPlanVersion(id, itemId: item, versionId: version),
+      MarkPayment: (id) => MarkPayment(
+        id,
+        itemId: item,
+        occurrence: LocalDate(2026, 12, 20),
+        mark: PaymentMark.paid,
+      ),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([

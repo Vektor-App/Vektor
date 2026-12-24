@@ -29,6 +29,9 @@ const maxSyncChanges = 1000;
 const feedCacheSize = 64;
 const forecastPayouts = 12;
 
+/// How many closed periods a hint is the average of, at most.
+const hintPeriods = 6;
+
 /// How far the dates of one transfer, purchase or payment may be apart.
 const matchingDays = 3;
 

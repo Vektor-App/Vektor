@@ -85,6 +85,9 @@ class FakeServer {
   final transactions = <String, Map<String, Object?>>{};
   final transactionHistory = <Map<String, Object?>>[];
 
+  /// What `markPayment` has set, by the payment as `item date`.
+  final paymentMarks = <String, ({PaymentMark mark, String? transactionId})>{};
+
   /// The bodies of the commands that were applied, each once.
   final applied = <Map<String, Object?>>[];
 
@@ -430,6 +433,25 @@ class FakeServer {
         change();
 
         return type == 'addPlanItem' ? {'itemId': itemId} : null;
+      case 'markPayment':
+        final {'itemId': id, 'occurrence': date, 'mark': mark} = payload;
+        paymentMarks['$id $date'] = (
+          mark: PaymentMark.values.byName(mark! as String),
+          transactionId: payload['transactionId'] as String?,
+        );
+        for (final row in transactions.values) {
+          if (row['assignment'] case {'itemId': final String other}
+              when other == id) {
+            row['assignment'] = null;
+          }
+        }
+        transactions[payload['transactionId']]?['assignment'] = PaymentPaid(
+          id! as String,
+          LocalDate.parse(date! as String),
+        ).toJson();
+        change();
+
+        return null;
       // The balances of the feed were entered before it.
       case 'recordTransaction':
         final id = payload['accountId']! as String;

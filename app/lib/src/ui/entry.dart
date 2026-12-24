@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_card.dart';
 import 'control.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// A line that opens a screen, with what is chosen there now. For a card with
 /// rows.
@@ -43,12 +44,15 @@ class Entry extends StatelessWidget {
                 alignment: WrapAlignment.spaceBetween,
                 spacing: AppSpace.inline,
                 children: [
-                  Text(title, style: textTheme.bodyLarge),
+                  WholeWords(title, style: textTheme.bodyLarge!),
                   if (value case final value?)
-                    Text(
-                      value,
-                      style: textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        value,
+                        style: textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                 ],

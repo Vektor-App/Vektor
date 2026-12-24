@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'command_handler.dart';
 import 'handlers/accounts.dart';
 import 'handlers/ledger.dart';
+import 'handlers/payout.dart';
 import 'handlers/plan.dart';
 import 'handlers/sessions.dart';
 import 'handlers/settings.dart';
@@ -11,12 +12,14 @@ class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
     : _accounts = AccountsHandler(clock, random),
       _ledger = LedgerHandler(clock, random),
+      _payout = PayoutHandler(clock, random),
       _plan = PlanHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random);
 
   final AccountsHandler _accounts;
   final LedgerHandler _ledger;
+  final PayoutHandler _payout;
   final PlanHandler _plan;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
@@ -33,5 +36,6 @@ class HandlerRegistry {
     RevisePlanItem() ||
     DeletePlanItem() ||
     UndoPlanVersion() => _plan,
+    MarkPayment() => _payout,
   };
 }

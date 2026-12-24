@@ -51,6 +51,15 @@ class AccountTransaction {
 
   bool get _isJoined => isTransfer || isMerged;
 
+  /// The rule of `MarkPayment`: an expense that has no other meaning yet.
+  bool get canPay =>
+      minor < 0 &&
+      !isTransfer &&
+      switch (assignment) {
+        null || Everyday() => true,
+        _ => false,
+      };
+
   /// The rules of `EditTransaction` and `DeleteTransaction`: the others change
   /// more than a balance.
   bool get canBeCorrected =>

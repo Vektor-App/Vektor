@@ -15,6 +15,7 @@ import '../feed/balance_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../read_whole.dart';
 import '../screen_layout.dart';
 import '../section.dart';
 import '../sun_block.dart';
@@ -201,9 +202,11 @@ class HistoryScreen extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: Section.width,
-                          child: _Blocks(top, isPrimary: false),
+                          child: ReadWhole(
+                            child: _Blocks(top, isPrimary: false),
+                          ),
                         ),
-                        Expanded(child: _Blocks(list)),
+                        Expanded(child: ReadWhole(child: _Blocks(list))),
                       ],
                     ),
                   ),

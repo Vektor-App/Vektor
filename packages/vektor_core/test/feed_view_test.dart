@@ -57,7 +57,9 @@ void main() {
     expect(feed.current.start, isNull);
     expect(feed.current.balances, isEmpty);
     expect(feed.current.reviewCount, 0);
+    expect(feed.current.everydaySpent, isNull);
     expect(feed.current.everydayLeft, isNull);
+    expect(feed.current.payments, isEmpty);
     expect(feed.canSpend.terms, isEmpty);
     expect(feed.canSpend.nextExpectedPayout, isNull);
     expect(feed.canSpend.delayed, isFalse);
@@ -68,6 +70,11 @@ void main() {
     json['rockets'] = [1];
     (json['warnings']! as List<Object?>).insert(0, {'type': 'rocket'});
     (json['suggestions']! as List<Object?>).insert(0, {'type': 'rocket'});
+    final payments = (json['current']! as Map)['payments'] as List<Object?>;
+    payments.insert(0, <String, Object>{
+      ...payments.first! as Map<String, Object>,
+      'mark': 'rocket',
+    });
     ((json['canSpend']! as Map<String, Object?>)['terms']! as List<Object?>)
         .insert(0, {'kind': 'rockets', 'amount': _eur(1), 'items': <int>[]});
     final payout =

@@ -4,30 +4,35 @@ import 'theme.dart';
 
 /// A label and the chips of one choice under it.
 class ChipField extends StatelessWidget {
-  const ChipField({required this.label, required this.chips, super.key});
+  const ChipField({
+    required this.label,
+    required this.chips,
+    this.hint,
+    super.key,
+  });
 
   final String label;
   final List<Widget> chips;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final muted = textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Text(
-          label,
-          style: textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(label, style: muted),
         Wrap(
           spacing: AppSpace.inline,
           runSpacing: AppSpace.inline,
           children: chips,
         ),
+        if (hint case final hint?) Text(hint, style: muted),
       ],
     );
   }

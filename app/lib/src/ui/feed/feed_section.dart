@@ -4,6 +4,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
@@ -12,9 +13,14 @@ import '../app_card.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
+import '../history/history_screen.dart';
+import '../payment/payment_expense.dart';
+import '../payment/payment_screen.dart';
+import '../payment/suggested_payment.dart';
 import '../payout/payout_screen.dart';
 import '../plan/payout_setup_screen.dart';
-import '../history/history_screen.dart';
+import '../plan/plan_item_name.dart';
+import '../read_whole.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -59,11 +65,25 @@ class FeedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: data.refused,
-    builder: (_, refused) => ValueListenableBuilder(
-      valueListenable: data.sentAfterLongOffline,
-      builder: (context, sent, _) =>
-          _buildFeed(context, refused.data ?? [], sent),
+    stream: data.planItems,
+    builder: (_, planItems) => StreamBuilder(
+      stream: data.transactions,
+      builder: (_, transactions) => StreamBuilder(
+        stream: data.refused,
+        builder: (_, refused) => ListenableBuilder(
+          listenable: Listenable.merge([
+            data.sentAfterLongOffline,
+            data.confirmedPayment,
+          ]),
+          builder: (context, _) => _buildFeed(
+            context,
+            refused.data ?? [],
+            data.sentAfterLongOffline.value,
+            planItems.data ?? [],
+            transactions.data ?? [],
+          ),
+        ),
+      ),
     ),
   );
 
@@ -71,6 +91,8 @@ class FeedSection extends StatelessWidget {
     BuildContext context,
     List<OutboxEntry> entries,
     int sentCount,
+    List<PlanItem> items,
+    List<AccountTransaction> transactions,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -193,6 +215,8 @@ class FeedSection extends StatelessWidget {
           ),
           ?sent,
           ...reviewed,
+          for (final payment in current.payments)
+            ?_offer(context, payment, items, transactions, shown),
           if (current.reviewCount > 0)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)
@@ -281,14 +305,88 @@ class FeedSection extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: Section.width,
-                        child: _Blocks([...top, balances]),
+                        child: ReadWhole(child: _Blocks([...top, balances])),
                       ),
-                      Expanded(child: _Blocks([forecast, ?road])),
+                      Expanded(
+                        child: ReadWhole(child: _Blocks([forecast, ?road])),
+                      ),
                     ],
                   ),
                 ),
         );
       },
+    );
+  }
+
+  /// The transaction that looks like [payment], or in the same place that it was
+  /// confirmed just now. Null also when this device does not have the payment or
+  /// the transaction.
+  Widget? _offer(
+    BuildContext context,
+    PaymentView payment,
+    List<PlanItem> items,
+    List<AccountTransaction> transactions,
+    FeedData shown,
+  ) {
+    final PaymentView(:itemId, :occurrence) = payment;
+    final plan = paymentOn(items, itemId, occurrence);
+    if (plan == null) return null;
+
+    final command = data.confirmedPayment.value;
+    final isConfirmed =
+        command != null &&
+        command.itemId == itemId &&
+        command.occurrence == occurrence &&
+        command.transactionId == payment.transactionId;
+    final match = isConfirmed
+        ? PaymentMatch(
+            itemId: itemId,
+            occurrence: occurrence,
+            transactionId: command.transactionId!,
+          )
+        : shown.feed!.suggestions
+              .whereType<PaymentMatch>()
+              .where(
+                (match) =>
+                    match.itemId == itemId && match.occurrence == occurrence,
+              )
+              .firstOrNull;
+    if (match == null) return null;
+
+    final expense = payingOf(
+      transactions,
+      shown.accounts,
+    ).where((transaction) => transaction.id == match.transactionId).firstOrNull;
+    if (expense == null && !isConfirmed) return null;
+
+    return SuggestedPayment(
+      key: ValueKey(match.transactionId),
+      data: data,
+      match: match,
+      isConfirmed: isConfirmed,
+      name: plan.name,
+      amount: payment.amount,
+      expense: expense == null
+          ? null
+          : PaymentExpense(
+              transaction: expense,
+              accounts: shown.accounts,
+              currency: currency,
+              now: shown.now,
+              timeZone: timeZone,
+            ),
+      today: dayOf(shown.now),
+      onOpen: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            itemId: itemId,
+            occurrence: occurrence,
+          ),
+        ),
+      ),
     );
   }
 }

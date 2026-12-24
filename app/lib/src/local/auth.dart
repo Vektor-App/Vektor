@@ -316,6 +316,7 @@ class Auth {
   void pause() {
     if (_state case SignedIn(:final session)) {
       session.data.sentAfterLongOffline.value = 0;
+      session.data.confirmedPayment.value = null;
       unawaited(session.engine.stop());
     }
   }

@@ -1,6 +1,7 @@
 import '../errors/domain_error.dart';
 import '../json_reader.dart';
 import '../limits.dart';
+import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../time/local_date.dart';
 import 'command.dart';
@@ -24,6 +25,7 @@ abstract final class CommandCodec {
           'revisePlanItem' => _revisePlanItem,
           'deletePlanItem' => _deletePlanItem,
           'undoPlanVersion' => _undoPlanVersion,
+          'markPayment' => _markPayment,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -130,6 +132,15 @@ abstract final class CommandCodec {
         'undoPlanVersion',
         {'itemId': command.itemId, 'versionId': command.versionId},
       ),
+      MarkPayment() => (
+        'markPayment',
+        {
+          'itemId': command.itemId,
+          'occurrence': '${command.occurrence}',
+          'mark': command.mark.name,
+          'transactionId': ?command.transactionId,
+        },
+      ),
       TerminateSession() => (
         'terminateSession',
         {'sessionId': command.sessionId},
@@ -234,6 +245,23 @@ Command _undoPlanVersion(CommandId id, JsonFields payload) => UndoPlanVersion(
   itemId: payload.required('itemId', readUuid),
   versionId: payload.required('versionId', readUuid),
 );
+
+Command _markPayment(CommandId id, JsonFields payload) {
+  final mark = payload.required('mark', readEnum(PaymentMark.values));
+  final transactionId = payload.optional('transactionId', readUuid);
+
+  if (transactionId != null && mark != PaymentMark.paid) {
+    throw payload.invalid('transactionId');
+  }
+
+  return MarkPayment(
+    id,
+    itemId: payload.required('itemId', readUuid),
+    occurrence: payload.required('occurrence', _readPlanDate),
+    mark: mark,
+    transactionId: transactionId,
+  );
+}
 
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));

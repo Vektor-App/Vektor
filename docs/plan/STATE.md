@@ -207,6 +207,8 @@
 | 2026-12-24 | Under the chart: the events of the year, the savings and the debts are not deducted yet. The parts are removed in phases 31, 33 and 62; the words about the reserve become the warning `LineNotSet` of the server in phase 31 | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | An update of the app does not erase the local data: the old replica and feed are shown until the first connection, then everything is loaded again | orchestrator | docs/design.md §4.6 |
 | 2026-12-24 | One release has the server image and the apps together: with a signing key also the server waits for the approval of the signature, and nothing is published after a refusal | orchestrator, to be confirmed by the user | docs/deploy.md §5 |
+| 2026-12-24 | An expense for a repeating event belongs to its nearest date, the earlier of two equally near. Paid more than half a year ahead, it goes to the date before, if there was one, and the next one is still deducted in full: the forecast is then too low, never too high | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
+| 2026-12-24 | `LineNotSet` comes when there is a forecast and no line in it, a line planned for a later payout is enough; the hint of the line is empty without any such expense in the last 6 closed periods; an expense of the initial period is covered only from the reserve | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -218,6 +220,8 @@
 - [ ] Before phase 34: a payment marked as paid without a transaction, whose expense comes later, is not suggested for it; the expense counts as everyday spending and the forecast is too high by it (to whom: orchestrator)
 - [ ] Phase 32: while the payout is late, "Count it too" of a new payment promises to count a date that is not before the expected payout, but it is counted only after the payout is confirmed (to whom: orchestrator)
 - [ ] Phase 38: the opening of a period fills `period_id` of the payments paid in advance; `paid` is allowed for a payment moved out of a closed period (to whom: orchestrator)
+- [ ] Phase 38: a server without phase 31 fails on `/v1/sync` when the change log has `reserve_entries`: release phase 38 only after a release with phase 31 and do not roll back below it (to whom: orchestrator)
+- [ ] Phase 39: `MoveDate` of an event is not counted in `yearly_events.dart` yet (to whom: orchestrator)
 - [ ] Phase 39: `unpaid` does not delete the deviation `Skip`, the feed shows such a payment as `skipped` (to whom: orchestrator)
 - [ ] Phase 34: an assignment to a savings pot, the cushion or an own transfer must create a transfer with one side, or its second side will not join it ("Contribution deposited", item 3) (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
@@ -304,3 +308,4 @@
 | 28 — UC-3 and UC-7: income screens and the payout road | ✅ | all local commands green, 1 review round and a UX review, the blocker (an empty screen after the setup) and all major findings fixed; S-4 and S-8 in a window are run by CI | the plan section shows only the payout day and the income until phase 30; a late payout is confirmed from phase 41 on; local schema 4 (`plan_versions`) | 2026-12-24 |
 | 29 — Matchers | ✅ | all local commands green, 1 review round without blocker or major | the matchers are not wired into `Ingestor` until phases 34 and 45; `source` is passed to `Transaction` already | 2026-12-24 |
 | 30 — UC-4: mandatory payments and everyday spending | ✅ | all local commands green, 1 review round without blocker or major and a UX review, all major findings fixed; S-5 and S-8 in a window are run by CI | the deletion of a payment comes in phase 32, until then it is ended by a date | 2026-12-24 |
+| 31 — events of the year, the unexpected and the reserve (server) | ✅ | all local commands green, 1 review round: no error in the sums, the missing tests added | the tests of the engine were written after the code and proven by breaking it; released together with phase 32: until then the app says that the events are not deducted | 2026-12-24 |

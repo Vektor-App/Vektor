@@ -74,7 +74,7 @@ class Corridor {
   };
 }
 
-enum PayoutDeductionKind { payments, everyday }
+enum PayoutDeductionKind { payments, everyday, events, line }
 
 /// One group of the deductions.
 class PayoutDeduction {

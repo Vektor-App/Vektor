@@ -10,6 +10,7 @@ import 'everyday_spending.dart';
 import 'forecaster.dart';
 import 'hints.dart';
 import 'payment_matcher.dart';
+import 'savings_ledger.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
@@ -57,6 +58,7 @@ class FeedBuilder {
     final today = state.timeZone.dateOf(now);
     final canSpend = CanSpendCalculator.compute(state, now);
     final everydayLeft = Forecaster.everydayLeft(state, today);
+    final payouts = Forecaster.forecast(state, canSpend, everydayLeft, today);
 
     return FeedView(
       rev: state.rev,
@@ -83,9 +85,20 @@ class FeedBuilder {
             : EverydaySpending.actual(state, period),
         everydayLeft: everydayLeft,
         payments: CanSpendCalculator.markablePayments(state, today),
+        reserve: SavingsLedger.reserve(state, today),
       ),
       canSpend: canSpend,
-      payouts: Forecaster.forecast(state, canSpend, everydayLeft, today),
+      payouts: payouts,
+      // Without the line the forecast is too high.
+      warnings: [
+        if (payouts.isNotEmpty &&
+            !state.planItems.any(
+              (item) => item
+                  .contentFrom(payouts.first.expectedDate)
+                  .any((data) => data is PeopleLine),
+            ))
+          const LineNotSet(),
+      ],
       suggestions: PaymentMatcher.suggestions(state, canSpend, today),
       hints: Hints.compute(state),
     );

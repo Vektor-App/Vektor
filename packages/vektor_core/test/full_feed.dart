@@ -37,6 +37,15 @@ Map<String, Object?> fullFeed() => {
         'mark': 'unpaid',
       },
     ],
+    'reserve': {
+      'accountId': _id,
+      'amount': _eur(8000),
+      'line': _eur(30000),
+      'lineLeft': _eur(0),
+      'expenses': [
+        {'transactionId': _id, 'byLine': _eur(30000), 'byReserve': _eur(10000)},
+      ],
+    },
   },
   'canSpend': {
     'untilPayout': _eur(60000),
@@ -53,6 +62,38 @@ Map<String, Object?> fullFeed() => {
         'amount': _eur(-30000),
         'items': [
           {'id': _id, 'amount': _eur(-30000), 'occurrence': '2027-01-08'},
+        ],
+      },
+      {
+        'kind': 'reserve',
+        'amount': _eur(-8000),
+        'items': [
+          {'id': _id, 'amount': _eur(-8000)},
+        ],
+      },
+      {
+        'kind': 'events',
+        'amount': _eur(-18000),
+        'items': [
+          {
+            'id': _id,
+            'amount': _eur(-18000),
+            'occurrence': '2027-01-10',
+            'planned': _eur(30000),
+            'spent': _eur(12000),
+          },
+        ],
+      },
+      {
+        'kind': 'line',
+        'amount': _eur(0),
+        'items': [
+          {
+            'id': _id,
+            'amount': _eur(0),
+            'planned': _eur(30000),
+            'spent': _eur(40000),
+          },
         ],
       },
     ],
@@ -77,6 +118,20 @@ Map<String, Object?> fullFeed() => {
           'amount': _eur(-90000),
           'items': [
             {'id': _id, 'amount': _eur(-90000)},
+          ],
+        },
+        {
+          'kind': 'events',
+          'amount': _eur(-20000),
+          'items': [
+            {'id': _id, 'amount': _eur(-20000), 'occurrence': '2027-01-20'},
+          ],
+        },
+        {
+          'kind': 'line',
+          'amount': _eur(-30000),
+          'items': [
+            {'id': _id, 'amount': _eur(-30000)},
           ],
         },
       ],

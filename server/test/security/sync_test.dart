@@ -112,6 +112,12 @@ Future<List<(Entity, String)>> _addRows(
     VALUES (${key(Entity.deviations)}, '${ids[Entity.periods]}',
       '${ids[Entity.planItems]}', '2026-12-20', '{"type": "skip"}')
     ''',
+    '''
+    INSERT INTO reserve_entries
+      (user_id, id, kind, amount, period_id, was, became, at)
+    VALUES (${key(Entity.reserveEntries)}, 'replenish', 1,
+      '${ids[Entity.periods]}', 0, 1, now())
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -320,7 +326,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(20));
+    expect(references, hasLength(21));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

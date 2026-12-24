@@ -590,6 +590,7 @@
     }
   },
   "breakdownAccounts": "Everyday accounts",
+  "breakdownReserve": "Contingency reserve",
   "breakdownPayments": "Unpaid payments",
   "breakdownPayment": "Payment on {date}",
   "@breakdownPayment": {
@@ -1103,6 +1104,8 @@
   },
   "payoutPayments": "Mandatory payments",
   "payoutEveryday": "Everyday spending",
+  "payoutEvents": "Yearly events",
+  "payoutLine": "For people and the unexpected",
   "payoutOn": "Payout on {date}",
   "@payoutOn": {
     "placeholders": {

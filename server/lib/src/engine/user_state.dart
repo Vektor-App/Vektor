@@ -20,6 +20,7 @@ class UserState {
     this.itemMarks = const [],
     this.deviations = const [],
     this.dismissedPairs = const [],
+    this.reserveEntries = const [],
   });
 
   final int rev;
@@ -47,6 +48,9 @@ class UserState {
 
   /// The transactions that the user called different, by their ids.
   final List<(String, String)> dismissedPairs;
+
+  /// What went to the contingency reserve and out of it, up to the open period.
+  final List<Money> reserveEntries;
 
   /// An archived account is in no calculation.
   late final List<Account> activeAccounts = [
@@ -81,6 +85,23 @@ class UserState {
 
   bool isDismissed(String a, String b) =>
       dismissedPairs.any((pair) => pair == (a, b) || pair == (b, a));
+
+  /// A side of a transfer has the assignment of the transfer.
+  Assignment? _assignmentOf(Transaction transaction) =>
+      switch (transaction.transferId) {
+        null => transaction.assignment,
+        final id => _transfers[id]!.assignment,
+      };
+
+  /// The expenses of all accounts whose assignment [isMeant].
+  Iterable<Transaction> expensesFor(bool Function(Assignment?) isMeant) =>
+      accounts
+          .expand((account) => transactionsOf(account.id))
+          .where(
+            (transaction) =>
+                transaction.amount.isNegative &&
+                isMeant(_assignmentOf(transaction)),
+          );
 
   /// Whether the user, a rule or a merged transfer said what [transaction] was
   /// for. The rest is everyday spending (UC-4.6).

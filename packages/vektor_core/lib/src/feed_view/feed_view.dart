@@ -5,6 +5,7 @@ import 'can_spend_view.dart';
 import 'hints_view.dart';
 import 'payment_view.dart';
 import 'payout_view.dart';
+import 'reserve_view.dart';
 import 'suggestion.dart';
 import 'warning.dart';
 
@@ -88,6 +89,7 @@ class CurrentPeriodView {
     this.everydaySpent,
     this.everydayLeft,
     this.payments = const [],
+    this.reserve,
   });
 
   factory CurrentPeriodView.fromJson(
@@ -108,6 +110,7 @@ class CurrentPeriodView {
       payments:
           fields.optional('payments', readKnown(PaymentView.fromJson)) ??
           const [],
+      reserve: fields.optional('reserve', ReserveView.fromJson),
     ),
   );
 
@@ -133,6 +136,9 @@ class CurrentPeriodView {
   /// the payout is late, also those after it: they can be paid in advance.
   final List<PaymentView> payments;
 
+  /// Null until the "for people and the unexpected" line is set.
+  final ReserveView? reserve;
+
   Map<String, Object?> toJson() => {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
@@ -141,6 +147,7 @@ class CurrentPeriodView {
     'everydaySpent': ?everydaySpent?.toJson(),
     'everydayLeft': ?everydayLeft?.toJson(),
     'payments': [for (final payment in payments) payment.toJson()],
+    'reserve': ?reserve?.toJson(),
   };
 }
 

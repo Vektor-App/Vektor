@@ -107,6 +107,12 @@ abstract final class StateLoader {
             change: DeviationChange.fromJson(row['change']),
           ),
       ],
+      // The reserve is in the primary currency.
+      reserveEntries: [
+        if (role == CurrencyRole.primary)
+          for (final row in rows.reserveEntries)
+            Money(row['amount']! as int, currency),
+      ],
     );
   }
 

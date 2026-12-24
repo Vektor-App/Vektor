@@ -31,7 +31,10 @@ enum PayoutDay {
 String termText(AppLocalizations texts, CanSpendTermKind kind) =>
     switch (kind) {
       CanSpendTermKind.balances => texts.breakdownAccounts,
+      CanSpendTermKind.reserve => texts.breakdownReserve,
       CanSpendTermKind.payments => texts.breakdownPayments,
+      CanSpendTermKind.events => texts.payoutEvents,
+      CanSpendTermKind.line => texts.payoutLine,
     };
 
 /// The main number of a screen, always whole: a long one gets smaller.

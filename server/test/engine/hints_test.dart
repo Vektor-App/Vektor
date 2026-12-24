@@ -101,6 +101,99 @@ void main() {
     expect(everydayLeft, eur(650));
   });
 
+  /// After the initial period, in which 999 was spent on people, and a closed
+  /// one for each of [spent].
+  FeedView people(List<List<num>> spent, {PlanItem? planned}) {
+    final starts = _starts.take(spent.length + 2).toList();
+    final amounts = [
+      [999],
+      ...spent,
+      // The open one.
+      [888],
+    ];
+
+    return FeedBuilder.build(
+      state(
+        snapshots: [balance(10000, '01-15 10:00')],
+        transactions: [
+          for (final (i, start) in starts.indexed)
+            for (final (j, amount) in amounts[i].indexed)
+              tx(
+                -amount,
+                '2026-0${start.month}-20 12:00',
+                id: 'people$i-$j',
+                assignment: const PeopleUnexpected(),
+              ),
+          // Waits for the review, and is for something else.
+          tx(-5000, '2026-02-21 12:00', id: 'waiting'),
+          tx(
+            -7000,
+            '2026-02-21 12:00',
+            id: 'other',
+            assignment: const LargeOther(),
+          ),
+        ],
+        planItems: [?planned],
+        periods: [
+          for (final (i, start) in starts.indexed)
+            PeriodRef(
+              id: '$i',
+              kind: i == 0 ? PeriodKind.initial : PeriodKind.regular,
+              start: start,
+              end: starts.elementAtOrNull(i + 1),
+            ),
+        ],
+      ),
+      at('0${starts.last.month}-25 12:00'),
+    );
+  }
+
+  Hint line(List<List<num>> spent) => people(spent).hints.line;
+
+  test('S-6b: line hint', () {
+    // AC-11: 150 and 250 in one period, nothing in the other.
+    final hint = line([
+      [150, 250],
+      [],
+    ]);
+    expect((hint.amount, hint.periods), (eur(200), 2));
+
+    // Half to even, of the last 6.
+    expect(
+      line([
+        [100],
+        [100.01],
+      ]).amount,
+      eur(100),
+    );
+    expect(
+      line([
+        [5000],
+        for (var i = 1; i <= 6; i++) [i],
+      ]).amount,
+      eur(3.5),
+    );
+
+    // AC-140: the initial period does not count.
+    expect(line([]).amount, isNull);
+    // There is nothing labelled to compute from.
+    expect(line([[], []]).amount, isNull);
+  });
+
+  test('S-6b: the line stays until the hint is accepted', () {
+    final feed = people([
+      [150, 250],
+      [],
+    ], planned: item('line', PeopleLine(eur(300))));
+    final term = feed.canSpend.terms.singleWhere(
+      (term) => term.kind == CanSpendTermKind.line,
+    );
+
+    expect(feed.hints.line.amount, eur(200));
+    expect(feed.current.reserve!.line, eur(300));
+    expect(term.items.single.planned, eur(300));
+  });
+
   test('without a period there is no everyday spending', () {
     final feed = FeedBuilder.build(
       state(

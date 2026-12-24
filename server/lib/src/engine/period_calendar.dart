@@ -105,6 +105,20 @@ abstract final class PeriodCalendar {
   static ItemMark? markOf(UserState state, PlanItem item, LocalDate date) =>
       state.itemMarks.where((mark) => isOf(item, date, mark.item)).firstOrNull;
 
+  /// The last deviation of the open period for [item] on [date].
+  static DeviationChange? deviationOf(
+    UserState state,
+    PlanItem item,
+    LocalDate date,
+  ) => state.deviations
+      .where(
+        (deviation) =>
+            deviation.periodId == state.openPeriod?.id &&
+            isOf(item, date, deviation.item),
+      )
+      .lastOrNull
+      ?.change;
+
   /// Whether a payment or an event of [itemDate] belongs to the period that
   /// [payout] opens, not to the one before.
   static bool belongsToNew(LocalDate itemDate, PayoutDates payout) =>
@@ -119,6 +133,12 @@ abstract final class PeriodCalendar {
 
 /// The same day a month later, or the last day of that month.
 LocalDate monthAfter(LocalDate date) => _inMonth(_monthOf(date) + 1, date.day);
+
+LocalDate dayBefore(LocalDate date) {
+  final before = DateTime.utc(date.year, date.month, date.day - 1);
+
+  return LocalDate(before.year, before.month, before.day);
+}
 
 /// Each version has its dates from its start until the next one. A payment or
 /// a payout that is once a month stays so when its day changes: a date before

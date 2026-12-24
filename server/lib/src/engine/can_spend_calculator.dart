@@ -45,8 +45,8 @@ abstract final class CanSpendCalculator {
       for (final item in state.planItems)
         if (!item.isArchived)
           for (final date in PeriodCalendar.occurrences(item, from, to))
-            if (item.at(date) case MandatoryPayment(:final amount))
-              if (_left(state, ItemRef(item.id, date), amount) case final left?)
+            if (item.at(date) case final MandatoryPayment payment)
+              if (_left(state, item.id, payment, date) case final left?)
                 CanSpendItem(
                   id: item.id,
                   amount: Money(0, state.currency) - left,
@@ -55,13 +55,23 @@ abstract final class CanSpendCalculator {
     ];
   }
 
-  /// What is still to pay of a planned [amount]. Null when nothing is: a mark
+  /// What is still to pay of [payment] of [date]. Null when nothing is: a mark
   /// closes the payment, whatever was paid. A deviation of the open period
   /// replaces the plan.
-  static Money? _left(UserState state, ItemRef item, Money amount) {
+  static Money? _left(
+    UserState state,
+    String itemId,
+    MandatoryPayment payment,
+    LocalDate date,
+  ) {
+    bool isOf(ItemRef item) =>
+        item.itemId == itemId &&
+        item.occurrence != null &&
+        PeriodCalendar.isSameOccurrence(payment, item.occurrence!, date);
+
     final isSettled = state.itemMarks.any(
       (mark) =>
-          mark.item == item &&
+          isOf(mark.item) &&
           const {
             MarkKind.paid,
             MarkKind.skipped,
@@ -75,7 +85,7 @@ abstract final class CanSpendCalculator {
         .where(
           (deviation) =>
               deviation.periodId == state.openPeriod?.id &&
-              deviation.item == item,
+              isOf(deviation.item),
         )
         .lastOrNull
         ?.change;
@@ -83,7 +93,7 @@ abstract final class CanSpendCalculator {
     return switch (change) {
       Skip() => null,
       SetAmount(:final amount) => amount,
-      _ => amount,
+      _ => payment.amount,
     };
   }
 

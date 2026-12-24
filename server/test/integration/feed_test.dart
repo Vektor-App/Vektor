@@ -313,6 +313,28 @@ void main() {
     expect(feed.current.balances, hasLength(1));
   });
 
+  test(
+    'amounts beyond the limit leave out the feed, not the changes',
+    () async {
+      // The sum of ten such accounts is above 2^53.
+      await setUpUser(balance: maxAmountMinor);
+      for (var i = 2; i <= 9; i++) {
+        await createAccount(maxAmountMinor);
+      }
+      final before = await sync();
+      expect(before.feed!.canSpend.untilPayout.minor, 9 * maxAmountMinor);
+
+      await createAccount(maxAmountMinor);
+
+      final batch = await sync(since: before.rev);
+      expect(batch.changes, isNotEmpty);
+      expect(batch.hasMore, isFalse);
+      expect(batch.feed, isNull);
+      expect('${server.log}', contains('error feed: RangeError'));
+      expect('${server.log}', isNot(contains('$maxAmountMinor')));
+    },
+  );
+
   group('the cache', () {
     /// Changes the balance without a new rev, which no command does: only a
     /// feed computed again shows it.

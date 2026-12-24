@@ -645,7 +645,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `commands/handlers/plan.dart` (`AddPlanItem`, `RevisePlanItem`, `DeletePlanItem`, `UndoPlanVersion`)
 
 **Steps:**
-1. Latest non-undone version with `effective_from ≤ D`; `was` stored at the event.
+1. The version in force on D as in design §5 (latest `effective_from ≤ D`, then seq; a deletion is final); `was` stored at the event.
 2. Errors `reasonRequired`, `closedPeriodsNotRewritten`, `undoUnavailable`, `itemNotDeletable`; `PlanItemData.validate`; an amount not in the primary currency → `invalidPayload`.
 3. The first payout schedule sets `next_expected_date` at once; a later change applies from the payout after the next one.
 
@@ -894,19 +894,20 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-4d, S-6d, S-7d, S-10b, S-10c, S-10h, S-10i, S-10j, S-11b; D-5.
 **Depends on:** 22, 34.
 
-**Files / modules:** `handlers/payout.dart` (`ConfirmPayout`), `engine/` (`FeedBuilder` for F₁, `ContributionPolicy`)
+**Files / modules:** `handlers/payout.dart` (`ConfirmPayout`), `engine/` (`FeedBuilder` for F₁, `ContributionPolicy`; for carried payments `CanSpendCalculator`, `ItemMark.carriedTo` in `user_state.dart`, `state_loader.dart`), `store/state_store.dart` (`carried_to`)
 
 **Steps:**
 1. One transaction: existing payout for `expectedDate` is returned; else close marks (`not_marked` for the rest), reserve entries unless initial, deadline-passed marks, payout with `expected_at_confirm` and `forecast_at_prev_open`, open period with fixed by-date contributions and `next_forecast`.
 2. Closing marks: `outside` (shown as "paid / happened outside the records"), `skipped`, `carried` (once); undeposited: skip / carry (asap and cushion only).
+   **A carried payment is subtracted:** `CanSpendCalculator` adds to the payments of the open period those with the mark `carried` and `carried_to` = this period, with the amount of the version in force on their occurrence, until they are marked again. Until this step a carried payment is in no "can spend".
 3. First payout: no list. Undo is unavailable after the next period opens.
 4. The period snapshot freezes `goal_dates` before → after (UC-9.5).
 5. `PayoutToConfirm` suggestion from an inflow on the payout account (its amount and date) or on payday (UC-9).
 6. `EditTransaction` / `DeleteTransaction` reject a transaction linked to a confirmed payout → `payoutLinked`.
 
 **Tests that must go green:**
-- Integration: `S-4d`, `S-6d`, `S-7d`, `S-10b` (two parallel calls), `S-10c`, `S-10h`, `S-10i`, `S-10j`, `S-11b`; `goal_dates` in the snapshot; `payoutLinked`
-- Unit: the suggestion from an inflow and on payday
+- Integration: `S-4d`, `S-6d`, `S-7d`, `S-10b` (two parallel calls), `S-10c`, `S-10h`, `S-10i`, `S-10j`, `S-11b`; `goal_dates` in the snapshot; `payoutLinked`; in `S-10c` "can spend" of N+1 is less by the carried payment, that of N+2 is not
+- Unit: the suggestion from an inflow and on payday; a carried payment of 300 is subtracted in the period of `carried_to` only, next to the planned one of the same item, and no longer after `paid` (`server/test/engine/feed_builder_test.dart`)
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `scenarios.py tests app server packages --only S-4d,S-6d,S-7d,S-10b,S-10c,S-10h,S-10i,S-10j,S-11b`.
 
@@ -941,11 +942,11 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `handlers/payout.dart` (`CorrectPayout`, `ReplacePayoutTransaction`, `AnswerDelayedPayout`), `engine/`
 
 **Steps:**
-1. `noPayout`: amount 0 at the expected date; "is this the delayed payout?" suggestion only for a large non-transfer inflow to the payout account.
+1. `noPayout`: amount 0 at the expected date; it closes the period with the same marks as phase 38, a carried payment is subtracted in the new period; "is this the delayed payout?" suggestion only for a large non-transfer inflow to the payout account.
 2. Correction needs a reason; history "was → became"; allocation not recalculated.
 
 **Tests that must go green:**
-- Integration: `S-10f`, `S-10g` (incl. the replaced transaction can then be deleted, AC-117)
+- Integration: `S-10f` (incl. "can spend" less by a payment carried at `noPayout`), `S-10g` (incl. the replaced transaction can then be deleted, AC-117)
 - Unit: `S-9c`
 
 **Verify:** `(cd server && dart test test/engine && dart test -j 1 test/integration)`; `scenarios.py tests app server packages --only S-10f,S-10g`.

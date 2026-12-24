@@ -7,17 +7,20 @@ import '../auth/auth_context.dart';
 import '../engine/feed_builder.dart';
 import '../ids.dart';
 import '../limits.dart';
+import '../log.dart';
 import '../store/change_log.dart';
 import '../store/rev_notifier.dart';
+import '../store/scoped_db.dart';
 import '../store/sync_store.dart';
 import 'json_response.dart';
 
 class SyncRoutes {
-  SyncRoutes(this._store, this._revs, this._clock);
+  SyncRoutes(this._store, this._revs, this._clock, this._log);
 
   final SyncStore _store;
   final RevNotifier _revs;
   final Clock _clock;
+  final Log _log;
   final _feeds = FeedBuilder();
 
   /// The request of each session that may be waiting. A new one ends it.
@@ -85,9 +88,21 @@ class SyncRoutes {
       rev: page.rev,
       changes: page.changes,
       hasMore: false,
-      feed: await _feeds.feedFor(db, _clock.now()),
+      feed: await _feed(db),
     );
   });
+
+  /// Null also when a sum is beyond the range of [Money]: the changes must
+  /// arrive anyway, those that correct the amounts too.
+  Future<FeedView?> _feed(ScopedDb db) async {
+    try {
+      return await _feeds.feedFor(db, _clock.now());
+    } on RangeError catch (e) {
+      _log.error('feed', e);
+
+      return null;
+    }
+  }
 
   void _end(Completer<void>? request) {
     if (request != null && !request.isCompleted) request.complete();

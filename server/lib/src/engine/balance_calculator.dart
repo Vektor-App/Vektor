@@ -77,12 +77,16 @@ abstract final class BalanceCalculator {
       isBefore(state, transaction, snapshot.moment);
 
   /// Whether [transaction] is no later than [moment]. One with only a date
-  /// belongs to the whole day.
+  /// belongs to the whole day, a discrepancy to the moment of its snapshot.
   static bool isBefore(
     UserState state,
     Transaction transaction,
     SnapshotMoment moment,
   ) {
+    if (transaction.discrepancyOf case final id?) {
+      return state.momentOf(id).compareTo(moment) <= 0;
+    }
+
     if (transaction.occurredAt case final at?) {
       return SnapshotMoment(at, 1).compareTo(moment) <= 0;
     }

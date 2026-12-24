@@ -114,6 +114,7 @@ abstract final class StateLoader {
 
   static BalanceSnapshot _snapshot(Row row, Currency currency) =>
       BalanceSnapshot(
+        id: row['id']! as String,
         accountId: row['account_id']! as String,
         amount: Money(row['amount']! as int, currency),
         isPosted: row['kind'] == 'posted',
@@ -137,6 +138,7 @@ abstract final class StateLoader {
     transferId: row['transfer_id'] as String?,
     isMerged: row['is_merged']! as bool,
     isDeleted: row['is_deleted']! as bool,
+    discrepancyOf: row['discrepancy_of_snapshot'] as String?,
   );
 
   static PlanVersion _version(Row row) => PlanVersion(

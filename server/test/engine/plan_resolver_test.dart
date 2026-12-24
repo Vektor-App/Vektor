@@ -31,10 +31,47 @@ void main() {
     expect(_everyday([first, second], '03-01'), eur(800));
   });
 
-  test('the version made last wins over one with a later date', () {
-    final third = changed(EverydaySpending(eur(700)), from: '02-01');
+  test('the version with the latest date in force wins, not the last made', () {
+    final rent = [
+      added(EverydaySpending(eur(500)), from: '01-01'),
+      changed(EverydaySpending(eur(600)), from: '04-01'),
+      changed(EverydaySpending(eur(550)), from: '03-01'),
+    ];
 
-    expect(_everyday([first, second, third], '04-01'), eur(700));
+    expect(_everyday(rent, '02-28'), eur(500));
+    expect(_everyday(rent, '03-31'), eur(550));
+    expect(_everyday(rent, '04-01'), eur(600));
+
+    // An undo cancels the last made one.
+    expect(_everyday([...rent, undo], '03-31'), eur(500));
+    expect(_everyday([...rent, undo], '04-01'), eur(600));
+  });
+
+  test('of versions with one date the last made wins', () {
+    final third = changed(EverydaySpending(eur(700)), from: '03-01');
+
+    expect(_everyday([first, second, third], '03-01'), eur(700));
+  });
+
+  test('a deletion is final, whatever was planned after its date', () {
+    final deleted = PlanVersion(
+      kind: PlanVersionKind.deleted,
+      effectiveFrom: day('03-01'),
+    );
+    final planned = changed(EverydaySpending(eur(600)), from: '04-01');
+    final sameDay = changed(EverydaySpending(eur(650)), from: '03-01');
+
+    for (final versions in [
+      [first, planned, deleted],
+      [first, deleted, planned],
+      [first, deleted, sameDay],
+    ]) {
+      expect(_everyday(versions, '02-28'), eur(900));
+      expect(_everyday(versions, '03-01'), isNull);
+      expect(_everyday(versions, '04-01'), isNull);
+    }
+
+    expect(_everyday([first, planned, deleted, undo], '04-01'), eur(600));
   });
 
   test('an undo cancels the last version left', () {

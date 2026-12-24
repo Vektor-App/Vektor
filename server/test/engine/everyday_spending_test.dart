@@ -140,6 +140,75 @@ void main() {
     expect(EverydaySpending.actual(entered, initialPeriod('12-03')), eur(65));
   });
 
+  test('an account created in the period starts from its first balance', () {
+    final created = state(
+      accounts: _accounts,
+      snapshots: [
+        balance(150, '12-10 10:00', account: cash),
+        balance(200, '12-05 12:00', account: cash, transactionId: 'gift'),
+      ],
+      transactions: [
+        // The bank gives it a later time than the notification with the balance.
+        tx(
+          70,
+          '12-05 12:01',
+          id: 'gift',
+          account: cash,
+          assignment: const LargeOther(),
+        ),
+        tx(
+          -30,
+          '12-06 10:00',
+          id: 'chair',
+          account: cash,
+          assignment: const LargeOther(),
+        ),
+      ],
+    );
+
+    // 200 - 30 - 150.
+    expect(EverydaySpending.actual(created, initialPeriod('12-03')), eur(20));
+  });
+
+  test('a transfer marked as everyday is everyday', () {
+    UserState with_(Assignment? assignment) => _month(
+      more: [tx(-50, '12-14 21:00', id: 'out', transferId: 'x')],
+      transfers: [Transfer(id: 'x', assignment: assignment)],
+    );
+
+    expect(
+      EverydaySpending.actual(with_(const Everyday()), _regular),
+      eur(850),
+    );
+    expect(EverydaySpending.actual(with_(null), _regular), eur(800));
+  });
+
+  test('a discrepancy of the last statement is in its period', () {
+    // The balance of the end of December 14 is 300 less than was calculated.
+    final found = state(
+      snapshots: [
+        balance(1000, '11-14 20:00'),
+        statement(700, end: '12-15'),
+      ],
+      transactions: [
+        tx(
+          -300,
+          '12-15 00:00',
+          assignment: const LargeOther(),
+          discrepancyOf: 'statement',
+        ),
+      ],
+    );
+    final next = PeriodRef(
+      id: 'next',
+      kind: PeriodKind.regular,
+      start: day('12-15'),
+    );
+
+    expect(EverydaySpending.actual(found, _regular), eur(0));
+    expect(EverydaySpending.actual(found, next), eur(0));
+  });
+
   test('an account created after the period and no accounts are zero', () {
     final later = state(snapshots: [balance(1000, '12-20 10:00')]);
 

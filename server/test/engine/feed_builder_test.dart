@@ -208,6 +208,23 @@ void main() {
       expect(with_(const Skip()), eur(1000));
       expect(with_(SetAmount(eur(250))), eur(750));
       expect(with_(const Skip(), period: 'old'), eur(700));
+
+      // The last of several counts.
+      final changes = [const Skip(), SetAmount(eur(200)), SetAmount(eur(250))];
+      final view = _canSpend(
+        _december(
+          deviations: [
+            for (final change in changes)
+              Deviation(
+                periodId: 'initial',
+                item: ItemRef(_rent, day('12-08')),
+                change: change,
+              ),
+          ],
+        ),
+        '12-05 12:00',
+      );
+      expect(view.untilPayout, eur(750));
     });
 
     test('stay until they are marked, those of the next period do not', () {
@@ -236,6 +253,104 @@ void main() {
       expect(
         _canSpend(_december(rent: rent), '12-05 12:00').untilPayout,
         eur(650),
+      );
+    });
+
+    test('stay settled when the day of the payment changes', () {
+      // Paid or changed for one of the days, then moved to another one.
+      Money left(int was, int became, {ItemMark? mark, Deviation? deviation}) =>
+          _canSpend(
+            _december(
+              next: '2027-01-01',
+              rent: PlanItem(
+                id: _rent,
+                versions: [
+                  added(
+                    payment(300, frequency: EveryPeriod(was)),
+                    from: '01-01',
+                  ),
+                  changed(
+                    payment(300, frequency: EveryPeriod(became)),
+                    from: '12-05',
+                  ),
+                ],
+              ),
+              marks: [?mark],
+              deviations: [?deviation],
+            ),
+            '12-09 12:00',
+          ).untilPayout;
+      ItemRef on(String date) => ItemRef(_rent, day(date));
+
+      expect(left(8, 20), eur(700));
+      expect(
+        left(
+          8,
+          20,
+          mark: ItemMark(item: on('12-08'), kind: MarkKind.paid),
+        ),
+        eur(1000),
+      );
+      expect(
+        left(
+          20,
+          25,
+          mark: ItemMark(item: on('12-20'), kind: MarkKind.paid),
+        ),
+        eur(1000),
+      );
+      // It is that of another month.
+      expect(
+        left(
+          8,
+          20,
+          mark: ItemMark(item: on('11-08'), kind: MarkKind.paid),
+        ),
+        eur(700),
+      );
+      expect(
+        left(
+          8,
+          20,
+          deviation: Deviation(
+            periodId: 'initial',
+            item: on('12-08'),
+            change: SetAmount(eur(250)),
+          ),
+        ),
+        eur(750),
+      );
+    });
+
+    test('of specific dates are settled one by one', () {
+      final view = _canSpend(
+        _december(
+          rent: item(
+            _rent,
+            payment(
+              300,
+              frequency: SpecificDates([day('12-05'), day('12-08')]),
+            ),
+          ),
+          marks: [mark(MarkKind.paid)],
+        ),
+        '12-05 12:00',
+      );
+
+      expect(view.untilPayout, eur(700));
+      expect(view.terms.last.items.single.occurrence, day('12-05'));
+    });
+
+    test('of an archived item do not count', () {
+      final archived = PlanItem(
+        id: _rent,
+        isArchived: true,
+        versions: [added(payment(300), from: '01-01')],
+      );
+
+      expect(
+        _canSpend(_december(rent: archived), '12-05 12:00').untilPayout,
+        eur(1000),
       );
     });
 

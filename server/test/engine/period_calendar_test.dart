@@ -58,6 +58,11 @@ void main() {
 
     expect(dates(20, '03-15'), ['2026-03-15', '2026-04-20', '2026-05-20']);
     expect(dates(5, '11-30'), ['2026-11-30', '2026-12-05', '2027-01-05']);
+
+    // One payout a month, to an earlier, a later and the last day.
+    expect(dates(8, '12-20'), ['2026-12-20', '2027-01-08', '2027-02-08']);
+    expect(dates(20, '12-08'), ['2026-12-08', '2027-01-20', '2027-02-20']);
+    expect(dates(31, '12-01'), ['2026-12-01', '2027-01-31', '2027-02-28']);
   });
 
   test('the first payout is the next such day, today included', () {
@@ -201,9 +206,157 @@ void main() {
         '2026-01-08',
         '2026-02-08',
         '2026-03-08',
-        '2026-03-20',
         '2026-04-20',
       ]);
+    });
+
+    group('a payment of every period once a month when its day changes:', () {
+      MandatoryPayment on(
+        int day, {
+        num amount = 300,
+        LocalDate? from,
+        LocalDate? to,
+      }) => payment(amount, frequency: EveryPeriod(day), from: from, to: to);
+      PlanItem changing(PlanItemData was, List<PlanVersion> changes) =>
+          PlanItem(
+            id: 'rent',
+            versions: [
+              added(was, from: '01-01'),
+              ...changes,
+            ],
+          );
+      List<String> fromNovember(PlanItem item) =>
+          _occurrences(item, '11-01', '2027-02-01');
+
+      test('an earlier day', () {
+        final rent = changing(on(20), [changed(on(8), from: '12-10')]);
+
+        expect(fromNovember(rent), ['2026-11-20', '2026-12-20', '2027-01-08']);
+        // The same dates from the middle of the month.
+        expect(_occurrences(rent, '12-15', '2027-01-15'), [
+          '2026-12-20',
+          '2027-01-08',
+        ]);
+      });
+
+      test('a later day', () {
+        final rent = changing(on(8), [changed(on(20), from: '12-10')]);
+
+        expect(fromNovember(rent), ['2026-11-08', '2026-12-08', '2027-01-20']);
+        expect(_occurrences(rent, '12-15', '2027-01-15'), isEmpty);
+      });
+
+      test('both days after the change', () {
+        final rent = changing(on(20), [changed(on(25), from: '12-10')]);
+
+        expect(fromNovember(rent), ['2026-11-20', '2026-12-25', '2027-01-25']);
+      });
+
+      test('the last day of a month', () {
+        expect(
+          fromNovember(changing(on(31), [changed(on(1), from: '12-10')])),
+          ['2026-11-30', '2026-12-31', '2027-01-01'],
+        );
+        expect(
+          fromNovember(changing(on(1), [changed(on(31), from: '11-10')])),
+          ['2026-11-01', '2026-12-31', '2027-01-31'],
+        );
+      });
+
+      test('several changes in one month', () {
+        final rent = changing(on(20), [
+          changed(on(8), from: '12-10'),
+          changed(on(25), from: '12-15'),
+        ]);
+        expect(fromNovember(rent), ['2026-11-20', '2026-12-25', '2027-01-25']);
+
+        // The version of the 15th day was replaced and never in force.
+        final replaced = changing(on(20), [
+          changed(on(15), from: '12-10'),
+          changed(on(8), from: '12-10'),
+        ]);
+        expect(fromNovember(replaced), [
+          '2026-11-20',
+          '2026-12-20',
+          '2027-01-08',
+        ]);
+      });
+
+      test('the amount is that in force on the date', () {
+        num? december(PlanItem item) {
+          final date = PeriodCalendar.occurrences(
+            item,
+            day('12-01'),
+            day('2027-01-01'),
+          ).single;
+
+          return switch (item.at(date)) {
+            MandatoryPayment(:final amount) => amount.minor / 100,
+            _ => null,
+          };
+        }
+
+        final earlier = changed(on(8, amount: 350), from: '12-10');
+        final later = changed(on(20, amount: 350), from: '12-10');
+        // December 20 is after the change, December 8 before it.
+        expect(december(changing(on(20), [earlier])), 350);
+        expect(december(changing(on(8), [later])), 300);
+      });
+
+      test('the old date is not kept after an end of the payment', () {
+        final ended = on(8, to: day('12-15'));
+        final paused = on(8, from: day('2027-01-01'));
+
+        expect(
+          fromNovember(changing(on(20), [changed(ended, from: '12-10')])),
+          ['2026-11-20'],
+        );
+        expect(
+          fromNovember(changing(on(20), [changed(paused, from: '12-10')])),
+          ['2026-11-20', '2027-01-08'],
+        );
+        expect(
+          fromNovember(
+            changing(on(20), [
+              PlanVersion(
+                kind: PlanVersionKind.deleted,
+                effectiveFrom: day('12-10'),
+              ),
+            ]),
+          ),
+          ['2026-11-20'],
+        );
+      });
+
+      test('the old date is not kept in a month without a new one', () {
+        final yearly = payment(1, frequency: const OnceAYear(month: 6, day: 8));
+
+        expect(
+          fromNovember(changing(on(20), [changed(yearly, from: '12-10')])),
+          ['2026-11-20'],
+        );
+      });
+
+      test('also of every N periods and once a year', () {
+        MandatoryPayment quarterly(int dayOfMonth) => payment(
+          1,
+          frequency: EveryNPeriods(periods: 3, day: dayOfMonth),
+          from: day('03-01'),
+        );
+        MandatoryPayment yearly(int dayOfMonth) =>
+            payment(1, frequency: OnceAYear(month: 12, day: dayOfMonth));
+
+        for (final of in [quarterly, yearly]) {
+          List<String> december(int was, int became) => _occurrences(
+            changing(of(was), [changed(of(became), from: '12-10')]),
+            '12-01',
+            '2027-01-31',
+          );
+
+          expect(december(20, 8), ['2026-12-20']);
+          expect(december(8, 20), ['2026-12-08']);
+        }
+      });
     });
   });
 }

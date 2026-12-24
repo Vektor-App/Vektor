@@ -242,6 +242,31 @@ void main() {
     });
   });
 
+  test('a discrepancy is in its snapshot, whatever its time', () {
+    // 1300 was calculated, the statement says 1000: an expense of 300. Its time
+    // is that of the snapshot, or the moment when it was found.
+    for (final time in ['12-16 00:00', '12-18 09:00', '12-17']) {
+      final found = state(
+        snapshots: [
+          balance(1300, '12-14 10:00', id: 'first'),
+          statement(1000, end: '12-16'),
+        ],
+        transactions: [tx(-300, time, discrepancyOf: 'statement')],
+      );
+      final current = BalanceCalculator.current(found, card)!;
+
+      expect(current.available, eur(1000), reason: time);
+      expect(current.posted, eur(1000), reason: time);
+
+      // Also in each snapshot after its own.
+      final later = state(
+        snapshots: [...found.snapshots, balance(900, '12-17 10:00')],
+        transactions: found.transactions,
+      );
+      expect(_available(later), eur(900), reason: time);
+    }
+  });
+
   test('merged and deleted transactions do not count', () {
     expect(
       _available(

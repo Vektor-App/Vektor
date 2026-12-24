@@ -63,6 +63,12 @@ class UserState {
     for (final transfer in transfers) transfer.id: transfer,
   };
 
+  late final Map<String, SnapshotMoment> _moments = {
+    for (final snapshot in snapshots) snapshot.id: snapshot.moment,
+  };
+
+  SnapshotMoment momentOf(String snapshotId) => _moments[snapshotId]!;
+
   PeriodRef? get openPeriod =>
       periods.where((period) => period.end == null).firstOrNull;
 
@@ -118,6 +124,7 @@ class Account {
 
 class BalanceSnapshot {
   const BalanceSnapshot({
+    required this.id,
     required this.accountId,
     required this.amount,
     this.isPosted = false,
@@ -127,6 +134,7 @@ class BalanceSnapshot {
     this.transactionId,
   });
 
+  final String id;
   final String accountId;
   final Money amount;
 
@@ -154,6 +162,7 @@ class Transaction {
     this.transferId,
     this.isMerged = false,
     this.isDeleted = false,
+    this.discrepancyOf,
   });
 
   final String id;
@@ -174,6 +183,9 @@ class Transaction {
   /// Merged into another transaction that counts instead.
   final bool isMerged;
   final bool isDeleted;
+
+  /// The snapshot whose difference from the calculated balance it stands for.
+  final String? discrepancyOf;
 
   bool get isEffective =>
       status != TransactionStatus.cancelled && !isMerged && !isDeleted;
@@ -209,22 +221,40 @@ class PlanItem {
     required this.id,
     this.isArchived = false,
     required List<PlanVersion> versions,
-  }) : _versions = _withoutUndone(versions);
+  }) : versions = _inForce(_withoutUndone(versions));
 
   final String id;
   final bool isArchived;
-  final List<PlanVersion> _versions;
 
-  /// The content in force on [date]: of the last version that has taken effect.
-  /// Null before the first one and after a deletion.
-  PlanItemData? at(LocalDate date) => _versions
+  /// Those that are ever in force, by their dates. A deletion is the last one.
+  final List<PlanVersion> versions;
+
+  /// The content in force on [date]. Null before the first version and after a
+  /// deletion.
+  PlanItemData? at(LocalDate date) => versions
       .where((version) => version.effectiveFrom.compareTo(date) <= 0)
       .lastOrNull
       ?.data;
 
-  /// The contents of all versions. The same one is found by [at].
-  Iterable<PlanItemData> get contents =>
-      _versions.map((version) => version.data).nonNulls;
+  /// Of versions with one date the last made counts. A deletion is final:
+  /// nothing planned after its date brings the item back.
+  static List<PlanVersion> _inForce(List<PlanVersion> made) {
+    final byDate = <LocalDate, PlanVersion>{};
+
+    for (final version in made) {
+      final date = version.effectiveFrom;
+      if (byDate[date]?.kind != PlanVersionKind.deleted) byDate[date] = version;
+    }
+
+    final sorted = [
+      for (final date in byDate.keys.toList()..sort()) byDate[date]!,
+    ];
+    final deletion = sorted.indexWhere(
+      (version) => version.kind == PlanVersionKind.deleted,
+    );
+
+    return deletion < 0 ? sorted : sorted.sublist(0, deletion + 1);
+  }
 
   static List<PlanVersion> _withoutUndone(List<PlanVersion> versions) {
     final left = <PlanVersion>[];

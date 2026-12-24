@@ -54,12 +54,14 @@ UserState state({
 BalanceSnapshot balance(
   num amount,
   String moment, {
+  String id = 'balance',
   String account = card,
   BalanceSource source = BalanceSource.manual,
   bool isPosted = false,
   String? recorded,
   String? transactionId,
 }) => BalanceSnapshot(
+  id: id,
   accountId: account,
   amount: eur(amount),
   isPosted: isPosted,
@@ -71,6 +73,7 @@ BalanceSnapshot balance(
 
 /// The posted balance of a statement for the day before [end], in UTC.
 BalanceSnapshot statement(num amount, {required String end}) => BalanceSnapshot(
+  id: 'statement',
   accountId: card,
   amount: eur(amount),
   isPosted: true,
@@ -90,6 +93,7 @@ Transaction tx(
   String? transferId,
   bool isMerged = false,
   bool isDeleted = false,
+  String? discrepancyOf,
 }) => Transaction(
   id: id,
   accountId: account,
@@ -101,6 +105,7 @@ Transaction tx(
   transferId: transferId,
   isMerged: isMerged,
   isDeleted: isDeleted,
+  discrepancyOf: discrepancyOf,
 );
 
 PeriodRef initialPeriod(String start, {String? next}) => PeriodRef(

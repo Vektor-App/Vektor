@@ -338,7 +338,7 @@ void main() {
     await app.tap(find.text('Set up payouts'));
 
     await app.waitFor(find.byType(PayoutSetupScreen));
-    expect(find.text('Payout day'), findsOneWidget);
+    await app.waitFor(find.text('Payout day'));
   });
 
   testApp('a wide window has two columns, a narrow one has one', (

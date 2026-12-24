@@ -375,10 +375,9 @@ void main() {
       textScale: 2,
     );
     await app.waitFor(find.text('Не отправлено: 2 записи'));
-    await app.tap(find.text('Показать записи'));
+    await app.tap(find.text('Не отправлено: 2 записи'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Скрыть записи'), findsOneWidget);
     expect(find.text('Отбросить'), findsNWidgets(2));
     expect(brokenWords(tester), isEmpty);
     await expectLater(tester, meetsGuideline(textContrastGuideline));

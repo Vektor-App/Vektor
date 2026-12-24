@@ -20,9 +20,23 @@ class TimeZone {
   static bool isKnown(String name) => _zones.containsKey(name);
 
   LocalDate dateOf(DateTime moment) {
-    final local = moment.toUtc().add(_offsetAt(moment));
+    final local = clockAt(moment);
 
     return LocalDate(local.year, local.month, local.day);
+  }
+
+  /// What the clocks show at [moment], as a time in UTC.
+  DateTime clockAt(DateTime moment) => moment.toUtc().add(_offsetAt(moment));
+
+  /// The moment when the clocks show [clock]. Of a time that comes twice it is
+  /// the first one, a skipped one moves on by the skipped hour.
+  DateTime momentOf(DateTime clock) {
+    final [first, second] = [
+      for (final day in const [Duration(days: -1), Duration(days: 1)])
+        clock.subtract(_offsetAt(clock.add(day))),
+    ]..sort();
+
+    return clockAt(first) == clock ? first : second;
   }
 
   /// The first moment of [date]. Where the clock changes at midnight, the day

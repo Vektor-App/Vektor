@@ -1,0 +1,341 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/account_transaction.dart';
+import '../../local/time_zone.dart';
+import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../day_text.dart';
+import '../empty_state.dart';
+import '../entry/balance_screen.dart';
+import '../entry/entry_screen.dart';
+import '../feed/balance_text.dart';
+import '../feed/can_spend.dart';
+import '../feed/feed_builder.dart';
+import '../feed/feed_notes.dart';
+import '../screen_layout.dart';
+import '../section.dart';
+import '../sun_block.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import 'history_builder.dart';
+import 'transaction_line.dart';
+import 'transaction_screen.dart';
+
+/// Two columns: the second one is at least as wide as a phone.
+const _twoColumnsFrom =
+    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
+
+/// One account: what is on it and its transactions, the last one first (UC-14).
+class HistoryScreen extends StatelessWidget {
+  const HistoryScreen({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.account,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// The primary one.
+  final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
+
+  /// As it was when the screen was opened.
+  final Account account;
+
+  @override
+  Widget build(BuildContext context) => HistoryBuilder(
+    data: data,
+    timeZone: timeZone,
+    title: account.name,
+    builder: _build,
+  );
+
+  Widget _build(
+    BuildContext context,
+    FeedData shown,
+    List<AccountTransaction> all,
+  ) {
+    final texts = AppLocalizations.of(context);
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    void handleAdd() => open(
+      EntryScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        accountId: account.id,
+      ),
+    );
+
+    if (!shown.accounts.any((other) => other.id == account.id)) {
+      return ScreenLayout(
+        header: BackHeader(title: account.name),
+        children: [
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.historyAccountGone,
+            text: texts.historyAccountGoneText,
+          ),
+        ],
+      );
+    }
+
+    final balance = shown.feed?.current.balances
+        .where((balance) => balance.accountId == account.id)
+        .firstOrNull;
+    final days = <LocalDate, List<AccountTransaction>>{};
+    for (final transaction in all) {
+      if (transaction.accountId != account.id) continue;
+
+      (days[transaction.occurredOn] ??= []).add(transaction);
+    }
+
+    final top = [
+      BackHeader(
+        title: account.name,
+        subtitle: switch (account.type) {
+          AccountType.everyday => texts.accountEverydayNote,
+          AccountType.savings => texts.accountSavingsNote,
+        },
+      ),
+      if (shown.offlineSince != null) OfflineMark(shown: shown),
+      if (shown.feed == null)
+        NoFeedBlock(
+          isUnreadable: shown.isUnreadable,
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+        ),
+      if (balance != null)
+        _Balance(
+          balance: balance,
+          isProvisional: shown.hasUnsent,
+          now: shown.now,
+          timeZone: timeZone,
+        ),
+      Wrap(
+        spacing: AppSpace.inline,
+        runSpacing: AppSpace.inline,
+        children: [
+          SecondaryButton(
+            label: texts.balanceTitle,
+            onPressed: () => open(
+              BalanceScreen(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                accountId: account.id,
+              ),
+            ),
+          ),
+          if (days.isNotEmpty)
+            SecondaryButton(label: texts.historyAdd, onPressed: handleAdd),
+        ],
+      ),
+      // With a connection they are sent in a moment.
+      if (shown.hasUnsent && shown.offlineSince != null)
+        WarningBlock(
+          tone: Tone.info,
+          title: texts.historyUnsent,
+          text: texts.historyUnsentText,
+        ),
+      if (days.isEmpty && !data.isLoaded)
+        WarningBlock(
+          tone: Tone.info,
+          title: texts.historyNotLoaded,
+          text: texts.historyNotLoadedText,
+        )
+      else if (days.isEmpty)
+        EmptyState(
+          title: texts.historyEmpty,
+          text: texts.historyEmptyText,
+          action: (label: texts.historyAdd, onPressed: handleAdd),
+        ),
+    ];
+    final list = [
+      for (final MapEntry(key: day, value: transactions) in days.entries)
+        _Day(
+          title: day == dayOf(shown.now)
+              ? texts.today
+              : dayText(context, day, today: dayOf(shown.now)),
+          transactions: transactions,
+          currency: currency,
+          timeZone: timeZone,
+          onOpen: (transaction) => open(
+            TransactionScreen(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              id: transaction.id,
+            ),
+          ),
+        ),
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth < _twoColumnsFrom || days.isEmpty
+              ? Center(
+                  child: SizedBox(
+                    width: Section.width,
+                    child: _Blocks([...top, ...list]),
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 3 * Section.width,
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: Section.width,
+                          child: _Blocks(top, isPrimary: false),
+                        ),
+                        Expanded(child: _Blocks(list)),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Only what is near the window is built: a history can be of many years.
+class _Blocks extends StatelessWidget {
+  const _Blocks(this.children, {this.isPrimary = true});
+
+  final List<Widget> children;
+
+  /// The keys of the keyboard scroll this one.
+  final bool isPrimary;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+    primary: isPrimary,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.screenEdge,
+      vertical: AppSpace.cardPadding,
+    ),
+    itemCount: children.length,
+    separatorBuilder: (_, _) => const SizedBox(height: AppSpace.betweenCards),
+    itemBuilder: (_, index) => children[index],
+  );
+}
+
+class _Balance extends StatelessWidget {
+  const _Balance({
+    required this.balance,
+    required this.isProvisional,
+    required this.now,
+    required this.timeZone,
+  });
+
+  final BalanceView balance;
+  final bool isProvisional;
+
+  /// On the clocks of [timeZone].
+  final DateTime now;
+  final String timeZone;
+
+  @override
+  Widget build(BuildContext context) => SunBlock(
+    isNegative: balance.available.isNegative,
+    child: Builder(
+      builder: (context) {
+        final textTheme = Theme.of(context).textTheme;
+
+        return MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppLocalizations.of(context).balanceNow,
+                style: textTheme.bodyLarge,
+              ),
+              MainNumber(
+                amount: balance.available,
+                style: textTheme.displayMedium,
+              ),
+              Text(
+                balanceText(context, balance, now, timeZone),
+                style: textTheme.bodyMedium,
+              ),
+              if (isProvisional) const ProvisionalMark(),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _Day extends StatelessWidget {
+  const _Day({
+    required this.title,
+    required this.transactions,
+    required this.currency,
+    required this.timeZone,
+    required this.onOpen,
+  });
+
+  final String title;
+  final List<AccountTransaction> transactions;
+  final Currency currency;
+  final String timeZone;
+  final ValueChanged<AccountTransaction> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.inline,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        AppCard(
+          hasRows: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.inline,
+            children: [
+              for (final transaction in transactions)
+                TransactionLine(
+                  transaction: transaction,
+                  currency: currency,
+                  timeZone: timeZone,
+                  onTap: () => onOpen(transaction),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

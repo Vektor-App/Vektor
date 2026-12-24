@@ -1,0 +1,251 @@
+import 'package:vektor_core/vektor_core.dart';
+
+enum TransactionKind { everyday, large, discrepancy }
+
+/// A row of `transactions` in the replica.
+class AccountTransaction {
+  const AccountTransaction({
+    required this.id,
+    required this.accountId,
+    required this.minor,
+    required this.occurredOn,
+    required this.occurredAt,
+    required this.source,
+    required this.kind,
+    required this.assignment,
+    required this.merchant,
+    required this.isHold,
+    required this.isTransfer,
+    required this.isMerged,
+  });
+
+  final String id;
+  final String accountId;
+
+  /// Negative for an expense, in the currency of the account. Of a discrepancy
+  /// only what is still not accounted for.
+  final int minor;
+
+  /// On the calendar of the user.
+  final LocalDate occurredOn;
+
+  /// Null for a line of a statement: that has only a day.
+  final DateTime? occurredAt;
+  final BalanceSource source;
+  final TransactionKind kind;
+
+  /// Null while there is none, or when it is that of a transfer.
+  final Assignment? assignment;
+  final String? merchant;
+  final bool isHold;
+
+  /// A side of a transfer between two accounts.
+  final bool isTransfer;
+
+  /// Others are merged into it.
+  final bool isMerged;
+
+  /// The user has not said yet what it was.
+  bool get isWaiting =>
+      kind != TransactionKind.everyday && assignment == null && !_isJoined;
+
+  bool get _isJoined => isTransfer || isMerged;
+
+  /// The rules of `EditTransaction` and `DeleteTransaction`: the others change
+  /// more than a balance.
+  bool get canBeCorrected =>
+      source == BalanceSource.manual &&
+      occurredAt != null &&
+      kind != TransactionKind.discrepancy &&
+      !isHold &&
+      !_isJoined &&
+      switch (assignment) {
+        null || Everyday() || LargeOther() => true,
+        _ => false,
+      };
+}
+
+/// A row that is in no list, but says something about another one.
+typedef TransactionRow = ({
+  AccountTransaction transaction,
+  String? mergedInto,
+  bool isGone,
+});
+
+/// Throws an [Exception] if the row cannot be read.
+TransactionRow readTransaction(Map<String, Object?> json) => switch (json) {
+  {
+    'id': final String id,
+    'account_id': final String accountId,
+    'amount': final int amount,
+    'occurred_on': final String occurredOn,
+    'occurred_at': final String? occurredAt,
+    'source': final String source,
+    'kind': final String kind,
+    'status': final String status,
+    'assignment': final assignment,
+    'transfer_id': final String? transferId,
+    'merged_into': final String? mergedInto,
+    'remaining': final int? remaining,
+    'merchant': final String? merchant,
+    'deleted_at': final String? deletedAt,
+  } =>
+    (
+      transaction: AccountTransaction(
+        id: id,
+        accountId: accountId,
+        minor: remaining ?? amount,
+        occurredOn: LocalDate.parse(occurredOn),
+        occurredAt: occurredAt == null ? null : DateTime.parse(occurredAt),
+        source: _byName(BalanceSource.values, source),
+        kind: _byName(TransactionKind.values, kind),
+        assignment: assignment == null ? null : Assignment.fromJson(assignment),
+        merchant: merchant,
+        isHold: status == 'hold',
+        isTransfer: transferId != null,
+        isMerged: false,
+      ),
+      mergedInto: mergedInto,
+      // Later transactions have explained all of a discrepancy.
+      isGone: deletedAt != null || status == 'cancelled' || remaining == 0,
+    ),
+  _ => throw const FormatException('Not a transaction'),
+};
+
+/// Those that count, the last one first.
+List<AccountTransaction> transactionsOf(List<TransactionRow> rows) {
+  final merged = {
+    for (final row in rows)
+      if (!row.isGone) ?row.mergedInto,
+  };
+
+  return [
+    for (final (:transaction, :mergedInto, :isGone) in rows)
+      if (!isGone && mergedInto == null)
+        merged.contains(transaction.id) ? _merged(transaction) : transaction,
+  ]..sort(_lastFirst);
+}
+
+/// What was corrected in a transaction: "was → became".
+sealed class TransactionChange {
+  const TransactionChange(this.transactionId, this.at);
+
+  final String transactionId;
+  final DateTime at;
+}
+
+class AmountChange extends TransactionChange {
+  const AmountChange(super.transactionId, super.at, this.was, this.became);
+
+  final Money was;
+  final Money became;
+}
+
+class MomentChange extends TransactionChange {
+  const MomentChange(super.transactionId, super.at, this.was, this.became);
+
+  final DateTime was;
+  final DateTime became;
+}
+
+/// The ids of the accounts.
+class AccountChange extends TransactionChange {
+  const AccountChange(super.transactionId, super.at, this.was, this.became);
+
+  final String was;
+  final String became;
+}
+
+/// A row of `transaction_history`. Throws an [Exception] if it cannot be read,
+/// also for a field that this version does not show.
+TransactionChange readTransactionChange(Map<String, Object?> json) =>
+    switch (json) {
+      {
+        'transaction_id': final String id,
+        'at': final String at,
+        'field': 'amount',
+        'was': final Map<String, Object?> was,
+        'became': final Map<String, Object?> became,
+      } =>
+        AmountChange(id, DateTime.parse(at), _money(was), _money(became)),
+      {
+        'transaction_id': final String id,
+        'at': final String at,
+        'field': 'occurredAt',
+        'was': final String was,
+        'became': final String became,
+      } =>
+        MomentChange(
+          id,
+          DateTime.parse(at),
+          DateTime.parse(was),
+          DateTime.parse(became),
+        ),
+      {
+        'transaction_id': final String id,
+        'at': final String at,
+        'field': 'accountId',
+        'was': final String was,
+        'became': final String became,
+      } =>
+        AccountChange(id, DateTime.parse(at), was, became),
+      _ => throw const FormatException('Not a change of a transaction'),
+    };
+
+/// Those of the transaction [id], the last one first.
+List<TransactionChange> changesOf(List<TransactionChange> changes, String id) =>
+    [
+      for (final change in changes)
+        if (change.transactionId == id) change,
+    ]..sort((a, b) {
+      final byMoment = b.at.compareTo(a.at);
+
+      return byMoment == 0 ? _order(a) - _order(b) : byMoment;
+    });
+
+/// Of the fields that one command has changed.
+int _order(TransactionChange change) => switch (change) {
+  AmountChange() => 0,
+  AccountChange() => 1,
+  MomentChange() => 2,
+};
+
+int _lastFirst(AccountTransaction a, AccountTransaction b) {
+  final byDay = b.occurredOn.compareTo(a.occurredOn);
+  if (byDay != 0) return byDay;
+
+  final (atA, atB) = (a.occurredAt, b.occurredAt);
+  final byMoment = atA == null || atB == null
+      ? (atA == null ? 1 : 0) - (atB == null ? 1 : 0)
+      : atB.compareTo(atA);
+
+  return byMoment == 0 ? b.id.compareTo(a.id) : byMoment;
+}
+
+AccountTransaction _merged(AccountTransaction transaction) =>
+    AccountTransaction(
+      id: transaction.id,
+      accountId: transaction.accountId,
+      minor: transaction.minor,
+      occurredOn: transaction.occurredOn,
+      occurredAt: transaction.occurredAt,
+      source: transaction.source,
+      kind: transaction.kind,
+      assignment: transaction.assignment,
+      merchant: transaction.merchant,
+      isHold: transaction.isHold,
+      isTransfer: transaction.isTransfer,
+      isMerged: true,
+    );
+
+Money _money(Map<String, Object?> json) => switch (json) {
+  {'minor': final int minor, 'currency': final String code}
+      when currencies.containsKey(code) =>
+    Money(minor, currencies[code]!),
+  _ => throw const FormatException('Not an amount'),
+};
+
+T _byName<T extends Enum>(List<T> values, String name) => values.firstWhere(
+  (value) => value.name == name,
+  orElse: () => throw const FormatException('A value of a newer version'),
+);

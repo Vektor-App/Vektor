@@ -1,0 +1,270 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/account_transaction.dart';
+import '../../local/time_zone.dart';
+import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../entry/moment_field.dart';
+import '../feed/can_spend.dart';
+import '../feed/feed_notes.dart';
+import '../money_text.dart';
+import '../screen_layout.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import '../whole_words.dart';
+import 'delete_transaction_screen.dart';
+import 'edit_transaction_screen.dart';
+import 'history_builder.dart';
+import 'history_road.dart';
+import 'transaction_gone.dart';
+import 'transaction_summary.dart';
+import 'transaction_text.dart';
+
+/// One transaction, and what was corrected in it (UC-25).
+class TransactionScreen extends StatelessWidget {
+  const TransactionScreen({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.id,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// Of the account.
+  final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
+  final String id;
+
+  void _handleEdit(BuildContext context, AccountTransaction transaction) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EditTransactionScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            transaction: transaction,
+          ),
+        ),
+      );
+
+  Future<void> _handleDelete(
+    BuildContext context,
+    AccountTransaction transaction,
+  ) async {
+    final navigator = Navigator.of(context);
+    final isDeleted = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => DeleteTransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: transaction,
+        ),
+      ),
+    );
+
+    // There is nothing to show here any more.
+    if (isDeleted == true && context.mounted) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+
+    return HistoryBuilder(
+      data: data,
+      timeZone: timeZone,
+      title: texts.entryTransaction,
+      builder: (context, shown, all) {
+        final scheme = Theme.of(context).colorScheme;
+        final transaction = all
+            .where((transaction) => transaction.id == id)
+            .firstOrNull;
+
+        if (transaction == null) {
+          return TransactionGone(title: texts.entryTransaction);
+        }
+
+        return ScreenLayout(
+          header: BackHeader(title: texts.entryTransaction),
+          actions: [
+            if (transaction.canBeCorrected) ...[
+              MainButton(
+                label: texts.transactionEdit,
+                onPressed: () => _handleEdit(context, transaction),
+              ),
+              TextButton(
+                onPressed: () => _handleDelete(context, transaction),
+                style: controlStyle(scheme, content: scheme.error),
+                child: Text(texts.deleteAction),
+              ),
+            ],
+          ],
+          children: [
+            if (shown.offlineSince != null) OfflineMark(shown: shown),
+            TransactionSummary(
+              transaction: transaction,
+              accountName: _nameOf(
+                texts,
+                shown.accounts,
+                transaction.accountId,
+              ),
+              currency: currency,
+              now: shown.now,
+              timeZone: timeZone,
+            ),
+            _Facts(transaction: transaction),
+            if (!transaction.canBeCorrected)
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.transactionLocked,
+                text: transactionLockText(texts, transaction),
+              ),
+            StreamBuilder(
+              stream: data.transactionChanges,
+              builder: (_, changes) => _History(
+                transaction: transaction,
+                changes: changesOf(changes.data ?? const [], id),
+                accounts: shown.accounts,
+                now: shown.now,
+                timeZone: timeZone,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+String _nameOf(AppLocalizations texts, List<Account> accounts, String id) =>
+    accounts.where((account) => account.id == id).firstOrNull?.name ??
+    texts.transactionNoAccount;
+
+String _sourceText(AppLocalizations texts, BalanceSource source) =>
+    switch (source) {
+      BalanceSource.notification => texts.balanceNotification,
+      BalanceSource.statement => texts.balanceStatement,
+      BalanceSource.manual => texts.balanceManual,
+    };
+
+class _Facts extends StatelessWidget {
+  const _Facts({required this.transaction});
+
+  final AccountTransaction transaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final kind = transaction.isWaiting
+        ? texts.transactionToReview
+        : transactionKindText(texts, transaction);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          for (final (label, value) in [
+            (texts.entryKind, kind),
+            (texts.transactionSource, _sourceText(texts, transaction.source)),
+          ])
+            if (value != null)
+              EndLine(
+                label: label,
+                style: textTheme.bodyMedium!.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                end: Text(value, style: textTheme.bodyLarge),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _History extends StatelessWidget {
+  const _History({
+    required this.transaction,
+    required this.changes,
+    required this.accounts,
+    required this.now,
+    required this.timeZone,
+  });
+
+  final AccountTransaction transaction;
+
+  /// The last one first.
+  final List<TransactionChange> changes;
+  final List<Account> accounts;
+
+  /// On the clocks of [timeZone].
+  final DateTime now;
+  final String timeZone;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    String moment(DateTime at) =>
+        dayAndTimeText(texts, inTimeZone(at, timeZone), now);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
+          child: Semantics(
+            header: true,
+            child: WholeWords(
+              texts.transactionHistory,
+              style: Theme.of(context).textTheme.titleLarge!,
+            ),
+          ),
+        ),
+        HistoryRoad(
+          events: [
+            for (final event in changes)
+              switch (event) {
+                AmountChange(:final at, :final was, :final became) => (
+                  title: texts.transactionAmountChanged,
+                  time: moment(at),
+                  change: (
+                    was: moneyText(context, was),
+                    became: moneyText(context, became),
+                  ),
+                ),
+                AccountChange(:final at, :final was, :final became) => (
+                  title: texts.transactionAccountChanged,
+                  time: moment(at),
+                  change: (
+                    was: _nameOf(texts, accounts, was),
+                    became: _nameOf(texts, accounts, became),
+                  ),
+                ),
+                MomentChange(:final at, :final was, :final became) => (
+                  title: texts.transactionMomentChanged,
+                  time: moment(at),
+                  change: (was: moment(was), became: moment(became)),
+                ),
+              },
+            (
+              title: texts.transactionRecorded,
+              time: _sourceText(texts, transaction.source),
+              change: null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

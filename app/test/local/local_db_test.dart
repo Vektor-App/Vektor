@@ -355,7 +355,9 @@ void main() {
     Future<void> fill() async {
       final db = await openFile();
       await db.applyBatch(users(7, {_anna: 'ru'}));
-      await db.into(db.feedCache).insert(FeedCacheCompanion.insert(json: '{}'));
+      await db
+          .into(db.feedCache)
+          .insert(FeedCacheCompanion.insert(json: '{"rev": 7}'));
       await db.enqueue(testCommand(0));
       await db.enqueue(testCommand(1));
       await db.markFailed(
@@ -367,8 +369,9 @@ void main() {
 
     Future<void> expectUpgraded(LocalDb db) async {
       expect(db.rev, 0);
-      expect(await readRow(db, 'users', _anna), isNull);
-      expect((await db.watchFeed().first).feed, isNull);
+      // To be seen and used also before the first connection.
+      expect(await readRow(db, 'users', _anna), containsPair('language', 'ru'));
+      expect((await db.watchFeed().first).feed, {'rev': 7});
       expect(await pendingIds(db), [testCommand(0).id]);
       expect(await db.select(db.outbox).get(), hasLength(2));
       expect(db.lastSyncAt, clock.now());
@@ -380,10 +383,35 @@ void main() {
       final db = await load(_NextVersion(NativeDatabase(file), clock));
 
       await expectUpgraded(db);
-      await db.applyBatch(users(8, {_anna: 'en'}));
-      expect(await readRow(db, 'users', _anna), isNotNull);
+      // All that the server has: the others were deleted meanwhile.
+      await db.applyBatch(users(8, {_boris: 'en'}));
+      expect(await readRow(db, 'users', _anna), isNull);
+      expect(await readRow(db, 'users', _boris), isNotNull);
       expect(db.rev, 8);
+      await db.applyBatch(users(9, {_anna: 'en'}));
+      expect(await readRow(db, 'users', _boris), isNotNull);
     });
+
+    for (final version in [3, 4]) {
+      test(
+        'from $version keeps what is sent and not in the feed yet',
+        () async {
+          await fill();
+          sqlite3.open(file.path)
+            ..execute('UPDATE outbox SET sent_rev = 9 WHERE failure IS NULL')
+            ..execute('PRAGMA user_version = $version')
+            ..close();
+
+          final db = await openFile();
+
+          // It is counted once: in the outbox until the feed has it.
+          expect(await pendingIds(db), isEmpty);
+          expect((await db.watchFeed().first).unsent, hasLength(1));
+          await db.applyBatch(users(9, {_anna: 'ru'}));
+          expect((await db.watchFeed().first).unsent, isEmpty);
+        },
+      );
+    }
 
     test('from the first version adds the accounts', () async {
       await fill();
@@ -426,13 +454,47 @@ void main() {
       expect(await db.select(db.planVersions).get(), isEmpty);
     });
 
-    test('gives a changed replica table its new columns', () async {
+    test('from the version without the transactions', () async {
       await fill();
-      // As if the old version had another table, and none for sessions.
       sqlite3.open(file.path)
-        ..execute('DROP TABLE users')
-        ..execute('CREATE TABLE users (id TEXT, name TEXT NOT NULL)')
-        ..execute("INSERT INTO users VALUES ('1', 'anna')")
+        ..execute('DROP TABLE IF EXISTS transactions')
+        ..execute('DROP TABLE IF EXISTS transaction_history')
+        ..execute('PRAGMA user_version = 4')
+        ..close();
+
+      final db = await openFile();
+
+      // At rev 0 the next sync brings every row, also one from long ago.
+      await expectUpgraded(db);
+      final [refused] = await db.watchRefused().first;
+      expect(refused.command.id, testCommand(1).id);
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'transactions',
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna},
+            ),
+            Change(
+              entity: 'transaction_history',
+              id: _boris,
+              op: ChangeOp.upsert,
+              row: {'id': _boris},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      expect(await db.select(db.transactions).get(), hasLength(1));
+      expect(await db.select(db.transactionHistory).get(), hasLength(1));
+    });
+
+    test('adds a replica table that was not there', () async {
+      await fill();
+      sqlite3.open(file.path)
         ..execute('DROP TABLE sessions')
         ..close();
 
@@ -469,9 +531,7 @@ void main() {
 
     test('back to an older version keeps the outbox too', () async {
       await fill();
-      final newer = await load(_NextVersion(NativeDatabase(file), clock));
-      await newer.applyBatch(users(8, {_anna: 'en'}));
-      await newer.close();
+      await (await load(_NextVersion(NativeDatabase(file), clock))).close();
 
       await expectUpgraded(await openFile());
     });

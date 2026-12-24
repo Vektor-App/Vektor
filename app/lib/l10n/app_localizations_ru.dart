@@ -1391,4 +1391,167 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get planStartText => 'День выплаты, обычная и осторожная сумма.';
+
+  @override
+  String get today => 'Сегодня';
+
+  @override
+  String get historyEmpty => 'Операций пока нет';
+
+  @override
+  String get historyEmptyText => 'Добавьте первую вручную.';
+
+  @override
+  String get historyAdd => 'Добавить операцию';
+
+  @override
+  String get historyUnsent => 'Ещё не всё отправлено';
+
+  @override
+  String get historyUnsentText =>
+      'Введённое без соединения появится здесь после отправки.';
+
+  @override
+  String get historyAccountGone => 'Этого счёта больше нет';
+
+  @override
+  String get historyAccountGoneText => 'Он удалён или в архиве.';
+
+  @override
+  String get transactionUnknown => 'Не учтено';
+
+  @override
+  String get transactionEveryday => 'повседневное';
+
+  @override
+  String get transactionOther => 'другое крупное';
+
+  @override
+  String get transactionToReview => 'ждёт разбора';
+
+  @override
+  String get transactionHold => 'заблокировано';
+
+  @override
+  String get transactionSource => 'Источник';
+
+  @override
+  String get transactionHistory => 'История';
+
+  @override
+  String get transactionRecorded => 'Записана';
+
+  @override
+  String get transactionAmountChanged => 'Сумма исправлена';
+
+  @override
+  String get transactionAccountChanged => 'Счёт изменён';
+
+  @override
+  String get transactionMomentChanged => 'Время изменено';
+
+  @override
+  String get transactionNoAccount => 'счёт, которого уже нет';
+
+  @override
+  String transactionBecameSpoken(String was, String became) {
+    return 'было $was, стало $became';
+  }
+
+  @override
+  String get transactionLocked => 'Её нельзя изменить или удалить';
+
+  @override
+  String get transactionLockedText =>
+      'Это можно только с тем, что введено вручную.';
+
+  @override
+  String get transactionLockedUnknown =>
+      'Это разница между остатком и тем, что насчитало приложение.';
+
+  @override
+  String get entryAccountGone => 'Этот счёт удалён или в архиве.';
+
+  @override
+  String get entryAccountMissing => 'Выберите другой счёт.';
+
+  @override
+  String get historyNotLoaded => 'Операции ещё не загружены';
+
+  @override
+  String get historyNotLoadedText => 'Они появятся, как только будет связь.';
+
+  @override
+  String get transactionLockedHold => 'Банк ещё не провёл её.';
+
+  @override
+  String get transactionLockedPayout => 'Это выплата: от неё считается план.';
+
+  @override
+  String get transactionLockedPayment =>
+      'Это оплаченный платёж. Если это ошибка, отметьте его неоплаченным в разделе «План».';
+
+  @override
+  String get transactionLockedTransfer =>
+      'Это одна сторона перевода между вашими счетами.';
+
+  @override
+  String get transactionLockedMerged =>
+      'С ней объединены другие записи об этой же операции.';
+
+  @override
+  String get transactionLockedOther =>
+      'Это можно только с повседневными, с «другое крупное» и с теми, что ждут разбора.';
+
+  @override
+  String get transactionWrongExpense =>
+      'Расход вместо дохода? Удалите запись и введите заново.';
+
+  @override
+  String get transactionWrongIncome =>
+      'Доход вместо расхода? Удалите запись и введите заново.';
+
+  @override
+  String get transactionGone => 'Этой операции больше нет';
+
+  @override
+  String get transactionGoneText => 'Её удалили на другом устройстве.';
+
+  @override
+  String get transactionEdit => 'Изменить';
+
+  @override
+  String transactionWas(String amount) {
+    return 'было $amount';
+  }
+
+  @override
+  String get transactionUnconfirmed =>
+      'Возможно, изменение уже сохранено. Повторите, чтобы узнать.';
+
+  @override
+  String get transactionNotSaved => 'Не сохранено';
+
+  @override
+  String get transactionNotSavedText =>
+      'Операцию или счёт удалили на другом устройстве.';
+
+  @override
+  String get transactionDeleteTitle => 'Удалить операцию?';
+
+  @override
+  String get transactionDeleteText => 'Вернуть её будет нельзя.';
+
+  @override
+  String get transactionEffect => 'Что изменится';
+
+  @override
+  String transactionStays(String account, String amount) {
+    return '$account: останется $amount';
+  }
+
+  @override
+  String transactionIncluded(String account, String moment) {
+    return 'Остаток счёта «$account» указан на $moment. Операции до этого времени в нём уже учтены и его не меняют.';
+  }
 }

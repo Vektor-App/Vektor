@@ -3,6 +3,8 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../local/account.dart';
 import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../control.dart';
 import '../money_text.dart';
 import '../theme.dart';
 import '../whole_words.dart';
@@ -108,4 +110,35 @@ class AccountRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row that opens the history of its account. For a card with rows.
+class AccountLink extends StatelessWidget {
+  const AccountLink({
+    required this.account,
+    required this.balance,
+    required this.onTap,
+    this.text,
+    this.warning,
+    super.key,
+  });
+
+  final Account account;
+  final Money? balance;
+  final String? text;
+  final String? warning;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Control(
+    onTap: onTap,
+    padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
+    child: AccountRow(
+      account: account,
+      balance: balance,
+      text: text,
+      warning: warning,
+      trailing: const Icon(Icons.chevron_right_rounded, size: 24),
+    ),
+  );
 }

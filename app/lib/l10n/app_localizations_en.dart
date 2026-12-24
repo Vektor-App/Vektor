@@ -1394,4 +1394,169 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get planStartText =>
       'A payout day, the usual and the cautious amount.';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get historyEmpty => 'No transactions yet';
+
+  @override
+  String get historyEmptyText => 'Add the first one by hand.';
+
+  @override
+  String get historyAdd => 'Add a transaction';
+
+  @override
+  String get historyUnsent => 'Not everything is sent yet';
+
+  @override
+  String get historyUnsentText =>
+      'What you entered without a connection appears here when it is sent.';
+
+  @override
+  String get historyAccountGone => 'This account is not here any more';
+
+  @override
+  String get historyAccountGoneText => 'It was deleted or archived.';
+
+  @override
+  String get transactionUnknown => 'Not accounted for';
+
+  @override
+  String get transactionEveryday => 'everyday';
+
+  @override
+  String get transactionOther => 'other large';
+
+  @override
+  String get transactionToReview => 'to review';
+
+  @override
+  String get transactionHold => 'hold';
+
+  @override
+  String get transactionSource => 'Source';
+
+  @override
+  String get transactionHistory => 'History';
+
+  @override
+  String get transactionRecorded => 'Recorded';
+
+  @override
+  String get transactionAmountChanged => 'Amount corrected';
+
+  @override
+  String get transactionAccountChanged => 'Account changed';
+
+  @override
+  String get transactionMomentChanged => 'Time changed';
+
+  @override
+  String get transactionNoAccount => 'an account that is gone';
+
+  @override
+  String transactionBecameSpoken(String was, String became) {
+    return 'was $was, now $became';
+  }
+
+  @override
+  String get transactionLocked => 'It cannot be edited or deleted';
+
+  @override
+  String get transactionLockedText =>
+      'That is only for what was entered by hand.';
+
+  @override
+  String get transactionLockedUnknown =>
+      'It is the difference between a balance and what the app had counted.';
+
+  @override
+  String get entryAccountGone => 'This account was deleted or archived.';
+
+  @override
+  String get entryAccountMissing => 'Choose another account.';
+
+  @override
+  String get historyNotLoaded => 'The transactions are not loaded yet';
+
+  @override
+  String get historyNotLoadedText =>
+      'They appear as soon as there is a connection.';
+
+  @override
+  String get transactionLockedHold => 'The bank has not posted it yet.';
+
+  @override
+  String get transactionLockedPayout =>
+      'It is a payout: the plan is counted from it.';
+
+  @override
+  String get transactionLockedPayment =>
+      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.';
+
+  @override
+  String get transactionLockedTransfer =>
+      'It is one side of a transfer between your accounts.';
+
+  @override
+  String get transactionLockedMerged =>
+      'Other records of the same transaction are joined with it.';
+
+  @override
+  String get transactionLockedOther =>
+      'That is only for what is everyday, \"other large\" or still to review.';
+
+  @override
+  String get transactionWrongExpense =>
+      'An expense instead of an income? Delete the record and enter it again.';
+
+  @override
+  String get transactionWrongIncome =>
+      'An income instead of an expense? Delete the record and enter it again.';
+
+  @override
+  String get transactionGone => 'This transaction is not here any more';
+
+  @override
+  String get transactionGoneText => 'It was deleted on another device.';
+
+  @override
+  String get transactionEdit => 'Edit';
+
+  @override
+  String transactionWas(String amount) {
+    return 'was $amount';
+  }
+
+  @override
+  String get transactionUnconfirmed =>
+      'The change may have been saved already. Try again to find out.';
+
+  @override
+  String get transactionNotSaved => 'Not saved';
+
+  @override
+  String get transactionNotSavedText =>
+      'The transaction or the account was deleted on another device.';
+
+  @override
+  String get transactionDeleteTitle => 'Delete the transaction?';
+
+  @override
+  String get transactionDeleteText => 'It cannot be brought back.';
+
+  @override
+  String get transactionEffect => 'What will change';
+
+  @override
+  String transactionStays(String account, String amount) {
+    return '$account stays $amount';
+  }
+
+  @override
+  String transactionIncluded(String account, String moment) {
+    return 'The balance of $account is from $moment. Transactions before that time are in it already and do not change it.';
+  }
 }

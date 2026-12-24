@@ -25,7 +25,10 @@ class HandlerRegistry {
     UpdateSettings() => _settings,
     TerminateSession() => _sessions,
     CreateAccount() || DeleteAccount() => _accounts,
-    RecordTransaction() || RecordBalance() => _ledger,
+    RecordTransaction() ||
+    EditTransaction() ||
+    DeleteTransaction() ||
+    RecordBalance() => _ledger,
     AddPlanItem() ||
     RevisePlanItem() ||
     DeletePlanItem() ||

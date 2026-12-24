@@ -2271,6 +2271,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A payout day, the usual and the cautious amount.'**
   String get planStartText;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions yet'**
+  String get historyEmpty;
+
+  /// No description provided for @historyEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the first one by hand.'**
+  String get historyEmptyText;
+
+  /// No description provided for @historyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a transaction'**
+  String get historyAdd;
+
+  /// No description provided for @historyUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything is sent yet'**
+  String get historyUnsent;
+
+  /// No description provided for @historyUnsentText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you entered without a connection appears here when it is sent.'**
+  String get historyUnsentText;
+
+  /// No description provided for @historyAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is not here any more'**
+  String get historyAccountGone;
+
+  /// No description provided for @historyAccountGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted or archived.'**
+  String get historyAccountGoneText;
+
+  /// No description provided for @transactionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accounted for'**
+  String get transactionUnknown;
+
+  /// No description provided for @transactionEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'everyday'**
+  String get transactionEveryday;
+
+  /// No description provided for @transactionOther.
+  ///
+  /// In en, this message translates to:
+  /// **'other large'**
+  String get transactionOther;
+
+  /// No description provided for @transactionToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'to review'**
+  String get transactionToReview;
+
+  /// No description provided for @transactionHold.
+  ///
+  /// In en, this message translates to:
+  /// **'hold'**
+  String get transactionHold;
+
+  /// No description provided for @transactionSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get transactionSource;
+
+  /// No description provided for @transactionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get transactionHistory;
+
+  /// No description provided for @transactionRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get transactionRecorded;
+
+  /// No description provided for @transactionAmountChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount corrected'**
+  String get transactionAmountChanged;
+
+  /// No description provided for @transactionAccountChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Account changed'**
+  String get transactionAccountChanged;
+
+  /// No description provided for @transactionMomentChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Time changed'**
+  String get transactionMomentChanged;
+
+  /// No description provided for @transactionNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'an account that is gone'**
+  String get transactionNoAccount;
+
+  /// No description provided for @transactionBecameSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'was {was}, now {became}'**
+  String transactionBecameSpoken(String was, String became);
+
+  /// No description provided for @transactionLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be edited or deleted'**
+  String get transactionLocked;
+
+  /// No description provided for @transactionLockedText.
+  ///
+  /// In en, this message translates to:
+  /// **'That is only for what was entered by hand.'**
+  String get transactionLockedText;
+
+  /// No description provided for @transactionLockedUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the difference between a balance and what the app had counted.'**
+  String get transactionLockedUnknown;
+
+  /// No description provided for @entryAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This account was deleted or archived.'**
+  String get entryAccountGone;
+
+  /// No description provided for @entryAccountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another account.'**
+  String get entryAccountMissing;
+
+  /// No description provided for @historyNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'The transactions are not loaded yet'**
+  String get historyNotLoaded;
+
+  /// No description provided for @historyNotLoadedText.
+  ///
+  /// In en, this message translates to:
+  /// **'They appear as soon as there is a connection.'**
+  String get historyNotLoadedText;
+
+  /// No description provided for @transactionLockedHold.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank has not posted it yet.'**
+  String get transactionLockedHold;
+
+  /// No description provided for @transactionLockedPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a payout: the plan is counted from it.'**
+  String get transactionLockedPayout;
+
+  /// No description provided for @transactionLockedPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.'**
+  String get transactionLockedPayment;
+
+  /// No description provided for @transactionLockedTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of a transfer between your accounts.'**
+  String get transactionLockedTransfer;
+
+  /// No description provided for @transactionLockedMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Other records of the same transaction are joined with it.'**
+  String get transactionLockedMerged;
+
+  /// No description provided for @transactionLockedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'That is only for what is everyday, \"other large\" or still to review.'**
+  String get transactionLockedOther;
+
+  /// No description provided for @transactionWrongExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'An expense instead of an income? Delete the record and enter it again.'**
+  String get transactionWrongExpense;
+
+  /// No description provided for @transactionWrongIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'An income instead of an expense? Delete the record and enter it again.'**
+  String get transactionWrongIncome;
+
+  /// No description provided for @transactionGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction is not here any more'**
+  String get transactionGone;
+
+  /// No description provided for @transactionGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted on another device.'**
+  String get transactionGoneText;
+
+  /// No description provided for @transactionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get transactionEdit;
+
+  /// No description provided for @transactionWas.
+  ///
+  /// In en, this message translates to:
+  /// **'was {amount}'**
+  String transactionWas(String amount);
+
+  /// No description provided for @transactionUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change may have been saved already. Try again to find out.'**
+  String get transactionUnconfirmed;
+
+  /// No description provided for @transactionNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get transactionNotSaved;
+
+  /// No description provided for @transactionNotSavedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction or the account was deleted on another device.'**
+  String get transactionNotSavedText;
+
+  /// No description provided for @transactionDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the transaction?'**
+  String get transactionDeleteTitle;
+
+  /// No description provided for @transactionDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be brought back.'**
+  String get transactionDeleteText;
+
+  /// No description provided for @transactionEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'What will change'**
+  String get transactionEffect;
+
+  /// No description provided for @transactionStays.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} stays {amount}'**
+  String transactionStays(String account, String amount);
+
+  /// No description provided for @transactionIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance of {account} is from {moment}. Transactions before that time are in it already and do not change it.'**
+  String transactionIncluded(String account, String moment);
 }
 
 class _AppLocalizationsDelegate

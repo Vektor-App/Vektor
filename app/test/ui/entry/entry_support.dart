@@ -67,6 +67,16 @@ Future<void> choose(AppHarness app, String value, String name) async {
   await app.tester.pumpAndSettle();
 }
 
+/// Another device archives the account [id].
+Future<void> archive(AppHarness app, String id) async {
+  final db = app.session.db;
+  final before = db.rev;
+  app.server.accounts[id]!['status'] = 'archived';
+  app.server.change();
+  await app.waitUntil(() => db.rev > before);
+  await app.settle();
+}
+
 /// Looks for broken words in every state of a [walk], in Russian, 320 wide, with
 /// the largest and bold letters. Not in the calendar, which is of Material.
 Future<void> expectWholeWords(

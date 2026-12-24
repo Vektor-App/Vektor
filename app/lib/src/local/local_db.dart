@@ -41,6 +41,12 @@ class Accounts extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class PlanVersions extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Transactions extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
+class TransactionHistory extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -103,6 +109,8 @@ const _start = (rev: 0, lastSyncAt: null);
     Sessions,
     Accounts,
     PlanVersions,
+    Transactions,
+    TransactionHistory,
     FeedCache,
     SyncState,
     Outbox,
@@ -155,6 +163,8 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       sessions,
       accounts,
       planVersions,
+      transactions,
+      transactionHistory,
     ])
       table.actualTableName: table,
   };
@@ -167,21 +177,14 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    // The next sync loads the replica again. What exists only on this device
-    // stays: `createAll` does not touch a table that is there, and a changed one
-    // is migrated here.
+    // The next sync loads the replica again. Until then the old one and its feed
+    // are shown. `createAll` does not touch a table that is there; those of the
+    // replica never change, another one is migrated here.
     onUpgrade: (m, from, to) => transaction(() async {
-      for (final table in <TableInfo<Table, Object?>>[
-        ..._replica.values,
-        feedCache,
-      ]) {
-        await m.deleteTable(table.actualTableName);
-      }
-
       await m.createAll();
       if (from < 3) {
         await m.alterTable(
@@ -238,6 +241,9 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       final next = (rev: isOld ? saved.rev : batch.rev, lastSyncAt: now);
       await this.batch((statements) {
         if (!isOld) {
+          // This is all that the server has.
+          if (saved.rev == 0) _replica.values.forEach(statements.deleteAll);
+
           batch.changes.forEach(_applyTo(statements));
           _saveFeed(statements, batch.feed);
           statements.deleteWhere(

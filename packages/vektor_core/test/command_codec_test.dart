@@ -69,6 +69,15 @@ void main() {
       _account({'type': 'savings', 'currencyRole': 'second'}),
       _command('deleteAccount', {'accountId': _id}),
       _command('terminateSession', {'sessionId': _id}),
+      _command('editTransaction', {'transactionId': _id}),
+      _command('editTransaction', {
+        'transactionId': _id,
+        'amount': _money(-1050),
+        'date': '2026-12-24',
+        'time': '09:05',
+        'accountId': _id,
+      }),
+      _command('deleteTransaction', {'transactionId': _id}),
       _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
       _plan('revisePlanItem'),
       _plan('deletePlanItem', {}, 'data'),
@@ -131,6 +140,34 @@ void main() {
       intent: EntryIntent.everyday,
     );
     expect(CommandCodec.encode(local), _transaction());
+  });
+
+  test('CommandCodec refuses a wrong field of a corrected transaction', () {
+    for (final (field, value) in [
+      ('time', '24:00'),
+      ('time', '9:05'),
+      ('time', '09:60'),
+      ('time', '09:05:00'),
+      ('date', '2026-11-31'),
+      ('date', '0001-01-01'),
+      ('date', '9999-12-31'),
+      ('amount', 10),
+      ('accountId', 'card'),
+      ('transactionId', null),
+      ('assignment', 'everyday'),
+    ]) {
+      expect(
+        () => CommandCodec.decode(
+          _command('editTransaction', {'transactionId': _id, field: value}),
+        ),
+        throwsA(
+          isA<DomainError>().having((e) => e.params, 'params', {
+            'field': 'payload.$field',
+          }),
+        ),
+        reason: '$field $value',
+      );
+    }
   });
 
   test('CommandCodec gives typed commands', () {

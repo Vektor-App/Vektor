@@ -6,6 +6,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
 import 'account.dart';
+import 'account_transaction.dart';
 import 'local_db.dart';
 import 'plan_row.dart';
 import 'settings.dart';
@@ -39,25 +40,40 @@ class UserData {
       .map((rows) => rows.firstOrNull);
 
   /// Without the archived ones, by name.
-  late final Stream<List<Account>> accounts = _db
+  late final Stream<List<Account>> accounts = allAccounts.map(
+    (accounts) => [
+      for (final account in accounts)
+        if (!account.isArchived) account,
+    ],
+  );
+
+  /// With the archived ones, by name.
+  late final Stream<List<Account>> allAccounts = _db
       .watchRows(_db.accounts, Account.fromJson)
-      .map(
-        (rows) => [
-          for (final account in rows)
-            if (!account.isArchived) account,
-        ]..sort(_byName),
-      );
+      .map((rows) => [...rows]..sort(_byName));
 
   /// The archived ones count too: from the first one on the server keeps the
   /// main currency.
-  late final Stream<bool> hasAccounts = _db
-      .watchRows(_db.accounts, Account.fromJson)
-      .map((rows) => rows.isNotEmpty);
+  late final Stream<bool> hasAccounts = allAccounts.map(
+    (accounts) => accounts.isNotEmpty,
+  );
 
   /// With all their versions, also the deleted ones.
   late final Stream<List<PlanItem>> planItems = _db
       .watchRows(_db.planVersions, readPlanVersion)
       .map(planItemsOf);
+
+  /// Of all accounts, the last one first. The records of this device that the
+  /// server does not have yet are not there.
+  late final Stream<List<AccountTransaction>> transactions = _db
+      .watchRows(_db.transactions, readTransaction)
+      .map(transactionsOf);
+
+  /// Of all transactions, in no order.
+  late final Stream<List<TransactionChange>> transactionChanges = _db.watchRows(
+    _db.transactionHistory,
+    readTransactionChange,
+  );
 
   /// As the server has computed it last, with the records of this device that it
   /// does not have yet.
@@ -83,6 +99,10 @@ class UserData {
   late final Stream<String?> lastAccount = _db.watchLastAccount();
 
   DateTime now() => _clock.now();
+
+  /// False after an app update until the next sync: what is new in this version
+  /// is not here yet.
+  bool get isLoaded => _db.rev > 0;
 
   /// A flush can end before everything is sent, the next one goes on.
   void addSent(FlushReport report) {
@@ -113,7 +133,8 @@ class UserData {
       result = await engine.submit(command);
     } on DomainError catch (error) {
       // Another device was faster.
-      if (command is DeleteAccount && error.code == DomainErrorCode.notFound) {
+      if (error.code == DomainErrorCode.notFound &&
+          (command is DeleteAccount || command is DeleteTransaction)) {
         return;
       }
 

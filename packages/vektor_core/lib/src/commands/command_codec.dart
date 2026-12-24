@@ -17,6 +17,8 @@ abstract final class CommandCodec {
           'createAccount' => _createAccount,
           'deleteAccount' => _deleteAccount,
           'recordTransaction' => _recordTransaction,
+          'editTransaction' => _editTransaction,
+          'deleteTransaction' => _deleteTransaction,
           'recordBalance' => _recordBalance,
           'addPlanItem' => _addPlanItem,
           'revisePlanItem' => _revisePlanItem,
@@ -71,6 +73,23 @@ abstract final class CommandCodec {
           'intent': command.intent.name,
           'replacesReviewItemId': ?command.replacesReviewItemId,
         },
+      ),
+      EditTransaction() => (
+        'editTransaction',
+        {
+          'transactionId': command.transactionId,
+          'amount': ?command.amount?.toJson(),
+          'date': ?command.date?.toString(),
+          'time': ?switch (command.time) {
+            null => null,
+            (:final hour, :final minute) => '${_two(hour)}:${_two(minute)}',
+          },
+          'accountId': ?command.accountId,
+        },
+      ),
+      DeleteTransaction() => (
+        'deleteTransaction',
+        {'transactionId': command.transactionId},
       ),
       RecordBalance() => (
         'recordBalance',
@@ -159,6 +178,21 @@ Command _recordTransaction(CommandId id, JsonFields payload) =>
       replacesReviewItemId: payload.optional('replacesReviewItemId', readUuid),
     );
 
+Command _editTransaction(CommandId id, JsonFields payload) => EditTransaction(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
+  amount: payload.optional('amount', readMoney),
+  date: payload.optional('date', _readDay),
+  time: payload.optional('time', _readTime),
+  accountId: payload.optional('accountId', readUuid),
+);
+
+Command _deleteTransaction(CommandId id, JsonFields payload) =>
+    DeleteTransaction(
+      id,
+      transactionId: payload.required('transactionId', readUuid),
+    );
+
 Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(
   id,
   accountId: payload.required('accountId', readUuid),
@@ -212,6 +246,24 @@ Thresholds _readThresholds(Object? json, JsonPlace at) => readObject(
     second: fields.optional('second', readAmount),
   ),
 );
+
+/// A date that `LocalDate` can hold in every time zone.
+LocalDate _readDay(Object? json, JsonPlace at) {
+  final date = readDate(json, at);
+
+  return date.year > 1 && date.year < 9999 ? date : throw at.invalid();
+}
+
+ClockTime _readTime(Object? json, JsonPlace at) {
+  final match = _time.firstMatch(readString(json, at));
+  if (match == null) throw at.invalid();
+
+  return (hour: int.parse(match[1]!), minute: int.parse(match[2]!));
+}
+
+final _time = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$');
+
+String _two(int number) => '$number'.padLeft(2, '0');
 
 /// With an offset, or it would depend on the time zone of the server, and with a
 /// date that `LocalDate` can hold in every time zone.

@@ -98,7 +98,9 @@ class NoFeedBlock extends StatelessWidget {
           child: Text(texts.balanceTitle),
         ),
         TextButton(
-          onPressed: () => open(AccountsScreen(data: data, currency: currency)),
+          onPressed: () => open(
+            AccountsScreen(data: data, currency: currency, timeZone: timeZone),
+          ),
           child: Text(texts.feedOpenAccounts),
         ),
       ],

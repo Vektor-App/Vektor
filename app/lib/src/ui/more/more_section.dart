@@ -42,6 +42,7 @@ class MoreSection extends StatelessWidget {
                       builder: (_) => AccountsScreen(
                         data: session.data,
                         currency: settings.primaryCurrency!,
+                        timeZone: settings.timeZone!,
                       ),
                     ),
                   ),

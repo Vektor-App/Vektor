@@ -116,6 +116,36 @@ class RecordTransaction extends Command {
   bool get offlineCapable => true;
 }
 
+/// What the clocks of the user show.
+typedef ClockTime = ({int hour, int minute});
+
+/// Corrects a transaction (UC-25). A null field does not change. [date] and
+/// [time] are in the time zone of the user.
+class EditTransaction extends Command {
+  const EditTransaction(
+    super.id, {
+    required this.transactionId,
+    this.amount,
+    this.date,
+    this.time,
+    this.accountId,
+  });
+
+  final String transactionId;
+
+  /// Negative for an expense.
+  final Money? amount;
+  final LocalDate? date;
+  final ClockTime? time;
+  final String? accountId;
+}
+
+class DeleteTransaction extends Command {
+  const DeleteTransaction(super.id, {required this.transactionId});
+
+  final String transactionId;
+}
+
 enum BalanceKind { available, posted }
 
 /// The balance of an account that the user sees in the bank.

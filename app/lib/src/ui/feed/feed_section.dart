@@ -14,6 +14,7 @@ import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
 import '../payout/payout_screen.dart';
 import '../plan/payout_setup_screen.dart';
+import '../history/history_screen.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -235,6 +236,14 @@ class FeedSection extends StatelessWidget {
           },
           now: now,
           timeZone: timeZone,
+          onOpen: (account) => open(
+            HistoryScreen(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              account: account,
+            ),
+          ),
           onEnter: (account) => open(
             BalanceScreen(
               data: data,
@@ -347,6 +356,7 @@ class _Balances extends StatelessWidget {
     required this.balances,
     required this.now,
     required this.timeZone,
+    required this.onOpen,
     required this.onEnter,
   });
 
@@ -354,6 +364,9 @@ class _Balances extends StatelessWidget {
   final Map<String, BalanceView> balances;
   final DateTime now;
   final String timeZone;
+
+  /// Opens the history.
+  final ValueChanged<Account> onOpen;
 
   /// Opens the entry of a balance.
   final ValueChanged<Account> onEnter;
@@ -382,16 +395,14 @@ class _Balances extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
-          child: AccountRow(
-            account: account,
-            balance: balance?.available,
-            text: balance == null
-                ? null
-                : balanceText(context, balance, now, timeZone),
-            warning: warning,
-          ),
+        AccountLink(
+          onTap: () => onOpen(account),
+          account: account,
+          balance: balance?.available,
+          text: balance == null
+              ? null
+              : balanceText(context, balance, now, timeZone),
+          warning: warning,
         ),
         if (warning != null)
           TextButton(

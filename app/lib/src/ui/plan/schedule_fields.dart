@@ -62,7 +62,7 @@ class ScheduleFields extends StatelessWidget {
           label: texts.payoutAccount,
           accounts: accounts,
           value: account,
-          onChanged: onAccount,
+          onChanged: (account) => onAccount(account.id),
         ),
       ],
     );

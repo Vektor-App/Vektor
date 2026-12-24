@@ -608,6 +608,34 @@ void main() {
     expect(payload(app).keys, ['transactionId', 'amount']);
   });
 
+  testApp(
+    'UC-25: another device has moved it: its account now is shown, and the '
+    'old one can be chosen again',
+    (tester, app) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      final id = app.server.addTransaction(card, -3000);
+      app.server.change();
+      await openEdit(app, '-30.00');
+
+      app.server.transactions[id]!['account_id'] = cash;
+      app.server.change();
+      await app.waitFor(find.text('Cash'));
+      expect(find.text('Card'), findsNothing);
+      expect(find.text('Nothing has changed yet.'), findsOneWidget);
+
+      await choose(app, 'Cash', 'Pillow');
+      // The second one is in what will change.
+      await app.tap(find.text('Pillow').first);
+      await app.waitFor(find.text('Search'));
+      await app.tap(find.text('Card').last);
+      await app.tester.pumpAndSettle();
+      await app.tap(find.text('Save'));
+      await app.waitFor(find.byType(TransactionScreen));
+
+      expect(payload(app), {'transactionId': id, 'accountId': card});
+    },
+  );
+
   testApp('UC-25: a chosen account that is archived is not replaced silently', (
     tester,
     app,

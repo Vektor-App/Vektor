@@ -110,6 +110,13 @@ class FakeServer {
     wake();
   }
 
+  void deleteAccount(String id) {
+    accounts.remove(id);
+    balances.remove(id);
+    _deletedAccounts.add(id);
+    change();
+  }
+
   String addAccount(String name, {String type = 'everyday', int minor = 0}) {
     final id =
         '00000000-0000-4000-9000-${'${accounts.length + _deletedAccounts.length}'.padLeft(12, '0')}';
@@ -420,11 +427,7 @@ class FakeServer {
 
         return {'accountId': id};
       case 'deleteAccount':
-        final id = payload['accountId']! as String;
-        accounts.remove(id);
-        balances.remove(id);
-        _deletedAccounts.add(id);
-        change();
+        deleteAccount(payload['accountId']! as String);
 
         return null;
       case 'addPlanItem' || 'revisePlanItem':

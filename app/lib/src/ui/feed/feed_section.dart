@@ -98,6 +98,19 @@ class FeedSection extends StatelessWidget {
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
+    Future<void> handleAdd() async {
+      final account = await data.entryAccount();
+      if (account == null || !context.mounted) return;
+
+      open(
+        EntryScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account,
+        ),
+      );
+    }
 
     return FeedDataBuilder(
       data: data,
@@ -209,9 +222,7 @@ class FeedSection extends StatelessWidget {
                 timeZone: timeZone,
               ),
             ),
-            onAdd: () => open(
-              EntryScreen(data: data, currency: currency, timeZone: timeZone),
-            ),
+            onAdd: handleAdd,
           ),
           ?sent,
           ...reviewed,
@@ -273,7 +284,7 @@ class FeedSection extends StatelessWidget {
               data: data,
               currency: currency,
               timeZone: timeZone,
-              accountId: account.id,
+              account: account,
             ),
           ),
         );

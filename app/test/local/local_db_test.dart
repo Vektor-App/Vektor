@@ -492,6 +492,38 @@ void main() {
       expect(await db.select(db.transactionHistory).get(), hasLength(1));
     });
 
+    for (final (name, isReadable) in [
+      ('a feed that the old version could not read', false),
+      ('a feed that the old version has read', true),
+    ]) {
+      test('shows $name, before the first connection', () async {
+        final feed = FeedView(
+          rev: 7,
+          computedFor: LocalDate(2026, 12, 24),
+          current: const CurrentPeriodView(),
+          canSpend: CanSpendView(untilPayout: Money(70000, currencies['EUR']!)),
+        );
+        final old = await openFile();
+        await old.applyBatch(
+          SyncBatch(
+            rev: 7,
+            changes: const [],
+            hasMore: false,
+            feed: isReadable ? feed : null,
+            // The versions before it have saved only what they have read.
+            feedJson: isReadable ? null : {...feed.toJson(), 'news': 1},
+          ),
+        );
+        await old.close();
+
+        final db = await load(_NextVersion(NativeDatabase(file), clock));
+
+        final saved = (await db.watchFeed().first).feed;
+        expect(db.rev, 0);
+        expect(FeedView.fromJson(saved).canSpend.untilPayout.minor, 70000);
+      });
+    }
+
     test('adds a replica table that was not there', () async {
       await fill();
       sqlite3.open(file.path)

@@ -73,7 +73,7 @@ class HistoryScreen extends StatelessWidget {
         data: data,
         currency: currency,
         timeZone: timeZone,
-        accountId: account.id,
+        account: account,
       ),
     );
 
@@ -134,7 +134,7 @@ class HistoryScreen extends StatelessWidget {
                 data: data,
                 currency: currency,
                 timeZone: timeZone,
-                accountId: account.id,
+                account: account,
               ),
             ),
           ),

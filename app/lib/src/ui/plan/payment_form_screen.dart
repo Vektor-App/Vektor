@@ -214,7 +214,8 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
               AccountField(
                 accounts: accounts,
                 value: account,
-                onChanged: (id) => setState(() => _input.accountId = id),
+                onChanged: (account) =>
+                    setState(() => _input.accountId = account.id),
               ),
               if (item != null && kind == PaymentKind.everyNPeriods)
                 DateField(

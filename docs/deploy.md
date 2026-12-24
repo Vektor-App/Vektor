@@ -118,7 +118,7 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 | `audit` | `osv-scanner` on every lockfile (pub, Gradle, npm of the web check); blocks; an exception needs a comment with the reason |
 | `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test` |
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |
-| `e2e-android` | `./gradlew lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
+| `e2e-android` | `./gradlew :app:lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
 | `web` | Web build, header check and the CSP check (§3) in a browser: Playwright opens the build served by the real server, so the headers are the real ones. It lives in `tool/web_check/` with its own `package-lock.json`, installed by `npm ci` |
 | `compat` | The previous release starts on the new schema (§3) |
 

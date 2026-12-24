@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -11,6 +10,7 @@ import '../accounts/account_list.dart';
 import '../accounts/delete_account_screen.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../control.dart';
 import '../screen_layout.dart';
 import '../settings/threshold_form.dart';
 import '../step_bar.dart';
@@ -88,63 +88,61 @@ class _SetupScreenState extends State<SetupScreen> {
           )
         : null;
 
-    return _EscapeGoesBack(
-      child: switch (step) {
-        SetupStep.accounts => _AccountsStep(
-          key: ValueKey(step),
-          data: data,
-          currency: settings.primaryCurrency!,
-          header: header(texts.setupAccounts, texts.setupAccountsText),
-          nextStep: nextStep,
-          onDone: handleDone,
-          above: resumed,
-        ),
-        SetupStep.threshold => ThresholdForm(
-          key: ValueKey(step),
-          data: data,
-          currency: settings.primaryCurrency!,
-          threshold: settings.threshold,
-          header: header(texts.setupThreshold),
-          label: texts.continueAction,
-          nextStep: nextStep,
-          onDone: handleDone,
-          above: resumed,
-          below: resumed != null
-              ? null
-              : WarningBlock(
-                  tone: Tone.info,
-                  icon: Icons.inbox_outlined,
-                  title: texts.setupThresholdNote,
-                  text: texts.setupThresholdNoteText,
-                ),
-        ),
-        SetupStep.income => CommandForm(
-          key: ValueKey(step),
-          data: data,
-          command: (id) => UpdateSettings(id, setupStep: SetupStep.done),
-          header: header(texts.setupIncome),
-          label: texts.setupIncomeLater,
-          runningLabel: texts.saving,
-          onDone: handleDone,
-          builder: (_, _) => [
-            ?resumed,
-            WarningBlock(
-              tone: Tone.info,
-              title: texts.setupIncomeNote,
-              text: texts.setupIncomeNoteText,
-            ),
-          ],
-        ),
-        _ => BasicsStep(
-          key: ValueKey(step),
-          data: data,
-          settings: settings,
-          header: header,
-          nextStep: nextStep,
-          onDone: handleDone,
-        ),
-      },
-    );
+    return switch (step) {
+      SetupStep.accounts => _AccountsStep(
+        key: ValueKey(step),
+        data: data,
+        currency: settings.primaryCurrency!,
+        header: header(texts.setupAccounts, texts.setupAccountsText),
+        nextStep: nextStep,
+        onDone: handleDone,
+        above: resumed,
+      ),
+      SetupStep.threshold => ThresholdForm(
+        key: ValueKey(step),
+        data: data,
+        currency: settings.primaryCurrency!,
+        threshold: settings.threshold,
+        header: header(texts.setupThreshold),
+        label: texts.continueAction,
+        nextStep: nextStep,
+        onDone: handleDone,
+        above: resumed,
+        below: resumed != null
+            ? null
+            : WarningBlock(
+                tone: Tone.info,
+                icon: Icons.inbox_outlined,
+                title: texts.setupThresholdNote,
+                text: texts.setupThresholdNoteText,
+              ),
+      ),
+      SetupStep.income => CommandForm(
+        key: ValueKey(step),
+        data: data,
+        command: (id) => UpdateSettings(id, setupStep: SetupStep.done),
+        header: header(texts.setupIncome),
+        label: texts.setupIncomeLater,
+        runningLabel: texts.saving,
+        onDone: handleDone,
+        builder: (_, _) => [
+          ?resumed,
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.setupIncomeNote,
+            text: texts.setupIncomeNoteText,
+          ),
+        ],
+      ),
+      _ => BasicsStep(
+        key: ValueKey(step),
+        data: data,
+        settings: settings,
+        header: header,
+        nextStep: nextStep,
+        onDone: handleDone,
+      ),
+    };
   }
 }
 
@@ -182,23 +180,6 @@ class _StepHeader extends StatelessWidget {
           ? null
           : BackArrow(onPressed: isRunning ? null : onBack),
     ),
-  );
-}
-
-/// The same as the back button of the system.
-class _EscapeGoesBack extends StatelessWidget {
-  const _EscapeGoesBack({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      const SingleActivator(LogicalKeyboardKey.escape): () =>
-          Navigator.of(context).maybePop(),
-    },
-    // Has the focus when no field has it.
-    child: FocusScope(autofocus: true, child: child),
   );
 }
 
@@ -296,6 +277,7 @@ class _Accounts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    final isLocked = Locked.of(context);
 
     return AppCard(
       hasRows: true,
@@ -316,19 +298,14 @@ class _Accounts extends StatelessWidget {
                 trailing: IconButton(
                   tooltip: texts.deleteAccountNamed(account.name),
                   icon: const Icon(Icons.delete_outline_rounded),
-                  onPressed: () => onDelete(account),
+                  onPressed: isLocked ? null : () => onDelete(account),
                 ),
               ),
             ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppCard.rowPadding,
-                ),
-              ),
-              onPressed: onAdd,
+              onPressed: isLocked ? null : onAdd,
               child: Text(texts.addAccount),
             ),
           ),

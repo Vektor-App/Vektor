@@ -6,6 +6,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../local/user_data.dart';
+import 'control.dart';
 import 'refusal_block.dart';
 import 'screen_layout.dart';
 import 'single_action.dart';
@@ -85,15 +86,17 @@ class CommandForm extends StatefulWidget {
   /// Closes the screen by default.
   final VoidCallback? onDone;
 
-  /// The last try was refused, or its answer was lost.
-  final VoidCallback? onFailed;
+  /// The last try was refused, or its answer was lost: then the command may have
+  /// been applied.
+  final void Function({required bool isUnconfirmed})? onFailed;
   final bool isDestructive;
 
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
 
-  /// A button under the main one.
-  final Widget? secondary;
+  /// A button under the main one. The command may be applied while it runs and
+  /// after a lost answer.
+  final Widget Function({required bool mayBeApplied})? secondary;
 
   @override
   State<CommandForm> createState() => _CommandFormState();
@@ -143,11 +146,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         _isUnconfirmed = false;
       } on ServerUnavailable {
         _isUnconfirmed = true;
-        widget.onFailed?.call();
+        widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       } on DomainError catch (error) {
         if (!_isUndecided.contains(error.code)) _isUnconfirmed = false;
-        widget.onFailed?.call();
+        widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       }
 
@@ -200,14 +203,17 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
           : null;
+      // Only together with the block that says why.
       final canRepeat =
-          (_isUnconfirmed && _isSame) ||
+          unconfirmedText != null ||
+          code == DomainErrorCode.serverUnavailable && _isSame ||
           code == DomainErrorCode.connectionNeeded ||
           code == DomainErrorCode.loginBusy;
 
       final submitLabel = isRunning
           ? widget.runningLabel
-          : canRepeat
+          // Under another main button it would not say what is tried.
+          : canRepeat && mainAction == null
           ? texts.tryAgain
           : label;
       final onSubmit =
@@ -218,14 +224,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
-          if (missing != null)
-            Text(
-              missing,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+          if (missing != null) ButtonNote(missing),
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
           if (submitLabel != null)
@@ -236,7 +235,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                     isDestructive: widget.isDestructive,
                   )
                 : TextButton(onPressed: onSubmit, child: Text(submitLabel)),
-          ?widget.secondary,
+          ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
         children: [
           if (finalRefusal != null)
@@ -250,12 +249,15 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             excluding: isLocked,
             child: IgnorePointer(
               ignoring: isLocked,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
-                children: widget.builder(
-                  (name) => name == field ? widget.fieldErrors[name] : null,
-                  _handleSubmit,
+              child: Locked(
+                isLocked: isLocked,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: widget.builder(
+                    (name) => name == field ? widget.fieldErrors[name] : null,
+                    _handleSubmit,
+                  ),
                 ),
               ),
             ),

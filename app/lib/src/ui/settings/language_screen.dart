@@ -10,7 +10,7 @@ import '../screen_layout.dart';
 import 'language_field.dart';
 
 /// A tap changes the language at once and saves it.
-class LanguageScreen extends StatefulWidget {
+class LanguageScreen extends StatelessWidget {
   const LanguageScreen({required this.data, required this.language, super.key});
 
   final UserData data;
@@ -19,58 +19,97 @@ class LanguageScreen extends StatefulWidget {
   final Language language;
 
   @override
-  State<LanguageScreen> createState() => _LanguageScreenState();
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.settings,
+    builder: (context, snapshot) {
+      final saved = snapshot.data?.language ?? language;
+
+      // Another saved one, also from another device, settles the last try.
+      return _LanguageForm(key: ValueKey(saved), data: data, saved: saved);
+    },
+  );
 }
 
-class _LanguageScreenState extends State<LanguageScreen> {
+class _LanguageForm extends StatefulWidget {
+  const _LanguageForm({required this.data, required this.saved, super.key});
+
+  final UserData data;
+  final Language saved;
+
+  @override
+  State<_LanguageForm> createState() => _LanguageFormState();
+}
+
+class _LanguageFormState extends State<_LanguageForm> {
   /// The last one that was tapped.
-  late var _chosen = widget.language;
+  late var _chosen = widget.saved;
 
-  /// It could not be saved, or it is not known whether it was: the saved one is
-  /// shown.
-  var _isFailed = false;
+  /// The [_chosen] one is shown only now.
+  var _isSaving = false;
 
-  void _handleFailed() {
-    if (mounted) setState(() => _isFailed = true);
+  /// Of the form. Another one forgets the last try.
+  var _tries = UniqueKey();
+
+  /// Whether the last try may have been applied. Null: it has not failed.
+  bool? _isUnconfirmed;
+
+  Language get _language => _isSaving ? _chosen : widget.saved;
+
+  void _show({required bool isSaving, bool? isUnconfirmed}) {
+    if (!mounted) return;
+
+    setState(() {
+      _isSaving = isSaving;
+      _isUnconfirmed = isUnconfirmed;
+    });
+  }
+
+  void _handleChanged(Language next, VoidCallback submit) {
+    if (next == _language) {
+      if (_isUnconfirmed == null) return;
+
+      if (_isUnconfirmed == false) {
+        _tries = UniqueKey();
+        _show(isSaving: false);
+        return;
+      }
+    }
+
+    // Also the shown one: the other one may have been saved.
+    _chosen = next;
+    submit();
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder(
-    stream: widget.data.settings,
-    builder: (context, snapshot) {
-      final saved = snapshot.data?.language ?? widget.language;
-      final language = _isFailed ? saved : _chosen;
+  Widget build(BuildContext context) {
+    final language = _language;
 
-      return InLanguage(
-        language: language,
-        builder: (context) {
-          final texts = AppLocalizations.of(context);
+    return InLanguage(
+      language: language,
+      builder: (context) {
+        final texts = AppLocalizations.of(context);
 
-          return CommandForm(
-            data: widget.data,
-            command: (id) => UpdateSettings(id, language: _chosen),
-            header: (_) => BackHeader(title: texts.language),
-            label: null,
-            runningLabel: texts.saving,
-            onSubmit: () => setState(() => _isFailed = false),
-            onDone: () {},
-            onFailed: _handleFailed,
-            builder: (_, submit) => [
-              AppCard(
-                child: LanguageField(
-                  value: language,
-                  onChanged: (next) {
-                    if (next == language) return;
-
-                    _chosen = next;
-                    submit();
-                  },
-                ),
+        return CommandForm(
+          key: _tries,
+          data: widget.data,
+          command: (id) => UpdateSettings(id, language: _chosen),
+          header: (_) => BackHeader(title: texts.language),
+          label: null,
+          runningLabel: texts.saving,
+          onSubmit: () => _show(isSaving: true),
+          onDone: () => _show(isSaving: false),
+          onFailed: ({required isUnconfirmed}) =>
+              _show(isSaving: false, isUnconfirmed: isUnconfirmed),
+          builder: (_, submit) => [
+            AppCard(
+              child: LanguageField(
+                value: language,
+                onChanged: (next) => _handleChanged(next, submit),
               ),
-            ],
-          );
-        },
-      );
-    },
-  );
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

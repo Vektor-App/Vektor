@@ -8,7 +8,7 @@ All 42 screens are drawn in every state listed below: light theme for all states
 
 ## Tokens
 
-`docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
+`docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
 
 ## Screens
 
@@ -79,7 +79,7 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 | `AccountRow` | feed, accounts | `accounts`, balances | Name, amount, source and time |
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
-| `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock` |
+| `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
 | `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
 | `Chip` | filters, choices of 2–4 options | — | Selected = accent fill |
 | `Pill` | states in lists | — | One line, never wraps |
@@ -87,7 +87,30 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 | `StepBar` | setup, connect notifications, confirm payout | — | With "Step N of M" in words |
 | `EmptyState` | all empty states | — | Title, a line, one action |
 | `TemplatePreview` | template editor | `NotificationParser`, `StatementParser` | The sample with recognized parts marked, and the result |
-| `BottomBar` / `SideBar` | main sections | — | Phone / wide window |
+| `BottomBar` / `SideBar` | main sections | — | Phone / wide window; the section that is open has a fill: `accentSoft` / `surface` |
+| `MainButton` | the main action, at the bottom | — | Height 56, radius 28; `accent`, or `bad` for a deletion; one per screen, with a `ButtonNote` above it while it cannot be pressed |
+| `SecondaryButton` | an action inside a card, such as "End" of a device | — | `accentSoft`, sides 18 |
+| Text button | second actions, actions of a `WarningBlock` | — | No fill, sides 12: the text is in line with the texts around it, the highlight goes 12 beyond it |
+| Icon button | back, delete | — | 24 or 32 in a circle of at least 44 |
+| `Entry` / `ChoiceOption` | "More", settings / long lists | — | Lines of a card / of a list; highlight of radius 20, sides 12 / 20 |
+
+How they look, with all their states: [light](ui/components/light.png), [dark](ui/components/dark.png). The pictures are taken of the real widgets; after a change take them again, in `app/`: `VEKTOR_SHOWCASE=../docs/ui/components flutter test test/ui/states_test.dart`. The same test checks the colours, shapes and paddings below in CI.
+
+## States
+
+One place sets them, `controlStyle` in `app/lib/src/ui/theme.dart`; screens do not. See the pictures: [light](ui/components/light.png), [dark](ui/components/dark.png).
+
+| State | Look |
+|---|---|
+| Hover | A layer of 8 % (`state.hover`) in the colour of the content: `accent`, on a filled button the colour of its text, in a `WarningBlock` its tone |
+| Press | The same layer of 12 % (`state.press`) instead of the one of hover; no ripple |
+| Keyboard focus | A ring of 2 in `accent`, without a fill: on the edge, around a filled button or chip outside with a gap of 2 |
+| Disabled | Text `muted`; what has a fill gets `line`, the selected chip `muted` with the text in `surface`. Fields, chips and buttons of the content are disabled while a command runs or its answer is unknown, the fields of the sign-in and of a new password while it runs. So is "Keep" beside a deletion or the end of a session: it may have happened already |
+| Selected | Chip `accent`, bottom bar `accentSoft`, side bar `surface`, line of a list a check mark |
+| Error | A border of 2 in `bad` and a bold text under the field; with the focus the border is `accent`, the text stays |
+| Field | Hover: the fill is `accentSoft`; press on one with a list: 12 % on top of it |
+
+The highlight has the shape of its control: buttons 28, chips and sections 22, lines and fields 20, icons a circle. From its side edge to the text there are at least 12, and all of it can be pressed. In the bottom bar there are 3, five names have to fit in 320. Text has a contrast of at least 4.5 in every state, icons and rings 3.
 
 ## Copy
 
@@ -121,11 +144,13 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 
 ## Where the code differs from the PNG on purpose
 
-- Every disabled main button has a line above it that says what is missing ("Choose the main currency.", "Enter an amount above zero.", "Enter what is on it, 0 is fine.", "Enter a name.").
+- Every disabled main button has a line above it that says what is missing ("Choose the main currency.", "Enter an amount above zero.", "Enter what is on it, 0 is fine.", "Enter a name.", "Enter the server address.", "Enter the login.").
 - `UC-1_New_password_forced` and the other forced states: no arrow, "Sign out" under the main button.
 - `UC-2_Setup_accounts`: a button to delete each account.
 - `UC-2_Settings_normal`: the value stands in the line of the name, above the note, and goes under the name when there is no room.
 - The lists of currencies and time zones have no mock-up: a currency has its name under the code, the search of the time zones says that the names are English.
+- The section that is open has a fill in the bottom bar, not only a colour.
+- A field with an error has the border of the focus while it is being corrected.
 - "Feed" with accounts, "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (19, 23, 30, 35).
 
 ## Known gaps

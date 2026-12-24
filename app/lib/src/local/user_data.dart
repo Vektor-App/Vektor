@@ -74,6 +74,8 @@ class UserData {
     }
 
     await _reached(result.rev);
+    // The screens read the replica again a moment after it has changed.
+    await settings.take(1).drain<void>();
   }
 
   Future<void> _reached(int rev) async {

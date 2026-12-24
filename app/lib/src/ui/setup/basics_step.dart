@@ -82,7 +82,7 @@ class _BasicsStepState extends State<BasicsStep> {
       label: texts.continueAction,
       runningLabel: texts.saving,
       onDone: widget.onDone,
-      secondary: TextButton(
+      secondary: ({required mayBeApplied}) => TextButton(
         onPressed: () => signOut(context),
         child: Text(texts.signOut),
       ),

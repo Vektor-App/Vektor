@@ -21,6 +21,12 @@ abstract final class AppSize {
   static const mainButton = 56.0;
 }
 
+/// The opacity of the layer in the colour of the content.
+abstract final class AppState {
+  static const hover = 0.08;
+  static const press = 0.12;
+}
+
 /// The roles that Material does not have.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -170,6 +176,90 @@ const _medium = FontWeight.w500;
 const _semibold = FontWeight.w600;
 const _bold = FontWeight.w700;
 
+/// Every control in every state: `docs/ui.md`, "States". The [layer] of hover and
+/// press has the colour of the [content] by default. One with a [fill] has the
+/// ring of the focus outside, unless [isRingInside]. A [isChosen] one of several
+/// still differs from the others when it is disabled.
+ButtonStyle controlStyle(
+  ColorScheme scheme, {
+  required Color content,
+  Color? layer,
+  Color fill = Colors.transparent,
+  bool isRingInside = false,
+  bool isChosen = false,
+}) {
+  final isFilled = fill.a > 0;
+  final disabledFill = isChosen ? scheme.onSurfaceVariant : scheme.outline;
+
+  return ButtonStyle(
+    elevation: const WidgetStatePropertyAll(0),
+    // It would lie on the one of the fill.
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? (isChosen ? scheme.surface : scheme.onSurfaceVariant)
+          : content,
+    ),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? (isFilled ? disabledFill : Colors.transparent)
+          : _withLayer(states, layer ?? content, fill),
+    ),
+    side: _ring(scheme, isInside: isRingInside || !isFilled),
+  );
+}
+
+/// A field that opens a list looks like a field to type in.
+ButtonStyle fieldStyle(ThemeData theme, {required bool hasError}) {
+  final ThemeData(colorScheme: scheme, scaffoldBackgroundColor: fill) = theme;
+
+  return controlStyle(scheme, content: scheme.onSurface, fill: fill).copyWith(
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return scheme.outline;
+      if (states.contains(WidgetState.pressed)) {
+        return _withLayer(states, scheme.primary, scheme.primaryContainer);
+      }
+
+      return states.contains(WidgetState.hovered)
+          ? scheme.primaryContainer
+          : fill;
+    }),
+    side: _ring(
+      scheme,
+      isInside: true,
+      other: hasError
+          ? BorderSide(color: scheme.error, width: 2)
+          : BorderSide.none,
+    ),
+  );
+}
+
+/// One layer at a time: two would leave too little contrast.
+Color _withLayer(Set<WidgetState> states, Color layer, Color fill) {
+  final opacity = states.contains(WidgetState.pressed)
+      ? AppState.press
+      : states.contains(WidgetState.hovered)
+      ? AppState.hover
+      : 0.0;
+
+  return Color.alphaBlend(layer.withValues(alpha: opacity), fill);
+}
+
+WidgetStateBorderSide _ring(
+  ColorScheme scheme, {
+  required bool isInside,
+  BorderSide other = BorderSide.none,
+}) => WidgetStateBorderSide.resolveWith(
+  (states) => states.contains(WidgetState.focused)
+      ? BorderSide(
+          color: scheme.primary,
+          width: 2,
+          // Outside with a gap of 2: on the fill it would not be seen.
+          strokeAlign: isInside ? BorderSide.strokeAlignInside : 3,
+        )
+      : other,
+);
+
 ThemeData _theme({
   required Color background,
   required ColorScheme scheme,
@@ -200,29 +290,58 @@ ThemeData _theme({
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     extensions: [colors],
+    splashFactory: NoSplash.splashFactory,
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(AppSize.mainButton, AppSize.mainButton),
-        shape: buttonShape,
-        disabledBackgroundColor: scheme.outline,
-        disabledForegroundColor: scheme.onSurfaceVariant,
-      ),
+      style:
+          controlStyle(
+            scheme,
+            content: scheme.onPrimary,
+            fill: scheme.primary,
+          ).merge(
+            FilledButton.styleFrom(
+              minimumSize: const Size.square(AppSize.mainButton),
+              shape: buttonShape,
+            ),
+          ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(AppSize.touchTarget, AppSize.touchTarget),
-        shape: buttonShape,
+      style: controlStyle(scheme, content: scheme.primary).merge(
+        TextButton.styleFrom(
+          minimumSize: const Size.square(AppSize.touchTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.cardPadding - AppSpace.inline,
+            vertical: AppSpace.inline,
+          ),
+          shape: buttonShape,
+        ),
       ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style:
+          controlStyle(
+            scheme,
+            content: scheme.onSurface,
+            layer: scheme.primary,
+          ).copyWith(
+            minimumSize: const WidgetStatePropertyAll(
+              Size.square(AppSize.touchTarget),
+            ),
+          ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
-      fillColor: background,
+      fillColor: WidgetStateColor.resolveWith(
+        (states) =>
+            states.contains(WidgetState.disabled) ? scheme.outline : background,
+      ),
+      hoverColor: scheme.primaryContainer,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       border: border(),
       enabledBorder: border(),
+      disabledBorder: border(),
       focusedBorder: border(BorderSide(color: scheme.primary, width: 2)),
       errorBorder: border(BorderSide(color: scheme.error, width: 2)),
-      focusedErrorBorder: border(BorderSide(color: scheme.error, width: 2)),
+      focusedErrorBorder: border(BorderSide(color: scheme.primary, width: 2)),
     ),
   );
 }

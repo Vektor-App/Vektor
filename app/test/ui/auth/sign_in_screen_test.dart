@@ -31,10 +31,16 @@ void main() {
   testApp('needs an address and a login', (tester, app) async {
     await app.show();
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter the server address.'), findsOneWidget);
 
     await tester.enterText(app.field('Server address'), 'vektor.example.org');
+    await tester.pump();
+    expect(app.canSubmit, isFalse);
+    expect(find.text('Enter the login.'), findsOneWidget);
+
     await tester.enterText(app.field('Login'), 'alex');
     await tester.pump();
+    expect(find.text('Enter the login.'), findsNothing);
 
     expect(app.canSubmit, isTrue);
     await app.submit();
@@ -48,6 +54,24 @@ void main() {
     await tester.showKeyboard(app.field('Password'));
     await app.act(() => tester.testTextInput.receiveAction(TextInputAction.go));
     await app.waitFor(find.byType(MainScreen));
+  });
+
+  testApp('the fields are locked during the sign-in', (tester, app) async {
+    await fill(tester, app, withPassword: 'wrong horse');
+    final answer = Completer<void>();
+    app.server.before = (_) => answer.future;
+    List<bool?> enabled() => [
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        field.enabled,
+    ];
+
+    await app.submit();
+    expect(find.text('Signing in'), findsOneWidget);
+    expect(enabled(), [false, false, false]);
+
+    answer.complete();
+    await app.waitFor(find.text('Wrong login or password'));
+    expect(enabled(), [true, true, true]);
   });
 
   testApp('a second press sends nothing', (tester, app) async {

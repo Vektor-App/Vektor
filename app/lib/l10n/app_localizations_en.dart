@@ -47,6 +47,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInPassword => 'Password';
 
   @override
+  String get addressMissing => 'Enter the server address.';
+
+  @override
+  String get loginMissing => 'Enter the login.';
+
+  @override
   String get signInAction => 'Sign in';
 
   @override

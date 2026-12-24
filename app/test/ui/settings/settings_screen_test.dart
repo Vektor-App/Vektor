@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
+import 'package:vektor_app/src/ui/auth/devices_screen.dart';
+import 'package:vektor_app/src/ui/choice_screen.dart';
+import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/settings/language_screen.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
@@ -295,5 +300,190 @@ void main() {
 
     await app.waitUntil(() => find.text('Язык').evaluate().length == 2);
     expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('a language of another device takes the place of the chosen one', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    await app.tap(find.text('Русский'));
+    await app.waitUntil(() => app.server.settings['language'] == 'ru');
+    await app.waitUntil(() => find.text('Сохраняем').evaluate().isEmpty);
+
+    app.server
+      ..settings['language'] = 'en'
+      ..change();
+
+    await app.waitUntil(() => find.text('Language').evaluate().length == 2);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testApp('a tap on the shown language drops the one that was refused', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final ids = <String>[];
+    app.server
+      ..onCommand = ids.add
+      ..commandRefusal = ('moduleDisabled', const {});
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('The server has refused the request'));
+
+    await app.tap(find.text('English'));
+
+    expect(find.text('The server has refused the request'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(ids, hasLength(1));
+  });
+
+  testApp('a lost answer: a tap on the shown language is saved after it', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final sync = Completer<void>();
+    app.server
+      ..losesAnswerTo = _command
+      ..syncHeld = sync.future;
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('Server unavailable'));
+    expect(app.server.settings['language'], 'ru');
+
+    await app.tap(find.text('English'));
+    await app.waitUntil(() => app.server.settings['language'] == 'en');
+    sync.complete();
+
+    await app.waitUntil(() => find.byType(FilledButton).evaluate().isEmpty);
+    expect(find.text('Language'), findsNWidgets(2));
+    expect(find.text('Server unavailable'), findsNothing);
+    expect(
+      [for (final command in app.server.applied) command['payload']],
+      [
+        {'language': 'ru'},
+        {'language': 'en'},
+      ],
+    );
+  });
+
+  testApp('Enter on the language that is used keeps the focus', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final ids = <String>[];
+    app.server.onCommand = ids.add;
+    bool hasFocus() =>
+        Focus.of(tester.element(find.text('English'))).hasPrimaryFocus;
+
+    for (var i = 0; i < 5 && !hasFocus(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(hasFocus(), isTrue);
+
+    await app.act(() => tester.sendKeyEvent(LogicalKeyboardKey.enter));
+
+    expect(hasFocus(), isTrue);
+    expect(ids, isEmpty);
+  });
+
+  testApp('a lost answer: nothing to repeat when the language came anyway', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final sync = Completer<void>();
+    app.server
+      ..losesAnswerTo = _command
+      ..syncHeld = sync.future;
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('Server unavailable'));
+
+    sync.complete();
+    await app.waitUntil(() => find.text('Язык').evaluate().length == 2);
+    expect(find.text('Сервер недоступен'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+
+    // Also after a later change.
+    app.server
+      ..settings['language'] = 'en'
+      ..change();
+    await app.waitUntil(() => find.text('Language').evaluate().length == 2);
+    expect(find.text('Server unavailable'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testApp('Esc closes every screen that was opened from another one', (
+    tester,
+    app,
+  ) async {
+    Future<void> escape() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> open(Finder finder) async {
+      await app.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await openSettings(app);
+
+    for (final entry in [
+      'Language',
+      'Large expense from',
+      'Change the password',
+    ]) {
+      await open(find.text(entry));
+      expect(find.byType(SettingsScreen), findsNothing, reason: entry);
+      await escape();
+      expect(find.byType(SettingsScreen), findsOneWidget, reason: entry);
+    }
+
+    await open(find.text('Time zone'));
+    await open(find.text('Europe/Berlin'));
+    expect(find.byType(ChoiceScreen), findsOneWidget);
+    await tester.tap(app.field('Search'));
+    await escape();
+    expect(find.byType(ChoiceScreen), findsNothing);
+    expect(find.byType(TimeZoneScreen), findsOneWidget);
+    await escape();
+    await escape();
+    expect(find.byType(SettingsScreen), findsNothing);
+
+    app.server
+      ..addAccount('Cash')
+      ..change();
+    await app.waitFor(find.text('1 account'));
+
+    for (final (entry, screen) in [
+      ('Accounts', AccountsScreen),
+      ('Devices', DevicesScreen),
+    ]) {
+      await open(find.text(entry));
+      expect(find.byType(screen), findsOneWidget);
+      await escape();
+      expect(find.byType(screen), findsNothing);
+    }
+
+    await open(find.text('Accounts'));
+    await app.waitFor(find.byTooltip('Delete Cash'));
+
+    for (final button in [
+      find.byTooltip('Delete Cash'),
+      find.text('Add an account'),
+    ]) {
+      await open(button);
+      expect(find.byType(AccountsScreen), findsNothing);
+      await escape();
+      expect(find.byType(AccountsScreen), findsOneWidget);
+    }
+
+    // Nothing under the main screen.
+    await escape();
+    await escape();
+    expect(find.byType(MainScreen), findsOneWidget);
   });
 }

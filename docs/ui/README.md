@@ -7,7 +7,8 @@ One approved style, "Warm road", in a light and a dark theme.
 | File | What it is |
 |---|---|
 | `screens/` | PNG of every artboard, named `UC-n_<Screen>_<state>.png`; `_dark` is the dark theme, `_desktop` the 1440 px layout |
-| `tokens.json` | Colours by role for both themes, type, radii, spacing (W3C Design Tokens) |
+| `components/` | All components with their states, light and dark, taken of the widgets of the app; how to take them again: [`../ui.md`](../ui.md), "Components" |
+| `tokens.json` | Colours by role for both themes, type, radii, spacing, hover and press (W3C Design Tokens) |
 | `prompt.md` | The design brief: palette, type, rules, order of importance on the screens |
 | [`../ui.md`](../ui.md) | Inventory of screens and states with their UC / AC |
 

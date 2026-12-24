@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
@@ -29,9 +30,19 @@ class _EndDeviceScreenState extends State<EndDeviceScreen> with SingleAction {
   /// A device that has signed in again has several.
   late final _open = [...widget.device.sessionIds];
 
+  /// The answer about the first one of [_open] was lost: it may have ended.
+  var _isUnconfirmed = false;
+
   void _handleEnd() => start(() async {
     while (_open.isNotEmpty) {
-      await widget.session.endSession(_open.first);
+      try {
+        await widget.session.endSession(_open.first);
+      } on ServerUnavailable {
+        _isUnconfirmed = true;
+        rethrow;
+      }
+
+      _isUnconfirmed = false;
       _open.removeAt(0);
     }
 
@@ -68,7 +79,9 @@ class _EndDeviceScreenState extends State<EndDeviceScreen> with SingleAction {
             isDestructive: true,
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: isRunning || _isUnconfirmed
+                ? null
+                : () => Navigator.of(context).pop(),
             child: Text(texts.endDeviceKeep),
           ),
         ],

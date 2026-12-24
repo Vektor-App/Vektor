@@ -87,6 +87,13 @@ void main() {
       'betweenCards': AppSpace.betweenCards,
       'inline': AppSpace.inline,
     }, dimensions(['space']));
+    expect(
+      {'hover': AppState.hover, 'press': AppState.press},
+      {
+        for (final MapEntry(:key, :value) in group(['state']).entries)
+          key: (value! as Map<String, Object?>)[r'$value'],
+      },
+    );
     expect({
       'touchTarget': AppSize.touchTarget,
       'mainButton': AppSize.mainButton,

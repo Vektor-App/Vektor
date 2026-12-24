@@ -120,7 +120,14 @@ void main() {
       expect(tabs, findsNWidgets(5));
 
       for (final tab in tester.widgetList<InkWell>(tabs)) {
-        expect(tab.borderRadius, const BorderRadius.all(AppRadius.chip));
+        expect(
+          tab.customBorder,
+          isA<RoundedRectangleBorder>().having(
+            (shape) => shape.borderRadius,
+            'radius',
+            const BorderRadius.all(AppRadius.chip),
+          ),
+        );
       }
 
       final area = tester.getRect(find.byType(bar));
@@ -220,6 +227,33 @@ void main() {
     expect(app.server.terminated, [_session(1), _session(2)]);
   });
 
+  testApp('"Keep" is disabled when the session may have ended already', (
+    tester,
+    app,
+  ) async {
+    await openLaptop(app);
+    bool canKeep() => tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Keep'))
+        .enabled;
+    expect(canKeep(), isTrue);
+    final answer = Completer<void>();
+    app.server
+      ..losesAnswerTo = _command
+      ..before = (request) async {
+        if (request == _command) await answer.future;
+      };
+
+    await app.submit();
+    expect(find.text('Ending the session'), findsOneWidget);
+    expect(canKeep(), isFalse);
+
+    answer.complete();
+    await app.waitFor(find.text('Server unavailable'));
+    expect(canKeep(), isFalse);
+    await app.submit();
+    await app.waitFor(find.byType(DevicesScreen));
+  });
+
   testApp('a device that ends while its screen closes leaves the list open', (
     tester,
     app,
@@ -231,7 +265,7 @@ void main() {
     };
 
     await app.submit();
-    await tester.tap(find.text('Keep'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pump();
     answer.complete();
     // Within the transition: the screen is still there.
@@ -472,15 +506,17 @@ void main() {
     await check('sign-out');
   }
 
-  for (final (name, size, textScale) in [
-    ('a small phone', const Size(320, 568), 1.0),
-    ('a large font', const Size(390, 844), 2.0),
-    ('a wide window', const Size(1440, 900), 1.0),
-    ('a low window', const Size(900, 360), 1.3),
+  for (final (name, language, size, textScale) in [
+    ('a small phone', 'ru', const Size(320, 568), 1.0),
+    ('a large font', 'ru', const Size(390, 844), 2.0),
+    ('a wide window', 'ru', const Size(1440, 900), 1.0),
+    ('a low window', 'ru', const Size(900, 360), 1.3),
+    ('a small phone, a large font', 'ru', const Size(320, 568), 2.0),
+    ('a small phone, English', 'en', const Size(320, 568), 2.0),
   ]) {
-    testApp('Russian texts fit: $name', (tester, app) async {
+    testApp('the texts fit: $name', (tester, app) async {
       await app.show(
-        locale: const Locale('ru'),
+        locale: Locale(language),
         size: size,
         textScale: textScale,
       );
@@ -488,7 +524,9 @@ void main() {
       // An overflow fails the test by itself.
       await walk(tester, app, (screen) async {
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        if (language == 'ru') {
+          expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        }
       });
     });
   }

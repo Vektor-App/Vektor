@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../control.dart';
 import '../labeled_field.dart';
 import '../more/sign_out_screen.dart';
 import '../refusal_block.dart';
@@ -151,52 +152,57 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
         ],
         children: [
           if (error != null) ?_refusal(texts, error),
-          AppCard(
-            child: AutofillGroup(
-              onDisposeAction: AutofillContextAction.cancel,
-              child: Column(
-                spacing: AppSpace.betweenCards,
-                children: [
-                  if (_asksCurrent)
+          Locked(
+            isLocked: isRunning,
+            child: AppCard(
+              child: AutofillGroup(
+                onDisposeAction: AutofillContextAction.cancel,
+                child: Column(
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    if (_asksCurrent)
+                      LabeledField(
+                        label: isForced
+                            ? texts.newPasswordTemporary
+                            : texts.newPasswordCurrent,
+                        controller: _current,
+                        error: _isCurrentMissing
+                            ? texts.passwordEmpty
+                            : code == DomainErrorCode.wrongPassword
+                            ? texts.newPasswordWrong
+                            : null,
+                        obscureText: true,
+                        isVerbatim: true,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.password],
+                        onChanged: _handleEdit,
+                      ),
                     LabeledField(
-                      label: isForced
-                          ? texts.newPasswordTemporary
-                          : texts.newPasswordCurrent,
-                      controller: _current,
-                      error: _isCurrentMissing
-                          ? texts.passwordEmpty
-                          : code == DomainErrorCode.wrongPassword
-                          ? texts.newPasswordWrong
-                          : null,
+                      label: texts.newPasswordNew,
+                      controller: _next,
+                      hint: hint,
+                      error: isWeak ? _weakness(texts, error!) : null,
                       obscureText: true,
                       isVerbatim: true,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.password],
+                      autofillHints: const [AutofillHints.newPassword],
                       onChanged: _handleEdit,
                     ),
-                  LabeledField(
-                    label: texts.newPasswordNew,
-                    controller: _next,
-                    hint: hint,
-                    error: isWeak ? _weakness(texts, error!) : null,
-                    obscureText: true,
-                    isVerbatim: true,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.newPassword],
-                    onChanged: _handleEdit,
-                  ),
-                  LabeledField(
-                    label: texts.newPasswordRepeat,
-                    controller: _repeated,
-                    error: _isNotRepeated ? texts.newPasswordNotRepeated : null,
-                    obscureText: true,
-                    isVerbatim: true,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.newPassword],
-                    onChanged: _handleEdit,
-                    onSubmitted: (_) => onSubmit?.call(),
-                  ),
-                ],
+                    LabeledField(
+                      label: texts.newPasswordRepeat,
+                      controller: _repeated,
+                      error: _isNotRepeated
+                          ? texts.newPasswordNotRepeated
+                          : null,
+                      obscureText: true,
+                      isVerbatim: true,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onChanged: _handleEdit,
+                      onSubmitted: (_) => onSubmit?.call(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

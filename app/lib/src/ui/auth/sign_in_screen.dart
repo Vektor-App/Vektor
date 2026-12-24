@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/server_url.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../control.dart';
 import '../labeled_field.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
@@ -53,8 +54,12 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
     super.dispose();
   }
 
-  bool get _isFilled =>
-      _address.text.trim().isNotEmpty && _login.text.trim().isNotEmpty;
+  /// What to fill in before the button can be pressed.
+  String? _missing(AppLocalizations texts) => _address.text.trim().isEmpty
+      ? texts.addressMissing
+      : _login.text.trim().isEmpty
+      ? texts.loginMissing
+      : null;
 
   void _handleEdit(String _) {
     _addressError = null;
@@ -110,6 +115,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       ServerUrlError.notOnlyServer => texts.addressNotOnlyServer,
     };
     final isWeb = widget.webOrigin != null;
+    final missing = _missing(texts);
 
     return buildAction(({
       required isRunning,
@@ -117,7 +123,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       required error,
     }) {
       final isLocked = error?.code == DomainErrorCode.loginLocked && !isEdited;
-      final onSubmit = isRunning || isLocked || !_isFilled
+      final onSubmit = isRunning || isLocked || missing != null
           ? null
           : _handleSubmit;
 
@@ -139,6 +145,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
           ),
         ),
         actions: [
+          if (missing != null) ButtonNote(missing),
           MainButton(
             label: isRunning
                 ? texts.signInRunning
@@ -147,53 +154,52 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                 : texts.signInAction,
             onPressed: onSubmit,
           ),
-          Text(
-            texts.signInNoSignUp,
-            textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(color: muted),
-          ),
+          ButtonNote(texts.signInNoSignUp),
         ],
         children: [
           if (error != null) _Refusal(error),
           if (isWeb && addressError != null)
             WarningBlock(tone: Tone.bad, title: addressError),
-          AppCard(
-            child: AutofillGroup(
-              onDisposeAction: AutofillContextAction.cancel,
-              child: Column(
-                spacing: AppSpace.betweenCards,
-                children: [
-                  if (!isWeb)
+          Locked(
+            isLocked: isRunning,
+            child: AppCard(
+              child: AutofillGroup(
+                onDisposeAction: AutofillContextAction.cancel,
+                child: Column(
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    if (!isWeb)
+                      LabeledField(
+                        label: texts.signInAddress,
+                        controller: _address,
+                        error: addressError,
+                        isVerbatim: true,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.url],
+                        onChanged: _handleEdit,
+                      ),
                     LabeledField(
-                      label: texts.signInAddress,
-                      controller: _address,
-                      error: addressError,
+                      label: texts.signInLogin,
+                      controller: _login,
                       isVerbatim: true,
-                      keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.url],
+                      autofillHints: const [AutofillHints.username],
                       onChanged: _handleEdit,
                     ),
-                  LabeledField(
-                    label: texts.signInLogin,
-                    controller: _login,
-                    isVerbatim: true,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.username],
-                    onChanged: _handleEdit,
-                  ),
-                  LabeledField(
-                    label: texts.signInPassword,
-                    controller: _password,
-                    error: _isPasswordMissing ? texts.passwordEmpty : null,
-                    obscureText: true,
-                    isVerbatim: true,
-                    textInputAction: TextInputAction.go,
-                    autofillHints: const [AutofillHints.password],
-                    onChanged: _handleEdit,
-                    onSubmitted: (_) => onSubmit?.call(),
-                  ),
-                ],
+                    LabeledField(
+                      label: texts.signInPassword,
+                      controller: _password,
+                      error: _isPasswordMissing ? texts.passwordEmpty : null,
+                      obscureText: true,
+                      isVerbatim: true,
+                      textInputAction: TextInputAction.go,
+                      autofillHints: const [AutofillHints.password],
+                      onChanged: _handleEdit,
+                      onSubmitted: (_) => onSubmit?.call(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

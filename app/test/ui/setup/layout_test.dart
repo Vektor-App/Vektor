@@ -112,15 +112,17 @@ void main() {
     }
   }
 
-  for (final (name, size, textScale) in [
-    ('a small phone', const Size(320, 568), 1.0),
-    ('a large font', const Size(390, 844), 2.0),
-    ('a wide window', const Size(1440, 900), 1.0),
-    ('a low window', const Size(900, 360), 1.3),
+  for (final (name, language, size, textScale) in [
+    ('a small phone', 'ru', const Size(320, 568), 1.0),
+    ('a large font', 'ru', const Size(390, 844), 2.0),
+    ('a wide window', 'ru', const Size(1440, 900), 1.0),
+    ('a low window', 'ru', const Size(900, 360), 1.3),
+    ('a small phone, a large font', 'ru', const Size(320, 568), 2.0),
+    ('a small phone, English', 'en', const Size(320, 568), 2.0),
   ]) {
-    testApp('Russian texts fit: $name', (tester, app) async {
+    testApp('the texts fit: $name', (tester, app) async {
       await app.show(
-        locale: const Locale('ru'),
+        locale: Locale(language),
         size: size,
         textScale: textScale,
       );
@@ -132,7 +134,9 @@ void main() {
           meetsGuideline(textContrastGuideline),
           reason: screen,
         );
-        expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        if (language == 'ru') {
+          expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        }
       });
     });
   }

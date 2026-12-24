@@ -165,6 +165,18 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get signInPassword;
 
+  /// No description provided for @addressMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server address.'**
+  String get addressMissing;
+
+  /// No description provided for @loginMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the login.'**
+  String get loginMissing;
+
   /// No description provided for @signInAction.
   ///
   /// In en, this message translates to:

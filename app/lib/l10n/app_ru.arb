@@ -11,6 +11,8 @@
   "signInAddress": "Адрес сервера",
   "signInLogin": "Логин",
   "signInPassword": "Пароль",
+  "addressMissing": "Введите адрес сервера.",
+  "loginMissing": "Введите логин.",
   "signInAction": "Войти",
   "signInRunning": "Входим",
   "signInNoSignUp": "Здесь нет регистрации: учётную запись создаёт администратор сервера.",

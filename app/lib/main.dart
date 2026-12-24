@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -48,5 +49,18 @@ class VektorApp extends StatelessWidget {
       ...GlobalMaterialLocalizations.delegates,
     ],
     home: home,
+    builder: (context, child) => CallbackShortcuts(
+      bindings: const {
+        SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
+      },
+      child: child!,
+    ),
   );
+}
+
+/// The same as the back button of the system.
+void _handleEscape() {
+  final context = FocusManager.instance.primaryFocus?.context;
+
+  if (context != null) Navigator.maybeOf(context)?.maybePop();
 }

@@ -11,6 +11,8 @@
   "signInAddress": "Server address",
   "signInLogin": "Login",
   "signInPassword": "Password",
+  "addressMissing": "Enter the server address.",
+  "loginMissing": "Enter the login.",
   "signInAction": "Sign in",
   "signInRunning": "Signing in",
   "signInNoSignUp": "There is no sign-up here: the account is created by the administrator of the server.",

@@ -53,6 +53,123 @@ Future<void> insertTransaction(
   await db.record(Entity.transactions, id, ChangeOp.upsert);
 }
 
+typedef StoredTransaction = ({
+  String accountId,
+  int amount,
+
+  /// Null for a line of a statement.
+  DateTime? occurredAt,
+  bool isManual,
+  bool isPosted,
+  String kind,
+  Object? assignment,
+
+  /// A side of a transfer, merged into another one or with others in it.
+  bool isJoined,
+});
+
+/// Null if the user has no such transaction or has deleted it.
+Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
+  final rows = await db.query(
+    r'''
+    SELECT account_id::text, amount, occurred_at, source = 'manual',
+      status = 'posted', kind, assignment,
+      transfer_id IS NOT NULL OR merged_into IS NOT NULL OR EXISTS (
+        SELECT 1 FROM transactions
+        WHERE user_id = $1::uuid AND merged_into = $2::uuid
+      )
+    FROM transactions
+    WHERE user_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
+    ''',
+    [db.userId.value, id],
+  );
+  final row = rows.firstOrNull;
+
+  return row == null
+      ? null
+      : (
+          accountId: row[0]! as String,
+          amount: row[1]! as int,
+          occurredAt: row[2] as DateTime?,
+          isManual: row[3]! as bool,
+          isPosted: row[4]! as bool,
+          kind: row[5]! as String,
+          assignment: row[6],
+          isJoined: row[7]! as bool,
+        );
+}
+
+Future<void> updateTransaction(
+  ScopedDb db,
+  String id, {
+  required String accountId,
+  required int amount,
+  required DateTime occurredAt,
+  required String occurredOn,
+}) async {
+  await db.query(
+    r'''
+    UPDATE transactions SET account_id = $3::uuid, amount = $4,
+      occurred_at = $5, occurred_on = $6::text::date
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [
+      db.userId.value,
+      id,
+      accountId,
+      TypedValue(Type.bigInteger, amount),
+      occurredAt,
+      occurredOn,
+    ],
+  );
+  await db.record(Entity.transactions, id, ChangeOp.upsert);
+}
+
+/// The row stays: the history refers to it.
+Future<void> deleteTransaction(
+  ScopedDb db,
+  String id, {
+  required DateTime at,
+}) async {
+  await db.query(
+    r'''
+    UPDATE transactions SET deleted_at = $3
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, at],
+  );
+  await db.record(Entity.transactions, id, ChangeOp.upsert);
+}
+
+/// "Was → became" of one [field].
+Future<void> insertTransactionHistory(
+  ScopedDb db, {
+  required String id,
+  required String transactionId,
+  required DateTime at,
+  required String field,
+  required Object? was,
+  required Object? became,
+}) async {
+  await db.query(
+    r'''
+    INSERT INTO transaction_history
+      (user_id, id, transaction_id, at, field, was, became)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7)
+    ''',
+    [
+      db.userId.value,
+      id,
+      transactionId,
+      at,
+      field,
+      TypedValue(Type.jsonb, was),
+      TypedValue(Type.jsonb, became),
+    ],
+  );
+  await db.record(Entity.transactionHistory, id, ChangeOp.upsert);
+}
+
 /// An item that waits for the user to say what the transaction was.
 Future<void> insertReviewItem(
   ScopedDb db, {
@@ -85,13 +202,16 @@ Future<void> setRemaining(
     [db.userId.value, transactionId, remaining],
   );
   await db.record(Entity.transactions, transactionId, ChangeOp.upsert);
-  if (remaining != 0) return;
+  if (remaining == 0) await resolveReviewItems(db, transactionId);
+}
 
+/// What waits because of the transaction leaves the queue.
+Future<void> resolveReviewItems(ScopedDb db, String transactionId) async {
   final items = await db.query(
     r'''
     UPDATE review_items SET status = 'resolved'
     WHERE user_id = $1::uuid AND transaction_id = $2::uuid
-      AND kind = 'discrepancy' AND status = 'waiting'
+      AND status = 'waiting'
     RETURNING id::text
     ''',
     [db.userId.value, transactionId],

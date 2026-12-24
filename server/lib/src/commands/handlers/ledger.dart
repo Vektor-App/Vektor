@@ -12,15 +12,18 @@ import '../account_currency.dart';
 import '../command_handler.dart';
 
 class LedgerHandler implements CommandHandler {
-  LedgerHandler(this._clock, RandomSource random)
-    : _ingestor = Ingestor(_clock, random);
+  LedgerHandler(this._clock, this._random)
+    : _ingestor = Ingestor(_clock, _random);
 
   final Clock _clock;
+  final RandomSource _random;
   final Ingestor _ingestor;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
     RecordTransaction() => _recordTransaction(db, command),
+    EditTransaction() => _editTransaction(db, command),
+    DeleteTransaction() => _deleteTransaction(db, command),
     RecordBalance() => _recordBalance(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
@@ -64,6 +67,138 @@ class LedgerHandler implements CommandHandler {
     return null;
   }
 
+  Future<Object?> _editTransaction(ScopedDb db, EditTransaction command) async {
+    final EditTransaction(transactionId: id) = command;
+    final old = await _findCorrectable(db, id);
+    final accountId = command.accountId ?? old.accountId;
+    final was = await _amountOf(db, old);
+    final amount = command.amount ?? was;
+    await _checkAccount(
+      db,
+      accountId,
+      amount,
+      mayBeArchived: accountId == old.accountId,
+    );
+
+    if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
+
+    final zone = TimeZone((await loadFeedUser(db)).timeZone!);
+    final wasAt = old.occurredAt!;
+    var at = _momentOf(command, wasAt, zone);
+
+    if (at != wasAt) {
+      await _checkMoment(db, at, 'payload.date');
+      // As when it was entered.
+      final now = _clock.now();
+      if (at.isAfter(now)) at = now;
+    }
+
+    final changes = [
+      if (amount != was) ('amount', was.toJson(), amount.toJson()),
+      if (at != wasAt)
+        ('occurredAt', wasAt.toIso8601String(), at.toIso8601String()),
+      if (accountId != old.accountId) ('accountId', old.accountId, accountId),
+    ];
+    if (changes.isEmpty) return null;
+
+    await updateTransaction(
+      db,
+      id,
+      accountId: accountId,
+      amount: amount.minor,
+      occurredAt: at,
+      occurredOn: '${zone.dateOf(at)}',
+    );
+
+    for (final (field, was, became) in changes) {
+      await _remember(db, id, field, was, became);
+    }
+
+    return null;
+  }
+
+  Future<Object?> _deleteTransaction(
+    ScopedDb db,
+    DeleteTransaction command,
+  ) async {
+    final DeleteTransaction(transactionId: id) = command;
+    await _findCorrectable(db, id);
+
+    await deleteTransaction(db, id, at: _clock.now());
+    await _remember(db, id, 'deleted', false, true);
+    await resolveReviewItems(db, id);
+
+    return null;
+  }
+
+  /// Entered by hand, on its own, and everyday, waiting or "other large": the
+  /// others change more than a balance.
+  Future<StoredTransaction> _findCorrectable(ScopedDb db, String id) async {
+    final transaction = await findTransaction(db, id);
+    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
+
+    final isPlain = switch (transaction.assignment) {
+      null => true,
+      final json => switch (Assignment.fromJson(json)) {
+        Everyday() || LargeOther() => true,
+        _ => false,
+      },
+    };
+
+    if (!transaction.isManual ||
+        !transaction.isPosted ||
+        transaction.kind == 'discrepancy' ||
+        transaction.isJoined ||
+        !isPlain) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    return transaction;
+  }
+
+  Future<Money> _amountOf(ScopedDb db, StoredTransaction transaction) async {
+    final account = (await findAccount(db, transaction.accountId))!;
+    final role = CurrencyRole.values.byName(account.currencyRole);
+
+    return Money(
+      transaction.amount,
+      currencies[accountCurrency(await loadSettings(db), role)]!,
+    );
+  }
+
+  /// [was] with the date and the time of [command]. The seconds stay while the
+  /// time does.
+  DateTime _momentOf(EditTransaction command, DateTime was, TimeZone zone) {
+    final clock = zone.clockAt(was);
+    final date = command.date ?? LocalDate(clock.year, clock.month, clock.day);
+    final time = command.time ?? (hour: clock.hour, minute: clock.minute);
+    final isSameTime = time == (hour: clock.hour, minute: clock.minute);
+    if (isSameTime && date == zone.dateOf(was)) return was;
+
+    final midnight = DateTime.utc(date.year, date.month, date.day);
+    final sinceMidnight = isSameTime
+        ? clock.difference(DateTime.utc(clock.year, clock.month, clock.day))
+        : Duration(hours: time.hour, minutes: time.minute);
+
+    return zone.momentOf(midnight.add(sinceMidnight));
+  }
+
+  Future<void> _remember(
+    ScopedDb db,
+    String transactionId,
+    String field,
+    Object? was,
+    Object? became,
+  ) => insertTransactionHistory(
+    db,
+    id: _random.uuid(),
+    transactionId: transactionId,
+    at: _clock.now(),
+    field: field,
+    was: was,
+    became: became,
+  );
+
   Future<Object?> _recordBalance(ScopedDb db, RecordBalance command) async {
     final role = await _checkAccount(db, command.accountId, command.amount);
     await _checkMoment(db, command.at, 'payload.at');
@@ -83,15 +218,17 @@ class LedgerHandler implements CommandHandler {
     return null;
   }
 
-  /// The account takes entries, and [amount] is in its currency.
+  /// The account takes entries, or [mayBeArchived], and [amount] is in its
+  /// currency.
   Future<CurrencyRole> _checkAccount(
     ScopedDb db,
     String accountId,
-    Money amount,
-  ) async {
+    Money amount, {
+    bool mayBeArchived = false,
+  }) async {
     final account = await findAccount(db, accountId);
 
-    if (account == null || !account.isActive) {
+    if (account == null || !account.isActive && !mayBeArchived) {
       throw const DomainError(DomainErrorCode.notFound);
     }
 

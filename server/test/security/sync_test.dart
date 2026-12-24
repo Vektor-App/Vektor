@@ -144,6 +144,9 @@ void main() {
     final version = foreign
         .singleWhere((row) => row.$1 == Entity.planVersions)
         .$2;
+    final transaction = foreign
+        .firstWhere((row) => row.$1 == Entity.transactions)
+        .$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -159,6 +162,13 @@ void main() {
         occurredAt: server.clock.now(),
         intent: EntryIntent.everyday,
       ),
+      EditTransaction: (id) => EditTransaction(
+        id,
+        transactionId: transaction,
+        amount: Money(-1, currencies['EUR']!),
+      ),
+      DeleteTransaction: (id) =>
+          DeleteTransaction(id, transactionId: transaction),
       RecordBalance: (id) => RecordBalance(
         id,
         accountId: _accountB,

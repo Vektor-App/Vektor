@@ -62,6 +62,11 @@ Map<String, Object?> _balance([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+Map<String, Object?> _mark(Map<String, Object?> changes) => _command(
+  'markPayment',
+  {'itemId': _id, 'occurrence': '2026-12-08', ...changes},
+);
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -82,6 +87,11 @@ void main() {
       _plan('revisePlanItem'),
       _plan('deletePlanItem', {}, 'data'),
       _command('undoPlanVersion', {'itemId': _id, 'versionId': _id}),
+      _mark({'mark': 'paid'}),
+      _mark({'mark': 'paid', 'transactionId': _id}),
+      _mark({'mark': 'skipped'}),
+      _mark({'mark': 'outside'}),
+      _mark({'mark': 'unpaid'}),
       _settings({}),
       _settings({
         'language': 'ru',
@@ -97,6 +107,20 @@ void main() {
 
       expect(command.offlineCapable, isFalse);
       expect(jsonDecode(jsonEncode(CommandCodec.encode(command))), json);
+    }
+  });
+
+  test('only a paid payment has a transaction', () {
+    for (final mark in ['skipped', 'outside', 'unpaid']) {
+      expect(
+        () => CommandCodec.decode(_mark({'mark': mark, 'transactionId': _id})),
+        throwsA(
+          isA<DomainError>().having((error) => error.params, 'params', {
+            'field': 'payload.transactionId',
+          }),
+        ),
+        reason: mark,
+      );
     }
   });
 

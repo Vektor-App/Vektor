@@ -201,13 +201,16 @@
 | 2026-12-24 | "N records sent" is shown until the user leaves the app or enters a new record, and is not stored; two or more refused records are folded into one block; a record reviewed on another device is discarded without a question; a new day of use of a device is one change for the other devices, by the time zone of the user | orchestrator, to be confirmed by the user | docs/ui.md, docs/design.md |
 | 2026-12-24 | A balance entered instead of a transaction closes the transaction too, or the amount would be subtracted twice; refused records stand above "You can spend", unlike the picture, and "Discard" asks first | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | The last used account is kept on the device; only transactions change it, not balances | orchestrator, to be confirmed by the user | docs/design.md §4.6 |
+| 2026-12-24 | A payment of the next period can be marked only while the payout is late, as paid or unpaid; it can be paid with an expense of any account in the primary currency, of any amount and date; an expense with another assignment is refused | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-24 | The list of payouts is headed "Free after the payout", unlike the picture: without it the numbers are read as the size of the payout | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | Under the chart: the events of the year, the savings and the debts are not deducted yet. The parts are removed in phases 31, 33 and 62; the words about the reserve become the warning `LineNotSet` of the server in phase 31 | orchestrator, to be confirmed by the user | docs/ui.md |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
 - [ ] Before the app is installed outside the browser (phase 24): when the server sends a feed that this app version cannot read, `ApiClient.sync` refuses the whole answer as `ServerUnavailable`; it should take the changes and mark the feed as unreadable ("Update the app") (to whom: orchestrator)
-- [ ] Phase 30: `MarkPayment(paid)` with a transaction must also assign `PaymentPaid(itemId, occurrence)` to it, or it can be suggested for another payment (to whom: orchestrator)
+- [ ] Phase 23: `setAssignment` moves from `ledger_store.dart` to `AssignmentService`, which also writes the history of the assignment; a transaction that stops being `PaymentPaid` takes the mark of the payment off (to whom: orchestrator)
+- [ ] Phase 38: the opening of a period fills `period_id` of the payments paid in advance; `paid` is allowed for a payment moved out of a closed period (to whom: orchestrator)
+- [ ] Phase 39: `unpaid` does not delete the deviation `Skip`, the feed shows such a payment as `skipped` (to whom: orchestrator)
 - [ ] Phase 34: an assignment to a savings pot, the cushion or an own transfer must create a transfer with one side, or its second side will not join it ("Contribution deposited", item 3) (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
 - [ ] Phase 54: load `importId`, without it a reissued statement is not recognised (to whom: orchestrator)

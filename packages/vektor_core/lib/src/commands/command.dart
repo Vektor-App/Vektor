@@ -1,5 +1,6 @@
 import '../money/currency.dart';
 import '../money/money.dart';
+import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
@@ -223,6 +224,24 @@ class UndoPlanVersion extends Command {
 
   final String itemId;
   final String versionId;
+}
+
+/// Says what happened to a mandatory payment of one date (UC-4).
+class MarkPayment extends Command {
+  const MarkPayment(
+    super.id, {
+    required this.itemId,
+    required this.occurrence,
+    required this.mark,
+    this.transactionId,
+  });
+
+  final String itemId;
+  final LocalDate occurrence;
+  final PaymentMark mark;
+
+  /// What it was paid with. Only of a paid one.
+  final String? transactionId;
 }
 
 class TerminateSession extends Command {

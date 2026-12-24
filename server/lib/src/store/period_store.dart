@@ -37,3 +37,55 @@ Future<void> setNextExpected(
   );
   await db.record(Entity.periods, periodId, ChangeOp.upsert);
 }
+
+/// Sets the mark of the item on [occurrence]: there is one for each date.
+/// Without [periodId] the period of the item is not open yet.
+Future<void> setItemMark(
+  ScopedDb db, {
+  required String id,
+  required String itemId,
+  required LocalDate occurrence,
+  required String? periodId,
+  required String mark,
+  required String? transactionId,
+}) async {
+  final rows = await db.query(
+    r'''
+    INSERT INTO item_marks (user_id, id, item_id, occurrence, period_id, mark,
+      transaction_id)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text::date, $5::uuid, $6,
+      $7::uuid)
+    ON CONFLICT (user_id, item_id, occurrence) DO UPDATE
+      SET period_id = excluded.period_id, mark = excluded.mark,
+        transaction_id = excluded.transaction_id
+    RETURNING id::text
+    ''',
+    [db.userId.value, id, itemId, '$occurrence', periodId, mark, transactionId],
+  );
+  await db.record(
+    Entity.itemMarks,
+    rows.single.single! as String,
+    ChangeOp.upsert,
+  );
+}
+
+Future<void> deleteItemMark(
+  ScopedDb db,
+  String itemId,
+  LocalDate occurrence,
+) async {
+  final rows = await db.query(
+    r'''
+    DELETE FROM item_marks
+    WHERE user_id = $1::uuid AND item_id = $2::uuid
+      AND occurrence = $3::text::date
+    RETURNING id::text
+    ''',
+    [db.userId.value, itemId, '$occurrence'],
+  );
+  await db.record(
+    Entity.itemMarks,
+    rows.single.single! as String,
+    ChangeOp.delete,
+  );
+}

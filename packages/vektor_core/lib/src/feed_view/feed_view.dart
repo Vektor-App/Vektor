@@ -3,6 +3,7 @@ import '../money/money.dart';
 import '../time/local_date.dart';
 import 'can_spend_view.dart';
 import 'hints_view.dart';
+import 'payment_view.dart';
 import 'payout_view.dart';
 import 'suggestion.dart';
 import 'warning.dart';
@@ -84,7 +85,9 @@ class CurrentPeriodView {
     this.start,
     this.balances = const [],
     this.reviewCount = 0,
+    this.everydaySpent,
     this.everydayLeft,
+    this.payments = const [],
   });
 
   factory CurrentPeriodView.fromJson(
@@ -100,7 +103,11 @@ class CurrentPeriodView {
           fields.optional('balances', readList(BalanceView.fromJson)) ??
           const [],
       reviewCount: fields.optional('reviewCount', readInt) ?? 0,
+      everydaySpent: fields.optional('everydaySpent', readTotal),
       everydayLeft: fields.optional('everydayLeft', readTotal),
+      payments:
+          fields.optional('payments', readKnown(PaymentView.fromJson)) ??
+          const [],
     ),
   );
 
@@ -114,16 +121,26 @@ class CurrentPeriodView {
   /// The items that wait in the "review" queue.
   final int reviewCount;
 
+  /// The actual everyday spending since the start. Negative when more came back
+  /// than was spent. Null until the initial setup is done.
+  final Money? everydaySpent;
+
   /// The unspent part of the everyday spending. "Can spend" still has it, the
   /// forecast starts without it. Null when no everyday spending is planned.
   final Money? everydayLeft;
+
+  /// The mandatory payments of the period, whatever their mark, by date. While
+  /// the payout is late, also those after it: they can be paid in advance.
+  final List<PaymentView> payments;
 
   Map<String, Object?> toJson() => {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
     'balances': [for (final balance in balances) balance.toJson()],
     'reviewCount': reviewCount,
+    'everydaySpent': ?everydaySpent?.toJson(),
     'everydayLeft': ?everydayLeft?.toJson(),
+    'payments': [for (final payment in payments) payment.toJson()],
   };
 }
 

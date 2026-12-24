@@ -1,4 +1,5 @@
 import 'package:postgres/postgres.dart';
+import 'package:vektor_core/vektor_core.dart' show Assignment;
 
 import 'change_log.dart';
 import 'scoped_db.dart';
@@ -248,4 +249,50 @@ Future<void> setReviewed(ScopedDb db, String id) async {
     [db.userId.value, id],
   );
   await db.record(Entity.reviewItems, id, ChangeOp.upsert);
+}
+
+/// Says what the transaction was for and takes it out of the "review" queue.
+/// Without [assignment] it is undone: what waited there waits again.
+Future<void> setAssignment(
+  ScopedDb db,
+  String transactionId,
+  Assignment? assignment,
+) async {
+  final isUndone = assignment == null;
+
+  await db.query(
+    r'''
+    UPDATE transactions SET assignment = $3
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [
+      db.userId.value,
+      transactionId,
+      TypedValue(Type.jsonb, assignment?.toJson()),
+    ],
+  );
+  await db.record(Entity.transactions, transactionId, ChangeOp.upsert);
+
+  final items = await db.query(
+    r'''
+    UPDATE review_items SET status = $4
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      AND kind IN ('large', 'discrepancy') AND status = $3
+    RETURNING id::text
+    ''',
+    [
+      db.userId.value,
+      transactionId,
+      isUndone ? 'reviewed' : 'waiting',
+      isUndone ? 'waiting' : 'reviewed',
+    ],
+  );
+
+  for (final item in items) {
+    await db.record(
+      Entity.reviewItems,
+      item.single! as String,
+      ChangeOp.upsert,
+    );
+  }
 }

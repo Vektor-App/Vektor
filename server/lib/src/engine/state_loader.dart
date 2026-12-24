@@ -93,7 +93,11 @@ abstract final class StateLoader {
       ],
       itemMarks: [
         for (final row in rows.itemMarks)
-          ItemMark(item: _itemRef(row), kind: _markKinds[row['mark']]!),
+          ItemMark(
+            item: _itemRef(row),
+            kind: _markKinds[row['mark']]!,
+            transactionId: row['transaction_id'] as String?,
+          ),
       ],
       deviations: [
         for (final row in rows.deviations)

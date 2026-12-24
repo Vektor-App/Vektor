@@ -1,4 +1,4 @@
-import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
 
 import '../ids.dart';
 import '../limits.dart';
@@ -6,7 +6,9 @@ import '../store/scoped_db.dart';
 import '../store/state_store.dart';
 import 'balance_calculator.dart';
 import 'can_spend_calculator.dart';
+import 'everyday_spending.dart';
 import 'forecaster.dart';
+import 'hints.dart';
 import 'payment_matcher.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
@@ -76,11 +78,16 @@ class FeedBuilder {
               ),
         ],
         reviewCount: state.reviewItems.length,
+        everydaySpent: period == null
+            ? null
+            : EverydaySpending.actual(state, period),
         everydayLeft: everydayLeft,
+        payments: CanSpendCalculator.markablePayments(state, today),
       ),
       canSpend: canSpend,
       payouts: Forecaster.forecast(state, canSpend, everydayLeft, today),
       suggestions: PaymentMatcher.suggestions(state, canSpend, today),
+      hints: Hints.compute(state),
     );
   }
 

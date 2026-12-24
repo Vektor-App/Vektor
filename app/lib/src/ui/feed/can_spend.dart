@@ -32,6 +32,7 @@ String termText(AppLocalizations texts, CanSpendTermKind kind) =>
     switch (kind) {
       CanSpendTermKind.balances => texts.breakdownAccounts,
       CanSpendTermKind.reserve => texts.breakdownReserve,
+      CanSpendTermKind.contributions => texts.breakdownContributions,
       CanSpendTermKind.payments => texts.breakdownPayments,
       CanSpendTermKind.events => texts.payoutEvents,
       CanSpendTermKind.line => texts.payoutLine,

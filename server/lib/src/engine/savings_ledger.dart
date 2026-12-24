@@ -1,5 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import 'balance_calculator.dart';
+import 'contribution_policy.dart';
 import 'period_calendar.dart';
 import 'plan_resolver.dart';
 import 'user_state.dart';
@@ -52,6 +54,279 @@ abstract final class SavingsLedger {
     );
   }
 
+  /// The goals and the cushion that are in the plan [today] or later: first the
+  /// cushion, then the goals.
+  static List<SavingsPot> pots(UserState state, LocalDate today) {
+    final plan = PlanResolver.current(state, today);
+    final period = state.openPeriod;
+    final next = period?.nextExpectedDate;
+    final payouts = [
+      ?state.payouts
+          .where((payout) => payout.id == period?.payoutId)
+          .firstOrNull
+          ?.dates
+          .expected,
+      if (next != null && next.year <= maxPlanYear)
+        ...PeriodCalendar.goalPayouts(state.planItems, next),
+    ];
+
+    return [
+      for (final item in state.planItems)
+        if (plan.items[item.id] ?? item.contentFrom(today).firstOrNull
+            case final data? when data is Goal || data is Cushion)
+          _pot(
+            state,
+            item.id,
+            data,
+            isInForce: plan.items.containsKey(item.id),
+            payouts: payouts,
+          ),
+    ]..sort((a, b) {
+      final byKind = (a.data is Goal ? 1 : 0).compareTo(b.data is Goal ? 1 : 0);
+
+      return byKind != 0 ? byKind : a.itemId.compareTo(b.itemId);
+    });
+  }
+
+  static SavingsPot _pot(
+    UserState state,
+    String itemId,
+    PlanItemData data, {
+    required bool isInForce,
+    required List<LocalDate> payouts,
+  }) {
+    final zero = Money(0, state.currency);
+    final target = data is Goal
+        ? SavingsTarget.goal(itemId)
+        : SavingsTarget.cushion;
+    final period = state.openPeriod;
+    final accumulated = SavingsLedger.accumulated(state, target);
+    final payoutsLeft = switch (data) {
+      Goal(:final date?) => PeriodCalendar.countBetween(
+        payouts,
+        payouts.firstOrNull ?? date,
+        date,
+      ),
+      _ => null,
+    };
+    var contribution = zero;
+    var deposited = zero;
+
+    if (period != null) {
+      deposited = _deposited(state, target, from: period.start);
+    }
+
+    if (period?.kind == PeriodKind.regular && isInForce) {
+      // What happens within the period does not change its contribution.
+      final atStart = SavingsLedger.accumulated(
+        state,
+        target,
+        before: period!.start,
+      );
+
+      contribution = _changed(
+        state,
+        itemId,
+        contributionOf(data, atStart, payoutsLeft: payoutsLeft ?? 0),
+      );
+      if (data is Goal) {
+        contribution = ContributionPolicy.asap(
+          contribution,
+          data.target - atStart,
+        );
+      }
+    }
+
+    // More can have come from another pot.
+    final undeposited = contribution - deposited;
+    final left = data is Goal
+        ? ContributionPolicy.asap(undeposited, data.target - accumulated)
+        : undeposited;
+
+    return SavingsPot(
+      itemId: itemId,
+      target: target,
+      data: data,
+      accumulated: accumulated,
+      contribution: contribution,
+      deposited: deposited,
+      left: left.isNegative ? zero : left,
+      payoutsLeft: payoutsLeft,
+    );
+  }
+
+  /// What is in [target], not below 0: the transfers to it and the events.
+  /// With [before] only what was there at the start of that day.
+  static Money accumulated(
+    UserState state,
+    SavingsTarget target, {
+    LocalDate? before,
+  }) {
+    final zero = Money(0, state.currency);
+    final amount = state.savingsEvents
+        .where(
+          (event) =>
+              event.target == target &&
+              (before == null ||
+                  state.timeZone.dateOf(event.at).compareTo(before) < 0),
+        )
+        .fold(
+          _deposited(state, target, before: before),
+          (sum, event) => sum + event.amount,
+        );
+
+    return amount.isNegative ? zero : amount;
+  }
+
+  static Money _deposited(
+    UserState state,
+    SavingsTarget target, {
+    LocalDate? from,
+    LocalDate? before,
+  }) => state.deposits
+      .where(
+        (deposit) =>
+            (from == null || deposit.date.compareTo(from) >= 0) &&
+            (before == null || deposit.date.compareTo(before) < 0),
+      )
+      .fold(
+        Money(0, state.currency),
+        (sum, deposit) => switch (deposit.amountFor(target)) {
+          null => sum,
+          final amount => sum + amount,
+        },
+      );
+
+  /// The contribution of a period that starts with [accumulated].
+  static Money contributionOf(
+    PlanItemData data,
+    Money accumulated, {
+    required int payoutsLeft,
+  }) => switch (data) {
+    Goal(:final target, :final contribution?) => ContributionPolicy.asap(
+      contribution,
+      target - accumulated,
+    ),
+    Goal(:final target) => ContributionPolicy.byDate(
+      target,
+      accumulated,
+      payoutsLeft,
+    ),
+    Cushion(:final contribution) => contribution,
+    _ => throw ArgumentError.value(data, 'data'),
+  };
+
+  static Money sizeOf(PlanItemData data) => switch (data) {
+    Goal(:final target) => target,
+    Cushion(:final size) => size,
+    _ => throw ArgumentError.value(data, 'data'),
+  };
+
+  /// [contribution] with the deviations of the open period.
+  static Money _changed(UserState state, String itemId, Money contribution) =>
+      state.deviations
+          .where(
+            (deviation) =>
+                deviation.periodId == state.openPeriod?.id &&
+                deviation.item.itemId == itemId,
+          )
+          .fold(
+            contribution,
+            (sum, deviation) => switch (deviation.change) {
+              Skip() => Money(0, state.currency),
+              SetAmount(:final amount) => amount,
+              ExtraContribution(:final amount) => sum + amount,
+              MoveDate() => sum,
+            },
+          );
+
+  /// The status of [pot]. [shortfall] is that of its contributions.
+  static SavingsStatus status(
+    UserState state,
+    SavingsPot pot,
+    ContributionShortfall? shortfall,
+  ) {
+    final isEnough = pot.accumulated.minor >= pot.size.minor;
+    final period = state.openPeriod;
+
+    if (pot.data is Cushion) {
+      return isEnough
+          ? SavingsStatus.full
+          : _hasWithdrawal(state)
+          ? SavingsStatus.recovering
+          : SavingsStatus.building;
+    }
+
+    if (isEnough) return SavingsStatus.reached;
+
+    if (pot.payoutsLeft == 0) {
+      if (period?.kind == PeriodKind.regular) {
+        return SavingsStatus.deadlinePassed;
+      }
+
+      // Without a schedule the payouts are not known.
+      if (period?.nextExpectedDate != null) return SavingsStatus.notOnTrack;
+    }
+
+    return shortfall == null
+        ? SavingsStatus.building
+        : SavingsStatus.notOnTrack;
+  }
+
+  static bool _hasWithdrawal(UserState state) {
+    final events = state.savingsEvents.where(
+      (event) => event.target == SavingsTarget.cushion,
+    );
+    final cancelled = {
+      for (final event in events)
+        if (event.kind == SavingsEventKind.cancel) event.transactionId,
+    };
+
+    return events.any(
+      (event) =>
+          event.kind == SavingsEventKind.withdrawal &&
+          !cancelled.contains(event.transactionId),
+    );
+  }
+
+  /// The accounts with more set aside than there is on them (UC-6.3).
+  static List<SetAsideMoreThanBalance> aboveBalance(
+    UserState state,
+    List<SavingsView> savings,
+    ReserveView? reserve,
+  ) {
+    final zero = Money(0, state.currency);
+    final warnings = <SetAsideMoreThanBalance>[];
+
+    for (final Account(:id) in state.activeAccounts) {
+      final balance = BalanceCalculator.current(state, id);
+      if (balance == null) continue;
+
+      final here = savings.where((pot) => pot.accountId == id);
+      final setAside = here.fold(
+        reserve?.accountId == id ? reserve!.amount : zero,
+        (sum, pot) => sum + pot.accumulated,
+      );
+      final asOf = state.timeZone.dateOf(balance.asOf);
+      // The account does not show these transfers yet.
+      final onTheWay = state.deposits
+          .where(
+            (deposit) =>
+                !deposit.isCredited && deposit.date.compareTo(asOf) >= 0,
+          )
+          .expand((deposit) => here.map((pot) => deposit.amountFor(pot.target)))
+          .nonNulls
+          .fold(zero, (sum, amount) => sum + amount);
+      final missing = setAside - balance.available - onTheWay;
+
+      if (setAside.minor > 0 && missing.minor > 0) {
+        warnings.add(SetAsideMoreThanBalance(accountId: id, amount: missing));
+      }
+    }
+
+    return warnings;
+  }
+
   /// The expenses "for people and the unexpected" of [period], by date.
   static List<Transaction> peopleExpenses(UserState state, PeriodRef period) =>
       state
@@ -68,4 +343,40 @@ abstract final class SavingsLedger {
         });
 
   static Money _smaller(Money a, Money b) => (a - b).isNegative ? a : b;
+}
+
+/// A goal or the cushion in the open period.
+class SavingsPot {
+  const SavingsPot({
+    required this.itemId,
+    required this.target,
+    required this.data,
+    required this.accumulated,
+    required this.contribution,
+    required this.deposited,
+    required this.left,
+    required this.payoutsLeft,
+  });
+
+  final String itemId;
+  final SavingsTarget target;
+
+  /// Of the current period, or what the item starts with later.
+  final PlanItemData data;
+  final Money accumulated;
+  final Money contribution;
+  final Money deposited;
+
+  /// The undeposited part of [contribution].
+  final Money left;
+
+  /// Only for a goal "by a date".
+  final int? payoutsLeft;
+
+  Money get size => SavingsLedger.sizeOf(data);
+
+  String get accountId => switch (data) {
+    Goal(:final accountId) || Cushion(:final accountId) => accountId,
+    _ => throw StateError('$itemId is not for savings'),
+  };
 }

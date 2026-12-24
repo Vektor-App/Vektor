@@ -74,7 +74,7 @@ class Corridor {
   };
 }
 
-enum PayoutDeductionKind { payments, everyday, events, line }
+enum PayoutDeductionKind { payments, everyday, events, line, contributions }
 
 /// One group of the deductions.
 class PayoutDeduction {
@@ -122,6 +122,11 @@ sealed class PayoutMark {
     (fields) => switch (fields.required('type', readString)) {
       'delayed' => const Delayed(),
       'shortBy' => ShortBy(fields.required('amount', readTotal)),
+      'goalReached' => GoalReached(
+        fields.required('goalId', readUuid),
+        fields.required('accumulated', readTotal),
+      ),
+      'cushionFull' => CushionFull(fields.required('accumulated', readTotal)),
       _ => throw fields.invalid('type'),
     },
   );
@@ -129,6 +134,15 @@ sealed class PayoutMark {
   Map<String, Object?> toJson() => switch (this) {
     Delayed() => {'type': 'delayed'},
     ShortBy(:final amount) => {'type': 'shortBy', 'amount': amount.toJson()},
+    GoalReached(:final goalId, :final accumulated) => {
+      'type': 'goalReached',
+      'goalId': goalId,
+      'accumulated': accumulated.toJson(),
+    },
+    CushionFull(:final accumulated) => {
+      'type': 'cushionFull',
+      'accumulated': accumulated.toJson(),
+    },
   };
 }
 
@@ -143,4 +157,23 @@ class ShortBy extends PayoutMark {
 
   /// Of the cautious variant, which is never above the usual one.
   final Money amount;
+}
+
+/// The contribution of this payout is the last one of the goal, if the income
+/// is the usual one.
+class GoalReached extends PayoutMark {
+  const GoalReached(this.goalId, this.accumulated);
+
+  final String goalId;
+
+  /// After this payout.
+  final Money accumulated;
+}
+
+/// The cushion gets to its size, if the income is the usual one.
+class CushionFull extends PayoutMark {
+  const CushionFull(this.accumulated);
+
+  /// After this payout.
+  final Money accumulated;
 }

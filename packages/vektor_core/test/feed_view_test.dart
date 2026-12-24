@@ -49,6 +49,7 @@ void main() {
     final feed = FeedView.fromJson(_first());
 
     expect(feed.payouts, isEmpty);
+    expect(feed.savings, isEmpty);
     expect(feed.warnings, isEmpty);
     expect(feed.suggestions, isEmpty);
     expect(feed.hints.everyday.amount, isNull);
@@ -69,6 +70,11 @@ void main() {
     final json = fullFeed();
     json['rockets'] = [1];
     (json['warnings']! as List<Object?>).insert(0, {'type': 'rocket'});
+    final savings = json['savings']! as List<Object?>;
+    savings.insert(0, <String, Object>{
+      ...savings.first! as Map<String, Object>,
+      'status': 'rocket',
+    });
     (json['suggestions']! as List<Object?>).insert(0, {'type': 'rocket'});
     final payments = (json['current']! as Map)['payments'] as List<Object?>;
     payments.insert(0, <String, Object>{
@@ -88,6 +94,19 @@ void main() {
     (payout['marks']! as List<Object?>).insert(0, {'type': 'rocket'});
 
     expect(FeedView.fromJson(json).toJson(), fullFeed());
+  });
+
+  test('the dates of a goal keep their JSON form', () {
+    for (final json in [
+      <String, Object?>{},
+      {
+        'before': {'usual': '2027-03-15'},
+        'after': {'usual': '2027-03-15', 'cautious': '2027-04-15'},
+      },
+      {'after': <String, Object?>{}},
+    ]) {
+      expect(GoalDates.fromJson(json).toJson(), json);
+    }
   });
 
   test('a sum above the limit of one amount can be read', () {

@@ -58,7 +58,13 @@ class FeedBuilder {
     final today = state.timeZone.dateOf(now);
     final canSpend = CanSpendCalculator.compute(state, now);
     final everydayLeft = Forecaster.everydayLeft(state, today);
-    final payouts = Forecaster.forecast(state, canSpend, everydayLeft, today);
+    final (payouts, savings) = Forecaster.forecast(
+      state,
+      canSpend,
+      everydayLeft,
+      today,
+    );
+    final reserve = SavingsLedger.reserve(state, today);
 
     return FeedView(
       rev: state.rev,
@@ -85,12 +91,18 @@ class FeedBuilder {
             : EverydaySpending.actual(state, period),
         everydayLeft: everydayLeft,
         payments: CanSpendCalculator.markablePayments(state, today),
-        reserve: SavingsLedger.reserve(state, today),
+        reserve: reserve,
       ),
       canSpend: canSpend,
       payouts: payouts,
-      // Without the line the forecast is too high.
+      savings: savings,
       warnings: [
+        for (final view in savings)
+          if (view.status == SavingsStatus.notOnTrack) NotOnTrack(view.itemId),
+        ...SavingsLedger.aboveBalance(state, savings, reserve),
+        for (final SavingsView(:target, :left) in savings)
+          if (left.minor > 0) Undeposited(target: target, amount: left),
+        // Without the line the forecast is too high.
         if (payouts.isNotEmpty &&
             !state.planItems.any(
               (item) => item
@@ -100,7 +112,7 @@ class FeedBuilder {
           const LineNotSet(),
       ],
       suggestions: PaymentMatcher.suggestions(state, canSpend, today),
-      hints: Hints.compute(state),
+      hints: Hints.compute(state, today),
     );
   }
 

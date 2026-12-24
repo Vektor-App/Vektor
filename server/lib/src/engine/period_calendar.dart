@@ -57,15 +57,45 @@ abstract final class PeriodCalendar {
       dates.length < count && month < last + count;
       month++
     ) {
-      final inMonth = [
-        for (final item in schedules) ..._occurrencesIn(item, month),
-      ]..sort();
-
-      if (inMonth.isNotEmpty) dates.add(inMonth.first);
+      if (_payoutIn(schedules, month) case final date?) dates.add(date);
     }
 
     return dates;
   }
+
+  /// The payouts from [next] up to the last date of a goal, for the count of its
+  /// contributions.
+  static List<LocalDate> goalPayouts(Iterable<PlanItem> items, LocalDate next) {
+    final ends = [
+      for (final item in items)
+        for (final version in item.versions)
+          if (version.data case Goal(:final date?)) _monthOf(date),
+    ];
+    final schedules = [
+      for (final item in items)
+        if (item.versions.firstOrNull?.data is IncomeSchedule) item,
+    ];
+
+    return [
+      next,
+      if (ends.isNotEmpty)
+        for (var month = _monthOf(next) + 1; month <= ends.reduce(max); month++)
+          ?_payoutIn(schedules, month),
+    ];
+  }
+
+  /// How many of [dates] are from [from] to [to], both included.
+  static int countBetween(
+    List<LocalDate> dates,
+    LocalDate from,
+    LocalDate to,
+  ) => dates
+      .where((date) => date.compareTo(from) >= 0 && date.compareTo(to) <= 0)
+      .length;
+
+  static LocalDate? _payoutIn(List<PlanItem> schedules, int month) => ([
+    for (final item in schedules) ..._occurrencesIn(item, month),
+  ]..sort()).firstOrNull;
 
   /// The period that a transaction of [date] belongs to. Null before the first
   /// one.

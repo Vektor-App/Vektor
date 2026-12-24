@@ -326,6 +326,105 @@ void main() {
     }
   });
 
+  group('the version of a goal has its dates before and after', () {
+    Json asap(int contribution) => {
+      ...goal(),
+      'contribution': _money(contribution * 100),
+    };
+    Json dates(String? usual, [String? cautious]) => {
+      'usual': ?usual,
+      'cautious': ?cautious ?? usual,
+    };
+    Future<List<Object?>> goalDates(String item) async => [
+      for (final row in await history(item)) row['goal_dates'],
+    ];
+
+    setUp(() async {
+      await added(schedule(15), '2026-12-24');
+      await finishSetup();
+    });
+
+    test('on every change, in the same transaction', () async {
+      await added(_income(2000, 2000), '2026-12-24');
+      final other = await added(goal(), '2026-12-24');
+      // Of 1000: ten payouts from January 15.
+      final trip = await added(asap(100), '2026-12-24');
+      final since = (await sync()).rev;
+
+      await ok(revise(trip, asap(250), '2026-12-24'));
+
+      // One number for the version and its dates.
+      final batch = await sync(since: since);
+      expect(batch.changes.single.row, {
+        ...batch.changes.single.row!,
+        'kind': 'changed',
+        'goal_dates': {
+          'before': dates('2027-10-15'),
+          'after': dates('2027-04-15'),
+        },
+      });
+
+      await ok(undo(trip));
+      await ok(delete(trip, '2026-12-24'));
+      expect(await goalDates(trip), [
+        {'after': dates('2027-10-15')},
+        {'before': dates('2027-10-15'), 'after': dates('2027-04-15')},
+        {'before': dates('2027-04-15'), 'after': dates('2027-10-15')},
+        {'before': dates('2027-10-15')},
+      ]);
+      // The history of the other goal is not touched.
+      expect(await goalDates(other), hasLength(1));
+    });
+
+    test('usual and cautious, not earlier than in 12 payouts', () async {
+      await added(_income(2000, 50), '2026-12-24');
+      await added(_line('everydaySpending', 1000), '2026-12-24');
+      final trip = await added(asap(100), '2026-12-24');
+      await ok(revise(trip, asap(50), '2026-12-24'));
+
+      expect(await goalDates(trip), [
+        {
+          'after': {'usual': '2027-10-15'},
+        },
+        {
+          'before': {'usual': '2027-10-15'},
+          'after': <String, Object?>{},
+        },
+      ]);
+    });
+
+    test('a refused change leaves nothing', () async {
+      await added(_income(2000, 2000), '2026-12-24');
+      final trip = await added(asap(100), '2026-12-24');
+      final before = await server.dump();
+
+      await refuses(
+        () => revise(trip, asap(250), '2026-12-24', reason: null),
+        'reasonRequired',
+      );
+      expect(await server.dump(), before);
+    });
+
+    test('none without payouts and for another item', () async {
+      final trip = await added(asap(100), '2026-12-24');
+      final food = await added(_line('everydaySpending', 100), '2026-12-24');
+
+      expect(await goalDates(trip), [null]);
+      expect(await goalDates(food), [null]);
+    });
+
+    test('amounts too large for the forecast do not stop the plan', () async {
+      await added(_income(2000, 2000), '2026-12-24');
+      final trip = await added({
+        ...cushion(),
+        'size': _money(1000000000000000),
+        'contribution': _money(1000000000000000),
+      }, '2026-12-24');
+
+      expect(await goalDates(trip), [null]);
+    });
+  });
+
   test('S-11f: change without a reason', () async {
     final item = await added(rent(300, _everyMonth(28)), '2026-12-24');
     final data = rent(350, _everyMonth(28));

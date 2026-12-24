@@ -25,6 +25,8 @@ abstract final class CanSpendCalculator {
         _term(CanSpendTermKind.reserve, state, [
           CanSpendItem(id: reserve.accountId, amount: zero - reserve.amount),
         ]),
+      if (_contributions(state, today) case final items when items.isNotEmpty)
+        _term(CanSpendTermKind.contributions, state, items),
       if (payments(state, from, to) case final items when items.isNotEmpty)
         _term(CanSpendTermKind.payments, state, items),
       if (YearlyEvents.between(state, from, to) case final items
@@ -42,6 +44,20 @@ abstract final class CanSpendCalculator {
       balanceAsOf: _oldBalance(state, now),
     );
   }
+
+  /// The undeposited contributions of the current period.
+  static List<CanSpendItem> _contributions(UserState state, LocalDate today) =>
+      [
+        for (final SavingsPot(:itemId, :contribution, :deposited, :left)
+            in SavingsLedger.pots(state, today))
+          if (left.minor > 0)
+            CanSpendItem(
+              id: itemId,
+              amount: Money(0, state.currency) - left,
+              planned: contribution,
+              spent: deposited,
+            ),
+      ];
 
   /// What is left of the "for people and the unexpected" line of the current
   /// period, which can be nothing. Null when it has no line.

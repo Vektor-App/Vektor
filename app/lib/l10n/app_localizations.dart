@@ -1701,6 +1701,12 @@ abstract class AppLocalizations {
   /// **'Contingency reserve'**
   String get breakdownReserve;
 
+  /// No description provided for @breakdownContributions.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions not set aside'**
+  String get breakdownContributions;
+
   /// No description provided for @breakdownPayments.
   ///
   /// In en, this message translates to:
@@ -2797,7 +2803,7 @@ abstract class AppLocalizations {
   /// No description provided for @roadOverstatedText.
   ///
   /// In en, this message translates to:
-  /// **'Savings and debts are not subtracted yet.'**
+  /// **'Debts are not subtracted yet.'**
   String get roadOverstatedText;
 
   /// No description provided for @roadUnsent.
@@ -2871,6 +2877,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For people and the unexpected'**
   String get payoutLine;
+
+  /// No description provided for @payoutContributions.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions to savings'**
+  String get payoutContributions;
 
   /// No description provided for @payoutOn.
   ///

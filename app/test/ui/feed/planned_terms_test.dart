@@ -47,6 +47,11 @@ void main() {
               items: [CanSpendItem(id: card, amount: euros(-180))],
             ),
             CanSpendTerm(
+              kind: CanSpendTermKind.contributions,
+              amount: euros(-70),
+              items: [CanSpendItem(id: line, amount: euros(-70))],
+            ),
+            CanSpendTerm(
               kind: CanSpendTermKind.events,
               amount: euros(-30),
               items: [
@@ -89,6 +94,11 @@ void main() {
               amount: euros(-300),
               items: [CanSpendItem(id: line, amount: euros(-300))],
             ),
+            PayoutDeduction(
+              kind: PayoutDeductionKind.contributions,
+              amount: euros(-110),
+              items: [CanSpendItem(id: line, amount: euros(-110))],
+            ),
           ],
         );
       },
@@ -104,6 +114,8 @@ void main() {
 
     expect(find.text('Contingency reserve'), findsOneWidget);
     expect(find.text('On Card'), findsOneWidget);
+    expect(find.text('Contributions not set aside'), findsOneWidget);
+    expect(find.text('-70.00'), findsOneWidget);
     expect(find.text('Gift'), findsOneWidget);
     expect(find.text('Jan 9, 2027, spent 120.00 of 150.00'), findsOneWidget);
     expect(find.text('30.00'), findsOneWidget);
@@ -125,6 +137,8 @@ void main() {
     expect(find.text('800.00'), findsOneWidget);
     expect(find.text('For people and the unexpected'), findsOneWidget);
     expect(find.text('-300.00'), findsOneWidget);
+    expect(find.text('Contributions to savings'), findsOneWidget);
+    expect(find.text('-110.00'), findsOneWidget);
   });
 
   testApp('without a payout the number says what it is less', (
@@ -163,7 +177,7 @@ void main() {
     await openFeed(app, warnings: const [LineNotSet()]);
     const overstated =
         'Forecast without a contingency reserve, most likely overstated';
-    const rest = 'Savings and debts are not subtracted yet.';
+    const rest = 'Debts are not subtracted yet.';
     expect(find.text(overstated), findsOneWidget);
     expect(
       find.text(

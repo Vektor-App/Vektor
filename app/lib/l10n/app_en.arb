@@ -593,6 +593,7 @@
   },
   "breakdownAccounts": "Everyday accounts",
   "breakdownReserve": "Contingency reserve",
+  "breakdownContributions": "Contributions not set aside",
   "breakdownPayments": "Unpaid payments",
   "breakdownPayment": "Payment on {date}",
   "@breakdownPayment": {
@@ -1128,7 +1129,7 @@
     }
   },
   "roadOverstated": "Forecast without a contingency reserve, most likely overstated",
-  "roadOverstatedText": "Savings and debts are not subtracted yet.",
+  "roadOverstatedText": "Debts are not subtracted yet.",
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
   "payoutsFree": "Free after the payout",
@@ -1165,6 +1166,7 @@
   "payoutEveryday": "Everyday spending",
   "payoutEvents": "Yearly events",
   "payoutLine": "For people and the unexpected",
+  "payoutContributions": "Contributions to savings",
   "payoutOn": "Payout on {date}",
   "@payoutOn": {
     "placeholders": {

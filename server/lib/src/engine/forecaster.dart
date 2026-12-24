@@ -6,22 +6,27 @@ import 'can_spend_calculator.dart';
 import 'everyday_spending.dart';
 import 'period_calendar.dart';
 import 'plan_resolver.dart';
+import 'savings_forecast.dart';
+import 'savings_ledger.dart';
 import 'user_state.dart';
 import 'yearly_events.dart';
 
 /// The payouts ahead and what is left after each of them (UC-7).
 abstract final class Forecaster {
-  /// Empty without a payout schedule or an expected income.
-  static List<PayoutView> forecast(
+  /// Without payouts when there is no payout schedule or no expected income.
+  static (List<PayoutView>, List<SavingsView>) forecast(
     UserState state,
     CanSpendView canSpend,
     Money? everydayLeft,
     LocalDate today,
   ) {
     final next = canSpend.nextExpectedPayout;
+    final pots = SavingsLedger.pots(state, today);
 
     // The calendar ends with the year after `maxPlanYear`.
-    if (next == null || next.year > maxPlanYear) return const [];
+    if (next == null || next.year > maxPlanYear) {
+      return (const [], _savings(state, pots, null));
+    }
 
     // The last period ends with the payout after it.
     final dates = PeriodCalendar.expectedDates(
@@ -35,11 +40,20 @@ abstract final class Forecaster {
         PlanResolver.planAt(state, date.compareTo(today) < 0 ? today : date),
     ];
 
-    if (plans.every((plan) => plan.income == null)) return const [];
+    if (plans.every((plan) => plan.income == null)) {
+      return (const [], _savings(state, pots, null));
+    }
 
     final zero = Money(0, state.currency);
     final start = canSpend.untilPayout - (everydayLeft ?? zero);
     var free = Corridor(usual: start, cautious: start);
+    final savings = SavingsForecast(
+      state,
+      pots,
+      next: next,
+      free: start,
+      today: today,
+    );
     var isShort = false;
     final payouts = <PayoutView>[];
 
@@ -50,7 +64,7 @@ abstract final class Forecaster {
         usual: plan.income?.usual.amount() ?? zero,
         cautious: plan.income?.cautious.amount() ?? zero,
       );
-      final deductions = [
+      final others = [
         ?_deduction(
           PayoutDeductionKind.payments,
           CanSpendCalculator.payments(state, date, end),
@@ -63,6 +77,17 @@ abstract final class Forecaster {
           zero,
         ),
         ?_deduction(PayoutDeductionKind.line, _line(plan, zero), zero),
+      ];
+      final contributions = savings.add(date, plan, income, {
+        for (final PayoutDeduction(:kind, :amount) in others)
+          _priorities[kind]!: zero - amount,
+      });
+      final deductions = [
+        ...others,
+        ?_deduction(PayoutDeductionKind.contributions, [
+          for (final MapEntry(:key, :value) in contributions.entries)
+            if (value.minor > 0) CanSpendItem(id: key, amount: zero - value),
+        ], zero),
       ];
       final deducted = deductions.fold(zero, (sum, d) => sum + d.amount);
 
@@ -82,13 +107,55 @@ abstract final class Forecaster {
           marks: [
             if (i == 0 && canSpend.delayed) const Delayed(),
             if (isFirstShortfall) ShortBy(zero - free.cautious),
+            for (final (target, accumulated) in savings.reachedOn(date))
+              switch (target.itemId) {
+                final id? => GoalReached(id, accumulated),
+                null => CushionFull(accumulated),
+              },
           ],
         ),
       );
     }
 
-    return payouts;
+    return (payouts, _savings(state, pots, savings));
   }
+
+  static const _priorities = {
+    PayoutDeductionKind.payments: PriorityKind.payments,
+    PayoutDeductionKind.everyday: PriorityKind.everyday,
+    PayoutDeductionKind.events: PriorityKind.events,
+    PayoutDeductionKind.line: PriorityKind.line,
+  };
+
+  static List<SavingsView> _savings(
+    UserState state,
+    List<SavingsPot> pots,
+    SavingsForecast? forecast,
+  ) => [
+    for (final pot in pots)
+      SavingsView(
+        itemId: pot.itemId,
+        target: pot.target,
+        accountId: pot.accountId,
+        accumulated: pot.accumulated,
+        size: pot.size,
+        date: switch (pot.data) {
+          Goal(:final date) => date,
+          _ => null,
+        },
+        contribution: pot.contribution,
+        deposited: pot.deposited,
+        left: pot.left,
+        payoutsLeft: pot.payoutsLeft,
+        forecast: forecast?.datesOf(pot.itemId),
+        shortfall: forecast?.shortfallOf(pot.itemId),
+        status: SavingsLedger.status(
+          state,
+          pot,
+          forecast?.shortfallOf(pot.itemId),
+        ),
+      ),
+  ];
 
   /// What is left of the everyday spending of the current period. Until the
   /// payout is confirmed, its plan is that of the day before the payout. Null

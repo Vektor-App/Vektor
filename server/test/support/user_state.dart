@@ -36,6 +36,7 @@ UserState state({
   List<Deviation> deviations = const [],
   List<(String, String)> dismissedPairs = const [],
   List<Money> reserveEntries = const [],
+  List<SavingsEvent> savingsEvents = const [],
 }) => UserState(
   rev: 1,
   currency: currencies['EUR']!,
@@ -52,6 +53,7 @@ UserState state({
   deviations: deviations,
   dismissedPairs: dismissedPairs,
   reserveEntries: reserveEntries,
+  savingsEvents: savingsEvents,
 );
 
 /// An available balance of a notification or a manual entry.

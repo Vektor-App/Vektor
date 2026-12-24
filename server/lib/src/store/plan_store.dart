@@ -43,7 +43,8 @@ Future<void> setPlanItemStatus(ScopedDb db, String id, String status) async {
 }
 
 /// Adds the next version of the item. [was] and [data] are the content before
-/// and after it on [effectiveFrom], null when there is none.
+/// and after it on [effectiveFrom], null when there is none. [goalDates] is what
+/// it does to the forecast of a goal or of the cushion.
 Future<void> insertPlanVersion(
   ScopedDb db, {
   required String id,
@@ -53,14 +54,15 @@ Future<void> insertPlanVersion(
   String? reason,
   PlanItemData? was,
   PlanItemData? data,
+  GoalDates? goalDates,
   required DateTime at,
 }) async {
   await db.query(
     r'''
     INSERT INTO plan_versions (user_id, id, item_id, seq, kind, effective_from,
-      reason, was, data, created_at)
+      reason, was, data, goal_dates, created_at)
     SELECT $1::uuid, $2::uuid, $3::uuid, coalesce(max(seq), 0) + 1, $4,
-      $5::text::date, $6, $7, $8, $9
+      $5::text::date, $6, $7, $8, $9, $10
     FROM plan_versions WHERE user_id = $1::uuid AND item_id = $3::uuid
     ''',
     [
@@ -72,6 +74,7 @@ Future<void> insertPlanVersion(
       reason,
       TypedValue(Type.jsonb, was?.toJson()),
       TypedValue(Type.jsonb, data?.toJson()),
+      TypedValue(Type.jsonb, goalDates?.toJson()),
       at,
     ],
   );

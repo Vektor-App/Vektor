@@ -5,7 +5,7 @@ import 'user_state.dart';
 
 /// The plan on one date.
 class Plan {
-  const Plan(this.items);
+  Plan(this.items);
 
   /// By the id of the plan item.
   final Map<String, PlanItemData> items;
@@ -18,8 +18,34 @@ class Plan {
 
   PeopleLine? get line => items.values.whereType<PeopleLine>().firstOrNull;
 
+  /// All that takes money from a payout, the most important first. What the
+  /// user has not put in the order comes after it. A goal that is gone can still
+  /// be in the order.
+  late final List<PriorityRef> ranking = _rank();
+
   String? get reserveAccountId =>
       items.values.whereType<ReserveAccount>().firstOrNull?.accountId;
+
+  /// The plan item of a goal or of the cushion.
+  String? idOf(PriorityRef ref) => ref.kind == PriorityKind.cushion
+      ? items.entries.where((entry) => entry.value is Cushion).firstOrNull?.key
+      : ref.itemId;
+
+  List<PriorityRef> _rank() {
+    final all = [
+      PriorityRef.payments,
+      PriorityRef.everyday,
+      PriorityRef.events,
+      PriorityRef.line,
+      PriorityRef.cushion,
+      for (final MapEntry(:key, :value) in items.entries)
+        if (value is Goal) PriorityRef.goal(key),
+    ];
+    final order =
+        items.values.whereType<Priorities>().firstOrNull?.order ?? const [];
+
+    return [...order, ...all.where((ref) => !order.contains(ref))];
+  }
 }
 
 abstract final class PlanResolver {

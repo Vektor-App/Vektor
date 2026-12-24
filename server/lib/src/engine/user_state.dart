@@ -21,6 +21,7 @@ class UserState {
     this.deviations = const [],
     this.dismissedPairs = const [],
     this.reserveEntries = const [],
+    this.savingsEvents = const [],
   });
 
   final int rev;
@@ -52,6 +53,9 @@ class UserState {
   /// What went to the contingency reserve and out of it, up to the open period.
   final List<Money> reserveEntries;
 
+  /// What changed the goals and the cushion besides the transfers to them.
+  final List<SavingsEvent> savingsEvents;
+
   /// An archived account is in no calculation.
   late final List<Account> activeAccounts = [
     for (final account in accounts)
@@ -66,6 +70,9 @@ class UserState {
 
   /// The transactions that change a balance, by account.
   late final Map<String, List<Transaction>> _countedTransactions = _count();
+
+  /// The transfers to the goals and the cushion.
+  late final List<Deposit> deposits = _deposits();
 
   late final Map<String, Transfer> _transfers = {
     for (final transfer in transfers) transfer.id: transfer,
@@ -116,6 +123,58 @@ class UserState {
       _ => true,
     };
   }
+
+  /// Both sides of a transfer are one deposit.
+  List<Deposit> _deposits() {
+    final sides = <String, List<Transaction>>{};
+
+    for (final transaction in _countedTransactions.values.expand((l) => l)) {
+      if (_assignmentOf(transaction) is ToSavings) {
+        (sides[transaction.transferId ?? transaction.id] ??= []).add(
+          transaction,
+        );
+      }
+    }
+
+    return [
+      for (final transactions in sides.values)
+        Deposit(
+          splits: (_assignmentOf(transactions.first)! as ToSavings).splits,
+          date:
+              (transactions
+                          .where((side) => side.amount.isNegative)
+                          .firstOrNull ??
+                      transactions.first)
+                  .occurredOn,
+          isCredited: transactions.any((side) => !side.amount.isNegative),
+        ),
+    ];
+  }
+
+  /// The same data with [item] in the plan, instead of the one with its id. The
+  /// items stay in the order of their ids.
+  UserState withPlanItem(PlanItem item) => UserState(
+    rev: rev,
+    currency: currency,
+    timeZone: timeZone,
+    accounts: accounts,
+    snapshots: snapshots,
+    transactions: transactions,
+    transfers: transfers,
+    reviewItems: reviewItems,
+    planItems: [
+      for (final other in planItems)
+        if (other.id != item.id) other,
+      item,
+    ]..sort((a, b) => a.id.compareTo(b.id)),
+    periods: periods,
+    payouts: payouts,
+    itemMarks: itemMarks,
+    deviations: deviations,
+    dismissedPairs: dismissedPairs,
+    reserveEntries: reserveEntries,
+    savingsEvents: savingsEvents,
+  );
 
   /// Of a possible duplicate only the transaction that came first counts until
   /// the user decides (spec "Account balance", item 5).
@@ -313,4 +372,47 @@ class Deviation {
   final String periodId;
   final ItemRef item;
   final DeviationChange change;
+}
+
+/// A transfer to goals and the cushion.
+class Deposit {
+  const Deposit({
+    required this.splits,
+    required this.date,
+    required this.isCredited,
+  });
+
+  final List<Split> splits;
+
+  /// Of the debit, when it is visible: from then on the money is not on the
+  /// everyday account.
+  final LocalDate date;
+
+  /// Whether the savings account shows it.
+  final bool isCredited;
+
+  Money? amountFor(SavingsTarget target) =>
+      splits.where((split) => split.target == target).firstOrNull?.amount;
+}
+
+enum SavingsEventKind { spent, withdrawal, cancel, move, deadlinePassed }
+
+class SavingsEvent {
+  const SavingsEvent({
+    required this.kind,
+    required this.target,
+    required this.amount,
+    required this.at,
+    this.transactionId,
+  });
+
+  final SavingsEventKind kind;
+  final SavingsTarget target;
+
+  /// What it adds to the accumulated amount: negative for a spend.
+  final Money amount;
+  final DateTime at;
+
+  /// Of a spend, a withdrawal and its cancellation.
+  final String? transactionId;
 }

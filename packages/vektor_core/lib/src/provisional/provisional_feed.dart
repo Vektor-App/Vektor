@@ -87,6 +87,7 @@ abstract final class ProvisionalFeed {
       ),
       canSpend: _canSpend(feed.canSpend, balances, records),
       payouts: feed.payouts,
+      savings: feed.savings,
       warnings: feed.warnings,
       suggestions: feed.suggestions,
       hints: feed.hints,

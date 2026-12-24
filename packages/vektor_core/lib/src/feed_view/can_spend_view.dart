@@ -63,7 +63,14 @@ class CanSpendView {
   };
 }
 
-enum CanSpendTermKind { balances, reserve, payments, events, line }
+enum CanSpendTermKind {
+  balances,
+  reserve,
+  contributions,
+  payments,
+  events,
+  line,
+}
 
 /// A line of the breakdown. What reduces the number is negative.
 class CanSpendTerm {
@@ -131,8 +138,9 @@ class CanSpendItem {
   /// The date of a payment or an event.
   final LocalDate? occurrence;
 
-  /// Of an event and of the line in the current period. [amount] is what is left
-  /// of it after [spent], not below 0.
+  /// Of an event, of the line and of a contribution in the current period.
+  /// [amount] is what is left of it after [spent], for a contribution after what
+  /// is deposited, not below 0.
   final Money? planned;
   final Money? spent;
 

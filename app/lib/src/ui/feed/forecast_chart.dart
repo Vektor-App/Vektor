@@ -67,8 +67,7 @@ class ForecastChart extends StatelessWidget {
           ?_shortfall(context),
           if (isProvisional)
             WarningBlock(tone: Tone.info, title: texts.roadUnsent),
-          // The parts of the last text go when the forecast subtracts them:
-          // savings in phase 33, debts in 62.
+          // The last text goes when the forecast subtracts the debts (phase 62).
           onSetLine != null
               ? WarningBlock(
                   tone: Tone.warn,

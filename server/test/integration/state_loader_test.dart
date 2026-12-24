@@ -322,6 +322,98 @@ void main() {
     expect(feed.canSpend.untilPayout.toJson(), _eur(94000));
   });
 
+  test('the accumulated amounts are the transfers and the events', () async {
+    await server.rows(
+      'INSERT INTO accounts (user_id, id, name, type, currency_role, status) '
+      "SELECT id, '$_card', 'Card', 'everyday', 'primary', 'active' FROM users",
+    );
+    await server.rows(
+      'INSERT INTO accounts (user_id, id, name, type, currency_role, status) '
+      "SELECT id, '$_bank', 'Bank', 'savings', 'primary', 'active' FROM users",
+    );
+    await openPeriod();
+    await insert('plan_items', 'id, kind, status', [
+      "'${_id(41)}', 'goal', 'active'",
+      "'${_id(42)}', 'cushion', 'active'",
+    ]);
+    await insert(
+      'plan_versions',
+      'id, item_id, seq, kind, effective_from, data, created_at',
+      [
+        "'${_id(51)}', '${_id(41)}', 1, 'added', '2026-12-01', "
+            '\'{"type": "goal", "name": "Trip", "accountId": "$_bank", '
+            '"kind": "byDate", "date": "2027-03-15", '
+            '"target": {"minor": 120000, "currency": "EUR"}}\', now()',
+        "'${_id(52)}', '${_id(42)}', 1, 'added', '2026-12-01', "
+            '\'{"type": "cushion", "accountId": "$_bank", '
+            '"size": {"minor": 300000, "currency": "EUR"}, '
+            '"contribution": {"minor": 25000, "currency": "EUR"}}\', now()',
+      ],
+    );
+    final goal = '{"type": "goal", "itemId": "${_id(41)}"}';
+    const cushion = '{"type": "cushion"}';
+    String split(String target, int minor) =>
+        '{"target": $target, "amount": {"minor": $minor, "currency": "EUR"}}';
+
+    // Two sides of one transfer.
+    await insert('transfers', 'id, by_rule, assignment', [
+      "'${_id(61)}', false, "
+          '\'{"type": "toSavings", "splits": '
+          "[${split(goal, 40000)}, ${split(cushion, 100)}]}'",
+    ]);
+    await addTransactions(', transfer_id, assignment', [
+      "'${_id(100)}', '$_card', -40100, NULL, '2026-12-20', 'posted', "
+          "'manual', 'large', '${_id(61)}', NULL",
+      "'${_id(101)}', '$_bank', 40100, NULL, '2026-12-21', 'posted', "
+          "'manual', 'large', '${_id(61)}', NULL",
+      "'${_id(102)}', '$_bank', 3000, NULL, '2026-12-21', 'posted', "
+          "'manual', 'large', NULL, "
+          '\'{"type": "toSavings", "splits": [${split(cushion, 3000)}]}\'',
+    ]);
+    await insert(
+      'savings_events',
+      'id, target, kind, amount, was, became, transaction_id, at',
+      [
+        for (final (n, target, kind, was, became, transaction) in [
+          (71, goal, 'spent', 40000, 30000, "'${_id(100)}'"),
+          (72, goal, 'move', 30000, 25000, 'NULL'),
+          (73, cushion, 'move', 3100, 8100, 'NULL'),
+          (74, cushion, 'withdrawal', 8100, 6100, "'${_id(101)}'"),
+          (75, cushion, 'cancel', 6100, 8100, "'${_id(101)}'"),
+          (76, cushion, 'withdrawal', 8100, 8000, "'${_id(102)}'"),
+          (77, goal, 'deadline_passed', 25000, 25000, 'NULL'),
+        ])
+          "'${_id(n)}', '$target', '$kind', ${became - was}, $was, $became, "
+              '$transaction, now()',
+      ],
+    );
+
+    final (feed, _) = await compute();
+
+    expect(
+      [
+        for (final view in feed.savings)
+          (view.itemId, view.accumulated.minor, view.status),
+      ],
+      [
+        (_id(42), 8000, SavingsStatus.recovering),
+        (_id(41), 25000, SavingsStatus.building),
+      ],
+    );
+  });
+
+  test('a pot is never below 0', () async {
+    for (final (amount, became) in [(-5000, -1000), (-3000, 2000)]) {
+      await expectLater(
+        insert('savings_events', 'id, target, kind, amount, was, became, at', [
+          "'${_id(81)}', '{\"type\": \"cushion\"}', 'withdrawal', $amount, "
+              '4000, $became, now()',
+        ]),
+        throwsA(isA<DbException>().having((e) => e.code, 'code', '23514')),
+      );
+    }
+  });
+
   test('the reserve is never below 0', () async {
     await expectLater(
       insert('reserve_entries', 'id, kind, amount, was, became, at', [

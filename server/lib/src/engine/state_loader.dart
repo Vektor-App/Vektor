@@ -139,14 +139,17 @@ abstract final class StateLoader {
     id: row['id']! as String,
     accountId: row['account_id']! as String,
     amount: Money(row['amount']! as int, currency),
+    source: BalanceSource.values.byName(row['source']! as String),
     occurredAt: row['occurred_at'] as DateTime?,
     occurredOn: _date(row['occurred_on'])!,
     status: TransactionStatus.values.byName(row['status']! as String),
     assignment: _assignment(row),
     transferId: row['transfer_id'] as String?,
-    isMerged: row['is_merged']! as bool,
+    mergedInto: row['merged_into'] as String?,
     isDeleted: row['is_deleted']! as bool,
     discrepancyOf: row['discrepancy_of_snapshot'] as String?,
+    notificationKey: row['notification_key'] as String?,
+    statementKey: row['statement_key'] as String?,
   );
 
   static PlanVersion _version(Row row) => PlanVersion(

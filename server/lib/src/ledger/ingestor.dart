@@ -79,6 +79,7 @@ class Ingestor {
       id: _random.uuid(),
       accountId: incoming.accountId,
       amount: incoming.amount,
+      source: incoming.source,
       occurredAt: occurredAt,
       occurredOn: state.timeZone.dateOf(occurredAt),
     );

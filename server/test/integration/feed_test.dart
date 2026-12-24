@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/feed_builder.dart';
 import 'package:vektor_server/src/engine/time_zone.dart';
 import 'package:vektor_server/src/ids.dart';
+import 'package:vektor_server/src/ledger/ingestor.dart';
 import 'package:vektor_server/src/store/command_store.dart';
 import 'package:vektor_server/src/store/rev_notifier.dart';
 import 'package:vektor_server/src/store/scoped_db.dart';
@@ -296,6 +297,57 @@ void main() {
     await server.rows('DELETE FROM item_marks');
     await server.rows('UPDATE users SET rev = rev + 1');
     expect((await sync()).feed!.canSpend.untilPayout.toJson(), _eur(95500));
+  });
+
+  test('a payment is suggested without a threshold and below it', () async {
+    final account = await setUpUser();
+    await addItem(
+      '{"type": "mandatoryPayment", "name": "Rent", "amount": '
+      '{"minor": 30000, "currency": "EUR"}, "frequency": '
+      '{"type": "everyPeriod", "day": 26}, "accountId": "$account"}',
+    );
+    final user = await server.rows('SELECT id::text FROM users');
+    // Not entered by hand: the threshold decides.
+    final transaction = await CommandStore(server.db, RevNotifier())
+        .transaction(
+          UserId(user.single.single! as String),
+          (db) => Ingestor(server.clock, server.random).recordTransaction(
+            db,
+            Incoming(
+              accountId: account,
+              currencyRole: CurrencyRole.primary,
+              amount: Money(-30000, currencies['EUR']!),
+              occurredAt: server.clock.now(),
+              source: BalanceSource.notification,
+            ),
+          ),
+          ip: null,
+        );
+
+    Future<void> expectSuggested() async {
+      final suggestion = (await sync()).feed!.suggestions.single;
+      expect(suggestion.toJson(), {
+        'type': 'paymentMatch',
+        'itemId': _item,
+        'occurrence': '2026-12-26',
+        'transactionId': transaction,
+      });
+    }
+
+    expect(await server.rows('SELECT kind FROM transactions'), [
+      ['everyday'],
+    ]);
+    await expectSuggested();
+
+    await settings({'thresholdPrimary': _eur(30001)});
+    await expectSuggested();
+
+    // Marked by the user.
+    await server.rows('''
+      UPDATE transactions SET assignment = '{"type": "everyday"}'
+    ''');
+    await server.rows('UPDATE users SET rev = rev + 1');
+    await expectSuggested();
   });
 
   test('the second currency is not in the feed', () async {

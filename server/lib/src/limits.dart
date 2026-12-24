@@ -28,6 +28,16 @@ const discardTimeout = Duration(seconds: 5);
 const maxSyncChanges = 1000;
 const feedCacheSize = 64;
 const forecastPayouts = 12;
+
+/// How far the dates of one transfer, purchase or payment may be apart.
+const matchingDays = 3;
+
+/// In percent of the posting: the bank converts a purchase at its own rate.
+const maxFxDifference = 10;
+
+/// In percent of the planned payment.
+const maxPaymentDifference = 5;
+
 const maxSyncWait = Duration(seconds: 25);
 
 /// How far the clock of a phone may be ahead of the server.

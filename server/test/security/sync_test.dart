@@ -140,6 +140,20 @@ void main() {
       UpdateSettings: null,
       CreateAccount: null,
       DeleteAccount: (id) => DeleteAccount(id, accountId: _accountB),
+      RecordTransaction: (id) => RecordTransaction(
+        id,
+        accountId: _accountB,
+        amount: Money(-1, currencies['EUR']!),
+        occurredAt: server.clock.now(),
+        intent: EntryIntent.everyday,
+      ),
+      RecordBalance: (id) => RecordBalance(
+        id,
+        accountId: _accountB,
+        amount: Money(1, currencies['EUR']!),
+        kind: BalanceKind.available,
+        at: server.clock.now(),
+      ),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([

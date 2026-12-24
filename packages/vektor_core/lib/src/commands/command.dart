@@ -86,6 +86,57 @@ class DeleteAccount extends Command {
   final String accountId;
 }
 
+/// What the user chose for a transaction entered by hand.
+enum EntryIntent { everyday, review }
+
+/// The assignment of the entry comes with the transfers.
+class RecordTransaction extends Command {
+  const RecordTransaction(
+    super.id, {
+    required this.accountId,
+    required this.amount,
+    required this.occurredAt,
+    required this.intent,
+    this.replacesReviewItemId,
+  });
+
+  final String accountId;
+
+  /// Negative for an expense.
+  final Money amount;
+  final DateTime occurredAt;
+  final EntryIntent intent;
+
+  /// An unrecognized notification that is entered by hand instead.
+  final String? replacesReviewItemId;
+
+  @override
+  bool get offlineCapable => true;
+}
+
+enum BalanceKind { available, posted }
+
+/// The balance of an account that the user sees in the bank.
+class RecordBalance extends Command {
+  const RecordBalance(
+    super.id, {
+    required this.accountId,
+    required this.amount,
+    required this.kind,
+    required this.at,
+  });
+
+  final String accountId;
+  final Money amount;
+  final BalanceKind kind;
+
+  /// The moment of the entry.
+  final DateTime at;
+
+  @override
+  bool get offlineCapable => true;
+}
+
 class TerminateSession extends Command {
   const TerminateSession(super.id, {required this.sessionId});
 

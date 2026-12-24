@@ -1,27 +1,35 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../store/scoped_db.dart';
+import '../store/settings_store.dart';
 import '../store/state_store.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
 
 abstract final class StateLoader {
-  /// Null until the user has set the primary currency and the time zone: before
-  /// that nothing can be computed.
-  static Future<UserState?> load(ScopedDb db) async {
+  /// The accounts of [role]: the engine computes in one currency. Null until the
+  /// user has set this currency and the time zone: before that nothing can be
+  /// computed.
+  static Future<UserState?> load(
+    ScopedDb db, {
+    CurrencyRole role = CurrencyRole.primary,
+  }) async {
     final user = await loadFeedUser(db);
     final timeZone = user.timeZone;
-    final currency = currencies[user.primaryCurrency];
+    final currency =
+        currencies[switch (role) {
+          CurrencyRole.primary => user.primaryCurrency,
+          CurrencyRole.second => (await loadSettings(db)).secondCurrency,
+        }];
     if (timeZone == null || currency == null) return null;
 
     final rows = await loadStateRows(db);
-    // The engine computes in the primary currency only.
     final accounts = [
       for (final row in rows.accounts)
-        if (row['currency_role'] == CurrencyRole.primary.name) _account(row),
+        if (row['currency_role'] == role.name) _account(row),
     ];
     final accountIds = {for (final account in accounts) account.id};
-    bool isPrimary(Row row) => accountIds.contains(row['account_id']);
+    bool isLoaded(Row row) => accountIds.contains(row['account_id']);
 
     final versions = <Object?, List<PlanVersion>>{};
 
@@ -35,11 +43,11 @@ abstract final class StateLoader {
       timeZone: TimeZone(timeZone),
       accounts: accounts,
       snapshots: [
-        for (final row in rows.snapshots.where(isPrimary))
+        for (final row in rows.snapshots.where(isLoaded))
           _snapshot(row, currency),
       ],
       transactions: [
-        for (final row in rows.transactions.where(isPrimary))
+        for (final row in rows.transactions.where(isLoaded))
           _transaction(row, currency),
       ],
       transfers: [

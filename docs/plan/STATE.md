@@ -168,6 +168,9 @@
 | 2026-12-24 | Two browser tabs with different users: a sign-out in the old tab can make the new one sign in again; no data is lost, accepted | orchestrator, to be confirmed by the user | — |
 | 2026-12-24 | A sign-out without a connection wipes the device, but its session on the server stays until it is ended in the device list or expires | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-24 | When the answer to a password change is lost, the app does not try old passwords by itself: the user enters the new one as the current one | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-24 | "Review later" puts a manual entry into the queue whatever its amount, also without a threshold; "everyday" stays everyday at any amount (AC-138) | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | An entry later than the clock of the server gets the current time; one of tomorrow is refused, a balance too | orchestrator, to be confirmed by the user | design.md §4.5 |
+| 2026-12-24 | A late expense does not reduce an unknown expense when an earlier balance already included it: balance 1000 at 12:00, 700 at 14:00, then an expense of 300 from 10:00 → the unknown 300 stays in the queue | orchestrator, to be confirmed by the user | design.md §4.5 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -241,3 +244,4 @@
 | 14 — UC-1: sign-in, new password, devices | ✅ | all local commands green, 1 review round: 1 blocker and 2 major findings fixed | the change of the password from the settings gets its menu item in phase 17; the name of a device is only the type of its platform; nested screens are a column of 390 without the side bar | 2026-12-24 |
 | 15 — Accounts and settings on the server | ✅ | all local commands green, 1 review round without blocker or major | the server creates the account id and returns it; the first balance is stored as `available`; `compat` runs only in CI | 2026-12-24 |
 | 16 — Engine: balances, periods, "can spend" | ✅ | all local commands green, 1 review round, 3 major findings fixed | the engine was written before its tests, proved by 77 breaks; dependency `timezone` for days with daylight saving; payments are subtracted already, not from phase 30; the class diagram of the server is behind the code | 2026-12-24 |
+| 18 — Manual ledger on the server | ✅ | all local commands green | the commands are added to `vektor_core` too; a difference below the threshold is not stored as a transaction; the same balance sent with another command id adds a snapshot, no money | 2026-12-24 |

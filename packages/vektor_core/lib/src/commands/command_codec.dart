@@ -12,6 +12,8 @@ abstract final class CommandCodec {
           'updateSettings' => _updateSettings,
           'createAccount' => _createAccount,
           'deleteAccount' => _deleteAccount,
+          'recordTransaction' => _recordTransaction,
+          'recordBalance' => _recordBalance,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -52,6 +54,25 @@ abstract final class CommandCodec {
         },
       ),
       DeleteAccount() => ('deleteAccount', {'accountId': command.accountId}),
+      RecordTransaction() => (
+        'recordTransaction',
+        {
+          'accountId': command.accountId,
+          'amount': command.amount.toJson(),
+          'occurredAt': command.occurredAt.toUtc().toIso8601String(),
+          'intent': command.intent.name,
+          'replacesReviewItemId': ?command.replacesReviewItemId,
+        },
+      ),
+      RecordBalance() => (
+        'recordBalance',
+        {
+          'accountId': command.accountId,
+          'amount': command.amount.toJson(),
+          'kind': command.kind.name,
+          'at': command.at.toUtc().toIso8601String(),
+        },
+      ),
       TerminateSession() => (
         'terminateSession',
         {'sessionId': command.sessionId},
@@ -90,6 +111,24 @@ Command _createAccount(CommandId id, JsonFields payload) => CreateAccount(
 Command _deleteAccount(CommandId id, JsonFields payload) =>
     DeleteAccount(id, accountId: payload.required('accountId', readUuid));
 
+Command _recordTransaction(CommandId id, JsonFields payload) =>
+    RecordTransaction(
+      id,
+      accountId: payload.required('accountId', readUuid),
+      amount: payload.required('amount', readMoney),
+      occurredAt: payload.required('occurredAt', _readMoment),
+      intent: payload.required('intent', readEnum(EntryIntent.values)),
+      replacesReviewItemId: payload.optional('replacesReviewItemId', readUuid),
+    );
+
+Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(
+  id,
+  accountId: payload.required('accountId', readUuid),
+  amount: payload.required('amount', readMoney),
+  kind: payload.required('kind', readEnum(BalanceKind.values)),
+  at: payload.required('at', _readMoment),
+);
+
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));
 
@@ -101,3 +140,13 @@ Thresholds _readThresholds(Object? json, JsonPlace at) => readObject(
     second: fields.optional('second', readAmount),
   ),
 );
+
+/// With an offset, or it would depend on the time zone of the server, and with a
+/// date that `LocalDate` can hold in every time zone.
+DateTime _readMoment(Object? json, JsonPlace at) {
+  final moment = readParsed(DateTime.parse)(json, at);
+
+  return moment.isUtc && moment.year > 1 && moment.year < 9999
+      ? moment
+      : throw at.invalid();
+}

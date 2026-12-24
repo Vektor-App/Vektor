@@ -41,12 +41,16 @@ class AccountsHandler implements CommandHandler {
       type: command.type.name,
       currencyRole: command.currencyRole.name,
     );
-    await insertManualSnapshot(
+    final now = _clock.now();
+    await insertSnapshot(
       db,
       id: _random.uuid(),
       accountId: id,
       amount: command.balance.minor,
-      at: _clock.now(),
+      kind: BalanceKind.available.name,
+      source: BalanceSource.manual.name,
+      at: now,
+      recordedAt: now,
     );
 
     return {'accountId': id};

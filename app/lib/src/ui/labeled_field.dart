@@ -17,6 +17,10 @@ class LabeledField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.onChanged,
+    this.onSubmitted,
+    this.textInputAction,
+    this.autofillHints,
+    this.isVerbatim = false,
     super.key,
   }) : value = null,
        onTap = null;
@@ -35,7 +39,11 @@ class LabeledField extends StatelessWidget {
        maxLines = 1,
        keyboardType = null,
        inputFormatters = null,
-       onChanged = null;
+       onChanged = null,
+       onSubmitted = null,
+       textInputAction = null,
+       autofillHints = null,
+       isVerbatim = false;
 
   final String label;
   final String? hint;
@@ -50,6 +58,13 @@ class LabeledField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+
+  /// Not words: a login, an address or a password. The keyboard neither corrects
+  /// nor remembers it.
+  final bool isVerbatim;
 
   final String? value;
   final VoidCallback? onTap;
@@ -84,6 +99,11 @@ class LabeledField extends StatelessWidget {
               keyboardType: keyboardType,
               inputFormatters: inputFormatters,
               onChanged: onChanged,
+              onSubmitted: onSubmitted,
+              textInputAction: textInputAction,
+              autofillHints: autofillHints,
+              autocorrect: !isVerbatim,
+              enableSuggestions: !isVerbatim,
             )
           else
             Semantics(

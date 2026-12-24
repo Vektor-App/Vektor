@@ -1,0 +1,476 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
+
+import 'device.dart';
+import 'local_db.dart';
+import 'server_url.dart';
+import 'session_prefs.dart';
+import 'sign_out.dart';
+
+/// What a signed-in user has open.
+class Session {
+  Session._(
+    this.db,
+    this.api,
+    this._clock,
+    this._random, {
+    required this.deviceId,
+    required this.engine,
+    required this.signOut,
+  });
+
+  final LocalDb db;
+  final ApiClient api;
+  final Clock _clock;
+  final RandomSource _random;
+  final DeviceId deviceId;
+  final SyncEngine engine;
+  final SignOut signOut;
+
+  /// The devices with an open session, this one first.
+  late final Stream<List<Device>> devices = db
+      .watchRows(db.sessions, DeviceSession.fromJson)
+      .map((rows) => Device.fromSessions(rows, current: deviceId));
+
+  DateTime now() => _clock.now().toLocal();
+
+  /// Ends a session of this user, also one that has already ended.
+  Future<void> endSession(String sessionId) async {
+    try {
+      await engine.submit(
+        TerminateSession(CommandId.random(_random), sessionId: sessionId),
+      );
+    } on DomainError catch (error) {
+      if (error.code != DomainErrorCode.notFound) rethrow;
+    }
+  }
+
+  /// How the server has ended it, once that is known.
+  _End? _end;
+}
+
+enum _End { expired, terminated }
+
+/// Which screen the app shows as a whole.
+sealed class AuthState {
+  const AuthState();
+}
+
+/// The preferences or the database could not be opened, or the database has
+/// failed. Nothing is deleted.
+class StartFailed extends AuthState {
+  const StartFailed(this.error, {required this.canSignOut});
+
+  final Object error;
+
+  /// It is known whose data it is.
+  final bool canSignOut;
+}
+
+class SignedOut extends AuthState {
+  const SignedOut({required this.serverUrl, required this.login});
+
+  /// Of the last sign-in.
+  final ServerUrl? serverUrl;
+  final String? login;
+}
+
+/// The session was started with a temporary password.
+class PasswordChangeNeeded extends AuthState {
+  const PasswordChangeNeeded(this.session, {this.temporaryPassword});
+
+  final Session session;
+
+  /// Null after a restart: it is only in memory.
+  final String? temporaryPassword;
+}
+
+class SignedIn extends AuthState {
+  const SignedIn(this.session);
+
+  final Session session;
+}
+
+/// A sign-out has found a new record after it had begun. Nothing is deleted, and
+/// nothing is sent until the user has decided.
+class SignOutStopped extends AuthState {
+  const SignOutStopped(this.count, this._before);
+
+  /// Of the unsent records, null if it is not known.
+  final int? count;
+  final AuthState _before;
+}
+
+/// The session is being closed. Nothing uses its data any more. Only the call
+/// that has set this state leaves it.
+class SigningOut extends AuthState {
+  const SigningOut();
+}
+
+/// Some data is still on the device after a sign-out.
+class WipeFailed extends AuthState {
+  const WipeFailed(this._signOut);
+
+  final SignOut _signOut;
+}
+
+/// Who is signed in. Opens, syncs and closes the data of one user at a time.
+class Auth {
+  Auth(this._http, this._clock, this._random);
+
+  final http.Client _http;
+  final Clock _clock;
+  final RandomSource _random;
+
+  /// Null until they could be opened.
+  SessionPrefs? _prefs;
+
+  AuthState get state => _state!;
+
+  /// Null before the first [open] has completed.
+  AuthState? _state;
+
+  Stream<AuthState> get states => _states.stream;
+  final _states = StreamController<AuthState>.broadcast();
+
+  /// At the start of the app, and again after [StartFailed]. A second call joins
+  /// the first.
+  Future<void> open() async {
+    if (_state case null || StartFailed()) {
+      await (_opening ??= _open().whenComplete(() => _opening = null));
+    }
+  }
+
+  Future<void>? _opening;
+
+  Future<void> _open() async {
+    try {
+      final prefs = _prefs ??= await SessionPrefs.open(_random);
+
+      if (!_hasSession(prefs)) {
+        _set(_signedOut(prefs));
+        return;
+      }
+
+      final session = await _openSession(prefs);
+
+      if (prefs.mustChangePassword) {
+        _set(PasswordChangeNeeded(session));
+      } else {
+        _signedIn(session);
+      }
+    } on Object catch (error) {
+      _fail(error);
+    }
+  }
+
+  /// Throws the [DomainError] of a refusal. A browser that keeps no data leads
+  /// to [StartFailed] before the password is sent.
+  Future<void> signIn({
+    required ServerUrl serverUrl,
+    required String login,
+    required String password,
+    required String deviceName,
+  }) async {
+    final prefs = _prefs!;
+    final LoginResult result;
+
+    try {
+      await LocalDb.checkStorage();
+    } on Object catch (error) {
+      _fail(error);
+      return;
+    }
+
+    try {
+      result = await ApiClient(serverUrl.uri, _http).login(
+        LoginRequest(
+          login: login,
+          password: password,
+          deviceId: prefs.deviceId,
+          deviceName: deviceName,
+        ),
+      );
+    } on ServerUnavailable {
+      await _tryTo(() => prefs.saveSignIn(serverUrl: serverUrl, login: login));
+      rethrow;
+    }
+
+    try {
+      await prefs.saveSession(
+        serverUrl: serverUrl,
+        login: result.user.login,
+        token: result.token,
+        mustChangePassword: result.mustChangePassword,
+      );
+      final session = await _openSession(prefs);
+
+      if (result.mustChangePassword) {
+        _set(PasswordChangeNeeded(session, temporaryPassword: password));
+      } else {
+        _signedIn(session);
+      }
+    } on Object catch (error) {
+      _fail(error);
+    }
+  }
+
+  /// Throws the [DomainError] of a refusal.
+  Future<void> changePassword(String current, String next) async {
+    final session = _openedSession!;
+
+    try {
+      await session.api.changePassword(current, next);
+    } on SessionTerminated {
+      await _ended(session, _End.terminated);
+      rethrow;
+    } on SessionExpired {
+      await _ended(session, _End.expired);
+      rethrow;
+    }
+
+    // Not for the next user.
+    if (_openedSession != session) return;
+
+    await _tryTo(_prefs!.savePasswordChanged);
+
+    if (_state case PasswordChangeNeeded(session: final current)
+        when current == session) {
+      _signedIn(session);
+    }
+  }
+
+  /// Throws [UnsentRecords] when there are any and their loss is not
+  /// [confirmedUnsent], or leads to [SignOutStopped] when one was made after the
+  /// sign-out had begun. After [WipeFailed] it goes on with the deletion.
+  Future<void> signOut({required bool confirmedUnsent}) async {
+    // What is being opened is what to sign out of.
+    await _opening;
+
+    switch (state) {
+      case SignedOut() || SigningOut():
+        return;
+      case WipeFailed(:final _signOut):
+        await _wipe(_signOut);
+      case SignedIn() || PasswordChangeNeeded() || SignOutStopped():
+        final session = _openedSession!;
+        await _signOut(
+          session.signOut,
+          session: session,
+          confirmedUnsent: confirmedUnsent,
+        );
+      case StartFailed(:final canSignOut):
+        if (!canSignOut) return;
+
+        await _signOut(
+          _signOutOfUnopened(_prefs!),
+          confirmedUnsent: confirmedUnsent,
+        );
+    }
+  }
+
+  /// The answer to [SignOutStopped].
+  void staySignedIn() {
+    if (_state case SignOutStopped(:final _before)) _restore(_before);
+  }
+
+  /// The app is not visible any more. A record that is being sent still gets its
+  /// answer.
+  void pause() {
+    if (_state case SignedIn(:final session)) unawaited(session.engine.stop());
+  }
+
+  void resume() {
+    if (_state case SignedIn(:final session)) _startSync(session);
+  }
+
+  Session? get _openedSession => _sessionOf(_state);
+
+  Future<Session> _openSession(SessionPrefs prefs) async {
+    final db = await LocalDb.open(prefs.serverUrl!, prefs.login!, _clock);
+    final api = _apiOf(prefs);
+    late final Session session;
+    final engine = SyncEngine(
+      api: api,
+      store: db,
+      clock: _clock,
+      onWipe: () => _ended(session, _End.terminated),
+      onError: _log,
+    );
+
+    return session = Session._(
+      db,
+      api,
+      _clock,
+      _random,
+      deviceId: prefs.deviceId,
+      engine: engine,
+      signOut: SignOut(
+        prefs: prefs,
+        api: api,
+        engine: engine,
+        countUnsent: db.countUnsent,
+        wipe: db.wipe,
+      ),
+    );
+  }
+
+  SignOut _signOutOfUnopened(SessionPrefs prefs) => SignOut(
+    prefs: prefs,
+    api: _apiOf(prefs),
+    countUnsent: () async => null,
+    wipe: () => LocalDb.deleteUnopened(prefs.serverUrl!, prefs.login!),
+  );
+
+  ApiClient _apiOf(SessionPrefs prefs) =>
+      ApiClient(prefs.serverUrl!.uri, _http, token: prefs.token);
+
+  void _signedIn(Session session) {
+    _set(SignedIn(session));
+    _startSync(session);
+  }
+
+  void _startSync(Session session) {
+    unawaited(session.engine.flush().then((_) {}, onError: _log));
+    unawaited(_sync(session));
+  }
+
+  Future<void> _sync(Session session) async {
+    try {
+      await session.engine.run();
+    } on SessionExpired {
+      await _ended(session, _End.expired);
+    } on Object catch (error) {
+      if (_openedSession != session) return;
+
+      if (error case DomainError(
+        code: DomainErrorCode.passwordChangeRequired,
+      )) {
+        _set(PasswordChangeNeeded(session));
+        await _tryTo(_prefs!.savePasswordChangeNeeded);
+        return;
+      }
+
+      // The database has failed, for example the disk is full.
+      _fail(error);
+      await _tryTo(session.engine.stop);
+      await _tryTo(session.db.close);
+    }
+  }
+
+  /// The server has ended the session. Does nothing while a sign-out is closing
+  /// it: that one finds out by itself.
+  Future<void> _ended(Session session, _End end) async {
+    session._end = end;
+    if (_openedSession == session) await _finish(session, end);
+  }
+
+  Future<void> _finish(Session session, _End end) async {
+    if (end == _End.terminated) return _wipe(session.signOut);
+
+    // It was idle for too long: its data waits for the next sign-in.
+    final prefs = _prefs!;
+    _set(const SigningOut());
+    await _tryTo(session.engine.stop);
+    await _tryTo(session.db.close);
+    await _tryTo(prefs.clearToken);
+    _set(_signedOut(prefs));
+  }
+
+  Future<void> _wipe(SignOut signOut) async {
+    _set(const SigningOut());
+
+    try {
+      await signOut.wipeAfterTermination();
+    } on Object catch (error) {
+      _log(error);
+      _set(WipeFailed(signOut));
+      return;
+    }
+
+    _set(_signedOut(_prefs!));
+  }
+
+  /// [session] is null when its data cannot be opened.
+  Future<void> _signOut(
+    SignOut signOut, {
+    required bool confirmedUnsent,
+    Session? session,
+  }) async {
+    final before = state;
+    var hasBegun = false;
+
+    try {
+      await signOut.run(
+        confirmedUnsent: confirmedUnsent,
+        start: () {
+          // Another sign-out or the server was first, and closes the session.
+          if (_state != before) return false;
+
+          _set(const SigningOut());
+
+          return hasBegun = true;
+        },
+      );
+    } on UnsentRecords catch (unsent) {
+      if (!hasBegun) {
+        if (_state != before) return;
+
+        rethrow;
+      }
+
+      if (session?._end case final end?) return _finish(session!, end);
+
+      _set(SignOutStopped(unsent.count, before));
+      return;
+    } on Object catch (error) {
+      _log(error);
+      _set(WipeFailed(signOut));
+      return;
+    }
+
+    if (hasBegun) _set(_signedOut(_prefs!));
+  }
+
+  void _restore(AuthState before) =>
+      before is SignedIn ? _signedIn(before.session) : _set(before);
+
+  void _fail(Object error) {
+    _log(error);
+    _set(StartFailed(error, canSignOut: _hasSession(_prefs)));
+  }
+
+  Future<void> _tryTo(Future<void> Function() act) async {
+    try {
+      await act();
+    } on Object catch (error) {
+      _log(error);
+    }
+  }
+
+  void _set(AuthState state) {
+    _state = state;
+    _states.add(state);
+  }
+}
+
+Session? _sessionOf(AuthState? state) => switch (state) {
+  SignedIn(:final session) || PasswordChangeNeeded(:final session) => session,
+  SignOutStopped(:final _before) => _sessionOf(_before),
+  _ => null,
+};
+
+/// The address of a debug build is not taken over by a release build.
+bool _hasSession(SessionPrefs? prefs) =>
+    prefs?.token != null && prefs?.serverUrl != null && prefs?.login != null;
+
+SignedOut _signedOut(SessionPrefs prefs) =>
+    SignedOut(serverUrl: prefs.serverUrl, login: prefs.login);
+
+/// Only the type: the text of a database error can hold data of the user.
+void _log(Object error, [StackTrace? _]) =>
+    debugPrint('Error: ${error.runtimeType}');

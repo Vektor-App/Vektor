@@ -5,7 +5,9 @@ import 'package:drift/drift.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
-import 'open_native.dart' if (dart.library.js_interop) 'open_web.dart';
+import 'open_native.dart'
+    if (dart.library.js_interop) 'open_web.dart'
+    as storage;
 import 'server_url.dart';
 
 part 'local_db.g.dart';
@@ -82,13 +84,30 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     String login,
     Clock clock,
   ) async {
-    final name = sha256.convert(utf8.encode('${serverUrl.uri}\n$login'));
-    final (executor, delete) = await openDatabase('$name');
+    final (executor, delete) = await storage.openDatabase(
+      _name(serverUrl, login),
+    );
     final db = LocalDb(executor, clock, deleteFile: delete);
-    await db.load();
+
+    try {
+      await db.load();
+    } on Object {
+      await db.close();
+      rethrow;
+    }
 
     return db;
   }
+
+  /// Throws `NoStorage` in a browser that keeps no data.
+  static Future<void> checkStorage() => storage.checkStorage();
+
+  /// Deletes the data of a user that cannot be opened.
+  static Future<void> deleteUnopened(ServerUrl serverUrl, String login) =>
+      storage.deleteDatabase(_name(serverUrl, login));
+
+  static String _name(ServerUrl serverUrl, String login) =>
+      '${sha256.convert(utf8.encode('${serverUrl.uri}\n$login'))}';
 
   final Clock _clock;
 
@@ -199,6 +218,10 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           OutboxEntry(command),
     ];
   }
+
+  /// Every record that a sign-out would lose, also a refused one and one that
+  /// this version cannot read.
+  Future<int> countUnsent() => outbox.count().getSingle();
 
   @override
   Future<void> markSent(CommandId id) => _removeFromOutbox(id);

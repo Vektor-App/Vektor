@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/main.dart';
+import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/server_url.dart';
+import 'package:vektor_app/src/ui/app_scope.dart';
+import 'package:vektor_app/src/ui/auth/auth_view.dart';
+import 'package:vektor_core/testing.dart';
+
+import 'fake_server.dart';
+import 'test_storage.dart';
+
+const password = 'correct horse';
+final serverUrl = ServerUrl.parse('https://vektor.example.org');
+
+/// A widget test of the whole app on a [FakeServer].
+void testApp(
+  String description,
+  Future<void> Function(WidgetTester tester, AppHarness app) body,
+) => testWidgets(description, (tester) async {
+  final app = AppHarness._(tester);
+
+  try {
+    await body(tester, app);
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    var isClosed = false;
+    unawaited(app._close().whenComplete(() => isClosed = true));
+    await app.waitUntil(() => isClosed);
+  }
+});
+
+class AppHarness {
+  AppHarness._(this.tester);
+
+  final WidgetTester tester;
+  final storage = TestStorage();
+  final server = FakeServer()
+    ..users['alex'] = (password: password, isTemporary: false);
+  late Auth auth = _start();
+
+  /// The app is started again, with the same data.
+  void restart() => auth = _start();
+
+  Auth _start() => Auth(
+    server.client,
+    FakeClock(DateTime.utc(2026, 12, 24, 12)),
+    SeededRandomSource(1),
+  );
+
+  Future<void> show({
+    Locale locale = const Locale('en'),
+    Size size = const Size(390, 844),
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+  }) async {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher
+      ..localesTestValue = [locale]
+      ..textScaleFactorTestValue = textScale
+      ..platformBrightnessTestValue = brightness;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+    await tester.runAsync(auth.open);
+    await tester.pumpWidget(
+      AppScope(
+        auth: auth,
+        lifecycle: AppLifecycleListener(),
+        child: AuthView(
+          app: (key, home) => VektorApp(key: key, home: home),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  /// Signs in without the screen.
+  Future<void> signIn({String withPassword = password}) async {
+    await tester.runAsync(
+      () => auth.signIn(
+        serverUrl: serverUrl,
+        login: 'alex',
+        password: withPassword,
+        deviceName: 'Phone',
+      ),
+    );
+    await tester.pump();
+  }
+
+  Finder field(String label) => find.descendant(
+    of: find.ancestor(
+      of: find.text(label),
+      matching: find.byType(MergeSemantics),
+    ),
+    matching: find.byType(TextField),
+  );
+
+  /// Lets the database work, which is in an isolate of its own.
+  Future<void> waitFor(Finder finder) async {
+    await waitUntil(() => finder.evaluate().isNotEmpty, reason: '$finder');
+    // The end of the transition between screens.
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> waitUntil(
+    bool Function() isTrue, {
+    String? reason,
+    Duration step = const Duration(milliseconds: 50),
+  }) async {
+    final waited = Stopwatch()..start();
+
+    while (!isTrue()) {
+      if (waited.elapsed > const Duration(seconds: 10)) {
+        fail('Waited too long: $reason');
+      }
+      await tester.runAsync(() => pumpEventQueue(times: 5));
+      await tester.pump(step);
+    }
+  }
+
+  /// What the user does. Its work runs in real time: the database is not in the
+  /// fake one of the test.
+  Future<void> act(Future<void> Function() act) async {
+    await tester.runAsync(() async {
+      await act();
+      await pumpEventQueue();
+    });
+    // The builder of the result listens only from the next frame on.
+    await tester.pump();
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await act(() => tester.tap(finder));
+  }
+
+  Future<void> submit() => tap(find.byType(FilledButton));
+
+  bool get canSubmit =>
+      tester.widget<FilledButton>(find.byType(FilledButton)).enabled;
+
+  Future<void> _close() async {
+    if (auth.state
+        case SignedIn(:final session) || PasswordChangeNeeded(:final session)) {
+      await session.engine.stop();
+      await session.db.close();
+    }
+    storage.delete();
+  }
+}

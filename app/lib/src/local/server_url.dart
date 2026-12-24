@@ -16,8 +16,12 @@ enum ServerUrlError implements Exception {
 /// local database.
 extension type const ServerUrl._(Uri uri) {
   /// `https://` is added when there is no scheme. `http://localhost` is only for
-  /// debug and profile builds. Throws a [ServerUrlError].
-  factory ServerUrl.parse(String text, {bool allowLocalhost = !kReleaseMode}) {
+  /// debug and profile builds, and for the web, where the browser has already
+  /// loaded the app from there. Throws a [ServerUrlError].
+  factory ServerUrl.parse(
+    String text, {
+    bool allowLocalhost = kIsWeb || !kReleaseMode,
+  }) {
     final trimmed = text.trim();
     final uri = Uri.tryParse(
       trimmed.contains('://') ? trimmed : 'https://$trimmed',

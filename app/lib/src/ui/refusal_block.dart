@@ -1,0 +1,50 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../l10n/app_localizations.dart';
+import 'tone.dart';
+import 'warning_block.dart';
+
+/// Why the server has not done what was asked. The screens show the refusals of
+/// their own fields themselves.
+class RefusalBlock extends StatelessWidget {
+  const RefusalBlock({required this.code, this.unavailableText, super.key});
+
+  final DomainErrorCode code;
+
+  /// Under "Server unavailable".
+  final String? unavailableText;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final (tone, title, text) = switch (code) {
+      DomainErrorCode.serverUnavailable => (
+        Tone.warn,
+        texts.serverUnavailable,
+        unavailableText ?? texts.serverUnavailableShort,
+      ),
+      DomainErrorCode.loginBusy => (
+        Tone.warn,
+        texts.serverBusy,
+        texts.serverBusyText,
+      ),
+      DomainErrorCode.connectionNeeded => (
+        Tone.warn,
+        texts.connectionNeeded,
+        null,
+      ),
+      _ => (Tone.bad, texts.requestRefused, null),
+    };
+
+    return Semantics(
+      liveRegion: true,
+      child: WarningBlock(tone: tone, title: title, text: text),
+    );
+  }
+}
+
+/// The end of a lock on the clock of the device, from the params of
+/// `loginLocked`.
+DateTime lockedUntil(DomainError error) =>
+    DateTime.parse(error.params['until']! as String).toLocal();

@@ -3,5 +3,169 @@
   "appTitle": "Vektor",
   "startErrorTitle": "Vektor cannot start",
   "startErrorText": "The data on this device could not be opened. It has not been deleted. Try to open Vektor again.",
-  "startErrorNoStorage": "This browser does not let Vektor keep data. In some browsers a private window does that. Open Vektor in a normal window or in another browser."
+  "startErrorNoStorage": "This browser does not let Vektor keep data. In some browsers a private window does that. Open Vektor in a normal window or in another browser.",
+  "startErrorSignOut": "Sign out and delete the data",
+  "tryAgain": "Try again",
+  "back": "Back",
+  "signInSubtitle": "The road from payout to payout",
+  "signInAddress": "Server address",
+  "signInLogin": "Login",
+  "signInPassword": "Password",
+  "signInAction": "Sign in",
+  "signInRunning": "Signing in",
+  "signInNoSignUp": "There is no sign-up here: the account is created by the administrator of the server.",
+  "signInWrong": "Wrong login or password",
+  "signInSuspended": "Sign-in is suspended until {time}",
+  "@signInSuspended": {
+    "placeholders": {
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "signInSuspendedText": "There were 5 failed attempts in a row.",
+  "signInTemporaryExpired": "Temporary password expired, ask the administrator",
+  "addressInvalid": "This is not a server address.",
+  "addressNotHttps": "The address must start with https://",
+  "addressNotOnlyServer": "Only the server is needed, without a path or a login.",
+  "passwordEmpty": "Enter the password.",
+  "serverUnavailable": "Server unavailable",
+  "serverUnavailableText": "Check the address and the connection.",
+  "serverUnavailableShort": "Check the connection.",
+  "serverBusy": "Server busy, try again later",
+  "serverBusyText": "This attempt was not counted.",
+  "connectionNeeded": "Server connection needed",
+  "requestRefused": "The server has refused the request",
+  "newPasswordForcedTitle": "Set your own password",
+  "newPasswordForcedSubtitle": "You signed in with a temporary one",
+  "newPasswordTitle": "Change the password",
+  "newPasswordTemporary": "Temporary password",
+  "newPasswordCurrent": "Current password",
+  "newPasswordNew": "New password",
+  "newPasswordRepeat": "Repeat it",
+  "newPasswordForcedHint": "At least 10 characters, not the login and not the temporary password.",
+  "newPasswordHint": "At least 10 characters, not the same as the login.",
+  "newPasswordFirst": "Change the password first",
+  "newPasswordFirstText": "Everything else opens after that.",
+  "newPasswordForcedAction": "Save and continue",
+  "newPasswordRunning": "Saving",
+  "newPasswordTooShort": "Too short: {count, plural, =1{1 character} other{{count} characters}}, at least 10 are needed.",
+  "@newPasswordTooShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newPasswordTooLong": "Too long: at most 1,000 characters.",
+  "newPasswordSameAsLogin": "The password cannot be the same as the login.",
+  "newPasswordSameAsTemporary": "This is the temporary password. Choose another one.",
+  "newPasswordNotRepeated": "The passwords are not the same.",
+  "newPasswordWrong": "Wrong password. The password was not changed.",
+  "newPasswordSuspended": "Not possible until {time}",
+  "@newPasswordSuspended": {
+    "placeholders": {
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "newPasswordSuspendedText": "There were 5 wrong passwords in a row.",
+  "feed": "Feed",
+  "review": "Review",
+  "plan": "Plan",
+  "savings": "Savings",
+  "more": "More",
+  "devices": "Devices",
+  "devicesCount": "{count, plural, =1{1 device} other{{count} devices}}",
+  "@devicesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesSubtitle": "Where you are signed in",
+  "devicesThis": "this device",
+  "devicesNow": "now",
+  "devicesLoading": "Loading your data",
+  "devicesLastSeen": "{date}, {time}",
+  "@devicesLastSeen": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      },
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "devicesLastSeenYear": "{date}, {time}",
+  "@devicesLastSeenYear": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMd"
+      },
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "devicesEnd": "End",
+  "endDeviceTitle": "End the session?",
+  "endDeviceText": "This device will have to sign in again. Its unsent records will be deleted.",
+  "endDeviceAction": "End the session",
+  "endDeviceRunning": "Ending the session",
+  "endDeviceKeep": "Keep",
+  "endDevicePartly": "Not every session of this device has ended",
+  "endDevicePartlyText": "{ended} of {count} have ended. The device may still be signed in.",
+  "@endDevicePartlyText": {
+    "placeholders": {
+      "ended": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOut": "Sign out",
+  "signOutText": "the data will be deleted from this device",
+  "signOutTitle": "Sign out?",
+  "signOutUnsent": "{count, plural, =1{1 unsent record will be lost} other{{count} unsent records will be lost}}",
+  "@signOutUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutUnsentText": "They were made without a connection. Connect to the server to send them first.",
+  "signOutUnknown": "Unsent records will be lost",
+  "signOutUnknownText": "The data on this device could not be opened, so it is not known how many there are.",
+  "signOutAction": "Sign out and lose them",
+  "signOutStay": "Stay signed in",
+  "signOutRunning": "Signing out",
+  "signOutRunningText": "This can take up to a minute.",
+  "wipeErrorTitle": "The data is still on this device",
+  "wipeErrorText": "It could not be deleted. Try again. If that does not help, start Vektor again.",
+  "deviceAndroid": "Android phone",
+  "deviceIos": "iPhone or iPad",
+  "deviceMac": "Mac",
+  "deviceLinux": "Linux computer",
+  "deviceWindows": "Windows computer",
+  "deviceWeb": "{device}, web",
+  "@deviceWeb": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  }
 }

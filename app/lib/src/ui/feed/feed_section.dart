@@ -265,6 +265,9 @@ class FeedSection extends StatelessWidget {
                 payouts: payouts,
                 today: today,
                 isProvisional: provisional,
+                isLineNotSet: feed.warnings.any(
+                  (warning) => warning is LineNotSet,
+                ),
               );
         final balances = _Balances(
           accounts: accounts,

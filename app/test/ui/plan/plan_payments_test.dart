@@ -501,11 +501,12 @@ void main() {
     );
     expect(find.text('Spent since Nov 15'), findsOneWidget);
     expect(find.text('410.00'), findsOneWidget);
-    expect(find.text('Not enough data'), findsOneWidget);
+    // Of the line too.
+    expect(find.text('Not enough data'), findsNWidgets(2));
     expect(find.text('At least 1 closed period needed.'), findsOneWidget);
     expect(find.text('Use it as the new amount'), findsNothing);
 
-    await app.tap(find.textContaining('not set'));
+    await app.tap(find.text('not set\nfood, transport and other small things'));
     await app.waitFor(find.text('For each period'));
     expect(find.text('food, transport and other small things'), findsOneWidget);
     expect(find.text('Enter an amount, 0 is fine.'), findsOneWidget);

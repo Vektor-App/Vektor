@@ -209,6 +209,8 @@
 | 2026-12-24 | One release has the server image and the apps together: with a signing key also the server waits for the approval of the signature, and nothing is published after a refusal | orchestrator, to be confirmed by the user | docs/deploy.md §5 |
 | 2026-12-24 | An expense for a repeating event belongs to its nearest date, the earlier of two equally near. Paid more than half a year ahead, it goes to the date before, if there was one, and the next one is still deducted in full: the forecast is then too low, never too high | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-24 | `LineNotSet` comes when there is a forecast and no line in it, a line planned for a later payout is enough; the hint of the line is empty without any such expense in the last 6 closed periods; an expense of the initial period is covered only from the reserve | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
+| 2026-12-24 | "Undo" in the history of the plan stands at the last change of each item, also at an addition, not only at the newest change as in the picture: UC-10 allows it, and it asks first | orchestrator, to be confirmed by the user | docs/ui.md |
+| 2026-12-24 | The first amount for people and the account of the reserve are two commands: when only the first one is saved, the account is changed on the screen of the reserve | orchestrator | docs/ui.md |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -218,7 +220,7 @@
 - [ ] Phase 23: `setAssignment` moves from `ledger_store.dart` to `AssignmentService`, which also writes the history of the assignment; a transaction that stops being `PaymentPaid` takes the mark of the payment off (to whom: orchestrator)
 - [ ] Phase 23 or 37: `setAssignment` that takes an assignment off puts every reviewed item of the transaction back to waiting, also one reviewed before the payment was linked (to whom: orchestrator)
 - [ ] Before phase 34: a payment marked as paid without a transaction, whose expense comes later, is not suggested for it; the expense counts as everyday spending and the forecast is too high by it (to whom: orchestrator)
-- [ ] Phase 32: while the payout is late, "Count it too" of a new payment promises to count a date that is not before the expected payout, but it is counted only after the payout is confirmed (to whom: orchestrator)
+- [x] Phase 32: while the payout is late, "Count it too" of a new payment promises to count a date that is not before the expected payout, but it is counted only after the payout is confirmed (to whom: orchestrator)
 - [ ] Phase 38: the opening of a period fills `period_id` of the payments paid in advance; `paid` is allowed for a payment moved out of a closed period (to whom: orchestrator)
 - [ ] Phase 38: a server without phase 31 fails on `/v1/sync` when the change log has `reserve_entries`: release phase 38 only after a release with phase 31 and do not roll back below it (to whom: orchestrator)
 - [ ] Phase 39: `MoveDate` of an event is not counted in `yearly_events.dart` yet (to whom: orchestrator)

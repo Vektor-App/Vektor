@@ -293,8 +293,9 @@ void main() {
       'something else is changed',
       (app) async {
         await app.tap(find.byIcon(Icons.article_outlined));
-        await app.waitFor(find.textContaining('not set'));
-        await app.tap(find.textContaining('not set'));
+        final everyday = find.textContaining('not set\nfood');
+        await app.waitFor(everyday);
+        await app.tap(everyday);
         await app.waitFor(find.text('For each period'));
         await app.tester.enterText(app.field('For each period'), '900');
         await app.tester.pump();

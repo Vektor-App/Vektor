@@ -392,7 +392,7 @@ void main() {
       expect(await readRow(db, 'users', _boris), isNotNull);
     });
 
-    for (final version in [3, 4]) {
+    for (final version in [3, 4, 5]) {
       test(
         'from $version keeps what is sent and not in the feed yet',
         () async {
@@ -452,6 +452,44 @@ void main() {
       expect(refused.command.id, testCommand(1).id);
       expect(refused.failure!.code, DomainErrorCode.futureDate);
       expect(await db.select(db.planVersions).get(), isEmpty);
+    });
+
+    test('from the version without the reserve and the periods', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE IF EXISTS reserve_entries')
+        ..execute('DROP TABLE IF EXISTS periods')
+        ..execute('PRAGMA user_version = 5')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      final [refused] = await db.watchRefused().first;
+      expect(refused.command.id, testCommand(1).id);
+      expect(await db.select(db.reserveEntries).get(), isEmpty);
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'reserve_entries',
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna},
+            ),
+            Change(
+              entity: 'periods',
+              id: _boris,
+              op: ChangeOp.upsert,
+              row: {'id': _boris},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      expect(await db.select(db.reserveEntries).get(), hasLength(1));
+      expect(await db.select(db.periods).get(), hasLength(1));
     });
 
     test('from the version without the transactions', () async {

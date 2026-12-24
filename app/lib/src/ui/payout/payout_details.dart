@@ -6,6 +6,7 @@ import '../app_card.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
 import '../plan/plan_item_name.dart';
+import '../plan/plan_item_text.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -195,10 +196,11 @@ class _Deductions extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (kind == PayoutDeductionKind.payments)
+              if (kind == PayoutDeductionKind.payments ||
+                  kind == PayoutDeductionKind.events)
                 for (final CanSpendItem(:id, :amount, :occurrence) in items)
                   AmountLine(
-                    label: _itemText(context, id, occurrence!),
+                    label: _itemText(context, kind, id, occurrence!),
                     amount: Money(0, amount.currency) - amount,
                     style: muted,
                   ),
@@ -208,12 +210,24 @@ class _Deductions extends StatelessWidget {
     );
   }
 
-  String _itemText(BuildContext context, String id, LocalDate date) {
+  String _itemText(
+    BuildContext context,
+    PayoutDeductionKind kind,
+    String id,
+    LocalDate date,
+  ) {
+    final texts = AppLocalizations.of(context);
+
+    if (kind == PayoutDeductionKind.events) {
+      final event = eventOn(plan, id, date);
+      final day = occurrenceText(context, event, date, today: date);
+
+      return '${event?.name ?? texts.eventKind}, $day';
+    }
+
     final day = dayText(context, date, today: date);
     final name = paymentOn(plan, id, date)?.name;
 
-    return name == null
-        ? AppLocalizations.of(context).breakdownPayment(day)
-        : '$name, $day';
+    return name == null ? texts.breakdownPayment(day) : '$name, $day';
   }
 }

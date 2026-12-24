@@ -1636,8 +1636,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Прогноз без резерва на непредвиденное, скорее всего завышен';
 
   @override
-  String get roadOverstatedText =>
-      'События года, копилки и долги пока не вычитаются.';
+  String get roadOverstatedText => 'Копилки и долги пока не вычитаются.';
 
   @override
   String get roadUnsent => 'В прогнозе нет записей, которые ещё не отправлены.';
@@ -1903,5 +1902,329 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String transactionIncluded(String account, String moment) {
     return 'Остаток счёта «$account» указан на $moment. Операции до этого времени в нём уже учтены и его не меняют.';
+  }
+
+  @override
+  String get planNote => 'Изменения здесь не переписывают закрытые периоды.';
+
+  @override
+  String get planSaved => 'План сохранён';
+
+  @override
+  String get planCover => 'Каждая выплата должна покрыть';
+
+  @override
+  String get planCoverNoEvents => 'Без событий года.';
+
+  @override
+  String get planCoverNoPayments =>
+      'Без платежей, которые бывают не каждый период.';
+
+  @override
+  String planCoverIncome(String cautious, String usual) {
+    return 'Ожидается от $cautious до $usual.';
+  }
+
+  @override
+  String get planGone => 'Этого больше нет в плане';
+
+  @override
+  String get planGoneText => 'Это или его счёт удалили на другом устройстве.';
+
+  @override
+  String get planDelete => 'Удалить из плана';
+
+  @override
+  String get planDeleteTitle => 'Удалить из плана?';
+
+  @override
+  String get planDeleteHint => 'В закрытых периодах всё останется.';
+
+  @override
+  String get planDeleted => 'Удалено из плана';
+
+  @override
+  String planDeletedFrom(String date) {
+    return 'Удалено из плана с $date';
+  }
+
+  @override
+  String get planDeletedFromText => 'До этого дня его ещё можно изменить.';
+
+  @override
+  String planDeletedMissing(String date) {
+    return 'Выберите в поле «С какого дня» день до $date.';
+  }
+
+  @override
+  String planDeletedLater(String date) {
+    return 'с $date: удалено из плана';
+  }
+
+  @override
+  String get planHistory => 'История плана';
+
+  @override
+  String planLastChange(String date) {
+    return 'Последнее изменение $date';
+  }
+
+  @override
+  String planChangedFrom(String day, String date) {
+    return '$day, действует с $date';
+  }
+
+  @override
+  String planHistoryAdded(String name) {
+    return 'Добавлено: $name';
+  }
+
+  @override
+  String planHistoryDeleted(String name) {
+    return 'Удалено: $name';
+  }
+
+  @override
+  String planHistoryUndone(String name) {
+    return 'Отменено: $name';
+  }
+
+  @override
+  String planReasonSaid(String reason) {
+    return '«$reason»';
+  }
+
+  @override
+  String get planUndoNote =>
+      'Отменить изменение можно, пока не начался следующий период.';
+
+  @override
+  String planUndoOf(String name) {
+    return 'Отменить: $name';
+  }
+
+  @override
+  String get planUndoTitle => 'Отменить изменение?';
+
+  @override
+  String get planUndoText => 'Изменение и его отмена останутся в истории.';
+
+  @override
+  String get planUndoAdded => 'Этого больше не будет в плане.';
+
+  @override
+  String get planUndoDeleted => 'Это снова будет в плане.';
+
+  @override
+  String get planUndoRunning => 'Отменяем';
+
+  @override
+  String get planUndone => 'Изменение отменено';
+
+  @override
+  String get planUndoGone => 'Это изменение уже нельзя отменить';
+
+  @override
+  String get planUndoGoneText =>
+      'План изменили на другом устройстве, или начался новый период.';
+
+  @override
+  String planEffectMore(String amount) {
+    return 'С каждой выплаты останется на $amount больше';
+  }
+
+  @override
+  String planEffectLess(String amount) {
+    return 'С каждой выплаты останется на $amount меньше';
+  }
+
+  @override
+  String planEffectShort(String date, String now, String was) {
+    return 'При осторожном доходе $date не хватит $now вместо $was.';
+  }
+
+  @override
+  String planEffectMoves(String from, String to) {
+    return 'При осторожном доходе первая нехватка будет не $from, а $to.';
+  }
+
+  @override
+  String get planEffectNone =>
+      'Нехватки больше нет даже при осторожном доходе.';
+
+  @override
+  String planEffectNew(String amount, String date) {
+    return 'При осторожном доходе $date не хватит $amount.';
+  }
+
+  @override
+  String get lineWhat => 'лекарства, ремонт, помощь близким';
+
+  @override
+  String get lineEachText => 'на каждый период, остаток идёт в резерв';
+
+  @override
+  String get lineOverstatedText =>
+      'Задайте сумму для людей и на непредвиденное.';
+
+  @override
+  String get lineOverstatedInPlan =>
+      'Задайте сумму для людей и на непредвиденное в разделе «План».';
+
+  @override
+  String get lineSetAmount => 'Задать сумму';
+
+  @override
+  String get lineAccount => 'Держать резерв на счёте';
+
+  @override
+  String get lineAccountText =>
+      'Что останется от этой суммы в конце периода, остаётся там как резерв.';
+
+  @override
+  String get lineNoAccount =>
+      'Сначала добавьте повседневный счёт: на нём хранится резерв.';
+
+  @override
+  String get lineNoDataText =>
+      'Нужен хотя бы 1 закрытый период с такими расходами.';
+
+  @override
+  String get eventsNone =>
+      'Отпуск, страховка, подарки: то, что бывает раз в год.';
+
+  @override
+  String get eventAdd => 'Добавить событие';
+
+  @override
+  String get eventNew => 'Новое событие';
+
+  @override
+  String get eventKind => 'Событие года';
+
+  @override
+  String get eventAddIt => 'Добавить событие';
+
+  @override
+  String get eventAmount => 'Ожидаемая сумма';
+
+  @override
+  String get eventOnDate => 'Дата';
+
+  @override
+  String get eventInMonth => 'Месяц';
+
+  @override
+  String get eventDate => 'День';
+
+  @override
+  String get eventDateMissing => 'Выберите день события.';
+
+  @override
+  String get eventMonthMissing => 'Выберите месяц события.';
+
+  @override
+  String get eventMonthHint =>
+      'Оно попадёт в период, где есть 1-е число этого месяца.';
+
+  @override
+  String get eventRepeat => 'Повторять';
+
+  @override
+  String get eventEveryYear => 'Каждый год';
+
+  @override
+  String get eventOnce => 'Один раз';
+
+  @override
+  String eventEachYear(String date) {
+    return '$date, каждый год';
+  }
+
+  @override
+  String eventCountsFrom(String date) {
+    return 'Считается начиная с события $date.';
+  }
+
+  @override
+  String get feedAfterPlan => 'На повседневных счетах минус план и резерв';
+
+  @override
+  String breakdownOn(String account) {
+    return 'На счёте $account';
+  }
+
+  @override
+  String breakdownSpentOf(String day, String spent, String planned) {
+    return '$day, потрачено $spent из $planned';
+  }
+
+  @override
+  String breakdownLine(String planned, String spent) {
+    return '$planned на период, потрачено $spent';
+  }
+
+  @override
+  String get reserveIn => 'В резерве';
+
+  @override
+  String reserveOn(String account) {
+    return 'На счёте $account, не входит в «можно потратить»';
+  }
+
+  @override
+  String get reserveLine => 'Сумма на каждый период';
+
+  @override
+  String get reserveLeft => 'Осталось в этом периоде';
+
+  @override
+  String get reserveLineLater => 'Действует со следующей выплаты.';
+
+  @override
+  String get reserveExpenses => 'Расходы этого периода';
+
+  @override
+  String reserveByLine(String amount) {
+    return 'из суммы на период $amount';
+  }
+
+  @override
+  String reserveByReserve(String amount) {
+    return 'из резерва $amount';
+  }
+
+  @override
+  String reserveUncovered(String amount) {
+    return 'не покрыто $amount';
+  }
+
+  @override
+  String get reserveEmpty => 'Он пополняется сам';
+
+  @override
+  String get reserveEmptyText =>
+      'Когда период закрывается, сюда переходит неизрасходованная часть суммы для людей и на непредвиденное.';
+
+  @override
+  String get reserveChange => 'Сменить счёт';
+
+  @override
+  String reserveReplenish(String from, String to) {
+    return 'Остаток за $from – $to';
+  }
+
+  @override
+  String get reserveReplenishOther => 'Остаток закрытого периода';
+
+  @override
+  String get reserveConsume => 'Сверх суммы на период';
+
+  @override
+  String get reserveCorrection => 'Поправка закрытого периода';
+
+  @override
+  String planUndoFrom(String date) {
+    return 'Действует с $date';
   }
 }

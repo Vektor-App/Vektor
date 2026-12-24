@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../done_message.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import 'date_field.dart';
@@ -97,6 +98,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
         AppCard(
           child: Column(

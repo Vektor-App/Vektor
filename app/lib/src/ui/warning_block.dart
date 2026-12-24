@@ -61,7 +61,8 @@ class WarningBlock extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       WholeWords(title, style: bold),
-                      if (text case final text?) Text(text, style: bodySmall),
+                      if (text case final text?)
+                        WholeWords(text, style: bodySmall!),
                     ],
                   ),
                 ),

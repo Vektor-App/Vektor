@@ -854,6 +854,289 @@ class TransactionHistoryCompanion extends UpdateCompanion<ReplicaRow> {
   }
 }
 
+class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PeriodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'periods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $PeriodsTable createAlias(String alias) {
+    return $PeriodsTable(attachedDatabase, alias);
+  }
+}
+
+class PeriodsCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const PeriodsCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PeriodsCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PeriodsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return PeriodsCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PeriodsCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReserveEntriesTable extends ReserveEntries
+    with TableInfo<$ReserveEntriesTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReserveEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reserve_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $ReserveEntriesTable createAlias(String alias) {
+    return $ReserveEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class ReserveEntriesCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const ReserveEntriesCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReserveEntriesCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReserveEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return ReserveEntriesCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReserveEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $FeedCacheTable extends FeedCache
     with TableInfo<$FeedCacheTable, FeedRow> {
   @override
@@ -1857,6 +2140,8 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $TransactionHistoryTable transactionHistory =
       $TransactionHistoryTable(this);
+  late final $PeriodsTable periods = $PeriodsTable(this);
+  late final $ReserveEntriesTable reserveEntries = $ReserveEntriesTable(this);
   late final $FeedCacheTable feedCache = $FeedCacheTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
@@ -1872,6 +2157,8 @@ abstract class _$LocalDb extends GeneratedDatabase {
     planVersions,
     transactions,
     transactionHistory,
+    periods,
+    reserveEntries,
     feedCache,
     syncState,
     outbox,
@@ -2708,6 +2995,283 @@ typedef $$TransactionHistoryTableProcessedTableManager =
       ReplicaRow,
       PrefetchHooks Function()
     >;
+typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
+  required String id,
+  required String json,
+  Value<int> rowid,
+});
+typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
+  Value<String> id,
+  Value<String> json,
+  Value<int> rowid,
+});
+
+class $$PeriodsTableFilterComposer extends Composer<_$LocalDb, $PeriodsTable> {
+  $$PeriodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PeriodsTableOrderingComposer
+    extends Composer<_$LocalDb, $PeriodsTable> {
+  $$PeriodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PeriodsTableAnnotationComposer
+    extends Composer<_$LocalDb, $PeriodsTable> {
+  $$PeriodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$PeriodsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $PeriodsTable,
+          ReplicaRow,
+          $$PeriodsTableFilterComposer,
+          $$PeriodsTableOrderingComposer,
+          $$PeriodsTableAnnotationComposer,
+          $$PeriodsTableCreateCompanionBuilder,
+          $$PeriodsTableUpdateCompanionBuilder,
+          (ReplicaRow, BaseReferences<_$LocalDb, $PeriodsTable, ReplicaRow>),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$PeriodsTableTableManager(_$LocalDb db, $PeriodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PeriodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PeriodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PeriodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => PeriodsCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String json,
+            Value<int> rowid = const Value.absent(),
+          }) => PeriodsCompanion.insert(id: id, json: json, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PeriodsTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $PeriodsTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PeriodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $PeriodsTable,
+      ReplicaRow,
+      $$PeriodsTableFilterComposer,
+      $$PeriodsTableOrderingComposer,
+      $$PeriodsTableAnnotationComposer,
+      $$PeriodsTableCreateCompanionBuilder,
+      $$PeriodsTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $PeriodsTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ReserveEntriesTableCreateCompanionBuilder =
+    ReserveEntriesCompanion Function({
+      required String id,
+      required String json,
+      Value<int> rowid,
+    });
+typedef $$ReserveEntriesTableUpdateCompanionBuilder =
+    ReserveEntriesCompanion Function({
+      Value<String> id,
+      Value<String> json,
+      Value<int> rowid,
+    });
+
+class $$ReserveEntriesTableFilterComposer
+    extends Composer<_$LocalDb, $ReserveEntriesTable> {
+  $$ReserveEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReserveEntriesTableOrderingComposer
+    extends Composer<_$LocalDb, $ReserveEntriesTable> {
+  $$ReserveEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReserveEntriesTableAnnotationComposer
+    extends Composer<_$LocalDb, $ReserveEntriesTable> {
+  $$ReserveEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$ReserveEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $ReserveEntriesTable,
+          ReplicaRow,
+          $$ReserveEntriesTableFilterComposer,
+          $$ReserveEntriesTableOrderingComposer,
+          $$ReserveEntriesTableAnnotationComposer,
+          $$ReserveEntriesTableCreateCompanionBuilder,
+          $$ReserveEntriesTableUpdateCompanionBuilder,
+          (
+            ReplicaRow,
+            BaseReferences<_$LocalDb, $ReserveEntriesTable, ReplicaRow>,
+          ),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$ReserveEntriesTableTableManager(_$LocalDb db, $ReserveEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReserveEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReserveEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReserveEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => ReserveEntriesCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String json,
+                Value<int> rowid = const Value.absent(),
+              }) => ReserveEntriesCompanion.insert(
+                id: id,
+                json: json,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReserveEntriesTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $ReserveEntriesTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReserveEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $ReserveEntriesTable,
+      ReplicaRow,
+      $$ReserveEntriesTableFilterComposer,
+      $$ReserveEntriesTableOrderingComposer,
+      $$ReserveEntriesTableAnnotationComposer,
+      $$ReserveEntriesTableCreateCompanionBuilder,
+      $$ReserveEntriesTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $ReserveEntriesTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
 typedef $$FeedCacheTableCreateCompanionBuilder = FeedCacheCompanion Function({
   Value<int> id,
   required String json,
@@ -3336,6 +3900,10 @@ class $LocalDbManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$TransactionHistoryTableTableManager get transactionHistory =>
       $$TransactionHistoryTableTableManager(_db, _db.transactionHistory);
+  $$PeriodsTableTableManager get periods =>
+      $$PeriodsTableTableManager(_db, _db.periods);
+  $$ReserveEntriesTableTableManager get reserveEntries =>
+      $$ReserveEntriesTableTableManager(_db, _db.reserveEntries);
   $$FeedCacheTableTableManager get feedCache =>
       $$FeedCacheTableTableManager(_db, _db.feedCache);
   $$SyncStateTableTableManager get syncState =>

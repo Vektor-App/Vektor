@@ -1626,8 +1626,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Forecast without a contingency reserve, most likely overstated';
 
   @override
-  String get roadOverstatedText =>
-      'Yearly events, savings and debts are not subtracted yet.';
+  String get roadOverstatedText => 'Savings and debts are not subtracted yet.';
 
   @override
   String get roadUnsent =>
@@ -1897,5 +1896,329 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String transactionIncluded(String account, String moment) {
     return 'The balance of $account is from $moment. Transactions before that time are in it already and do not change it.';
+  }
+
+  @override
+  String get planNote => 'Changes here do not rewrite closed periods.';
+
+  @override
+  String get planSaved => 'The plan is saved';
+
+  @override
+  String get planCover => 'Each payout has to cover';
+
+  @override
+  String get planCoverNoEvents => 'Without yearly events.';
+
+  @override
+  String get planCoverNoPayments =>
+      'Without payments that do not come every period.';
+
+  @override
+  String planCoverIncome(String cautious, String usual) {
+    return 'Expected $cautious to $usual.';
+  }
+
+  @override
+  String get planGone => 'It is not in the plan any more';
+
+  @override
+  String get planGoneText => 'It or its account was deleted on another device.';
+
+  @override
+  String get planDelete => 'Delete from the plan';
+
+  @override
+  String get planDeleteTitle => 'Delete from the plan?';
+
+  @override
+  String get planDeleteHint => 'Closed periods keep it.';
+
+  @override
+  String get planDeleted => 'It is deleted from the plan';
+
+  @override
+  String planDeletedFrom(String date) {
+    return 'Deleted from $date';
+  }
+
+  @override
+  String get planDeletedFromText => 'Until then it can still be changed.';
+
+  @override
+  String planDeletedMissing(String date) {
+    return 'Choose a day before $date in “From”.';
+  }
+
+  @override
+  String planDeletedLater(String date) {
+    return 'from $date: deleted from the plan';
+  }
+
+  @override
+  String get planHistory => 'Plan history';
+
+  @override
+  String planLastChange(String date) {
+    return 'Last change on $date';
+  }
+
+  @override
+  String planChangedFrom(String day, String date) {
+    return '$day, from $date';
+  }
+
+  @override
+  String planHistoryAdded(String name) {
+    return '$name added';
+  }
+
+  @override
+  String planHistoryDeleted(String name) {
+    return '$name deleted';
+  }
+
+  @override
+  String planHistoryUndone(String name) {
+    return '$name, undone';
+  }
+
+  @override
+  String planReasonSaid(String reason) {
+    return '“$reason”';
+  }
+
+  @override
+  String get planUndoNote => 'Undo is available until the next period begins.';
+
+  @override
+  String planUndoOf(String name) {
+    return 'Undo: $name';
+  }
+
+  @override
+  String get planUndoTitle => 'Undo the change?';
+
+  @override
+  String get planUndoText => 'The change and its undo stay in the history.';
+
+  @override
+  String get planUndoAdded => 'It will not be in the plan any more.';
+
+  @override
+  String get planUndoDeleted => 'It will be in the plan again.';
+
+  @override
+  String get planUndoRunning => 'Undoing';
+
+  @override
+  String get planUndone => 'The change is undone';
+
+  @override
+  String get planUndoGone => 'This change cannot be undone any more';
+
+  @override
+  String get planUndoGoneText =>
+      'The plan has changed on another device, or a new period has begun.';
+
+  @override
+  String planEffectMore(String amount) {
+    return '$amount more with each payout';
+  }
+
+  @override
+  String planEffectLess(String amount) {
+    return '$amount less with each payout';
+  }
+
+  @override
+  String planEffectShort(String date, String now, String was) {
+    return 'If income is cautious, on $date you are short by $now instead of $was.';
+  }
+
+  @override
+  String planEffectMoves(String from, String to) {
+    return 'If income is cautious, the first shortfall moves from $from to $to.';
+  }
+
+  @override
+  String get planEffectNone =>
+      'There is no shortfall any more, even if income is cautious.';
+
+  @override
+  String planEffectNew(String amount, String date) {
+    return 'If income is cautious, you will be short by $amount on $date.';
+  }
+
+  @override
+  String get lineWhat => 'medicine, repairs, help to others';
+
+  @override
+  String get lineEachText => 'for each period, the rest goes to the reserve';
+
+  @override
+  String get lineOverstatedText =>
+      'Set an amount for people and the unexpected.';
+
+  @override
+  String get lineOverstatedInPlan =>
+      'Set an amount for people and the unexpected in the Plan section.';
+
+  @override
+  String get lineSetAmount => 'Set the amount';
+
+  @override
+  String get lineAccount => 'Keep the reserve on';
+
+  @override
+  String get lineAccountText =>
+      'What is left of the line at the end of a period stays there as a reserve.';
+
+  @override
+  String get lineNoAccount =>
+      'Add an everyday account first: the reserve is kept on it.';
+
+  @override
+  String get lineNoDataText =>
+      'At least 1 closed period with labelled expenses needed.';
+
+  @override
+  String get eventsNone =>
+      'A holiday, insurance, gifts: what comes once a year.';
+
+  @override
+  String get eventAdd => 'Add an event';
+
+  @override
+  String get eventNew => 'New event';
+
+  @override
+  String get eventKind => 'Yearly event';
+
+  @override
+  String get eventAddIt => 'Add the event';
+
+  @override
+  String get eventAmount => 'Expected amount';
+
+  @override
+  String get eventOnDate => 'A date';
+
+  @override
+  String get eventInMonth => 'A month';
+
+  @override
+  String get eventDate => 'Date';
+
+  @override
+  String get eventDateMissing => 'Choose the date of the event.';
+
+  @override
+  String get eventMonthMissing => 'Choose the month of the event.';
+
+  @override
+  String get eventMonthHint =>
+      'It is counted in the period that has the 1st of that month.';
+
+  @override
+  String get eventRepeat => 'Repeat';
+
+  @override
+  String get eventEveryYear => 'Every year';
+
+  @override
+  String get eventOnce => 'Only once';
+
+  @override
+  String eventEachYear(String date) {
+    return '$date, every year';
+  }
+
+  @override
+  String eventCountsFrom(String date) {
+    return 'It counts from the event on $date.';
+  }
+
+  @override
+  String get feedAfterPlan =>
+      'In everyday accounts, less the plan and the reserve';
+
+  @override
+  String breakdownOn(String account) {
+    return 'On $account';
+  }
+
+  @override
+  String breakdownSpentOf(String day, String spent, String planned) {
+    return '$day, spent $spent of $planned';
+  }
+
+  @override
+  String breakdownLine(String planned, String spent) {
+    return '$planned for the period, spent $spent';
+  }
+
+  @override
+  String get reserveIn => 'In the reserve';
+
+  @override
+  String reserveOn(String account) {
+    return 'On $account, not part of “can spend”';
+  }
+
+  @override
+  String get reserveLine => 'Line for each period';
+
+  @override
+  String get reserveLeft => 'Left in this period';
+
+  @override
+  String get reserveLineLater => 'It counts from the next payout on.';
+
+  @override
+  String get reserveExpenses => 'Expenses of this period';
+
+  @override
+  String reserveByLine(String amount) {
+    return 'from the line $amount';
+  }
+
+  @override
+  String reserveByReserve(String amount) {
+    return 'from the reserve $amount';
+  }
+
+  @override
+  String reserveUncovered(String amount) {
+    return 'not covered $amount';
+  }
+
+  @override
+  String get reserveEmpty => 'It fills by itself';
+
+  @override
+  String get reserveEmptyText =>
+      'When a period closes, the unspent part of “for people and the unexpected” comes here.';
+
+  @override
+  String get reserveChange => 'Change the account';
+
+  @override
+  String reserveReplenish(String from, String to) {
+    return 'Rest of $from – $to';
+  }
+
+  @override
+  String get reserveReplenishOther => 'Rest of a closed period';
+
+  @override
+  String get reserveConsume => 'Not covered by the line';
+
+  @override
+  String get reserveCorrection => 'Correction of a closed period';
+
+  @override
+  String planUndoFrom(String date) {
+    return 'From $date';
   }
 }

@@ -235,7 +235,7 @@ class _History extends StatelessWidget {
           events: [
             for (final event in changes)
               switch (event) {
-                AmountChange(:final at, :final was, :final became) => (
+                AmountChange(:final at, :final was, :final became) => RoadEvent(
                   title: texts.transactionAmountChanged,
                   time: moment(at),
                   change: (
@@ -243,24 +243,24 @@ class _History extends StatelessWidget {
                     became: moneyText(context, became),
                   ),
                 ),
-                AccountChange(:final at, :final was, :final became) => (
-                  title: texts.transactionAccountChanged,
-                  time: moment(at),
-                  change: (
-                    was: _nameOf(texts, accounts, was),
-                    became: _nameOf(texts, accounts, became),
+                AccountChange(:final at, :final was, :final became) =>
+                  RoadEvent(
+                    title: texts.transactionAccountChanged,
+                    time: moment(at),
+                    change: (
+                      was: _nameOf(texts, accounts, was),
+                      became: _nameOf(texts, accounts, became),
+                    ),
                   ),
-                ),
-                MomentChange(:final at, :final was, :final became) => (
+                MomentChange(:final at, :final was, :final became) => RoadEvent(
                   title: texts.transactionMomentChanged,
                   time: moment(at),
                   change: (was: moment(was), became: moment(became)),
                 ),
               },
-            (
+            RoadEvent(
               title: texts.transactionRecorded,
               time: _sourceText(texts, transaction.source),
-              change: null,
             ),
           ],
         ),

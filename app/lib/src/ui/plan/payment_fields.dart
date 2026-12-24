@@ -21,6 +21,7 @@ class FrequencyFields extends StatelessWidget {
     required this.input,
     required this.today,
     required this.firstDay,
+    required this.nextPayout,
     required this.onChanged,
     this.from,
     this.onFrom,
@@ -34,6 +35,9 @@ class FrequencyFields extends StatelessWidget {
 
   /// Of the current period: a date in a closed one has no effect.
   final LocalDate? firstDay;
+
+  /// The next one that is expected, in the past while it is late.
+  final LocalDate? nextPayout;
 
   /// A new payment begins on this day. Null: it is not a new one.
   final LocalDate? from;
@@ -64,8 +68,14 @@ class FrequencyFields extends StatelessWidget {
     }
 
     final date = input.lastBefore(from);
+    if (date == null || date.compareTo(firstDay) < 0) return null;
 
-    return date == null || date.compareTo(firstDay) < 0 ? null : date;
+    // While the payout is late, those after its day are of the next period and
+    // are not subtracted now anyway.
+    return switch (nextPayout) {
+      final payout? when date.compareTo(payout) >= 0 => null,
+      _ => date,
+    };
   }
 
   @override

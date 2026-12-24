@@ -66,9 +66,15 @@ class CanSpendBlock extends StatelessWidget {
             final (unit, line) = switch (day) {
               PayoutDay.none => (
                 null,
-                terms.any((term) => term.kind == CanSpendTermKind.payments)
-                    ? texts.feedAfterPayments
-                    : texts.feedInAccounts,
+                switch ({for (final term in terms) term.kind}
+                  ..remove(CanSpendTermKind.balances)) {
+                  final others when others.isEmpty => texts.feedInAccounts,
+                  final others
+                      when others.length == 1 &&
+                          others.contains(CanSpendTermKind.payments) =>
+                    texts.feedAfterPayments,
+                  _ => texts.feedAfterPlan,
+                },
               ),
               PayoutDay.ahead when isNegative => (
                 null,

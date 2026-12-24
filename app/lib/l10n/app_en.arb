@@ -1069,7 +1069,7 @@
     }
   },
   "roadOverstated": "Forecast without a contingency reserve, most likely overstated",
-  "roadOverstatedText": "Yearly events, savings and debts are not subtracted yet.",
+  "roadOverstatedText": "Savings and debts are not subtracted yet.",
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
   "payoutsFree": "Free after the payout",
@@ -1245,6 +1245,311 @@
         "type": "String"
       },
       "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "planNote": "Changes here do not rewrite closed periods.",
+  "planSaved": "The plan is saved",
+  "planCover": "Each payout has to cover",
+  "planCoverNoEvents": "Without yearly events.",
+  "planCoverNoPayments": "Without payments that do not come every period.",
+  "planCoverIncome": "Expected {cautious} to {usual}.",
+  "@planCoverIncome": {
+    "placeholders": {
+      "cautious": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      }
+    }
+  },
+  "planGone": "It is not in the plan any more",
+  "planGoneText": "It or its account was deleted on another device.",
+  "planDelete": "Delete from the plan",
+  "planDeleteTitle": "Delete from the plan?",
+  "planDeleteHint": "Closed periods keep it.",
+  "planDeleted": "It is deleted from the plan",
+  "planDeletedFrom": "Deleted from {date}",
+  "@planDeletedFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDeletedFromText": "Until then it can still be changed.",
+  "planDeletedMissing": "Choose a day before {date} in “From”.",
+  "@planDeletedMissing": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDeletedLater": "from {date}: deleted from the plan",
+  "@planDeletedLater": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planHistory": "Plan history",
+  "planLastChange": "Last change on {date}",
+  "@planLastChange": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planChangedFrom": "{day}, from {date}",
+  "@planChangedFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planHistoryAdded": "{name} added",
+  "@planHistoryAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planHistoryDeleted": "{name} deleted",
+  "@planHistoryDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planHistoryUndone": "{name}, undone",
+  "@planHistoryUndone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planReasonSaid": "“{reason}”",
+  "@planReasonSaid": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "planUndoNote": "Undo is available until the next period begins.",
+  "planUndoOf": "Undo: {name}",
+  "@planUndoOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planUndoTitle": "Undo the change?",
+  "planUndoText": "The change and its undo stay in the history.",
+  "planUndoAdded": "It will not be in the plan any more.",
+  "planUndoDeleted": "It will be in the plan again.",
+  "planUndoRunning": "Undoing",
+  "planUndone": "The change is undone",
+  "planUndoGone": "This change cannot be undone any more",
+  "planUndoGoneText": "The plan has changed on another device, or a new period has begun.",
+  "planEffectMore": "{amount} more with each payout",
+  "@planEffectMore": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planEffectLess": "{amount} less with each payout",
+  "@planEffectLess": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planEffectShort": "If income is cautious, on {date} you are short by {now} instead of {was}.",
+  "@planEffectShort": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "planEffectMoves": "If income is cautious, the first shortfall moves from {from} to {to}.",
+  "@planEffectMoves": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planEffectNone": "There is no shortfall any more, even if income is cautious.",
+  "planEffectNew": "If income is cautious, you will be short by {amount} on {date}.",
+  "@planEffectNew": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lineWhat": "medicine, repairs, help to others",
+  "lineEachText": "for each period, the rest goes to the reserve",
+  "lineOverstatedText": "Set an amount for people and the unexpected.",
+  "lineOverstatedInPlan": "Set an amount for people and the unexpected in the Plan section.",
+  "lineSetAmount": "Set the amount",
+  "lineAccount": "Keep the reserve on",
+  "lineAccountText": "What is left of the line at the end of a period stays there as a reserve.",
+  "lineNoAccount": "Add an everyday account first: the reserve is kept on it.",
+  "lineNoDataText": "At least 1 closed period with labelled expenses needed.",
+  "eventsNone": "A holiday, insurance, gifts: what comes once a year.",
+  "eventAdd": "Add an event",
+  "eventNew": "New event",
+  "eventKind": "Yearly event",
+  "eventAddIt": "Add the event",
+  "eventAmount": "Expected amount",
+  "eventOnDate": "A date",
+  "eventInMonth": "A month",
+  "eventDate": "Date",
+  "eventDateMissing": "Choose the date of the event.",
+  "eventMonthMissing": "Choose the month of the event.",
+  "eventMonthHint": "It is counted in the period that has the 1st of that month.",
+  "eventRepeat": "Repeat",
+  "eventEveryYear": "Every year",
+  "eventOnce": "Only once",
+  "eventEachYear": "{date}, every year",
+  "@eventEachYear": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCountsFrom": "It counts from the event on {date}.",
+  "@eventCountsFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "feedAfterPlan": "In everyday accounts, less the plan and the reserve",
+  "breakdownOn": "On {account}",
+  "@breakdownOn": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownSpentOf": "{day}, spent {spent} of {planned}",
+  "@breakdownSpentOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "planned": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownLine": "{planned} for the period, spent {spent}",
+  "@breakdownLine": {
+    "placeholders": {
+      "planned": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveIn": "In the reserve",
+  "reserveOn": "On {account}, not part of “can spend”",
+  "@reserveOn": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveLine": "Line for each period",
+  "reserveLeft": "Left in this period",
+  "reserveLineLater": "It counts from the next payout on.",
+  "reserveExpenses": "Expenses of this period",
+  "reserveByLine": "from the line {amount}",
+  "@reserveByLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveByReserve": "from the reserve {amount}",
+  "@reserveByReserve": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveUncovered": "not covered {amount}",
+  "@reserveUncovered": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveEmpty": "It fills by itself",
+  "reserveEmptyText": "When a period closes, the unspent part of “for people and the unexpected” comes here.",
+  "reserveChange": "Change the account",
+  "reserveReplenish": "Rest of {from} – {to}",
+  "@reserveReplenish": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "reserveReplenishOther": "Rest of a closed period",
+  "reserveConsume": "Not covered by the line",
+  "reserveCorrection": "Correction of a closed period",
+  "planUndoFrom": "From {date}",
+  "@planUndoFrom": {
+    "placeholders": {
+      "date": {
         "type": "String"
       }
     }

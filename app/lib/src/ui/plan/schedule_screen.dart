@@ -7,6 +7,7 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../day_text.dart';
+import '../done_message.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -93,6 +94,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
         AppCard(
           child: Column(

@@ -10,6 +10,8 @@ import '../entry.dart';
 import '../money_text.dart';
 import '../payment/payment_screen.dart';
 import '../plan/plan_item_name.dart';
+import '../plan/plan_item_text.dart';
+import '../reserve/reserve_screen.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -127,6 +129,15 @@ class BreakdownScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  onReserve: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReserveScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                      ),
+                    ),
+                  ),
                   today: today,
                 ),
               ),
@@ -202,6 +213,7 @@ class _Terms extends StatelessWidget {
     required this.plan,
     required this.today,
     required this.onPayment,
+    required this.onReserve,
   });
 
   final FeedView feed;
@@ -213,6 +225,7 @@ class _Terms extends StatelessWidget {
 
   /// Opens a payment.
   final void Function(String itemId, LocalDate occurrence) onPayment;
+  final VoidCallback onReserve;
 
   @override
   Widget build(BuildContext context) {
@@ -243,28 +256,76 @@ class _Terms extends StatelessWidget {
                   : null,
             ),
           ),
-          for (final CanSpendItem(:id, :amount, :occurrence) in items)
-            if (kind == CanSpendTermKind.balances)
-              _Row(
-                child: AmountLine(
-                  label: names[id] ?? '',
-                  amount: amount,
-                  style: itemStyle,
-                ),
-              )
-            else if (kind == CanSpendTermKind.payments)
-              Entry(
-                title:
-                    paymentOn(plan, id, occurrence!)?.name ?? texts.paymentKind,
-                text: dayText(context, occurrence, today: today),
-                value: moneyText(context, Money(0, amount.currency) - amount),
-                onTap: _canMark(id, occurrence)
-                    ? () => onPayment(id, occurrence)
-                    : null,
-              ),
+          for (final item in items) ?_item(context, kind, item, itemStyle),
         ],
       ],
     );
+  }
+
+  /// Null when the line of the term says it all.
+  Widget? _item(
+    BuildContext context,
+    CanSpendTermKind kind,
+    CanSpendItem item,
+    TextStyle style,
+  ) {
+    final texts = AppLocalizations.of(context);
+    final CanSpendItem(:id, :amount, :occurrence, :planned, :spent) = item;
+    final hasSpent = planned != null && spent != null && spent.minor != 0;
+    final size = moneyText(context, Money(0, amount.currency) - amount);
+
+    switch (kind) {
+      case CanSpendTermKind.balances:
+        return _Row(
+          child: AmountLine(
+            label: names[id] ?? '',
+            amount: amount,
+            style: style,
+          ),
+        );
+      case CanSpendTermKind.payments:
+        return Entry(
+          title: paymentOn(plan, id, occurrence!)?.name ?? texts.paymentKind,
+          text: dayText(context, occurrence, today: today),
+          value: size,
+          onTap: _canMark(id, occurrence)
+              ? () => onPayment(id, occurrence)
+              : null,
+        );
+      case CanSpendTermKind.events:
+        final event = eventOn(plan, id, occurrence!);
+        final day = occurrenceText(context, event, occurrence, today: today);
+
+        return Entry(
+          title: event?.name ?? texts.eventKind,
+          text: hasSpent
+              ? texts.breakdownSpentOf(
+                  day,
+                  moneyText(context, spent),
+                  moneyText(context, planned),
+                )
+              : day,
+          value: size,
+          onTap: null,
+        );
+      case CanSpendTermKind.reserve:
+        return Entry(
+          title: texts.breakdownOn(names[id] ?? texts.transactionNoAccount),
+          onTap: onReserve,
+        );
+      case CanSpendTermKind.line:
+        return hasSpent
+            ? _Row(
+                child: Text(
+                  texts.breakdownLine(
+                    moneyText(context, planned),
+                    moneyText(context, spent),
+                  ),
+                  style: style,
+                ),
+              )
+            : null;
+    }
   }
 
   /// An older server does not say it.

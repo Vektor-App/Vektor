@@ -85,6 +85,10 @@ class FakeServer {
   final transactions = <String, Map<String, Object?>>{};
   final transactionHistory = <Map<String, Object?>>[];
 
+  /// The rows of the periods, and of what went to the reserve and out of it.
+  final periods = <Map<String, Object?>>[];
+  final reserveEntries = <Map<String, Object?>>[];
+
   /// What `markPayment` has set, by the payment as `item date`.
   final paymentMarks = <String, ({PaymentMark mark, String? transactionId})>{};
 
@@ -180,11 +184,52 @@ class FakeServer {
     'became': became,
   });
 
-  /// Gives the id of the item, [itemId] for another version of it.
+  /// A closed period from [start] to the day before [end].
+  String addClosedPeriod(String start, String end) {
+    final id =
+        '00000000-0000-4000-a002-${'${periods.length}'.padLeft(12, '0')}';
+    periods.add({
+      'id': id,
+      'kind': 'regular',
+      'status': 'closed',
+      'start_date': start,
+      'end_date': end,
+      'closed_at': '${end}T09:30:00.000Z',
+    });
+
+    return id;
+  }
+
+  /// In minor units, on top of the entries before it.
+  void addReserveEntry(
+    String kind,
+    int amount, {
+    required String at,
+    String? periodId,
+  }) {
+    final was = reserveEntries.lastOrNull?['became'] as int? ?? 0;
+    reserveEntries.add({
+      'id':
+          '00000000-0000-4000-a003-${'${reserveEntries.length}'.padLeft(12, '0')}',
+      'kind': kind,
+      'amount': amount,
+      'period_id': periodId,
+      'was': was,
+      'became': was + amount,
+      'at': at,
+    });
+  }
+
+  /// Gives the id of the item, [itemId] for another version of it. Without
+  /// [data] it is deleted.
   String addPlanVersion(
-    PlanItemData data, {
+    PlanItemData? data, {
     String from = '2026-12-01',
     String? itemId,
+    String? kind,
+    String? reason,
+    PlanItemData? was,
+    String at = '2026-12-24T09:00:00.000Z',
   }) {
     String id(String group) =>
         '00000000-0000-4000-$group-${'${planVersions.length}'.padLeft(12, '0')}';
@@ -193,13 +238,19 @@ class FakeServer {
       'id': id('a001'),
       'item_id': item,
       'seq': planVersions.where((row) => row['item_id'] == item).length + 1,
-      'kind': itemId == null ? 'added' : 'changed',
+      'kind':
+          kind ??
+          (itemId == null
+              ? 'added'
+              : data == null
+              ? 'deleted'
+              : 'changed'),
       'effective_from': from,
-      'reason': null,
-      'data': data.toJson(),
-      'was': null,
+      'reason': reason,
+      'data': data?.toJson(),
+      'was': was?.toJson(),
       'goal_dates': null,
-      'created_at': '2026-12-24T09:00:00.000Z',
+      'created_at': at,
     });
 
     return item;
@@ -326,6 +377,10 @@ class FakeServer {
           _upsert('accounts', id, row),
         for (final row in planVersions)
           _upsert('plan_versions', row['id']! as String, row),
+        for (final row in periods)
+          _upsert('periods', row['id']! as String, row),
+        for (final row in reserveEntries)
+          _upsert('reserve_entries', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in transactions.entries)
           _upsert('transactions', id, row),
         for (final row in transactionHistory)
@@ -431,14 +486,49 @@ class FakeServer {
 
         return null;
       case 'addPlanItem' || 'revisePlanItem':
+        final from = payload['effectiveFrom']! as String;
         final itemId = addPlanVersion(
           PlanItemData.fromJson(payload['data']),
-          from: payload['effectiveFrom']! as String,
+          from: from,
           itemId: payload['itemId'] as String?,
+          reason: payload['reason'] as String?,
+          was: _planItem(payload['itemId'])?.at(LocalDate.parse(from)),
+          at: '2026-12-24T12:00:00.000Z',
         );
         change();
 
         return type == 'addPlanItem' ? {'itemId': itemId} : null;
+      case 'deletePlanItem':
+        final from = payload['effectiveFrom']! as String;
+        addPlanVersion(
+          null,
+          from: from,
+          itemId: payload['itemId']! as String,
+          reason: payload['reason'] as String?,
+          was: _planItem(payload['itemId'])?.at(LocalDate.parse(from)),
+          at: '2026-12-24T12:00:00.000Z',
+        );
+        change();
+
+        return null;
+      case 'undoPlanVersion':
+        final id = payload['itemId']! as String;
+        final item = _planItem(id)!;
+        final PlanVersion(:effectiveFrom) = item.made.last;
+        addPlanVersion(
+          PlanItem(
+            id: id,
+            versions: item.made.sublist(0, item.made.length - 1),
+          ).at(effectiveFrom),
+          from: '$effectiveFrom',
+          itemId: id,
+          kind: 'undo',
+          was: item.at(effectiveFrom),
+          at: '2026-12-24T12:00:00.000Z',
+        );
+        change();
+
+        return null;
       case 'markPayment':
         final {'itemId': id, 'occurrence': date, 'mark': mark} = payload;
         paymentMarks['$id $date'] = (
@@ -516,6 +606,26 @@ class FakeServer {
       default:
         throw ArgumentError.value(type, 'type');
     }
+  }
+
+  PlanItem? _planItem(Object? id) {
+    final rows = planVersions.where((row) => row['item_id'] == id);
+    if (rows.isEmpty) return null;
+
+    return PlanItem(
+      id: id! as String,
+      versions: [
+        for (final row in rows)
+          PlanVersion(
+            id: row['id']! as String,
+            kind: PlanVersionKind.values.byName(row['kind']! as String),
+            effectiveFrom: LocalDate.parse(row['effective_from']! as String),
+            data: row['data'] == null
+                ? null
+                : PlanItemData.fromJson(row['data']),
+          ),
+      ],
+    );
   }
 
   http.Response _login(Map<String, Object?> body) {

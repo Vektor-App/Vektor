@@ -8,7 +8,9 @@ import 'package:vektor_sync/vektor_sync.dart';
 import 'account.dart';
 import 'account_transaction.dart';
 import 'local_db.dart';
+import 'period.dart';
 import 'plan_row.dart';
+import 'reserve_entry.dart';
 import 'settings.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
@@ -59,9 +61,26 @@ class UserData {
   );
 
   /// With all their versions, also the deleted ones.
-  late final Stream<List<PlanItem>> planItems = _db
-      .watchRows(_db.planVersions, readPlanVersion)
-      .map(planItemsOf);
+  late final Stream<List<PlanItem>> planItems = _planRows.map(planItemsOf);
+
+  /// Every change of the plan, the last one first.
+  late final Stream<List<PlanRow>> planHistory = _planRows.map(planHistoryOf);
+
+  late final Stream<List<PlanRow>> _planRows = _db.watchRows(
+    _db.planVersions,
+    readPlanVersion,
+  );
+
+  /// In no order.
+  late final Stream<List<Period>> periods = _db.watchRows(
+    _db.periods,
+    readPeriod,
+  );
+
+  /// Of the contingency reserve, the last one first.
+  late final Stream<List<ReserveEntry>> reserveEntries = _db
+      .watchRows(_db.reserveEntries, readReserveEntry)
+      .map((entries) => [...entries]..sort((a, b) => b.at.compareTo(a.at)));
 
   /// Of all accounts, the last one first. The records of this device that the
   /// server does not have yet are not there.
@@ -162,7 +181,9 @@ class UserData {
     } on DomainError catch (error) {
       // Another device was faster.
       if (error.code == DomainErrorCode.notFound &&
-          (command is DeleteAccount || command is DeleteTransaction)) {
+          (command is DeleteAccount ||
+              command is DeleteTransaction ||
+              command is DeletePlanItem)) {
         return;
       }
 

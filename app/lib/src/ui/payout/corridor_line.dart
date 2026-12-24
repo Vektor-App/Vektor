@@ -16,6 +16,7 @@ class CorridorLine extends StatelessWidget {
     required this.column,
     required this.style,
     this.isShort = false,
+    this.semanticsLabel,
     super.key,
   });
 
@@ -28,6 +29,9 @@ class CorridorLine extends StatelessWidget {
 
   /// The cautious number is a shortfall to look at.
   final bool isShort;
+
+  /// Instead of the [label].
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -42,11 +46,13 @@ class CorridorLine extends StatelessWidget {
             fontWeight: FontWeight.w500,
           );
 
+    final name = Text(label, semanticsLabel: semanticsLabel, style: style);
+
     if (column case final column?) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(label, style: style)),
+          Expanded(child: name),
           for (final (amount, spoken, style) in [
             (cautious, texts.roadCautiousOf(cautious), cautiousStyle),
             (usual, texts.roadUsualOf(usual), _amount(style)),
@@ -67,16 +73,62 @@ class CorridorLine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: style),
+        name,
         if (corridor.usual == corridor.cautious)
-          Text(usual, style: isShort ? cautiousStyle : _amount(style))
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(usual, style: isShort ? cautiousStyle : _amount(style)),
+          )
         else ...[
-          Text(texts.roadCautiousOf(cautious), style: cautiousStyle),
-          Text(texts.roadUsualOf(usual), style: _amount(style)),
+          NamedAmount(
+            name: texts.roadCautious,
+            amount: cautious,
+            semanticsLabel: texts.roadCautiousOf(cautious),
+            style: cautiousStyle,
+          ),
+          NamedAmount(
+            name: texts.roadUsual,
+            amount: usual,
+            semanticsLabel: texts.roadUsualOf(usual),
+            style: _amount(style),
+          ),
         ],
       ],
     );
   }
+}
+
+/// `usual 910.20`. In a large font the amount goes to the next line and gets
+/// smaller, so it is always seen whole.
+class NamedAmount extends StatelessWidget {
+  const NamedAmount({
+    required this.name,
+    required this.amount,
+    required this.semanticsLabel,
+    required this.style,
+    this.alignment = WrapAlignment.start,
+    super.key,
+  });
+
+  final String name;
+  final String amount;
+  final String semanticsLabel;
+  final TextStyle style;
+  final WrapAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: alignment,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 4,
+    children: [
+      ExcludeSemantics(child: Text(name, style: style)),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(amount, semanticsLabel: semanticsLabel, style: style),
+      ),
+    ],
+  );
 }
 
 /// The names of the columns, at the end of the line.

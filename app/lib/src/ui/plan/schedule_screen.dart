@@ -91,6 +91,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           BackHeader(title: texts.payoutDay, subtitle: texts.planChange),
       label: texts.planChangeSave,
       runningLabel: texts.saving,
+      staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
       builder: (errorOf, _) => [
         AppCard(

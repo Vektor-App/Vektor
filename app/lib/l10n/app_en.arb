@@ -792,6 +792,15 @@
   "roadOverstatedText": "Yearly events, savings and debts are not subtracted yet.",
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
+  "payoutsFree": "Free after the payout",
+  "payoutFreeOf": "{day}, free after the payout",
+  "@payoutFreeOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
   "payoutDelayed": "delayed",
   "payoutShort": "Short by {amount}",
   "@payoutShort": {
@@ -864,7 +873,7 @@
   "payoutNothingOut": "No payments or everyday spending are planned yet.",
   "payoutGone": "This payout is not in the forecast any more",
   "accountInUse": "This account is used in the plan",
-  "accountInUseText": "First choose another account for: {items}.",
+  "accountInUseText": "First choose another account in \"Plan\" for: {items}.",
   "@accountInUseText": {
     "placeholders": {
       "items": {

@@ -7,6 +7,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
 import '../money_text.dart';
+import '../payout/corridor_line.dart';
 import '../payout/payout_text.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -159,7 +160,11 @@ class _Chart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.inline,
         children: [
-          _EndLabel(text: texts.roadUsualOf(amount(to.usual)), isDashed: false),
+          _EndLabel(
+            name: texts.roadUsual,
+            amount: amount(to.usual),
+            isDashed: false,
+          ),
           CustomPaint(
             size: Size(
               double.infinity,
@@ -180,7 +185,8 @@ class _Chart extends StatelessWidget {
             ),
           ),
           _EndLabel(
-            text: texts.roadCautiousOf(amount(to.cautious)),
+            name: texts.roadCautious,
+            amount: amount(to.cautious),
             isDashed: true,
           ),
         ],
@@ -191,9 +197,14 @@ class _Chart extends StatelessWidget {
 
 /// Which line it is and where it ends.
 class _EndLabel extends StatelessWidget {
-  const _EndLabel({required this.text, required this.isDashed});
+  const _EndLabel({
+    required this.name,
+    required this.amount,
+    required this.isDashed,
+  });
 
-  final String text;
+  final String name;
+  final String amount;
   final bool isDashed;
 
   @override
@@ -209,9 +220,13 @@ class _EndLabel extends StatelessWidget {
           painter: _SamplePainter(colorScheme.primary, isDashed: isDashed),
         ),
         Flexible(
-          child: Text(
-            text,
-            style: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+          child: NamedAmount(
+            name: name,
+            amount: amount,
+            // The chart says it.
+            semanticsLabel: amount,
+            style: textTheme.labelSmall!.copyWith(fontWeight: FontWeight.w700),
+            alignment: WrapAlignment.end,
           ),
         ),
       ],

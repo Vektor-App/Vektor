@@ -1270,6 +1270,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payouts => 'Payouts';
 
   @override
+  String get payoutsFree => 'Free after the payout';
+
+  @override
+  String payoutFreeOf(String day) {
+    return '$day, free after the payout';
+  }
+
+  @override
   String get payoutDelayed => 'delayed';
 
   @override
@@ -1346,7 +1354,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountInUseText(String items) {
-    return 'First choose another account for: $items.';
+    return 'First choose another account in \"Plan\" for: $items.';
   }
 
   @override

@@ -148,8 +148,6 @@ class PlanSection extends StatelessWidget {
     final next = shown.feed?.canSpend.nextExpectedPayout;
     // A late payout still gets the income of today.
     final from = next == null || next.compareTo(today) < 0 ? today : next;
-    final income =
-        (item.at(from) ?? item.contentFrom(today).first) as ExpectedIncome;
 
     return Entry(
       title: texts.incomeExpected,
@@ -170,8 +168,7 @@ class PlanSection extends StatelessWidget {
         IncomeScreen(
           data: data,
           currency: currency,
-          itemId: item.id,
-          income: income,
+          item: item,
           today: today,
           firstDay: shown.feed?.current.start,
           from: from,

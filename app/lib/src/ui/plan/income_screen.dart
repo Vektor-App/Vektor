@@ -8,6 +8,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../labeled_field.dart';
+import '../picker_scale.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import 'income_fields.dart';
@@ -19,8 +20,7 @@ class IncomeScreen extends StatefulWidget {
   const IncomeScreen({
     required this.data,
     required this.currency,
-    required this.itemId,
-    required this.income,
+    required this.item,
     required this.today,
     required this.firstDay,
     required this.from,
@@ -31,10 +31,9 @@ class IncomeScreen extends StatefulWidget {
 
   /// The primary one.
   final Currency currency;
-  final String itemId;
 
-  /// The one in force on [from].
-  final ExpectedIncome income;
+  /// The expected income with all its versions.
+  final PlanItem item;
 
   /// Of the user.
   final LocalDate today;
@@ -50,7 +49,11 @@ class IncomeScreen extends StatefulWidget {
 }
 
 class _IncomeScreenState extends State<IncomeScreen> {
-  late final _income = IncomeInput.of(context, widget.income);
+  late final _income = IncomeInput.of(
+    context,
+    _on(widget.from) ??
+        widget.item.contentFrom(widget.today).first as ExpectedIncome,
+  );
   final _reason = TextEditingController();
   late var _from = widget.from;
 
@@ -60,6 +63,8 @@ class _IncomeScreenState extends State<IncomeScreen> {
     _reason.dispose();
     super.dispose();
   }
+
+  ExpectedIncome? _on(LocalDate day) => widget.item.at(day) as ExpectedIncome?;
 
   Future<void> _handleFromTap() async {
     final IncomeScreen(:today, :firstDay) = widget;
@@ -71,9 +76,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
       currentDate: date(today),
       firstDate: firstDay == null ? DateTime(2000) : date(firstDay),
       lastDate: DateTime(today.year + 10, 12, 31),
-      // In a larger font the days of Material do not fit.
-      builder: (_, child) =>
-          MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
+      builder: (_, child) => PickerScale(child: child!),
     );
 
     if (day != null && mounted) setState(() => _from = dayOf(day));
@@ -82,11 +85,11 @@ class _IncomeScreenState extends State<IncomeScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final IncomeScreen(:data, :currency, :itemId, :today) = widget;
+    final IncomeScreen(:data, :currency, :item, :today) = widget;
 
     final income = _income.read(currency);
     final reason = _reason.text.trim();
-    final isSame = '${income?.toJson()}' == '${widget.income.toJson()}';
+    final isSame = '${income?.toJson()}' == '${_on(_from)?.toJson()}';
     final missing =
         _income.missing(texts, currency) ??
         (isSame
@@ -101,7 +104,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
           ? null
           : (id) => RevisePlanItem(
               id,
-              itemId: itemId,
+              itemId: item.id,
               data: income!,
               effectiveFrom: _from,
               reason: reason,

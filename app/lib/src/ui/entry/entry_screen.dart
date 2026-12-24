@@ -11,6 +11,7 @@ import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../labeled_field.dart';
+import '../picker_scale.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -64,7 +65,7 @@ class _EntryScreenState extends State<EntryScreen> {
       currentDate: DateTime(now.year, now.month, now.day),
       firstDate: DateTime(2000),
       lastDate: DateTime(now.year + 1, 12, 31),
-      builder: (_, child) => _picker(child!),
+      builder: (_, child) => PickerScale(child: child!),
     );
     if (day == null || !mounted) return;
 
@@ -72,7 +73,7 @@ class _EntryScreenState extends State<EntryScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(moment),
       // On a narrow clock face the chosen hour covers the ones beside it.
-      initialEntryMode: _isNarrow(context)
+      initialEntryMode: PickerScale.isNarrow(context)
           ? TimePickerEntryMode.input
           : TimePickerEntryMode.dial,
       builder: (context, child) => MediaQuery(
@@ -81,11 +82,11 @@ class _EntryScreenState extends State<EntryScreen> {
         child: TimePickerTheme(
           // With the usual one its left edge is cut.
           data: TimePickerTheme.of(context).copyWith(
-            padding: _isNarrow(context)
+            padding: PickerScale.isNarrow(context)
                 ? const EdgeInsets.all(AppSpace.cardPadding)
                 : null,
           ),
-          child: _picker(child!),
+          child: PickerScale(child: child!),
         ),
       ),
     );
@@ -238,16 +239,6 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 }
-
-bool _isNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < 360;
-
-/// In a larger font the title, the days and the hours of Material do not fit.
-Widget _picker(Widget child) => Builder(
-  builder: (context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: _isNarrow(context) ? 1 : 1.3,
-    child: child,
-  ),
-);
 
 String _momentText(AppLocalizations texts, DateTime moment, DateTime now) {
   if (dayOf(moment) == dayOf(now)) return texts.entryToday(moment);

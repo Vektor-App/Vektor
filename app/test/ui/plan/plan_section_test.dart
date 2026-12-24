@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/plan/income_screen.dart';
@@ -6,6 +7,7 @@ import 'package:vektor_app/src/ui/plan/schedule_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 
 ExpectedIncome _income(int usual, int cautious) => ExpectedIncome(
@@ -23,6 +25,9 @@ void main() {
     AppHarness app, {
     FeedView Function(FeedView feed) edit = withForecast,
     ExpectedIncome? planned,
+    Locale locale = const Locale('en'),
+    Size size = const Size(390, 844),
+    double textScale = 1,
   }) async {
     card = app.server.addAccount('Card');
     app.server.editFeed = edit;
@@ -34,10 +39,10 @@ void main() {
       app.server.addPlanVersion(planned, from: '2027-03-01', itemId: income);
     }
 
-    await app.show();
+    await app.show(locale: locale, size: size, textScale: textScale);
     await app.signIn();
-    await app.tap(find.text('Plan'));
-    await app.waitFor(find.text('Payout day'));
+    await app.tap(find.byIcon(Icons.article_outlined));
+    await app.waitFor(find.byIcon(Icons.chevron_right_rounded));
   }
 
   Map<String, Object?> payload(AppHarness app) =>
@@ -129,6 +134,37 @@ void main() {
     expect(payload(app)['data'], _income(0, 0).toJson());
   });
 
+  testApp('a planned change can be taken back from its day on', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app, planned: _income(1500, 1000));
+    await app.tap(find.text('Expected income'));
+    await app.waitFor(find.byType(IncomeScreen));
+    await tester.enterText(app.field('Reason'), 'The contract goes on');
+    await tester.pump();
+    expect(find.text('Nothing has changed yet.'), findsOneWidget);
+
+    await app.tap(find.text('Jan 15, 2027'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await app.settle();
+    expect(find.text('Mar 1, 2027'), findsOneWidget);
+    expect(find.text('Nothing has changed yet.'), findsNothing);
+    await app.submit();
+
+    await app.waitFor(find.text('Payout day'));
+    expect(payload(app)['effectiveFrom'], '2027-03-01');
+    expect(payload(app)['data'], _income(2800, 2400).toJson());
+  });
+
   testApp('days before the current period cannot be chosen', (
     tester,
     app,
@@ -144,6 +180,42 @@ void main() {
       DateTime(2026, 11, 15),
     );
   });
+
+  for (final (language, width) in [
+    ('ru', 320.0),
+    ('en', 320.0),
+    ('ru', 390.0),
+  ]) {
+    testApp('no letter of the calendar is cut: $language, ${width.round()}', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      await openPlan(
+        app,
+        locale: Locale(language),
+        size: Size(width, 640),
+        textScale: 2,
+      );
+      await app.tap(find.byIcon(Icons.chevron_right_rounded).last);
+      await tester.pumpAndSettle();
+      await app.tap(find.byIcon(Icons.chevron_right_rounded).last);
+      await tester.pumpAndSettle();
+
+      final texts = find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.byType(RichText),
+      );
+      expect(texts, findsAtLeast(31));
+      for (final text in tester.renderObjectList<RenderParagraph>(texts)) {
+        expect(
+          text.didExceedMaxLines,
+          isFalse,
+          reason: text.text.toPlainText(),
+        );
+      }
+    });
+  }
 
   testApp('a refusal of the date and of the reason', (tester, app) async {
     await openPlan(app);

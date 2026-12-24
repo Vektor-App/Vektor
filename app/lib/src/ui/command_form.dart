@@ -174,9 +174,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       // Not when it was closed meanwhile: that would close the one below.
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
 
-      final onDone = widget.onDone ?? Navigator.of(context).pop;
+      final onDone = widget.onDone ?? _close;
       onDone();
     });
+  }
+
+  /// Not the first screen of the app: something else takes its place, such as
+  /// the main one after the setup.
+  void _close() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<void> _handleLeave(WidgetBuilder builder) async {

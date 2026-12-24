@@ -2092,6 +2092,18 @@ abstract class AppLocalizations {
   /// **'Payouts'**
   String get payouts;
 
+  /// No description provided for @payoutsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free after the payout'**
+  String get payoutsFree;
+
+  /// No description provided for @payoutFreeOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, free after the payout'**
+  String payoutFreeOf(String day);
+
   /// No description provided for @payoutDelayed.
   ///
   /// In en, this message translates to:
@@ -2215,7 +2227,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountInUseText.
   ///
   /// In en, this message translates to:
-  /// **'First choose another account for: {items}.'**
+  /// **'First choose another account in \"Plan\" for: {items}.'**
   String accountInUseText(String items);
 
   /// No description provided for @planStartText.

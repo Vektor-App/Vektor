@@ -321,7 +321,8 @@ void main() {
       await app.waitFor(find.text('This account is used in the plan'));
       expect(
         find.text(
-          'First choose another account for: ${names.sublist(1).join(', ')}.',
+          'First choose another account in "Plan" for: '
+          '${names.sublist(1).join(', ')}.',
         ),
         findsOneWidget,
       );
@@ -334,7 +335,9 @@ void main() {
       await app.waitFor(find.byType(DeleteAccountScreen));
       await app.submit();
       await app.waitFor(
-        find.text('First choose another account for: payout schedule.'),
+        find.text(
+          'First choose another account in "Plan" for: payout schedule.',
+        ),
       );
     });
   }

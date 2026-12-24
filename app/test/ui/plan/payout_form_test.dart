@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
+import 'package:vektor_app/src/ui/setup/setup_screen.dart';
+import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -304,6 +309,65 @@ void main() {
     await app.waitFor(find.byType(MainScreen));
     expect(types(app), ['updateSettings']);
     expect(app.server.settings['setup_step'], 'done');
+  });
+
+  for (final (name, hasAccount, isFilled) in [
+    ('the payouts', true, true),
+    ('"Later"', true, false),
+    ('"Later" without an account', false, false),
+  ]) {
+    testApp('the setup does not close the only screen: it ends with $name', (
+      tester,
+      app,
+    ) async {
+      if (hasAccount) app.server.addAccount('Card');
+      await openSetup(app);
+      // On a device the answer can come before the frame that opens the main
+      // screen: here that frame never comes.
+      final data = app.session.data;
+      final settings = (await tester.runAsync(() => data.settings.first))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: SetupScreen(data: data, settings: settings),
+        ),
+      );
+      await app.waitFor(find.text('Later'));
+
+      if (isFilled) {
+        await fill(tester, app);
+        await app.submit();
+      } else {
+        await app.tap(find.text('Later'));
+      }
+
+      await app.waitUntil(() => app.server.settings['setup_step'] == 'done');
+      await app.waitUntil(() => find.text('Saving').evaluate().isEmpty);
+      await tester.pumpAndSettle();
+      expect(find.byType(SetupScreen), findsOneWidget);
+    });
+  }
+
+  testApp('while the rest is being saved the fields stay', (tester, app) async {
+    app.server.addAccount('Card');
+    await openSetup(app);
+    await app.waitFor(find.text('Payout day'));
+    await fill(tester, app);
+    final answer = Completer<void>();
+    var count = 0;
+    app.server.before = (request) async {
+      if (request == _command && ++count == 2) await answer.future;
+    };
+
+    await app.submit();
+    await app.waitUntil(() => count == 2);
+    await app.settle();
+    expect(find.text('Payout day'), findsOneWidget);
+    expect(find.text('Saving'), findsOneWidget);
+
+    answer.complete();
+    await app.waitFor(find.byType(MainScreen));
   });
 
   testApp('payouts that another device has set up only end the setup', (

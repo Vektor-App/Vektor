@@ -213,9 +213,16 @@ void main() {
       await enter(tester, {'From this amount': '200'});
       await submit(tester);
       await waitFor(tester, find.text('When and how much?'));
+      // In a low window it is under the edge.
+      await tester.ensureVisible(find.text('Later'));
+      await tester.pump();
       await tester.tap(find.text('Later'));
       await tester.pump();
       await waitFor(tester, find.byType(MainScreen));
+      // It is still there after the end of any transition.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(MainScreen), findsOneWidget);
 
       final batch = await syncNewDevice('10 letters');
       Iterable<Map<String, Object?>> rows(String entity) => [

@@ -1264,6 +1264,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payouts => 'Выплаты';
 
   @override
+  String get payoutsFree => 'Свободно после выплаты';
+
+  @override
+  String payoutFreeOf(String day) {
+    return '$day, свободно после выплаты';
+  }
+
+  @override
   String get payoutDelayed => 'задерживается';
 
   @override
@@ -1340,7 +1348,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String accountInUseText(String items) {
-    return 'Сначала выберите другой счёт для: $items.';
+    return 'Сначала выберите в разделе «План» другой счёт для: $items.';
   }
 
   @override

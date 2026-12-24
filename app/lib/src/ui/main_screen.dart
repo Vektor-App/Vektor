@@ -78,12 +78,15 @@ class _MainScreenState extends State<MainScreen> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SideBar(
-                    items: items,
-                    selected: _selected,
-                    onSelect: _handleSelect,
+                  // Tab goes through the menu, then through the section.
+                  FocusTraversalGroup(
+                    child: SideBar(
+                      items: items,
+                      selected: _selected,
+                      onSelect: _handleSelect,
+                    ),
                   ),
-                  Expanded(child: section),
+                  Expanded(child: FocusTraversalGroup(child: section)),
                 ],
               )
             : section,

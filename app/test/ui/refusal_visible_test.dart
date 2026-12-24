@@ -326,40 +326,56 @@ void main() {
     expectWhole(tester, find.widgetWithText(WarningBlock, texts.accountInUse));
   });
 
-  testApp('the reason of a change: its refusal is seen whole', (
-    tester,
-    app,
-  ) async {
-    final card = app.server.addAccount('Card');
-    app.server
-      ..addPlanVersion(IncomeSchedule(day: 15, accountId: card))
-      ..addPlanVersion(
-        ExpectedIncome(
-          usual: IncomeAmount(Money(280000, currencies['EUR']!)),
-          cautious: IncomeAmount(Money(240000, currencies['EUR']!)),
-        ),
-      )
-      ..commandRefusal = ('invalidPayload', const {'field': 'payload.reason'});
-    await show(tester, app, 640, 2);
-    await app.signIn();
-    await app.tap(find.byIcon(Icons.article_outlined));
-    await app.waitFor(find.text(texts.incomeExpected));
-    await app.tap(find.text(texts.incomeExpected));
-    await settle(tester);
-    await app.act(() => tester.enterText(fields().at(0), '3000'));
-    await app.act(() => tester.enterText(fields().at(2), 'x'));
-    await settle(tester);
-    // "Save the change" is above the keyboard.
-    expect(tester.view.viewInsets.bottom, _keyboard);
-    final button = tester.getRect(find.byType(FilledButton));
-    expect(button.bottom, lessThanOrEqualTo(640 - _keyboard));
+  for (final isIncome in [true, false]) {
+    testApp('the reason of a change: the button and the refusal are seen, '
+        '${isIncome ? 'income' : 'payout day'}', (tester, app) async {
+      final card = app.server.addAccount('Card');
+      app.server
+        ..addPlanVersion(IncomeSchedule(day: 15, accountId: card))
+        ..addPlanVersion(
+          ExpectedIncome(
+            usual: IncomeAmount(Money(280000, currencies['EUR']!)),
+            cautious: IncomeAmount(Money(240000, currencies['EUR']!)),
+          ),
+        )
+        ..commandRefusal = (
+          'invalidPayload',
+          const {'field': 'payload.reason'},
+        );
+      await show(tester, app, 640, 2);
+      await app.signIn();
+      await app.tap(find.byIcon(Icons.article_outlined));
+      await app.waitFor(
+        find.text(isIncome ? texts.incomeExpected : texts.payoutDay),
+      );
+      await app.tap(
+        find.text(isIncome ? texts.incomeExpected : texts.payoutDay),
+      );
+      await settle(tester);
+      if (isIncome) {
+        await app.act(() => tester.enterText(fields().first, '3000'));
+      } else {
+        await app.tap(find.text(texts.payoutDayOf('15')));
+        await settle(tester);
+        await app.act(() => tester.enterText(fields().first, '20'));
+        await app.tap(find.text(texts.payoutDayOf('20')));
+        await settle(tester);
+      }
 
-    await app.act(() => tester.tap(find.byType(FilledButton)));
-    await app.waitFor(find.text(texts.planReasonRefused));
-    await settle(tester);
+      await app.act(() => tester.enterText(fields().last, 'x'));
+      await settle(tester);
+      // "Save the change" is above the keyboard.
+      expect(tester.view.viewInsets.bottom, _keyboard);
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(button.bottom, lessThanOrEqualTo(640 - _keyboard));
 
-    expectWhole(tester, find.text(texts.planReasonRefused));
-  });
+      await app.act(() => tester.tap(find.byType(FilledButton)));
+      await app.waitFor(find.text(texts.planReasonRefused));
+      await settle(tester);
+
+      expectWhole(tester, find.text(texts.planReasonRefused));
+    });
+  }
 
   testApp('the field is seen again as soon as something is typed', (
     tester,

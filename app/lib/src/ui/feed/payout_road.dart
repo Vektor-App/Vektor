@@ -76,25 +76,21 @@ class _PayoutRoadState extends State<PayoutRoad> {
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(texts.payouts, style: textTheme.titleLarge),
-                    ),
-                  ),
-                  if (column != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        right: _Stop.arrow + AppSpace.inline,
-                      ),
-                      child: CorridorHeader(column: column),
-                    ),
-                ],
+              child: Semantics(
+                header: true,
+                child: WholeWords(
+                  texts.payoutsFree,
+                  style: textTheme.titleLarge!,
+                ),
               ),
             ),
+            if (column != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  right: _Stop.arrow + AppSpace.inline,
+                ),
+                child: CorridorHeader(column: column),
+              ),
             for (final (i, payout) in payouts.indexed)
               _Stop(
                 payout: payout,
@@ -199,6 +195,7 @@ class _Stop extends StatelessWidget {
                             children: [
                               CorridorLine(
                                 label: day,
+                                semanticsLabel: texts.payoutFreeOf(day),
                                 corridor: freeBalance,
                                 column: column,
                                 style: style,

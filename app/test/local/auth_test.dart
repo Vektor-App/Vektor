@@ -204,6 +204,120 @@ void main() {
       expect((await start()).state, isA<SignedIn>());
     });
 
+    /// The app was closed with the password still to be changed.
+    Future<void> close() async {
+      final auth = await start();
+      await signIn(auth, password: 'temporary');
+      await (auth.state as PasswordChangeNeeded).session.db.close();
+    }
+
+    test('that is changed already is found out at the start', () async {
+      await close();
+      // The answer to the change was lost.
+      server.users['anna'] = (password: _password, isTemporary: false);
+
+      final auth = await start();
+      expect(auth.state, isA<PasswordChangeNeeded>());
+      final SignedIn(:session) = await become<SignedIn>(auth);
+
+      await session.engine.stop();
+      await session.db.close();
+      server.isOnline = false;
+      expect((await start()).state, isA<SignedIn>());
+    });
+
+    test('that is still in use is asked about once and stays', () async {
+      await close();
+      server.requests.clear();
+      final asked = Completer<void>();
+      server.beforeAnswer = (request) async => asked.complete();
+
+      final auth = await start();
+      final state = auth.state;
+      await asked.future;
+      await pumpEventQueue();
+
+      // The same screen, with what was typed there.
+      expect(auth.state, same(state));
+      expect(server.requests, [_sync]);
+    });
+
+    test('whose session has ended is closed at the start', () async {
+      for (final reason in ['sessionExpired', 'sessionTerminated']) {
+        await close();
+        server.end('anna', reason);
+
+        await become<SignedOut>(await start());
+
+        final isKept = reason == 'sessionExpired';
+        expect(storage.databases, isKept ? isNotEmpty : isEmpty);
+        expect(storage.keyring, isEmpty);
+      }
+    });
+
+    test(
+      'that is changed during a stopped sign-out is not asked for',
+      () async {
+        final auth = await start();
+        await signIn(auth, password: 'temporary');
+        final session = (auth.state as PasswordChangeNeeded).session;
+        final isChanged = Completer<void>();
+        final answer = Completer<void>();
+        server.beforeAnswer = (request) async {
+          if (!request.endsWith('/password')) return;
+
+          isChanged.complete();
+          await answer.future;
+        };
+        final change = auth.changePassword('temporary', _password);
+        await isChanged.future;
+        final sub = auth.states.listen((state) {
+          if (state is! SigningOut) return;
+
+          // The new record is counted only after the answer has come.
+          unawaited(
+            session.db.transaction(() async {
+              await session.db.enqueue(_record());
+              answer.complete();
+              await change;
+            }),
+          );
+        });
+        await auth.signOut(confirmedUnsent: false);
+        await sub.cancel();
+        expect(auth.state, isA<SignOutStopped>());
+
+        auth.staySignedIn();
+
+        await become<SignedIn>(auth);
+      },
+    );
+
+    test('of the next user stays when a late answer comes', () async {
+      server.users['boris'] = (password: 'temporary', isTemporary: true);
+      final auth = await start();
+      await signIn(auth, password: 'temporary');
+      final isChanged = Completer<void>();
+      final answer = Completer<void>();
+      server.beforeAnswer = (request) async {
+        if (!request.endsWith('/password')) return;
+
+        isChanged.complete();
+        await answer.future;
+      };
+      final change = auth.changePassword('temporary', _password);
+      await isChanged.future;
+      await auth.signOut(confirmedUnsent: true);
+      await signIn(auth, login: 'boris', password: 'temporary');
+
+      answer.complete();
+      await change;
+
+      expect(auth.state, isA<PasswordChangeNeeded>());
+      server.isOnline = false;
+      expect((await start()).state, isA<PasswordChangeNeeded>());
+    });
+
     test('that the administrator has set is known offline too', () async {
       server.users['anna'] = (password: _password, isTemporary: false);
       final auth = await start();

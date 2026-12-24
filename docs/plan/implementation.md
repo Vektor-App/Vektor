@@ -1143,7 +1143,7 @@ The e2e `S-15` comes in phase 43.
 **Steps:**
 1. Per §4.6: dedupe by (package, key, text hash, posted at); code-flagged dropped; new `sourceRef`; purge > 90 days at capture start and daily; reading also filters by age.
 2. Re-run reuses `sourceRef`; "no saved notifications on this device". The template editor takes a sample from the saved notifications (UC-17.3). Unrecognized card: with text "create a template", without "text on device <name>", dismiss / enter manually.
-3. `captureMain` drains the inbox, records through `SyncEngine` and flushes; offline the entries stay in the outbox and go out when the connection appears.
+3. `captureMain` drains the inbox, records through `SyncEngine` and flushes; offline the entries stay in the outbox and go out when the connection appears. The capture looks at the state of `Auth`: in `SignOutStopped` and `SigningOut` nothing is sent.
 
 **Tests that must go green:**
 - Integration (capture harness, tag `harness`): `S-1e`, `S-1h`, `S-18c`, `S-18d`; caught offline, sent once on reconnect

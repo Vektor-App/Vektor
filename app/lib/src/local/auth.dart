@@ -160,6 +160,7 @@ class Auth {
 
       if (prefs.mustChangePassword) {
         _set(PasswordChangeNeeded(session));
+        unawaited(_askPasswordChange(session));
       } else {
         _signedIn(session);
       }
@@ -233,6 +234,10 @@ class Auth {
       rethrow;
     }
 
+    await _passwordChanged(session);
+  }
+
+  Future<void> _passwordChanged(Session session) async {
     // Not for the next user.
     if (_openedSession != session) return;
 
@@ -241,6 +246,28 @@ class Auth {
     if (_state case PasswordChangeNeeded(session: final current)
         when current == session) {
       _signedIn(session);
+    }
+  }
+
+  /// The password may have been changed without this device knowing it: the
+  /// answer was lost, or came during a sign-out. One request, whose data is not
+  /// used, tells it.
+  Future<void> _askPasswordChange(Session session) async {
+    final now = session.now();
+
+    try {
+      await session.api.sync(
+        session.db.rev,
+        LocalDate(now.year, now.month, now.day),
+        Duration.zero,
+      );
+      await _passwordChanged(session);
+    } on SessionTerminated {
+      await _ended(session, _End.terminated);
+    } on SessionExpired {
+      await _ended(session, _End.expired);
+    } on DomainError {
+      // It still has to be changed, or there is no connection.
     }
   }
 
@@ -436,8 +463,14 @@ class Auth {
     if (hasBegun) _set(_signedOut(_prefs!));
   }
 
-  void _restore(AuthState before) =>
-      before is SignedIn ? _signedIn(before.session) : _set(before);
+  void _restore(AuthState before) {
+    if (before is SignedIn) return _signedIn(before.session);
+
+    _set(before);
+    if (before is PasswordChangeNeeded) {
+      unawaited(_askPasswordChange(before.session));
+    }
+  }
 
   void _fail(Object error) {
     _log(error);

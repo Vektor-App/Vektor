@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/auth.dart';
@@ -257,10 +258,8 @@ void main() {
     expect(app.storage.databases, isEmpty);
   });
 
-  testApp('a record made during the sign-out is asked about', (
-    tester,
-    app,
-  ) async {
+  /// A sign-out that a new record has stopped.
+  Future<void> stopSignOut(WidgetTester tester, AppHarness app) async {
     await openMore(app);
     final session = sessionOf(app);
     // In real time, like the database.
@@ -279,8 +278,48 @@ void main() {
     await app.tap(find.text('Sign out'));
     await app.waitFor(find.byType(SignOutScreen));
     expect(find.text('1 unsent record will be lost'), findsOneWidget);
+  }
+
+  testApp('a record made during the sign-out is asked about', (
+    tester,
+    app,
+  ) async {
+    await stopSignOut(tester, app);
 
     await app.tap(find.text('Stay signed in'));
+    await app.waitFor(find.byType(MainScreen));
+    expect(app.server.sessions, isNotEmpty);
+  });
+
+  testApp('the arrow back keeps the session, the system one the records', (
+    tester,
+    app,
+  ) async {
+    await stopSignOut(tester, app);
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        calls.add(call.method);
+
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    // Closes the app: there is nothing below this screen.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls, contains('SystemNavigator.pop'));
+    expect(app.auth.state, isA<SignOutStopped>());
+    expect(app.storage.databases, isNotEmpty);
+
+    await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.byType(MainScreen));
     expect(app.server.sessions, isNotEmpty);
   });

@@ -76,6 +76,35 @@ void main() {
     await app.waitFor(find.byType(MainScreen));
   });
 
+  testApp('what is typed stays when the server still wants the change', (
+    tester,
+    app,
+  ) async {
+    await forced(app);
+    final PasswordChangeNeeded(:session) =
+        app.auth.state as PasswordChangeNeeded;
+    await tester.pumpWidget(const SizedBox());
+    var isClosed = false;
+    unawaited(session.db.close().whenComplete(() => isClosed = true));
+    await app.waitUntil(() => isClosed);
+    final asked = Completer<void>();
+    final answer = Completer<void>();
+    app.server.before = (_) {
+      asked.complete();
+
+      return answer.future;
+    };
+    app.restart();
+    await app.show();
+    await app.waitUntil(() => asked.isCompleted);
+    await tester.enterText(app.field('New password'), 'another horse');
+
+    await app.act(() async => answer.complete());
+
+    final field = tester.widget<TextField>(app.field('New password'));
+    expect(field.controller!.text, 'another horse');
+  });
+
   testApp('forced: the way back is the sign-out', (tester, app) async {
     await forced(app);
 

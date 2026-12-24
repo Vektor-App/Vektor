@@ -7,6 +7,7 @@ import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/db.dart';
 
+import '../support/auth_harness.dart';
 import '../support/database_proxy.dart';
 import '../support/test_database.dart';
 
@@ -28,6 +29,7 @@ void main() {
     output = StringBuffer();
     handler = HttpApi(
       checkDatabase: db.ping,
+      auth: testAuthService(db, clock),
       clock: clock,
       log: Log(clock, output),
     ).handler;

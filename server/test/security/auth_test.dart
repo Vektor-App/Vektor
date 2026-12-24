@@ -1,0 +1,268 @@
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:vektor_core/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../support/auth_harness.dart';
+
+const _password = 'correct horse';
+
+void main() {
+  test('S-29e: test_no_signup_or_admin_routes', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    final before = await server.dump();
+
+    for (final path in [
+      '/v1/auth/signup',
+      '/v1/auth/register',
+      '/v1/auth/reset',
+      '/v1/auth/users',
+      '/v1/users',
+      '/v1/admin',
+      '/v1/admin/users',
+      '/v1/admin/reset-password',
+      '/admin',
+      '/signup',
+      '/users',
+    ]) {
+      for (final method in ['GET', 'POST', 'PUT', 'DELETE']) {
+        for (final sender in [null, token]) {
+          final reply = await server.request(
+            method,
+            path,
+            token: sender,
+            body: {'login': 'boris', 'password': _password},
+          );
+          expect(reply.status, 404, reason: '$method $path');
+        }
+      }
+    }
+
+    expect(await server.dump(), before);
+  });
+
+  test('every session route refuses a request without a session', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+
+    for (final path in ['/v1/auth/password', '/v1/auth/logout']) {
+      for (final token in [null, '', 'unknown']) {
+        expect(
+          await server.request(
+            'POST',
+            path,
+            token: token,
+            body: {'current': _password, 'next': 'another horse'},
+          ),
+          isError(401, 'sessionTerminated'),
+          reason: '$path $token',
+        );
+      }
+    }
+
+    expect((await server.login('anna', _password)).status, 200);
+  });
+
+  test('an ended session answers by its reason', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+
+    // No route: only the check of the token can refuse it.
+    Future<Reply> send() => server.request('GET', '/v1/unknown', token: token);
+    expect((await send()).status, 404);
+
+    for (final (reason, code) in [
+      ('idle', 'sessionExpired'),
+      ('logout', 'sessionTerminated'),
+      ('terminated', 'sessionTerminated'),
+      ('password_changed', 'sessionTerminated'),
+      ('reset', 'sessionTerminated'),
+      ('user_deleted', 'sessionTerminated'),
+      ('temp_expired', 'sessionTerminated'),
+    ]) {
+      await server.rows(
+        "UPDATE sessions SET ended_at = '2026-12-24', end_reason = '$reason'",
+      );
+      expect(await send(), isError(401, code), reason: reason);
+    }
+
+    // The tombstone of a deleted user.
+    await server.rows(
+      'UPDATE sessions SET user_id = NULL, device_id = NULL, '
+      "device_name = NULL, end_reason = 'user_deleted'",
+    );
+    expect(await send(), isError(401, 'sessionTerminated'));
+  });
+
+  test('test_raw_token_never_stored', () async {
+    final server = await AuthHarness.start();
+    final temporary = await server.auth.createUser('anna');
+    final tokens = [await server.token('anna', temporary)];
+    await server.changePassword(tokens.single, temporary, _password);
+    tokens.add(await server.token('anna', _password, deviceId: deviceB));
+
+    final dump = await server.dump();
+
+    for (final token in tokens) {
+      final bytes = base64Url.decode(base64Url.normalize(token));
+      expect(bytes, hasLength(32));
+
+      for (final form in [token, _hex(bytes), _hex(utf8.encode(token))]) {
+        expect(dump, isNot(contains(form)));
+      }
+
+      // PostgreSQL computes the hash itself.
+      final stored = await server.rows(
+        "SELECT count(*) FROM sessions WHERE token_hash = sha256('$token')",
+      );
+      expect(stored.single.single, 1);
+    }
+  });
+
+  test('test_hash_semaphore_returns_login_busy', () async {
+    final server = await AuthHarness.start(slotWait: Duration.zero);
+
+    for (var round = 0; round < 2; round++) {
+      final replies = await Future.wait([
+        for (var i = 0; i < 3; i++) server.login('anna', _password),
+      ]);
+      expect(
+        replies,
+        unorderedEquals([
+          isError(401, 'wrongCredentials'),
+          isError(401, 'wrongCredentials'),
+          isError(429, 'loginBusy'),
+        ]),
+      );
+    }
+
+    final events = await server.rows(
+      'SELECT kind, count(*) FROM auth_events GROUP BY kind ORDER BY kind',
+    );
+    expect(events, [
+      ['login_busy', 2],
+      ['login_failed', 4],
+    ]);
+  });
+
+  test('a password that is too long is wrong and takes no hash slot', () async {
+    final server = await AuthHarness.start(slotWait: Duration.zero);
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    final long = 'a' * 1001;
+
+    for (final login in ['anna', 'boris']) {
+      expect(
+        await Future.wait([
+          for (var i = 0; i < 3; i++) server.login(login, long),
+        ]),
+        everyElement(isError(401, 'wrongCredentials', isEmpty)),
+      );
+    }
+
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 3; i++)
+          server.changePassword(token, long, 'another horse'),
+      ]),
+      everyElement(isError(422, 'wrongPassword')),
+    );
+
+    final failed = await server.rows(
+      "SELECT count(*) FROM auth_events WHERE kind = 'login_failed'",
+    );
+    expect(failed.single.single, 6);
+  });
+
+  test('a request waits for a free hash slot', () async {
+    final server = await AuthHarness.start();
+
+    final replies = await Future.wait([
+      for (var i = 0; i < 4; i++) server.login('anna', _password),
+    ]);
+
+    expect(replies, everyElement(isError(401, 'wrongCredentials')));
+  });
+
+  test('test_auth_log_has_no_secrets', () async {
+    final server = await AuthHarness.start();
+    final temporary = await server.auth.createUser('anna');
+    await server.login('anna', 'wrong horse');
+    await server.login('boris', 'wrong horse');
+    final a = await server.token('anna', temporary);
+    await server.changePassword(a, 'wrong horse', _password);
+    await server.changePassword(a, temporary, 'short pwd');
+    await server.changePassword(a, temporary, _password);
+    final b = await server.token('anna', _password, deviceId: deviceB);
+    await server.changePassword(a, _password, 'another horse');
+    await server.logout(a);
+    final c = await server.token('anna', 'another horse');
+    final reset = await server.auth.resetPassword('anna');
+
+    final events = await server.rows('''
+      SELECT kind, login, user_id IS NOT NULL, session_id IS NOT NULL,
+        end_reason, device_id::text
+      FROM auth_events ORDER BY id
+    ''');
+    expect(events, [
+      ['user_created', 'anna', true, false, null, null],
+      ['login_failed', 'anna', true, false, null, deviceA],
+      ['login_failed', 'boris', false, false, null, deviceA],
+      ['login_ok', 'anna', true, true, null, deviceA],
+      ['password_changed', 'anna', true, true, null, null],
+      ['login_ok', 'anna', true, true, null, deviceB],
+      ['password_changed', 'anna', true, true, null, null],
+      ['session_ended', 'anna', true, true, 'password_changed', deviceB],
+      ['session_ended', 'anna', true, true, 'logout', deviceA],
+      ['login_ok', 'anna', true, true, null, deviceA],
+      ['password_reset', 'anna', true, false, null, null],
+      ['session_ended', 'anna', true, true, 'reset', deviceA],
+    ]);
+
+    final written = '${await server.dump()}\n${server.log}';
+
+    for (final secret in [
+      temporary,
+      reset,
+      _password,
+      'wrong horse',
+      'another horse',
+      'short pwd',
+      a,
+      b,
+      c,
+    ]) {
+      expect(written, isNot(contains(secret)));
+    }
+  });
+
+  for (final (name, random) in <(String, RandomSource)>[
+    ('SecureRandomSource', SecureRandomSource()),
+    ('SeededRandomSource', SeededRandomSource(1)),
+  ]) {
+    test('$name gives temporary passwords and tokens', () async {
+      final server = await AuthHarness.start(random: random);
+      final password = await server.auth.createUser('anna');
+      final reset = await server.auth.resetPassword('anna');
+      final tokens = [
+        await server.token('anna', reset),
+        await server.token('anna', reset),
+      ];
+
+      expect({password, reset}, hasLength(2));
+      expect([
+        password,
+        reset,
+      ], everyElement(matches(RegExp(r'^[2-9A-HJ-NP-Za-km-z]{16}$'))));
+      expect(tokens.toSet(), hasLength(2));
+      expect(tokens, everyElement(matches(RegExp(r'^[\w-]{43}$'))));
+    });
+  }
+}
+
+String _hex(List<int> bytes) =>
+    [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();

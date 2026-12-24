@@ -12,6 +12,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../test/support/test_storage.dart';
+import 'support.dart' show todayOfUser;
 
 const _server = String.fromEnvironment('VEKTOR_SERVER_URL');
 const _seed = String.fromEnvironment('VEKTOR_SEED_URL');
@@ -19,13 +20,6 @@ const _password = '10 letters';
 final eur = currencies['EUR']!;
 
 List<PlanItemData> _nothing(String card) => const [];
-
-/// The server takes the clocks of Berlin.
-LocalDate _today() {
-  final now = DateTime.now();
-
-  return LocalDate(now.year, now.month, now.day);
-}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -108,7 +102,7 @@ void main() {
 
     for (final data in plan(card)) {
       await other.command(
-        AddPlanItem(id(), data: data, effectiveFrom: _today()),
+        AddPlanItem(id(), data: data, effectiveFrom: todayOfUser()),
       );
     }
 
@@ -177,7 +171,7 @@ void main() {
         expect(income.cautious.minor, 180000);
         expect(income.usual.minor, 240000);
       }
-      final batch = await other.sync(0, _today(), Duration.zero);
+      final batch = await other.sync(0, todayOfUser(), Duration.zero);
       expect(
         batch.changes.where((change) => change.entity == 'plan_items'),
         hasLength(2),
@@ -194,7 +188,7 @@ void main() {
       final client = http.Client();
       addTearDown(client.close);
       // After the first payout and before the last one.
-      final today = _today();
+      final today = todayOfUser();
       final day = DateTime.utc(today.year, today.month, today.day + 60);
       final trip = LocalDate(day.year, day.month, day.day);
       await seed(

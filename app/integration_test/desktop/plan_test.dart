@@ -15,13 +15,6 @@ final _eur = currencies['EUR']!;
 
 Money _euros(int amount) => Money(amount * 100, _eur);
 
-/// The server takes the clocks of Berlin.
-LocalDate _today() {
-  final now = DateTime.now();
-
-  return LocalDate(now.year, now.month, now.day);
-}
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -42,13 +35,14 @@ void main() {
 
   CommandId id() => CommandId.random(SecureRandomSource());
 
-  Future<void> addToPlan(ApiClient device, PlanItemData data) =>
-      device.command(AddPlanItem(id(), data: data, effectiveFrom: _today()));
+  Future<void> addToPlan(ApiClient device, PlanItemData data) => device.command(
+    AddPlanItem(id(), data: data, effectiveFrom: todayOfUser()),
+  );
 
   /// Paid to the card on the 15th.
   Future<ApiClient> seedPlan() async {
     final device = await seed(client, login);
-    final batch = await device.sync(0, _today(), Duration.zero);
+    final batch = await device.sync(0, todayOfUser(), Duration.zero);
     final card = batch.changes
         .firstWhere((change) => change.entity == 'accounts')
         .id;
@@ -134,7 +128,7 @@ void main() {
       await tester.pump();
       await tap(tester, find.text('A month'));
       await tap(tester, choice('Month'));
-      final month = DateTime.utc(_today().year, _today().month + 6);
+      final month = DateTime.utc(todayOfUser().year, todayOfUser().month + 6);
       final name = DateFormat.yMMMM('en').format(month);
       await tester.enterText(field('Search'), name);
       await tester.pumpAndSettle();
@@ -175,7 +169,7 @@ void main() {
       YearlyEvent(
         name: 'Gift',
         amount: _euros(150),
-        month: LocalDate(_today().year + 1, 3, 1),
+        month: LocalDate(todayOfUser().year + 1, 3, 1),
         repeats: true,
       ),
     );

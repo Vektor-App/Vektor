@@ -290,6 +290,14 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
 
+      # Maven Central answers 429 when every run downloads all the libraries.
+      - name: Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/**/gradle.lockfile', 'pubspec.lock') }}
+          restore-keys: gradle-
+
       # Creates local.properties, which Gradle needs, and the APK for the check.
       - name: Release APK
         working-directory: app

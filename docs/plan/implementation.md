@@ -492,16 +492,19 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Covers:** UC-7 (current period), UC-8 (breakdown screen); S-3b; AC-4; screens 4 (current block), 5.
 **Depends on:** 17, 18.
 
-**Files / modules:** `app/lib/src/ui/feed/` (`AccountRow`, breakdown)
+**Files / modules:** `app/lib/src/ui/feed/` (`AccountRow`, breakdown), `app/lib/src/local/local_db.dart` (`applyBatch` writes `feed_cache`)
 
 **Steps:**
 1. Feed: `StreamBuilder` on `LocalDb.watchFeed()`; `perDay(today)` computed in `build`; "per day" large, "until payout" under it, delayed / payout-day rules of UC-8.
 2. Current period: dates, balances (available and posted) with source and update time, holds shown separately, number of items in review; loading, stale, offline and "data as of" states.
 3. Empty states of UC-2: no accounts; no income ("set up payouts").
-4. Breakdown screen from `CanSpendView.terms`. Its end-to-end test `S-9` is in phase 42: it needs savings, payments and the line (from phase 30 to phase 35).
+4. `applyBatch` keeps `feed_cache` as in §4.5: the feed of the batch replaces the row, a batch without `feed` deletes it. Then the feed screen shows no number of the old feed: neither "can spend" nor balances, also not after a restart. When a sync has ended without a feed and the replica has accounts, it says that the numbers cannot be calculated and the amounts must be checked, not "loading" and not "add an account"; the accounts stay reachable.
+5. Breakdown screen from `CanSpendView.terms`. Its end-to-end test `S-9` is in phase 42: it needs savings, payments and the line (from phase 30 to phase 35).
 
 **Tests that must go green:**
 - Unit (widget + engine): `S-3b`
+- Unit: a batch with a feed of 700, then one without a feed: `watchFeed()` gives 700, then null, and `rev` is that of the second; a batch older than the file leaves the feed (`app/test/local/local_db_test.dart`)
+- Unit (widget): after a batch without a feed the 700 is not on the screen, the message is
 - Unit (widget): negative number shown; no "per day" when delayed; holds, posted balance, source and time shown
 
 **Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `(cd server && dart test test/engine)`.
@@ -726,13 +729,14 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `engine/` (`Hints`), `handlers/payout.dart` (`MarkPayment`), `app/lib/src/ui/plan/`, `ui/payment/`
 
 **Steps:**
-1. `MarkPayment(paid/skipped/outside/unpaid)` keyed by (item, occurrence) (D-14); `unpaid` only in the current period.
+1. `MarkPayment(paid/skipped/outside/unpaid)` keyed by (item, occurrence) (D-14); `unpaid` only in the current period. The mark is found with `PeriodCalendar.isSameOccurrence`, not by an equal date (D-20): a mark of the same occurrence is changed or deleted, never joined by a second one.
 2. Everyday hint = average of up to 6 closed regular periods, half-even, "not enough data".
 3. Plan screen with the payment and everyday-spending forms (the other item kinds come in phase 32); payment screen with the suggested transaction, confirmed with one tap.
 
 **Tests that must go green:**
 - E2E: `S-5` — `app/integration_test/desktop/payments_test.dart`
 - E2E: `S-8` extended with the mandatory deduction group — `app/integration_test/desktop/forecast_test.dart`
+- Integration: a payment paid for December 8, then its day moved to the 20th: `unpaid` for December 20 deletes the mark of the 8th and "can spend" is less by the payment again; `skipped` for the 20th leaves one mark
 - Unit: `S-5c`
 
 **Verify:** `(cd server && dart test test/engine && dart test -j 1 test/integration test/security)`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/payments_test.dart -d macos && ../tool/with_server.sh flutter test integration_test/desktop/forecast_test.dart -d macos)`; `scenarios.py tests app server packages --only S-5`.
@@ -907,6 +911,7 @@ The e2e `S-15` comes in phase 43.
 
 **Tests that must go green:**
 - Integration: `S-4d`, `S-6d`, `S-7d`, `S-10b` (two parallel calls), `S-10c`, `S-10h`, `S-10i`, `S-10j`, `S-11b`; `goal_dates` in the snapshot; `payoutLinked`; in `S-10c` "can spend" of N+1 is less by the carried payment, that of N+2 is not
+- Integration (`server/test/integration/state_loader_test.dart`, rows in the database): a payout expected on December 15 with `actual_date` December 13 and a payment of 300 on the 14th: with a balance of 1,000 "can spend" of the new period is 700; a payment of the closed period with the mark `not_marked` is not subtracted in the new one
 - Unit: the suggestion from an inflow and on payday; a carried payment of 300 is subtracted in the period of `carried_to` only, next to the planned one of the same item, and no longer after `paid` (`server/test/engine/feed_builder_test.dart`)
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `scenarios.py tests app server packages --only S-4d,S-6d,S-7d,S-10b,S-10c,S-10h,S-10i,S-10j,S-11b`.
@@ -923,11 +928,11 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. Short by N with cuts offered from the end of priorities; surplus "not allocated", `surplusTo` adds a planned contribution.
-2. Deviations: skip, change amount, move an event, extra contribution; no plan version.
+2. Deviations: skip, change amount, move an event, extra contribution; no plan version. The deviation of a payment is found with `PeriodCalendar.isSameOccurrence` (D-20): a new one replaces that of the same occurrence, also after a change of the day.
 3. Payments of the next period paid in advance; a closed-period date recomputes that period's actual spending only.
 
 **Tests that must go green:**
-- Integration: `S-3e`, `S-4a`, `S-5d`, `S-5e`, `S-10d`, `S-10e`, `S-11d`, `S-16b`
+- Integration: `S-3e`, `S-4a`, `S-5d`, `S-5e`, `S-10d`, `S-10e`, `S-11d`, `S-16b`; a payment of December 8 skipped, its day moved to the 20th, then an amount set for the 20th: one deviation is left and it counts
 
 **Verify:** `(cd server && dart test -j 1 test/integration)`; `scenarios.py tests app server packages --only S-3e,S-4a,S-5d,S-5e,S-10d,S-10e,S-11d,S-16b`.
 

@@ -40,10 +40,13 @@ abstract final class PeriodCalendar {
         if (date.compareTo(from) >= 0 && date.compareTo(to) < 0) date,
   ];
 
-  /// Whether [a] and [b] are dates of the same occurrence of [data]. One that
+  /// Whether [a] and [b] are dates of the same occurrence of [item]. One that
   /// is due once a month keeps its marks when its day changes.
-  static bool isSameOccurrence(PlanItemData data, LocalDate a, LocalDate b) =>
-      a == b || _isOnceAMonth(data) && _monthOf(a) == _monthOf(b);
+  static bool isSameOccurrence(PlanItem item, LocalDate a, LocalDate b) =>
+      a == b ||
+      _monthOf(a) == _monthOf(b) &&
+          _isOnceAMonth(item.at(a)) &&
+          _isOnceAMonth(item.at(b));
 
   /// Whether a payment or an event of [itemDate] belongs to the period that
   /// [payout] opens, not to the one before.
@@ -65,12 +68,17 @@ LocalDate monthAfter(LocalDate date) => _inMonth(_monthOf(date) + 1, date.day);
 /// is kept, and so is the old date when the new one is already in the past.
 List<LocalDate> _occurrencesIn(PlanItem item, int month) {
   var dates = <LocalDate>[];
+  PlanItemData? previous;
+  int? cycleStart;
 
-  for (final PlanVersion(:effectiveFrom, :data) in item.versions) {
+  for (final version in item.versions) {
+    final PlanVersion(:effectiveFrom, :data) = version;
     bool isBefore(LocalDate date) => date.compareTo(effectiveFrom) < 0;
 
     final kept = dates.where(isBefore).toList();
-    final planned = _datesIn(data, month);
+    cycleStart = _cycleStart(version, previous, cycleStart);
+    previous = data;
+    final planned = _datesIn(data, month, cycleStart);
     final started = planned
         .where((date) => !isBefore(date) && _isValid(data, date))
         .toList();
@@ -79,7 +87,7 @@ List<LocalDate> _occurrencesIn(PlanItem item, int month) {
       dates = [...kept, ...started];
     } else if (kept.isNotEmpty) {
       dates = kept;
-    } else if (started.isNotEmpty || planned.isEmpty) {
+    } else if (!planned.any(isBefore)) {
       dates = started;
     } else {
       dates = dates.where((date) => _isValid(data, date)).toList();
@@ -92,17 +100,45 @@ List<LocalDate> _occurrencesIn(PlanItem item, int month) {
 bool _isOnceAMonth(PlanItemData? data) =>
     data is MandatoryPayment && data.frequency is! SpecificDates;
 
+/// The month that the payments of every N periods are counted from: that of the
+/// first one. A version with the same N and start goes on with the cycle of the
+/// [previous] one, or a new day could move or lose a payment.
+int? _cycleStart(PlanVersion version, PlanItemData? previous, int? start) {
+  if (version.data case MandatoryPayment(
+    :final from?,
+    frequency: EveryNPeriods(:final periods, :final day),
+  )) {
+    if (previous
+        case MandatoryPayment(
+          from: final previousFrom,
+          frequency: EveryNPeriods(periods: final previousPeriods),
+        )
+        when previousFrom == from && previousPeriods == periods) {
+      final first = _inMonth(start!, day);
+      // Changed before the first payment, the new day can be before `from`.
+      final isLost =
+          first.compareTo(version.effectiveFrom) >= 0 &&
+          first.compareTo(from) < 0;
+
+      if (!isLost) return start;
+    }
+
+    return _monthOf(_monthlyFrom(from, day));
+  }
+
+  return null;
+}
+
 /// The dates of [data] in [month], whenever it is valid.
-List<LocalDate> _datesIn(PlanItemData? data, int month) {
+List<LocalDate> _datesIn(PlanItemData? data, int month, int? cycleStart) {
   bool isIn(LocalDate date) => _monthOf(date) == month;
 
   return switch (data) {
-    MandatoryPayment(:final frequency, :final from) => switch (frequency) {
+    MandatoryPayment(:final frequency) => switch (frequency) {
       EveryPeriod(:final day) => [_inMonth(month, day)],
       // `from` is required for this frequency.
       EveryNPeriods(:final periods, :final day) => [
-        if ((month - _monthOf(_monthlyFrom(from!, day))) % periods == 0)
-          _inMonth(month, day),
+        if ((month - cycleStart!) % periods == 0) _inMonth(month, day),
       ],
       OnceAYear(month: final ofYear, :final day) => [
         if (month % 12 == ofYear - 1) _inMonth(month, day),

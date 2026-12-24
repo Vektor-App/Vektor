@@ -46,7 +46,7 @@ abstract final class CanSpendCalculator {
         if (!item.isArchived)
           for (final date in PeriodCalendar.occurrences(item, from, to))
             if (item.at(date) case final MandatoryPayment payment)
-              if (_left(state, item.id, payment, date) case final left?)
+              if (_left(state, item, payment, date) case final left?)
                 CanSpendItem(
                   id: item.id,
                   amount: Money(0, state.currency) - left,
@@ -60,14 +60,14 @@ abstract final class CanSpendCalculator {
   /// replaces the plan.
   static Money? _left(
     UserState state,
-    String itemId,
+    PlanItem item,
     MandatoryPayment payment,
     LocalDate date,
   ) {
-    bool isOf(ItemRef item) =>
-        item.itemId == itemId &&
-        item.occurrence != null &&
-        PeriodCalendar.isSameOccurrence(payment, item.occurrence!, date);
+    bool isOf(ItemRef ref) =>
+        ref.itemId == item.id &&
+        ref.occurrence != null &&
+        PeriodCalendar.isSameOccurrence(item, ref.occurrence!, date);
 
     final isSettled = state.itemMarks.any(
       (mark) =>

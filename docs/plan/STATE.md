@@ -161,6 +161,8 @@
 | 2026-12-24 | A setup finished on the payout day itself starts with that payout: payments after it are not subtracted yet, and the payout can be confirmed today | orchestrator, to be confirmed by the user | design.md §4.5 |
 | 2026-12-24 | When the day of a payment changes, it stays one payment a month: 20 → 8 from 10 December keeps 20 December, then the 8th; a payment already marked as paid stays paid | orchestrator, to be confirmed by the user before phase 26 | design.md D-20 |
 | 2026-12-24 | When a sum is beyond the range of money, sync answers without the feed, so the changes still arrive | orchestrator | design.md §4.3 |
+| 2026-12-24 | A payment every N periods keeps its cycle when only its day changes; another N or start begins a new cycle | orchestrator, to be confirmed by the user before phase 26 | design.md D-20 |
+| 2026-12-24 | After a sync without the feed the app shows no old numbers and says that they cannot be calculated; docs/ui.md has no such state yet, phase 19 adds it | orchestrator, to be confirmed by the user | plan/implementation.md phase 19 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)

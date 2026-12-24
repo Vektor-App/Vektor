@@ -10,14 +10,18 @@ class CurrencyMismatch extends Error {
   String toString() => 'CurrencyMismatch: $left and $right';
 }
 
+class MoneyOutOfRange extends RangeError {
+  MoneyOutOfRange() : super('Money is out of range');
+}
+
 /// Amounts are kept within ±(2^53 − 1), where integers are exact on the web too;
-/// a result outside throws a [RangeError].
+/// a result outside throws [MoneyOutOfRange].
 class Money {
   const Money(this.minor, this.currency);
 
   factory Money.fromBigInt(BigInt minor, Currency currency) =>
       minor.abs() > _maxMinor
-      ? throw RangeError('Money is out of range')
+      ? throw MoneyOutOfRange()
       : Money(minor.toInt(), currency);
 
   final int minor;

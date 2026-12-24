@@ -322,6 +322,37 @@ void main() {
       );
     });
 
+    test('are not settled by a mark of another frequency', () {
+      // December has the 8th of the old version and the 15th of the new one.
+      CanSpendView with_(List<String> paid) => _canSpend(
+        _december(
+          amount: 5000,
+          next: '2027-01-01',
+          rent: PlanItem(
+            id: _rent,
+            versions: [
+              added(payment(500), from: '01-01'),
+              changed(
+                payment(500, frequency: SpecificDates([day('12-15')])),
+                from: '12-10',
+              ),
+            ],
+          ),
+          marks: [
+            for (final date in paid)
+              ItemMark(item: ItemRef(_rent, day(date)), kind: MarkKind.paid),
+          ],
+        ),
+        '12-12 12:00',
+      );
+
+      expect(with_([]).untilPayout, eur(4000));
+      expect(with_(['12-15']).untilPayout, eur(4500));
+      expect(with_(['12-15']).terms.last.items.single.occurrence, day('12-08'));
+      expect(with_(['12-08']).untilPayout, eur(4500));
+      expect(with_(['12-08', '12-15']).untilPayout, eur(5000));
+    });
+
     test('of specific dates are settled one by one', () {
       final view = _canSpend(
         _december(

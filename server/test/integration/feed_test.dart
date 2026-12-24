@@ -330,10 +330,21 @@ void main() {
       expect(batch.changes, isNotEmpty);
       expect(batch.hasMore, isFalse);
       expect(batch.feed, isNull);
-      expect('${server.log}', contains('error feed: RangeError'));
+      expect('${server.log}', contains('error feed: MoneyOutOfRange'));
       expect('${server.log}', isNot(contains('$maxAmountMinor')));
     },
   );
+
+  test('another range error of the engine is still an error', () async {
+    await setUpUser();
+    // Three days later is after the last moment that a DateTime can have.
+    await server.rows(
+      "UPDATE balance_snapshots SET moment = '275760-09-12 00:00Z'",
+    );
+
+    expect((await server.sync(token, feedFor: '2026-12-24')).status, 500);
+    expect((await server.sync(token)).status, 200);
+  });
 
   group('the cache', () {
     /// Changes the balance without a new rev, which no command does: only a

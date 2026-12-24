@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../app_scope.dart';
 import '../auth/new_password_screen.dart';
 import '../entry.dart';
 import '../money_text.dart';
@@ -15,6 +16,7 @@ import 'currency_screen.dart';
 import 'language_field.dart';
 import 'language_screen.dart';
 import 'main_currency_field.dart';
+import 'theme_screen.dart';
 import 'threshold_form.dart';
 import 'time_zone_field.dart';
 import 'time_zone_screen.dart';
@@ -78,6 +80,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: languageName(language),
                       onTap: () =>
                           open(LanguageScreen(data: data, language: language)),
+                    ),
+                    Entry(
+                      title: texts.theme,
+                      value: themeName(texts, AppScope.of(context).theme.value),
+                      onTap: () => open(const ThemeScreen()),
                     ),
                     Entry(
                       title: texts.timeZone,

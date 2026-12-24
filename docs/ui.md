@@ -54,7 +54,7 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 34 | Joint payers (module) | UC-22; AC-104, 119, 173 | `pairs` | list; empty; received invitation; invite; rejected; declined; own login; already linked | phone | `UC-22_Pairs_*` (10) |
 | 35 | Shared ledger (module) | UC-23; AC-41, 66 | `sharedExpenses`, `settlements`, `sharedHistory` | normal; empty; record form; shares do not add up; settlement; read-only after the link is broken; "deleted account"; one record with history; edit; default shares; break the link; one settlement; delete a record | phone | `UC-23_Ledger_*` (14) |
 | 36 | More | UC-24, UC-25 | modules, unsent records count | all modules on; all modules off; unsent records | phone | `UC-24_More_*` (4) |
-| 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal; a tap on a language changes and saves it, without a button; main currency: can be changed with its threshold until the first account, then fixed with a line why (no mock-up) | phone | `UC-2_Settings_*` (2) |
+| 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal; a tap on a language changes and saves it, without a button; the theme: the one of the system, light or dark, a tap changes it on this device, without the server (no mock-up); main currency: can be changed with its threshold until the first account, then fixed with a line why (no mock-up) | phone | `UC-2_Settings_*` (2) |
 | 38 | Accounts | UC-2, UC-25; AC-110, 161 | `accounts` | list; no accounts (no mock-up); form; cannot archive (list of what to change first); nonzero balance confirmation; archived; form with one currency; delete; leaving the form of an account that may have been added (no mock-up) | phone | `UC-25_Accounts_*` (8) |
 | 39 | Devices | UC-1; AC-3 | sessions | normal; terminate confirmation | phone | `UC-1_Devices_*` (3) |
 | 40 | Data and account | UC-1, UC-25; AC-67, 120, 144, 199 | `export()`, `deleteMe()` | export; exporting; sign out with unsent records; delete account; wrong password; delete: suspended, server busy | phone | `UC-25_Data_*` (8) |
@@ -147,6 +147,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - Every disabled main button has a line above it that says what is missing ("Choose the main currency.", "Enter an amount above zero.", "Enter what is on it, 0 is fine.", "Enter a name.", "Enter the server address.", "Enter the login.").
 - `UC-1_New_password_forced` and the other forced states: no arrow, "Sign out" under the main button.
 - `UC-2_Setup_accounts`: a button to delete each account.
+- `UC-2_Settings_normal`: a row "Theme" under "Language".
 - `UC-2_Settings_normal`: the value stands in the line of the name, above the note, and goes under the name when there is no room.
 - The lists of currencies and time zones have no mock-up: a currency has its name under the code, the search of the time zones says that the names are English.
 - The section that is open has a fill in the bottom bar, not only a colour.

@@ -770,6 +770,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedProvisional => 'Provisional: not everything is sent yet';
 
   @override
+  String get feedUnsent =>
+      'What you entered is saved on this device, sent later';
+
+  @override
+  String get feedUnsentText => 'Then the numbers are calculated again.';
+
+  @override
+  String feedRefused(String reason) {
+    return 'Not sent: $reason';
+  }
+
+  @override
+  String get feedRefusedAccount => 'the account was deleted or archived';
+
+  @override
+  String get feedRefusedFuture => 'its time has not come yet';
+
+  @override
+  String get feedRefusedOther => 'the server has not accepted it';
+
+  @override
+  String feedRefusedBalance(String amount) {
+    return 'Balance $amount';
+  }
+
+  @override
+  String get feedDiscard => 'Discard';
+
+  @override
+  String feedDiscardOf(String record) {
+    return 'Discard the record $record';
+  }
+
+  @override
   String get feedEnterBalance => 'Enter balance';
 
   @override
@@ -808,10 +842,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get entryFuture =>
-      'The date is in the future. For the future there is the plan.';
+      'This time has not come yet. For the future there is the plan.';
 
   @override
-  String get entryFutureMissing => 'Choose today or an earlier day.';
+  String get entryFutureMissing => 'Choose the present time or an earlier one.';
 
   @override
   String get entryKind => 'What it is';

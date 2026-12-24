@@ -35,6 +35,7 @@ class CommandForm extends StatefulWidget {
     this.onDone,
     this.onFailed,
     this.isDestructive = false,
+    this.staysAboveKeyboard = false,
     this.mainAction,
     this.secondary,
     super.key,
@@ -95,6 +96,9 @@ class CommandForm extends StatefulWidget {
   /// been applied.
   final void Function({required bool isUnconfirmed})? onFailed;
   final bool isDestructive;
+
+  /// Of the button, see [ScreenLayout.keyboardAction].
+  final bool staysAboveKeyboard;
 
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
@@ -226,22 +230,26 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           ? null
           : _handleSubmit;
 
+      final button = submitLabel == null
+          ? null
+          : mainAction == null
+          ? MainButton(
+              label: submitLabel,
+              onPressed: onSubmit,
+              isDestructive: widget.isDestructive,
+            )
+          : TextButton(onPressed: onSubmit, child: Text(submitLabel));
+
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
           if (missing != null) ButtonNote(missing),
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
-          if (submitLabel != null)
-            mainAction == null
-                ? MainButton(
-                    label: submitLabel,
-                    onPressed: onSubmit,
-                    isDestructive: widget.isDestructive,
-                  )
-                : TextButton(onPressed: onSubmit, child: Text(submitLabel)),
+          ?button,
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
+        keyboardAction: widget.staysAboveKeyboard ? button : null,
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)

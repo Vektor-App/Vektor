@@ -206,6 +206,7 @@ void main() {
       expect(await data.feed.firstWhere((feed) => feed.view == null), (
         view: null,
         isUnreadable: false,
+        hasUnsent: true,
       ));
     });
 
@@ -228,7 +229,11 @@ void main() {
           );
 
       await data.record(spend(3000));
-      expect(await data.feed.first, (view: null, isUnreadable: true));
+      expect(await data.feed.first, (
+        view: null,
+        isUnreadable: true,
+        hasUnsent: true,
+      ));
       expect(await db.countUnsent(), 1);
 
       server.isOnline = true;
@@ -242,7 +247,11 @@ void main() {
 
   test('a feed that cannot be read is not a feed that is missing', () async {
     final data = UserData(db, engine, clock, SeededRandomSource(1));
-    expect(await data.feed.first, (view: null, isUnreadable: false));
+    expect(await data.feed.first, (
+      view: null,
+      isUnreadable: false,
+      hasUnsent: false,
+    ));
 
     await db
         .into(db.feedCache)
@@ -253,6 +262,7 @@ void main() {
     expect(await data.feed.firstWhere((feed) => feed.isUnreadable), (
       view: null,
       isUnreadable: true,
+      hasUnsent: false,
     ));
     expect(await data.balances.first, isEmpty);
   });

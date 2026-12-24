@@ -1,6 +1,8 @@
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import 'full_feed.dart';
+
 const _card = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const _cash = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
 const _savings = '3f2504e0-4f89-41d3-9a0c-0305e82c3303';
@@ -137,6 +139,26 @@ void main() {
     expect(shown.rev, 7);
   });
 
+  test('S-1a: every other field is as the server has sent it', () {
+    final feed = fullFeed();
+
+    final shown = ProvisionalFeed.apply(FeedView.fromJson(feed), [_spent(30)]);
+
+    final balance =
+        ((feed['current']! as Map)['balances'] as List).single as Map;
+    final canSpend = feed['canSpend']! as Map;
+    final term = (canSpend['terms'] as List).first as Map;
+    final available = _eur(870).toJson();
+    balance['available'] = available;
+    balance['posted'] = _eur(970).toJson();
+    canSpend['untilPayout'] = _eur(570).toJson();
+    term['amount'] = available;
+    term['items'] = [
+      {'id': _card, 'amount': available},
+    ];
+    expect(shown.toJson(), feed);
+  });
+
   test('S-1a: nothing unsent is the feed of the server', () {
     final feed = _feed();
 
@@ -245,6 +267,21 @@ void main() {
       final shown = ProvisionalFeed.apply(feed, [_spent(30, hour: hour)]);
       expect(shown.canSpend.untilPayout, _eur(900), reason: '$hour:00');
       expect(_on(shown).available, _eur(1000));
+    }
+  });
+
+  test('a hold from before a posted balance is not in it', () {
+    for (final (posted, left) in [(1000, 970), (null, 1000)]) {
+      final feed = _feed(card: _balance(_card, 1000, posted: posted));
+
+      for (final hour in [8, 9]) {
+        final shown = ProvisionalFeed.apply(feed, [
+          _spent(30, hour: hour, isHold: true),
+        ]);
+        expect(_on(shown).available, _eur(left), reason: '$posted, $hour:00');
+        expect(_on(shown).posted, posted == null ? null : _eur(posted));
+        expect(_on(shown).holds, _eur(-30));
+      }
     }
   });
 

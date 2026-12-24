@@ -1,11 +1,16 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
+import 'package:vektor_app/src/ui/chip.dart';
+import 'package:vektor_app/src/ui/entry/balance_screen.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
+import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 import 'entry_support.dart';
 
@@ -180,18 +185,63 @@ void main() {
     await chooseDay(tester, app, 25);
     expect(find.text('Dec 25, 13:00'), findsOneWidget);
     expect(
-      find.text('The date is in the future. For the future there is the plan.'),
+      find.text(
+        'This time has not come yet. For the future there is the plan.',
+      ),
       findsOneWidget,
     );
     expect(app.canSubmit, isFalse);
 
     await chooseDay(tester, app, 20);
-    expect(find.textContaining('in the future'), findsNothing);
+    expect(find.textContaining('has not come yet'), findsNothing);
     expect(find.text('Period closed'), findsNothing);
     final command = await save(app);
     expect(
       (command['payload']! as Map)['occurredAt'],
       '2026-12-20T12:00:00.000Z',
+    );
+  });
+
+  testApp('AC-97: a later time of today is not saved, the present one is', (
+    tester,
+    app,
+  ) async {
+    Future<void> chooseMinute(String minute) async {
+      await app.tap(find.textContaining('Today, '));
+      await tester.pumpAndSettle();
+      await app.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await app.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).hitTestable().last, minute);
+      await app.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await openFeed(app);
+    await openEntry(app);
+    await type(tester, '20');
+
+    await chooseMinute('01');
+    expect(find.text('Today, 13:01'), findsOneWidget);
+    expect(
+      find.text(
+        'This time has not come yet. For the future there is the plan.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Choose the present time or an earlier one.'),
+      findsOneWidget,
+    );
+    expect(app.canSubmit, isFalse);
+
+    await chooseMinute('00');
+    expect(find.textContaining('has not come yet'), findsNothing);
+    final command = await save(app);
+    expect(
+      (command['payload']! as Map)['occurredAt'],
+      '2026-12-24T12:00:00.000Z',
     );
   });
 
@@ -337,48 +387,74 @@ void main() {
     semantics.dispose();
   });
 
-  testApp('the calendar and the clock can be read in a large font', (
-    tester,
-    app,
-  ) async {
-    // The real letters: those of the test font are wider.
-    await tester.runAsync<void>(
-      () => (FontLoader(
-        'Nunito',
-      )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
-    );
-    app.server
-      ..addAccount('Card', minor: 100000)
-      ..editFeed = regular;
-    await app.show(size: const Size(320, 640), textScale: 2);
-    await app.signIn();
-    await app.waitFor(find.byType(AccountRow));
-    await openEntry(app);
-    await app.tap(find.text('Today, 13:00'));
-    await tester.pumpAndSettle();
-    void expectOneLine(Finder texts) {
-      for (final text in texts.evaluate()) {
-        final render = text.findRenderObject()! as RenderBox;
-        expect(
-          render.size.width,
-          greaterThanOrEqualTo(
-            render.getMaxIntrinsicWidth(double.infinity).floor(),
-          ),
-          reason: '${text.widget}',
-        );
-      }
-    }
+  for (final (language, width) in [
+    ('en', 320.0),
+    ('ru', 320.0),
+    ('ru', 390.0),
+  ]) {
+    testApp('the calendar and the clock can be read in a large font: '
+        '$language, ${width.round()}', (tester, app) async {
+      await loadNunito(tester);
+      app.server
+        ..addAccount('Card', minor: 100000)
+        ..editFeed = regular;
+      await app.show(
+        locale: Locale(language),
+        size: Size(width, 640),
+        textScale: 2,
+      );
+      await app.signIn();
+      await app.waitFor(find.byType(AccountRow));
+      await app.tap(find.byIcon(Icons.add_rounded));
+      await app.waitFor(find.byType(EntryScreen));
+      await app.waitFor(find.byType(TextField));
+      await app.tap(find.byIcon(Icons.chevron_right_rounded).last);
+      await tester.pumpAndSettle();
 
-    final days = find.text('24').hitTestable();
-    expect(days, findsOneWidget);
-    expectOneLine(days);
-    await app.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    final scaler = MediaQuery.textScalerOf(
-      tester.element(find.text('Select time')),
-    );
-    expect(scaler.scale(10), lessThanOrEqualTo(13));
-  });
+      // No letter is cut in the title and in the days.
+      final texts = find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.byType(RichText),
+      );
+      expect(texts, findsAtLeast(31));
+      for (final RenderParagraph text
+          in tester.renderObjectList<RenderParagraph>(texts)) {
+        final words = text.text.toPlainText();
+        expect(text.didExceedMaxLines, isFalse, reason: words);
+        if (RegExp(r'^\d+$').hasMatch(words)) {
+          expect(
+            text.size.width,
+            greaterThanOrEqualTo(
+              text.getMaxIntrinsicWidth(double.infinity).floor(),
+            ),
+            reason: words,
+          );
+        }
+      }
+
+      await app.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+      final scaler = MediaQuery.textScalerOf(
+        tester.element(find.byType(TimePickerDialog)),
+      );
+      final isNarrow = width < 360;
+      expect(scaler.scale(10), lessThanOrEqualTo(isNarrow ? 10 : 13));
+      // On a narrow clock face the chosen hour covers the ones beside it.
+      expect(
+        find.descendant(
+          of: find.byType(TimePickerDialog),
+          matching: find.byType(TextField),
+        ),
+        isNarrow ? findsNWidgets(2) : findsNothing,
+      );
+      // With the keyboard of the phone too.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      await app.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsNothing);
+    });
+  }
 
   /// Every state of the screen.
   Future<void> walk(
@@ -479,6 +555,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(FilledButton)).bottom, lessThan(341));
     await app.tap(find.text('Save'));
+    await app.waitUntil(() => app.server.applied.isNotEmpty);
+  });
+
+  for (final (size, keyboard, textScale) in [
+    (const Size(390, 844), 336.0, 1.0),
+    (const Size(320, 568), 253.0, 1.0),
+    (const Size(320, 640), 260.0, 2.0),
+  ]) {
+    final name = '${size.width.round()}×${size.height.round()}, ×$textScale';
+
+    testApp('S-16: "Save" stays above the keyboard: $name', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      await openFeed(app);
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+
+      for (final open in [openEntry, openBalance]) {
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        await open(app);
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        await type(tester, '30');
+        await tester.pumpAndSettle();
+
+        // Nothing was scrolled by hand.
+        final left = size.height - keyboard;
+        final save = tester.getRect(find.byType(FilledButton));
+        final amount = tester.getRect(find.byType(TextField));
+        expect(save.bottom, lessThanOrEqualTo(left));
+        expect(amount.top, greaterThanOrEqualTo(0));
+        expect(amount.bottom, lessThanOrEqualTo(save.top));
+        // The rest can be scrolled to.
+        await tester.ensureVisible(find.byType(Chip).last);
+        await tester.pumpAndSettle();
+        final chip = tester.getRect(find.byType(Chip).last);
+        expect(chip.bottom, lessThanOrEqualTo(save.top));
+
+        await tester.tapAt(save.center);
+        await tester.pump();
+        await app.waitUntil(
+          () => find.byType(MainScreen).evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await app.waitUntil(() => app.server.applied.length == 2);
+    });
+  }
+
+  testApp('S-16: on a very low screen everything scrolls', (tester, app) async {
+    await openFeed(app);
+    tester.view.physicalSize = const Size(640, 320);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await openEntry(app);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+    // All of the 120 that are left.
+    expect(tester.getSize(find.byType(SingleChildScrollView)).height, 120);
+
+    await type(tester, '30');
+    await app.tap(find.text('Save'));
+    await app.waitUntil(() => app.server.applied.isNotEmpty);
+  });
+
+  testApp('S-16a: the typed amount is there after a balance', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await openEntry(app);
+    await type(tester, '12.5');
+
+    Future<void> openInstead() async {
+      await app.tap(find.text('Enter a balance instead'));
+      await app.waitFor(find.byType(BalanceScreen));
+      await app.waitFor(find.byType(TextField));
+    }
+
+    await openInstead();
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('12.5'), findsOneWidget);
+
+    await openInstead();
+    await type(tester, '900');
+    await app.tap(find.text('Save'));
+    await app.waitFor(find.byType(EntryScreen));
+    expect(find.text('12.5'), findsOneWidget);
     await app.waitUntil(() => app.server.applied.isNotEmpty);
   });
 

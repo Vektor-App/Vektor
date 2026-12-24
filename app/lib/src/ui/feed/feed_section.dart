@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
@@ -22,6 +23,7 @@ import 'can_spend.dart';
 import 'can_spend_block.dart';
 import 'feed_builder.dart';
 import 'feed_notes.dart';
+import 'refused_record.dart';
 
 /// The current period: "can spend", the balances and what waits for the user.
 class FeedSection extends StatelessWidget {
@@ -45,7 +47,12 @@ class FeedSection extends StatelessWidget {
   final VoidCallback onReview;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.refused,
+    builder: (context, refused) => _buildFeed(context, refused.data ?? []),
+  );
+
+  Widget _buildFeed(BuildContext context, List<OutboxEntry> entries) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
         Navigator.of(context)
@@ -61,17 +68,29 @@ class FeedSection extends StatelessWidget {
           :accounts,
           :feed,
           :isUnreadable,
+          :hasUnsent,
           :balanceAsOf,
           :now,
           :offlineSince,
         ) = shown;
         final offline = offlineSince == null ? null : OfflineMark(shown: shown);
+        final refused = [
+          for (final entry in entries)
+            RefusedRecord(
+              entry: entry,
+              accounts: accounts,
+              now: now,
+              timeZone: timeZone,
+              onDiscard: () => data.discard(entry.command.id),
+            ),
+        ];
 
         if (accounts.isEmpty) {
           return Section(
             title: texts.feedEmpty,
             child: _Blocks([
               ?offline,
+              ...refused,
               EmptyState(
                 title: texts.feedNoAccounts,
                 text: texts.feedNoAccountsText,
@@ -90,6 +109,14 @@ class FeedSection extends StatelessWidget {
             title: texts.feed,
             child: _Blocks([
               ?offline,
+              ...refused,
+              if (hasUnsent && !isUnreadable)
+                WarningBlock(
+                  tone: Tone.info,
+                  icon: Icons.check_rounded,
+                  title: texts.feedUnsent,
+                  text: texts.feedUnsentText,
+                ),
               NoFeedBlock(
                 isUnreadable: isUnreadable,
                 data: data,
@@ -122,6 +149,7 @@ class FeedSection extends StatelessWidget {
                 EntryScreen(data: data, currency: currency, timeZone: timeZone),
               ),
             ),
+            ...refused,
             if (current.reviewCount > 0)
               _ReviewButton(count: current.reviewCount, onPressed: onReview),
             if (day == PayoutDay.today)

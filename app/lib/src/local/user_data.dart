@@ -9,8 +9,9 @@ import 'local_db.dart';
 import 'settings.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
-/// [isUnreadable]: it is of a newer version than the app.
-typedef SavedFeed = ({FeedView? view, bool isUnreadable});
+/// [isUnreadable]: it is of a newer version than the app. [hasUnsent]: the server
+/// does not have every record of this device yet.
+typedef SavedFeed = ({FeedView? view, bool isUnreadable, bool hasUnsent});
 
 /// What the screens read of the data of a user, and how they change it.
 class UserData {
@@ -55,6 +56,9 @@ class UserData {
   /// does not have yet.
   late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
 
+  /// The records that the server has refused, until [discard].
+  late final Stream<List<OutboxEntry>> refused = _db.watchRefused();
+
   /// Of the [feed], by the id of the account.
   late final Stream<Map<String, BalanceView>> balances = feed.map(
     (feed) => {
@@ -79,6 +83,8 @@ class UserData {
 
     await engine.record(command);
   }
+
+  Future<void> discard(CommandId id) => _db.discard(id);
 
   /// Needs a connection. Completes when the change is in the replica too, so the
   /// screens show it. Throws [ServerUnavailable] also when it was saved but does
@@ -140,18 +146,21 @@ int _byName(Account a, Account b) {
 
 SavedFeed _readFeed(CachedFeed cached) {
   final (feed: json, :unsent) = cached;
-  if (json == null) return (view: null, isUnreadable: false);
+  final hasUnsent = unsent.isNotEmpty;
+  if (json == null) {
+    return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
+  }
 
   try {
     final view = ProvisionalFeed.apply(FeedView.fromJson(json), [
       for (final command in unsent) ?_pendingRecord(command),
     ]);
 
-    return (view: view, isUnreadable: false);
+    return (view: view, isUnreadable: false, hasUnsent: hasUnsent);
   } on MoneyOutOfRange {
-    return (view: null, isUnreadable: false);
+    return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
   } on DomainError {
-    return (view: null, isUnreadable: true);
+    return (view: null, isUnreadable: true, hasUnsent: hasUnsent);
   }
 }
 

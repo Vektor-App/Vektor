@@ -772,6 +772,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get feedProvisional => 'Предварительно: ещё не всё отправлено';
 
   @override
+  String get feedUnsent =>
+      'Введённое сохранено на этом устройстве, отправится позже';
+
+  @override
+  String get feedUnsentText => 'После этого числа посчитаются заново.';
+
+  @override
+  String feedRefused(String reason) {
+    return 'Не отправлено: $reason';
+  }
+
+  @override
+  String get feedRefusedAccount => 'счёт удалён или в архиве';
+
+  @override
+  String get feedRefusedFuture => 'это время ещё не наступило';
+
+  @override
+  String get feedRefusedOther => 'сервер не принял запись';
+
+  @override
+  String feedRefusedBalance(String amount) {
+    return 'Остаток $amount';
+  }
+
+  @override
+  String get feedDiscard => 'Отбросить';
+
+  @override
+  String feedDiscardOf(String record) {
+    return 'Отбросить запись $record';
+  }
+
+  @override
   String get feedEnterBalance => 'Ввести остаток';
 
   @override
@@ -810,10 +844,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get entryFuture =>
-      'Эта дата ещё не наступила. Для будущего есть план.';
+      'Это время ещё не наступило. Для будущего есть план.';
 
   @override
-  String get entryFutureMissing => 'Выберите сегодня или более ранний день.';
+  String get entryFutureMissing => 'Выберите текущее время или более раннее.';
 
   @override
   String get entryKind => 'Что это';

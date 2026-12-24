@@ -5,9 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
+import 'package:vektor_app/src/ui/amount_field.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
+import 'package:vektor_app/src/ui/command_form.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
+import 'package:vektor_app/src/ui/sun_block.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../support/app_harness.dart';
 import '../support/broken_words.dart';
@@ -313,4 +318,79 @@ void main() {
       lessThanOrEqualTo(640 - _keyboard),
     );
   });
+
+  for (final (name, error, message) in [
+    (
+      'of the amount',
+      DomainError.invalidPayload('payload.amount'),
+      texts.amountRefused,
+    ),
+    (
+      'of the command',
+      const DomainError(DomainErrorCode.serverUnavailable),
+      texts.serverUnavailable,
+    ),
+  ]) {
+    testApp('a refusal $name is not under a button above the keyboard', (
+      tester,
+      app,
+    ) async {
+      final amount = TextEditingController(text: '30');
+      addTearDown(amount.dispose);
+      final currency = currencies['EUR']!;
+      app.server.addAccount('Cash');
+      await show(tester, app, 640, 2);
+      await app.signIn();
+      final data = app.session.data;
+      unawaited(
+        Navigator.of(tester.element(find.byType(MainScreen))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CommandForm(
+              data: data,
+              send: (_) async => throw error,
+              command: (id) => RecordTransaction(
+                id,
+                accountId: app.server.accounts.keys.first,
+                amount: Money(3000, currency),
+                occurredAt: app.clock.now(),
+                intent: EntryIntent.everyday,
+              ),
+              fieldErrors: {'amount': texts.amountRefused},
+              header: (_) => BackHeader(title: texts.entryTitle),
+              label: texts.save,
+              runningLabel: texts.saving,
+              staysAboveKeyboard: true,
+              builder: (errorOf, submit) => [
+                SunBlock(
+                  child: AmountField(
+                    label: texts.entryAmount,
+                    controller: amount,
+                    currency: currency,
+                    isLarge: true,
+                    error: errorOf('amount'),
+                    onSubmitted: submit,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // It stays also while the field is locked: the least room there can be.
+      tester.view.viewInsets = const FakeViewPadding(bottom: _keyboard);
+      await tester.pumpAndSettle();
+
+      await app.act(() => tester.tap(find.byType(FilledButton)));
+      await app.waitFor(find.text(message));
+      // It scrolls in the frame after.
+      await app.act(() async {});
+
+      final shown = tester.getRect(find.text(message));
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(shown.top, greaterThanOrEqualTo(0));
+      expect(shown.bottom, lessThanOrEqualTo(button.top));
+      expect(button.bottom, lessThanOrEqualTo(640 - _keyboard));
+    });
+  }
 }

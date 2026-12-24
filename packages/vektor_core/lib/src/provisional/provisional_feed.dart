@@ -56,7 +56,8 @@ abstract final class ProvisionalFeed {
   static FeedView apply(FeedView feed, List<PendingRecord> records) {
     if (records.isEmpty) return feed;
 
-    final CurrentPeriodView(:kind, :start, :reviewCount) = feed.current;
+    final CurrentPeriodView(:kind, :start, :reviewCount, :everydayLeft) =
+        feed.current;
     final balances = {
       for (final balance in feed.current.balances) balance.accountId: balance,
     };
@@ -80,8 +81,10 @@ abstract final class ProvisionalFeed {
         start: start,
         balances: [...balances.values],
         reviewCount: reviewCount,
+        everydayLeft: everydayLeft,
       ),
       canSpend: _canSpend(feed.canSpend, balances, records),
+      payouts: feed.payouts,
       warnings: feed.warnings,
       suggestions: feed.suggestions,
       hints: feed.hints,

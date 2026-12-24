@@ -1,5 +1,4 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
@@ -8,6 +7,7 @@ import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 
 /// 1,000 on the card, 200 in cash and 5,000 in the savings; the payout is on
@@ -74,12 +74,7 @@ Future<void> expectWholeWords(
   Future<void> Function(Future<void> Function(String state) check) walk,
 ) async {
   final tester = app.tester;
-  // The real letters: those of the test font are wider.
-  await tester.runAsync<void>(
-    () => (FontLoader(
-      'Nunito',
-    )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
-  );
+  await loadNunito(tester);
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       const FakeAccessibilityFeatures(boldText: true);
   await app.show(

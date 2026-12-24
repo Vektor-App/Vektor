@@ -1,9 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 
-const _id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+import 'full_feed.dart';
 
 Map<String, Object?> _eur(int minor) => {'minor': minor, 'currency': 'EUR'};
 
@@ -15,132 +16,33 @@ Map<String, Object?> _first() => {
   'canSpend': {'untilPayout': _eur(-5)},
 };
 
-/// With every type of the lists.
-Map<String, Object?> _full() => {
-  'rev': 7,
-  'computedFor': '2026-12-24',
-  'current': {
-    'kind': 'regular',
-    'start': '2026-12-15',
-    'balances': [
-      {
-        'accountId': _id,
-        'available': _eur(90000),
-        'posted': _eur(100000),
-        'source': 'statement',
-        'asOf': '2026-12-20T22:59:59.000Z',
-        'holds': _eur(-10000),
-      },
-    ],
-    'reviewCount': 2,
-    'everydayLeft': _eur(30000),
-  },
-  'canSpend': {
-    'untilPayout': _eur(60000),
-    'terms': [
-      {
-        'kind': 'balances',
-        'amount': _eur(90000),
-        'items': [
-          {'id': _id, 'amount': _eur(90000)},
-        ],
-      },
-      {
-        'kind': 'payments',
-        'amount': _eur(-30000),
-        'items': [
-          {'id': _id, 'amount': _eur(-30000), 'occurrence': '2027-01-08'},
-        ],
-      },
-    ],
-    'nextExpectedPayout': '2027-01-15',
-    'delayed': false,
-    'balanceAsOf': '2026-12-20T22:59:59.000Z',
-  },
-  'payouts': [
-    {
-      'expectedDate': '2027-01-15',
-      'income': {'usual': _eur(240000), 'cautious': _eur(180000)},
-      'deductions': [
-        {
-          'kind': 'payments',
-          'amount': _eur(-30000),
-          'items': [
-            {'id': _id, 'amount': _eur(-30000), 'occurrence': '2027-01-20'},
-          ],
-        },
-        {
-          'kind': 'everyday',
-          'amount': _eur(-90000),
-          'items': [
-            {'id': _id, 'amount': _eur(-90000)},
-          ],
-        },
-      ],
-      'freeBalance': {'usual': _eur(50000), 'cautious': _eur(-10000)},
-      'marks': [
-        {'type': 'delayed'},
-        {'type': 'shortBy', 'amount': _eur(10000)},
-      ],
-    },
-  ],
-  'warnings': [
-    {
-      'type': 'silence',
-      'deviceId': _id,
-      'package': 'com.example.bank',
-      'appLabel': 'Bank',
-      'days': 4,
-    },
-    {'type': 'notOnTrack', 'goalId': _id},
-    {
-      'type': 'duplicatesWaiting',
-      'reviewItemIds': [_id],
-    },
-    {'type': 'setAsideMoreThanBalance', 'accountId': _id, 'amount': _eur(1)},
-    {
-      'type': 'undeposited',
-      'target': {'type': 'cushion'},
-      'amount': _eur(1),
-    },
-    {'type': 'lineNotSet'},
-    {
-      'type': 'setAsideByRule',
-      'transactionId': _id,
-      'target': {'type': 'goal', 'itemId': _id},
-      'amount': _eur(1),
-    },
-  ],
-  'suggestions': [
-    {
-      'type': 'payoutToConfirm',
-      'expectedDate': '2027-01-15',
-      'transactionId': _id,
-    },
-    {
-      'type': 'paymentMatch',
-      'itemId': _id,
-      'occurrence': '2027-01-08',
-      'transactionId': _id,
-    },
-    {'type': 'delayedPayoutCandidate', 'transactionId': _id},
-  ],
-  'hints': {
-    'everyday': {'amount': _eur(80000), 'periods': 6},
-    'line': {'periods': 0},
-    'cushionSize': _eur(300000),
-  },
-};
-
 void main() {
   test('FeedView keeps its JSON form', () {
-    final feed = FeedView.fromJson(jsonDecode(jsonEncode(_full())));
+    final feed = FeedView.fromJson(jsonDecode(jsonEncode(fullFeed())));
 
-    expect(jsonDecode(jsonEncode(feed.toJson())), _full());
+    expect(jsonDecode(jsonEncode(feed.toJson())), fullFeed());
     expect(
       feed.current.balances.single.asOf,
       DateTime.utc(2026, 12, 20, 22, 59, 59),
     );
+  });
+
+  test('the feed of the tests has every field', () {
+    final feed = fullFeed();
+
+    for (final (file, view, json) in [
+      ('feed_view', 'FeedView', feed),
+      ('feed_view', 'CurrentPeriodView', feed['current']! as Map),
+      ('can_spend_view', 'CanSpendView', feed['canSpend']! as Map),
+    ]) {
+      final code = File('lib/src/feed_view/$file.dart').readAsStringSync();
+      final reader = code.split('factory $view.fromJson(')[1].split(';')[0];
+      final names = RegExp(r"fields\.\w+\(\s*'(\w+)'")
+          .allMatches(reader)
+          .map((match) => match[1]);
+
+      expect(json.keys, unorderedEquals(names), reason: view);
+    }
   });
 
   test('a list or a block that is missing is empty', () {
@@ -162,7 +64,7 @@ void main() {
   });
 
   test('fields and types of a newer server are skipped', () {
-    final json = _full();
+    final json = fullFeed();
     json['rockets'] = [1];
     (json['warnings']! as List<Object?>).insert(0, {'type': 'rocket'});
     (json['suggestions']! as List<Object?>).insert(0, {'type': 'rocket'});
@@ -178,7 +80,7 @@ void main() {
     });
     (payout['marks']! as List<Object?>).insert(0, {'type': 'rocket'});
 
-    expect(FeedView.fromJson(json).toJson(), _full());
+    expect(FeedView.fromJson(json).toJson(), fullFeed());
   });
 
   test('a sum above the limit of one amount can be read', () {
@@ -230,7 +132,7 @@ void main() {
       'rev': 7,
       'changes': <Object?>[],
       'hasMore': false,
-      'feed': _full(),
+      'feed': fullFeed(),
     };
 
     expect(SyncBatch.fromJson(json).toJson(), json);

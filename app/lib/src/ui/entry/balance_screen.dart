@@ -17,7 +17,8 @@ import '../warning_block.dart';
 import 'entry_builder.dart';
 import 'entry_screen.dart';
 
-/// What is on an account now, entered by hand (UC-15).
+/// What is on an account now, entered by hand (UC-15). Closes with true when it
+/// is saved.
 class BalanceScreen extends StatefulWidget {
   const BalanceScreen({
     required this.data,
@@ -110,6 +111,8 @@ class _BalanceScreenState extends State<BalanceScreen> {
             ),
             label: texts.save,
             runningLabel: texts.saving,
+            staysAboveKeyboard: true,
+            onDone: () => Navigator.of(context).pop(true),
             builder: (_, submit) => [
               SunBlock(
                 child: AmountField(

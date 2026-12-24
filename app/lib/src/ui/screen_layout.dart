@@ -7,12 +7,14 @@ import 'theme.dart';
 import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
-/// the whole screen scrolls. On a wide window it is a column of phone size.
+/// the whole screen scrolls; only [keyboardAction] stays above the keyboard. On
+/// a wide window it is a column of phone size.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
     this.header,
     this.actions = const [],
+    this.keyboardAction,
     super.key,
   });
 
@@ -20,42 +22,74 @@ class ScreenLayout extends StatelessWidget {
   final List<Widget> children;
   final List<Widget> actions;
 
+  /// The one of [actions] that has to be seen while the user types.
+  final Widget? keyboardAction;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
-          // Not `SliverFillRemaining`: it asks for the height before the layout,
-          // which the `LayoutBuilder` of a title cannot tell.
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.screenEdge,
-                vertical: AppSpace.cardPadding,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: max(
-                    0,
-                    constraints.maxHeight - 2 * AppSpace.cardPadding,
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final height = MediaQuery.sizeOf(context).height - keyboard;
+    // On less it would leave no line of the field.
+    final hasRoom = height >= MediaQuery.textScalerOf(context).scale(140);
+    final held = keyboard > 0 && hasRoom ? keyboardAction : null;
+    final rest = [
+      for (final action in actions)
+        if (!identical(action, held)) action,
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Not `SliverFillRemaining`: it asks for the height before the
+                // layout, which the `LayoutBuilder` of a title cannot tell.
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.screenEdge,
+                        vertical: AppSpace.cardPadding,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: max(
+                            0,
+                            constraints.maxHeight - 2 * AppSpace.cardPadding,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          spacing: 2 * AppSpace.betweenCards,
+                          children: [
+                            _Blocks([?header, ...children]),
+                            if (rest.isNotEmpty) _Blocks(rest),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  spacing: 2 * AppSpace.betweenCards,
-                  children: [
-                    _Blocks([?header, ...children]),
-                    if (actions.isNotEmpty) _Blocks(actions),
-                  ],
-                ),
-              ),
+                if (held != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.screenEdge,
+                      vertical: AppSpace.inline,
+                    ),
+                    // On the web a touch outside the field closes the keyboard:
+                    // the button would move away from under the finger.
+                    child: TextFieldTapRegion(child: held),
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Blocks extends StatelessWidget {

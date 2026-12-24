@@ -204,6 +204,34 @@ void main() {
     await app.waitFor(find.text('1,150.00 until payout'));
   });
 
+  testApp('S-16a: without numbers and a connection it says "saved"', (
+    tester,
+    app,
+  ) async {
+    const saved = 'What you entered is saved on this device, sent later';
+    await openFeed(app);
+    app.server
+      ..hasFeed = false
+      ..change();
+    await app.waitFor(find.text('The numbers cannot be calculated'));
+    await app.goOffline();
+    expect(find.text(saved), findsNothing);
+
+    await app.tap(find.text('Enter a balance'));
+    await app.waitFor(find.byType(TextField));
+    await type(tester, '150');
+    await app.tap(find.text('Save'));
+
+    await app.waitFor(find.text(saved));
+    expect(find.text('Then the numbers are calculated again.'), findsOneWidget);
+    expect(find.text('The numbers cannot be calculated'), findsOneWidget);
+
+    app.server.hasFeed = true;
+    await app.act(() async => app.server.isOnline = true);
+    await app.waitFor(find.text('350.00 until payout'));
+    expect(find.text(saved), findsNothing);
+  });
+
   /// Every state of the screen.
   Future<void> walk(
     WidgetTester tester,

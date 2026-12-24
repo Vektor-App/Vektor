@@ -307,6 +307,24 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   @override
   Future<void> discard(CommandId id) => _removeFromOutbox(id);
 
+  /// What the server has refused, in the order of creation. Call it once and keep
+  /// the stream.
+  Stream<List<OutboxEntry>> watchRefused() =>
+      (select(outbox)
+            ..where((row) => row.failure.isNotNull())
+            ..orderBy([(row) => OrderingTerm(expression: row.seq)]))
+          .watch()
+          .map(
+            (rows) => [
+              for (final row in rows)
+                if (_readCommand(row.command) case final command?)
+                  OutboxEntry(
+                    command,
+                    failure: _tryRead(() => _readFailure(row.failure!)),
+                  ),
+            ],
+          );
+
   /// Always the same stream. The feed is null before the first one, and when it
   /// cannot be read.
   Stream<CachedFeed> watchFeed() => _feed;
@@ -442,6 +460,15 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
 Command? _readCommand(String json) =>
     _tryRead(() => CommandCodec.decode(jsonDecode(json)));
+
+DomainError _readFailure(String json) {
+  final {'code': code, 'params': params} = _decode(json);
+
+  return DomainError(
+    DomainErrorCode.values.byName(code! as String),
+    params! as Map<String, Object?>,
+  );
+}
 
 Map<String, Object?> _decode(String json) =>
     jsonDecode(json) as Map<String, Object?>;

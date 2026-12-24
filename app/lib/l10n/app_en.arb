@@ -406,6 +406,36 @@
   "feedUnreadableText": "The feed comes from a newer version, this one cannot read it.",
   "feedAdd": "Add an expense or income",
   "feedProvisional": "Provisional: not everything is sent yet",
+  "feedUnsent": "What you entered is saved on this device, sent later",
+  "feedUnsentText": "Then the numbers are calculated again.",
+  "feedRefused": "Not sent: {reason}",
+  "@feedRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "feedRefusedAccount": "the account was deleted or archived",
+  "feedRefusedFuture": "its time has not come yet",
+  "feedRefusedOther": "the server has not accepted it",
+  "feedRefusedBalance": "Balance {amount}",
+  "@feedRefusedBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedDiscard": "Discard",
+  "feedDiscardOf": "Discard the record {record}",
+  "@feedDiscardOf": {
+    "placeholders": {
+      "record": {
+        "type": "String"
+      }
+    }
+  },
   "feedEnterBalance": "Enter balance",
   "feedEnterBalanceOf": "Enter the balance of {name}",
   "@feedEnterBalanceOf": {
@@ -431,8 +461,8 @@
       }
     }
   },
-  "entryFuture": "The date is in the future. For the future there is the plan.",
-  "entryFutureMissing": "Choose today or an earlier day.",
+  "entryFuture": "This time has not come yet. For the future there is the plan.",
+  "entryFutureMissing": "Choose the present time or an earlier one.",
   "entryKind": "What it is",
   "entryEveryday": "Everyday",
   "entryReview": "Review later",

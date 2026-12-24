@@ -1335,6 +1335,60 @@ abstract class AppLocalizations {
   /// **'Provisional: not everything is sent yet'**
   String get feedProvisional;
 
+  /// No description provided for @feedUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'What you entered is saved on this device, sent later'**
+  String get feedUnsent;
+
+  /// No description provided for @feedUnsentText.
+  ///
+  /// In en, this message translates to:
+  /// **'Then the numbers are calculated again.'**
+  String get feedUnsentText;
+
+  /// No description provided for @feedRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: {reason}'**
+  String feedRefused(String reason);
+
+  /// No description provided for @feedRefusedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'the account was deleted or archived'**
+  String get feedRefusedAccount;
+
+  /// No description provided for @feedRefusedFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'its time has not come yet'**
+  String get feedRefusedFuture;
+
+  /// No description provided for @feedRefusedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'the server has not accepted it'**
+  String get feedRefusedOther;
+
+  /// No description provided for @feedRefusedBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance {amount}'**
+  String feedRefusedBalance(String amount);
+
+  /// No description provided for @feedDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get feedDiscard;
+
+  /// No description provided for @feedDiscardOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the record {record}'**
+  String feedDiscardOf(String record);
+
   /// No description provided for @feedEnterBalance.
   ///
   /// In en, this message translates to:
@@ -1398,13 +1452,13 @@ abstract class AppLocalizations {
   /// No description provided for @entryFuture.
   ///
   /// In en, this message translates to:
-  /// **'The date is in the future. For the future there is the plan.'**
+  /// **'This time has not come yet. For the future there is the plan.'**
   String get entryFuture;
 
   /// No description provided for @entryFutureMissing.
   ///
   /// In en, this message translates to:
-  /// **'Choose today or an earlier day.'**
+  /// **'Choose the present time or an earlier one.'**
   String get entryFutureMissing;
 
   /// No description provided for @entryKind.

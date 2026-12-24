@@ -71,6 +71,10 @@ class _EntryScreenState extends State<EntryScreen> {
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(moment),
+      // On a narrow clock face the chosen hour covers the ones beside it.
+      initialEntryMode: _isNarrow(context)
+          ? TimePickerEntryMode.input
+          : TimePickerEntryMode.dial,
       builder: (context, child) => MediaQuery(
         // As every time in the app.
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -89,6 +93,24 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 
+  Future<void> _handleBalance(String accountId) async {
+    final EntryScreen(:data, :currency, :timeZone) = widget;
+    final navigator = Navigator.of(context);
+    final isSaved = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => BalanceScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          accountId: accountId,
+        ),
+      ),
+    );
+
+    // It was entered instead of the transaction.
+    if (mounted && isSaved == true && _amount.text.isEmpty) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -101,8 +123,9 @@ class _EntryScreenState extends State<EntryScreen> {
       chosen: _accountId,
       builder: (context, shown, account) {
         final now = shown.now;
-        final day = dayOf(_moment ?? now);
-        final isFuture = day.compareTo(dayOf(now)) > 0;
+        final moment = _moment ?? now;
+        final day = dayOf(moment);
+        final isFuture = moment.isAfter(now);
         final period = shown.feed?.current;
         final start = period?.start;
         final isClosed =
@@ -139,19 +162,9 @@ class _EntryScreenState extends State<EntryScreen> {
           ),
           label: isClosed ? texts.entrySaveClosed : texts.save,
           runningLabel: texts.saving,
+          staysAboveKeyboard: true,
           secondary: ({required mayBeApplied}) => TextButton(
-            onPressed: mayBeApplied
-                ? null
-                : () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (_) => BalanceScreen(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
-                        accountId: account.id,
-                      ),
-                    ),
-                  ),
+            onPressed: mayBeApplied ? null : () => _handleBalance(account.id),
             child: Text(texts.entryBalanceInstead),
           ),
           builder: (_, submit) => [
@@ -183,7 +196,7 @@ class _EntryScreenState extends State<EntryScreen> {
                   ),
                   LabeledField.choice(
                     label: texts.entryWhen,
-                    value: _momentText(texts, _moment ?? now, now),
+                    value: _momentText(texts, moment, now),
                     error: isFuture ? texts.entryFuture : null,
                     onTap: () => _handleMomentTap(now),
                   ),
@@ -218,9 +231,15 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 }
 
-/// In a larger font the days and the hours of Material do not fit.
-Widget _picker(Widget child) =>
-    MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
+bool _isNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < 360;
+
+/// In a larger font the title, the days and the hours of Material do not fit.
+Widget _picker(Widget child) => Builder(
+  builder: (context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _isNarrow(context) ? 1 : 1.3,
+    child: child,
+  ),
+);
 
 String _momentText(AppLocalizations texts, DateTime moment, DateTime now) {
   if (dayOf(moment) == dayOf(now)) return texts.entryToday(moment);

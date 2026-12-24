@@ -26,6 +26,7 @@ class CommandForm extends StatefulWidget {
     required this.runningLabel,
     required this.builder,
     this.missing,
+    this.send,
     this.fieldErrors = const {},
     this.finalRefusal,
     this.unconfirmedText,
@@ -49,6 +50,9 @@ class CommandForm extends StatefulWidget {
 
   /// What to fill in before there is a [command], shown at the button.
   final String? missing;
+
+  /// [UserData.submit] by default.
+  final Future<void> Function(Command command)? send;
 
   /// Also shows what cannot be used while the command runs.
   final Widget Function(bool isRunning) header;
@@ -143,7 +147,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       widget.onSubmit?.call();
 
       try {
-        await widget.data.submit(command);
+        await (widget.send ?? widget.data.submit)(command);
         _isUnconfirmed = false;
       } on ServerUnavailable {
         _isUnconfirmed = true;

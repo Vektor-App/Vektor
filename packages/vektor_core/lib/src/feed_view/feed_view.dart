@@ -21,6 +21,7 @@ class FeedView {
     this.warnings = const [],
     this.suggestions = const [],
     this.hints = const HintsView(),
+    this.provisional = false,
   });
 
   factory FeedView.fromJson(
@@ -58,6 +59,9 @@ class FeedView {
   final List<Warning> warnings;
   final List<Suggestion> suggestions;
   final HintsView hints;
+
+  /// With records that the server does not have yet. Only on the device.
+  final bool provisional;
 
   Map<String, Object?> toJson() => {
     'rev': rev,

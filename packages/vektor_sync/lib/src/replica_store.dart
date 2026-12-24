@@ -34,8 +34,10 @@ abstract interface class ReplicaStore {
   /// The entries to send, in the order of creation, without the failed ones.
   Future<List<OutboxEntry>> pending();
 
-  /// Removes the entry, if it is still there.
-  Future<void> markSent(CommandId id);
+  /// The server has applied the command at [rev]: it is not sent again. A store
+  /// that shows unsent entries keeps it until the replica has this rev, so the
+  /// numbers never miss it nor have it twice.
+  Future<void> markSent(CommandId id, int rev);
 
   /// Keeps the entry with the reason, until the user discards it.
   Future<void> markFailed(CommandId id, DomainError error);

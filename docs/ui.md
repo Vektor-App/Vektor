@@ -29,8 +29,8 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 9 | Confirm payout: allocation | UC-9; AC-20, 58, 91, 93 | allocation, `Priorities`, `Deviation` | equal to plan; short by N with offered cuts; not allocated N; no payout; after a correction; period with an event | phone, desktop | `UC-9_Allocation_*` (8) |
 | 10 | Review queue | UC-14, UC-18; AC-33, 40, 118, 177 | `watchReview()` | items of each kind (large, unknown discrepancy, own transfer, unrecognized with and without text, "not bound to an account", duplicate, hold → posting); "nothing to review" | phone, desktop | `UC-14_Review_*` (6) |
 | 11 | Assign transaction | UC-14, UC-11, UC-20, UC-21, UC-23; AC-29, 86, 107, 134 | `Assignment` | expense; inflow; transfer to savings with a split; from a pot above the accumulated amount; cushion withdrawal with a reason; exchange with the second side missing; module options hidden; second steps: debt, shared expense, settlement, which payment, which event, own transfer with one side | phone | `UC-14_Assign_*` (15) |
-| 12 | Quick entry: transaction | UC-15; AC-49, 97 | `RecordTransaction` | default; amount empty; future date; closed period warning; offline (assignments unavailable); transfer | phone | `UC-15_Entry_*` (7) |
-| 13 | Quick entry: balance | UC-15; AC-80 | `RecordBalance` | default; difference offered for review; positive difference, small and large | phone | `UC-15_Balance_*` (5) |
+| 12 | Quick entry: transaction | UC-15; AC-49, 97 | `RecordTransaction` | default; amount empty; future date; closed period warning; offline (assignments unavailable); transfer (phase 35); saving | phone | `UC-15_Entry_*` (7) |
+| 13 | Quick entry: balance | UC-15; AC-80 | `RecordBalance` | default; difference offered for review; positive difference, small and large; the numbers cannot be calculated: without "The app counts" (no mock-up) | phone | `UC-15_Balance_*` (5) |
 | 14 | Account history | UC-14, UC-25; AC-121 | transactions of one account, holds | normal; empty; hold "not posted for a long time"; "set aside more than is in the account"; archived | phone, desktop | `UC-14_History_*` (7) |
 | 15 | Transaction | UC-14, UC-18, UC-25; AC-112, 183 | `transactionHistory` | normal; merged (unmerge); edit; delete confirmation; deletion forbidden; delete a merged one; "cancel assignment" of an assignment made by a rule (no mock-up) | phone | `UC-25_Transaction_*` (7) |
 | 16 | Plan | UC-4, UC-5, UC-10; AC-12 | `PlanItemData`, `hints` | normal; empty; line not set; hint not enough data | phone, desktop | `UC-10_Plan_*` (6) |
@@ -80,7 +80,7 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
 | `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
-| `WholeWords` | titles of screens, steps and groups, "can spend", lines of its terms, the name and the notes of an `AccountRow` | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
+| `WholeWords` | titles of screens, steps and groups, "can spend", lines of its terms, the name and the notes of an `AccountRow`, the chosen value of a field | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
 | `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
 | `Chip` | filters, choices of 2–4 options | — | Selected = accent fill; one line, its letters get smaller when it does not fit |
 | `Pill` | states in lists | — | One line, never wraps |
@@ -154,7 +154,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - The section that is open has a fill in the bottom bar, not only a colour.
 - A field with an error has the border of the focus while it is being corrected.
 - "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (23, 30, 35). While something waits for the review, "Review" says that it is saved: "3 entries are saved and wait for your decision. You will see them here."
-- `UC-7_Feed_*`: the numbers cannot be calculated (no mock-up). Instead of every number a red block "The numbers cannot be calculated", "The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.", with "Open the accounts". The breakdown shows the same. The text changes when a balance can be entered (phase 20).
+- `UC-7_Feed_*`: the numbers cannot be calculated (no mock-up). Instead of every number a red block "The numbers cannot be calculated", "The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.", with "Enter a balance" and "Open the accounts". The breakdown shows the same.
 - `UC-7_Feed_*`: the saved feed is of a newer version (no mock-up). Instead of every number a yellow block "Update the app", "The feed comes from a newer version, this one cannot read it.", also in the breakdown.
 - `UC-7_Feed_no_income`: the title is "No forecast yet": the payouts cannot be set up yet. No button "Set up payouts", the text names the Plan section and says that it is not ready yet; the button comes with the payout form (phase 28).
 - `UC-7_Feed_no_income`: with payments in the plan the line under the number is "In everyday accounts, less the payments of the month ahead".
@@ -165,6 +165,14 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-7_Feed_*`: the holds and the posted balance have a line each under the source and time. "What it is made of" is under "until payout", not beside it: together they do not fit on a phone in Russian or with a larger amount. A statement has only a day. The accounts are in the order everyday, savings, then by name.
 - `UC-7_Feed_loading`: the yellow block with "Loading your data", without grey bars: the feed is read from the device in a moment. The first sync has its own screen.
 - `UC-7_Feed_desktop`: one column of phone width until the forecast chart comes (phase 28).
+- `UC-7_Feed_offline`: under the period a line "Provisional: not everything is sent yet" while the numbers have records that the server does not have, with or without a connection; also in the breakdown. The records themselves come with the list of unsent ones (phases 21, 57).
+- `UC-15_Entry_*`: no "Transfer", and "What it is" has only "Everyday" and "Review later", until the assignments (phase 35).
+- `UC-15_Entry_*`, `UC-15_Balance_*`: the amount has the focus at once, so an entry is "+", the amount and "Save", or Enter.
+- `UC-15_Entry_offline`: "Saved on this device, sent later", also at a balance. The line about what needs the server comes with the assignments (phase 35).
+- `UC-15_Entry_*`: "When" opens the calendar and then the clock of Material (24 hours), whose text grows at most 1.3 times: larger days would not fit. Without a choice it is the moment of saving.
+- `UC-15_Entry_closed_period`: only a regular period has closed ones before it.
+- `UC-15_Balance_large_difference`, `UC-15_Balance_positive_large`: one button "Save", until there is a review queue to go to (phase 23). The text says "at or above your threshold", because an equal amount is large too.
+- `UC-15_Balance_*`: a small difference on a savings account has no block, it is not everyday spending.
 - `UC-8_Breakdown_*`: a payment is named "Payment on Mar 5" until the app has the plan (phase 30). While the payout is delayed, the note under the terms says that the payments from its date on are not subtracted.
 
 ## Known gaps

@@ -429,7 +429,7 @@ class AccountsCompanion extends UpdateCompanion<ReplicaRow> {
 }
 
 class $FeedCacheTable extends FeedCache
-    with TableInfo<$FeedCacheTable, CachedFeed> {
+    with TableInfo<$FeedCacheTable, FeedRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -462,7 +462,7 @@ class $FeedCacheTable extends FeedCache
   static const String $name = 'feed_cache';
   @override
   VerificationContext validateIntegrity(
-    Insertable<CachedFeed> instance, {
+    Insertable<FeedRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -484,9 +484,9 @@ class $FeedCacheTable extends FeedCache
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  CachedFeed map(Map<String, dynamic> data, {String? tablePrefix}) {
+  FeedRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CachedFeed(
+    return FeedRow(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -504,10 +504,10 @@ class $FeedCacheTable extends FeedCache
   }
 }
 
-class CachedFeed extends DataClass implements Insertable<CachedFeed> {
+class FeedRow extends DataClass implements Insertable<FeedRow> {
   final int id;
   final String json;
-  const CachedFeed({required this.id, required this.json});
+  const FeedRow({required this.id, required this.json});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -520,12 +520,12 @@ class CachedFeed extends DataClass implements Insertable<CachedFeed> {
     return FeedCacheCompanion(id: Value(id), json: Value(json));
   }
 
-  factory CachedFeed.fromJson(
+  factory FeedRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CachedFeed(
+    return FeedRow(
       id: serializer.fromJson<int>(json['id']),
       json: serializer.fromJson<String>(json['json']),
     );
@@ -539,10 +539,10 @@ class CachedFeed extends DataClass implements Insertable<CachedFeed> {
     };
   }
 
-  CachedFeed copyWith({int? id, String? json}) =>
-      CachedFeed(id: id ?? this.id, json: json ?? this.json);
-  CachedFeed copyWithCompanion(FeedCacheCompanion data) {
-    return CachedFeed(
+  FeedRow copyWith({int? id, String? json}) =>
+      FeedRow(id: id ?? this.id, json: json ?? this.json);
+  FeedRow copyWithCompanion(FeedCacheCompanion data) {
+    return FeedRow(
       id: data.id.present ? data.id.value : this.id,
       json: data.json.present ? data.json.value : this.json,
     );
@@ -550,7 +550,7 @@ class CachedFeed extends DataClass implements Insertable<CachedFeed> {
 
   @override
   String toString() {
-    return (StringBuffer('CachedFeed(')
+    return (StringBuffer('FeedRow(')
           ..write('id: $id, ')
           ..write('json: $json')
           ..write(')'))
@@ -562,10 +562,10 @@ class CachedFeed extends DataClass implements Insertable<CachedFeed> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CachedFeed && other.id == this.id && other.json == this.json);
+      (other is FeedRow && other.id == this.id && other.json == this.json);
 }
 
-class FeedCacheCompanion extends UpdateCompanion<CachedFeed> {
+class FeedCacheCompanion extends UpdateCompanion<FeedRow> {
   final Value<int> id;
   final Value<String> json;
   const FeedCacheCompanion({
@@ -576,7 +576,7 @@ class FeedCacheCompanion extends UpdateCompanion<CachedFeed> {
     this.id = const Value.absent(),
     required String json,
   }) : json = Value(json);
-  static Insertable<CachedFeed> custom({
+  static Insertable<FeedRow> custom({
     Expression<int>? id,
     Expression<String>? json,
   }) {
@@ -917,8 +917,25 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sentRevMeta = const VerificationMeta(
+    'sentRev',
+  );
   @override
-  List<GeneratedColumn> get $columns => [seq, commandId, command, failure];
+  late final GeneratedColumn<int> sentRev = GeneratedColumn<int>(
+    'sent_rev',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    seq,
+    commandId,
+    command,
+    failure,
+    sentRev,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -959,6 +976,12 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         failure.isAcceptableOrUnknown(data['failure']!, _failureMeta),
       );
     }
+    if (data.containsKey('sent_rev')) {
+      context.handle(
+        _sentRevMeta,
+        sentRev.isAcceptableOrUnknown(data['sent_rev']!, _sentRevMeta),
+      );
+    }
     return context;
   }
 
@@ -984,6 +1007,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         DriftSqlType.string,
         data['${effectivePrefix}failure'],
       ),
+      sentRev: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sent_rev'],
+      ),
     );
   }
 
@@ -1001,11 +1028,16 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
 
   /// `{code, params}` of the refusal. Such an entry is not sent again.
   final String? failure;
+
+  /// The rev at which the server has applied it. Such an entry is not sent
+  /// again and stays until the replica has this rev.
+  final int? sentRev;
   const OutboxRow({
     required this.seq,
     required this.commandId,
     required this.command,
     this.failure,
+    this.sentRev,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1015,6 +1047,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     map['command'] = Variable<String>(command);
     if (!nullToAbsent || failure != null) {
       map['failure'] = Variable<String>(failure);
+    }
+    if (!nullToAbsent || sentRev != null) {
+      map['sent_rev'] = Variable<int>(sentRev);
     }
     return map;
   }
@@ -1027,6 +1062,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       failure: failure == null && nullToAbsent
           ? const Value.absent()
           : Value(failure),
+      sentRev: sentRev == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sentRev),
     );
   }
 
@@ -1040,6 +1078,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       commandId: serializer.fromJson<String>(json['commandId']),
       command: serializer.fromJson<String>(json['command']),
       failure: serializer.fromJson<String?>(json['failure']),
+      sentRev: serializer.fromJson<int?>(json['sentRev']),
     );
   }
   @override
@@ -1050,6 +1089,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       'commandId': serializer.toJson<String>(commandId),
       'command': serializer.toJson<String>(command),
       'failure': serializer.toJson<String?>(failure),
+      'sentRev': serializer.toJson<int?>(sentRev),
     };
   }
 
@@ -1058,11 +1098,13 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     String? commandId,
     String? command,
     Value<String?> failure = const Value.absent(),
+    Value<int?> sentRev = const Value.absent(),
   }) => OutboxRow(
     seq: seq ?? this.seq,
     commandId: commandId ?? this.commandId,
     command: command ?? this.command,
     failure: failure.present ? failure.value : this.failure,
+    sentRev: sentRev.present ? sentRev.value : this.sentRev,
   );
   OutboxRow copyWithCompanion(OutboxCompanion data) {
     return OutboxRow(
@@ -1070,6 +1112,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       commandId: data.commandId.present ? data.commandId.value : this.commandId,
       command: data.command.present ? data.command.value : this.command,
       failure: data.failure.present ? data.failure.value : this.failure,
+      sentRev: data.sentRev.present ? data.sentRev.value : this.sentRev,
     );
   }
 
@@ -1079,13 +1122,14 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ..write('seq: $seq, ')
           ..write('commandId: $commandId, ')
           ..write('command: $command, ')
-          ..write('failure: $failure')
+          ..write('failure: $failure, ')
+          ..write('sentRev: $sentRev')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(seq, commandId, command, failure);
+  int get hashCode => Object.hash(seq, commandId, command, failure, sentRev);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1093,7 +1137,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           other.seq == this.seq &&
           other.commandId == this.commandId &&
           other.command == this.command &&
-          other.failure == this.failure);
+          other.failure == this.failure &&
+          other.sentRev == this.sentRev);
 }
 
 class OutboxCompanion extends UpdateCompanion<OutboxRow> {
@@ -1101,17 +1146,20 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   final Value<String> commandId;
   final Value<String> command;
   final Value<String?> failure;
+  final Value<int?> sentRev;
   const OutboxCompanion({
     this.seq = const Value.absent(),
     this.commandId = const Value.absent(),
     this.command = const Value.absent(),
     this.failure = const Value.absent(),
+    this.sentRev = const Value.absent(),
   });
   OutboxCompanion.insert({
     this.seq = const Value.absent(),
     required String commandId,
     required String command,
     this.failure = const Value.absent(),
+    this.sentRev = const Value.absent(),
   }) : commandId = Value(commandId),
        command = Value(command);
   static Insertable<OutboxRow> custom({
@@ -1119,12 +1167,14 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Expression<String>? commandId,
     Expression<String>? command,
     Expression<String>? failure,
+    Expression<int>? sentRev,
   }) {
     return RawValuesInsertable({
       if (seq != null) 'seq': seq,
       if (commandId != null) 'command_id': commandId,
       if (command != null) 'command': command,
       if (failure != null) 'failure': failure,
+      if (sentRev != null) 'sent_rev': sentRev,
     });
   }
 
@@ -1133,12 +1183,14 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Value<String>? commandId,
     Value<String>? command,
     Value<String?>? failure,
+    Value<int?>? sentRev,
   }) {
     return OutboxCompanion(
       seq: seq ?? this.seq,
       commandId: commandId ?? this.commandId,
       command: command ?? this.command,
       failure: failure ?? this.failure,
+      sentRev: sentRev ?? this.sentRev,
     );
   }
 
@@ -1157,6 +1209,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     if (failure.present) {
       map['failure'] = Variable<String>(failure.value);
     }
+    if (sentRev.present) {
+      map['sent_rev'] = Variable<int>(sentRev.value);
+    }
     return map;
   }
 
@@ -1166,7 +1221,201 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
           ..write('seq: $seq, ')
           ..write('commandId: $commandId, ')
           ..write('command: $command, ')
-          ..write('failure: $failure')
+          ..write('failure: $failure, ')
+          ..write('sentRev: $sentRev')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LastAccountTable extends LastAccount
+    with TableInfo<$LastAccountTable, LastAccountData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LastAccountTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, accountId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'last_account';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LastAccountData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LastAccountData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LastAccountData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+    );
+  }
+
+  @override
+  $LastAccountTable createAlias(String alias) {
+    return $LastAccountTable(attachedDatabase, alias);
+  }
+}
+
+class LastAccountData extends DataClass implements Insertable<LastAccountData> {
+  final int id;
+  final String accountId;
+  const LastAccountData({required this.id, required this.accountId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['account_id'] = Variable<String>(accountId);
+    return map;
+  }
+
+  LastAccountCompanion toCompanion(bool nullToAbsent) {
+    return LastAccountCompanion(id: Value(id), accountId: Value(accountId));
+  }
+
+  factory LastAccountData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LastAccountData(
+      id: serializer.fromJson<int>(json['id']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'accountId': serializer.toJson<String>(accountId),
+    };
+  }
+
+  LastAccountData copyWith({int? id, String? accountId}) => LastAccountData(
+    id: id ?? this.id,
+    accountId: accountId ?? this.accountId,
+  );
+  LastAccountData copyWithCompanion(LastAccountCompanion data) {
+    return LastAccountData(
+      id: data.id.present ? data.id.value : this.id,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LastAccountData(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, accountId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LastAccountData &&
+          other.id == this.id &&
+          other.accountId == this.accountId);
+}
+
+class LastAccountCompanion extends UpdateCompanion<LastAccountData> {
+  final Value<int> id;
+  final Value<String> accountId;
+  const LastAccountCompanion({
+    this.id = const Value.absent(),
+    this.accountId = const Value.absent(),
+  });
+  LastAccountCompanion.insert({
+    this.id = const Value.absent(),
+    required String accountId,
+  }) : accountId = Value(accountId);
+  static Insertable<LastAccountData> custom({
+    Expression<int>? id,
+    Expression<String>? accountId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (accountId != null) 'account_id': accountId,
+    });
+  }
+
+  LastAccountCompanion copyWith({Value<int>? id, Value<String>? accountId}) {
+    return LastAccountCompanion(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LastAccountCompanion(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
@@ -1181,6 +1430,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $FeedCacheTable feedCache = $FeedCacheTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
+  late final $LastAccountTable lastAccount = $LastAccountTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1192,6 +1442,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     feedCache,
     syncState,
     outbox,
+    lastAccount,
   ];
 }
 
@@ -1664,14 +1915,14 @@ class $$FeedCacheTableTableManager
         RootTableManager<
           _$LocalDb,
           $FeedCacheTable,
-          CachedFeed,
+          FeedRow,
           $$FeedCacheTableFilterComposer,
           $$FeedCacheTableOrderingComposer,
           $$FeedCacheTableAnnotationComposer,
           $$FeedCacheTableCreateCompanionBuilder,
           $$FeedCacheTableUpdateCompanionBuilder,
-          (CachedFeed, BaseReferences<_$LocalDb, $FeedCacheTable, CachedFeed>),
-          CachedFeed,
+          (FeedRow, BaseReferences<_$LocalDb, $FeedCacheTable, FeedRow>),
+          FeedRow,
           PrefetchHooks Function()
         > {
   $$FeedCacheTableTableManager(_$LocalDb db, $FeedCacheTable table)
@@ -1696,8 +1947,8 @@ class $$FeedCacheTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$FeedCacheTable, CachedFeed>(table),
-                  BaseReferences<_$LocalDb, $FeedCacheTable, CachedFeed>(
+                  e.readTable<$FeedCacheTable, FeedRow>(table),
+                  BaseReferences<_$LocalDb, $FeedCacheTable, FeedRow>(
                     db,
                     table,
                     e,
@@ -1714,14 +1965,14 @@ typedef $$FeedCacheTableProcessedTableManager =
     ProcessedTableManager<
       _$LocalDb,
       $FeedCacheTable,
-      CachedFeed,
+      FeedRow,
       $$FeedCacheTableFilterComposer,
       $$FeedCacheTableOrderingComposer,
       $$FeedCacheTableAnnotationComposer,
       $$FeedCacheTableCreateCompanionBuilder,
       $$FeedCacheTableUpdateCompanionBuilder,
-      (CachedFeed, BaseReferences<_$LocalDb, $FeedCacheTable, CachedFeed>),
-      CachedFeed,
+      (FeedRow, BaseReferences<_$LocalDb, $FeedCacheTable, FeedRow>),
+      FeedRow,
       PrefetchHooks Function()
     >;
 typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
@@ -1886,12 +2137,14 @@ typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   required String commandId,
   required String command,
   Value<String?> failure,
+  Value<int?> sentRev,
 });
 typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<int> seq,
   Value<String> commandId,
   Value<String> command,
   Value<String?> failure,
+  Value<int?> sentRev,
 });
 
 class $$OutboxTableFilterComposer extends Composer<_$LocalDb, $OutboxTable> {
@@ -1919,6 +2172,11 @@ class $$OutboxTableFilterComposer extends Composer<_$LocalDb, $OutboxTable> {
 
   ColumnFilters<String> get failure => $composableBuilder(
     column: $table.failure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sentRev => $composableBuilder(
+    column: $table.sentRev,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1950,6 +2208,11 @@ class $$OutboxTableOrderingComposer extends Composer<_$LocalDb, $OutboxTable> {
     column: $table.failure,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get sentRev => $composableBuilder(
+    column: $table.sentRev,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxTableAnnotationComposer
@@ -1972,6 +2235,9 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumn<String> get failure =>
       $composableBuilder(column: $table.failure, builder: (column) => column);
+
+  GeneratedColumn<int> get sentRev =>
+      $composableBuilder(column: $table.sentRev, builder: (column) => column);
 }
 
 class $$OutboxTableTableManager
@@ -2006,11 +2272,13 @@ class $$OutboxTableTableManager
                 Value<String> commandId = const Value.absent(),
                 Value<String> command = const Value.absent(),
                 Value<String?> failure = const Value.absent(),
+                Value<int?> sentRev = const Value.absent(),
               }) => OutboxCompanion(
                 seq: seq,
                 commandId: commandId,
                 command: command,
                 failure: failure,
+                sentRev: sentRev,
               ),
           createCompanionCallback:
               ({
@@ -2018,11 +2286,13 @@ class $$OutboxTableTableManager
                 required String commandId,
                 required String command,
                 Value<String?> failure = const Value.absent(),
+                Value<int?> sentRev = const Value.absent(),
               }) => OutboxCompanion.insert(
                 seq: seq,
                 commandId: commandId,
                 command: command,
                 failure: failure,
+                sentRev: sentRev,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2055,6 +2325,138 @@ typedef $$OutboxTableProcessedTableManager =
       OutboxRow,
       PrefetchHooks Function()
     >;
+typedef $$LastAccountTableCreateCompanionBuilder =
+    LastAccountCompanion Function({Value<int> id, required String accountId});
+typedef $$LastAccountTableUpdateCompanionBuilder =
+    LastAccountCompanion Function({Value<int> id, Value<String> accountId});
+
+class $$LastAccountTableFilterComposer
+    extends Composer<_$LocalDb, $LastAccountTable> {
+  $$LastAccountTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LastAccountTableOrderingComposer
+    extends Composer<_$LocalDb, $LastAccountTable> {
+  $$LastAccountTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LastAccountTableAnnotationComposer
+    extends Composer<_$LocalDb, $LastAccountTable> {
+  $$LastAccountTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+}
+
+class $$LastAccountTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $LastAccountTable,
+          LastAccountData,
+          $$LastAccountTableFilterComposer,
+          $$LastAccountTableOrderingComposer,
+          $$LastAccountTableAnnotationComposer,
+          $$LastAccountTableCreateCompanionBuilder,
+          $$LastAccountTableUpdateCompanionBuilder,
+          (
+            LastAccountData,
+            BaseReferences<_$LocalDb, $LastAccountTable, LastAccountData>,
+          ),
+          LastAccountData,
+          PrefetchHooks Function()
+        > {
+  $$LastAccountTableTableManager(_$LocalDb db, $LastAccountTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LastAccountTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LastAccountTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LastAccountTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> accountId = const Value.absent(),
+          }) => LastAccountCompanion(id: id, accountId: accountId),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String accountId,
+          }) => LastAccountCompanion.insert(id: id, accountId: accountId),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LastAccountTable, LastAccountData>(table),
+                  BaseReferences<_$LocalDb, $LastAccountTable, LastAccountData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LastAccountTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $LastAccountTable,
+      LastAccountData,
+      $$LastAccountTableFilterComposer,
+      $$LastAccountTableOrderingComposer,
+      $$LastAccountTableAnnotationComposer,
+      $$LastAccountTableCreateCompanionBuilder,
+      $$LastAccountTableUpdateCompanionBuilder,
+      (
+        LastAccountData,
+        BaseReferences<_$LocalDb, $LastAccountTable, LastAccountData>,
+      ),
+      LastAccountData,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDbManager {
   final _$LocalDb _db;
@@ -2071,4 +2473,6 @@ class $LocalDbManager {
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
+  $$LastAccountTableTableManager get lastAccount =>
+      $$LastAccountTableTableManager(_db, _db.lastAccount);
 }

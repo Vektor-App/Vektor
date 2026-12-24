@@ -61,6 +61,7 @@ class BreakdownScreen extends StatelessWidget {
                 isUnreadable: shown.isUnreadable,
                 data: data,
                 currency: currency,
+                timeZone: timeZone,
               ),
             ],
           );
@@ -97,6 +98,7 @@ class BreakdownScreen extends StatelessWidget {
               label: day == PayoutDay.none
                   ? texts.feedCanSpend
                   : texts.breakdownUntilPayout,
+              isProvisional: feed.provisional,
               today: today,
               balanceAsOf: shown.balanceAsOf,
             ),
@@ -136,12 +138,14 @@ class _Total extends StatelessWidget {
   const _Total({
     required this.canSpend,
     required this.label,
+    required this.isProvisional,
     required this.today,
     required this.balanceAsOf,
   });
 
   final CanSpendView canSpend;
   final String label;
+  final bool isProvisional;
   final LocalDate today;
   final LocalDate? balanceAsOf;
 
@@ -159,6 +163,7 @@ class _Total extends StatelessWidget {
               Text(label, style: textTheme.bodyLarge),
               if (balanceAsOf case final asOf?)
                 OldBalanceMark(asOf: asOf, today: today),
+              if (isProvisional) const ProvisionalMark(),
               MainNumber(
                 amount: canSpend.untilPayout,
                 style: textTheme.displayMedium,

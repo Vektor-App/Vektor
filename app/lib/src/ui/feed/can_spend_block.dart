@@ -22,6 +22,7 @@ class CanSpendBlock extends StatelessWidget {
     required this.today,
     required this.balanceAsOf,
     required this.onOpen,
+    required this.onAdd,
     super.key,
   });
 
@@ -33,6 +34,9 @@ class CanSpendBlock extends StatelessWidget {
 
   /// Opens the breakdown.
   final VoidCallback onOpen;
+
+  /// Opens the quick entry.
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -88,21 +92,54 @@ class CanSpendBlock extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: WholeWords(
-                          day == PayoutDay.delayed
-                              ? texts.feedDelayed
-                              : texts.feedCanSpend,
-                          style: textTheme.titleMedium!,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpace.inline,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: WholeWords(
+                                    day == PayoutDay.delayed
+                                        ? texts.feedDelayed
+                                        : texts.feedCanSpend,
+                                    style: textTheme.titleMedium!,
+                                  ),
+                                ),
+                                if (period != null)
+                                  Text(period, style: textTheme.bodySmall),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: onAdd,
+                            tooltip: texts.feedAdd,
+                            style:
+                                controlStyle(
+                                  colorScheme,
+                                  content: colorScheme.onPrimary,
+                                  fill: colorScheme.primary,
+                                ).copyWith(
+                                  fixedSize: const WidgetStatePropertyAll(
+                                    Size.square(48),
+                                  ),
+                                ),
+                            icon: const Icon(Icons.add_rounded, size: 24),
+                          ),
+                        ],
                       ),
-                      if (period != null)
-                        Text(period, style: textTheme.bodySmall),
                       if (balanceAsOf case final asOf?)
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpace.inline),
                           child: OldBalanceMark(asOf: asOf, today: today),
+                        ),
+                      if (feed.provisional)
+                        const Padding(
+                          padding: EdgeInsets.only(top: AppSpace.inline),
+                          child: ProvisionalMark(),
                         ),
                       MergeSemantics(
                         child: Wrap(

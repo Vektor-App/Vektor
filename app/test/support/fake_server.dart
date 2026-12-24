@@ -336,6 +336,20 @@ class FakeServer {
         change();
 
         return null;
+      // The balances of the feed were entered before it.
+      case 'recordTransaction':
+        final id = payload['accountId']! as String;
+        final amount = payload['amount']! as Map;
+        balances[id] = balances[id]! + (amount['minor'] as int);
+        change();
+
+        return null;
+      case 'recordBalance':
+        balances[payload['accountId']! as String] =
+            (payload['amount']! as Map)['minor'] as int;
+        change();
+
+        return null;
       default:
         throw ArgumentError.value(type, 'type');
     }

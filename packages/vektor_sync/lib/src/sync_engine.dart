@@ -84,6 +84,9 @@ class SyncEngine {
   /// last one ends nothing.
   var _stops = 0;
 
+  /// The command being sent, until its answer is in the store. Never fails.
+  Future<void>? _sending;
+
   /// The outbox may have changed since the flush has read it.
   var _hasNewRecords = false;
 
@@ -217,8 +220,11 @@ class SyncEngine {
       for (final OutboxEntry(:command) in entries) {
         if (!job.isActive) break;
 
+        final sending = _send(command);
+        _sending = sending.then((_) {}, onError: (_) {});
+
         try {
-          await _api.command(command);
+          await sending;
         } on DomainError catch (e) {
           if (_needsSignIn.contains(e.code)) {
             if (e is SessionTerminated && job.isActive) _terminate();
@@ -237,7 +243,6 @@ class SyncEngine {
           continue;
         }
 
-        await _store.markSent(command.id);
         sent++;
         backoff.reset();
       }
@@ -250,6 +255,11 @@ class SyncEngine {
           lastSyncAt != null &&
           _clock.now().difference(lastSyncAt) > longOfflineAfter,
     );
+  }
+
+  Future<void> _send(Command command) async {
+    final result = await _api.command(command);
+    await _store.markSent(command.id, result.rev);
   }
 
   Future<void> _syncAll(Job<void> job) async {
@@ -279,6 +289,9 @@ class SyncEngine {
         continue;
       }
 
+      // The batch can have the command that is being sent in it. Only its answer
+      // says so, and the store must know it first.
+      await _sending;
       await _store.applyBatch(batch);
       _setOnline(true);
       backoff.reset();

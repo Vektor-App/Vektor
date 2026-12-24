@@ -483,8 +483,7 @@ void main() {
       expect(
         find.text(
           'The total is too large: one of the accounts probably has extra '
-          'digits. For now the app cannot show or correct the amounts. Delete '
-          'the account with the mistake and add it again.',
+          'digits. Enter the right balance of that account.',
         ),
         findsOneWidget,
       );

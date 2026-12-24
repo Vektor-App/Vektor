@@ -751,7 +751,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedNotCountedText =>
-      'The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.';
+      'The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.';
 
   @override
   String get feedOpenAccounts => 'Open the accounts';
@@ -762,6 +762,134 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get feedUnreadableText =>
       'The feed comes from a newer version, this one cannot read it.';
+
+  @override
+  String get feedAdd => 'Add an expense or income';
+
+  @override
+  String get feedProvisional => 'Provisional: not everything is sent yet';
+
+  @override
+  String get feedEnterBalance => 'Enter balance';
+
+  @override
+  String feedEnterBalanceOf(String name) {
+    return 'Enter the balance of $name';
+  }
+
+  @override
+  String get entryTitle => 'Add';
+
+  @override
+  String get entryTransaction => 'Transaction';
+
+  @override
+  String get entryExpense => 'Expense';
+
+  @override
+  String get entryIncome => 'Income';
+
+  @override
+  String get entryAmount => 'Amount';
+
+  @override
+  String get entryAccount => 'Account';
+
+  @override
+  String get entryWhen => 'When';
+
+  @override
+  String entryToday(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Today, $timeString';
+  }
+
+  @override
+  String get entryFuture =>
+      'The date is in the future. For the future there is the plan.';
+
+  @override
+  String get entryFutureMissing => 'Choose today or an earlier day.';
+
+  @override
+  String get entryKind => 'What it is';
+
+  @override
+  String get entryEveryday => 'Everyday';
+
+  @override
+  String get entryReview => 'Review later';
+
+  @override
+  String get entryClosed => 'Period closed';
+
+  @override
+  String get entryClosedText =>
+      'Only its fact will change, the plan does not change.';
+
+  @override
+  String get entrySaveClosed => 'Save to the closed period';
+
+  @override
+  String get entryOffline => 'Saved on this device, sent later';
+
+  @override
+  String get entryBalanceInstead => 'Enter a balance instead';
+
+  @override
+  String get balanceTitle => 'Enter a balance';
+
+  @override
+  String get balanceNow => 'In the account now';
+
+  @override
+  String balanceCounted(String amount) {
+    return 'The app counts $amount';
+  }
+
+  @override
+  String get balanceKind => 'Which balance';
+
+  @override
+  String get balanceKindAvailable => 'Available';
+
+  @override
+  String get balanceKindPosted => 'Posted';
+
+  @override
+  String balanceSmallOut(String amount) {
+    return '$amount goes to everyday spending';
+  }
+
+  @override
+  String balanceSmallIn(String amount) {
+    return '$amount makes everyday spending smaller';
+  }
+
+  @override
+  String get balanceSmallText => 'Nothing to review.';
+
+  @override
+  String balanceLargeOut(String amount) {
+    return '$amount is not accounted for';
+  }
+
+  @override
+  String balanceLargeOutText(String threshold) {
+    return 'It is at or above your threshold of $threshold. After saving it waits in the review queue.';
+  }
+
+  @override
+  String balanceLargeIn(String amount) {
+    return '$amount came from somewhere';
+  }
+
+  @override
+  String balanceLargeInText(String threshold) {
+    return 'It is at or above your threshold of $threshold. After saving it waits in the review queue as an inflow.';
+  }
 
   @override
   String get breakdownUntilPayout => 'Until payout';

@@ -39,7 +39,7 @@ class Sessions extends ReplicaTable {}
 class Accounts extends ReplicaTable {}
 
 /// At most one row: the last feed of the server.
-@DataClassName('CachedFeed')
+@DataClassName('FeedRow')
 class FeedCache extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
   TextColumn get json => text()();
@@ -70,7 +70,24 @@ class Outbox extends Table {
 
   /// `{code, params}` of the refusal. Such an entry is not sent again.
   TextColumn get failure => text().nullable()();
+
+  /// The rev at which the server has applied it. Such an entry is not sent
+  /// again and stays until the replica has this rev.
+  IntColumn get sentRev => integer().nullable()();
 }
+
+/// At most one row: what the next entry starts with.
+class LastAccount extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get accountId => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The last feed of the server as JSON, and the commands of this device that it
+/// does not have yet, in the order of their creation.
+typedef CachedFeed = ({Map<String, Object?>? feed, List<Command> unsent});
 
 typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
 
@@ -78,7 +95,15 @@ const _start = (rev: 0, lastSyncAt: null);
 
 /// The replica and the outbox of one user on one server.
 @DriftDatabase(
-  tables: [Users, Sessions, Accounts, FeedCache, SyncState, Outbox],
+  tables: [
+    Users,
+    Sessions,
+    Accounts,
+    FeedCache,
+    SyncState,
+    Outbox,
+    LastAccount,
+  ],
 )
 class LocalDb extends _$LocalDb implements ReplicaStore {
   /// [load] must be called before anything else.
@@ -137,7 +162,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -153,15 +178,37 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       }
 
       await m.createAll();
+      if (from < 3) {
+        await m.alterTable(
+          TableMigration(outbox, newColumns: [outbox.sentRev]),
+        );
+      }
       await update(syncState).write(const SyncStateCompanion(rev: Value(0)));
     }),
   );
 
-  /// The cached feed as JSON. Null before the first one, and when it cannot be
-  /// read.
-  late final Stream<Map<String, Object?>?> _feed = select(feedCache)
-      .watchSingleOrNull()
-      .map((feed) => feed == null ? null : _tryRead(() => _decode(feed.json)));
+  /// One query, so a record is never in both or in none of them.
+  late final Stream<CachedFeed> _feed =
+      customSelect(
+        'SELECT 0 AS seq, json FROM feed_cache UNION ALL '
+        'SELECT seq, command FROM outbox WHERE failure IS NULL ORDER BY seq',
+        readsFrom: {feedCache, outbox},
+      ).watch().map((rows) {
+        Map<String, Object?>? feed;
+        final unsent = <Command>[];
+
+        for (final row in rows) {
+          final json = row.read<String>('json');
+
+          if (row.read<int>('seq') == 0) {
+            feed = _tryRead(() => _decode(json));
+          } else if (_readCommand(json) case final command?) {
+            unsent.add(command);
+          }
+        }
+
+        return (feed: feed, unsent: unsent);
+      });
 
   Future<void> load() async => _syncPoint = await _readSyncPoint();
 
@@ -188,6 +235,10 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
         if (!isOld) {
           batch.changes.forEach(_applyTo(statements));
           _saveFeed(statements, batch.feed);
+          statements.deleteWhere(
+            outbox,
+            (row) => row.sentRev.isSmallerOrEqualValue(batch.rev),
+          );
         }
 
         statements.insert(
@@ -219,24 +270,29 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   Future<List<OutboxEntry>> pending() async {
     final rows =
         await (select(outbox)
-              ..where((row) => row.failure.isNull())
+              ..where((row) => row.failure.isNull() & row.sentRev.isNull())
               ..orderBy([(row) => OrderingTerm(expression: row.seq)]))
             .get();
 
     return [
       for (final row in rows)
-        if (_tryRead(() => CommandCodec.decode(jsonDecode(row.command)))
-            case final command?)
-          OutboxEntry(command),
+        if (_readCommand(row.command) case final command?) OutboxEntry(command),
     ];
   }
 
   /// Every record that a sign-out would lose, also a refused one and one that
   /// this version cannot read.
-  Future<int> countUnsent() => outbox.count().getSingle();
+  Future<int> countUnsent() =>
+      outbox.count(where: (row) => row.sentRev.isNull()).getSingle();
 
   @override
-  Future<void> markSent(CommandId id) => _removeFromOutbox(id);
+  Future<void> markSent(CommandId id, int rev) => transaction(() async {
+    final saved = await _readSyncPoint();
+    if (saved.rev >= rev) return _removeFromOutbox(id);
+
+    await (update(outbox)..where((row) => row.commandId.equals(id.value)))
+        .write(OutboxCompanion(sentRev: Value(rev)));
+  });
 
   @override
   Future<void> markFailed(CommandId id, DomainError error) =>
@@ -251,8 +307,18 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   @override
   Future<void> discard(CommandId id) => _removeFromOutbox(id);
 
-  /// Always the same stream.
-  Stream<Map<String, Object?>?> watchFeed() => _feed;
+  /// Always the same stream. The feed is null before the first one, and when it
+  /// cannot be read.
+  Stream<CachedFeed> watchFeed() => _feed;
+
+  /// Null before the first entry. Call it once and keep the stream.
+  Stream<String?> watchLastAccount() =>
+      select(lastAccount).watchSingleOrNull().map((row) => row?.accountId);
+
+  Future<void> saveLastAccount(String accountId) => into(lastAccount)
+      .insertOnConflictUpdate(
+        LastAccountCompanion.insert(id: const Value(1), accountId: accountId),
+      );
 
   /// The rows of a replica [table], built by [read]. A row that makes it throw
   /// an [Exception], such as the `invalidPayload` of the readers of vektor_core,
@@ -373,6 +439,9 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   Future<void> _removeFromOutbox(CommandId id) =>
       (delete(outbox)..where((row) => row.commandId.equals(id.value))).go();
 }
+
+Command? _readCommand(String json) =>
+    _tryRead(() => CommandCodec.decode(jsonDecode(json)));
 
 Map<String, Object?> _decode(String json) =>
     jsonDecode(json) as Map<String, Object?>;

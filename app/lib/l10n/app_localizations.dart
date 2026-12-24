@@ -1302,7 +1302,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedNotCountedText.
   ///
   /// In en, this message translates to:
-  /// **'The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.'**
+  /// **'The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.'**
   String get feedNotCountedText;
 
   /// No description provided for @feedOpenAccounts.
@@ -1322,6 +1322,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The feed comes from a newer version, this one cannot read it.'**
   String get feedUnreadableText;
+
+  /// No description provided for @feedAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an expense or income'**
+  String get feedAdd;
+
+  /// No description provided for @feedProvisional.
+  ///
+  /// In en, this message translates to:
+  /// **'Provisional: not everything is sent yet'**
+  String get feedProvisional;
+
+  /// No description provided for @feedEnterBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter balance'**
+  String get feedEnterBalance;
+
+  /// No description provided for @feedEnterBalanceOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the balance of {name}'**
+  String feedEnterBalanceOf(String name);
+
+  /// No description provided for @entryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get entryTitle;
+
+  /// No description provided for @entryTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction'**
+  String get entryTransaction;
+
+  /// No description provided for @entryExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get entryExpense;
+
+  /// No description provided for @entryIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get entryIncome;
+
+  /// No description provided for @entryAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get entryAmount;
+
+  /// No description provided for @entryAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get entryAccount;
+
+  /// No description provided for @entryWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get entryWhen;
+
+  /// No description provided for @entryToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {time}'**
+  String entryToday(DateTime time);
+
+  /// No description provided for @entryFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The date is in the future. For the future there is the plan.'**
+  String get entryFuture;
+
+  /// No description provided for @entryFutureMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose today or an earlier day.'**
+  String get entryFutureMissing;
+
+  /// No description provided for @entryKind.
+  ///
+  /// In en, this message translates to:
+  /// **'What it is'**
+  String get entryKind;
+
+  /// No description provided for @entryEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday'**
+  String get entryEveryday;
+
+  /// No description provided for @entryReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review later'**
+  String get entryReview;
+
+  /// No description provided for @entryClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Period closed'**
+  String get entryClosed;
+
+  /// No description provided for @entryClosedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only its fact will change, the plan does not change.'**
+  String get entryClosedText;
+
+  /// No description provided for @entrySaveClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to the closed period'**
+  String get entrySaveClosed;
+
+  /// No description provided for @entryOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device, sent later'**
+  String get entryOffline;
+
+  /// No description provided for @entryBalanceInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a balance instead'**
+  String get entryBalanceInstead;
+
+  /// No description provided for @balanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a balance'**
+  String get balanceTitle;
+
+  /// No description provided for @balanceNow.
+  ///
+  /// In en, this message translates to:
+  /// **'In the account now'**
+  String get balanceNow;
+
+  /// No description provided for @balanceCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'The app counts {amount}'**
+  String balanceCounted(String amount);
+
+  /// No description provided for @balanceKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Which balance'**
+  String get balanceKind;
+
+  /// No description provided for @balanceKindAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get balanceKindAvailable;
+
+  /// No description provided for @balanceKindPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get balanceKindPosted;
+
+  /// No description provided for @balanceSmallOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} goes to everyday spending'**
+  String balanceSmallOut(String amount);
+
+  /// No description provided for @balanceSmallIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} makes everyday spending smaller'**
+  String balanceSmallIn(String amount);
+
+  /// No description provided for @balanceSmallText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to review.'**
+  String get balanceSmallText;
+
+  /// No description provided for @balanceLargeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is not accounted for'**
+  String balanceLargeOut(String amount);
+
+  /// No description provided for @balanceLargeOutText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is at or above your threshold of {threshold}. After saving it waits in the review queue.'**
+  String balanceLargeOutText(String threshold);
+
+  /// No description provided for @balanceLargeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} came from somewhere'**
+  String balanceLargeIn(String amount);
+
+  /// No description provided for @balanceLargeInText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is at or above your threshold of {threshold}. After saving it waits in the review queue as an inflow.'**
+  String balanceLargeInText(String threshold);
 
   /// No description provided for @breakdownUntilPayout.
   ///

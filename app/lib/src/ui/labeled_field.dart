@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'control.dart';
 import 'seen_whole.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// A label, a field, and a hint or an error under it.
 class LabeledField extends StatelessWidget {
@@ -128,7 +129,14 @@ class LabeledField extends StatelessWidget {
                 style: fieldStyle(Theme.of(context), hasError: error != null),
                 child: Row(
                   children: [
-                    Expanded(child: Text(value)),
+                    Expanded(
+                      child: Builder(
+                        builder: (context) => WholeWords(
+                          value,
+                          style: DefaultTextStyle.of(context).style,
+                        ),
+                      ),
+                    ),
                     if (onTap != null) const Icon(Icons.chevron_right_rounded),
                   ],
                 ),

@@ -50,7 +50,7 @@ class MemoryReplicaStore implements ReplicaStore {
   ];
 
   @override
-  Future<void> markSent(CommandId id) async => _outbox.remove(id);
+  Future<void> markSent(CommandId id, int rev) async => _outbox.remove(id);
 
   @override
   Future<void> markFailed(CommandId id, DomainError error) async {

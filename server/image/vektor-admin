@@ -1,0 +1,17 @@
+#!/bin/sh
+# Console commands of the server. The machine identity comes from PID 1:
+# `pct exec` may not pass the environment of the container.
+set -eu
+
+environment="$(tr '\0' '\n' </proc/1/environ)" || {
+  echo "vektor-admin: cannot read /proc/1/environ, run it as root or as the user of the server" >&2
+  exit 1
+}
+
+for name in INFISICAL_API_URL INFISICAL_PROJECT_ID \
+  INFISICAL_UNIVERSAL_AUTH_CLIENT_ID INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET; do
+  value="$(printf '%s\n' "$environment" | sed -n "s/^$name=//p")"
+  export "$name=$value"
+done
+
+exec /app/with_secrets.sh /app/bin/admin "$@"

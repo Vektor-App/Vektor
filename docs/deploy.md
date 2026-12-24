@@ -120,11 +120,12 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |
 | `e2e-android` | `./gradlew :app:lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
 | `web` | Web build, header check and the CSP check (§3) in a browser: Playwright opens the build served by the real server, so the headers are the real ones. It lives in `tool/web_check/` with its own `package-lock.json`, installed by `npm ci` |
-| `compat` | The previous release starts on the new schema (§3) |
+| `compat` | The previous release starts on the new schema (§3); its image is taken by the digest in the text of the release |
+| `image` | Builds the binaries, the web build and the image like `release.yml` and runs `tool/check_image.sh`: health, restart, SIGTERM, `vektor-admin`, no credentials in the environment or the arguments of the server. No scan and no push |
 
 Token permission: `contents: read`, not kept after checkout. No secrets are used, so fork pull requests run the same checks; runs of outside contributors need approval, and `pull_request_target` is not used. A new push cancels the older run only in pull requests.
 
-A weekly scheduled run repeats `audit` and scans the image of the latest release, because new vulnerabilities appear without code changes.
+A weekly scheduled run repeats `audit` and scans the image of the latest release (by the digest in its text), because new vulnerabilities appear without code changes.
 
 Golden images are produced only on the Linux runner, because fonts render differently elsewhere. A manual run of `ci.yml` (`workflow_dispatch`, input `update_goldens`) regenerates them in `e2e-desktop` and uploads them as an artifact; the maintainer looks at them and commits them by hand, the workflow writes nothing to the repository.
 
@@ -135,7 +136,7 @@ Checks the title, the branch name and the commit subjects against the project co
 ### `release.yml` — tag `v*`
 
 1. `verify` — the tag points to a commit of `master` whose `push` run of `ci.yml` is green.
-2. `image` — builds the binary, the web build and the image; Trivy blocks on fixable high and critical findings (an exception has a reason and an expiry date); pushes to GHCR, signs the digest with keyless `cosign`. `packages: write` and `id-token: write` only here.
+2. `image` — stops if the tag already has a release, so a second run cannot replace a published image; builds the binary, the web build and the image; Trivy blocks on fixable high and critical findings (an exception has a reason and an expiry date); pushes to GHCR, signs the digest with keyless `cosign`. `packages: write` and `id-token: write` only here.
 3. `apps` — unsigned release APK, Linux and macOS builds. No secrets.
 4. `sign` — protected environment `release`: tags `v*` only, approval by the maintainer. Takes the APK from `apps`, runs the merged-manifest check (design §12) and signs with `apksigner`. No checkout, Gradle, Flutter or pub: a dependency of the build never sees the key.
 5. `publish` — GitHub Release with the files, `SHA256SUMS` signed by `cosign`, and the image digest. `contents: write` and `id-token: write` only here.
@@ -169,7 +170,7 @@ Old tars are removed by the maintainer: the existing CI role may not delete them
 |---|---|---|
 | `DATABASE_URL`, ending with `?sslmode=disable` (the link is not encrypted, §11) | Infisical `vektor` / prod | Application |
 | `PVE_TOKEN_ID`, `PVE_TOKEN_SECRET` | Infisical `vektor-deploy` / prod | Deploy job |
-| `APP_INFISICAL_CLIENT_ID`, `APP_INFISICAL_CLIENT_SECRET` | Infisical `vektor-deploy` / prod | Deploy job, which puts them into the container configuration |
+| `APP_INFISICAL_CLIENT_ID`, `APP_INFISICAL_CLIENT_SECRET` | Infisical `vektor-deploy` / prod | Deploy job, which puts them into the container configuration as `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`: the Infisical CLI reads these names itself |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | GitHub environment `release` | APK signing job |
 | `KUMA_PUSH_URL` | Root-only file on the node | Backup job |
 | Cloudflare DNS token (exists already) | Root-only file on the nginx host | Certificate renewal |
@@ -244,6 +245,7 @@ User management (UC-27) is done from the node: `pct exec <ctid> -- vektor-admin 
 | Backups are not encrypted | Root-only directory; whoever has root on the node can read the live database too |
 | Traffic nginx → server and server → PostgreSQL is not encrypted | Internal VLANs with firewall rules between them |
 | The application identity's secret is in the container configuration | Needed to start; it opens only the `vektor` project; readable by node administrators |
+| A compromised server process can read that secret from `/proc/1/environ`, because it runs as the same user as PID 1 | It already holds `DATABASE_URL`, the only secret this identity opens. After a break-in: revoke the identity `vektor-prod` in Infisical, change the password of the role `vektor`, deploy with a new identity |
 | Containers in the application VLAN can reach the server directly and skip the per-IP limit | All of them are the maintainer's; a session is still required, the limit per login still works, `X-Forwarded-For` is trusted only from nginx |
 | A missed backup or an outage sends no notification | User decision, 2026-12-23: the maintainer looks at Uptime Kuma |
 | A stranger who knows a login can keep its sign-in locked | User decision, 2026-12-23: signed-in devices keep working; the administrator gives logins that are hard to guess |

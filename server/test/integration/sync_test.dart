@@ -190,6 +190,9 @@ void main() {
     final reply = timers.run(() => server.sync(anna, since: since, wait: 25));
     await timers.waitFor(1);
 
+    // The client already has this rev.
+    server.revs.bump(await idOf(server, 'anna'), since);
+
     // The rev of boris goes above the one of anna.
     for (var i = 0; i < 5; i++) {
       await server.command(boris, 'updateSettings', {'language': 'en'});

@@ -74,18 +74,27 @@ void main() {
     ], unorderedEquals([for (final row in own) row.single]));
 
     // Even an id of boris in the change log of anna does not show his row.
-    await server.db.transaction(
-      (tx) => ChangeLog.record(
-        tx,
-        [UserId(own.first.single! as String)],
-        Entity.sessions,
-        session,
-        ChangeOp.upsert,
-      ),
+    final boris = await server.rows(
+      "SELECT id::text FROM users WHERE login = 'boris'",
     );
-    final foreign = (await changes()).last;
-    expect(foreign.id, session);
-    expect(foreign.row, isNull);
+
+    for (final (entity, id) in [
+      (Entity.users, boris.single.single! as String),
+      (Entity.sessions, session),
+    ]) {
+      await server.db.transaction(
+        (tx) => ChangeLog.record(
+          tx,
+          [UserId(own.first.single! as String)],
+          entity,
+          id,
+          ChangeOp.upsert,
+        ),
+      );
+      final foreign = (await changes()).last;
+      expect(foreign.id, id);
+      expect(foreign.row, isNull, reason: entity.name);
+    }
   });
 
   test('a session that ends during the wait gets no data', () async {
@@ -145,10 +154,14 @@ void main() {
     await timers.waitFor(1);
     final old = poll(first);
     await timers.waitFor(2);
-    final current = poll(first);
+    final replaced = poll(first);
 
-    final ended = await old.timeout(_answerTimeout);
-    expect(ended.json, {'rev': since, 'changes': isEmpty, 'hasMore': false});
+    final empty = {'rev': since, 'changes': isEmpty, 'hasMore': false};
+    expect((await old.timeout(_answerTimeout)).json, empty);
+
+    // The end of the old one has not made the server forget the new one.
+    final current = poll(first);
+    expect((await replaced.timeout(_answerTimeout)).json, empty);
     await timers.waitFor(2);
     expect(timers.active, 2);
 

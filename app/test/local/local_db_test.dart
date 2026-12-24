@@ -172,6 +172,39 @@ void main() {
     );
   });
 
+  group('feed', () {
+    FeedView feed(int rev) => FeedView(
+      rev: rev,
+      computedFor: LocalDate(2026, 12, 24),
+      current: const CurrentPeriodView(),
+      canSpend: CanSpendView(untilPayout: Money(0, currencies['EUR']!)),
+    );
+    SyncBatch batch(int rev, FeedView? feed) =>
+        SyncBatch(rev: rev, changes: const [], hasMore: false, feed: feed);
+
+    test('is the one of the last batch, also after a restart', () async {
+      final db = await openFile();
+      await db.applyBatch(batch(1, feed(1)));
+      await db.applyBatch(batch(2, feed(2)));
+      // Asked for before another tab has moved on.
+      await db.applyBatch(batch(1, feed(1)));
+      expect((await db.watchFeed().first)!['rev'], 2);
+      await db.close();
+
+      final again = await openFile();
+      expect((await again.watchFeed().first)!['rev'], 2);
+    });
+
+    test('is gone when the server has none', () async {
+      final db = await openFile();
+      await db.applyBatch(batch(1, feed(1)));
+
+      await db.applyBatch(batch(2, null));
+
+      expect(await db.watchFeed().first, isNull);
+    });
+  });
+
   group('upgrade', () {
     Future<void> fill() async {
       final db = await openFile();
@@ -204,6 +237,19 @@ void main() {
       await db.applyBatch(users(8, {_anna: 'en'}));
       expect(await readRow(db, 'users', _anna), isNotNull);
       expect(db.rev, 8);
+    });
+
+    test('from the first version adds the accounts', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE accounts')
+        ..execute('PRAGMA user_version = 1')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      expect(await db.select(db.accounts).get(), isEmpty);
     });
 
     test('gives a changed replica table its new columns', () async {

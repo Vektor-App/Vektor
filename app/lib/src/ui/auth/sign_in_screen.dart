@@ -227,7 +227,9 @@ class _Refusal extends StatelessWidget {
     return title == null
         ? RefusalBlock(
             code: error.code,
-            unavailableText: texts.serverUnavailableText,
+            unavailableText: error.code == DomainErrorCode.serverUnavailable
+                ? texts.serverUnavailableText
+                : null,
           )
         : Semantics(
             liveRegion: true,

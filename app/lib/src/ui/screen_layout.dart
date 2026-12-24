@@ -78,10 +78,9 @@ class BackHeader extends StatelessWidget {
     return Row(
       spacing: 6,
       children: [
-        IconButton(
+        BackArrow(
           onPressed: onBack ?? () => Navigator.of(context).pop(),
-          tooltip: tooltip ?? AppLocalizations.of(context).back,
-          icon: const Icon(Icons.chevron_left_rounded, size: 32),
+          tooltip: tooltip,
         ),
         Expanded(
           child: Column(
@@ -104,6 +103,23 @@ class BackHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+class BackArrow extends StatelessWidget {
+  const BackArrow({required this.onPressed, this.tooltip, super.key});
+
+  /// Null: disabled.
+  final VoidCallback? onPressed;
+
+  /// "Back" by default.
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onPressed,
+    tooltip: tooltip ?? AppLocalizations.of(context).back,
+    icon: const Icon(Icons.chevron_left_rounded, size: 32),
+  );
 }
 
 /// The main button of a screen.

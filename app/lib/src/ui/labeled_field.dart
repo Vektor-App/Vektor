@@ -108,16 +108,23 @@ class LabeledField extends StatelessWidget {
           else
             Semantics(
               button: true,
-              child: InkWell(
-                onTap: onTap,
+              child: Material(
+                color: Theme.of(context).inputDecorationTheme.fillColor,
                 borderRadius: const BorderRadius.all(AppRadius.inner),
-                child: InputDecorator(
-                  decoration: decoration,
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(value, style: textTheme.bodyLarge)),
-                      const Icon(Icons.chevron_right_rounded),
-                    ],
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: const BorderRadius.all(AppRadius.inner),
+                  child: InputDecorator(
+                    // Its own fill would cover the highlight.
+                    decoration: decoration.copyWith(filled: false),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(value, style: textTheme.bodyLarge),
+                        ),
+                        const Icon(Icons.chevron_right_rounded),
+                      ],
+                    ),
                   ),
                 ),
               ),

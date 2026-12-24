@@ -232,4 +232,28 @@ void main() {
     await save({'secondCurrency': 'USD', ...thresholds('EUR', 'USD')});
     expect(await stored(), ['EUR', 'USD', 7, 8]);
   });
+
+  test('the step of the setup never goes back', () async {
+    Future<Object?> step() async =>
+        (await server.rows('SELECT setup_step, language FROM users')).single;
+
+    await save({
+      'primaryCurrency': 'EUR',
+      'timeZone': 'Europe/Berlin',
+      'setupStep': 'threshold',
+    });
+    // A device that was behind: the rest of the command counts.
+    await save({'language': 'ru', 'setupStep': 'accounts'});
+    expect(await step(), ['threshold', 'ru']);
+    await save({'language': 'en', 'setupStep': 'threshold'});
+    expect(await step(), ['threshold', 'en']);
+
+    await save({'setupStep': 'done'});
+    for (final earlier in ['language', 'modules', 'income', 'notifications']) {
+      await save({'language': 'ru', 'setupStep': earlier});
+      expect(await step(), ['done', 'ru'], reason: earlier);
+    }
+    await save({'setupStep': 'done'});
+    expect(await server.rows('SELECT 1 FROM periods'), hasLength(1));
+  });
 }

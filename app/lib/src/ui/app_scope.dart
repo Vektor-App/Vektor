@@ -7,6 +7,7 @@ class AppScope extends InheritedWidget {
   const AppScope({
     required this.auth,
     required this.lifecycle,
+    required this.deviceTimeZone,
     required super.child,
     super.key,
   });
@@ -17,7 +18,12 @@ class AppScope extends InheritedWidget {
   final Auth auth;
   final AppLifecycleListener lifecycle;
 
+  /// At the start of the app. Null when it is not known.
+  final String? deviceTimeZone;
+
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
-      auth != oldWidget.auth || lifecycle != oldWidget.lifecycle;
+      auth != oldWidget.auth ||
+      lifecycle != oldWidget.lifecycle ||
+      deviceTimeZone != oldWidget.deviceTimeZone;
 }

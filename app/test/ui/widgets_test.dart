@@ -36,6 +36,78 @@ void main() {
   Color? colorOf(WidgetTester tester, String text) =>
       tester.renderObject<RenderParagraph>(find.text(text)).text.style?.color;
 
+  testWidgets('an action of a WarningBlock has room, in line with the title', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: WarningBlock(
+            tone: Tone.warn,
+            title: 'Title',
+            text: 'Text',
+            actions: [
+              TextButton(onPressed: () {}, child: const Text('Action')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final action = tester.getRect(find.text('Action'));
+    final button = tester.getRect(find.byType(InkWell));
+    expect(action.left - button.left, 12);
+    expect(button.right - action.right, 12);
+    expect(action.left, tester.getTopLeft(find.text('Title')).dx);
+    expect(action.left, tester.getTopLeft(find.text('Text')).dx);
+  });
+
+  testWidgets('a field with a list shows that it has the focus', (
+    tester,
+  ) async {
+    final focusManager = FocusManager.instance
+      ..highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => focusManager.highlightStrategy = FocusHighlightStrategy.automatic,
+    );
+    await show(
+      tester,
+      RepaintBoundary(
+        child: LabeledField.choice(label: 'Zone', value: 'UTC', onTap: () {}),
+      ),
+    );
+    // Between the value and the arrow: the corners change in any case.
+    Future<int> pixel() async {
+      await tester.pumpAndSettle();
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .ancestor(
+              of: find.byType(LabeledField),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData();
+        final at = boundary.globalToLocal(
+          tester.getCenter(find.byType(InkWell)),
+        );
+        final offset = (at.dy.toInt() * image.width + at.dx.toInt()) * 4;
+        image.dispose();
+
+        return bytes!.getUint32(offset);
+      }))!;
+    }
+
+    final before = await pixel();
+    Focus.of(tester.element(find.text('UTC'))).requestFocus();
+
+    expect(await pixel(), isNot(before));
+  });
+
   group('AmountField', () {
     test('reads an amount in minor units', () {
       for (final (text, code, minor) in [
@@ -68,6 +140,55 @@ void main() {
           minor == null ? null : Money(minor, currency),
           reason: '$text $code',
         );
+      }
+    });
+
+    test('reads a negative amount only where it is allowed', () {
+      for (final (text, code, minor) in [
+        ('-24,5', 'EUR', -2450),
+        ('\u221224.5', 'EUR', -2450),
+        ('- 1 234.50', 'EUR', -123450),
+        ('-.05', 'EUR', -5),
+        ('-0', 'EUR', 0),
+        ('-500', 'JPY', -500),
+        ('-1.234', 'KWD', -1234),
+        ('-999999999999.999', 'KWD', -999999999999999),
+        ('-', 'EUR', null),
+        ('-.', 'EUR', null),
+        ('--5', 'EUR', null),
+        ('5-', 'EUR', null),
+        ('24.5', 'EUR', 2450),
+      ]) {
+        final currency = currencies[code]!;
+
+        expect(
+          AmountField.parse(text, currency, allowsNegative: true),
+          minor == null ? null : Money(minor, currency),
+          reason: '$text $code',
+        );
+        if (text != '24.5') expect(AmountField.parse(text, currency), isNull);
+      }
+    });
+
+    testWidgets('a minus can be typed only where it is allowed', (
+      tester,
+    ) async {
+      for (final allowsNegative in [true, false]) {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await show(
+          tester,
+          AmountField(
+            label: 'Amount',
+            controller: controller,
+            currency: _eur,
+            allowsNegative: allowsNegative,
+          ),
+        );
+
+        await tester.enterText(find.byType(TextField), '\u22121 200');
+
+        expect(controller.text, allowsNegative ? '-1200' : '');
       }
     });
 

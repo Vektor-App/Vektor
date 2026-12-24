@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
+import '../local/settings.dart';
+import 'feed/feed_section.dart';
 import 'more/more_section.dart';
 import 'section.dart';
 import 'theme.dart';
@@ -11,11 +13,12 @@ const _wideFrom = 840.0;
 
 typedef SectionItem = ({IconData icon, String label});
 
-/// The main sections. All but "More" are still empty.
+/// The main sections. "Review", "Plan" and "Savings" are still empty.
 class MainScreen extends StatefulWidget {
-  const MainScreen({required this.session, super.key});
+  const MainScreen({required this.session, required this.settings, super.key});
 
   final Session session;
+  final Settings settings;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -37,9 +40,12 @@ class _MainScreenState extends State<MainScreen> {
       (icon: Icons.more_horiz_rounded, label: texts.more),
     ];
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
-    final section = _selected == items.length - 1
-        ? MoreSection(session: widget.session)
-        : Section(title: items[_selected].label);
+    final MainScreen(:session, :settings) = widget;
+    final section = switch (_selected) {
+      0 => FeedSection(data: session.data, currency: settings.primaryCurrency!),
+      4 => MoreSection(session: session, settings: settings),
+      final index => Section(title: items[index].label),
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -92,7 +98,7 @@ class BottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.inline),
+          padding: const EdgeInsets.all(AppSpace.inline),
           child: Row(
             children: [
               for (final (index, (:icon, :label)) in items.indexed)
@@ -215,6 +221,7 @@ class _Tab extends StatelessWidget {
         selected: isSelected,
         child: InkWell(
           onTap: onTap,
+          borderRadius: const BorderRadius.all(AppRadius.chip),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
             child: content(isSelected ? primary : onSurfaceVariant),

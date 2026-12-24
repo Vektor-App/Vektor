@@ -26,7 +26,8 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
       throw DomainError.invalidPayload('payload.timeZone');
     }
 
-    await _checkCurrencies(db, command);
+    final current = await loadSettings(db);
+    await _checkCurrencies(db, command, current);
 
     await updateSettings(
       db,
@@ -37,12 +38,21 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
       thresholdPrimary: command.thresholds?.primary.minor,
       thresholdSecond: command.thresholds?.second?.minor,
       modules: command.modules?.map((module) => module.name).toList(),
-      setupStep: command.setupStep?.name,
+      setupStep: _laterStep(command, current)?.name,
     );
 
     if (command.setupStep == SetupStep.done) await _openInitialPeriod(db);
 
     return null;
+  }
+
+  /// Null when the setup is there already: a device that is behind does not take
+  /// it back.
+  SetupStep? _laterStep(UpdateSettings command, Settings current) {
+    final step = command.setupStep;
+    final saved = SetupStep.values.byName(current.setupStep);
+
+    return step != null && step.index > saved.index ? step : null;
   }
 
   /// Only once: a repeated end of the setup changes no period.
@@ -67,8 +77,11 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
   }
 
   /// The currencies and thresholds as they will be after the command.
-  Future<void> _checkCurrencies(ScopedDb db, UpdateSettings command) async {
-    final current = await loadSettings(db);
+  Future<void> _checkCurrencies(
+    ScopedDb db,
+    UpdateSettings command,
+    Settings current,
+  ) async {
     final thresholds = command.thresholds;
     final primary = command.primaryCurrency?.code ?? current.primaryCurrency;
     final second = command.secondCurrency?.code ?? current.secondCurrency;

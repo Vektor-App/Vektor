@@ -35,6 +35,9 @@ class Users extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class Sessions extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Accounts extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('CachedFeed')
 class FeedCache extends Table {
@@ -74,7 +77,9 @@ typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
 const _start = (rev: 0, lastSyncAt: null);
 
 /// The replica and the outbox of one user on one server.
-@DriftDatabase(tables: [Users, Sessions, FeedCache, SyncState, Outbox])
+@DriftDatabase(
+  tables: [Users, Sessions, Accounts, FeedCache, SyncState, Outbox],
+)
 class LocalDb extends _$LocalDb implements ReplicaStore {
   /// [load] must be called before anything else.
   LocalDb(super.e, this._clock, {this._deleteFile});
@@ -116,7 +121,11 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
   /// By the name of the entity. A new table raises [schemaVersion].
   late final _replica = {
-    for (final table in <TableInfo<ReplicaTable, ReplicaRow>>[users, sessions])
+    for (final table in <TableInfo<ReplicaTable, ReplicaRow>>[
+      users,
+      sessions,
+      accounts,
+    ])
       table.actualTableName: table,
   };
 
@@ -128,7 +137,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -176,7 +185,10 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       final isOld = batch.rev < saved.rev;
       final next = (rev: isOld ? saved.rev : batch.rev, lastSyncAt: now);
       await this.batch((statements) {
-        if (!isOld) batch.changes.forEach(_applyTo(statements));
+        if (!isOld) {
+          batch.changes.forEach(_applyTo(statements));
+          _saveFeed(statements, batch.feed);
+        }
 
         statements.insert(
           syncState,
@@ -327,6 +339,24 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
         statements.deleteWhere(table, (row) => row.id.equals(id));
     }
   };
+
+  /// Every batch has the feed of its `rev`. One without it means that the server
+  /// has none now, and the numbers of the last one are old.
+  void _saveFeed(Batch statements, FeedView? feed) {
+    if (feed == null) {
+      statements.deleteAll(feedCache);
+      return;
+    }
+
+    statements.insert(
+      feedCache,
+      FeedCacheCompanion.insert(
+        id: const Value(1),
+        json: jsonEncode(feed.toJson()),
+      ),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
 
   Future<_SyncPoint> _readSyncPoint() async {
     final row = await select(syncState).getSingleOrNull();

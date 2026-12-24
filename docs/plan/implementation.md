@@ -456,10 +456,11 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 4. "Server connection needed" block, used by every online-only action, also the devices screen.
 5. Feed placeholder shows the empty state "add an account and the current balance".
 6. An old time zone name of the device (`Europe/Kiev`, `Asia/Calcutta`) is changed to its current name before `UpdateSettings`: the server knows only the current ones. Unit test.
+7. "Back" between the steps (arrow, back button of the system, Esc) and "Sign out" on the first one, the same as in "More". Going back sends nothing; an earlier step is saved without `setupStep`, so an interrupted setup goes on at the last step that was reached. The server decides what can still be changed.
 
 **Tests that must go green:**
 - E2E: `S-3` — `app/integration_test/desktop/setup_test.dart`
-- Unit (widget): a language change in the replica changes the app texts (AC-51, app side); offline, an online action shows the refusal and sends nothing
+- Unit (widget): a language change in the replica changes the app texts (AC-51, app side); offline, an online action shows the refusal and sends nothing; back in the setup: saved values, no step twice, not during saving
 
 **Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/setup_test.dart -d macos)`; `scenarios.py tests app server packages --only S-3`.
 
@@ -497,7 +498,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Steps:**
 1. Feed: `StreamBuilder` on `LocalDb.watchFeed()`; `perDay(today)` computed in `build`; "per day" large, "until payout" under it, delayed / payout-day rules of UC-8.
 2. Current period: dates, balances (available and posted) with source and update time, holds shown separately, number of items in review; loading, stale, offline and "data as of" states.
-3. Empty states of UC-2: no accounts; no income ("set up payouts").
+3. Empty states of UC-2: no accounts; no income ("set up payouts"). `AccountRow` of phase 17 gets the source and the time of the balance (`BalanceView.source`, `asOf`), also in the setup: "everyday, today 09:10" as in the mock-up `UC-2_Setup_accounts`. Day and time are those of the time zone of the account (`Settings.timeZone`), not of the device; the app has no zone rules yet, so this phase chooses where they come from.
 4. `applyBatch` keeps `feed_cache` as in §4.5: the feed of the batch replaces the row, a batch without `feed` deletes it. Then the feed screen shows no number of the old feed: neither "can spend" nor balances, also not after a restart. When a sync has ended without a feed and the replica has accounts, it says that the numbers cannot be calculated and the amounts must be checked, not "loading" and not "add an account"; the accounts stay reachable.
 5. Breakdown screen from `CanSpendView.terms`. Its end-to-end test `S-9` is in phase 42: it needs savings, payments and the line (from phase 30 to phase 35).
 

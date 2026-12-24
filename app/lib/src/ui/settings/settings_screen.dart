@@ -1,0 +1,112 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../auth/new_password_screen.dart';
+import '../entry.dart';
+import '../money_text.dart';
+import '../screen_layout.dart';
+import '../theme.dart';
+import 'currency_screen.dart';
+import 'language_field.dart';
+import 'language_screen.dart';
+import 'main_currency_field.dart';
+import 'threshold_form.dart';
+import 'time_zone_field.dart';
+import 'time_zone_screen.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({required this.data, super.key});
+
+  final UserData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+    return StreamBuilder(
+      stream: data.settings,
+      builder: (context, snapshot) {
+        final settings = snapshot.data;
+        final timeZone = settings?.timeZone;
+        final currency = settings?.primaryCurrency;
+        final threshold = settings?.threshold;
+        final language =
+            settings?.language ??
+            Language.values.byName(
+              Localizations.localeOf(context).languageCode,
+            );
+
+        return ScreenLayout(
+          header: BackHeader(title: texts.settings),
+          children: [
+            if (timeZone != null && currency != null)
+              AppCard(
+                hasRows: true,
+                child: Column(
+                  spacing: AppSpace.inline,
+                  children: [
+                    Entry(
+                      title: texts.language,
+                      value: languageName(language),
+                      onTap: () =>
+                          open(LanguageScreen(data: data, language: language)),
+                    ),
+                    Entry(
+                      title: texts.timeZone,
+                      text: texts.timeZoneNote,
+                      value: timeZoneName(timeZone),
+                      onTap: () =>
+                          open(TimeZoneScreen(data: data, timeZone: timeZone)),
+                    ),
+                    StreamBuilder(
+                      stream: data.hasAccounts,
+                      builder: (context, snapshot) => Entry(
+                        title: texts.mainCurrency,
+                        text: snapshot.data == true
+                            ? texts.mainCurrencyFixed
+                            : null,
+                        value: currencyName(currency.code),
+                        onTap: snapshot.data == false
+                            ? () => open(
+                                CurrencyScreen(data: data, settings: settings!),
+                              )
+                            : null,
+                      ),
+                    ),
+                    Entry(
+                      title: texts.threshold,
+                      value: threshold == null
+                          ? texts.choose
+                          : moneyText(context, threshold),
+                      onTap: () => open(
+                        ThresholdForm(
+                          data: data,
+                          currency: currency,
+                          threshold: threshold,
+                          header: (_) => BackHeader(title: texts.threshold),
+                          label: texts.save,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            AppCard(
+              hasRows: true,
+              child: Entry(
+                title: texts.newPasswordTitle,
+                onTap: () => open(const NewPasswordScreen()),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

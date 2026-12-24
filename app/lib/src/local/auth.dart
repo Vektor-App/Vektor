@@ -10,6 +10,7 @@ import 'local_db.dart';
 import 'server_url.dart';
 import 'session_prefs.dart';
 import 'sign_out.dart';
+import 'user_data.dart';
 
 /// What a signed-in user has open.
 class Session {
@@ -35,6 +36,8 @@ class Session {
   late final Stream<List<Device>> devices = db
       .watchRows(db.sessions, DeviceSession.fromJson)
       .map((rows) => Device.fromSessions(rows, current: deviceId));
+
+  late final data = UserData(db, engine, _random);
 
   DateTime now() => _clock.now().toLocal();
 
@@ -103,6 +106,9 @@ class SignOutStopped extends AuthState {
   /// Of the unsent records, null if it is not known.
   final int? count;
   final AuthState _before;
+
+  /// Still open, null when its data could not be opened.
+  Session? get session => _sessionOf(_before);
 }
 
 /// The session is being closed. Nothing uses its data any more. Only the call

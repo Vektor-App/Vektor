@@ -9,6 +9,9 @@ import 'package:vektor_server/src/store/scoped_db.dart';
 import 'package:vektor_server/src/store/settings_store.dart';
 import 'package:vektor_server/src/store/sync_store.dart';
 
+// The app is a Flutter package, the server cannot depend on it.
+// ignore: avoid_relative_lib_imports
+import '../../../app/lib/src/local/time_zones.dart' as app;
 import '../support/auth_harness.dart';
 import '../support/held_timers.dart';
 
@@ -489,5 +492,10 @@ void main() {
 
     expect(allowed, hasLength(greaterThan(300)));
     expect(allowed.where((name) => !TimeZone.isKnown(name)), isEmpty);
+
+    // The lists of the app: what it offers can be set, an old name becomes one
+    // of these.
+    expect(app.timeZones.toSet().difference(allowed.toSet()), isEmpty);
+    expect(app.timeZones, containsAll(app.renamedTimeZones.values.toSet()));
   });
 }

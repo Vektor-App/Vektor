@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import 'l10n/app_localizations.dart';
 import 'src/local/auth.dart';
+import 'src/local/device_time_zone.dart';
 import 'src/ui/app_scope.dart';
 import 'src/ui/auth/auth_view.dart';
 import 'src/ui/theme.dart';
@@ -13,21 +14,26 @@ Future<void> main() async {
 
   final auth = Auth(http.Client(), const SystemClock(), SecureRandomSource());
   await auth.open();
+  final deviceTimeZone = await readDeviceTimeZone();
 
   runApp(
     AppScope(
       auth: auth,
       lifecycle: AppLifecycleListener(onHide: auth.pause, onShow: auth.resume),
+      deviceTimeZone: deviceTimeZone,
       child: AuthView(
-        app: (key, home) => VektorApp(key: key, home: home),
+        app: (key, locale, home) =>
+            VektorApp(key: key, locale: locale, home: home),
       ),
     ),
   );
 }
 
 class VektorApp extends StatelessWidget {
-  const VektorApp({required this.home, super.key});
+  const VektorApp({required this.home, this.locale, super.key});
 
+  /// Of the account. Null: the one of the system.
+  final Locale? locale;
   final Widget home;
 
   @override
@@ -35,6 +41,7 @@ class VektorApp extends StatelessWidget {
     onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
     theme: lightTheme,
     darkTheme: darkTheme,
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [
       AppLocalizations.delegate,

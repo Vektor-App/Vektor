@@ -12,7 +12,7 @@ class RefusalBlock extends StatelessWidget {
 
   final DomainErrorCode code;
 
-  /// Under "Server unavailable".
+  /// Under the title instead of the usual text.
   final String? unavailableText;
 
   @override
@@ -27,14 +27,14 @@ class RefusalBlock extends StatelessWidget {
       DomainErrorCode.loginBusy => (
         Tone.warn,
         texts.serverBusy,
-        texts.serverBusyText,
+        unavailableText ?? texts.serverBusyText,
       ),
       DomainErrorCode.connectionNeeded => (
         Tone.warn,
         texts.connectionNeeded,
-        null,
+        unavailableText,
       ),
-      _ => (Tone.bad, texts.requestRefused, null),
+      _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 
     return Semantics(

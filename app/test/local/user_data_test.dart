@@ -15,12 +15,13 @@ void main() {
   late FakeServer server;
   late LocalDb db;
   late SyncEngine engine;
+  late FakeClock clock;
 
   setUp(() async {
     server = FakeServer()
       ..users['alex'] = (password: 'x', isTemporary: false)
       ..sessions['token'] = 'alex';
-    final clock = FakeClock(DateTime.utc(2026, 12, 24));
+    clock = FakeClock(DateTime.utc(2026, 12, 24));
     db = LocalDb(NativeDatabase.memory(), clock);
     addTearDown(db.close);
     await db.load();
@@ -43,6 +44,7 @@ void main() {
       final data = UserData(
         db,
         engine,
+        clock,
         SeededRandomSource(1),
         syncTimeout: const Duration(milliseconds: 20),
       );
@@ -60,6 +62,7 @@ void main() {
     final data = UserData(
       db,
       engine,
+      clock,
       SeededRandomSource(1),
       syncTimeout: const Duration(hours: 1),
     );
@@ -79,6 +82,7 @@ void main() {
     final data = UserData(
       db,
       engine,
+      clock,
       SeededRandomSource(1),
       syncTimeout: const Duration(hours: 1),
     );
@@ -95,7 +99,7 @@ void main() {
   }, timeout: const Timeout(Duration(seconds: 10)));
 
   test('a change that came before its answer needs no connection', () async {
-    final data = UserData(db, engine, SeededRandomSource(1));
+    final data = UserData(db, engine, clock, SeededRandomSource(1));
     unawaited(engine.run());
     addTearDown(engine.stop);
     await data.settings.firstWhere((settings) => settings != null);
@@ -120,8 +124,9 @@ void main() {
     expect(server.applied, hasLength(1));
   });
 
-  test('a feed that cannot be read gives no balances', () async {
-    final data = UserData(db, engine, SeededRandomSource(1));
+  test('a feed that cannot be read is not a feed that is missing', () async {
+    final data = UserData(db, engine, clock, SeededRandomSource(1));
+    expect(await data.feed.first, (view: null, isUnreadable: false));
 
     await db
         .into(db.feedCache)
@@ -129,6 +134,10 @@ void main() {
           FeedCacheCompanion.insert(id: const Value(1), json: '{"rev": "x"}'),
         );
 
+    expect(await data.feed.firstWhere((feed) => feed.isUnreadable), (
+      view: null,
+      isUnreadable: true,
+    ));
     expect(await data.balances.first, isEmpty);
   });
 }

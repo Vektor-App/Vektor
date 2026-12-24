@@ -8,17 +8,23 @@ import 'account.dart';
 import 'local_db.dart';
 import 'settings.dart';
 
+/// The feed on this device. Without a [view] the server could not compute it, or
+/// it [isUnreadable]: it is of a newer version than the app.
+typedef SavedFeed = ({FeedView? view, bool isUnreadable});
+
 /// What the screens read of the data of a user, and how they change it.
 class UserData {
   UserData(
     this._db,
     this.engine,
+    this._clock,
     this._random, {
     this._syncTimeout = const Duration(seconds: 10),
   });
 
   final LocalDb _db;
   final SyncEngine engine;
+  final Clock _clock;
   final RandomSource _random;
 
   /// How long a saved change may take to come back.
@@ -45,14 +51,19 @@ class UserData {
       .watchRows(_db.accounts, Account.fromJson)
       .map((rows) => rows.isNotEmpty);
 
-  /// By the id of the account, as the server has computed them.
-  late final Stream<Map<String, BalanceView>> balances = _db.watchFeed().map(
-    (json) => {
+  /// As the server has computed it last.
+  late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
+
+  /// Of the [feed], by the id of the account.
+  late final Stream<Map<String, BalanceView>> balances = feed.map(
+    (feed) => {
       for (final balance
-          in _readFeed(json)?.current.balances ?? const <BalanceView>[])
+          in feed.view?.current.balances ?? const <BalanceView>[])
         balance.accountId: balance,
     },
   );
+
+  DateTime now() => _clock.now();
 
   CommandId newCommandId() => CommandId.random(_random);
 
@@ -114,11 +125,13 @@ int _byName(Account a, Account b) {
   return byName == 0 ? a.id.compareTo(b.id) : byName;
 }
 
-/// Null also when it comes from a server that is too new.
-FeedView? _readFeed(Map<String, Object?>? json) {
+SavedFeed _readFeed(Map<String, Object?>? json) {
   try {
-    return json == null ? null : FeedView.fromJson(json);
+    return (
+      view: json == null ? null : FeedView.fromJson(json),
+      isUnreadable: false,
+    );
   } on DomainError {
-    return null;
+    return (view: null, isUnreadable: true);
   }
 }

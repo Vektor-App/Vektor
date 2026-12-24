@@ -9,10 +9,12 @@ import 'package:vektor_app/src/ui/empty_state.dart';
 import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/labeled_field.dart';
 import 'package:vektor_app/src/ui/pill.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_app/src/ui/sun_block.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
+import 'package:vektor_app/src/ui/whole_words.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 final _eur = currencies['EUR']!;
@@ -635,6 +637,49 @@ void main() {
     expect(find.text('Save for something.'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     expect(taps, 1);
+  });
+
+  testWidgets('the main action is at the bottom, or after a long content', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final (height, top) in [(100.0, 724.0), (1000.0, 1044.0)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ScreenLayout(
+            actions: const [SizedBox(key: Key('action'), height: 56)],
+            children: [SizedBox(height: height)],
+          ),
+        ),
+      );
+
+      expect(tester.getTopLeft(find.byKey(const Key('action'))).dy, top);
+    }
+  });
+
+  testWidgets('the letters of a title get smaller only for its longest word', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const style = TextStyle(fontSize: 20);
+    // A letter of the test font is as wide as it is high: 40 at first.
+    for (final (text, size) in [
+      ('one two three four', 40.0),
+      ('one twelveletter', 361 / 12),
+      ('a' * 30, 20.0),
+    ]) {
+      await show(tester, WholeWords(text, style: style));
+
+      expect(
+        tester.widget<Text>(find.text(text)).style!.fontSize,
+        moreOrLessEquals(size, epsilon: 0.01),
+      );
+    }
   });
 }
 

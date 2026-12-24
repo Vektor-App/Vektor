@@ -177,6 +177,30 @@ void main() {
     );
   });
 
+  test('S-3b: no accounts, or no income yet', () {
+    final setup = [initialPeriod('12-03', next: null)];
+    final empty = FeedBuilder.build(
+      state(accounts: [], periods: setup),
+      at('12-03 12:00'),
+    );
+    expect(empty.current.balances, isEmpty);
+
+    final feed = FeedBuilder.build(
+      state(snapshots: [balance(1000, '12-03 10:00')], periods: setup),
+      at('12-03 12:00'),
+    );
+    final BalanceView(:available, :source, :asOf) =
+        feed.current.balances.single;
+    expect(
+      (available, source, asOf),
+      (eur(1000), BalanceSource.manual, at('12-03 10:00')),
+    );
+    expect(feed.canSpend.untilPayout, eur(1000));
+    // Without a date the app asks for the payouts and shows no "per day".
+    expect(feed.canSpend.nextExpectedPayout, isNull);
+    expect(feed.canSpend.perDay(day('12-03')), isNull);
+  });
+
   test('without accounts, periods and a plan everything is empty', () {
     final feed = FeedBuilder.build(state(accounts: []), at('12-03 12:00'));
 

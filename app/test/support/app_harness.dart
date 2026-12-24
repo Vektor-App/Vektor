@@ -6,6 +6,7 @@ import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/theme_setting.dart';
+import 'package:vektor_app/src/local/time_zone.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/auth/auth_view.dart';
 import 'package:vektor_core/testing.dart';
@@ -40,16 +41,13 @@ class AppHarness {
   final storage = TestStorage();
   final server = FakeServer()
     ..users['alex'] = (password: password, isTemporary: false);
+  final clock = FakeClock(DateTime.utc(2026, 12, 24, 12));
   late Auth auth = _start();
 
   /// The app is started again, with the same data.
   void restart() => auth = _start();
 
-  Auth _start() => Auth(
-    server.client,
-    FakeClock(DateTime.utc(2026, 12, 24, 12)),
-    SeededRandomSource(1),
-  );
+  Auth _start() => Auth(server.client, clock, SeededRandomSource(1));
 
   Future<void> show({
     Locale locale = const Locale('en'),
@@ -68,6 +66,7 @@ class AppHarness {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
+    loadTimeZones();
     await tester.runAsync(auth.open);
     final theme = (await tester.runAsync(ThemeSetting.read))!;
     await tester.pumpWidget(

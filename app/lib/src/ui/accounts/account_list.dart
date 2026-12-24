@@ -36,6 +36,7 @@ class AccountRow extends StatelessWidget {
     required this.account,
     required this.balance,
     this.text,
+    this.warning,
     this.trailing,
     super.key,
   });
@@ -45,6 +46,9 @@ class AccountRow extends StatelessWidget {
   /// Null when it is not known: then no number is shown.
   final Money? balance;
   final String? text;
+
+  /// What the user should look at, under the [text].
+  final String? warning;
   final Widget? trailing;
 
   @override
@@ -74,6 +78,14 @@ class AccountRow extends StatelessWidget {
                           text,
                           style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      if (warning case final warning?)
+                        Text(
+                          warning,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.of(context).warn,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                     ],

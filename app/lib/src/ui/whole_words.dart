@@ -1,0 +1,44 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+/// A title whose words are never broken: with a large font of the system its
+/// letters get smaller until the longest word fits, but not smaller than those
+/// of [style].
+class WholeWords extends StatelessWidget {
+  const WholeWords(this.text, {required this.style, super.key});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = style.fontSize!;
+    final scaled = MediaQuery.textScalerOf(context).scale(size);
+    final textDirection = Directionality.of(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: style.copyWith(fontSize: scaled),
+          ),
+          textDirection: textDirection,
+        )..layout();
+        // Of the longest word. The renderer rounds, so a pixel is left.
+        final ratio = (constraints.maxWidth - 1) / painter.minIntrinsicWidth;
+        painter.dispose();
+
+        return Text(
+          text,
+          style: style.copyWith(
+            fontSize: min(scaled, max(size, scaled * ratio)),
+          ),
+          // The scale of the system is in the size already.
+          textScaler: TextScaler.noScaling,
+        );
+      },
+    );
+  }
+}

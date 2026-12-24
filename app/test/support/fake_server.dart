@@ -84,6 +84,9 @@ class FakeServer {
   /// False: the server has no feed.
   var hasFeed = true;
 
+  /// Changes the feed: by default only the [balances] are in it, entered today.
+  FeedView Function(FeedView feed)? editFeed;
+
   final _results = <String, Object?>{};
   final _deletedAccounts = <String>{};
   var _rev = 1;
@@ -243,7 +246,7 @@ class FakeServer {
       return null;
     }
 
-    return FeedView(
+    final feed = FeedView(
       rev: _rev,
       computedFor: LocalDate(2026, 12, 24),
       current: CurrentPeriodView(
@@ -258,8 +261,20 @@ class FakeServer {
             ),
         ],
       ),
-      canSpend: CanSpendView(untilPayout: Money(0, currency)),
+      canSpend: canSpendOf([
+        CanSpendTerm(
+          kind: CanSpendTermKind.balances,
+          amount: Money(0, currency),
+          items: [
+            for (final MapEntry(key: id, value: minor) in balances.entries)
+              if (accounts[id]?['type'] == 'everyday')
+                CanSpendItem(id: id, amount: Money(minor, currency)),
+          ],
+        ),
+      ]),
     );
+
+    return editFeed?.call(feed) ?? feed;
   }
 
   /// The rules of `UpdateSettings` for another primary currency.
@@ -342,6 +357,33 @@ class FakeServer {
       'mustChangePassword': user.isTemporary,
     });
   }
+}
+
+/// With the sums of the [terms], whatever amounts they have.
+CanSpendView canSpendOf(
+  List<CanSpendTerm> terms, {
+  LocalDate? payout,
+  bool delayed = false,
+  DateTime? balanceAsOf,
+}) {
+  Money sum(Iterable<Money> amounts) => amounts.reduce((a, b) => a + b);
+  final zero = Money(0, terms.first.amount.currency);
+  final summed = [
+    for (final CanSpendTerm(:kind, :items) in terms)
+      CanSpendTerm(
+        kind: kind,
+        amount: sum([zero, for (final item in items) item.amount]),
+        items: items,
+      ),
+  ];
+
+  return CanSpendView(
+    untilPayout: sum([for (final term in summed) term.amount]),
+    terms: summed,
+    nextExpectedPayout: payout,
+    delayed: delayed,
+    balanceAsOf: balanceAsOf,
+  );
 }
 
 int _stepOf(Object? name) => SetupStep.values.byName(name! as String).index;

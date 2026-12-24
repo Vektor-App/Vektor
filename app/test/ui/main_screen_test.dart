@@ -71,7 +71,7 @@ void main() {
     app.server.addAccount('Cash');
     await app.show();
     await app.signIn();
-    await app.waitFor(find.textContaining('More › Accounts'));
+    await app.waitFor(find.text('You can spend'));
 
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
       tester.view.physicalSize = size;
@@ -87,9 +87,16 @@ void main() {
       for (final name in ['Review', 'Plan', 'Savings', 'More', 'Feed']) {
         await tester.tap(find.text(name).last);
         await tester.pump();
+        final soon = find.textContaining('will be here soon');
+
+        if (name == 'Feed') {
+          await app.waitFor(find.text('You can spend'));
+          expect(soon, findsNothing);
+          continue;
+        }
+
         // The title and the tab.
         expect(find.text(name), findsNWidgets(2));
-        final soon = find.textContaining('will be here soon');
 
         if (name == 'More') {
           expect(soon, findsNothing);

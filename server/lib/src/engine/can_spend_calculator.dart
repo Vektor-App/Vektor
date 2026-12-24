@@ -1,6 +1,5 @@
 import 'package:vektor_core/vektor_core.dart';
 
-import '../limits.dart';
 import 'balance_calculator.dart';
 import 'period_calendar.dart';
 import 'user_state.dart';

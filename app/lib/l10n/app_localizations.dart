@@ -870,7 +870,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupIncomeNoteText.
   ///
   /// In en, this message translates to:
-  /// **'There is no forecast without them, everything else works.'**
+  /// **'There is no forecast without them.'**
   String get setupIncomeNoteText;
 
   /// No description provided for @setupIncomeLater.
@@ -1125,17 +1125,275 @@ abstract class AppLocalizations {
   /// **'The feed starts from what you have now.'**
   String get feedNoAccountsText;
 
-  /// No description provided for @feedSoon.
+  /// No description provided for @todayAt.
   ///
   /// In en, this message translates to:
-  /// **'The feed will be here soon'**
-  String get feedSoon;
+  /// **'today {time}'**
+  String todayAt(DateTime time);
 
-  /// No description provided for @feedSoonText.
+  /// No description provided for @balanceNotification.
   ///
   /// In en, this message translates to:
-  /// **'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.'**
-  String get feedSoonText;
+  /// **'notification'**
+  String get balanceNotification;
+
+  /// No description provided for @balanceStatement.
+  ///
+  /// In en, this message translates to:
+  /// **'statement'**
+  String get balanceStatement;
+
+  /// No description provided for @balanceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'by hand'**
+  String get balanceManual;
+
+  /// No description provided for @balanceHold.
+  ///
+  /// In en, this message translates to:
+  /// **'hold {amount}'**
+  String balanceHold(String amount);
+
+  /// No description provided for @balancePosted.
+  ///
+  /// In en, this message translates to:
+  /// **'posted {amount}'**
+  String balancePosted(String amount);
+
+  /// No description provided for @balanceOld.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {count, plural, =1{1 day} other{{count} days}} ago'**
+  String balanceOld(int count);
+
+  /// No description provided for @feedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'offline'**
+  String get feedOffline;
+
+  /// No description provided for @feedDataAsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Data as of {moment}'**
+  String feedDataAsOf(String moment);
+
+  /// No description provided for @feedCanSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'You can spend'**
+  String get feedCanSpend;
+
+  /// No description provided for @feedPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String feedPeriod(String from, String to);
+
+  /// No description provided for @feedInitialPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to the first payout'**
+  String feedInitialPeriod(String from);
+
+  /// No description provided for @feedBalanceAsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'By the balance as of {date}'**
+  String feedBalanceAsOf(String date);
+
+  /// No description provided for @feedPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'per day,\n{count, plural, =1{1 day left} other{{count} days left}}'**
+  String feedPerDay(int count);
+
+  /// No description provided for @feedUntilPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'until payout'**
+  String get feedUntilPayout;
+
+  /// No description provided for @feedAmountUntilPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} until payout'**
+  String feedAmountUntilPayout(String amount);
+
+  /// No description provided for @feedUntilPayoutPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'until payout, {amount} per day'**
+  String feedUntilPayoutPerDay(String amount);
+
+  /// No description provided for @feedInAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'In everyday accounts'**
+  String get feedInAccounts;
+
+  /// No description provided for @feedAfterPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'In everyday accounts, less the payments of the month ahead'**
+  String get feedAfterPayments;
+
+  /// No description provided for @feedMadeOf.
+  ///
+  /// In en, this message translates to:
+  /// **'What it is made of'**
+  String get feedMadeOf;
+
+  /// No description provided for @feedDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout delayed'**
+  String get feedDelayed;
+
+  /// No description provided for @feedDelayedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected on {date}, today is {today}'**
+  String feedDelayedText(String date, String today);
+
+  /// No description provided for @feedPayoutToday.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is expected today'**
+  String get feedPayoutToday;
+
+  /// No description provided for @feedInitialNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The first payout starts the plan'**
+  String get feedInitialNote;
+
+  /// No description provided for @feedInitialNoteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then there is nothing to set aside.'**
+  String get feedInitialNoteText;
+
+  /// No description provided for @feedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing to review} other{{count} things to review}}'**
+  String feedReview(int count);
+
+  /// No description provided for @feedNoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'No forecast yet'**
+  String get feedNoIncome;
+
+  /// No description provided for @feedNoIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'You will enter the payout day and the income you expect in the Plan section. It is not ready yet.'**
+  String get feedNoIncomeText;
+
+  /// No description provided for @feedNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'The numbers cannot be calculated'**
+  String get feedNotCounted;
+
+  /// No description provided for @feedNotCountedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.'**
+  String get feedNotCountedText;
+
+  /// No description provided for @feedOpenAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the accounts'**
+  String get feedOpenAccounts;
+
+  /// No description provided for @feedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app'**
+  String get feedUnreadable;
+
+  /// No description provided for @feedUnreadableText.
+  ///
+  /// In en, this message translates to:
+  /// **'The feed comes from a newer version, this one cannot read it.'**
+  String get feedUnreadableText;
+
+  /// No description provided for @breakdownUntilPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Until payout'**
+  String get breakdownUntilPayout;
+
+  /// No description provided for @breakdownPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} per day, {count, plural, =1{1 day left} other{{count} days left}}'**
+  String breakdownPerDay(String amount, int count);
+
+  /// No description provided for @breakdownPerDayInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} per day, first payout in {count, plural, =1{1 day} other{{count} days}}'**
+  String breakdownPerDayInitial(String amount, int count);
+
+  /// No description provided for @breakdownDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout delayed, expected on {date}'**
+  String breakdownDelayed(String date);
+
+  /// No description provided for @breakdownAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday accounts'**
+  String get breakdownAccounts;
+
+  /// No description provided for @breakdownPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid payments'**
+  String get breakdownPayments;
+
+  /// No description provided for @breakdownPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment on {date}'**
+  String breakdownPayment(String date);
+
+  /// No description provided for @breakdownNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted here'**
+  String get breakdownNotCounted;
+
+  /// No description provided for @breakdownNotCountedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The next payout and money that others owe you.'**
+  String get breakdownNotCountedText;
+
+  /// No description provided for @breakdownNotCountedNoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Money that others owe you.'**
+  String get breakdownNotCountedNoIncome;
+
+  /// No description provided for @breakdownNextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments from {date} on belong to the next period'**
+  String breakdownNextPeriod(String date);
+
+  /// No description provided for @breakdownNextPeriodText.
+  ///
+  /// In en, this message translates to:
+  /// **'They are not subtracted here.'**
+  String get breakdownNextPeriodText;
 
   /// No description provided for @reviewSoon.
   ///
@@ -1148,6 +1406,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Large expenses and other transactions that need your decision.'**
   String get reviewSoonText;
+
+  /// No description provided for @reviewSoonWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry is saved and waits} other{{count} entries are saved and wait}} for your decision. You will see them here.'**
+  String reviewSoonWaiting(int count);
 
   /// No description provided for @planSoon.
   ///

@@ -15,3 +15,6 @@ const maxFrequencyPeriods = 120;
 /// The last year in which a plan can start: the payouts and payments after it
 /// still have to be dates, up to the year 9999.
 const maxPlanYear = 9998;
+
+/// A balance older than this gets the mark "by the balance as of".
+const oldBalanceAfter = Duration(days: 3);

@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/settings.dart';
+import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_list.dart';
@@ -11,6 +12,7 @@ import '../accounts/delete_account_screen.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../control.dart';
+import '../day_text.dart';
 import '../screen_layout.dart';
 import '../settings/threshold_form.dart';
 import '../step_bar.dart';
@@ -93,6 +95,7 @@ class _SetupScreenState extends State<SetupScreen> {
         key: ValueKey(step),
         data: data,
         currency: settings.primaryCurrency!,
+        timeZone: settings.timeZone!,
         header: header(texts.setupAccounts, texts.setupAccountsText),
         nextStep: nextStep,
         onDone: handleDone,
@@ -188,6 +191,7 @@ class _AccountsStep extends StatelessWidget {
   const _AccountsStep({
     required this.data,
     required this.currency,
+    required this.timeZone,
     required this.header,
     required this.nextStep,
     required this.onDone,
@@ -197,6 +201,9 @@ class _AccountsStep extends StatelessWidget {
 
   final UserData data;
   final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
   final Widget Function(bool isRunning) header;
 
   /// Null after "back": there is nothing to save.
@@ -226,6 +233,8 @@ class _AccountsStep extends StatelessWidget {
             : _Accounts(
                 accounts: accounts,
                 balances: balances,
+                now: inTimeZone(data.now(), timeZone),
+                timeZone: timeZone,
                 onAdd: handleAdd,
                 onDelete: (account) =>
                     open(DeleteAccountScreen(data: data, account: account)),
@@ -265,12 +274,18 @@ class _Accounts extends StatelessWidget {
   const _Accounts({
     required this.accounts,
     required this.balances,
+    required this.now,
+    required this.timeZone,
     required this.onAdd,
     required this.onDelete,
   });
 
   final List<Account> accounts;
   final Map<String, BalanceView> balances;
+
+  /// On the clocks of [timeZone].
+  final DateTime now;
+  final String timeZone;
   final VoidCallback onAdd;
   final ValueChanged<Account> onDelete;
 
@@ -291,10 +306,14 @@ class _Accounts extends StatelessWidget {
               child: AccountRow(
                 account: account,
                 balance: balances[account.id]?.available,
-                text: switch (account.type) {
-                  AccountType.everyday => texts.accountEverydayNote,
-                  AccountType.savings => texts.accountSavingsNote,
-                },
+                text: [
+                  switch (account.type) {
+                    AccountType.everyday => texts.accountEverydayNote,
+                    AccountType.savings => texts.accountSavingsNote,
+                  },
+                  if (balances[account.id] case BalanceView(:final asOf))
+                    momentText(context, inTimeZone(asOf, timeZone), now),
+                ].join(', '),
                 trailing: IconButton(
                   tooltip: texts.deleteAccountNamed(account.name),
                   icon: const Icon(Icons.delete_outline_rounded),

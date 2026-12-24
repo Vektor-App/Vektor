@@ -2,54 +2,245 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
+import '../accounts/account_list.dart';
+import '../app_card.dart';
 import '../empty_state.dart';
 import '../section.dart';
+import '../sun_block.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import 'balance_text.dart';
+import 'breakdown_screen.dart';
+import 'can_spend.dart';
+import 'can_spend_block.dart';
+import 'feed_builder.dart';
+import 'feed_notes.dart';
 
-/// Only the state without accounts so far, else what will be here.
+/// The current period: "can spend", the balances and what waits for the user.
 class FeedSection extends StatelessWidget {
-  const FeedSection({required this.data, required this.currency, super.key});
+  const FeedSection({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.onReview,
+    super.key,
+  });
 
   final UserData data;
 
   /// The primary one.
   final Currency currency;
 
+  /// Of the user.
+  final String timeZone;
+
+  /// Opens the "review" queue.
+  final VoidCallback onReview;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
 
-    return StreamBuilder(
-      stream: data.accounts,
-      builder: (context, snapshot) {
-        final accounts = snapshot.data;
-        if (accounts == null) return Section(title: texts.feed);
+    return FeedDataBuilder(
+      data: data,
+      timeZone: timeZone,
+      builder: (context, shown) {
+        if (shown == null) return const Section(child: _Loading());
 
-        if (accounts.isNotEmpty) {
+        final (
+          :accounts,
+          :feed,
+          :isUnreadable,
+          :balanceAsOf,
+          :now,
+          :offlineSince,
+        ) = shown;
+        final offline = offlineSince == null ? null : OfflineMark(shown: shown);
+
+        if (accounts.isEmpty) {
           return Section(
-            title: texts.feed,
-            child: EmptyState(title: texts.feedSoon, text: texts.feedSoonText),
+            title: texts.feedEmpty,
+            child: _Blocks([
+              ?offline,
+              EmptyState(
+                title: texts.feedNoAccounts,
+                text: texts.feedNoAccountsText,
+                action: (
+                  label: texts.addAccount,
+                  onPressed: () =>
+                      open(AccountFormScreen(data: data, currency: currency)),
+                ),
+              ),
+            ]),
           );
         }
 
+        if (feed == null) {
+          return Section(
+            title: texts.feed,
+            child: _Blocks([
+              ?offline,
+              NoFeedBlock(
+                isUnreadable: isUnreadable,
+                data: data,
+                currency: currency,
+              ),
+            ]),
+          );
+        }
+
+        final FeedView(:canSpend, :current) = feed;
+        final today = dayOf(now);
+        final day = PayoutDay.of(canSpend, today);
+
         return Section(
-          title: texts.feedEmpty,
-          child: EmptyState(
-            title: texts.feedNoAccounts,
-            text: texts.feedNoAccountsText,
-            action: (
-              label: texts.addAccount,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      AccountFormScreen(data: data, currency: currency),
+          child: _Blocks([
+            ?offline,
+            CanSpendBlock(
+              feed: feed,
+              today: today,
+              balanceAsOf: balanceAsOf,
+              onOpen: () => open(
+                BreakdownScreen(
+                  data: data,
+                  currency: currency,
+                  timeZone: timeZone,
                 ),
               ),
             ),
-          ),
+            if (current.reviewCount > 0)
+              _ReviewButton(count: current.reviewCount, onPressed: onReview),
+            if (day == PayoutDay.today)
+              WarningBlock(
+                tone: Tone.info,
+                icon: Icons.flag_outlined,
+                title: texts.feedPayoutToday,
+              ),
+            if (day == PayoutDay.ahead && current.kind == PeriodKind.initial)
+              WarningBlock(
+                tone: Tone.info,
+                icon: Icons.flag_outlined,
+                title: texts.feedInitialNote,
+                text: texts.feedInitialNoteText,
+              ),
+            if (day == PayoutDay.none)
+              EmptyState(
+                title: texts.feedNoIncome,
+                text: texts.feedNoIncomeText,
+              ),
+            _Balances(
+              accounts: accounts,
+              balances: {
+                for (final balance in current.balances)
+                  balance.accountId: balance,
+              },
+              now: now,
+              timeZone: timeZone,
+            ),
+          ]),
         );
       },
     );
   }
+}
+
+class _Blocks extends StatelessWidget {
+  const _Blocks(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.betweenCards,
+    children: children,
+  );
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => SunBlock(
+    child: Builder(
+      builder: (context) {
+        final texts = AppLocalizations.of(context);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              texts.feedCanSpend,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(texts.devicesLoading),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _ReviewButton extends StatelessWidget {
+  const _ReviewButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    child: Row(
+      spacing: AppSpace.betweenCards,
+      children: [
+        const Icon(Icons.inbox_outlined, size: 24),
+        Expanded(child: Text(AppLocalizations.of(context).feedReview(count))),
+        const Icon(Icons.chevron_right_rounded, size: 24),
+      ],
+    ),
+  );
+}
+
+class _Balances extends StatelessWidget {
+  const _Balances({
+    required this.accounts,
+    required this.balances,
+    required this.now,
+    required this.timeZone,
+  });
+
+  final List<Account> accounts;
+  final Map<String, BalanceView> balances;
+  final DateTime now;
+  final String timeZone;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        for (final type in AccountType.values)
+          for (final account in accounts)
+            if (account.type == type)
+              switch (balances[account.id]) {
+                null => AccountRow(account: account, balance: null),
+                final balance => AccountRow(
+                  account: account,
+                  balance: balance.available,
+                  text: balanceText(context, balance, now, timeZone),
+                  warning: oldBalanceText(context, balance, now, timeZone),
+                ),
+              },
+      ],
+    ),
+  );
 }

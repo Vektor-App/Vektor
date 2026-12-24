@@ -471,8 +471,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupIncomeNote => 'Выплаты могут подождать';
 
   @override
-  String get setupIncomeNoteText =>
-      'Без них нет прогноза, всё остальное работает.';
+  String get setupIncomeNoteText => 'Без них нет прогноза.';
 
   @override
   String get setupIncomeLater => 'Позже';
@@ -619,11 +618,215 @@ class AppLocalizationsRu extends AppLocalizations {
       'Лента начинается с того, что у вас есть сейчас.';
 
   @override
-  String get feedSoon => 'Скоро здесь будет лента';
+  String todayAt(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'сегодня $timeString';
+  }
 
   @override
-  String get feedSoonText =>
-      'Сколько можно тратить до выплаты и ваши операции. Счета сейчас здесь: Ещё › Счета.';
+  String get balanceNotification => 'уведомление';
+
+  @override
+  String get balanceStatement => 'выписка';
+
+  @override
+  String get balanceManual => 'вручную';
+
+  @override
+  String balanceHold(String amount) {
+    return 'заблокировано $amount';
+  }
+
+  @override
+  String balancePosted(String amount) {
+    return 'проведено $amount';
+  }
+
+  @override
+  String balanceOld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return 'обновлён $_temp0 назад';
+  }
+
+  @override
+  String get feedOffline => 'нет соединения';
+
+  @override
+  String feedDataAsOf(String moment) {
+    return 'Данные: $moment';
+  }
+
+  @override
+  String get feedCanSpend => 'Можно потратить';
+
+  @override
+  String feedPeriod(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String feedInitialPeriod(String from) {
+    return 'С $from до первой выплаты';
+  }
+
+  @override
+  String feedBalanceAsOf(String date) {
+    return 'По остатку на $date';
+  }
+
+  @override
+  String feedPerDay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'осталось $count дня',
+      many: 'осталось $count дней',
+      few: 'осталось $count дня',
+      one: 'остался $count день',
+    );
+    return 'в день,\n$_temp0';
+  }
+
+  @override
+  String get feedUntilPayout => 'до выплаты';
+
+  @override
+  String feedAmountUntilPayout(String amount) {
+    return '$amount до выплаты';
+  }
+
+  @override
+  String feedUntilPayoutPerDay(String amount) {
+    return 'до выплаты, $amount в день';
+  }
+
+  @override
+  String get feedInAccounts => 'На повседневных счетах';
+
+  @override
+  String get feedAfterPayments =>
+      'На повседневных счетах минус платежи на месяц вперёд';
+
+  @override
+  String get feedMadeOf => 'Из чего складывается';
+
+  @override
+  String get feedDelayed => 'Выплата задерживается';
+
+  @override
+  String feedDelayedText(String date, String today) {
+    return 'Ожидалась $date, сегодня $today';
+  }
+
+  @override
+  String get feedPayoutToday => 'Выплата ожидается сегодня';
+
+  @override
+  String get feedInitialNote => 'План начнётся с первой выплаты';
+
+  @override
+  String get feedInitialNoteText => 'До неё ничего откладывать не нужно.';
+
+  @override
+  String feedReview(int count) {
+    return 'Ждут разбора: $count';
+  }
+
+  @override
+  String get feedNoIncome => 'Прогноза пока нет';
+
+  @override
+  String get feedNoIncomeText =>
+      'День выплаты и ожидаемый доход вводятся в разделе «План». Он ещё не готов.';
+
+  @override
+  String get feedNotCounted => 'Не получается посчитать числа';
+
+  @override
+  String get feedNotCountedText =>
+      'Общая сумма слишком большая: скорее всего, на одном из счетов лишние цифры. Пока приложение не может показать или исправить суммы. Удалите счёт с ошибкой и добавьте его заново.';
+
+  @override
+  String get feedOpenAccounts => 'Открыть счета';
+
+  @override
+  String get feedUnreadable => 'Обновите приложение';
+
+  @override
+  String get feedUnreadableText =>
+      'Лента пришла от более новой версии, эта не может её прочитать.';
+
+  @override
+  String get breakdownUntilPayout => 'До выплаты';
+
+  @override
+  String breakdownPerDay(String amount, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'осталось $count дня',
+      many: 'осталось $count дней',
+      few: 'осталось $count дня',
+      one: 'остался $count день',
+    );
+    return '$amount в день, $_temp0';
+  }
+
+  @override
+  String breakdownPerDayInitial(String amount, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$amount в день, до первой выплаты $_temp0';
+  }
+
+  @override
+  String breakdownDelayed(String date) {
+    return 'Выплата задерживается, ожидалась $date';
+  }
+
+  @override
+  String get breakdownAccounts => 'Повседневные счета';
+
+  @override
+  String get breakdownPayments => 'Неоплаченные платежи';
+
+  @override
+  String breakdownPayment(String date) {
+    return 'Платёж $date';
+  }
+
+  @override
+  String get breakdownNotCounted => 'Здесь не учтены';
+
+  @override
+  String get breakdownNotCountedText =>
+      'Следующая выплата и деньги, которые вам должны.';
+
+  @override
+  String get breakdownNotCountedNoIncome => 'Деньги, которые вам должны.';
+
+  @override
+  String breakdownNextPeriod(String date) {
+    return 'Платежи с $date относятся к следующему периоду';
+  }
+
+  @override
+  String get breakdownNextPeriodText => 'Здесь они не вычтены.';
 
   @override
   String get reviewSoon => 'Скоро здесь будет разбор';
@@ -631,6 +834,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get reviewSoonText =>
       'Крупные траты и другие операции, которым нужно ваше решение.';
+
+  @override
+  String reviewSoonWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи сохранены и ждут',
+      many: '$count записей сохранены и ждут',
+      few: '$count записи сохранены и ждут',
+      one: '$count запись сохранена и ждёт',
+    );
+    return '$_temp0 вашего решения. Вы увидите их здесь.';
+  }
 
   @override
   String get planSoon => 'Скоро здесь будет план';

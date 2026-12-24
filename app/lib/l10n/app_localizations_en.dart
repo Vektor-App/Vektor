@@ -785,10 +785,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedRefusedAccount => 'the account was deleted or archived';
 
   @override
+  String get feedRefusedAccountText =>
+      'Enter the record again with another account.';
+
+  @override
   String get feedRefusedFuture => 'its time has not come yet';
 
   @override
+  String get feedRefusedFutureText =>
+      'Check the clock of this device and enter the record again.';
+
+  @override
   String get feedRefusedOther => 'the server has not accepted it';
+
+  @override
+  String get feedRefusedOtherText => 'Enter the record again.';
 
   @override
   String feedRefusedBalance(String amount) {
@@ -797,6 +808,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedDiscard => 'Discard';
+
+  @override
+  String get feedDiscardTitle => 'Discard the record?';
+
+  @override
+  String get feedDiscardWarning => 'It is only on this device';
+
+  @override
+  String get feedDiscardWarningText =>
+      'After this it cannot be brought back. If you need it, enter it again first.';
+
+  @override
+  String get feedDiscardKeep => 'Keep it';
 
   @override
   String feedDiscardOf(String record) {

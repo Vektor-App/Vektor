@@ -134,6 +134,8 @@ class FeedSection extends StatelessWidget {
         return Section(
           child: _Blocks([
             ?offline,
+            // What was entered is not in the numbers.
+            ...refused,
             CanSpendBlock(
               feed: feed,
               today: today,
@@ -149,7 +151,6 @@ class FeedSection extends StatelessWidget {
                 EntryScreen(data: data, currency: currency, timeZone: timeZone),
               ),
             ),
-            ...refused,
             if (current.reviewCount > 0)
               _ReviewButton(count: current.reviewCount, onPressed: onReview),
             if (day == PayoutDay.today)

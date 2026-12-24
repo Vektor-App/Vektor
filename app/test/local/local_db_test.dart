@@ -138,6 +138,27 @@ void main() {
       expect(entry.failure!.params, refusal.params);
     });
 
+    test(
+      'a reason of a newer version does not hide what was refused',
+      () async {
+        final db = await openFile();
+        for (var i = 0; i < 2; i++) {
+          await db.enqueue(testCommand(i));
+          await db.markFailed(testCommand(i).id, refusal);
+        }
+        await db.customStatement(
+          "UPDATE outbox SET failure = '{\"code\": \"flewToMoon\", "
+          "\"params\": {}}' WHERE seq = (SELECT min(seq) FROM outbox)",
+        );
+
+        final [unknown, known] = await db.watchRefused().first;
+
+        expect(unknown.command.id, testCommand(0).id);
+        expect(unknown.failure, isNull);
+        expect(known.failure!.code, refusal.code);
+      },
+    );
+
     test('a refused command that is recorded again is not sent', () async {
       final db = await openFile();
       await db.enqueue(testCommand(0));

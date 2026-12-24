@@ -417,8 +417,11 @@
     }
   },
   "feedRefusedAccount": "the account was deleted or archived",
+  "feedRefusedAccountText": "Enter the record again with another account.",
   "feedRefusedFuture": "its time has not come yet",
+  "feedRefusedFutureText": "Check the clock of this device and enter the record again.",
   "feedRefusedOther": "the server has not accepted it",
+  "feedRefusedOtherText": "Enter the record again.",
   "feedRefusedBalance": "Balance {amount}",
   "@feedRefusedBalance": {
     "placeholders": {
@@ -428,6 +431,10 @@
     }
   },
   "feedDiscard": "Discard",
+  "feedDiscardTitle": "Discard the record?",
+  "feedDiscardWarning": "It is only on this device",
+  "feedDiscardWarningText": "After this it cannot be brought back. If you need it, enter it again first.",
+  "feedDiscardKeep": "Keep it",
   "feedDiscardOf": "Discard the record {record}",
   "@feedDiscardOf": {
     "placeholders": {

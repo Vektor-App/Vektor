@@ -463,11 +463,10 @@ Command? _readCommand(String json) =>
 
 DomainError _readFailure(String json) {
   final {'code': code, 'params': params} = _decode(json);
+  final known = DomainErrorCode.values.asNameMap()[code];
+  if (known == null) throw const FormatException('A code of a newer version');
 
-  return DomainError(
-    DomainErrorCode.values.byName(code! as String),
-    params! as Map<String, Object?>,
-  );
+  return DomainError(known, params! as Map<String, Object?>);
 }
 
 Map<String, Object?> _decode(String json) =>

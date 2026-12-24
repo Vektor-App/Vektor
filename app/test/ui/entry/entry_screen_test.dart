@@ -7,6 +7,7 @@ import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/entry/balance_screen.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -450,6 +451,36 @@ void main() {
       // With the keyboard of the phone too.
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       await tester.pumpAndSettle();
+      if (isNarrow) {
+        final fields = find.descendant(
+          of: find.byType(TimePickerDialog),
+          matching: find.byType(TextField),
+        );
+        for (final (index, text) in ['25', '99'].indexed) {
+          await app.tap(fields.at(index));
+          await type(tester, text);
+        }
+        await app.tap(find.byType(TextButton).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(TimePickerDialog), findsOneWidget);
+        // Nothing is cut by the edge.
+        final hour = tester.getRect(fields.first);
+        final minute = tester.getRect(fields.last);
+        final area = tester.getRect(
+          find
+              .ancestor(
+                of: fields.first,
+                matching: find.byType(SingleChildScrollView),
+              )
+              .last,
+        );
+        expect(hour.left, greaterThanOrEqualTo(area.left));
+        expect(minute.right, lessThanOrEqualTo(area.right));
+        for (final (index, text) in ['13', '00'].indexed) {
+          await app.tap(fields.at(index));
+          await type(tester, text);
+        }
+      }
       await app.tap(find.byType(TextButton).last);
       await tester.pumpAndSettle();
       expect(find.byType(TimePickerDialog), findsNothing);
@@ -580,11 +611,19 @@ void main() {
         await open(app);
         tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
         await tester.pumpAndSettle();
+        // Nothing was scrolled by hand.
+        final left = size.height - keyboard;
+        final note = tester.getRect(find.byType(ButtonNote));
+        final button = tester.getRect(find.byType(FilledButton));
+        expect(note.bottom, lessThanOrEqualTo(button.top));
+        expect(button.bottom, lessThanOrEqualTo(left));
+        final empty = tester.getRect(find.byType(TextField));
+        expect(empty.top, greaterThanOrEqualTo(0));
+        expect(empty.bottom, lessThanOrEqualTo(note.top));
+
         await type(tester, '30');
         await tester.pumpAndSettle();
 
-        // Nothing was scrolled by hand.
-        final left = size.height - keyboard;
         final save = tester.getRect(find.byType(FilledButton));
         final amount = tester.getRect(find.byType(TextField));
         expect(save.bottom, lessThanOrEqualTo(left));
@@ -623,10 +662,8 @@ void main() {
     await app.waitUntil(() => app.server.applied.isNotEmpty);
   });
 
-  testApp('S-16a: the typed amount is there after a balance', (
-    tester,
-    app,
-  ) async {
+  testApp('S-16a: a saved balance closes the entry too, "Back" keeps what is '
+      'typed', (tester, app) async {
     await openFeed(app);
     await openEntry(app);
     await type(tester, '12.5');
@@ -645,9 +682,10 @@ void main() {
     await openInstead();
     await type(tester, '900');
     await app.tap(find.text('Save'));
-    await app.waitFor(find.byType(EntryScreen));
-    expect(find.text('12.5'), findsOneWidget);
     await app.waitUntil(() => app.server.applied.isNotEmpty);
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryScreen, skipOffstage: false), findsNothing);
+    expect(app.server.applied, hasLength(1));
   });
 
   testApp('every control has a name and a size to touch', (tester, app) async {

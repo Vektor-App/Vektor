@@ -78,7 +78,15 @@ class _EntryScreenState extends State<EntryScreen> {
       builder: (context, child) => MediaQuery(
         // As every time in the app.
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: _picker(child!),
+        child: TimePickerTheme(
+          // With the usual one its left edge is cut.
+          data: TimePickerTheme.of(context).copyWith(
+            padding: _isNarrow(context)
+                ? const EdgeInsets.all(AppSpace.cardPadding)
+                : null,
+          ),
+          child: _picker(child!),
+        ),
       ),
     );
     if (time == null || !mounted) return;
@@ -108,7 +116,7 @@ class _EntryScreenState extends State<EntryScreen> {
     );
 
     // It was entered instead of the transaction.
-    if (mounted && isSaved == true && _amount.text.isEmpty) navigator.pop();
+    if (mounted && isSaved == true) navigator.pop();
   }
 
   @override

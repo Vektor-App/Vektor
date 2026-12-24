@@ -7,14 +7,15 @@ import 'theme.dart';
 import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
-/// the whole screen scrolls; only [keyboardAction] stays above the keyboard. On
-/// a wide window it is a column of phone size.
+/// the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay above
+/// the keyboard. On a wide window it is a column of phone size.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
     this.header,
     this.actions = const [],
     this.keyboardAction,
+    this.keyboardNote,
     super.key,
   });
 
@@ -25,16 +26,23 @@ class ScreenLayout extends StatelessWidget {
   /// The one of [actions] that has to be seen while the user types.
   final Widget? keyboardAction;
 
+  /// The one of [actions] that says why [keyboardAction] cannot be pressed.
+  final Widget? keyboardNote;
+
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height - keyboard;
-    // On less it would leave no line of the field.
-    final hasRoom = height >= MediaQuery.textScalerOf(context).scale(140);
-    final held = keyboard > 0 && hasRoom ? keyboardAction : null;
+    // On less than [min] it would leave no line of the field.
+    bool hasRoom(double min) =>
+        keyboard > 0 && height >= MediaQuery.textScalerOf(context).scale(min);
+    final held = [
+      if (hasRoom(180)) ?keyboardNote,
+      if (hasRoom(140)) ?keyboardAction,
+    ];
     final rest = [
       for (final action in actions)
-        if (!identical(action, held)) action,
+        if (!held.contains(action)) action,
     ];
 
     return Scaffold(
@@ -73,7 +81,7 @@ class ScreenLayout extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (held != null)
+                if (held.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpace.screenEdge,
@@ -81,7 +89,7 @@ class ScreenLayout extends StatelessWidget {
                     ),
                     // On the web a touch outside the field closes the keyboard:
                     // the button would move away from under the finger.
-                    child: TextFieldTapRegion(child: held),
+                    child: TextFieldTapRegion(child: _Blocks(held)),
                   ),
               ],
             ),

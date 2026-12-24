@@ -787,10 +787,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get feedRefusedAccount => 'счёт удалён или в архиве';
 
   @override
+  String get feedRefusedAccountText => 'Введите запись заново с другим счётом.';
+
+  @override
   String get feedRefusedFuture => 'это время ещё не наступило';
 
   @override
+  String get feedRefusedFutureText =>
+      'Проверьте часы устройства и введите запись заново.';
+
+  @override
   String get feedRefusedOther => 'сервер не принял запись';
+
+  @override
+  String get feedRefusedOtherText => 'Введите запись заново.';
 
   @override
   String feedRefusedBalance(String amount) {
@@ -799,6 +809,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedDiscard => 'Отбросить';
+
+  @override
+  String get feedDiscardTitle => 'Отбросить запись?';
+
+  @override
+  String get feedDiscardWarning => 'Она есть только на этом устройстве';
+
+  @override
+  String get feedDiscardWarningText =>
+      'Вернуть её будет нельзя. Если она нужна, сначала введите её заново.';
+
+  @override
+  String get feedDiscardKeep => 'Оставить';
 
   @override
   String feedDiscardOf(String record) {

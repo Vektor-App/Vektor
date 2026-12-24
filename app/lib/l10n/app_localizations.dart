@@ -1359,17 +1359,35 @@ abstract class AppLocalizations {
   /// **'the account was deleted or archived'**
   String get feedRefusedAccount;
 
+  /// No description provided for @feedRefusedAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the record again with another account.'**
+  String get feedRefusedAccountText;
+
   /// No description provided for @feedRefusedFuture.
   ///
   /// In en, this message translates to:
   /// **'its time has not come yet'**
   String get feedRefusedFuture;
 
+  /// No description provided for @feedRefusedFutureText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the clock of this device and enter the record again.'**
+  String get feedRefusedFutureText;
+
   /// No description provided for @feedRefusedOther.
   ///
   /// In en, this message translates to:
   /// **'the server has not accepted it'**
   String get feedRefusedOther;
+
+  /// No description provided for @feedRefusedOtherText.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the record again.'**
+  String get feedRefusedOtherText;
 
   /// No description provided for @feedRefusedBalance.
   ///
@@ -1382,6 +1400,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard'**
   String get feedDiscard;
+
+  /// No description provided for @feedDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the record?'**
+  String get feedDiscardTitle;
+
+  /// No description provided for @feedDiscardWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'It is only on this device'**
+  String get feedDiscardWarning;
+
+  /// No description provided for @feedDiscardWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'After this it cannot be brought back. If you need it, enter it again first.'**
+  String get feedDiscardWarningText;
+
+  /// No description provided for @feedDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get feedDiscardKeep;
 
   /// No description provided for @feedDiscardOf.
   ///

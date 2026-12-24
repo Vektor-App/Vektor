@@ -9,6 +9,7 @@ import '../day_text.dart';
 import '../money_text.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'discard_record_screen.dart';
 
 /// An entry of this device that the server has refused: why, and what was in it,
 /// so it can be entered again (UC-26).
@@ -30,6 +31,16 @@ class RefusedRecord extends StatelessWidget {
   final String timeZone;
   final VoidCallback onDiscard;
 
+  Future<void> _handleDiscard(BuildContext context, String? record) async {
+    final isConfirmed = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => DiscardRecordScreen(record: record),
+      ),
+    );
+
+    if (isConfirmed == true) onDiscard();
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -49,26 +60,35 @@ class RefusedRecord extends StatelessWidget {
     final account = accounts
         .where((account) => account.id == record?.accountId)
         .firstOrNull;
+    final (reason, advice) = switch (entry.failure?.code) {
+      DomainErrorCode.notFound => (
+        texts.feedRefusedAccount,
+        // A balance of another account says nothing about this one.
+        entry.command is RecordBalance ? null : texts.feedRefusedAccountText,
+      ),
+      DomainErrorCode.futureDate => (
+        texts.feedRefusedFuture,
+        texts.feedRefusedFutureText,
+      ),
+      _ => (texts.feedRefusedOther, texts.feedRefusedOtherText),
+    };
+    final text = record == null
+        ? null
+        : [
+            record.what,
+            momentText(context, inTimeZone(record.at, timeZone), now),
+            ?account?.name,
+          ].join(', ');
 
     return Semantics(
       liveRegion: true,
       child: WarningBlock(
         tone: Tone.bad,
-        title: texts.feedRefused(switch (entry.failure?.code) {
-          DomainErrorCode.notFound => texts.feedRefusedAccount,
-          DomainErrorCode.futureDate => texts.feedRefusedFuture,
-          _ => texts.feedRefusedOther,
-        }),
-        text: record == null
-            ? null
-            : [
-                record.what,
-                momentText(context, inTimeZone(record.at, timeZone), now),
-                ?account?.name,
-              ].join(', '),
+        title: texts.feedRefused(reason),
+        text: [?text, ?advice].join('\n'),
         actions: [
           TextButton(
-            onPressed: onDiscard,
+            onPressed: () => _handleDiscard(context, text),
             child: Text(
               texts.feedDiscard,
               semanticsLabel: record == null

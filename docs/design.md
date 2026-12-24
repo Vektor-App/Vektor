@@ -543,7 +543,8 @@ sequenceDiagram
 | Originals on phone | Purged on capture start and daily | 90 days |
 | Matching windows | Transfers, duplicates, payment match; FX tolerance; payment amount tolerance — all bounds inclusive, calendar dates in the account's time zone; stale hold from the 15th day after its date while `hold_kept_at` is null — "keep" removes the mark for good and changes no balance, the hold can still be merged or cancelled by deletion | ± 3 days; 10 %; 5 %; > 14 days |
 | Staleness | Balance "updated N days ago" and silence banner when the age is more than the threshold: exactly 72 h → no, 72 h + 1 min → yes (AC-185, AC-186); silence counted from the last notification or from `chosen_at` | 3 days; 3 days |
-| DB | Command fails on PG error → 503, client retries the same command id as a network error (S-28f); startup waits for the DB, then migrates (S-29d) | 3 attempts, 2 s |
+| DB | Command fails on PG error → 503, client retries the same command id as a network error (S-28f); startup waits for the DB, then migrates (S-29d), one server at a time (advisory lock) | 3 attempts, 2 s apart; 2 s to connect or answer a ping; pool of 10 |
+| Server stop | SIGTERM, also during the start: no new requests, open ones may finish, then connections are cut and the process exits | 5 s for requests, 3 s for the database |
 | Rounding | Contributions `divCeil` to the minor unit, capped at missing; per day `divFloor`; hints, rate × hours and shares (`Shares.split`, remainder to the payer) half-even; exchange rate kept as the pair of amounts | — |
 
 Error codes (`DomainError.code`): `wrongCredentials`, `loginLocked`, `passwordChangeRequired`, `wrongPassword`, `weakPassword`, `notFound`, `reasonRequired`, `closedPeriodsNotRewritten`, `cautiousAboveUsual`, `futureDate`, `zeroAmount`, `goalDateInPast`, `needsSavingsAccount`, `undoUnavailable`, `accountHasTransactions`, `accountHasSavings`, `itemNotDeletable`, `moveToRequired`, `alreadyReviewed`, `invalidPayload`, `loginBusy`, `temporaryPasswordExpired`, `sessionExpired`, `sessionTerminated`, `counterpartyHasBalance`, `payoutLinked`, `exchangeNeedsBothAmounts`, `splitMismatch`, `sharesMismatch`, `userNotFound`, `invitationRejected`, `pairBroken`, `moduleDisabled`, `secondCurrencyModuleOff`, `templateInvalid`, `fileAlreadyImported`, `accountInUse`, `balanceNotZero`. Client-only: `connectionNeeded`, `serverUnavailable`, `signatureInvalid`, `couldNotReadFile`, `fileTooLarge`.
@@ -575,7 +576,7 @@ vektor/
     lib/src/commands/           CommandService, HandlerRegistry, handlers/<group>.dart
     lib/src/ledger/             Ingestor, TransferMatcher, TransferRules, DuplicateMatcher, DiscrepancyResolver, AssignmentService
     lib/src/engine/             StateLoader, UserState, PlanResolver, PeriodCalendar, BalanceCalculator, EverydaySpending, SavingsLedger, ContributionPolicy, CanSpendCalculator, Forecaster, Hints, FeedBuilder
-    lib/src/store/              Db (postgres v3, imported only here), ScopedDb, ReplicaCodec, ChangeLog, RevNotifier, Migrator, SQL per area
+    lib/src/store/              Db (postgres v3, imported only here; pool of 10 connections), ScopedDb, ReplicaCodec, ChangeLog, RevNotifier, Migrator, SQL per area
     lib/src/export/             Exporter
     lib/src/admin/              AdminCli
     migrations/                 NNN_*.sql
@@ -713,6 +714,12 @@ vektor/
 **Rejected:** self-signed / pinned certificate — `badCertificateCallback` code paths on every platform, impossible on web.
 **Cost:** a DNS name and certificate renewal.
 **Verified by:** CI grep forbids `badCertificateCallback`; `test_client_rejects_http_url`.
+
+### D-19: The UI is built on `material_ui`
+**Why:** `package:flutter/material.dart` is deprecated in Flutter 3.50, and `dart analyze --fatal-infos` fails on it. The Flutter team publishes the same widgets as the package `material_ui`; its version is pinned like every other dependency.
+**Rejected:** the deprecated library with the lint ignored — it will be removed from the SDK, and the move gets larger with every screen.
+**Cost:** Material updates come as package updates, apart from the Flutter SDK.
+**Verified by:** `dart analyze --fatal-infos` (§13).
 
 ## 12. Security
 

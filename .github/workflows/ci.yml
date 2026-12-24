@@ -99,6 +99,92 @@ jobs:
       - name: Fixtures
         run: dart run tool/check_fixtures.dart
 
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vektor_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -d vektor_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/vektor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Unit tests of the packages
+        run: |
+          for package in packages/*/; do
+            if [ -n "$(find "$package/test" -name '*_test.dart')" ]; then
+              (cd "$package" && dart test)
+            fi
+          done
+
+      - name: App tests
+        run: |
+          if [ -n "$(find app/test -name '*_test.dart')" ]; then
+            (cd app && flutter test --exclude-tags harness,golden test)
+          fi
+
+      - name: Server tests
+        working-directory: server
+        run: dart test
+
+  e2e-desktop:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vektor_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -d vektor_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/vektor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Packages for the Linux build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev xvfb xauth
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Desktop e2e
+        working-directory: app
+        run: xvfb-run -a ../tool/with_server.sh flutter test integration_test/desktop -d linux
+
   audit:
     runs-on: ubuntu-24.04
     steps:

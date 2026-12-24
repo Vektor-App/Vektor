@@ -46,3 +46,11 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// integration_test brings vulnerable versions into the debug and profile builds.
+dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android")
+        implementation("junit:junit:4.13.2")
+    }
+}

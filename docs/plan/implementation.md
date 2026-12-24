@@ -159,7 +159,7 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 **Files / modules:** `Dockerfile`, `entrypoint.sh`, `vektor-admin` wrapper, `.github/workflows/release.yml`, job `compat` in `ci.yml`, `server/bin/admin.dart` (stub, filled in phase 8)
 
 **Steps:**
-1. `Dockerfile` copies prebuilt `server`, `vektor-admin`, `migrations/`, `web/`, `entrypoint.sh`, Infisical CLI 0.43.98 with checksum; base `debian:trixie-slim` by digest; CA certificates only; non-root `USER`; `STOPSIGNAL SIGTERM`.
+1. `Dockerfile` copies prebuilt `server` to `/app/bin/server`, `migrations/` to `/app/migrations/`, `vektor-admin`, `web/`, `entrypoint.sh`, Infisical CLI 0.43.98 with checksum; base `debian:trixie-slim` by digest; CA certificates only; non-root `USER`; `STOPSIGNAL SIGTERM`.
 2. `entrypoint.sh`: loop — Infisical login, `infisical run` the server, wait 5 s after exit; forward SIGTERM; client secret through the environment, not as an argument, removed from the server's environment.
 3. Wrapper `vektor-admin`: machine identity from `/proc/1/environ`, `DATABASE_URL` from Infisical.
 4. `release.yml`: `verify` (tag on a `master` commit with a green `push` run of `ci.yml`), `image` (build, Trivy blocks fixable high/critical, push to GHCR, keyless `cosign` signature), `publish` (GitHub Release with the digest). No caches restored; permissions per job as in deploy §5.
@@ -168,7 +168,7 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 **Tests that must go green:**
 - Ops: the built image starts locally against the test database (with `infisical run` bypassed by overriding the entrypoint) and `/health` is 200.
 
-**Verify:** `actionlint && zizmor .github/workflows`; `(cd app && flutter build web --release --no-web-resources-cdn)`; `dart compile exe --target-os linux --target-arch x64` for `server/bin/server.dart` and `server/bin/admin.dart`; `docker build --platform linux/amd64 -t vektor-server .`; `docker run --rm --platform linux/amd64 --entrypoint /app/server -p 3000:3000 -e VEKTOR_HTTP_PORT=3000 -e DATABASE_URL='postgres://postgres@host.docker.internal:5433/vektor_test?sslmode=disable' vektor-server` (binary path as in the `Dockerfile`); `curl -fsS localhost:3000/health` → `{"status":"up"}`.
+**Verify:** `actionlint && zizmor .github/workflows`; `(cd app && flutter build web --release --no-web-resources-cdn)`; `dart compile exe --target-os linux --target-arch x64` for `server/bin/server.dart` and `server/bin/admin.dart`; `docker build --platform linux/amd64 -t vektor-server .`; `docker run --rm --platform linux/amd64 --entrypoint /app/bin/server -p 3000:3000 -e VEKTOR_HTTP_PORT=3000 -e DATABASE_URL='postgres://postgres@host.docker.internal:5433/vektor_test?sslmode=disable' vektor-server`; `curl -fsS localhost:3000/health` → `{"status":"up"}`.
 
 **Not in this phase:** APK and desktop artifacts (phase 24).
 

@@ -47,7 +47,7 @@ No public address leads to the Proxmox API, GitLab or PostgreSQL. From outside t
 
 - The server binary and the web build are compiled in the CI job with the Flutter SDK (the pub workspace contains the Flutter app, so a plain Dart image cannot resolve it). The Dockerfile only copies the results.
 - Base `debian:trixie-slim`, pinned by digest; packages: CA certificates only. Non-root `USER`, `STOPSIGNAL SIGTERM`.
-- Contents: `server`, `vektor-admin`, `migrations/`, `web/`, `entrypoint.sh`, Infisical CLI.
+- Contents: `/app/bin/server` next to `/app/migrations/` (the server looks for `../migrations` from its own file), `vektor-admin`, `web/`, `entrypoint.sh`, Infisical CLI.
 - The CLI is pinned to **0.43.98** with a checksum: newer versions need a newer Infisical server than the homelab has.
 
 ### Entrypoint

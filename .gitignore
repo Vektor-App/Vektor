@@ -1,2 +1,5 @@
 docs/plan/research/
 .DS_Store
+.dart_tool/
+build/
+.env

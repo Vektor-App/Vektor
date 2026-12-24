@@ -1,0 +1,17 @@
+name: vektor_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/*
+  - server
+  - app
+
+dev_dependencies:
+  analyzer: 14.8.0
+  lints: 6.1.0
+  path: 1.9.1
+  test: 1.32.0
+  yaml: 3.1.4

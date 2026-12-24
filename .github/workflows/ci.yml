@@ -1,0 +1,112 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Forbidden code
+        run: |
+          if grep -rnE 'badCertificateCallback|flutter_hooks' \
+            --include='*.dart' --include='pubspec.*' app server packages pubspec.yaml pubspec.lock; then
+            echo "Forbidden: badCertificateCallback, flutter_hooks"; exit 1
+          fi
+          if grep -rn 'package:postgres/' --include='*.dart' app server packages \
+            | grep -v '^server/lib/src/store/'; then
+            echo "package:postgres is imported only in server/lib/src/store/"; exit 1
+          fi
+
+      - name: Android manifest
+        run: |
+          manifest=app/android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android:allowBackup="false"' "$manifest"; then
+            echo "allowBackup must be false"; exit 1
+          fi
+          if [ "$(grep -c 'android:exported="true"' "$manifest")" -ne 1 ]; then
+            echo "Only the launcher activity may be exported"; exit 1
+          fi
+
+      - name: gitleaks
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        with:
+          args: dir .
+
+      # A secret removed by a later commit stays in the history.
+      - name: gitleaks, commits of the pull request
+        if: github.event_name == 'pull_request'
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The container runs as another user than the owner of the checkout.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: /github/workspace
+        with:
+          entrypoint: /bin/sh
+          args: -ec "git rev-list $BASE_SHA..$HEAD_SHA -- >/dev/null; gitleaks git --log-opts=$BASE_SHA..$HEAD_SHA ."
+
+      - name: actionlint
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+
+      - name: zizmor
+        uses: docker://ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+        with:
+          args: --offline .github/workflows
+
+      # Without git: inside the container git refuses a directory of another user.
+      - name: semgrep
+        uses: docker://semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+        with:
+          args: semgrep --config tool/semgrep --error --metrics=off --no-git-ignore
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Code rules
+        run: |
+          dart test tool/test
+          dart run tool/code_rules.dart
+
+      - name: Fixtures
+        run: dart run tool/check_fixtures.dart
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: osv-scanner
+        uses: docker://ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
+        with:
+          args: scan source --recursive .

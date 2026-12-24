@@ -1,0 +1,18 @@
+rules:
+  - id: sql-interpolation
+    languages: [dart]
+    severity: ERROR
+    message: No interpolation or concatenation in the sql argument, pass values as parameters (T-T5)
+    pattern-either:
+      - pattern: $DB.query($A + $B, ...)
+      - patterns:
+          - pattern: $DB.query($SQL, ...)
+          - metavariable-regex:
+              metavariable: $SQL
+              regex: (?s).*[^\\]\$[A-Za-z_{]
+
+  - id: no-bad-certificate-callback
+    languages: [dart]
+    severity: ERROR
+    message: The client trusts only the system certificate store (D-18)
+    pattern-regex: badCertificateCallback

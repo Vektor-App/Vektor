@@ -2,7 +2,7 @@
 
 **Docs language:** en
 **Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ✅ · implementation plan ✅   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
-**Current step:** planning is complete: docs/plan/implementation.md, 71 phases → next: build phase 1 (`/gosyav-kit:build-phase 1`), on the user's command
+**Current step:** build, see the Build section below
 
 ## Decisions
 | Date | Decision | By | Where recorded |
@@ -127,6 +127,11 @@
 | 2026-12-23 | Permission to show notifications is asked when the first banking app is saved; if refused, only the banner works | user | spec.md UC-12, UC-13, design.md |
 | 2026-12-23 | The banking app list shows all apps with a launcher icon, without notification counters | user | spec.md UC-12, design.md, ui.md |
 | 2026-12-23 | Plan gaps closed with the recommended options: Playwright for the web check, test-only seed server, `transactions.hold_kept_at`, `SilenceConfig` fields, payload types, replica rebuild on a client schema upgrade, 16 MiB body only for imports | orchestrator (recommended defaults) | design.md, deploy.md |
+| 2026-12-24 | Overnight build: phases go one after another without asking, one branch and PR per phase, squash merge only on green CI; open choices take the recommended option and are listed here. Tags, deploys, keys and infrastructure stay with the user, phases that need them are skipped | user | STATE.md |
+| 2026-12-24 | Tool configs live outside the repository root: `.config/lefthook.yml`, `.github/renovate.json`, `tool/semgrep/`; the five top folders stay | user | plan/implementation.md |
+| 2026-12-24 | `audit` does not see `androidLintTool` and `unified-test-platform-*`: tools of the Android Gradle Plugin with 90 known vulnerabilities, not part of the APK, versions set by the plugin | orchestrator, to be confirmed by the user | app/android/build.gradle.kts |
+| 2026-12-24 | `store/db.dart` may also be imported by `server/bin` and `server/test`; `ScopedDb.query` stays inside `store/` and takes only constant SQL | orchestrator, to be confirmed by the user | design.md D-17 |
+| 2026-12-24 | UI is built on `material_ui` (flutter.dev): `package:flutter/material.dart` is deprecated in Flutter 3.50 | orchestrator, to be confirmed by the user | from phase 2 |
 
 ## Open questions
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
@@ -183,3 +188,4 @@
 ## Build
 | Phase | Status | Verify | Deviations | Date |
 |---|---|---|---|---|
+| 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |

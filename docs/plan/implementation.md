@@ -55,7 +55,7 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 - `packages/vektor_core/`, `packages/vektor_sync/`, `server/`, `app/` — empty libraries and the folder tree of design §10; `app` created for android, ios, macos, linux, web
 - `analysis_options.yaml` — `lints/recommended`, `strict-casts`, `strict-inference`, `strict-raw-types`
 - `tool/code_rules.dart` (package `analyzer`), `tool/check_fixtures.dart`, `tool/test/`
-- `.semgrep/vektor.yml`, `lefthook.yml`, `renovate.json`, `server/.env.example` (§9)
+- `tool/semgrep/vektor.yml`, `.config/lefthook.yml`, `.github/renovate.json`, `server/.env.example` (§9)
 - `.github/pull_request_template.md` (from the kit MR template), `.github/workflows/conventions.yml`, `.github/workflows/ci.yml`
 
 **Steps:**
@@ -65,13 +65,13 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 4. `ci.yml` jobs `static` (format, analyze, code rules, semgrep, grep of §12 "Forbidden code", Android manifest grep, fixtures check, gitleaks, actionlint, zizmor) and `audit` (`osv-scanner` on every lockfile, Gradle dependency locking on). Actions pinned by SHA, Flutter 3.50.0, `permissions: contents: read`, `persist-credentials: false`, cancel-in-progress only for PRs, weekly scheduled `audit`.
 5. `conventions.yml` on `pull_request` (also `edited`): PR title, branch name, commit subjects with the regexes of the kit's `gitlab-ci-conventions.yml`, values taken from `env`, not interpolated into the script.
 6. Android manifest: `allowBackup="false"`.
-7. `lefthook.yml` pre-commit: format, analyze, code rules, unit tests of changed packages (app: `--exclude-tags harness,golden`). No pre-push.
+7. `.config/lefthook.yml` pre-commit: format, analyze, code rules, unit tests of changed packages (app: `--exclude-tags harness,golden`). No pre-push.
 8. `👤 user` Enable Renovate for the repository.
 
 **Tests that must go green:**
 - Unit: `tool/test/code_rules_test.dart` — each rule fails on a violating sample and passes on a clean one.
 
-**Verify:** `dart pub get` (or `flutter pub get`), `lefthook run pre-commit --all-files` → green; `dart test tool/test`; `semgrep --config .semgrep --error`; `actionlint`; `zizmor .github/workflows`; `gitleaks dir .`. `👤 user` opens a PR: `conventions`, `static`, `audit` green.
+**Verify:** `dart pub get` (or `flutter pub get`), `lefthook run pre-commit --all-files` → green; `dart test tool/test`; `semgrep --config tool/semgrep --error`; `actionlint`; `zizmor .github/workflows`; `gitleaks dir .`. `👤 user` opens a PR: `conventions`, `static`, `audit` green.
 
 **Not in this phase:** any server or UI behaviour.
 
@@ -294,7 +294,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 - Integration: `S-2g`, `S-28f`
 - Security: `test_body_limit_413`, `test_session_end_reasons` (logout, terminated, 180-day purge)
 
-**Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `semgrep --config .semgrep --error`; `scenarios.py tests app server packages --only S-2g,S-28f`.
+**Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `semgrep --config tool/semgrep --error`; `scenarios.py tests app server packages --only S-2g,S-28f`.
 
 **Not in this phase:** `/v1/sync` (11), the 16 MiB import limit (54).
 

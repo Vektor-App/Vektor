@@ -23,5 +23,7 @@ const endedSessionTtl = Duration(days: 180);
 const minPasswordLength = 10;
 const maxPasswordLength = 1000;
 const maxBodyBytes = 1024 * 1024;
+const maxDiscardedBytes = 16 * 1024 * 1024;
+const discardTimeout = Duration(seconds: 5);
 const maxSyncChanges = 1000;
 const maxSyncWait = Duration(seconds: 25);

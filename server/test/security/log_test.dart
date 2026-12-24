@@ -31,11 +31,11 @@ void main() {
   });
 
   Future<int> post(Handler handler) async {
-    final server = await shelf_io.serve(handler, 'localhost', 0);
+    final server = await shelf_io.serve(handler, '127.0.0.1', 0);
     addTearDown(server.close);
 
     final response = await http.post(
-      Uri.parse('http://localhost:${server.port}/v1/commands?q=$_secret'),
+      Uri.parse('http://127.0.0.1:${server.port}/v1/commands?q=$_secret'),
       headers: {'authorization': 'Bearer $_secret'},
       body: '{"password":"$_secret"}',
     );

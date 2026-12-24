@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_server/src/limits.dart';
 import 'package:vektor_server/src/store/db.dart';
 
 import '../support/auth_harness.dart';
@@ -244,6 +245,30 @@ void main() {
 
     expect(await server.exitCode, 0);
   });
+
+  test(
+    'server stops on SIGTERM with an unfinished body over the limit',
+    () async {
+      final server = await ServerProcess.start(testDatabaseUrl());
+      final url = await server.url;
+      final socket = await Socket.connect(url.host, url.port);
+      addTearDown(socket.destroy);
+      socket.write(
+        'POST /v1/auth/login HTTP/1.1\r\n'
+        'Host: localhost\r\nContent-Length: ${3 * maxBodyBytes}\r\n\r\n',
+      );
+      // More than the buffers of the system hold, so the server has begun to
+      // read when it is sent.
+      socket.add(List.filled(2 * maxBodyBytes, 0x20));
+      await socket.flush();
+
+      final waited = Stopwatch()..start();
+      server.terminate();
+
+      expect(await server.exitCode, 0);
+      expect(waited.elapsed, lessThan(httpStopTimeout + databaseStopTimeout));
+    },
+  );
 
   test('server stops cleanly on SIGTERM while it waits', () async {
     final proxy = await DatabaseProxy.start(testDatabaseUrl(), ProxyMode.drop);

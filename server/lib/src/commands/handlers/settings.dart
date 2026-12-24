@@ -1,18 +1,28 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../../engine/period_calendar.dart';
+import '../../engine/plan_resolver.dart';
+import '../../engine/state_loader.dart';
+import '../../engine/time_zone.dart';
 import '../../store/account_store.dart';
+import '../../store/period_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../command_handler.dart';
 
 class SettingsHandler implements CommandHandler<UpdateSettings> {
-  const SettingsHandler();
+  SettingsHandler(this._clock, this._random);
+
+  final Clock _clock;
+  final RandomSource _random;
 
   @override
   Future<Object?> handle(ScopedDb db, UpdateSettings command) async {
     final timeZone = command.timeZone;
 
-    if (timeZone != null && !await isTimeZone(db, timeZone)) {
+    // The engine has its own list of zones, and a new one can be missing there.
+    if (timeZone != null &&
+        !(TimeZone.isKnown(timeZone) && await isTimeZone(db, timeZone))) {
       throw DomainError.invalidPayload('payload.timeZone');
     }
 
@@ -30,7 +40,30 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
       setupStep: command.setupStep?.name,
     );
 
+    if (command.setupStep == SetupStep.done) await _openInitialPeriod(db);
+
     return null;
+  }
+
+  /// Only once: a repeated end of the setup changes no period.
+  Future<void> _openInitialPeriod(ScopedDb db) async {
+    final state = await StateLoader.load(db);
+
+    if (state == null) throw DomainError.invalidPayload('payload.setupStep');
+
+    if (state.periods.isNotEmpty) return;
+
+    final today = state.timeZone.dateOf(_clock.now());
+    final schedule = PlanResolver.planAt(state, today).schedule;
+
+    await insertInitialPeriod(
+      db,
+      id: _random.uuid(),
+      start: today,
+      nextExpected: schedule == null
+          ? null
+          : PeriodCalendar.firstExpected(schedule, today),
+    );
   }
 
   /// The currencies and thresholds as they will be after the command.

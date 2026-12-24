@@ -1,0 +1,120 @@
+import 'package:postgres/postgres.dart';
+
+import 'scoped_db.dart';
+
+/// The rows the engine computes from, as they are in the database.
+typedef StateRows = ({
+  List<Row> accounts,
+  List<Row> snapshots,
+  List<Row> transactions,
+  List<Row> transfers,
+  List<Row> reviewItems,
+  List<Row> planItems,
+  List<Row> planVersions,
+  List<Row> periods,
+  List<Row> payouts,
+  List<Row> itemMarks,
+  List<Row> deviations,
+});
+
+/// The values of a row by column.
+typedef Row = Map<String, Object?>;
+
+/// What a feed depends on besides the rows: any change of them raises the rev.
+typedef FeedUser = ({int rev, String? timeZone, String? primaryCurrency});
+
+Future<FeedUser> loadFeedUser(ScopedDb db) async {
+  final rows = await db.query(
+    'SELECT rev, time_zone, primary_currency FROM users '
+    r'WHERE id = $1::uuid',
+    [db.userId.value],
+  );
+  final row = rows.single;
+
+  return (
+    rev: row[0]! as int,
+    timeZone: row[1] as String?,
+    primaryCurrency: row[2] as String?,
+  );
+}
+
+/// One query for each table, whatever the number of rows. The order is that of
+/// the records: among equal ones the last counts.
+Future<StateRows> loadStateRows(ScopedDb db) async {
+  final user = [db.userId.value];
+
+  return (
+    accounts: _rows(
+      await db.query(r'''
+      SELECT id::text, type, currency_role, status FROM accounts
+      WHERE user_id = $1::uuid ORDER BY name, id
+      ''', user),
+    ),
+    snapshots: _rows(
+      await db.query(r'''
+      SELECT id::text, account_id::text, amount, kind, source, moment,
+        moment_rank, recorded_at, transaction_id::text
+      FROM balance_snapshots WHERE user_id = $1::uuid ORDER BY rev
+      ''', user),
+    ),
+    transactions: _rows(
+      await db.query(r'''
+      SELECT id::text, account_id::text, coalesce(remaining, amount) AS amount,
+        occurred_at, occurred_on, status, assignment, transfer_id::text,
+        merged_into IS NOT NULL AS is_merged,
+        deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text
+      FROM transactions WHERE user_id = $1::uuid ORDER BY rev
+      ''', user),
+    ),
+    transfers: _rows(
+      await db.query(r'''
+      SELECT id::text, assignment FROM transfers WHERE user_id = $1::uuid
+      ''', user),
+    ),
+    reviewItems: _rows(
+      await db.query(r'''
+      SELECT kind, transaction_id::text, other_transaction_id::text
+      FROM review_items WHERE user_id = $1::uuid AND status = 'waiting'
+      ''', user),
+    ),
+    planItems: _rows(
+      await db.query(r'''
+      SELECT id::text, status FROM plan_items
+      WHERE user_id = $1::uuid ORDER BY id
+      ''', user),
+    ),
+    planVersions: _rows(
+      await db.query(r'''
+      SELECT item_id::text, kind, effective_from, data FROM plan_versions
+      WHERE user_id = $1::uuid ORDER BY item_id, seq
+      ''', user),
+    ),
+    periods: _rows(
+      await db.query(r'''
+      SELECT id::text, kind, start_date, end_date, payout_id::text,
+        next_expected_date
+      FROM periods WHERE user_id = $1::uuid ORDER BY start_date
+      ''', user),
+    ),
+    payouts: _rows(
+      await db.query(r'''
+      SELECT id::text, expected_date, actual_date FROM payouts
+      WHERE user_id = $1::uuid ORDER BY expected_date
+      ''', user),
+    ),
+    itemMarks: _rows(
+      await db.query(r'''
+      SELECT item_id::text, occurrence, mark FROM item_marks
+      WHERE user_id = $1::uuid
+      ''', user),
+    ),
+    deviations: _rows(
+      await db.query(r'''
+      SELECT period_id::text, item_id::text, occurrence, change FROM deviations
+      WHERE user_id = $1::uuid ORDER BY rev
+      ''', user),
+    ),
+  );
+}
+
+List<Row> _rows(Result result) => [for (final row in result) row.toColumnMap()];

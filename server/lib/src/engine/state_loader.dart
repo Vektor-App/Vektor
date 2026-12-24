@@ -1,0 +1,166 @@
+import 'package:vektor_core/vektor_core.dart';
+
+import '../store/scoped_db.dart';
+import '../store/state_store.dart';
+import 'time_zone.dart';
+import 'user_state.dart';
+
+abstract final class StateLoader {
+  /// Null until the user has set the primary currency and the time zone: before
+  /// that nothing can be computed.
+  static Future<UserState?> load(ScopedDb db) async {
+    final user = await loadFeedUser(db);
+    final timeZone = user.timeZone;
+    final currency = currencies[user.primaryCurrency];
+    if (timeZone == null || currency == null) return null;
+
+    final rows = await loadStateRows(db);
+    // The engine computes in the primary currency only.
+    final accounts = [
+      for (final row in rows.accounts)
+        if (row['currency_role'] == CurrencyRole.primary.name) _account(row),
+    ];
+    final accountIds = {for (final account in accounts) account.id};
+    bool isPrimary(Row row) => accountIds.contains(row['account_id']);
+
+    final versions = <Object?, List<PlanVersion>>{};
+
+    for (final row in rows.planVersions) {
+      (versions[row['item_id']] ??= []).add(_version(row));
+    }
+
+    return UserState(
+      rev: user.rev,
+      currency: currency,
+      timeZone: TimeZone(timeZone),
+      accounts: accounts,
+      snapshots: [
+        for (final row in rows.snapshots.where(isPrimary))
+          _snapshot(row, currency),
+      ],
+      transactions: [
+        for (final row in rows.transactions.where(isPrimary))
+          _transaction(row, currency),
+      ],
+      transfers: [
+        for (final row in rows.transfers)
+          Transfer(id: row['id']! as String, assignment: _assignment(row)),
+      ],
+      reviewItems: [
+        for (final row in rows.reviewItems)
+          ReviewItem(
+            kind: ReviewItemKind.values.byName(row['kind']! as String),
+            transactionId: row['transaction_id'] as String?,
+            otherTransactionId: row['other_transaction_id'] as String?,
+          ),
+      ],
+      planItems: [
+        for (final row in rows.planItems)
+          PlanItem(
+            id: row['id']! as String,
+            isArchived: row['status'] == 'archived',
+            versions: versions[row['id']] ?? const [],
+          ),
+      ],
+      periods: [
+        for (final row in rows.periods)
+          PeriodRef(
+            id: row['id']! as String,
+            kind: PeriodKind.values.byName(row['kind']! as String),
+            start: _date(row['start_date'])!,
+            end: _date(row['end_date']),
+            payoutId: row['payout_id'] as String?,
+            nextExpectedDate: _date(row['next_expected_date']),
+          ),
+      ],
+      payouts: [
+        for (final row in rows.payouts)
+          ConfirmedPayout(
+            id: row['id']! as String,
+            dates: (
+              expected: _date(row['expected_date'])!,
+              actual: _date(row['actual_date']),
+            ),
+          ),
+      ],
+      itemMarks: [
+        for (final row in rows.itemMarks)
+          ItemMark(item: _itemRef(row), kind: _markKinds[row['mark']]!),
+      ],
+      deviations: [
+        for (final row in rows.deviations)
+          Deviation(
+            periodId: row['period_id']! as String,
+            item: _itemRef(row),
+            change: DeviationChange.fromJson(row['change']),
+          ),
+      ],
+    );
+  }
+
+  static const _markKinds = {
+    'paid': MarkKind.paid,
+    'skipped': MarkKind.skipped,
+    'outside': MarkKind.outside,
+    'carried': MarkKind.carried,
+    'not_marked': MarkKind.notMarked,
+  };
+
+  static Account _account(Row row) => Account(
+    id: row['id']! as String,
+    type: AccountType.values.byName(row['type']! as String),
+    isActive: row['status'] == 'active',
+  );
+
+  static BalanceSnapshot _snapshot(Row row, Currency currency) =>
+      BalanceSnapshot(
+        id: row['id']! as String,
+        accountId: row['account_id']! as String,
+        amount: Money(row['amount']! as int, currency),
+        isPosted: row['kind'] == 'posted',
+        source: BalanceSource.values.byName(row['source']! as String),
+        moment: SnapshotMoment(
+          row['moment']! as DateTime,
+          row['moment_rank']! as int,
+        ),
+        recordedAt: row['recorded_at']! as DateTime,
+        transactionId: row['transaction_id'] as String?,
+      );
+
+  static Transaction _transaction(Row row, Currency currency) => Transaction(
+    id: row['id']! as String,
+    accountId: row['account_id']! as String,
+    amount: Money(row['amount']! as int, currency),
+    occurredAt: row['occurred_at'] as DateTime?,
+    occurredOn: _date(row['occurred_on'])!,
+    status: TransactionStatus.values.byName(row['status']! as String),
+    assignment: _assignment(row),
+    transferId: row['transfer_id'] as String?,
+    isMerged: row['is_merged']! as bool,
+    isDeleted: row['is_deleted']! as bool,
+    discrepancyOf: row['discrepancy_of_snapshot'] as String?,
+  );
+
+  static PlanVersion _version(Row row) => PlanVersion(
+    kind: PlanVersionKind.values.byName(row['kind']! as String),
+    effectiveFrom: _date(row['effective_from'])!,
+    data: switch (row['data']) {
+      null => null,
+      final data => PlanItemData.fromJson(data),
+    },
+  );
+
+  static ItemRef _itemRef(Row row) =>
+      ItemRef(row['item_id']! as String, _date(row['occurrence']));
+
+  static Assignment? _assignment(Row row) => switch (row['assignment']) {
+    null => null,
+    final assignment => Assignment.fromJson(assignment),
+  };
+
+  /// A date comes from the database as its midnight in UTC.
+  static LocalDate? _date(Object? value) => switch (value) {
+    final DateTime date => LocalDate(date.year, date.month, date.day),
+    _ => null,
+  };
+}

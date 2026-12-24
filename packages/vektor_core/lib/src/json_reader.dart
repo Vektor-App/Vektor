@@ -82,6 +82,17 @@ JsonRead<List<T>> readList<T>(JsonRead<T> read, {int min = 0, int? max}) =>
       return [for (final (i, item) in json.indexed) read(item, at.item(i))];
     };
 
+/// Skips the items that this version cannot read: a newer server may have added
+/// a type.
+JsonRead<List<T>> readKnown<T extends Object>(JsonRead<T> read) =>
+    (json, at) => readList<T?>((item, at) {
+      try {
+        return read(item, at);
+      } on DomainError {
+        return null;
+      }
+    })(json, at).nonNulls.toList();
+
 JsonRead<T> readEnum<T extends Enum>(List<T> values) =>
     (json, at) =>
         values.where((value) => value.name == json).firstOrNull ??
@@ -98,6 +109,7 @@ JsonRead<T> readParsed<T>(T Function(String text) parse) => (json, at) {
 
 final readUuid = readParsed(parseUuid);
 final readDate = readParsed(LocalDate.parse);
+final readMoment = readParsed((text) => DateTime.parse(text).toUtc());
 
 String readString(Object? json, JsonPlace at) =>
     json is String ? json : throw at.invalid();
@@ -131,6 +143,16 @@ Money readMoney(Object? json, JsonPlace at) => readObject(json, at, (fields) {
 
   return Money(minor, fields.required('currency', readCurrency));
 });
+
+/// A computed sum. It can be above the limit of a single amount.
+Money readTotal(Object? json, JsonPlace at) => readObject(
+  json,
+  at,
+  (fields) => Money(
+    fields.required('minor', readInt),
+    fields.required('currency', readCurrency),
+  ),
+);
 
 /// Zero or more.
 Money readAmount(Object? json, JsonPlace at) {

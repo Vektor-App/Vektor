@@ -184,9 +184,18 @@ class AuthHarness {
     body: {'id': id ?? random.uuid(), 'type': type, 'payload': payload},
   );
 
-  /// [wait] is in seconds.
-  Future<Reply> sync(String token, {int since = 0, int wait = 0}) =>
-      request('GET', '/v1/sync?since=$since&wait=$wait', token: token);
+  /// [wait] is in seconds. Without [feedFor] the answer has no feed.
+  Future<Reply> sync(
+    String token, {
+    int since = 0,
+    int wait = 0,
+    String? feedFor,
+  }) => request(
+    'GET',
+    '/v1/sync?since=$since&wait=$wait'
+        '${feedFor == null ? '' : '&feedFor=$feedFor'}',
+    token: token,
+  );
 
   /// The id of the open session of [login] on [deviceId].
   Future<String> sessionId(String login, String deviceId) async {

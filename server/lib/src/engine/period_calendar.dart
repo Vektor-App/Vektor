@@ -1,0 +1,148 @@
+import 'package:vektor_core/vektor_core.dart';
+
+import 'user_state.dart';
+
+/// Which dates belong to which period (spec "Belonging to a period").
+abstract final class PeriodCalendar {
+  /// The first payout of [schedule] on [from] or later.
+  static LocalDate firstExpected(IncomeSchedule schedule, LocalDate from) =>
+      _monthlyFrom(from, schedule.day);
+
+  /// [count] expected payouts: [from], the next one, keeps its date, the later
+  /// ones follow [schedule], one in each month (UC-3.1).
+  static List<LocalDate> expectedDates(
+    IncomeSchedule schedule,
+    LocalDate from,
+    int count,
+  ) => [
+    for (var i = 0; i < count; i++)
+      i == 0 ? from : _inMonth(_monthOf(from) + i, schedule.day),
+  ];
+
+  /// The period that a transaction of [date] belongs to. Null before the first
+  /// one.
+  static PeriodRef? periodOf(UserState state, LocalDate date) => state.periods
+      .where(
+        (period) =>
+            period.start.compareTo(date) <= 0 &&
+            (period.end == null || period.end!.compareTo(date) > 0),
+      )
+      .firstOrNull;
+
+  /// The dates of a payment or an event from [from] up to [to], without [to].
+  static List<LocalDate> occurrences(
+    PlanItem item,
+    LocalDate from,
+    LocalDate to,
+  ) => [
+    for (var month = _monthOf(from); month <= _monthOf(to); month++)
+      for (final date in _occurrencesIn(item, month))
+        if (date.compareTo(from) >= 0 && date.compareTo(to) < 0) date,
+  ];
+
+  /// Whether [a] and [b] are dates of the same occurrence of [data]. One that
+  /// is due once a month keeps its marks when its day changes.
+  static bool isSameOccurrence(PlanItemData data, LocalDate a, LocalDate b) =>
+      a == b || _isOnceAMonth(data) && _monthOf(a) == _monthOf(b);
+
+  /// Whether a payment or an event of [itemDate] belongs to the period that
+  /// [payout] opens, not to the one before.
+  static bool belongsToNew(LocalDate itemDate, PayoutDates payout) =>
+      itemDate.compareTo(firstItemDate(payout)) >= 0;
+
+  /// The earlier of the expected and the actual date.
+  static LocalDate firstItemDate(PayoutDates payout) => switch (payout.actual) {
+    final actual? when actual.compareTo(payout.expected) < 0 => actual,
+    _ => payout.expected,
+  };
+}
+
+/// The same day a month later, or the last day of that month.
+LocalDate monthAfter(LocalDate date) => _inMonth(_monthOf(date) + 1, date.day);
+
+/// Each version has its dates from its start until the next one. A payment that
+/// is due once a month stays so when its day changes: a date before the change
+/// is kept, and so is the old date when the new one is already in the past.
+List<LocalDate> _occurrencesIn(PlanItem item, int month) {
+  var dates = <LocalDate>[];
+
+  for (final PlanVersion(:effectiveFrom, :data) in item.versions) {
+    bool isBefore(LocalDate date) => date.compareTo(effectiveFrom) < 0;
+
+    final kept = dates.where(isBefore).toList();
+    final planned = _datesIn(data, month);
+    final started = planned
+        .where((date) => !isBefore(date) && _isValid(data, date))
+        .toList();
+
+    if (!_isOnceAMonth(data)) {
+      dates = [...kept, ...started];
+    } else if (kept.isNotEmpty) {
+      dates = kept;
+    } else if (started.isNotEmpty || planned.isEmpty) {
+      dates = started;
+    } else {
+      dates = dates.where((date) => _isValid(data, date)).toList();
+    }
+  }
+
+  return dates.toSet().toList()..sort();
+}
+
+bool _isOnceAMonth(PlanItemData? data) =>
+    data is MandatoryPayment && data.frequency is! SpecificDates;
+
+/// The dates of [data] in [month], whenever it is valid.
+List<LocalDate> _datesIn(PlanItemData? data, int month) {
+  bool isIn(LocalDate date) => _monthOf(date) == month;
+
+  return switch (data) {
+    MandatoryPayment(:final frequency, :final from) => switch (frequency) {
+      EveryPeriod(:final day) => [_inMonth(month, day)],
+      // `from` is required for this frequency.
+      EveryNPeriods(:final periods, :final day) => [
+        if ((month - _monthOf(_monthlyFrom(from!, day))) % periods == 0)
+          _inMonth(month, day),
+      ],
+      OnceAYear(month: final ofYear, :final day) => [
+        if (month % 12 == ofYear - 1) _inMonth(month, day),
+      ],
+      SpecificDates(:final dates) => dates.where(isIn).toList(),
+    },
+    // An event has a date or the first day of its month.
+    YearlyEvent(:final date, month: final first, :final repeats) => [
+      if ((date ?? first)! case final start
+          when isIn(start) ||
+              repeats &&
+                  month > _monthOf(start) &&
+                  month % 12 == start.month - 1)
+        _inMonth(month, start.day),
+    ],
+    _ => const [],
+  };
+}
+
+bool _isValid(PlanItemData? data, LocalDate date) => switch (data) {
+  MandatoryPayment(:final from, :final to) =>
+    (from == null || date.compareTo(from) >= 0) &&
+        (to == null || date.compareTo(to) <= 0),
+  _ => true,
+};
+
+/// The first [day] of a month on [from] or later.
+LocalDate _monthlyFrom(LocalDate from, int day) {
+  final date = _inMonth(_monthOf(from), day);
+
+  return date.compareTo(from) >= 0 ? date : _inMonth(_monthOf(from) + 1, day);
+}
+
+/// Months are counted from the year 0.
+int _monthOf(LocalDate date) => date.year * 12 + date.month - 1;
+
+/// [day] of [month], or the last day of a shorter month.
+LocalDate _inMonth(int month, int day) {
+  final year = month ~/ 12;
+  final last = DateTime.utc(year, month % 12 + 2, 0).day;
+
+  return LocalDate(year, month % 12 + 1, day < last ? day : last);
+}

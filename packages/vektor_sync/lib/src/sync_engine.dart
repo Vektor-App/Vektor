@@ -309,7 +309,12 @@ class SyncEngine {
       changes.addAll(page.changes);
     }
 
-    return SyncBatch(rev: page.rev, changes: changes, hasMore: false);
+    return SyncBatch(
+      rev: page.rev,
+      changes: changes,
+      hasMore: false,
+      feed: page.feed,
+    );
   }
 
   /// On the calendar of the device.

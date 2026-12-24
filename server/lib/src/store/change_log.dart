@@ -36,6 +36,30 @@ enum Entity {
   reviewItems('review_items', r'''
     UPDATE review_items SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  planItems('plan_items', r'''
+    UPDATE plan_items SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  planVersions('plan_versions', r'''
+    UPDATE plan_versions SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  periods('periods', r'''
+    UPDATE periods SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  payouts('payouts', r'''
+    UPDATE payouts SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  itemMarks('item_marks', r'''
+    UPDATE item_marks SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  deviations('deviations', r'''
+    UPDATE deviations SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
     ''');
 
   const Entity(this.table, this._setRev);
@@ -171,6 +195,30 @@ abstract final class ChangeLog {
       ),
       Entity.reviewItems => db.query(
         r'SELECT * FROM review_items WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.planItems => db.query(
+        r'SELECT * FROM plan_items WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.planVersions => db.query(
+        r'SELECT * FROM plan_versions WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.periods => db.query(
+        r'SELECT * FROM periods WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.payouts => db.query(
+        r'SELECT * FROM payouts WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.itemMarks => db.query(
+        r'SELECT * FROM item_marks WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.deviations => db.query(
+        r'SELECT * FROM deviations WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
     };

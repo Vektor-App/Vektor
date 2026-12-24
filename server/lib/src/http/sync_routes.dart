@@ -4,26 +4,39 @@ import 'package:shelf/shelf.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
+import '../engine/feed_builder.dart';
 import '../ids.dart';
 import '../limits.dart';
+import '../log.dart';
 import '../store/change_log.dart';
 import '../store/rev_notifier.dart';
+import '../store/scoped_db.dart';
 import '../store/sync_store.dart';
 import 'json_response.dart';
 
 class SyncRoutes {
-  SyncRoutes(this._store, this._revs);
+  SyncRoutes(this._store, this._revs, this._clock, this._log);
 
   final SyncStore _store;
   final RevNotifier _revs;
+  final Clock _clock;
+  final Log _log;
+  final _feeds = FeedBuilder();
 
   /// The request of each session that may be waiting. A new one ends it.
   final _open = <SessionId, Completer<void>>{};
 
-  /// Without changes since `since` waits for one up to `wait` seconds.
+  /// The `feedFor` of the last answer to each session.
+  final _feedDates = <SessionId, LocalDate>{};
+
+  /// Without changes since `since` waits for one up to `wait` seconds, unless
+  /// the device wants a feed for another day than the last time. That day is
+  /// only compared with itself: "today" of the feed is that of the user, and
+  /// the device can be in another time zone.
   Future<Response> sync(Request request, AuthContext auth) async {
     final since = _number(request, 'since');
     final seconds = _number(request, 'wait');
+    final feedFor = _date(request, 'feedFor');
     final wait = seconds < maxSyncWait.inSeconds
         ? Duration(seconds: seconds)
         : maxSyncWait;
@@ -36,11 +49,17 @@ class SyncRoutes {
     final changed = _revs.wait(auth.userId, since, wait, ended.future);
 
     try {
-      var batch = await _read(auth, since);
+      final hasFeed = feedFor != null;
+      final isSameDay = !hasFeed || _feedDates[auth.sessionId] == feedFor;
+      var batch = await _read(auth, since, hasFeed: hasFeed);
 
-      if (batch.changes.isEmpty) {
+      if (batch.changes.isEmpty && isSameDay) {
         await changed;
-        batch = await _read(auth, since);
+        batch = await _read(auth, since, hasFeed: hasFeed);
+      }
+
+      if (feedFor != null && !batch.hasMore) {
+        _feedDates[auth.sessionId] = feedFor;
       }
 
       return jsonResponse(200, batch.toJson());
@@ -51,18 +70,54 @@ class SyncRoutes {
     }
   }
 
-  Future<SyncBatch> _read(AuthContext auth, int since) =>
-      _store.snapshot(auth.userId, (db) async {
-        // It may have ended while the request waited.
-        if (!await db.isSessionOpen(auth.sessionId)) {
-          throw const SessionTerminated();
-        }
+  /// The changes and the feed are from one state of the database.
+  Future<SyncBatch> _read(
+    AuthContext auth,
+    int since, {
+    required bool hasFeed,
+  }) => _store.snapshot(auth.userId, (db) async {
+    // It may have ended while the request waited.
+    if (!await db.isSessionOpen(auth.sessionId)) {
+      throw const SessionTerminated();
+    }
 
-        return ChangeLog.since(db, since, maxSyncChanges);
-      });
+    final page = await ChangeLog.since(db, since, maxSyncChanges);
+    if (!hasFeed || page.hasMore) return page;
+
+    return SyncBatch(
+      rev: page.rev,
+      changes: page.changes,
+      hasMore: false,
+      feed: await _feed(db),
+    );
+  });
+
+  /// Null also when a sum is beyond the range of [Money]: the changes must
+  /// arrive anyway, those that correct the amounts too.
+  Future<FeedView?> _feed(ScopedDb db) async {
+    try {
+      return await _feeds.feedFor(db, _clock.now());
+    } on RangeError catch (e) {
+      _log.error('feed', e);
+
+      return null;
+    }
+  }
 
   void _end(Completer<void>? request) {
     if (request != null && !request.isCompleted) request.complete();
+  }
+}
+
+/// An app that knows no feed does not send it and gets none.
+LocalDate? _date(Request request, String name) {
+  final text = request.url.queryParameters[name];
+  if (text == null) return null;
+
+  try {
+    return LocalDate.parse(text);
+  } on FormatException {
+    throw DomainError.invalidPayload(name);
   }
 }
 

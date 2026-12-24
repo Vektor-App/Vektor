@@ -70,6 +70,15 @@ class _DiskStore extends MemoryReplicaStore {
   Duration? writeTime;
   Exception? readError;
 
+  /// The feed of every batch.
+  final feeds = <FeedView?>[];
+
+  @override
+  Future<void> applyBatch(SyncBatch batch) async {
+    feeds.add(batch.feed);
+    await super.applyBatch(batch);
+  }
+
   @override
   Future<void> enqueue(Command command) async {
     if (writeTime case final time?) await Future<void>.delayed(time);
@@ -569,6 +578,26 @@ void main() {
       expect(h.syncs, [(0, '0/0'), (0, '1/25'), (25, '1/25'), (35, '2/25')]);
       expect(h.store.row('users', _id), {'language': 'en'});
       expect(h.store.rev, 2);
+    });
+
+    _test('gives the feed of the last page to the store', (h) {
+      h.answerSyncs([
+        () => http.Response(
+          '{"rev": 1, "changes": [{"entity": "sessions", "id": "$_id", '
+          '"op": "delete"}], "hasMore": true}',
+          200,
+        ),
+        () => http.Response(
+          '{"rev": 2, "changes": [], "hasMore": false, "feed": {"rev": 2, '
+          '"computedFor": "2026-12-24", "current": {}, "canSpend": '
+          '{"untilPayout": {"minor": 5, "currency": "EUR"}}}}',
+          200,
+        ),
+      ]);
+      unawaited(h.engine.run());
+      h.async.flushMicrotasks();
+
+      expect(h.store.feeds.single?.canSpend.untilPayout.minor, 5);
     });
 
     _test('waits 2 s after an empty answer before the end of the wait', (h) {

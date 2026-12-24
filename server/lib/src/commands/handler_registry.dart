@@ -8,11 +8,12 @@ import 'handlers/settings.dart';
 class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
     : _accounts = AccountsHandler(clock, random),
-      _sessions = SessionsHandler(clock);
+      _sessions = SessionsHandler(clock),
+      _settings = SettingsHandler(clock, random);
 
-  final _settings = const SettingsHandler();
   final AccountsHandler _accounts;
   final SessionsHandler _sessions;
+  final SettingsHandler _settings;
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,

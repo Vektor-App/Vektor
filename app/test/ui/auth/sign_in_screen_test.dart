@@ -56,6 +56,24 @@ void main() {
     await app.waitFor(find.byType(MainScreen));
   });
 
+  testApp('the fields are locked during the sign-in', (tester, app) async {
+    await fill(tester, app, withPassword: 'wrong horse');
+    final answer = Completer<void>();
+    app.server.before = (_) => answer.future;
+    List<bool?> enabled() => [
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        field.enabled,
+    ];
+
+    await app.submit();
+    expect(find.text('Signing in'), findsOneWidget);
+    expect(enabled(), [false, false, false]);
+
+    answer.complete();
+    await app.waitFor(find.text('Wrong login or password'));
+    expect(enabled(), [true, true, true]);
+  });
+
   testApp('a second press sends nothing', (tester, app) async {
     await fill(tester, app);
     final answer = Completer<void>();

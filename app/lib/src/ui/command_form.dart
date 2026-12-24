@@ -86,15 +86,17 @@ class CommandForm extends StatefulWidget {
   /// Closes the screen by default.
   final VoidCallback? onDone;
 
-  /// The last try was refused, or its answer was lost.
-  final VoidCallback? onFailed;
+  /// The last try was refused, or its answer was lost: then the command may have
+  /// been applied.
+  final void Function({required bool isUnconfirmed})? onFailed;
   final bool isDestructive;
 
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
 
-  /// A button under the main one.
-  final Widget? secondary;
+  /// A button under the main one. The command may be applied while it runs and
+  /// after a lost answer.
+  final Widget Function({required bool mayBeApplied})? secondary;
 
   @override
   State<CommandForm> createState() => _CommandFormState();
@@ -144,11 +146,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         _isUnconfirmed = false;
       } on ServerUnavailable {
         _isUnconfirmed = true;
-        widget.onFailed?.call();
+        widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       } on DomainError catch (error) {
         if (!_isUndecided.contains(error.code)) _isUnconfirmed = false;
-        widget.onFailed?.call();
+        widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       }
 
@@ -233,7 +235,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                     isDestructive: widget.isDestructive,
                   )
                 : TextButton(onPressed: onSubmit, child: Text(submitLabel)),
-          ?widget.secondary,
+          ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
         children: [
           if (finalRefusal != null)

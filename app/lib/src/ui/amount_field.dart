@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,35 +99,37 @@ class AmountField extends StatelessWidget {
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
     final note = error ?? hint;
     final isLocked = Locked.of(context);
-    final pale = textTheme.displayLarge?.copyWith(
-      color: colorScheme.onSurface.withValues(alpha: 0.55),
-    );
+    final pale = colorScheme.onSurface.withValues(alpha: 0.55);
 
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: textTheme.bodyLarge),
-          TextField(
+          _WholeNumber(
             controller: controller,
-            enabled: !isLocked,
-            style: isLocked ? pale : textTheme.displayLarge,
-            keyboardType: keyboardType,
-            inputFormatters: [formatter],
-            onChanged: handleChanged,
-            onSubmitted: handleSubmitted,
-            textInputAction: textInputAction,
-            // The theme gives every field a fill and a frame.
-            decoration: InputDecoration(
-              isCollapsed: true,
-              contentPadding: EdgeInsets.zero,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              hintText: zero,
-              hintStyle: pale,
+            placeholder: zero,
+            builder: (style, padding) => TextField(
+              controller: controller,
+              enabled: !isLocked,
+              style: isLocked ? style.copyWith(color: pale) : style,
+              keyboardType: keyboardType,
+              inputFormatters: [formatter],
+              onChanged: handleChanged,
+              onSubmitted: handleSubmitted,
+              textInputAction: textInputAction,
+              // The theme gives every field a fill and a frame.
+              decoration: InputDecoration(
+                isCollapsed: true,
+                contentPadding: padding,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                hintText: zero,
+                hintStyle: style.copyWith(color: pale),
+              ),
             ),
           ),
           if (note != null)
@@ -136,6 +140,66 @@ class AmountField extends StatelessWidget {
                   : textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Makes the letters of the main number smaller when it does not fit in one
+/// line. The height stays, so nothing below moves.
+class _WholeNumber extends StatelessWidget {
+  const _WholeNumber({
+    required this.controller,
+    required this.placeholder,
+    required this.builder,
+  });
+
+  /// The caret after the last letter.
+  static const _caretWidth = 4;
+
+  final TextEditingController controller;
+  final String placeholder;
+
+  /// The padding fills the height, all of it can be tapped.
+  final Widget Function(TextStyle style, EdgeInsets padding) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.displayLarge!;
+    final size = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    final height = size * style.height!;
+    final textDirection = Directionality.of(context);
+
+    // The scale of the system is in the size already: it does not have to be
+    // the same for a smaller one.
+    return MediaQuery.withNoTextScaling(
+      child: SizedBox(
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, constraints) => ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final text = controller.text;
+              final painter = TextPainter(
+                text: TextSpan(
+                  text: text.isEmpty ? placeholder : text,
+                  style: style.copyWith(fontSize: size),
+                ),
+                textDirection: textDirection,
+              )..layout();
+              final ratio = min(
+                1.0,
+                (constraints.maxWidth - _caretWidth) / painter.width,
+              );
+              painter.dispose();
+
+              return builder(
+                style.copyWith(fontSize: size * ratio),
+                EdgeInsets.symmetric(vertical: height * (1 - ratio) / 2),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

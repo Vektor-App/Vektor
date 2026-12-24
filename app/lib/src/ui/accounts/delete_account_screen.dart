@@ -43,8 +43,8 @@ class DeleteAccountScreen extends StatelessWidget {
             )
           : null,
       isDestructive: true,
-      secondary: TextButton(
-        onPressed: () => Navigator.of(context).pop(),
+      secondary: ({required mayBeApplied}) => TextButton(
+        onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
         child: Text(texts.endDeviceKeep),
       ),
       builder: (_, _) => [

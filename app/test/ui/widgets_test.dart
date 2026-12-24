@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/src/ui/amount_field.dart';
@@ -252,6 +253,89 @@ void main() {
         await tester.enterText(find.byType(TextField), '');
       }
     });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the longest amount is seen whole, font x $scale', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(320, 640)
+          ..devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        // The real letters: those of the test font are wider.
+        await tester.runAsync<void>(
+          () => (FontLoader(
+            'Nunito',
+          )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
+        );
+        await show(
+          tester,
+          SingleChildScrollView(
+            child: SunBlock(
+              child: AmountField(
+                label: 'Amount',
+                controller: controller,
+                currency: _eur,
+                isLarge: true,
+                allowsNegative: true,
+              ),
+            ),
+          ),
+        );
+        final height = tester.getSize(find.byType(SunBlock)).height;
+        final field = find.byType(TextField);
+        await tester.showKeyboard(field);
+        final editable = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        void expectWhole(String text) {
+          final render = editable.renderEditable;
+          final area = tester.getRect(find.byType(EditableText));
+          final right = render
+              .localToGlobal(
+                render
+                    .getLocalRectForCaret(TextPosition(offset: text.length))
+                    .topRight,
+              )
+              .dx;
+          expect(render.offset.pixels, 0, reason: text);
+          expect(render.maxScrollExtent, 0, reason: text);
+          expect(right, lessThanOrEqualTo(area.right), reason: text);
+          expect(tester.getSize(find.byType(SunBlock)).height, height);
+        }
+
+        expectWhole('');
+        const longest = '-999999999999,99';
+        var last = 0.0;
+
+        for (var i = 1; i <= longest.length; i++) {
+          final text = longest.substring(0, i);
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: i),
+            ),
+          );
+          // One frame is enough: nothing slides into its place.
+          await tester.pump();
+          expect(controller.text, text);
+          expectWhole(text);
+          final caret = editable.renderEditable
+              .getLocalRectForCaret(TextPosition(offset: i))
+              .right;
+          expect(caret, greaterThan(last - 5), reason: 'back at $text');
+          last = caret;
+        }
+
+        await tester.pumpAndSettle();
+        expectWhole(longest);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('the large field has no frame, fill or padding', (
       tester,

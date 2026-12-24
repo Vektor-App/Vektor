@@ -458,6 +458,34 @@ void main() {
     expect(find.byType(AccountsScreen), findsOneWidget);
   });
 
+  testApp('"Keep" is disabled when the account may be deleted already', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Cash');
+    await openDelete(app, 'Cash');
+    bool canKeep() => tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Keep'))
+        .enabled;
+    expect(canKeep(), isTrue);
+    final answer = Completer<void>();
+    app.server
+      ..losesAnswerTo = _command
+      ..before = (request) async {
+        if (request == _command) await answer.future;
+      };
+
+    await app.submit();
+    expect(find.text('Deleting'), findsOneWidget);
+    expect(canKeep(), isFalse);
+
+    answer.complete();
+    await app.waitFor(find.text('Server unavailable'));
+    expect(canKeep(), isFalse);
+    await app.submit();
+    await app.waitFor(find.byType(AccountsScreen));
+  });
+
   testApp('a deletion that ends while its screen closes leaves the list open', (
     tester,
     app,
@@ -470,7 +498,7 @@ void main() {
     };
 
     await app.submit();
-    await tester.tap(find.text('Keep'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pump();
     answer.complete();
     // Within the transition: the screen is still there.

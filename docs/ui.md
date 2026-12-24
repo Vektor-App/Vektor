@@ -79,7 +79,7 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 | `AccountRow` | feed, accounts | `accounts`, balances | Name, amount, source and time |
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
-| `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock` |
+| `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
 | `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
 | `Chip` | filters, choices of 2–4 options | — | Selected = accent fill |
 | `Pill` | states in lists | — | One line, never wraps |
@@ -105,7 +105,7 @@ One place sets them, `controlStyle` in `app/lib/src/ui/theme.dart`; screens do n
 | Hover | A layer of 8 % (`state.hover`) in the colour of the content: `accent`, on a filled button the colour of its text, in a `WarningBlock` its tone |
 | Press | The same layer of 12 % (`state.press`) instead of the one of hover; no ripple |
 | Keyboard focus | A ring of 2 in `accent`, without a fill: on the edge, around a filled button or chip outside with a gap of 2 |
-| Disabled | Text `muted`; what has a fill gets `line`, the selected chip `muted` with the text in `surface`. Fields, chips and buttons of the content are disabled while a command runs or its answer is unknown |
+| Disabled | Text `muted`; what has a fill gets `line`, the selected chip `muted` with the text in `surface`. Fields, chips and buttons of the content are disabled while a command runs or its answer is unknown, the fields of the sign-in and of a new password while it runs. So is "Keep" beside a deletion or the end of a session: it may have happened already |
 | Selected | Chip `accent`, bottom bar `accentSoft`, side bar `surface`, line of a list a check mark |
 | Error | A border of 2 in `bad` and a bold text under the field; with the focus the border is `accent`, the text stays |
 | Field | Hover: the fill is `accentSoft`; press on one with a list: 12 % on top of it |

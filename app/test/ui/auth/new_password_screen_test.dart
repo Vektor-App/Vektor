@@ -200,6 +200,29 @@ void main() {
     );
   });
 
+  testApp('the fields are locked while the password is being changed', (
+    tester,
+    app,
+  ) async {
+    await fromSettings(tester, app);
+    final answer = Completer<void>();
+    app.server.before = (_) => answer.future;
+    List<bool?> enabled() => [
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        field.enabled,
+    ];
+
+    await submit(tester, app, current: 'wrong horse');
+    expect(find.text('Saving'), findsOneWidget);
+    expect(enabled(), [false, false, false]);
+
+    answer.complete();
+    await app.waitFor(
+      find.text('Wrong password. The password was not changed.'),
+    );
+    expect(enabled(), [true, true, true]);
+  });
+
   testApp('suspended', (tester, app) async {
     await fromSettings(tester, app);
     app.server.refusal = (

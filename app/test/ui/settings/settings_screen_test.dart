@@ -319,21 +319,74 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
   });
 
-  testApp('a tap on the shown language drops the one that was not saved', (
+  testApp('a tap on the shown language drops the one that was refused', (
     tester,
     app,
   ) async {
     await openLanguage(tester, app);
-    app.server.isOnline = false;
+    final ids = <String>[];
+    app.server
+      ..onCommand = ids.add
+      ..commandRefusal = ('moduleDisabled', const {});
     await app.tap(find.text('Русский'));
-    await app.waitFor(find.text('Server unavailable'));
+    await app.waitFor(find.text('The server has refused the request'));
 
     await app.tap(find.text('English'));
 
-    expect(find.text('Server unavailable'), findsNothing);
+    expect(find.text('The server has refused the request'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
-    await app.goOnline();
-    expect(app.server.applied, isEmpty);
+    expect(ids, hasLength(1));
+  });
+
+  testApp('a lost answer: a tap on the shown language is saved after it', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final sync = Completer<void>();
+    app.server
+      ..losesAnswerTo = _command
+      ..syncHeld = sync.future;
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('Server unavailable'));
+    expect(app.server.settings['language'], 'ru');
+
+    await app.tap(find.text('English'));
+    await app.waitUntil(() => app.server.settings['language'] == 'en');
+    sync.complete();
+
+    await app.waitUntil(() => find.byType(FilledButton).evaluate().isEmpty);
+    expect(find.text('Language'), findsNWidgets(2));
+    expect(find.text('Server unavailable'), findsNothing);
+    expect(
+      [for (final command in app.server.applied) command['payload']],
+      [
+        {'language': 'ru'},
+        {'language': 'en'},
+      ],
+    );
+  });
+
+  testApp('Enter on the language that is used keeps the focus', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final ids = <String>[];
+    app.server.onCommand = ids.add;
+    bool hasFocus() =>
+        Focus.of(tester.element(find.text('English'))).hasPrimaryFocus;
+
+    for (var i = 0; i < 5 && !hasFocus(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(hasFocus(), isTrue);
+
+    await app.act(() => tester.sendKeyEvent(LogicalKeyboardKey.enter));
+
+    expect(hasFocus(), isTrue);
+    expect(ids, isEmpty);
   });
 
   testApp('a lost answer: nothing to repeat when the language came anyway', (

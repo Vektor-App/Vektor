@@ -50,13 +50,39 @@ class _LanguageFormState extends State<_LanguageForm> {
   /// Of the form. Another one forgets the last try.
   var _tries = UniqueKey();
 
-  void _setSaving(bool isSaving) {
-    if (mounted) setState(() => _isSaving = isSaving);
+  /// Whether the last try may have been applied. Null: it has not failed.
+  bool? _isUnconfirmed;
+
+  Language get _language => _isSaving ? _chosen : widget.saved;
+
+  void _show({required bool isSaving, bool? isUnconfirmed}) {
+    if (!mounted) return;
+
+    setState(() {
+      _isSaving = isSaving;
+      _isUnconfirmed = isUnconfirmed;
+    });
+  }
+
+  void _handleChanged(Language next, VoidCallback submit) {
+    if (next == _language) {
+      if (_isUnconfirmed == null) return;
+
+      if (_isUnconfirmed == false) {
+        _tries = UniqueKey();
+        _show(isSaving: false);
+        return;
+      }
+    }
+
+    // Also the shown one: the other one may have been saved.
+    _chosen = next;
+    submit();
   }
 
   @override
   Widget build(BuildContext context) {
-    final language = _isSaving ? _chosen : widget.saved;
+    final language = _language;
 
     return InLanguage(
       language: language,
@@ -70,22 +96,15 @@ class _LanguageFormState extends State<_LanguageForm> {
           header: (_) => BackHeader(title: texts.language),
           label: null,
           runningLabel: texts.saving,
-          onSubmit: () => _setSaving(true),
-          onDone: () => _setSaving(false),
-          onFailed: () => _setSaving(false),
+          onSubmit: () => _show(isSaving: true),
+          onDone: () => _show(isSaving: false),
+          onFailed: ({required isUnconfirmed}) =>
+              _show(isSaving: false, isUnconfirmed: isUnconfirmed),
           builder: (_, submit) => [
             AppCard(
               child: LanguageField(
                 value: language,
-                onChanged: (next) {
-                  if (next == language) {
-                    setState(() => _tries = UniqueKey());
-                    return;
-                  }
-
-                  _chosen = next;
-                  submit();
-                },
+                onChanged: (next) => _handleChanged(next, submit),
               ),
             ),
           ],

@@ -5,5 +5,29 @@
   "minimumReleaseAge": "7 days",
   "semanticCommits": "enabled",
   "branchPrefix": "chore/",
-  "branchNameStrict": true
+  "branchNameStrict": true,
+  "packageRules": [
+    {
+      "description": "Production runs PostgreSQL 17 (docs/deploy.md), CI tests on the same major version",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Updated by hand together with Flutter: flutter_test pins test_api, the app template sets Gradle and its plugins",
+      "matchDepNames": [
+        "test",
+        "gradle",
+        "com.android.application",
+        "org.jetbrains.kotlin.android"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Lowest versions without known vulnerabilities, for what Patrol brings; the audit job fails when they must be raised",
+      "matchDepNames": ["org.http4k:http4k-core", "com.squareup.okio:okio"],
+      "enabled": false
+    }
+  ]
 }

@@ -60,5 +60,5 @@ dependencies {
         implementation("com.squareup.okio:okio:1.17.6")
         implementation("junit:junit:4.13.2")
     }
-    androidTestUtil("androidx.test:orchestrator:1.5.1")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
 }

@@ -16,22 +16,25 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
+import 'payment_expense.dart';
 
 /// A transaction that looks like a payment: it is confirmed with one tap
-/// (UC-4.3), and right after it this can be undone in the same place. The device
-/// does not have the transaction itself.
+/// (UC-4.3), and right after it this can be undone in the same place.
 class SuggestedPayment extends StatefulWidget {
   const SuggestedPayment({
     required this.data,
     required this.match,
     required this.name,
     required this.amount,
-    required this.account,
+    required this.expense,
     required this.today,
     required this.onOpen,
     this.isConfirmed = false,
     super.key,
-  });
+  }) : assert(
+         isConfirmed || expense != null,
+         'What is not shown cannot be confirmed',
+       );
 
   final UserData data;
   final PaymentMatch match;
@@ -40,8 +43,8 @@ class SuggestedPayment extends StatefulWidget {
   final String name;
   final Money amount;
 
-  /// The name of the account. Null when it is not known.
-  final String? account;
+  /// The transaction. Only a confirmed one can be missing here.
+  final PaymentExpense? expense;
 
   /// Of the user.
   final LocalDate today;
@@ -90,8 +93,8 @@ class _SuggestedPaymentState extends State<SuggestedPayment> with SingleAction {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final SuggestedPayment(:match, :name, :amount, :account, :today, :onOpen) =
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final SuggestedPayment(:match, :name, :amount, :expense, :today, :onOpen) =
         widget;
 
     return buildAction(({
@@ -142,13 +145,19 @@ class _SuggestedPaymentState extends State<SuggestedPayment> with SingleAction {
                 style: textTheme.titleLarge!,
               ),
             ),
-            MatchText(
-              account: account,
-              text: texts.paymentPlanHas(
-                moneyText(context, amount),
-                dayText(context, match.occurrence, today: today),
+            expense!,
+            if (expense.transaction case final transaction
+                when transaction.minor != -amount.minor ||
+                    transaction.occurredOn != match.occurrence)
+              Text(
+                texts.paymentPlanHas(
+                  moneyText(context, amount),
+                  dayText(context, match.occurrence, today: today),
+                ),
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
             ?refusal,
             MainButton(
               label: isRunning ? texts.saving : texts.paymentYes,
@@ -162,38 +171,5 @@ class _SuggestedPaymentState extends State<SuggestedPayment> with SingleAction {
         ),
       );
     });
-  }
-}
-
-/// What is known of the transaction.
-class MatchText extends StatelessWidget {
-  const MatchText({required this.account, required this.text, super.key});
-
-  /// Null when it is not known.
-  final String? account;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(switch (account) {
-            null => texts.entryExpense,
-            final account => texts.paymentExpenseOn(account),
-          }, style: textTheme.bodyLarge),
-          Text(
-            text,
-            style: textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

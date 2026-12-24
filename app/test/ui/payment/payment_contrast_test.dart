@@ -21,6 +21,8 @@ void main() {
       );
       app.server.addPlanVersion(EverydaySpending(euros(900)));
       final occurrence = LocalDate(2027, 1, 5);
+      final expense = app.server.addTransaction(card, -2450);
+      app.server.addTransaction(card, -3000);
       app.server.editFeed = (feed) => withPayments(
         withForecast(feed),
         [
@@ -42,7 +44,7 @@ void main() {
             PaymentMatch(
               itemId: item,
               occurrence: occurrence,
-              transactionId: '1c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59',
+              transactionId: expense,
             ),
         ],
       );
@@ -54,6 +56,11 @@ void main() {
       await app.tap(find.text('Open the payment'));
       await app.waitFor(find.text('Paid with this transaction'));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await app.tap(find.text('Choose another transaction'));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await app.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
       await app.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 

@@ -1255,9 +1255,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String paymentLooksRight(String amount, String date) {
-    return 'День близок к $date, сумма — к $amount.';
-  }
+  String get paymentLooksRight => 'подходит';
+
+  @override
+  String get paymentChoose => 'Выбрать операцию';
+
+  @override
+  String get paymentChooseOther => 'Выбрать другую операцию';
 
   @override
   String get paymentPaidWith => 'Оплачен этой операцией';

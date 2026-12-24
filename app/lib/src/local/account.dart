@@ -6,6 +6,7 @@ class Account {
     required this.id,
     required this.name,
     required this.type,
+    required this.isPrimary,
     required this.isArchived,
   });
 
@@ -22,6 +23,7 @@ class Account {
         id: id,
         name: name,
         type: AccountType.values.byName(type),
+        isPrimary: json['currency_role'] == CurrencyRole.primary.name,
         isArchived: json['status'] == 'archived',
       ),
     _ => throw const FormatException('Not an account'),
@@ -30,5 +32,8 @@ class Account {
   final String id;
   final String name;
   final AccountType type;
+
+  /// In the primary currency.
+  final bool isPrimary;
   final bool isArchived;
 }

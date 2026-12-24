@@ -773,17 +773,9 @@
       }
     }
   },
-  "paymentLooksRight": "Its amount is close to {amount}, its day to {date}.",
-  "@paymentLooksRight": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "paymentLooksRight": "looks right",
+  "paymentChoose": "Choose a transaction",
+  "paymentChooseOther": "Choose another transaction",
   "paymentPaidWith": "Paid with this transaction",
   "paymentPaidWithout": "Paid, without a transaction",
   "paymentMarkPaid": "Mark as paid",

@@ -1235,9 +1235,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String paymentLooksRight(String amount, String date) {
-    return 'Its amount is close to $amount, its day to $date.';
-  }
+  String get paymentLooksRight => 'looks right';
+
+  @override
+  String get paymentChoose => 'Choose a transaction';
+
+  @override
+  String get paymentChooseOther => 'Choose another transaction';
 
   @override
   String get paymentPaidWith => 'Paid with this transaction';

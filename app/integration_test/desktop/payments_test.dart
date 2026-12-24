@@ -192,6 +192,7 @@ void main() {
       );
       await waitFor(tester, find.text('Is this the Rent payment?'));
       expect(canSpend('410.00'), findsOneWidget);
+      expect(find.text('-290.00'), findsOneWidget);
       await tap(tester, find.text('Yes, paid'));
       await waitFor(tester, canSpend('710.00'));
       expect(find.text('Is this the Rent payment?'), findsNothing);

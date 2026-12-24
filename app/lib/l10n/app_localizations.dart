@@ -2034,8 +2034,20 @@ abstract class AppLocalizations {
   /// No description provided for @paymentLooksRight.
   ///
   /// In en, this message translates to:
-  /// **'Its amount is close to {amount}, its day to {date}.'**
-  String paymentLooksRight(String amount, String date);
+  /// **'looks right'**
+  String get paymentLooksRight;
+
+  /// No description provided for @paymentChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a transaction'**
+  String get paymentChoose;
+
+  /// No description provided for @paymentChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another transaction'**
+  String get paymentChooseOther;
 
   /// No description provided for @paymentPaidWith.
   ///

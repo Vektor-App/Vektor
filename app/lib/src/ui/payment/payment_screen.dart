@@ -2,14 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../choice_screen.dart';
 import '../command_form.dart';
+import '../control.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
-import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../history/history_builder.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
 import '../screen_layout.dart';
@@ -18,8 +22,8 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
+import 'payment_expense.dart';
 import 'payment_text.dart';
-import 'suggested_payment.dart';
 
 /// A mandatory payment of one date and what can be said about it (UC-4.3 and
 /// UC-4.4).
@@ -49,13 +53,14 @@ class PaymentScreen extends StatelessWidget {
 
     return StreamBuilder(
       stream: data.planItems,
-      builder: (_, planItems) => FeedDataBuilder(
+      builder: (_, planItems) => HistoryBuilder(
         data: data,
         timeZone: timeZone,
-        builder: (context, shown) {
+        title: texts.paymentKind,
+        builder: (context, shown, transactions) {
           final items = planItems.data;
 
-          if (shown == null || items == null) {
+          if (items == null) {
             return ScreenLayout(
               header: BackHeader(title: texts.paymentKind),
               children: [AppCard(child: Text(texts.devicesLoading))],
@@ -103,11 +108,11 @@ class PaymentScreen extends StatelessWidget {
             data: data,
             feed: feed,
             payment: payment,
-            account: shown.accounts
-                .where((account) => account.id == plan?.accountId)
-                .firstOrNull
-                ?.name,
-            today: today,
+            transactions: transactions,
+            accounts: shown.accounts,
+            currency: currency,
+            now: shown.now,
+            timeZone: timeZone,
             header: header,
             offline: offline,
           );
@@ -117,13 +122,16 @@ class PaymentScreen extends StatelessWidget {
   }
 }
 
-class _PaymentForm extends StatelessWidget {
+class _PaymentForm extends StatefulWidget {
   const _PaymentForm({
     required this.data,
     required this.feed,
     required this.payment,
-    required this.account,
-    required this.today,
+    required this.transactions,
+    required this.accounts,
+    required this.currency,
+    required this.now,
+    required this.timeZone,
     required this.header,
     required this.offline,
   });
@@ -132,11 +140,28 @@ class _PaymentForm extends StatelessWidget {
   final FeedView feed;
   final PaymentView payment;
 
-  /// The name of its account.
-  final String? account;
-  final LocalDate today;
+  /// All of this device.
+  final List<AccountTransaction> transactions;
+  final List<Account> accounts;
+
+  /// The primary one.
+  final Currency currency;
+
+  /// On the clocks of [timeZone].
+  final DateTime now;
+  final String timeZone;
   final Widget header;
   final Widget? offline;
+
+  @override
+  State<_PaymentForm> createState() => _PaymentFormState();
+}
+
+class _PaymentFormState extends State<_PaymentForm> {
+  /// The id of the transaction that the user has chosen.
+  String? _chosen;
+
+  PaymentView get payment => widget.payment;
 
   Command Function(CommandId id) _to(
     PaymentMark mark, {
@@ -156,18 +181,62 @@ class _PaymentForm extends StatelessWidget {
       command.mark == payment.mark &&
       (command.transactionId ?? payment.transactionId) == payment.transactionId;
 
+  Future<void> _handleChoose(
+    List<AccountTransaction> paying,
+    String? selected,
+  ) async {
+    final texts = AppLocalizations.of(context);
+    final byId = {
+      for (final transaction in paying)
+        transaction.id: (
+          text: expenseText(
+            context,
+            transaction,
+            widget.accounts,
+            now: widget.now,
+            timeZone: widget.timeZone,
+          ),
+          amount: moneyText(context, Money(transaction.minor, widget.currency)),
+        ),
+    };
+    String note(String id) => '${byId[id]!.amount} · ${byId[id]!.text.note}';
+
+    final chosen = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => ChoiceScreen(
+          title: texts.paymentWhich,
+          values: [...byId.keys],
+          selected: selected,
+          labelOf: (id) => byId[id]!.text.name,
+          noteOf: (_, id) => note(id),
+          searchOf: (id) => '${byId[id]!.text.name} ${note(id)}',
+        ),
+      ),
+    );
+
+    if (chosen != null && mounted) setState(() => _chosen = chosen);
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final PaymentView(:itemId, :occurrence, :amount, :mark) = payment;
+    final _PaymentForm(:data, :feed, :transactions, :header, :offline) = widget;
+    final PaymentView(:itemId, :occurrence, :amount, :mark, :transactionId) =
+        payment;
     final isAhead = isOfNextPeriod(payment, feed);
-    final match = matchOf(feed, itemId, occurrence);
     final isUnpaid = mark == PaymentMark.unpaid;
+    AccountTransaction? find(List<AccountTransaction> all, String? id) =>
+        all.where((transaction) => transaction.id == id).firstOrNull;
+
+    final paying = payingOf(transactions, widget.accounts);
+    final match = matchOf(feed, itemId, occurrence);
+    final expense = find(paying, _chosen) ?? find(paying, match);
+    final paidWith = isUnpaid ? null : find(transactions, transactionId);
 
     final (label, command) = switch (mark) {
-      PaymentMark.unpaid when match != null => (
+      PaymentMark.unpaid when expense != null => (
         texts.paymentPaidWith,
-        _to(PaymentMark.paid, transactionId: match),
+        _to(PaymentMark.paid, transactionId: expense.id),
       ),
       PaymentMark.unpaid => (
         isAhead ? texts.paymentMarkPaidAhead : texts.paymentMarkPaid,
@@ -186,7 +255,7 @@ class _PaymentForm extends StatelessWidget {
       label: label,
       runningLabel: texts.saving,
       others: [
-        if (isUnpaid && match != null)
+        if (isUnpaid && expense != null)
           (
             label: texts.paymentPaidWithout,
             command: _to(PaymentMark.paid),
@@ -216,15 +285,46 @@ class _PaymentForm extends StatelessWidget {
           label: paymentStateText(texts, mark, isAhead: isAhead && !isUnpaid),
           amount: amount,
         ),
-        if (isUnpaid && match != null)
-          _Match(payment: payment, account: account, today: today),
-        ?_note(context, isAhead: isAhead),
+        if (isUnpaid && paying.isNotEmpty)
+          _Expense(
+            title: texts.paymentWhich,
+            expense: expense == null
+                ? null
+                : _expense(expense, looksRight: expense.id == match),
+            choose: expense != null && paying.length == 1
+                ? null
+                : (
+                    label: expense == null
+                        ? texts.paymentChoose
+                        : texts.paymentChooseOther,
+                    onPressed: () => _handleChoose(paying, expense?.id),
+                  ),
+          ),
+        if (paidWith != null)
+          _Expense(title: texts.paymentPaidWith, expense: _expense(paidWith)),
+        ?_note(context, isAhead: isAhead, isLinkShown: paidWith != null),
       ],
     );
   }
 
+  PaymentExpense _expense(
+    AccountTransaction transaction, {
+    bool looksRight = false,
+  }) => PaymentExpense(
+    transaction: transaction,
+    accounts: widget.accounts,
+    currency: widget.currency,
+    now: widget.now,
+    timeZone: widget.timeZone,
+    looksRight: looksRight,
+  );
+
   /// What the mark means for the numbers.
-  Widget? _note(BuildContext context, {required bool isAhead}) {
+  Widget? _note(
+    BuildContext context, {
+    required bool isAhead,
+    required bool isLinkShown,
+  }) {
     final texts = AppLocalizations.of(context);
     final PaymentView(:mark, :transactionId) = payment;
     final next = _next;
@@ -238,11 +338,13 @@ class _PaymentForm extends StatelessWidget {
         texts.paymentNotCounted,
         next == null
             ? texts.paymentPlanSame
-            : texts.paymentNext(dayText(context, next, today: today)),
+            : texts.paymentNext(
+                dayText(context, next, today: dayOf(widget.now)),
+              ),
       ),
       PaymentMark.paid || PaymentMark.outside => (
         texts.paymentSettled,
-        transactionId == null ? null : texts.paymentLinked,
+        transactionId == null || isLinkShown ? null : texts.paymentLinked,
       ),
     };
 
@@ -258,7 +360,7 @@ class _PaymentForm extends StatelessWidget {
 
   /// The date of the same item that the forecast has first.
   LocalDate? get _next => [
-    for (final PayoutView(:deductions) in feed.payouts)
+    for (final PayoutView(:deductions) in widget.feed.payouts)
       for (final PayoutDeduction(:kind, :items) in deductions)
         if (kind == PayoutDeductionKind.payments)
           for (final CanSpendItem(:id, :occurrence) in items)
@@ -293,43 +395,47 @@ class _State extends StatelessWidget {
   );
 }
 
-/// The transaction that looks like the payment.
-class _Match extends StatelessWidget {
-  const _Match({
-    required this.payment,
-    required this.account,
-    required this.today,
-  });
+/// The transaction of the payment.
+class _Expense extends StatelessWidget {
+  const _Expense({required this.title, required this.expense, this.choose});
 
-  final PaymentView payment;
-  final String? account;
-  final LocalDate today;
+  final String title;
+
+  /// Null: nothing looks right.
+  final PaymentExpense? expense;
+  final ({String label, VoidCallback onPressed})? choose;
 
   @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.inline,
-        children: [
+  Widget build(BuildContext context) => AppCard(
+    hasRows: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.inline,
+      children: [
+        for (final child in [
           Semantics(
             header: true,
             child: WholeWords(
-              texts.paymentWhich,
+              title,
               style: Theme.of(context).textTheme.titleMedium!,
             ),
           ),
-          MatchText(
-            account: account,
-            text: texts.paymentLooksRight(
-              moneyText(context, payment.amount),
-              dayText(context, payment.occurrence, today: today),
+          ?expense,
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
+            child: child,
+          ),
+        // In line with them.
+        if (choose case (:final label, :final onPressed)?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: Locked.of(context) ? null : onPressed,
+              child: Text(label),
             ),
           ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

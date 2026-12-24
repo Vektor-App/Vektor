@@ -444,6 +444,7 @@ final _still = <(String, Widget)>[
           id: '1',
           name: 'Карта',
           type: AccountType.everyday,
+          isPrimary: true,
           isArchived: false,
         ),
         balance: Money(125050, currencies['EUR']!),

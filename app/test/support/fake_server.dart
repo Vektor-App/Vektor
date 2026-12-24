@@ -84,6 +84,7 @@ class FakeServer {
   /// The rows of the transactions by id, and of what was corrected in them.
   final transactions = <String, Map<String, Object?>>{};
   final transactionHistory = <Map<String, Object?>>[];
+
   /// What `markPayment` has set, by the payment as `item date`.
   final paymentMarks = <String, ({PaymentMark mark, String? transactionId})>{};
 
@@ -438,6 +439,16 @@ class FakeServer {
           mark: PaymentMark.values.byName(mark! as String),
           transactionId: payload['transactionId'] as String?,
         );
+        for (final row in transactions.values) {
+          if (row['assignment'] case {'itemId': final String other}
+              when other == id) {
+            row['assignment'] = null;
+          }
+        }
+        transactions[payload['transactionId']]?['assignment'] = PaymentPaid(
+          id! as String,
+          LocalDate.parse(date! as String),
+        ).toJson();
         change();
 
         return null;

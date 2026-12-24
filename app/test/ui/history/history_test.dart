@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,18 @@ const _other = '00000000-0000-4000-a000-000000000001';
 
 /// The balances of the feed are of 10:00, the clock shows 13:00.
 const _before = '2026-12-24T08:00:00.000Z';
+
+/// On the screen.
+double _leftOf(SemanticsNode node) {
+  var rect = node.rect;
+  for (SemanticsNode? at = node; at != null; at = at.parent) {
+    if (at.transform case final transform?) {
+      rect = MatrixUtils.transformRect(transform, rect);
+    }
+  }
+
+  return rect.left;
+}
 
 void main() {
   Future<void> openHistory(AppHarness app, [String name = 'Card']) async {
@@ -739,6 +752,40 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Nov 1'), findsOneWidget);
+  });
+
+  testApp('in a wide window the columns are read one after another', (
+    tester,
+    app,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    for (var i = 0; i < 6; i++) {
+      app.server.addTransaction(card, -100 - i);
+    }
+    app.server.change();
+    await openHistory(app);
+    await app.waitFor(find.byType(TransactionLine));
+    tester.view.physicalSize = const Size(1280, 720);
+    await tester.pumpAndSettle();
+    final edge = tester.getTopLeft(find.text('Today')).dx - 20;
+
+    final read = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.getSemanticsData().label.isNotEmpty) _leftOf(node) >= edge,
+    ];
+    expect(read, containsAll([true, false]));
+    expect(read, [...read.where((it) => !it), ...read.where((it) => it)]);
+
+    final reached = <bool>[];
+    for (var i = 0; i < 9; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      reached.add(FocusManager.instance.primaryFocus!.rect.left >= edge);
+    }
+    // "Back" and both buttons, then the transactions.
+    expect(reached, [false, false, false, for (var i = 0; i < 6; i++) true]);
+    semantics.dispose();
   });
 
   testApp('the keyboard corrects an amount', (tester, app) async {

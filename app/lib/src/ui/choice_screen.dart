@@ -6,6 +6,7 @@ import 'control.dart';
 import 'labeled_field.dart';
 import 'screen_layout.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// A long list with a search. Closes with the chosen value.
 class ChoiceScreen extends StatefulWidget {
@@ -149,7 +150,12 @@ class ChoiceOption extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label),
+              Builder(
+                builder: (context) => WholeWords(
+                  label,
+                  style: DefaultTextStyle.of(context).style,
+                ),
+              ),
               if (note case final note?)
                 Text(
                   note,

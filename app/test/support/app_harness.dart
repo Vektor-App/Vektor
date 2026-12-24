@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
+import 'package:vektor_app/src/local/theme_setting.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/auth/auth_view.dart';
 import 'package:vektor_core/testing.dart';
@@ -68,14 +69,20 @@ class AppHarness {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     await tester.runAsync(auth.open);
+    final theme = (await tester.runAsync(ThemeSetting.read))!;
     await tester.pumpWidget(
       AppScope(
         auth: auth,
         lifecycle: AppLifecycleListener(),
         deviceTimeZone: deviceTimeZone,
+        theme: theme,
         child: AuthView(
-          app: (key, locale, home) =>
-              VektorApp(key: key, locale: locale, home: home),
+          app: (key, locale, home) => VektorApp(
+            key: key,
+            locale: locale,
+            themeMode: theme.value,
+            home: home,
+          ),
         ),
       ),
     );

@@ -784,6 +784,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - the administrator manages only accounts from the console and does not see financial data;
   - the public repository contains no user data and no real examples of notifications and statements — only made-up ones.
 - **Interface languages:** Russian and English. The language is chosen per account and is the same on all of the user's devices; changed in settings.
+- **Theme:** as in the system (by default), light or dark. The theme is chosen per device in settings, works without a connection and stays after a sign-out.
 - **Budget for external APIs:** 0.
 - **Money precision:** amounts are stored and calculated without rounding loss (to the cent). Rounding only on display and where a formula states it. Check: AC-146, AC-159, AC-160, AC-192, AC-193.
 

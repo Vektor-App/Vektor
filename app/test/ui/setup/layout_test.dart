@@ -98,11 +98,12 @@ void main() {
     await open(find.byIcon(Icons.chevron_left_rounded));
 
     await open(find.byIcon(Icons.chevron_right_rounded).at(1));
-    await app.waitFor(find.byIcon(Icons.chevron_right_rounded).at(3));
+    await app.waitFor(find.byIcon(Icons.chevron_right_rounded).at(4));
     await check('settings');
 
     for (final (index, name) in [
       'language',
+      'theme',
       'time zone',
       'threshold',
     ].indexed) {

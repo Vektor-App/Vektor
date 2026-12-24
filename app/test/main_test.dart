@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:ui' show Locale;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/local/server_url.dart';
@@ -51,6 +50,20 @@ void main() {
       utf8.decode(file!.readAsBytesSync()),
       startsWith('not a database at all'),
     );
+  });
+
+  testWidgets('the first frame has the saved theme', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.runAsync(
+      () => SharedPreferencesAsync().setString('theme', 'dark'),
+    );
+
+    await tester.runAsync(app.main);
+    await tester.pump(Duration.zero);
+
+    final screen = tester.element(find.byType(Scaffold));
+    expect(Theme.of(screen).brightness, Brightness.dark);
   });
 
   // The text of a database error can hold data of the user.

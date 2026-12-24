@@ -389,6 +389,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get language => 'Язык';
 
   @override
+  String get theme => 'Тема';
+
+  @override
+  String get themeNote => 'только на этом устройстве';
+
+  @override
+  String get themeSystem => 'Как в системе';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
   String get mainCurrency => 'Основная валюта';
 
   @override

@@ -184,6 +184,7 @@
 | 2026-12-24 | After a payout schedule that has started is changed or deleted, the date of the next payout stays until that payout; one that has not started never holds the date | orchestrator, confirmed by the user | design.md §4.3 |
 | 2026-12-24 | An account that the plan uses now or later cannot be deleted, already from phase 26 on (planned in phase 60); what an undo would bring back does not hold it, that undo is refused instead | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | The states of the components are in the code and in `docs/ui/components/`: one place sets them, a test checks colour, shape, outline and padding in both themes; the focus of a field with an error has the accent outline; the selected section of the bottom bar has a soft fill | user | docs/ui.md |
+| 2026-12-24 | Theme setting: as in the system (default), light, dark; chosen per device, not per account | user | docs/spec.md, docs/design.md §4.6, docs/ui.md |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)

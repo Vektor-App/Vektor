@@ -1,0 +1,37 @@
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+/// The SQLite files of the web build are copies from the GitHub releases of the
+/// locked packages. After an update of a package, download its file again and
+/// set the version and the `sha256` digest shown on the page of the release.
+const _files = [
+  (
+    // https://github.com/simolus3/drift/releases/tag/drift-2.36.0
+    file: 'web/drift_worker.js',
+    package: 'drift',
+    version: '2.36.0',
+    sha256: 'cebb509de894b51b0d3afb424a4c7576de42f0b0929a2f9fa83711fc029ff46d',
+  ),
+  (
+    // https://github.com/simolus3/sqlite3.dart/releases/tag/sqlite3-3.9.3
+    file: 'web/sqlite3.wasm',
+    package: 'sqlite3',
+    version: '3.9.3',
+    sha256: 'e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9',
+  ),
+];
+
+void main() {
+  final lock = loadYaml(File('../pubspec.lock').readAsStringSync()) as YamlMap;
+  final packages = lock['packages'] as YamlMap;
+
+  for (final (:file, :package, :version, sha256: digest) in _files) {
+    test('$file is from $package $version', () {
+      expect((packages[package] as YamlMap)['version'], version);
+      expect('${sha256.convert(File(file).readAsBytesSync())}', digest);
+    });
+  }
+}

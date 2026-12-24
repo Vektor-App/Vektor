@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/store/db.dart';
 
+import '../support/auth_harness.dart';
 import '../support/database_proxy.dart';
 import '../support/server_process.dart';
 import '../support/test_database.dart';
@@ -173,6 +176,54 @@ void main() {
     server.terminate();
 
     expect((await response).statusCode, 503);
+    expect(await server.exitCode, 0);
+  });
+
+  test('server answers a waiting sync before it stops', () async {
+    final server = await ServerProcess.start(testDatabaseUrl());
+    final url = await server.url;
+    final password = await testAuthService(
+      db,
+      const SystemClock(),
+    ).createUser('anna');
+
+    Future<http.Response> post(
+      String path,
+      Map<String, Object?> body, [
+      String? token,
+    ]) => http.post(
+      url.resolve(path),
+      headers: {if (token != null) 'authorization': 'Bearer $token'},
+      body: jsonEncode(body),
+    );
+    final login = await post('/v1/auth/login', {
+      'login': 'anna',
+      'password': password,
+      'deviceId': deviceA,
+      'deviceName': 'Phone',
+    });
+    final token =
+        (jsonDecode(login.body) as Map<String, Object?>)['token']! as String;
+    await post('/v1/auth/password', {
+      'current': password,
+      'next': 'correct horse',
+    }, token);
+
+    // Stops the sync after it has begun to wait for changes.
+    late Future<http.Response> response;
+    await db.transaction((tx) async {
+      final rev = await tx.execute('SELECT rev FROM users');
+      await tx.execute('LOCK TABLE change_log IN ACCESS EXCLUSIVE MODE');
+      response = http.get(
+        url.resolve('/v1/sync?since=${rev.single.single}&wait=25'),
+        headers: {'authorization': 'Bearer $token'},
+      );
+      await waitForLock(db);
+      server.terminate();
+      await server.waitFor(RegExp('stopping'));
+    });
+
+    expect((await response).statusCode, 200);
     expect(await server.exitCode, 0);
   });
 

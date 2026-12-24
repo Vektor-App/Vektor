@@ -9,6 +9,8 @@ import '../auth/auth_service.dart';
 import '../commands/command_service.dart';
 import '../limits.dart';
 import '../log.dart';
+import '../store/rev_notifier.dart';
+import '../store/sync_store.dart';
 import 'auth_routes.dart';
 import 'body_limit.dart';
 import 'client_address.dart';
@@ -17,6 +19,7 @@ import 'json_response.dart';
 import 'request_log.dart';
 import 'security_headers.dart';
 import 'session_router.dart';
+import 'sync_routes.dart';
 import 'web_files.dart';
 
 class HttpApi {
@@ -24,6 +27,8 @@ class HttpApi {
     required this._checkDatabase,
     required this._auth,
     required this._commands,
+    required this._sync,
+    required this._revs,
     required this._clock,
     required this._log,
     this._web,
@@ -33,6 +38,8 @@ class HttpApi {
   final Future<void> Function() _checkDatabase;
   final AuthService _auth;
   final CommandService _commands;
+  final SyncStore _sync;
+  final RevNotifier _revs;
   final Clock _clock;
   final Log _log;
 
@@ -68,7 +75,8 @@ class HttpApi {
   late final _sessionRouter = SessionRouter(_auth)
     ..post('/auth/password', _authRoutes.changePassword)
     ..post('/auth/logout', _authRoutes.logout)
-    ..post('/commands', CommandRoutes(_commands).execute);
+    ..post('/commands', CommandRoutes(_commands).execute)
+    ..get('/sync', SyncRoutes(_sync, _revs).sync);
 
   Future<Response> _health(Request request) async {
     final isUp = await _isDatabaseUp();

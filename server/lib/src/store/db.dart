@@ -28,6 +28,17 @@ class Db {
   Future<T> transaction<T>(Future<T> Function(Tx tx) run) =>
       _translate(() => _pool.runTx(run));
 
+  /// Reads the database as it is at the first query of [run].
+  Future<T> snapshot<T>(Future<T> Function(Tx tx) run) => _translate(
+    () => _pool.runTx(
+      run,
+      settings: TransactionSettings(
+        isolationLevel: IsolationLevel.repeatableRead,
+        accessMode: AccessMode.readOnly,
+      ),
+    ),
+  );
+
   Future<void> close() => _pool.close();
 
   static Future<T> _translate<T>(Future<T> Function() run) async {

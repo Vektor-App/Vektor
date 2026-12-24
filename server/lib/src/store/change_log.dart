@@ -1,5 +1,12 @@
+import 'package:postgres/postgres.dart';
+import 'package:vektor_core/vektor_core.dart';
+
 import '../ids.dart';
 import 'db.dart';
+import 'replica_codec.dart';
+import 'scoped_db.dart';
+
+export 'package:vektor_core/vektor_core.dart' show ChangeOp;
 
 enum Entity {
   users(null),
@@ -12,8 +19,6 @@ enum Entity {
   /// Stores the rev in the row itself. In `users` it is already there.
   final String? _setRev;
 }
-
-enum ChangeOp { upsert, delete }
 
 abstract final class ChangeLog {
   /// Gives the change the next rev of each user and replaces the older entry of
@@ -51,5 +56,73 @@ abstract final class ChangeLog {
     }
 
     return revs;
+  }
+
+  /// The changes above [rev], at most [limit], with the rows as they are now.
+  static Future<SyncBatch> since(ScopedDb db, int rev, int limit) async {
+    final found = await db.query(
+      r'''
+      SELECT rev, entity, entity_id::text, op FROM change_log
+      WHERE user_id = $1::uuid AND rev > $2 ORDER BY rev LIMIT $3
+      ''',
+      [db.userId.value, rev, limit + 1],
+    );
+    final page = [
+      for (final row in found.take(limit))
+        (
+          rev: row[0]! as int,
+          entity: Entity.values.byName(row[1]! as String),
+          id: row[2]! as String,
+          op: ChangeOp.values.byName(row[3]! as String),
+        ),
+    ];
+    final rows = {
+      for (final entity in Entity.values)
+        entity: await _rows(db, entity, [
+          for (final change in page)
+            if (change.entity == entity && change.op == ChangeOp.upsert)
+              change.id,
+        ]),
+    };
+
+    return SyncBatch(
+      rev: page.lastOrNull?.rev ?? rev,
+      changes: [
+        for (final change in page)
+          Change(
+            entity: change.entity.name,
+            id: change.id,
+            op: change.op,
+            row: rows[change.entity]![change.id],
+          ),
+      ],
+      hasMore: found.length > limit,
+    );
+  }
+
+  /// The replicated columns of the rows with [ids], by id.
+  static Future<Map<String, Map<String, Object?>>> _rows(
+    ScopedDb db,
+    Entity entity,
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return {};
+
+    final params = [db.userId.value, TypedValue(Type.uuidArray, ids)];
+    final rows = await switch (entity) {
+      Entity.users => db.query(
+        r'SELECT * FROM users WHERE id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.sessions => db.query(
+        r'SELECT * FROM sessions WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+    };
+
+    return {
+      for (final row in rows.map((row) => row.toColumnMap()))
+        row['id']! as String: ReplicaCodec.encode(entity, row),
+    };
   }
 }

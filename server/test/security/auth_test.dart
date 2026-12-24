@@ -48,15 +48,16 @@ void main() {
     final server = await AuthHarness.start();
     await server.createUser('anna', _password);
 
-    for (final path in [
-      '/v1/auth/password',
-      '/v1/auth/logout',
-      '/v1/commands',
+    for (final (method, path) in [
+      ('POST', '/v1/auth/password'),
+      ('POST', '/v1/auth/logout'),
+      ('POST', '/v1/commands'),
+      ('GET', '/v1/sync?since=0&wait=0'),
     ]) {
       for (final token in [null, '', 'unknown']) {
         expect(
           await server.request(
-            'POST',
+            method,
             path,
             token: token,
             body: {'current': _password, 'next': 'another horse'},

@@ -1,0 +1,177 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_server/src/ids.dart';
+import 'package:vektor_server/src/store/change_log.dart';
+
+import '../support/auth_harness.dart';
+import '../support/held_timers.dart';
+
+const _password = 'correct horse';
+const _maxWait = Duration(seconds: 25);
+const _answerTimeout = Duration(seconds: 10);
+
+/// The names of all types of the sealed [Command]: they are in its own file.
+List<String> _commandTypes() {
+  final source = File('../packages/vektor_core/lib/src/commands/command.dart')
+      .readAsStringSync();
+
+  return [
+    for (final match in RegExp(
+      r'class (\w+)\s+extends\s+Command\b',
+    ).allMatches(source))
+      match[1]!,
+  ];
+}
+
+void main() {
+  test("S-2l: A's session uses B's ids", () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    await server.createUser('boris', _password);
+    final anna = await server.token('anna', _password);
+    await server.token('boris', _password, deviceId: deviceB);
+    final session = await server.sessionId('boris', deviceB);
+
+    // A command of every type with the ids of boris. Null: it has no ids.
+    final fixtures = <Type, Command Function(CommandId id)?>{
+      UpdateSettings: null,
+      CreateAccount: null,
+      TerminateSession: (id) => TerminateSession(id, sessionId: session),
+    };
+    expect([
+      for (final type in fixtures.keys) '$type',
+    ], unorderedEquals(_commandTypes()));
+
+    final before = await server.dump();
+
+    for (final MapEntry(key: type, value: build) in fixtures.entries) {
+      if (build == null) continue;
+
+      final reply = await server.request(
+        'POST',
+        '/v1/commands',
+        token: anna,
+        body: CommandCodec.encode(build(CommandId.random(server.random))),
+      );
+      expect(reply, isError(422, 'notFound'), reason: '$type');
+    }
+
+    expect(await server.dump(), before);
+
+    // Reads.
+    final own = await server.rows('''
+      SELECT id::text FROM users WHERE login = 'anna' UNION ALL
+      SELECT s.id::text FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE u.login = 'anna'
+    ''');
+    Future<List<Change>> changes() async =>
+        SyncBatch.fromJson((await server.sync(anna)).json).changes;
+
+    expect([
+      for (final change in await changes()) change.id,
+    ], unorderedEquals([for (final row in own) row.single]));
+
+    // Even an id of boris in the change log of anna does not show his row.
+    final boris = await server.rows(
+      "SELECT id::text FROM users WHERE login = 'boris'",
+    );
+
+    for (final (entity, id) in [
+      (Entity.users, boris.single.single! as String),
+      (Entity.sessions, session),
+    ]) {
+      await server.db.transaction(
+        (tx) => ChangeLog.record(
+          tx,
+          [UserId(own.first.single! as String)],
+          entity,
+          id,
+          ChangeOp.upsert,
+        ),
+      );
+      final foreign = (await changes()).last;
+      expect(foreign.id, id);
+      expect(foreign.row, isNull, reason: entity.name);
+    }
+  });
+
+  test('a session that ends during the wait gets no data', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final keeper = await server.token('anna', _password);
+    // Like vektor-admin, does not wake the requests of the server.
+    final admin = testAuthService(server.db, server.clock, server.random);
+
+    for (final (name, end, wakes)
+        in <(String, Future<void> Function(String token), bool)>[
+          ('logout', server.logout, true),
+          (
+            'terminated',
+            (_) async => server.command(keeper, 'terminateSession', {
+              'sessionId': await server.sessionId('anna', deviceB),
+            }),
+            true,
+          ),
+          (
+            'password changed',
+            (_) => server.changePassword(keeper, _password, _password),
+            true,
+          ),
+          ('reset by vektor-admin', (_) => admin.resetPassword('anna'), false),
+        ]) {
+      final token = await server.token('anna', _password, deviceId: deviceB);
+      final since = (await server.sync(token)).json!['rev']! as int;
+      final timers = HeldTimers(_maxWait);
+      final reply = timers.run(
+        () => server.sync(token, since: since, wait: 25),
+      );
+      await timers.waitFor(1);
+
+      await end(token);
+      if (!wakes) timers.fire();
+
+      expect(
+        await reply.timeout(_answerTimeout),
+        isError(401, 'sessionTerminated'),
+        reason: name,
+      );
+    }
+  });
+
+  test('a session has one long-poll, a new one ends the old', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final first = await server.token('anna', _password);
+    final second = await server.token('anna', _password);
+    final since = (await server.sync(first)).json!['rev']! as int;
+    final timers = HeldTimers(_maxWait);
+    Future<Reply> poll(String token) =>
+        timers.run(() => server.sync(token, since: since, wait: 25));
+
+    final other = poll(second);
+    await timers.waitFor(1);
+    final old = poll(first);
+    await timers.waitFor(2);
+    final replaced = poll(first);
+
+    final empty = {'rev': since, 'changes': isEmpty, 'hasMore': false};
+    expect((await old.timeout(_answerTimeout)).json, empty);
+
+    // The end of the old one has not made the server forget the new one.
+    final current = poll(first);
+    expect((await replaced.timeout(_answerTimeout)).json, empty);
+    await timers.waitFor(2);
+    expect(timers.active, 2);
+
+    await server.command(first, 'updateSettings', {'language': 'ru'});
+    for (final reply in [other, current]) {
+      final batch = SyncBatch.fromJson(
+        (await reply.timeout(_answerTimeout)).json,
+      );
+      expect(batch.changes, hasLength(1));
+    }
+    expect(server.revs.hasListeners, isFalse);
+  });
+}

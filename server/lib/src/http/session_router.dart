@@ -29,14 +29,18 @@ class SessionRouter {
       .addMiddleware(_tempPasswordGate())
       .addHandler(_router.call);
 
-  void post(String path, SessionHandler run) => _router.post(
-    path,
-    (Request request) => run(
-      request,
-      request.context[_contextKey] as AuthContext? ??
-          (throw const SessionTerminated()),
-    ),
-  );
+  void get(String path, SessionHandler run) =>
+      _router.get(path, _withSession(run));
+
+  void post(String path, SessionHandler run) =>
+      _router.post(path, _withSession(run));
+
+  Handler _withSession(SessionHandler run) =>
+      (request) => run(
+        request,
+        request.context[_contextKey] as AuthContext? ??
+            (throw const SessionTerminated()),
+      );
 }
 
 /// Refuses a wrong token. A request without one goes on to the router, so an

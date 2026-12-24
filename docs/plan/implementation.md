@@ -330,13 +330,13 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Steps:**
 1. `submit` online only, throws `ConnectionNeeded` offline; `record` enqueues then `flush` in creation order, one at a time; network error → backoff 2 s ×2 up to 60 s; 401 → stop; 422 → `markFailed`.
-2. `run`: long-poll; collects pages until `hasMore` is false, then applies them with one `applyBatch` in one transaction, so half a command is never shown; restarts at once after any answer; `SessionTerminated` → `onWipe`. A 429 without a JSON body is treated as `loginBusy`.
+2. `run`: long-poll; collects pages until `hasMore` is false, then applies them with one `applyBatch` in one transaction, so half a command is never shown; restarts at once after a batch and after an empty answer at the end of `wait`; an empty answer (no changes, `hasMore` false) that came before `wait` was over is followed by a pause of 2 s, so two browser tabs with one session do not end each other's wait in a tight loop; `SessionTerminated` → `onWipe`. A 429 without a JSON body is treated as `loginBusy`.
 3. Contract suite for `ReplicaStore` run against `MemoryReplicaStore` (`LocalDb` joins in phase 13).
 
 **Tests that must go green:**
 - Integration: `S-28g` — `server/test/e2e/sync_test.dart`
 - Contract: `ReplicaStore` suite, incl. `applyBatch` applies all or nothing
-- Unit: backoff sequence and flush stop conditions; pages with `hasMore` change nothing in the store before the last one, and a failed page leaves the old data and `rev`
+- Unit: backoff sequence and flush stop conditions; after an empty answer before the end of `wait` the next request comes 2 s later, after one at the end of `wait` and after a batch at once (`FakeClock`, held timers, no real waiting); pages with `hasMore` change nothing in the store before the last one, and a failed page leaves the old data and `rev`
 
 **Verify:** `(cd packages/vektor_sync && dart test)`; `(cd server && dart test -j 1 test/e2e/sync_test.dart)`; `scenarios.py tests app server packages --only S-28g`.
 

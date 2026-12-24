@@ -20,6 +20,7 @@ import 'delete_transaction_screen.dart';
 import 'edit_transaction_screen.dart';
 import 'history_builder.dart';
 import 'history_road.dart';
+import 'transaction_gone.dart';
 import 'transaction_summary.dart';
 import 'transaction_text.dart';
 
@@ -89,16 +90,7 @@ class TransactionScreen extends StatelessWidget {
             .firstOrNull;
 
         if (transaction == null) {
-          return ScreenLayout(
-            header: BackHeader(title: texts.entryTransaction),
-            children: [
-              WarningBlock(
-                tone: Tone.info,
-                title: texts.transactionGone,
-                text: texts.transactionGoneText,
-              ),
-            ],
-          );
+          return TransactionGone(title: texts.entryTransaction);
         }
 
         return ScreenLayout(
@@ -134,9 +126,7 @@ class TransactionScreen extends StatelessWidget {
               WarningBlock(
                 tone: Tone.info,
                 title: texts.transactionLocked,
-                text: transaction.kind == TransactionKind.discrepancy
-                    ? texts.transactionLockedUnknown
-                    : texts.transactionLockedText,
+                text: transactionLockText(texts, transaction),
               ),
             StreamBuilder(
               stream: data.transactionChanges,

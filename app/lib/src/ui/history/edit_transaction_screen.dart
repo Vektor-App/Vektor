@@ -18,6 +18,7 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'balance_effect.dart';
+import 'transaction_gone.dart';
 import 'transaction_text.dart';
 
 /// Corrects a transaction. Only what was changed here is sent, so a change of
@@ -55,7 +56,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late final _amount = TextEditingController(
     text: moneyInputText(context, _positive(_was)),
   );
-  late var _accountId = widget.transaction.accountId;
+
+  /// Null until another one is chosen.
+  String? _accountId;
 
   /// On the clocks of the user.
   late var _moment = _wasAt;
@@ -69,6 +72,26 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    final EditTransactionScreen(:data, :transaction) = widget;
+
+    return StreamBuilder(
+      stream: data.transactions,
+      builder: (context, all) {
+        final list = all.data;
+        final current = list
+            ?.where((other) => other.id == transaction.id)
+            .firstOrNull;
+
+        return list != null && current == null
+            ? TransactionGone(title: texts.transactionEdit)
+            : _buildForm(context, current ?? transaction);
+      },
+    );
+  }
+
+  /// Another device can have changed [current] since the screen was opened.
+  Widget _buildForm(BuildContext context, AccountTransaction current) {
+    final texts = AppLocalizations.of(context);
     final EditTransactionScreen(:data, :currency, :timeZone, :transaction) =
         widget;
 
@@ -76,8 +99,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       data: data,
       timeZone: timeZone,
       title: texts.transactionEdit,
-      chosen: _accountId,
-      builder: (context, shown, account) {
+      chosen: _accountId ?? transaction.accountId,
+      builder: (context, shown, account, {required isGone}) {
         final typed = AmountField.parse(_amount.text, currency);
         final hasAmount = typed != null && typed.minor > 0;
         final amount = !hasAmount
@@ -91,12 +114,17 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         final isOtherTime = time != (hour: _wasAt.hour, minute: _wasAt.minute);
         final hasMoved = isOtherDay || isOtherTime;
         final isFuture = hasMoved && _moment.isAfter(shown.now);
-        final isOtherAccount = account.id != transaction.accountId;
+        final isOtherAccount =
+            _accountId != null && _accountId != transaction.accountId;
+        // The one of the transaction can stay, also in the archive.
+        final isAccountGone = isGone && isOtherAccount;
+        final now = placeOf(current, currency);
+        final nowAt = inTimeZone(now.at, timeZone);
         final isChanged = amount != _was || hasMoved || isOtherAccount;
 
         return CommandForm(
           data: data,
-          command: !hasAmount || isFuture || !isChanged
+          command: !hasAmount || isAccountGone || isFuture || !isChanged
               ? null
               : (id) => EditTransaction(
                   id,
@@ -108,6 +136,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 ),
           missing: !hasAmount
               ? texts.thresholdMissing
+              : isAccountGone
+              ? texts.entryAccountMissing
               : isFuture
               ? texts.entryFutureMissing
               : !isChanged
@@ -132,7 +162,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                     text: texts.transactionNotSavedText,
                   ),
                 ),
-          builder: (_, submit) => [
+          builder: (_, _) => [
             SunBlock(
               child: AmountField(
                 label: texts.entryAmount,
@@ -142,9 +172,17 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 hint: amount == _was
                     ? null
                     : texts.transactionWas(moneyText(context, _positive(_was))),
+                // It only closes the keyboard, which covers what will change.
                 textInputAction: TextInputAction.done,
                 onChanged: (_) => setState(() {}),
-                onSubmitted: submit,
+              ),
+            ),
+            Text(
+              _was.isNegative
+                  ? texts.transactionWrongExpense
+                  : texts.transactionWrongIncome,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             AppCard(
@@ -155,6 +193,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   AccountField(
                     accounts: shown.accounts,
                     value: account,
+                    error: isAccountGone ? texts.entryAccountGone : null,
                     onChanged: (id) => setState(() => _accountId = id),
                   ),
                   MomentField(
@@ -167,19 +206,22 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 ],
               ),
             ),
-            if (isChanged && !isFuture)
+            if (isChanged && !isFuture && !isAccountGone)
               BalanceEffect(
                 shown: shown,
                 timeZone: timeZone,
-                was: (
-                  accountId: transaction.accountId,
-                  amount: _was,
-                  at: transaction.occurredAt!,
-                ),
+                was: now,
                 becomes: (
-                  accountId: account.id,
-                  amount: amount,
-                  at: hasMoved ? _moment : transaction.occurredAt!,
+                  accountId: isOtherAccount ? account.id : now.accountId,
+                  amount: amount == _was ? now.amount : amount,
+                  at: hasMoved
+                      ? atClock(
+                          isOtherDay ? day : dayOf(nowAt),
+                          timeZone,
+                          hour: isOtherTime ? time.hour : nowAt.hour,
+                          minute: isOtherTime ? time.minute : nowAt.minute,
+                        )
+                      : now.at,
                 ),
               ),
             if (isInClosedPeriod(shown.feed, dayOf(_wasAt)) ||

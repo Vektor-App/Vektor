@@ -1473,6 +1473,50 @@ class AppLocalizationsEn extends AppLocalizations {
       'It is the difference between a balance and what the app had counted.';
 
   @override
+  String get entryAccountGone => 'This account was deleted or archived.';
+
+  @override
+  String get entryAccountMissing => 'Choose another account.';
+
+  @override
+  String get historyNotLoaded => 'The transactions are not loaded yet';
+
+  @override
+  String get historyNotLoadedText =>
+      'They appear as soon as there is a connection.';
+
+  @override
+  String get transactionLockedHold => 'The bank has not posted it yet.';
+
+  @override
+  String get transactionLockedPayout =>
+      'It is a payout: the plan is counted from it.';
+
+  @override
+  String get transactionLockedPayment =>
+      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.';
+
+  @override
+  String get transactionLockedTransfer =>
+      'It is one side of a transfer between your accounts.';
+
+  @override
+  String get transactionLockedMerged =>
+      'Other records of the same transaction are joined with it.';
+
+  @override
+  String get transactionLockedOther =>
+      'That is only for what is everyday, \"other large\" or still to review.';
+
+  @override
+  String get transactionWrongExpense =>
+      'An expense instead of an income? Delete the record and enter it again.';
+
+  @override
+  String get transactionWrongIncome =>
+      'An income instead of an expense? Delete the record and enter it again.';
+
+  @override
   String get transactionGone => 'This transaction is not here any more';
 
   @override

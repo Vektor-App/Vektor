@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
 import '../day_text.dart';
@@ -13,6 +14,13 @@ import 'became_text.dart';
 
 /// Where a transaction counts, as it was or as it will be.
 typedef TransactionPlace = ({String accountId, Money amount, DateTime at});
+
+/// Of one that can be corrected. [currency] is that of the account.
+TransactionPlace placeOf(AccountTransaction transaction, Currency currency) => (
+  accountId: transaction.accountId,
+  amount: Money(transaction.minor, currency),
+  at: transaction.occurredAt!,
+);
 
 /// What an edit or a deletion does to the balances, and why it may do nothing: a
 /// balance that is later than the transaction has it already.

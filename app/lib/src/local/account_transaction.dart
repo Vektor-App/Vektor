@@ -15,7 +15,8 @@ class AccountTransaction {
     required this.assignment,
     required this.merchant,
     required this.isHold,
-    required this.isJoined,
+    required this.isTransfer,
+    required this.isMerged,
   });
 
   final String id;
@@ -38,12 +39,17 @@ class AccountTransaction {
   final String? merchant;
   final bool isHold;
 
-  /// A side of a transfer, or others are merged into it.
-  final bool isJoined;
+  /// A side of a transfer between two accounts.
+  final bool isTransfer;
+
+  /// Others are merged into it.
+  final bool isMerged;
 
   /// The user has not said yet what it was.
   bool get isWaiting =>
-      kind != TransactionKind.everyday && assignment == null && !isJoined;
+      kind != TransactionKind.everyday && assignment == null && !_isJoined;
+
+  bool get _isJoined => isTransfer || isMerged;
 
   /// The rules of `EditTransaction` and `DeleteTransaction`: the others change
   /// more than a balance.
@@ -52,7 +58,7 @@ class AccountTransaction {
       occurredAt != null &&
       kind != TransactionKind.discrepancy &&
       !isHold &&
-      !isJoined &&
+      !_isJoined &&
       switch (assignment) {
         null || Everyday() || LargeOther() => true,
         _ => false,
@@ -96,7 +102,8 @@ TransactionRow readTransaction(Map<String, Object?> json) => switch (json) {
         assignment: assignment == null ? null : Assignment.fromJson(assignment),
         merchant: merchant,
         isHold: status == 'hold',
-        isJoined: transferId != null,
+        isTransfer: transferId != null,
+        isMerged: false,
       ),
       mergedInto: mergedInto,
       // Later transactions have explained all of a discrepancy.
@@ -115,7 +122,7 @@ List<AccountTransaction> transactionsOf(List<TransactionRow> rows) {
   return [
     for (final (:transaction, :mergedInto, :isGone) in rows)
       if (!isGone && mergedInto == null)
-        merged.contains(transaction.id) ? _joined(transaction) : transaction,
+        merged.contains(transaction.id) ? _merged(transaction) : transaction,
   ]..sort(_lastFirst);
 }
 
@@ -215,7 +222,7 @@ int _lastFirst(AccountTransaction a, AccountTransaction b) {
   return byMoment == 0 ? b.id.compareTo(a.id) : byMoment;
 }
 
-AccountTransaction _joined(AccountTransaction transaction) =>
+AccountTransaction _merged(AccountTransaction transaction) =>
     AccountTransaction(
       id: transaction.id,
       accountId: transaction.accountId,
@@ -227,7 +234,8 @@ AccountTransaction _joined(AccountTransaction transaction) =>
       assignment: transaction.assignment,
       merchant: transaction.merchant,
       isHold: transaction.isHold,
-      isJoined: true,
+      isTransfer: transaction.isTransfer,
+      isMerged: true,
     );
 
 Money _money(Map<String, Object?> json) => switch (json) {

@@ -89,7 +89,7 @@ class _EntryScreenState extends State<EntryScreen> {
       timeZone: timeZone,
       title: texts.entryTitle,
       chosen: _accountId,
-      builder: (context, shown, account) {
+      builder: (context, shown, account, {required isGone}) {
         final now = shown.now;
         final moment = _moment ?? now;
         final isFuture = moment.isAfter(now);
@@ -101,7 +101,7 @@ class _EntryScreenState extends State<EntryScreen> {
         return CommandForm(
           data: data,
           send: data.record,
-          command: !hasAmount || isFuture
+          command: !hasAmount || isGone || isFuture
               ? null
               : (id) => RecordTransaction(
                   id,
@@ -114,6 +114,8 @@ class _EntryScreenState extends State<EntryScreen> {
                 ),
           missing: !hasAmount
               ? texts.thresholdMissing
+              : isGone
+              ? texts.entryAccountMissing
               : isFuture
               ? texts.entryFutureMissing
               : null,
@@ -154,6 +156,7 @@ class _EntryScreenState extends State<EntryScreen> {
                   AccountField(
                     accounts: shown.accounts,
                     value: account,
+                    error: isGone ? texts.entryAccountGone : null,
                     onChanged: (id) => setState(() => _accountId = id),
                   ),
                   MomentField(

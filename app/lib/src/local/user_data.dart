@@ -40,20 +40,23 @@ class UserData {
       .map((rows) => rows.firstOrNull);
 
   /// Without the archived ones, by name.
-  late final Stream<List<Account>> accounts = _db
+  late final Stream<List<Account>> accounts = allAccounts.map(
+    (accounts) => [
+      for (final account in accounts)
+        if (!account.isArchived) account,
+    ],
+  );
+
+  /// With the archived ones, by name.
+  late final Stream<List<Account>> allAccounts = _db
       .watchRows(_db.accounts, Account.fromJson)
-      .map(
-        (rows) => [
-          for (final account in rows)
-            if (!account.isArchived) account,
-        ]..sort(_byName),
-      );
+      .map((rows) => [...rows]..sort(_byName));
 
   /// The archived ones count too: from the first one on the server keeps the
   /// main currency.
-  late final Stream<bool> hasAccounts = _db
-      .watchRows(_db.accounts, Account.fromJson)
-      .map((rows) => rows.isNotEmpty);
+  late final Stream<bool> hasAccounts = allAccounts.map(
+    (accounts) => accounts.isNotEmpty,
+  );
 
   /// With all their versions, also the deleted ones.
   late final Stream<List<PlanItem>> planItems = _db
@@ -96,6 +99,10 @@ class UserData {
   late final Stream<String?> lastAccount = _db.watchLastAccount();
 
   DateTime now() => _clock.now();
+
+  /// False after an app update until the next sync: what is new in this version
+  /// is not here yet.
+  bool get isLoaded => _db.rev > 0;
 
   /// A flush can end before everything is sent, the next one goes on.
   void addSent(FlushReport report) {

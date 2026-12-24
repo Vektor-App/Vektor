@@ -148,7 +148,13 @@ class HistoryScreen extends StatelessWidget {
           title: texts.historyUnsent,
           text: texts.historyUnsentText,
         ),
-      if (days.isEmpty)
+      if (days.isEmpty && !data.isLoaded)
+        WarningBlock(
+          tone: Tone.info,
+          title: texts.historyNotLoaded,
+          text: texts.historyNotLoadedText,
+        )
+      else if (days.isEmpty)
         EmptyState(
           title: texts.historyEmpty,
           text: texts.historyEmptyText,

@@ -1470,6 +1470,48 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это разница между остатком и тем, что насчитало приложение.';
 
   @override
+  String get entryAccountGone => 'Этот счёт удалён или в архиве.';
+
+  @override
+  String get entryAccountMissing => 'Выберите другой счёт.';
+
+  @override
+  String get historyNotLoaded => 'Операции ещё не загружены';
+
+  @override
+  String get historyNotLoadedText => 'Они появятся, как только будет связь.';
+
+  @override
+  String get transactionLockedHold => 'Банк ещё не провёл её.';
+
+  @override
+  String get transactionLockedPayout => 'Это выплата: от неё считается план.';
+
+  @override
+  String get transactionLockedPayment =>
+      'Это оплаченный платёж. Если это ошибка, отметьте его неоплаченным в разделе «План».';
+
+  @override
+  String get transactionLockedTransfer =>
+      'Это одна сторона перевода между вашими счетами.';
+
+  @override
+  String get transactionLockedMerged =>
+      'С ней объединены другие записи об этой же операции.';
+
+  @override
+  String get transactionLockedOther =>
+      'Это можно только с повседневными, с «другое крупное» и с теми, что ждут разбора.';
+
+  @override
+  String get transactionWrongExpense =>
+      'Расход вместо дохода? Удалите запись и введите заново.';
+
+  @override
+  String get transactionWrongIncome =>
+      'Доход вместо расхода? Удалите запись и введите заново.';
+
+  @override
   String get transactionGone => 'Этой операции больше нет';
 
   @override

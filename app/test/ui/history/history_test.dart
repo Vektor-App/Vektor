@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
@@ -16,6 +18,8 @@ import '../entry/entry_support.dart';
 import 'history_support.dart';
 
 const _command = 'POST /v1/commands';
+
+const _other = '00000000-0000-4000-a000-000000000001';
 
 /// The balances of the feed are of 10:00, the clock shows 13:00.
 const _before = '2026-12-24T08:00:00.000Z';
@@ -127,6 +131,29 @@ void main() {
 
     await app.waitFor(find.widgetWithText(TransactionLine, '-30.00'));
     expect(find.byType(HistoryScreen), findsOneWidget);
+  });
+
+  testApp('after an app update the history is empty until it is loaded', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await app.goOffline();
+    final db = app.session.db;
+    await app.act(() async {
+      await db
+          .update(db.syncState)
+          .write(const SyncStateCompanion(rev: Value(0)));
+      await db.load();
+    });
+    await openHistory(app);
+
+    expect(find.text('The transactions are not loaded yet'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsNothing);
+    expect(find.text('1,000.00'), findsOneWidget);
+
+    app.server.isOnline = true;
+    await app.waitFor(find.text('No transactions yet'));
   });
 
   testApp('the list of accounts opens the history too', (tester, app) async {
@@ -421,6 +448,41 @@ void main() {
       {'source': 'notification', 'merchant': 'Bakery'},
       'That is only for what was entered by hand.',
     ),
+    ('a hold', {'status': 'hold'}, 'The bank has not posted it yet.'),
+    (
+      'a payout',
+      {
+        'kind': 'large',
+        'assignment': {'type': 'payout', 'payoutId': _other},
+      },
+      'It is a payout: the plan is counted from it.',
+    ),
+    (
+      'a paid payment',
+      {
+        'kind': 'large',
+        'assignment': {
+          'type': 'paymentPaid',
+          'itemId': _other,
+          'occurrence': '2026-12-20',
+        },
+      },
+      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan '
+          'section.',
+    ),
+    (
+      'a side of a transfer',
+      {'transfer_id': _other},
+      'It is one side of a transfer between your accounts.',
+    ),
+    (
+      'something of another kind',
+      {
+        'kind': 'large',
+        'assignment': {'type': 'otherIncome'},
+      },
+      'That is only for what is everyday, "other large" or still to review.',
+    ),
   ]) {
     testApp('UC-25: $name can be read only, and it says why', (
       tester,
@@ -437,6 +499,213 @@ void main() {
       expect(find.text('Delete'), findsNothing);
     });
   }
+
+  testApp('UC-25: one with other records joined says so', (tester, app) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    final id = app.server.addTransaction(card, -3000);
+    app.server
+      ..addTransaction(card, -3000, columns: {'merged_into': id})
+      ..change();
+    await openTransaction(app, '-30.00');
+
+    expect(
+      find.text('Other records of the same transaction are joined with it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edit'), findsNothing);
+  });
+
+  for (final (minor, amount, hint) in [
+    (-3000, '-30.00', 'An expense instead of an income?'),
+    (3000, '+30.00', 'An income instead of an expense?'),
+  ]) {
+    testApp('UC-25: how to make another kind of $amount', (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      app.server
+        ..addTransaction(card, minor)
+        ..change();
+      await openEdit(app, amount);
+
+      expect(
+        find.text('$hint Delete the record and enter it again.'),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testApp('UC-25: "Done" closes the keyboard and saves nothing', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server
+      ..addTransaction(card, -3000)
+      ..change();
+    await openEdit(app, '-30.00');
+    await enter(app, '25');
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await app.act(
+      () => tester.testTextInput.receiveAction(TextInputAction.done),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(app.server.requests, isNot(contains(_command)));
+    expect(became('1,000.00', '1,005.00'), findsOneWidget);
+    await app.tap(find.text('Save'));
+    await app.waitFor(became('-30.00', '-25.00'));
+  });
+
+  testApp('UC-25: a transaction that goes while it is edited says so', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    final id = app.server.addTransaction(card, -3000);
+    app.server.change();
+    await openEdit(app, '-30.00');
+    await enter(app, '25');
+
+    app.server.transactions[id]!['deleted_at'] = _before;
+    app.server.change();
+
+    await app.waitFor(find.text('This transaction is not here any more'));
+    expect(find.byType(EditTransactionScreen), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testApp('UC-25: an archived account of the transaction stays, and only the '
+      'amount is sent', (tester, app) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server
+      ..addTransaction(card, -3000)
+      ..change();
+    await openEdit(app, '-30.00');
+
+    await archive(app, card);
+    expect(find.text('Card'), findsOneWidget);
+    expect(find.text('Nothing has changed yet.'), findsOneWidget);
+    await enter(app, '25');
+    await app.tap(find.text('Save'));
+    await app.waitFor(became('-30.00', '-25.00'));
+
+    expect(payload(app).keys, ['transactionId', 'amount']);
+  });
+
+  testApp('UC-25: a chosen account that is archived is not replaced silently', (
+    tester,
+    app,
+  ) async {
+    final (:card, :cash, :savings) = await openFeed(app);
+    app.server
+      ..addTransaction(card, -3000)
+      ..change();
+    await openEdit(app, '-30.00');
+    await choose(app, 'Card', 'Cash');
+
+    await archive(app, cash);
+    expect(find.text('Cash'), findsOneWidget);
+    expect(find.text('This account was deleted or archived.'), findsOneWidget);
+    expect(app.canSubmit, isFalse);
+    await choose(app, 'Cash', 'Pillow');
+    await app.tap(find.text('Save'));
+    await app.waitFor(became('Card', 'Pillow'));
+
+    expect(payload(app)['accountId'], savings);
+  });
+
+  testApp(
+    'UC-25: what will change is counted from the transaction as it is now',
+    (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final id = app.server.addTransaction(card, -3000);
+      app.server.change();
+      await openEdit(app, '-30.00');
+      await choose(app, 'Card', 'Cash');
+
+      // Another device has made it 20.
+      Future<void> makeIt20() async {
+        app.server.transactions[id]!['amount'] = -2000;
+        app.server.balances[card] = 101000;
+        app.server.change();
+      }
+
+      await makeIt20();
+      await app.waitFor(became('1,010.00', '1,030.00'));
+      expect(became('200.00', '180.00'), findsOneWidget);
+      await app.tap(find.byTooltip('Back'));
+      await app.waitFor(find.text('Delete'));
+
+      app.server.transactions[id]!['amount'] = -3000;
+      app.server.balances[card] = 100000;
+      app.server.change();
+      await app.waitFor(find.text('-30.00'));
+      await app.tap(find.text('Delete'));
+      await app.waitFor(became('1,000.00', '1,030.00'));
+      await makeIt20();
+      await app.waitFor(became('1,010.00', '1,030.00'));
+      expect(find.text('-20.00'), findsOneWidget);
+    },
+  );
+
+  testApp('UC-25: another time of the same day is sent without the day', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server
+      ..addTransaction(card, -3000)
+      ..change();
+    await openEdit(app, '-30.00');
+    // The clock is typed there.
+    tester.view.physicalSize = const Size(320, 2400);
+    await tester.pumpAndSettle();
+    await app.tap(find.text('Today, 11:00'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('OK'));
+    await app.waitFor(find.byType(TimePickerDialog));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(TimePickerDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      '12',
+    );
+    await app.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('Save'));
+    await app.waitFor(find.byType(TransactionScreen));
+
+    expect(payload(app).keys, ['transactionId', 'time']);
+    expect(payload(app)['time'], '12:00');
+  });
+
+  testApp('UC-25: a transaction of a closed period warns at once', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server
+      ..addTransaction(
+        card,
+        -3000,
+        at: '2026-12-10T10:00:00.000Z',
+        on: '2026-12-10',
+      )
+      ..change();
+    await openEdit(app, '-30.00');
+
+    expect(find.text('Period closed'), findsOneWidget);
+    // It leaves the closed one, that changes too.
+    await chooseDay(app, 'Dec 10, 11:00', 20);
+    expect(find.text('Period closed'), findsOneWidget);
+  });
 
   testApp('a wide window has two columns, a low one scrolls', (
     tester,
@@ -497,7 +766,7 @@ void main() {
     await app.waitFor(find.byType(TextField));
     await tester.pumpAndSettle();
     await enter(app, '25');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await press(find.text('Save'));
 
     await app.waitFor(became('-30.00', '-25.00'));
     expect(

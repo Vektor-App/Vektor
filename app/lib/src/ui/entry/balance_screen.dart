@@ -80,7 +80,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
         timeZone: timeZone,
         title: texts.balanceTitle,
         chosen: _accountId,
-        builder: (context, shown, account) {
+        builder: (context, shown, account, {required isGone}) {
           final counted = _counted(shown.feed, account.id);
           final amount = AmountField.parse(
             _amount.text,
@@ -94,7 +94,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
           return CommandForm(
             data: data,
             send: data.record,
-            command: amount == null
+            command: amount == null || isGone
                 ? null
                 : (id) => RecordBalance(
                     id,
@@ -103,7 +103,11 @@ class _BalanceScreenState extends State<BalanceScreen> {
                     kind: _kind,
                     at: data.now(),
                   ),
-            missing: amount == null ? texts.accountBalanceMissing : null,
+            missing: amount == null
+                ? texts.accountBalanceMissing
+                : isGone
+                ? texts.entryAccountMissing
+                : null,
             header: (_) => BackHeader(
               title: texts.balanceTitle,
               subtitle: account.name,
@@ -138,6 +142,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
                     AccountField(
                       accounts: shown.accounts,
                       value: account,
+                      error: isGone ? texts.entryAccountGone : null,
                       onChanged: (id) => setState(() => _accountId = id),
                     ),
                     ChipField(

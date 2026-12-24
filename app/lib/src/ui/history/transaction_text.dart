@@ -34,6 +34,27 @@ String? transactionKindText(
   _ => null,
 };
 
+/// Why a transaction cannot be edited or deleted.
+String transactionLockText(
+  AppLocalizations texts,
+  AccountTransaction transaction,
+) => switch (transaction) {
+  AccountTransaction(kind: TransactionKind.discrepancy) =>
+    texts.transactionLockedUnknown,
+  AccountTransaction(isHold: true) => texts.transactionLockedHold,
+  AccountTransaction(source: != BalanceSource.manual) =>
+    texts.transactionLockedText,
+  AccountTransaction(isTransfer: true) ||
+  AccountTransaction(
+    assignment: OwnTransfer(),
+  ) => texts.transactionLockedTransfer,
+  AccountTransaction(isMerged: true) => texts.transactionLockedMerged,
+  AccountTransaction(assignment: Payout()) => texts.transactionLockedPayout,
+  AccountTransaction(assignment: PaymentPaid()) =>
+    texts.transactionLockedPayment,
+  _ => texts.transactionLockedOther,
+};
+
 /// `14:20`, null for a line of a statement.
 String? transactionTimeText(
   BuildContext context,

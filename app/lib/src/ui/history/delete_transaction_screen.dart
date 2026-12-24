@@ -31,21 +31,32 @@ class DeleteTransactionScreen extends StatelessWidget {
   /// Of the user.
   final String timeZone;
 
-  /// One that can be corrected.
+  /// One that can be corrected, as it was when the screen was opened.
   final AccountTransaction transaction;
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: data.transactions,
+      builder: (context, all) => _buildForm(
+        context,
+        // After the deletion it is not there any more.
+        all.data?.where((other) => other.id == transaction.id).firstOrNull ??
+            transaction,
+      ),
+    );
+  }
+
+  Widget _buildForm(BuildContext context, AccountTransaction transaction) {
     final texts = AppLocalizations.of(context);
-    final AccountTransaction(:id, :accountId, :minor, :occurredAt) =
-        transaction;
 
     return FeedDataBuilder(
       data: data,
       timeZone: timeZone,
       builder: (context, shown) => CommandForm(
         data: data,
-        command: (command) => DeleteTransaction(command, transactionId: id),
+        command: (command) =>
+            DeleteTransaction(command, transactionId: transaction.id),
         header: (_) => BackHeader(title: texts.transactionDeleteTitle),
         label: texts.deleteAction,
         runningLabel: texts.deleteRunning,
@@ -61,7 +72,7 @@ class DeleteTransactionScreen extends StatelessWidget {
               transaction: transaction,
               accountName:
                   shown.accounts
-                      .where((account) => account.id == accountId)
+                      .where((account) => account.id == transaction.accountId)
                       .firstOrNull
                       ?.name ??
                   texts.transactionNoAccount,
@@ -72,11 +83,7 @@ class DeleteTransactionScreen extends StatelessWidget {
             BalanceEffect(
               shown: shown,
               timeZone: timeZone,
-              was: (
-                accountId: accountId,
-                amount: Money(minor, currency),
-                at: occurredAt!,
-              ),
+              was: placeOf(transaction, currency),
               becomes: null,
             ),
             if (isInClosedPeriod(shown.feed, transaction.occurredOn))

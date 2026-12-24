@@ -288,6 +288,34 @@ void main() {
     );
   });
 
+  for (final (name, open) in [
+    ('a transaction', openEntry),
+    ('a balance', openBalance),
+  ]) {
+    testApp('the account of $name does not change by itself', (
+      tester,
+      app,
+    ) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      await open(app);
+      await type(tester, '24');
+      expect(find.text('Card'), findsWidgets);
+
+      await archive(app, card);
+      expect(find.text('Cash'), findsNothing);
+      expect(
+        find.text('This account was deleted or archived.'),
+        findsOneWidget,
+      );
+      expect(app.canSubmit, isFalse);
+
+      await choose(app, 'Card', 'Cash');
+      expect(find.textContaining('was deleted or archived'), findsNothing);
+      final command = await save(app);
+      expect((command['payload']! as Map)['accountId'], cash);
+    });
+  }
+
   testApp('the first period has no closed one before it', (tester, app) async {
     await openFeed(app);
     app.server.editFeed = (feed) => FeedView(

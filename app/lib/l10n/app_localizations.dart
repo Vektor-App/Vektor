@@ -2416,6 +2416,78 @@ abstract class AppLocalizations {
   /// **'It is the difference between a balance and what the app had counted.'**
   String get transactionLockedUnknown;
 
+  /// No description provided for @entryAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This account was deleted or archived.'**
+  String get entryAccountGone;
+
+  /// No description provided for @entryAccountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another account.'**
+  String get entryAccountMissing;
+
+  /// No description provided for @historyNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'The transactions are not loaded yet'**
+  String get historyNotLoaded;
+
+  /// No description provided for @historyNotLoadedText.
+  ///
+  /// In en, this message translates to:
+  /// **'They appear as soon as there is a connection.'**
+  String get historyNotLoadedText;
+
+  /// No description provided for @transactionLockedHold.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank has not posted it yet.'**
+  String get transactionLockedHold;
+
+  /// No description provided for @transactionLockedPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a payout: the plan is counted from it.'**
+  String get transactionLockedPayout;
+
+  /// No description provided for @transactionLockedPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.'**
+  String get transactionLockedPayment;
+
+  /// No description provided for @transactionLockedTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of a transfer between your accounts.'**
+  String get transactionLockedTransfer;
+
+  /// No description provided for @transactionLockedMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Other records of the same transaction are joined with it.'**
+  String get transactionLockedMerged;
+
+  /// No description provided for @transactionLockedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'That is only for what is everyday, \"other large\" or still to review.'**
+  String get transactionLockedOther;
+
+  /// No description provided for @transactionWrongExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'An expense instead of an income? Delete the record and enter it again.'**
+  String get transactionWrongExpense;
+
+  /// No description provided for @transactionWrongIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'An income instead of an expense? Delete the record and enter it again.'**
+  String get transactionWrongIncome;
+
   /// No description provided for @transactionGone.
   ///
   /// In en, this message translates to:

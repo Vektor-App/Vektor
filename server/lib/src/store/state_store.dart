@@ -61,7 +61,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       await db.query(r'''
       SELECT id::text, account_id::text, coalesce(remaining, amount) AS amount,
         occurred_at, occurred_on, status, assignment, transfer_id::text,
-        merged_into IS NOT NULL AS is_merged,
+        source, notification_key, statement_key, merged_into::text,
         deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text
       FROM transactions WHERE user_id = $1::uuid ORDER BY rev
       ''', user),

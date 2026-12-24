@@ -7,6 +7,7 @@ import '../store/state_store.dart';
 import 'balance_calculator.dart';
 import 'can_spend_calculator.dart';
 import 'forecaster.dart';
+import 'payment_matcher.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
@@ -79,6 +80,7 @@ class FeedBuilder {
       ),
       canSpend: canSpend,
       payouts: Forecaster.forecast(state, canSpend, everydayLeft, today),
+      suggestions: PaymentMatcher.suggestions(state, canSpend, today),
     );
   }
 

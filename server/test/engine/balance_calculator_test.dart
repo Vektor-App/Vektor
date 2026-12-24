@@ -273,7 +273,7 @@ void main() {
         state(
           snapshots: [balance(1000, '12-15 10:00')],
           transactions: [
-            tx(-1, '12-16', id: 'a', isMerged: true),
+            tx(-1, '12-16', id: 'a', mergedInto: 'b'),
             tx(-2, '12-16', id: 'b', isDeleted: true),
             tx(-4, '12-16', id: 'c'),
           ],

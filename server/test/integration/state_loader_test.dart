@@ -180,6 +180,27 @@ void main() {
     expect(everyday, 4);
   });
 
+  test('a transaction has what the matchers compare', () async {
+    await addAccounts();
+    await addTransactions(', notification_key, statement_key, merged_into', [
+      "'${_id(100)}', '$_card', -1, '2026-12-20 10:00Z', '2026-12-20', "
+          "'posted', 'notification', 'everyday', 'key', NULL, NULL",
+      "'${_id(101)}', '$_card', -1, NULL, '2026-12-21', "
+          "'posted', 'statement', 'everyday', NULL, 'line', '${_id(100)}'",
+    ]);
+
+    expect(
+      [
+        for (final t in (await load()).transactions)
+          (t.source, t.notificationKey, t.statementKey, t.mergedInto),
+      ],
+      [
+        (BalanceSource.notification, 'key', null, null),
+        (BalanceSource.statement, null, 'line', _id(100)),
+      ],
+    );
+  });
+
   test('a statement is the posted balance of the end of its day', () async {
     await addAccounts();
     await openPeriod();

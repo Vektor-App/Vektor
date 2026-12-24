@@ -34,6 +34,7 @@ UserState state({
   List<ConfirmedPayout> payouts = const [],
   List<ItemMark> itemMarks = const [],
   List<Deviation> deviations = const [],
+  List<(String, String)> dismissedPairs = const [],
 }) => UserState(
   rev: 1,
   currency: currencies['EUR']!,
@@ -48,6 +49,7 @@ UserState state({
   payouts: payouts,
   itemMarks: itemMarks,
   deviations: deviations,
+  dismissedPairs: dismissedPairs,
 );
 
 /// An available balance of a notification or a manual entry.
@@ -88,24 +90,32 @@ Transaction tx(
   String when, {
   String id = 'tx',
   String account = card,
+  BalanceSource source = BalanceSource.notification,
   TransactionStatus status = TransactionStatus.posted,
   Assignment? assignment,
   String? transferId,
-  bool isMerged = false,
+  String? mergedInto,
   bool isDeleted = false,
   String? discrepancyOf,
+  String? notificationKey,
+  String? statementKey,
+  String? importId,
 }) => Transaction(
   id: id,
   accountId: account,
   amount: eur(amount),
+  source: source,
   occurredAt: when.contains(' ') ? at(when) : null,
   occurredOn: day(when.split(' ').first),
   status: status,
   assignment: assignment,
   transferId: transferId,
-  isMerged: isMerged,
+  mergedInto: mergedInto,
   isDeleted: isDeleted,
   discrepancyOf: discrepancyOf,
+  notificationKey: notificationKey,
+  statementKey: statementKey,
+  importId: importId,
 );
 
 PeriodRef initialPeriod(String start, {String? next}) => PeriodRef(

@@ -19,6 +19,7 @@ class UserState {
     this.payouts = const [],
     this.itemMarks = const [],
     this.deviations = const [],
+    this.dismissedPairs = const [],
   });
 
   final int rev;
@@ -43,6 +44,9 @@ class UserState {
   final List<ConfirmedPayout> payouts;
   final List<ItemMark> itemMarks;
   final List<Deviation> deviations;
+
+  /// The transactions that the user called different, by their ids.
+  final List<(String, String)> dismissedPairs;
 
   /// An archived account is in no calculation.
   late final List<Account> activeAccounts = [
@@ -74,6 +78,9 @@ class UserState {
 
   List<Transaction> transactionsOf(String accountId) =>
       _countedTransactions[accountId] ?? const [];
+
+  bool isDismissed(String a, String b) =>
+      dismissedPairs.any((pair) => pair == (a, b) || pair == (b, a));
 
   /// Whether the user, a rule or a merged transfer said what [transaction] was
   /// for. The rest is everyday spending (UC-4.6).
@@ -155,14 +162,18 @@ class Transaction {
     required this.id,
     required this.accountId,
     required this.amount,
+    required this.source,
     this.occurredAt,
     required this.occurredOn,
     this.status = TransactionStatus.posted,
     this.assignment,
     this.transferId,
-    this.isMerged = false,
+    this.mergedInto,
     this.isDeleted = false,
     this.discrepancyOf,
+    this.notificationKey,
+    this.statementKey,
+    this.importId,
   });
 
   final String id;
@@ -170,6 +181,7 @@ class Transaction {
 
   /// Negative for an expense.
   final Money amount;
+  final BalanceSource source;
 
   /// Null for a statement line with only a date.
   final DateTime? occurredAt;
@@ -180,15 +192,22 @@ class Transaction {
   final Assignment? assignment;
   final String? transferId;
 
-  /// Merged into another transaction that counts instead.
-  final bool isMerged;
+  /// The transaction that counts instead of this one.
+  final String? mergedInto;
   final bool isDeleted;
 
   /// The snapshot whose difference from the calculated balance it stands for.
   final String? discrepancyOf;
 
+  /// A bank app can use one key for several notifications.
+  final String? notificationKey;
+
+  /// Which line of a statement it is, and the import that brought it.
+  final String? statementKey;
+  final String? importId;
+
   bool get isEffective =>
-      status != TransactionStatus.cancelled && !isMerged && !isDeleted;
+      status != TransactionStatus.cancelled && mergedInto == null && !isDeleted;
 }
 
 class Transfer {

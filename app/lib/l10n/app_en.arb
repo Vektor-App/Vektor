@@ -400,10 +400,146 @@
   "feedNoIncome": "No forecast yet",
   "feedNoIncomeText": "You will enter the payout day and the income you expect in the Plan section. It is not ready yet.",
   "feedNotCounted": "The numbers cannot be calculated",
-  "feedNotCountedText": "The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.",
+  "feedNotCountedText": "The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.",
   "feedOpenAccounts": "Open the accounts",
   "feedUnreadable": "Update the app",
   "feedUnreadableText": "The feed comes from a newer version, this one cannot read it.",
+  "feedAdd": "Add an expense or income",
+  "feedProvisional": "Provisional: not everything is sent yet",
+  "feedUnsent": "What you entered is saved on this device, sent later",
+  "feedUnsentText": "Then the numbers are calculated again.",
+  "feedRefused": "Not sent: {reason}",
+  "@feedRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "feedRefusedAccount": "the account was deleted or archived",
+  "feedRefusedAccountText": "Enter the record again with another account.",
+  "feedRefusedFuture": "its time has not come yet",
+  "feedRefusedFutureText": "Check the clock of this device and enter the record again.",
+  "feedRefusedOther": "the server has not accepted it",
+  "feedRefusedOtherText": "Enter the record again.",
+  "feedRefusedBalance": "Balance {amount}",
+  "@feedRefusedBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedDiscard": "Discard",
+  "feedDiscardTitle": "Discard the record?",
+  "feedDiscardWarning": "It is only on this device",
+  "feedDiscardWarningText": "After this it cannot be brought back. If you need it, enter it again first.",
+  "feedDiscardKeep": "Keep it",
+  "feedDiscardOf": "Discard the record {record}",
+  "@feedDiscardOf": {
+    "placeholders": {
+      "record": {
+        "type": "String"
+      }
+    }
+  },
+  "feedEnterBalance": "Enter balance",
+  "feedEnterBalanceOf": "Enter the balance of {name}",
+  "@feedEnterBalanceOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "entryTitle": "Add",
+  "entryTransaction": "Transaction",
+  "entryExpense": "Expense",
+  "entryIncome": "Income",
+  "entryAmount": "Amount",
+  "entryAccount": "Account",
+  "entryWhen": "When",
+  "entryToday": "Today, {time}",
+  "@entryToday": {
+    "placeholders": {
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "entryFuture": "This time has not come yet. For the future there is the plan.",
+  "entryFutureMissing": "Choose the present time or an earlier one.",
+  "entryKind": "What it is",
+  "entryEveryday": "Everyday",
+  "entryReview": "Review later",
+  "entryClosed": "Period closed",
+  "entryClosedText": "Only its fact will change, the plan does not change.",
+  "entrySaveClosed": "Save to the closed period",
+  "entryOffline": "Saved on this device, sent later",
+  "entryBalanceInstead": "Enter a balance instead",
+  "balanceTitle": "Enter a balance",
+  "balanceNow": "In the account now",
+  "balanceCounted": "The app counts {amount}",
+  "@balanceCounted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceKind": "Which balance",
+  "balanceKindAvailable": "Available",
+  "balanceKindPosted": "Posted",
+  "balanceSmallOut": "{amount} goes to everyday spending",
+  "@balanceSmallOut": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceSmallIn": "{amount} makes everyday spending smaller",
+  "@balanceSmallIn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceSmallText": "Nothing to review.",
+  "balanceLargeOut": "{amount} is not accounted for",
+  "@balanceLargeOut": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceLargeOutText": "It is at or above your threshold of {threshold}. After saving it waits in the review queue.",
+  "@balanceLargeOutText": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceLargeIn": "{amount} came from somewhere",
+  "@balanceLargeIn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceLargeInText": "It is at or above your threshold of {threshold}. After saving it waits in the review queue as an inflow.",
+  "@balanceLargeInText": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
   "breakdownUntilPayout": "Until payout",
   "breakdownPerDay": "{amount} per day, {count, plural, =1{1 day left} other{{count} days left}}",
   "@breakdownPerDay": {

@@ -1,0 +1,208 @@
+import '../commands/command.dart';
+import '../feed_view/can_spend_view.dart';
+import '../feed_view/feed_view.dart';
+import '../limits.dart';
+import '../money/money.dart';
+
+/// A record of this device that the feed of the server does not have yet. A
+/// notification with a balance is two of them.
+sealed class PendingRecord {
+  const PendingRecord({required this.accountId});
+
+  final String accountId;
+}
+
+class PendingTransaction extends PendingRecord {
+  const PendingTransaction({
+    required super.accountId,
+    required this.amount,
+    required this.occurredAt,
+    this.isHold = false,
+    this.notificationKey,
+    this.replacesKnownHold = false,
+  });
+
+  /// Negative for an expense.
+  final Money amount;
+  final DateTime occurredAt;
+  final bool isHold;
+
+  /// The posting of a hold has the same one.
+  final String? notificationKey;
+
+  /// It is the posting of a hold that the server has.
+  final bool replacesKnownHold;
+}
+
+class PendingBalance extends PendingRecord {
+  const PendingBalance({
+    required super.accountId,
+    required this.amount,
+    required this.kind,
+    required this.at,
+    required this.source,
+  });
+
+  final Money amount;
+  final BalanceKind kind;
+  final DateTime at;
+  final BalanceSource source;
+}
+
+/// The numbers of the server with what this device has not sent yet (D-2).
+abstract final class ProvisionalFeed {
+  /// The [records] are in the order of their creation. Throws [MoneyOutOfRange]
+  /// like every sum.
+  static FeedView apply(FeedView feed, List<PendingRecord> records) {
+    if (records.isEmpty) return feed;
+
+    final CurrentPeriodView(:kind, :start, :reviewCount, :everydayLeft) =
+        feed.current;
+    final balances = {
+      for (final balance in feed.current.balances) balance.accountId: balance,
+    };
+    final holds = <(String, String?, Money)>[];
+
+    for (final record in records) {
+      final balance = balances[record.accountId];
+      if (balance == null) continue;
+
+      balances[record.accountId] = switch (record) {
+        PendingTransaction() => _add(balance, record, holds),
+        PendingBalance() => _replace(balance, record),
+      };
+    }
+
+    return FeedView(
+      rev: feed.rev,
+      computedFor: feed.computedFor,
+      current: CurrentPeriodView(
+        kind: kind,
+        start: start,
+        balances: [...balances.values],
+        reviewCount: reviewCount,
+        everydayLeft: everydayLeft,
+      ),
+      canSpend: _canSpend(feed.canSpend, balances, records),
+      payouts: feed.payouts,
+      warnings: feed.warnings,
+      suggestions: feed.suggestions,
+      hints: feed.hints,
+      provisional: true,
+    );
+  }
+
+  /// [holds] are the unsent ones without a posting.
+  static BalanceView _add(
+    BalanceView balance,
+    PendingTransaction record,
+    List<(String, String?, Money)> holds,
+  ) {
+    final PendingTransaction(:accountId, :amount, :isHold, :notificationKey) =
+        record;
+    final BalanceView(:available, :posted) = balance;
+    final hold = (accountId, notificationKey, amount);
+    final isReplacing =
+        record.replacesKnownHold ||
+        !isHold && notificationKey != null && holds.remove(hold);
+    if (isHold) holds.add(hold);
+
+    // Else the balance of the account has it already.
+    final isAfter = record.occurredAt.isAfter(balance.asOf);
+    final isCounted = !isReplacing && (isAfter || isHold && posted != null);
+
+    return BalanceView(
+      accountId: accountId,
+      available: isCounted ? available + amount : available,
+      posted: posted != null && !isHold && isAfter ? posted + amount : posted,
+      source: balance.source,
+      asOf: balance.asOf,
+      holds: isHold
+          ? balance.holds + amount
+          : isReplacing
+          ? balance.holds - amount
+          : balance.holds,
+    );
+  }
+
+  static BalanceView _replace(BalanceView balance, PendingBalance record) {
+    final PendingBalance(:amount, :kind, :at, :source) = record;
+    // Another device has entered a newer one.
+    if (at.isBefore(balance.asOf)) return balance;
+
+    final isPosted = kind == BalanceKind.posted;
+
+    return BalanceView(
+      accountId: balance.accountId,
+      // The holds are not in a posted one.
+      available: isPosted ? amount + balance.holds : amount,
+      posted: isPosted ? amount : null,
+      source: source,
+      asOf: at,
+      holds: balance.holds,
+    );
+  }
+
+  static CanSpendView _canSpend(
+    CanSpendView view,
+    Map<String, BalanceView> balances,
+    List<PendingRecord> records,
+  ) {
+    var untilPayout = view.untilPayout;
+    final terms = <CanSpendTerm>[];
+
+    for (final term in view.terms) {
+      final next = term.kind == CanSpendTermKind.balances
+          ? _everyday(term, balances)
+          : term;
+      untilPayout += next.amount - term.amount;
+      terms.add(next);
+    }
+
+    return CanSpendView(
+      untilPayout: untilPayout,
+      terms: terms,
+      nextExpectedPayout: view.nextExpectedPayout,
+      delayed: view.delayed,
+      balanceAsOf: view.balanceAsOf == null
+          ? null
+          : _oldBalance(view, balances, records),
+    );
+  }
+
+  static CanSpendTerm _everyday(
+    CanSpendTerm term,
+    Map<String, BalanceView> balances,
+  ) {
+    final items = [
+      for (final CanSpendItem(:id, :amount) in term.items)
+        CanSpendItem(id: id, amount: balances[id]?.available ?? amount),
+    ];
+    final zero = Money(0, term.amount.currency);
+
+    return CanSpendTerm(
+      kind: term.kind,
+      amount: items.fold(zero, (sum, item) => sum + item.amount),
+      items: items,
+    );
+  }
+
+  /// The moment of the oldest everyday balance, if it was still too old when the
+  /// last of the unsent balances was entered.
+  static DateTime? _oldBalance(
+    CanSpendView view,
+    Map<String, BalanceView> balances,
+    List<PendingRecord> records,
+  ) {
+    final now = records.whereType<PendingBalance>().lastOrNull?.at;
+    final moments = [
+      for (final term in view.terms)
+        if (term.kind == CanSpendTermKind.balances)
+          for (final item in term.items) ?balances[item.id]?.asOf,
+    ]..sort();
+    final oldest = moments.firstOrNull;
+    if (now == null || oldest == null) return view.balanceAsOf;
+
+    return now.difference(oldest) > oldBalanceAfter ? oldest : null;
+  }
+}

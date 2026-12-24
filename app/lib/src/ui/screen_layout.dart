@@ -7,12 +7,15 @@ import 'theme.dart';
 import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
-/// the whole screen scrolls. On a wide window it is a column of phone size.
+/// the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay above
+/// the keyboard. On a wide window it is a column of phone size.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
     this.header,
     this.actions = const [],
+    this.keyboardAction,
+    this.keyboardNote,
     super.key,
   });
 
@@ -20,42 +23,81 @@ class ScreenLayout extends StatelessWidget {
   final List<Widget> children;
   final List<Widget> actions;
 
+  /// The one of [actions] that has to be seen while the user types.
+  final Widget? keyboardAction;
+
+  /// The one of [actions] that says why [keyboardAction] cannot be pressed.
+  final Widget? keyboardNote;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
-          // Not `SliverFillRemaining`: it asks for the height before the layout,
-          // which the `LayoutBuilder` of a title cannot tell.
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.screenEdge,
-                vertical: AppSpace.cardPadding,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: max(
-                    0,
-                    constraints.maxHeight - 2 * AppSpace.cardPadding,
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final height = MediaQuery.sizeOf(context).height - keyboard;
+    // On less than [min] it would leave no line of the field.
+    bool hasRoom(double min) =>
+        keyboard > 0 && height >= MediaQuery.textScalerOf(context).scale(min);
+    final held = [
+      if (hasRoom(180)) ?keyboardNote,
+      if (hasRoom(140)) ?keyboardAction,
+    ];
+    final rest = [
+      for (final action in actions)
+        if (!held.contains(action)) action,
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Not `SliverFillRemaining`: it asks for the height before the
+                // layout, which the `LayoutBuilder` of a title cannot tell.
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.screenEdge,
+                        vertical: AppSpace.cardPadding,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: max(
+                            0,
+                            constraints.maxHeight - 2 * AppSpace.cardPadding,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          spacing: 2 * AppSpace.betweenCards,
+                          children: [
+                            _Blocks([?header, ...children]),
+                            if (rest.isNotEmpty) _Blocks(rest),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  spacing: 2 * AppSpace.betweenCards,
-                  children: [
-                    _Blocks([?header, ...children]),
-                    if (actions.isNotEmpty) _Blocks(actions),
-                  ],
-                ),
-              ),
+                if (held.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.screenEdge,
+                      vertical: AppSpace.inline,
+                    ),
+                    // On the web a touch outside the field closes the keyboard:
+                    // the button would move away from under the finger.
+                    child: TextFieldTapRegion(child: _Blocks(held)),
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Blocks extends StatelessWidget {

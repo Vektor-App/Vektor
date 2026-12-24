@@ -91,6 +91,25 @@ test('a browser that keeps no data gets an explanation', async ({ page }) => {
   await expect(page.getByText('does not let Vektor keep data')).toBeVisible();
 });
 
+/** Which fonts the page loads, and which pages have a character without one. */
+const watchFonts = (page: Page) => {
+  const fonts: string[] = [];
+  const undrawn: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/fonts/')) {
+      fonts.push(`${response.status()} ${pathname}`);
+    }
+  });
+  page.on('console', (message) => {
+    if (message.text().includes('Could not find a set of Noto fonts')) {
+      undrawn.push(page.url());
+    }
+  });
+
+  return { fonts, undrawn };
+};
+
 test('the sign of every currency is drawn', async ({ page }) => {
   test.slow();
 
@@ -112,19 +131,7 @@ test('the sign of every currency is drawn', async ({ page }) => {
   const texts = new Set(signs.map((sign) => sign?.value ?? ''));
   expect(texts).toContain('₴');
 
-  const fonts: string[] = [];
-  const undrawn: string[] = [];
-  page.on('response', (response) => {
-    const { pathname } = new URL(response.url());
-    if (pathname.startsWith('/fonts/')) {
-      fonts.push(`${response.status()} ${pathname}`);
-    }
-  });
-  page.on('console', (message) => {
-    if (message.text().includes('Could not find a set of Noto fonts')) {
-      undrawn.push(page.url());
-    }
-  });
+  const { fonts, undrawn } = watchFonts(page);
 
   // Every sign alone: the engine picks a font for all the characters of a page,
   // and one of several fonts may have the sign. ASCII needs no other font.
@@ -138,6 +145,20 @@ test('the sign of every currency is drawn', async ({ page }) => {
   }
 
   expect(fonts).not.toEqual([]);
+  expect(fonts.filter((font) => !font.startsWith('200 '))).toEqual([]);
+  expect(undrawn).toEqual([]);
+});
+
+test('a name with an emoji is drawn', async ({ page }) => {
+  const { fonts, undrawn } = watchFonts(page);
+  const name = 'Кава з друзями ☕🥐 👨‍👩‍👧 🇺🇦';
+
+  await page.goto(`${url}/?text=${encodeURIComponent(name)}`);
+  await showText(page);
+  await expect(page.getByText(name)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  expect(fonts).toContainEqual(expect.stringMatching(/^200 .*notocoloremoji/));
   expect(fonts.filter((font) => !font.startsWith('200 '))).toEqual([]);
   expect(undrawn).toEqual([]);
 });

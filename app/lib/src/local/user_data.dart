@@ -8,9 +8,10 @@ import 'account.dart';
 import 'local_db.dart';
 import 'settings.dart';
 
-/// The feed on this device. Without a [view] the server could not compute it, or
-/// it [isUnreadable]: it is of a newer version than the app.
-typedef SavedFeed = ({FeedView? view, bool isUnreadable});
+/// The feed on this device. Without a [view] it could not be computed, or it
+/// [isUnreadable]: it is of a newer version than the app. [hasUnsent]: the server
+/// does not have every record of this device yet.
+typedef SavedFeed = ({FeedView? view, bool isUnreadable, bool hasUnsent});
 
 /// What the screens read of the data of a user, and how they change it.
 class UserData {
@@ -51,8 +52,12 @@ class UserData {
       .watchRows(_db.accounts, Account.fromJson)
       .map((rows) => rows.isNotEmpty);
 
-  /// As the server has computed it last.
+  /// As the server has computed it last, with the records of this device that it
+  /// does not have yet.
   late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
+
+  /// The records that the server has refused, until [discard].
+  late final Stream<List<OutboxEntry>> refused = _db.watchRefused();
 
   /// Of the [feed], by the id of the account.
   late final Stream<Map<String, BalanceView>> balances = feed.map(
@@ -63,9 +68,23 @@ class UserData {
     },
   );
 
+  /// The id of the account of the last transaction that was entered here.
+  late final Stream<String?> lastAccount = _db.watchLastAccount();
+
   DateTime now() => _clock.now();
 
   CommandId newCommandId() => CommandId.random(_random);
+
+  /// Saves an entry on this device; it is sent as soon as there is a connection.
+  Future<void> record(Command command) async {
+    if (command case RecordTransaction(:final accountId)) {
+      await _db.saveLastAccount(accountId);
+    }
+
+    await engine.record(command);
+  }
+
+  Future<void> discard(CommandId id) => _db.discard(id);
 
   /// Needs a connection. Completes when the change is in the replica too, so the
   /// screens show it. Throws [ServerUnavailable] also when it was saved but does
@@ -125,13 +144,41 @@ int _byName(Account a, Account b) {
   return byName == 0 ? a.id.compareTo(b.id) : byName;
 }
 
-SavedFeed _readFeed(Map<String, Object?>? json) {
+SavedFeed _readFeed(CachedFeed cached) {
+  final (feed: json, :unsent) = cached;
+  final hasUnsent = unsent.isNotEmpty;
+  if (json == null) {
+    return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
+  }
+
   try {
-    return (
-      view: json == null ? null : FeedView.fromJson(json),
-      isUnreadable: false,
-    );
+    final view = ProvisionalFeed.apply(FeedView.fromJson(json), [
+      for (final command in unsent) ?_pendingRecord(command),
+    ]);
+
+    return (view: view, isUnreadable: false, hasUnsent: hasUnsent);
+  } on MoneyOutOfRange {
+    return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
   } on DomainError {
-    return (view: null, isUnreadable: true);
+    return (view: null, isUnreadable: true, hasUnsent: hasUnsent);
   }
 }
+
+/// Null when it does not change a number of the feed.
+PendingRecord? _pendingRecord(Command command) => switch (command) {
+  RecordTransaction(:final accountId, :final amount, :final occurredAt) =>
+    PendingTransaction(
+      accountId: accountId,
+      amount: amount,
+      occurredAt: occurredAt,
+    ),
+  RecordBalance(:final accountId, :final amount, :final kind, :final at) =>
+    PendingBalance(
+      accountId: accountId,
+      amount: amount,
+      kind: kind,
+      at: at,
+      source: BalanceSource.manual,
+    ),
+  _ => null,
+};

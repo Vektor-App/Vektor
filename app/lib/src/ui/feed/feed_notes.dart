@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../accounts/accounts_screen.dart';
 import '../day_text.dart';
+import '../entry/balance_screen.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -57,6 +58,7 @@ class NoFeedBlock extends StatelessWidget {
     required this.isUnreadable,
     required this.data,
     required this.currency,
+    required this.timeZone,
     super.key,
   });
 
@@ -66,9 +68,15 @@ class NoFeedBlock extends StatelessWidget {
   /// The primary one.
   final Currency currency;
 
+  /// Of the user.
+  final String timeZone;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
 
     if (isUnreadable) {
       return WarningBlock(
@@ -84,16 +92,30 @@ class NoFeedBlock extends StatelessWidget {
       text: texts.feedNotCountedText,
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => AccountsScreen(data: data, currency: currency),
-            ),
+          onPressed: () => open(
+            BalanceScreen(data: data, currency: currency, timeZone: timeZone),
           ),
+          child: Text(texts.balanceTitle),
+        ),
+        TextButton(
+          onPressed: () => open(AccountsScreen(data: data, currency: currency)),
           child: Text(texts.feedOpenAccounts),
         ),
       ],
     );
   }
+}
+
+/// Some records are only on this device.
+class ProvisionalMark extends StatelessWidget {
+  const ProvisionalMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    AppLocalizations.of(context).feedProvisional,
+    style: Theme.of(context).textTheme.bodySmall
+        ?.copyWith(fontWeight: FontWeight.w700),
+  );
 }
 
 /// "Can spend" is counted from a balance that is older than 3 days.

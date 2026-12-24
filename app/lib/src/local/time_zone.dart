@@ -15,5 +15,20 @@ DateTime inTimeZone(DateTime moment, String name) =>
       final location => tz.TZDateTime.from(moment, location),
     };
 
+/// The moment when the clocks of the time zone [name] show this time.
+DateTime atClock(
+  LocalDate day,
+  String name, {
+  required int hour,
+  required int minute,
+}) {
+  final LocalDate(:year, :month, day: date) = day;
+
+  return switch (tz.timeZoneDatabase.locations[name]) {
+    null => DateTime(year, month, date, hour, minute),
+    final location => tz.TZDateTime(location, year, month, date, hour, minute),
+  };
+}
+
 /// The day that a clock shows at [time].
 LocalDate dayOf(DateTime time) => LocalDate(time.year, time.month, time.day);

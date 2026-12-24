@@ -1,0 +1,234 @@
+import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/user_data.dart';
+import '../amount_field.dart';
+import '../app_card.dart';
+import '../chip.dart';
+import '../chip_field.dart';
+import '../command_form.dart';
+import '../money_text.dart';
+import '../screen_layout.dart';
+import '../sun_block.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import 'entry_builder.dart';
+import 'entry_screen.dart';
+
+/// What is on an account now, entered by hand (UC-15). Closes with true when it
+/// is saved.
+class BalanceScreen extends StatefulWidget {
+  const BalanceScreen({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    this.accountId,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// The primary one.
+  final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
+
+  /// Another one can be chosen.
+  final String? accountId;
+
+  @override
+  State<BalanceScreen> createState() => _BalanceScreenState();
+}
+
+class _BalanceScreenState extends State<BalanceScreen> {
+  final _amount = TextEditingController();
+  late var _accountId = widget.accountId;
+  var _kind = BalanceKind.available;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  /// As the app counts it. Null when the numbers cannot be calculated.
+  Money? _counted(FeedView? feed, String accountId) {
+    final balance = feed?.current.balances
+        .where((balance) => balance.accountId == accountId)
+        .firstOrNull;
+    if (balance == null) return null;
+
+    return switch (_kind) {
+      BalanceKind.available => balance.available,
+      // The holds are not in it.
+      BalanceKind.posted => _difference(balance.available, balance.holds),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final BalanceScreen(:data, :currency, :timeZone) = widget;
+
+    return StreamBuilder(
+      stream: data.settings,
+      builder: (_, settings) => EntryBuilder(
+        data: data,
+        timeZone: timeZone,
+        title: texts.balanceTitle,
+        chosen: _accountId,
+        builder: (context, shown, account) {
+          final counted = _counted(shown.feed, account.id);
+          final amount = AmountField.parse(
+            _amount.text,
+            currency,
+            allowsNegative: true,
+          );
+          final difference = amount == null || counted == null
+              ? null
+              : _difference(amount, counted);
+
+          return CommandForm(
+            data: data,
+            send: data.record,
+            command: amount == null
+                ? null
+                : (id) => RecordBalance(
+                    id,
+                    accountId: account.id,
+                    amount: amount,
+                    kind: _kind,
+                    at: data.now(),
+                  ),
+            missing: amount == null ? texts.accountBalanceMissing : null,
+            header: (_) => BackHeader(
+              title: texts.balanceTitle,
+              subtitle: account.name,
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            label: texts.save,
+            runningLabel: texts.saving,
+            staysAboveKeyboard: true,
+            onDone: () => Navigator.of(context).pop(true),
+            builder: (_, submit) => [
+              SunBlock(
+                child: AmountField(
+                  label: texts.balanceNow,
+                  controller: _amount,
+                  currency: currency,
+                  isLarge: true,
+                  allowsNegative: true,
+                  autofocus: true,
+                  hint: counted == null
+                      ? null
+                      : texts.balanceCounted(moneyText(context, counted)),
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: submit,
+                ),
+              ),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    AccountField(
+                      accounts: shown.accounts,
+                      value: account,
+                      onChanged: (id) => setState(() => _accountId = id),
+                    ),
+                    ChipField(
+                      label: texts.balanceKind,
+                      chips: [
+                        for (final (kind, label) in [
+                          (BalanceKind.available, texts.balanceKindAvailable),
+                          (BalanceKind.posted, texts.balanceKindPosted),
+                        ])
+                          Chip(
+                            label: label,
+                            isSelected: kind == _kind,
+                            onTap: () => setState(() => _kind = kind),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (difference != null && difference.minor != 0)
+                _Difference(
+                  amount: difference,
+                  threshold: settings.data?.threshold,
+                  isEveryday: account.type == AccountType.everyday,
+                ),
+              if (shown.offlineSince != null) const OfflineNote(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Null beyond the range of [Money].
+Money? _difference(Money a, Money b) {
+  try {
+    return a - b;
+  } on MoneyOutOfRange {
+    return null;
+  }
+}
+
+/// What the server will do with a difference that is not 0.
+class _Difference extends StatelessWidget {
+  const _Difference({
+    required this.amount,
+    required this.threshold,
+    required this.isEveryday,
+  });
+
+  final Money amount;
+
+  /// Null: nothing is large.
+  final Money? threshold;
+
+  /// Of the account.
+  final bool isEveryday;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final threshold = this.threshold;
+    final isIn = !amount.isNegative;
+    final size = Money(amount.minor.abs(), amount.currency);
+    final sizeText = moneyText(context, size);
+
+    if (threshold != null && size.minor >= threshold.minor) {
+      final thresholdText = moneyText(context, threshold);
+
+      return WarningBlock(
+        tone: Tone.warn,
+        title: isIn
+            ? texts.balanceLargeIn(sizeText)
+            : texts.balanceLargeOut(sizeText),
+        text: isIn
+            ? texts.balanceLargeInText(thresholdText)
+            : texts.balanceLargeOutText(thresholdText),
+      );
+    }
+
+    // The savings are not a part of the everyday spending.
+    if (!isEveryday) return const SizedBox.shrink();
+
+    return WarningBlock(
+      tone: Tone.info,
+      icon: Icons.check_rounded,
+      title: isIn
+          ? texts.balanceSmallIn(sizeText)
+          : texts.balanceSmallOut(sizeText),
+      text: texts.balanceSmallText,
+    );
+  }
+}

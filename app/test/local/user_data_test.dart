@@ -124,9 +124,134 @@ void main() {
     expect(server.applied, hasLength(1));
   });
 
+  group('a record', () {
+    late UserData data;
+    late String card;
+
+    setUp(() async {
+      card = server.addAccount('Card', minor: 100000);
+      data = UserData(db, engine, clock, SeededRandomSource(1));
+      unawaited(engine.run());
+      addTearDown(engine.stop);
+      await data.feed.firstWhere((feed) => feed.view != null);
+    });
+
+    RecordTransaction spend(int minor) => RecordTransaction(
+      data.newCommandId(),
+      accountId: card,
+      amount: Money(0 - minor, currencies['EUR']!),
+      occurredAt: DateTime.utc(2026, 12, 24, 10),
+      intent: EntryIntent.everyday,
+    );
+
+    test('S-1a: is in the feed at once and never twice', () async {
+      final seen = <(int, bool)>[];
+      final subscription = data.feed.listen(
+        (feed) => seen.add((
+          feed.view!.canSpend.untilPayout.minor,
+          feed.view!.provisional,
+        )),
+      );
+      final isOffline = engine.status.firstWhere((status) => !status.online);
+      server
+        ..isOnline = false
+        ..wake();
+      await isOffline;
+
+      await data.record(spend(3000));
+      final offline = await data.feed.firstWhere(
+        (feed) => feed.view!.provisional,
+      );
+      expect(offline.view!.canSpend.untilPayout.minor, 97000);
+      expect(server.applied, isEmpty);
+
+      server.isOnline = true;
+      await data.feed.firstWhere((feed) => !feed.view!.provisional);
+      await subscription.cancel();
+      expect(server.applied, hasLength(1));
+      expect(seen.toSet(), {(100000, false), (97000, true), (97000, false)});
+    });
+
+    test('of a balance takes the place of the old one', () async {
+      server.syncHeld = Completer<void>().future;
+
+      await data.record(
+        RecordBalance(
+          data.newCommandId(),
+          accountId: card,
+          amount: Money(80000, currencies['EUR']!),
+          kind: BalanceKind.available,
+          at: DateTime.utc(2026, 12, 24, 10),
+        ),
+      );
+
+      final feed = await data.feed.firstWhere((feed) => feed.view!.provisional);
+      expect(feed.view!.canSpend.untilPayout.minor, 80000);
+      expect(feed.view!.current.balances.single.source, BalanceSource.manual);
+      expect(await data.lastAccount.first, isNull);
+    });
+
+    test('that makes the numbers too large leaves no feed', () async {
+      const most = 9007199254740991;
+      server
+        ..balances[card] = most
+        ..change();
+      await data.feed.firstWhere(
+        (feed) => feed.view!.canSpend.untilPayout.minor == most,
+      );
+      server.syncHeld = Completer<void>().future;
+
+      await data.record(spend(-1));
+
+      expect(await data.feed.firstWhere((feed) => feed.view == null), (
+        view: null,
+        isUnreadable: false,
+        hasUnsent: true,
+      ));
+    });
+
+    test('of a transaction is remembered as the last account', () async {
+      await data.record(spend(3000));
+
+      expect(await data.lastAccount.first, card);
+    });
+
+    test('is kept and sent also when the feed cannot be read', () async {
+      final isOffline = engine.status.firstWhere((status) => !status.online);
+      server
+        ..isOnline = false
+        ..wake();
+      await isOffline;
+      await db
+          .into(db.feedCache)
+          .insertOnConflictUpdate(
+            FeedCacheCompanion.insert(id: const Value(1), json: '{"rev": "x"}'),
+          );
+
+      await data.record(spend(3000));
+      expect(await data.feed.first, (
+        view: null,
+        isUnreadable: true,
+        hasUnsent: true,
+      ));
+      expect(await db.countUnsent(), 1);
+
+      server.isOnline = true;
+      final feed = await data.feed.firstWhere(
+        (feed) => feed.view?.provisional == false,
+      );
+      expect(feed.view!.canSpend.untilPayout.minor, 97000);
+      expect(server.applied, hasLength(1));
+    });
+  });
+
   test('a feed that cannot be read is not a feed that is missing', () async {
     final data = UserData(db, engine, clock, SeededRandomSource(1));
-    expect(await data.feed.first, (view: null, isUnreadable: false));
+    expect(await data.feed.first, (
+      view: null,
+      isUnreadable: false,
+      hasUnsent: false,
+    ));
 
     await db
         .into(db.feedCache)
@@ -137,6 +262,7 @@ void main() {
     expect(await data.feed.firstWhere((feed) => feed.isUnreadable), (
       view: null,
       isUnreadable: true,
+      hasUnsent: false,
     ));
     expect(await data.balances.first, isEmpty);
   });

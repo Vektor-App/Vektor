@@ -21,6 +21,7 @@ class AmountField extends StatelessWidget {
     required this.currency,
     this.isLarge = false,
     this.allowsNegative = false,
+    this.autofocus = false,
     this.hint,
     this.error,
     this.onChanged,
@@ -54,6 +55,9 @@ class AmountField extends StatelessWidget {
   final Currency currency;
   final bool isLarge;
   final bool allowsNegative;
+
+  /// Only of the large one: a screen begins with it.
+  final bool autofocus;
   final String? hint;
   final String? error;
   final ValueChanged<Money?>? onChanged;
@@ -115,6 +119,8 @@ class AmountField extends StatelessWidget {
               builder: (style, padding) => TextField(
                 controller: controller,
                 enabled: !isLocked,
+                autofocus: autofocus,
+                cursorColor: colorScheme.onSurface,
                 style: isLocked ? style.copyWith(color: pale) : style,
                 keyboardType: keyboardType,
                 inputFormatters: [formatter],

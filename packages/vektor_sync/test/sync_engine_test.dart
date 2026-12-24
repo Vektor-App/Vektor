@@ -70,12 +70,15 @@ class _DiskStore extends MemoryReplicaStore {
   Duration? writeTime;
   Exception? readError;
 
+  void Function(String what)? onChange;
+
   /// The feed of every batch.
   final feeds = <FeedView?>[];
 
   @override
   Future<void> applyBatch(SyncBatch batch) async {
     feeds.add(batch.feed);
+    onChange?.call('batch ${batch.rev}');
     await super.applyBatch(batch);
   }
 
@@ -83,6 +86,12 @@ class _DiskStore extends MemoryReplicaStore {
   Future<void> enqueue(Command command) async {
     if (writeTime case final time?) await Future<void>.delayed(time);
     await super.enqueue(command);
+  }
+
+  @override
+  Future<void> markSent(CommandId id, int rev) async {
+    onChange?.call('sent at $rev');
+    await super.markSent(id, rev);
   }
 
   @override
@@ -629,6 +638,37 @@ void main() {
       h.async.elapse(_second);
       expect(h.store.rev, 7);
       expect(h.store.row('users', _id), {'language': 'en'});
+    });
+
+    _test('a batch waits for the answer to the command being sent', (h) {
+      final order = <String>[];
+      h.store.onChange = order.add;
+      h.enqueue(1);
+      h
+        ..onCommand = _after(_second * 3, _applied)
+        ..answerSyncs([_after(_second, _page(1, language: 'ru'))]);
+
+      unawaited(h.engine.flush());
+      unawaited(h.engine.run());
+      h.async.elapse(_second * 2);
+      // It can have the command in it, and nobody knows yet that it was sent.
+      expect(order, isEmpty);
+
+      h.async.elapse(_second * 2);
+      expect(order, ['sent at 1', 'batch 1']);
+    });
+
+    _test('a batch does not wait for the pause after a failed command', (h) {
+      h.enqueue(1);
+      h
+        ..onCommand = (() => _down)
+        ..answerSyncs([_after(_second, _page(1, language: 'ru'))]);
+
+      unawaited(h.engine.flush());
+      unawaited(h.engine.run());
+      h.async.elapse(_second);
+
+      expect(h.store.rev, 1);
     });
 
     _test('keeps the changes of every page', (h) {

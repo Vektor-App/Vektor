@@ -152,14 +152,14 @@ void testReplicaStore(
       await store.enqueue(command);
     }
 
-    await store.markSent(sent.id);
+    await store.markSent(sent.id, 1);
     await store.markFailed(
       failed.id,
       const DomainError(DomainErrorCode.futureDate),
     );
     await store.discard(discarded.id);
     // Another flush of the same outbox has sent it too.
-    await store.markSent(sent.id);
+    await store.markSent(sent.id, 1);
 
     expect(await pendingIds(), [waiting.id]);
   });

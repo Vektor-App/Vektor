@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
@@ -9,6 +10,8 @@ import '../accounts/account_form_screen.dart';
 import '../accounts/account_list.dart';
 import '../app_card.dart';
 import '../empty_state.dart';
+import '../entry/balance_screen.dart';
+import '../entry/entry_screen.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -20,6 +23,7 @@ import 'can_spend.dart';
 import 'can_spend_block.dart';
 import 'feed_builder.dart';
 import 'feed_notes.dart';
+import 'refused_record.dart';
 
 /// The current period: "can spend", the balances and what waits for the user.
 class FeedSection extends StatelessWidget {
@@ -43,7 +47,12 @@ class FeedSection extends StatelessWidget {
   final VoidCallback onReview;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.refused,
+    builder: (context, refused) => _buildFeed(context, refused.data ?? []),
+  );
+
+  Widget _buildFeed(BuildContext context, List<OutboxEntry> entries) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
         Navigator.of(context)
@@ -59,17 +68,29 @@ class FeedSection extends StatelessWidget {
           :accounts,
           :feed,
           :isUnreadable,
+          :hasUnsent,
           :balanceAsOf,
           :now,
           :offlineSince,
         ) = shown;
         final offline = offlineSince == null ? null : OfflineMark(shown: shown);
+        final refused = [
+          for (final entry in entries)
+            RefusedRecord(
+              entry: entry,
+              accounts: accounts,
+              now: now,
+              timeZone: timeZone,
+              onDiscard: () => data.discard(entry.command.id),
+            ),
+        ];
 
         if (accounts.isEmpty) {
           return Section(
             title: texts.feedEmpty,
             child: _Blocks([
               ?offline,
+              ...refused,
               EmptyState(
                 title: texts.feedNoAccounts,
                 text: texts.feedNoAccountsText,
@@ -88,10 +109,19 @@ class FeedSection extends StatelessWidget {
             title: texts.feed,
             child: _Blocks([
               ?offline,
+              ...refused,
+              if (hasUnsent && !isUnreadable)
+                WarningBlock(
+                  tone: Tone.info,
+                  icon: Icons.check_rounded,
+                  title: texts.feedUnsent,
+                  text: texts.feedUnsentText,
+                ),
               NoFeedBlock(
                 isUnreadable: isUnreadable,
                 data: data,
                 currency: currency,
+                timeZone: timeZone,
               ),
             ]),
           );
@@ -104,6 +134,8 @@ class FeedSection extends StatelessWidget {
         return Section(
           child: _Blocks([
             ?offline,
+            // What was entered is not in the numbers.
+            ...refused,
             CanSpendBlock(
               feed: feed,
               today: today,
@@ -114,6 +146,9 @@ class FeedSection extends StatelessWidget {
                   currency: currency,
                   timeZone: timeZone,
                 ),
+              ),
+              onAdd: () => open(
+                EntryScreen(data: data, currency: currency, timeZone: timeZone),
               ),
             ),
             if (current.reviewCount > 0)
@@ -144,6 +179,14 @@ class FeedSection extends StatelessWidget {
               },
               now: now,
               timeZone: timeZone,
+              onEnter: (account) => open(
+                BalanceScreen(
+                  data: data,
+                  currency: currency,
+                  timeZone: timeZone,
+                  accountId: account.id,
+                ),
+              ),
             ),
           ]),
         );
@@ -215,6 +258,7 @@ class _Balances extends StatelessWidget {
     required this.balances,
     required this.now,
     required this.timeZone,
+    required this.onEnter,
   });
 
   final List<Account> accounts;
@@ -222,8 +266,12 @@ class _Balances extends StatelessWidget {
   final DateTime now;
   final String timeZone;
 
+  /// Opens the entry of a balance.
+  final ValueChanged<Account> onEnter;
+
   @override
   Widget build(BuildContext context) => AppCard(
+    hasRows: true,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.betweenCards,
@@ -231,16 +279,40 @@ class _Balances extends StatelessWidget {
         for (final type in AccountType.values)
           for (final account in accounts)
             if (account.type == type)
-              switch (balances[account.id]) {
-                null => AccountRow(account: account, balance: null),
-                final balance => AccountRow(
-                  account: account,
-                  balance: balance.available,
-                  text: balanceText(context, balance, now, timeZone),
-                  warning: oldBalanceText(context, balance, now, timeZone),
-                ),
-              },
+              _row(context, account, balances[account.id]),
       ],
     ),
   );
+
+  Widget _row(BuildContext context, Account account, BalanceView? balance) {
+    final texts = AppLocalizations.of(context);
+    final warning = balance == null
+        ? null
+        : oldBalanceText(context, balance, now, timeZone);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
+          child: AccountRow(
+            account: account,
+            balance: balance?.available,
+            text: balance == null
+                ? null
+                : balanceText(context, balance, now, timeZone),
+            warning: warning,
+          ),
+        ),
+        if (warning != null)
+          TextButton(
+            onPressed: () => onEnter(account),
+            child: Text(
+              texts.feedEnterBalance,
+              semanticsLabel: texts.feedEnterBalanceOf(account.name),
+            ),
+          ),
+      ],
+    );
+  }
 }

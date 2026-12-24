@@ -753,7 +753,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedNotCountedText =>
-      'Общая сумма слишком большая: скорее всего, на одном из счетов лишние цифры. Пока приложение не может показать или исправить суммы. Удалите счёт с ошибкой и добавьте его заново.';
+      'Общая сумма слишком большая: скорее всего, на одном из счетов лишние цифры. Введите верный остаток этого счёта.';
 
   @override
   String get feedOpenAccounts => 'Открыть счета';
@@ -764,6 +764,190 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get feedUnreadableText =>
       'Лента пришла от более новой версии, эта не может её прочитать.';
+
+  @override
+  String get feedAdd => 'Добавить расход или доход';
+
+  @override
+  String get feedProvisional => 'Предварительно: ещё не всё отправлено';
+
+  @override
+  String get feedUnsent =>
+      'Введённое сохранено на этом устройстве, отправится позже';
+
+  @override
+  String get feedUnsentText => 'После этого числа посчитаются заново.';
+
+  @override
+  String feedRefused(String reason) {
+    return 'Не отправлено: $reason';
+  }
+
+  @override
+  String get feedRefusedAccount => 'счёт удалён или в архиве';
+
+  @override
+  String get feedRefusedAccountText => 'Введите запись заново с другим счётом.';
+
+  @override
+  String get feedRefusedFuture => 'это время ещё не наступило';
+
+  @override
+  String get feedRefusedFutureText =>
+      'Проверьте часы устройства и введите запись заново.';
+
+  @override
+  String get feedRefusedOther => 'сервер не принял запись';
+
+  @override
+  String get feedRefusedOtherText => 'Введите запись заново.';
+
+  @override
+  String feedRefusedBalance(String amount) {
+    return 'Остаток $amount';
+  }
+
+  @override
+  String get feedDiscard => 'Отбросить';
+
+  @override
+  String get feedDiscardTitle => 'Отбросить запись?';
+
+  @override
+  String get feedDiscardWarning => 'Она есть только на этом устройстве';
+
+  @override
+  String get feedDiscardWarningText =>
+      'Вернуть её будет нельзя. Если она нужна, сначала введите её заново.';
+
+  @override
+  String get feedDiscardKeep => 'Оставить';
+
+  @override
+  String feedDiscardOf(String record) {
+    return 'Отбросить запись $record';
+  }
+
+  @override
+  String get feedEnterBalance => 'Ввести остаток';
+
+  @override
+  String feedEnterBalanceOf(String name) {
+    return 'Ввести остаток счёта $name';
+  }
+
+  @override
+  String get entryTitle => 'Новая запись';
+
+  @override
+  String get entryTransaction => 'Операция';
+
+  @override
+  String get entryExpense => 'Расход';
+
+  @override
+  String get entryIncome => 'Доход';
+
+  @override
+  String get entryAmount => 'Сумма';
+
+  @override
+  String get entryAccount => 'Счёт';
+
+  @override
+  String get entryWhen => 'Когда';
+
+  @override
+  String entryToday(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Сегодня, $timeString';
+  }
+
+  @override
+  String get entryFuture =>
+      'Это время ещё не наступило. Для будущего есть план.';
+
+  @override
+  String get entryFutureMissing => 'Выберите текущее время или более раннее.';
+
+  @override
+  String get entryKind => 'Что это';
+
+  @override
+  String get entryEveryday => 'Повседневное';
+
+  @override
+  String get entryReview => 'Разобрать позже';
+
+  @override
+  String get entryClosed => 'Период закрыт';
+
+  @override
+  String get entryClosedText => 'Изменится только его факт, план не изменится.';
+
+  @override
+  String get entrySaveClosed => 'Сохранить в закрытый период';
+
+  @override
+  String get entryOffline => 'Сохранится на этом устройстве, отправится позже';
+
+  @override
+  String get entryBalanceInstead => 'Ввести остаток на счёте';
+
+  @override
+  String get balanceTitle => 'Ввести остаток';
+
+  @override
+  String get balanceNow => 'Сейчас на счёте';
+
+  @override
+  String balanceCounted(String amount) {
+    return 'По расчёту приложения $amount';
+  }
+
+  @override
+  String get balanceKind => 'Какой остаток';
+
+  @override
+  String get balanceKindAvailable => 'Доступный';
+
+  @override
+  String get balanceKindPosted => 'Проведённый';
+
+  @override
+  String balanceSmallOut(String amount) {
+    return '$amount уйдёт в повседневные расходы';
+  }
+
+  @override
+  String balanceSmallIn(String amount) {
+    return '$amount уменьшит повседневные расходы';
+  }
+
+  @override
+  String get balanceSmallText => 'Разбирать ничего не нужно.';
+
+  @override
+  String balanceLargeOut(String amount) {
+    return '$amount не учтено';
+  }
+
+  @override
+  String balanceLargeOutText(String threshold) {
+    return 'Это не меньше вашего порога $threshold. После сохранения сумма ждёт в разборе.';
+  }
+
+  @override
+  String balanceLargeIn(String amount) {
+    return '$amount откуда-то пришло';
+  }
+
+  @override
+  String balanceLargeInText(String threshold) {
+    return 'Это не меньше вашего порога $threshold. После сохранения сумма ждёт в разборе как поступление.';
+  }
 
   @override
   String get breakdownUntilPayout => 'До выплаты';

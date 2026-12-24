@@ -26,6 +26,7 @@ class CommandForm extends StatefulWidget {
     required this.runningLabel,
     required this.builder,
     this.missing,
+    this.send,
     this.fieldErrors = const {},
     this.finalRefusal,
     this.unconfirmedText,
@@ -34,6 +35,7 @@ class CommandForm extends StatefulWidget {
     this.onDone,
     this.onFailed,
     this.isDestructive = false,
+    this.staysAboveKeyboard = false,
     this.mainAction,
     this.secondary,
     super.key,
@@ -49,6 +51,9 @@ class CommandForm extends StatefulWidget {
 
   /// What to fill in before there is a [command], shown at the button.
   final String? missing;
+
+  /// [UserData.submit] by default.
+  final Future<void> Function(Command command)? send;
 
   /// Also shows what cannot be used while the command runs.
   final Widget Function(bool isRunning) header;
@@ -91,6 +96,9 @@ class CommandForm extends StatefulWidget {
   /// been applied.
   final void Function({required bool isUnconfirmed})? onFailed;
   final bool isDestructive;
+
+  /// Of the button, see [ScreenLayout.keyboardAction].
+  final bool staysAboveKeyboard;
 
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
@@ -143,7 +151,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       widget.onSubmit?.call();
 
       try {
-        await widget.data.submit(command);
+        await (widget.send ?? widget.data.submit)(command);
         _isUnconfirmed = false;
       } on ServerUnavailable {
         _isUnconfirmed = true;
@@ -222,22 +230,29 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           ? null
           : _handleSubmit;
 
+      final button = submitLabel == null
+          ? null
+          : mainAction == null
+          ? MainButton(
+              label: submitLabel,
+              onPressed: onSubmit,
+              isDestructive: widget.isDestructive,
+            )
+          : TextButton(onPressed: onSubmit, child: Text(submitLabel));
+
+      final note = missing == null ? null : ButtonNote(missing);
+
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
-          if (missing != null) ButtonNote(missing),
+          ?note,
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
-          if (submitLabel != null)
-            mainAction == null
-                ? MainButton(
-                    label: submitLabel,
-                    onPressed: onSubmit,
-                    isDestructive: widget.isDestructive,
-                  )
-                : TextButton(onPressed: onSubmit, child: Text(submitLabel)),
+          ?button,
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
+        keyboardAction: widget.staysAboveKeyboard ? button : null,
+        keyboardNote: widget.staysAboveKeyboard ? note : null,
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)

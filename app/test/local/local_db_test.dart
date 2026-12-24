@@ -138,6 +138,27 @@ void main() {
       expect(entry.failure!.params, refusal.params);
     });
 
+    test(
+      'a reason of a newer version does not hide what was refused',
+      () async {
+        final db = await openFile();
+        for (var i = 0; i < 2; i++) {
+          await db.enqueue(testCommand(i));
+          await db.markFailed(testCommand(i).id, refusal);
+        }
+        await db.customStatement(
+          "UPDATE outbox SET failure = '{\"code\": \"flewToMoon\", "
+          "\"params\": {}}' WHERE seq = (SELECT min(seq) FROM outbox)",
+        );
+
+        final [unknown, known] = await db.watchRefused().first;
+
+        expect(unknown.command.id, testCommand(0).id);
+        expect(unknown.failure, isNull);
+        expect(known.failure!.code, refusal.code);
+      },
+    );
+
     test('a refused command that is recorded again is not sent', () async {
       final db = await openFile();
       await db.enqueue(testCommand(0));
@@ -188,11 +209,11 @@ void main() {
       await db.applyBatch(batch(2, feed(2)));
       // Asked for before another tab has moved on.
       await db.applyBatch(batch(1, feed(1)));
-      expect((await db.watchFeed().first)!['rev'], 2);
+      expect((await db.watchFeed().first).feed!['rev'], 2);
       await db.close();
 
       final again = await openFile();
-      expect((await again.watchFeed().first)!['rev'], 2);
+      expect((await again.watchFeed().first).feed!['rev'], 2);
     });
 
     test('700, then none, and never the one of an old batch', () async {
@@ -212,24 +233,24 @@ void main() {
       final other = await openFile();
 
       await db.applyBatch(of700(3));
-      expect(amountIn(await db.watchFeed().first), Money(70000, eur));
+      expect(amountIn((await db.watchFeed().first).feed), Money(70000, eur));
       await db.applyBatch(batch(4, null));
-      expect(await db.watchFeed().first, isNull);
+      expect((await db.watchFeed().first).feed, isNull);
       expect(db.rev, 4);
 
       // Another tab has asked for it before.
       await other.applyBatch(of700(3));
-      expect(await other.watchFeed().first, isNull);
+      expect((await other.watchFeed().first).feed, isNull);
       expect(other.rev, 4);
       await db.applyBatch(of700(5));
       await other.applyBatch(batch(4, null));
       expect(
-        amountIn(await (await openFile()).watchFeed().first),
+        amountIn((await (await openFile()).watchFeed().first).feed),
         Money(70000, eur),
       );
       await db.applyBatch(batch(6, null));
       await db.close();
-      expect(await (await openFile()).watchFeed().first, isNull);
+      expect((await (await openFile()).watchFeed().first).feed, isNull);
     });
 
     test('is gone when the server has none', () async {
@@ -238,8 +259,96 @@ void main() {
 
       await db.applyBatch(batch(2, null));
 
-      expect(await db.watchFeed().first, isNull);
+      expect((await db.watchFeed().first).feed, isNull);
     });
+  });
+
+  group('unsent records', () {
+    final eur = currencies['EUR']!;
+    SyncBatch batch(int rev) => SyncBatch(
+      rev: rev,
+      changes: const [],
+      hasMore: false,
+      feed: FeedView(
+        rev: rev,
+        computedFor: LocalDate(2026, 12, 24),
+        current: const CurrentPeriodView(),
+        canSpend: CanSpendView(untilPayout: Money(70000, eur)),
+      ),
+    );
+    // The rev of the feed, then the ids of the records.
+    List<Object?> read(CachedFeed shown) => [
+      shown.feed?['rev'],
+      for (final command in shown.unsent) command.id,
+    ];
+    final first = testCommand(0).id;
+    final second = testCommand(1).id;
+
+    test('come with the feed until it has them', () async {
+      final db = await openFile();
+      await db.applyBatch(batch(3));
+      final seen = <List<Object?>>[];
+      final subscription = db.watchFeed().map(read).listen(seen.add);
+      await db.enqueue(testCommand(0));
+      await db.enqueue(testCommand(1));
+      expect(read(await db.watchFeed().first), [3, first, second]);
+
+      await db.markSent(first, 5);
+      expect(await pendingIds(db), [second]);
+      expect(await db.countUnsent(), 1);
+      // Something else has changed on the server before it.
+      await db.applyBatch(batch(4));
+      expect(read(await db.watchFeed().first), [4, first, second]);
+      await db.applyBatch(batch(6));
+      expect(read(await db.watchFeed().first), [6, second]);
+
+      await pumpEventQueue();
+      await subscription.cancel();
+      // Never twice and never missing in between.
+      for (final shown in seen.skipWhile((shown) => !shown.contains(first))) {
+        final rev = shown.first! as int;
+        expect(shown.contains(first), rev < 5, reason: '$seen');
+      }
+    });
+
+    test('are gone at once when the replica was faster', () async {
+      final db = await openFile();
+      await db.enqueue(testCommand(0));
+      await db.applyBatch(batch(5));
+
+      await db.markSent(first, 5);
+
+      expect((await db.watchFeed().first).unsent, isEmpty);
+      expect(await db.select(db.outbox).get(), isEmpty);
+    });
+
+    test('are there after a restart, a refused one is not', () async {
+      final db = await openFile();
+      await db.applyBatch(batch(1));
+      await db.enqueue(testCommand(0));
+      await db.enqueue(testCommand(1));
+      await db.markSent(first, 5);
+      await db.markFailed(
+        second,
+        const DomainError(DomainErrorCode.futureDate),
+      );
+      await db.close();
+
+      final again = await openFile();
+      expect(read(await again.watchFeed().first), [1, first]);
+      expect(await again.pending(), isEmpty);
+    });
+  });
+
+  test('the account of the last entry is kept', () async {
+    final db = await openFile();
+    expect(await db.watchLastAccount().first, isNull);
+
+    await db.saveLastAccount(_boris);
+    await db.saveLastAccount(_anna);
+    await db.close();
+
+    expect(await (await openFile()).watchLastAccount().first, _anna);
   });
 
   group('upgrade', () {
@@ -259,7 +368,7 @@ void main() {
     Future<void> expectUpgraded(LocalDb db) async {
       expect(db.rev, 0);
       expect(await readRow(db, 'users', _anna), isNull);
-      expect(await db.watchFeed().first, isNull);
+      expect((await db.watchFeed().first).feed, isNull);
       expect(await pendingIds(db), [testCommand(0).id]);
       expect(await db.select(db.outbox).get(), hasLength(2));
       expect(db.lastSyncAt, clock.now());
@@ -280,6 +389,7 @@ void main() {
       await fill();
       sqlite3.open(file.path)
         ..execute('DROP TABLE accounts')
+        ..execute('ALTER TABLE outbox DROP COLUMN sent_rev')
         ..execute('PRAGMA user_version = 1')
         ..close();
 
@@ -287,6 +397,17 @@ void main() {
 
       await expectUpgraded(db);
       expect(await db.select(db.accounts).get(), isEmpty);
+      await db.markSent(testCommand(0).id, 9);
+      expect(await pendingIds(db), isEmpty);
+    });
+
+    test('after an older version that has kept the new columns', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('PRAGMA user_version = 2')
+        ..close();
+
+      await expectUpgraded(await openFile());
     });
 
     test('gives a changed replica table its new columns', () async {
@@ -439,10 +560,10 @@ void main() {
   test('watchFeed is one stream with the cached feed', () async {
     final db = await openFile();
     expect(db.watchFeed(), same(db.watchFeed()));
-    expect(await db.watchFeed().first, isNull);
+    expect((await db.watchFeed().first).feed, isNull);
 
     final feeds = expectLater(
-      db.watchFeed(),
+      db.watchFeed().map((shown) => shown.feed),
       emitsInOrder([
         null,
         {'rev': 1},
@@ -452,7 +573,7 @@ void main() {
     await pumpEventQueue();
     final cache = db.into(db.feedCache);
     await cache.insert(FeedCacheCompanion.insert(json: '{"rev": 1}'));
-    expect(await db.watchFeed().first, {'rev': 1});
+    expect((await db.watchFeed().first).feed, {'rev': 1});
     await cache.insertOnConflictUpdate(
       FeedCacheCompanion.insert(id: const Value(1), json: '{"rev"'),
     );

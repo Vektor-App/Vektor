@@ -18,6 +18,9 @@ typedef FeedData = ({
   /// compute it.
   bool isUnreadable,
 
+  /// The server does not have every record of this device yet.
+  bool hasUnsent,
+
   /// The day of the oldest everyday balance, only when it is too old. Without a
   /// connection a balance gets old too, so it is not taken from the server.
   LocalDate? balanceAsOf,
@@ -64,6 +67,7 @@ class FeedDataBuilder extends StatelessWidget {
             accounts: list,
             feed: saved.view,
             isUnreadable: saved.isUnreadable,
+            hasUnsent: saved.hasUnsent,
             balanceAsOf: _oldBalance(list, saved.view, now),
             now: now,
             offlineSince: (status.data?.online ?? true) || asOf == null

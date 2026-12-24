@@ -105,10 +105,11 @@ void main() {
     expect(field.controller!.text, 'another horse');
   });
 
-  testApp('forced: the way back is the sign-out', (tester, app) async {
+  testApp('forced: no way back, but a sign-out', (tester, app) async {
     await forced(app);
 
-    await app.tap(find.byTooltip('Sign out'));
+    expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+    await app.tap(find.text('Sign out'));
     await app.waitFor(find.text('Server address'));
 
     expect(app.auth.state, isA<SignedOut>());

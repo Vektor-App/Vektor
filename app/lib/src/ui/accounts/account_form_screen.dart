@@ -1,0 +1,129 @@
+import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/user_data.dart';
+import '../amount_field.dart';
+import '../app_card.dart';
+import '../chip.dart';
+import '../chip_field.dart';
+import '../command_form.dart';
+import '../labeled_field.dart';
+import '../screen_layout.dart';
+import '../sun_block.dart';
+import '../theme.dart';
+import 'leave_account_screen.dart';
+
+class AccountFormScreen extends StatefulWidget {
+  const AccountFormScreen({
+    required this.data,
+    required this.currency,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// The primary one.
+  final Currency currency;
+
+  @override
+  State<AccountFormScreen> createState() => _AccountFormScreenState();
+}
+
+class _AccountFormScreenState extends State<AccountFormScreen> {
+  final _balance = TextEditingController();
+  final _name = TextEditingController();
+  var _type = AccountType.everyday;
+
+  @override
+  void dispose() {
+    _balance.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final name = _name.text.trim();
+    final balance = AmountField.parse(
+      _balance.text,
+      widget.currency,
+      allowsNegative: true,
+    );
+
+    return CommandForm(
+      data: widget.data,
+      command: name.isEmpty || balance == null
+          ? null
+          : (id) => CreateAccount(
+              id,
+              name: name,
+              type: _type,
+              currencyRole: CurrencyRole.primary,
+              balance: balance,
+            ),
+      missing: balance == null
+          ? texts.accountBalanceMissing
+          : name.isEmpty
+          ? texts.accountNameMissing
+          : null,
+      header: (_) => BackHeader(
+        title: texts.accountNew,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      label: texts.accountAdd,
+      runningLabel: texts.accountAdding,
+      fieldErrors: {
+        'balance': texts.amountRefused,
+        'name': texts.accountNameRefused,
+      },
+      unconfirmedText: texts.accountUnconfirmed,
+      unconfirmedLeave: (_) => const LeaveAccountScreen(),
+      builder: (errorOf, submit) => [
+        SunBlock(
+          child: AmountField(
+            label: texts.accountBalance,
+            controller: _balance,
+            currency: widget.currency,
+            isLarge: true,
+            allowsNegative: true,
+            error: errorOf('balance'),
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.betweenCards,
+            children: [
+              LabeledField(
+                label: texts.accountName,
+                controller: _name,
+                error: errorOf('name'),
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => submit(),
+              ),
+              ChipField(
+                label: texts.accountType,
+                chips: [
+                  for (final (type, label) in [
+                    (AccountType.everyday, texts.accountEveryday),
+                    (AccountType.savings, texts.accountSavings),
+                  ])
+                    Chip(
+                      label: label,
+                      isSelected: type == _type,
+                      onTap: () => setState(() => _type = type),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

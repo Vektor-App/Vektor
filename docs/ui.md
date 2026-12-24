@@ -19,9 +19,9 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | # | Screen | UC / AC | Data (design.md) | States | Frames | PNG |
 |---|---|---|---|---|---|---|
 | 1 | Sign in | UC-1; AC-1, 70, 152, 166 | `LoginRequest`, `SessionPrefs` | empty; prefilled; signing in; wrong login or password; suspended until time; server unavailable; server busy; temporary password expired | phone | `UC-1_Sign_in_*` (9) |
-| 2 | New password | UC-1; AC-149, 151, 155 | `changePassword` | forced after a temporary password; from settings; rejected with the reason; wrong current password; suspended; server busy | phone | `UC-1_New_password_*` (9) |
-| 3 | Setup | UC-2; AC-5, 71 | `Account`, modules, threshold | language, currency, time zone; modules; accounts; threshold; income; notifications offer (Android); resumed at a step; threshold for the second currency | phone | `UC-2_Setup_*` (9) |
-| 4 | Feed | UC-7, UC-8, UC-13; AC-4, 8, 55, 57, 128 | `FeedView`, `CanSpendView`, `SyncStatus` | normal; loading (first sync); no accounts; no income; initial period; negative "can spend"; stale balance; payout awaiting confirmation; payout delayed; warnings; offline with unsent records; "N records sent"; "not sent: &lt;reason&gt;"; scenario layer on; second-currency block; suggested payment; income 0 from a date; forecast without a reserve, set aside by rule, duplicate, posted balance; payout today | phone, desktop | `UC-7_Feed_*` (19) |
+| 2 | New password | UC-1; AC-149, 151, 155 | `changePassword` | forced after a temporary password ("Sign out" under the main button, no arrow); from settings (then "The password is changed" in the settings); rejected with the reason; wrong current password; suspended; server busy | phone | `UC-1_New_password_*` (9) |
+| 3 | Setup | UC-2; AC-5, 71 | `Account`, modules, threshold | language (changes the screen at once, before it is saved), currency, time zone; modules; accounts (each can be deleted; without accounts "Add an account" is the main button and "Add later" the second one); threshold; income; notifications offer (Android); resumed at a step; threshold for the second currency; "back" from the second step on, "Sign out" on the first one, another main currency with its threshold, the main currency fixed once there is an account (no mock-ups) | phone | `UC-2_Setup_*` (9) |
+| 4 | Feed | UC-7, UC-8, UC-13; AC-4, 8, 55, 57, 128 | `FeedView`, `CanSpendView`, `SyncStatus` | normal; loading (first sync); no accounts; no income; initial period; negative "can spend"; stale balance; payout awaiting confirmation; payout delayed; warnings; offline with unsent records; "N records sent"; "not sent: &lt;reason&gt;"; scenario layer on; second-currency block; suggested payment; the numbers cannot be counted: a sync without a feed (no mock-up); income 0 from a date; forecast without a reserve, set aside by rule, duplicate, posted balance; payout today | phone, desktop | `UC-7_Feed_*` (19) |
 | 5 | Can spend breakdown | UC-8; AC-13, 15, 122, 131 | `CanSpendView.terms` | normal; negative; initial period; delayed payout; with debts | phone | `UC-8_Breakdown_*` (6) |
 | 6 | Payout details | UC-7; AC-7, 8, 59 | `PayoutView` | future payout; short by N; delayed; closed period "forecast → fact"; list of closed periods; closed period with exchange; with debts | phone | `UC-7_Payout_*` (8) |
 | 7 | Confirm payout: income | UC-9; AC-17, 92 | `suggestions`, `Payout` | from a transaction; manual; "no payout"; "is this the delayed payout?" | phone | `UC-9_Income_*` (5) |
@@ -54,8 +54,8 @@ States common to all screens, drawn once: offline mark "data as of &lt;time&gt;"
 | 34 | Joint payers (module) | UC-22; AC-104, 119, 173 | `pairs` | list; empty; received invitation; invite; rejected; declined; own login; already linked | phone | `UC-22_Pairs_*` (10) |
 | 35 | Shared ledger (module) | UC-23; AC-41, 66 | `sharedExpenses`, `settlements`, `sharedHistory` | normal; empty; record form; shares do not add up; settlement; read-only after the link is broken; "deleted account"; one record with history; edit; default shares; break the link; one settlement; delete a record | phone | `UC-23_Ledger_*` (14) |
 | 36 | More | UC-24, UC-25 | modules, unsent records count | all modules on; all modules off; unsent records | phone | `UC-24_More_*` (4) |
-| 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal | phone | `UC-2_Settings_*` (2) |
-| 38 | Accounts | UC-2, UC-25; AC-110, 161 | `accounts` | list; form; cannot archive (list of what to change first); nonzero balance confirmation; archived; form with one currency; delete | phone | `UC-25_Accounts_*` (8) |
+| 37 | Settings | UC-2, UC-24; AC-87 | `settings` | normal; a tap on a language changes and saves it, without a button; main currency: can be changed with its threshold until the first account, then fixed with a line why (no mock-up) | phone | `UC-2_Settings_*` (2) |
+| 38 | Accounts | UC-2, UC-25; AC-110, 161 | `accounts` | list; no accounts (no mock-up); form; cannot archive (list of what to change first); nonzero balance confirmation; archived; form with one currency; delete; leaving the form of an account that may have been added (no mock-up) | phone | `UC-25_Accounts_*` (8) |
 | 39 | Devices | UC-1; AC-3 | sessions | normal; terminate confirmation | phone | `UC-1_Devices_*` (3) |
 | 40 | Data and account | UC-1, UC-25; AC-67, 120, 144, 199 | `export()`, `deleteMe()` | export; exporting; sign out with unsent records; delete account; wrong password; delete: suspended, server busy | phone | `UC-25_Data_*` (8) |
 | 41 | Payment in the current period | UC-4; AC-18, 79, 141 | `itemMarks`, `MarkPayment` | not paid, with a suggested transaction; skipped; paid in advance | phone | `UC-4_Payment_*` (4) |
@@ -118,6 +118,15 @@ Russian texts are written with the code (string catalogue); labels run 20–30% 
 ## Source
 
 Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), last transfer 2026-12-23 (all four parts).
+
+## Where the code differs from the PNG on purpose
+
+- Every disabled main button has a line above it that says what is missing ("Choose the main currency.", "Enter an amount above zero.", "Enter what is on it, 0 is fine.", "Enter a name.").
+- `UC-1_New_password_forced` and the other forced states: no arrow, "Sign out" under the main button.
+- `UC-2_Setup_accounts`: a button to delete each account.
+- `UC-2_Settings_normal`: the value stands in the line of the name, above the note, and goes under the name when there is no room.
+- The lists of currencies and time zones have no mock-up: a currency has its name under the code, the search of the time zones says that the names are English.
+- "Feed" with accounts, "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (19, 23, 30, 35).
 
 ## Known gaps
 

@@ -387,6 +387,12 @@ abstract class AppLocalizations {
   /// **'Wrong password. The password was not changed.'**
   String get newPasswordWrong;
 
+  /// No description provided for @newPasswordDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is changed'**
+  String get newPasswordDone;
+
   /// No description provided for @newPasswordSuspended.
   ///
   /// In en, this message translates to:
@@ -638,6 +644,492 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{device}, web'**
   String deviceWeb(String device);
+
+  /// No description provided for @saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get saving;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @continueAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueAction;
+
+  /// No description provided for @choose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get choose;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @searchNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get searchNothing;
+
+  /// No description provided for @stepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {count}'**
+  String stepOf(int step, int count);
+
+  /// No description provided for @setupBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with the basics'**
+  String get setupBasics;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @mainCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Main currency'**
+  String get mainCurrency;
+
+  /// No description provided for @mainCurrencyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan and the forecast are counted in it. It cannot be changed after the first account.'**
+  String get mainCurrencyHint;
+
+  /// No description provided for @mainCurrencyFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'there is already an account'**
+  String get mainCurrencyFixed;
+
+  /// No description provided for @mainCurrencyRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already an account, so the main currency stays as it was.'**
+  String get mainCurrencyRefused;
+
+  /// No description provided for @mainCurrencyLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be changed: there is already an account.'**
+  String get mainCurrencyLocked;
+
+  /// No description provided for @mainCurrencyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the main currency.'**
+  String get mainCurrencyMissing;
+
+  /// No description provided for @timeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get timeZone;
+
+  /// No description provided for @timeZoneOfDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as on this device'**
+  String get timeZoneOfDevice;
+
+  /// No description provided for @timeZoneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'dates of closed periods do not change'**
+  String get timeZoneNote;
+
+  /// No description provided for @timeZoneRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server does not know this time zone. Choose another one.'**
+  String get timeZoneRefused;
+
+  /// No description provided for @timeZoneMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the time zone.'**
+  String get timeZoneMissing;
+
+  /// No description provided for @timeZoneSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In English, for example Europe/Warsaw.'**
+  String get timeZoneSearchHint;
+
+  /// No description provided for @setupResumed.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped here last time'**
+  String get setupResumed;
+
+  /// No description provided for @setupResumedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you entered is saved.'**
+  String get setupResumedText;
+
+  /// No description provided for @setupAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Your accounts'**
+  String get setupAccounts;
+
+  /// No description provided for @setupAccountsText.
+  ///
+  /// In en, this message translates to:
+  /// **'With what is on them right now.'**
+  String get setupAccountsText;
+
+  /// No description provided for @setupThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'What is a large expense for you?'**
+  String get setupThreshold;
+
+  /// No description provided for @setupThresholdNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only large ones will ask for your attention'**
+  String get setupThresholdNote;
+
+  /// No description provided for @setupThresholdNoteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything smaller is counted as everyday spending.'**
+  String get setupThresholdNoteText;
+
+  /// No description provided for @setupIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'When and how much?'**
+  String get setupIncome;
+
+  /// No description provided for @setupIncomeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Payouts can wait'**
+  String get setupIncomeNote;
+
+  /// No description provided for @setupIncomeNoteText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no forecast without them, everything else works.'**
+  String get setupIncomeNoteText;
+
+  /// No description provided for @setupIncomeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get setupIncomeLater;
+
+  /// No description provided for @threshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Large expense from'**
+  String get threshold;
+
+  /// No description provided for @thresholdFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From this amount'**
+  String get thresholdFrom;
+
+  /// No description provided for @thresholdMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount above zero.'**
+  String get thresholdMissing;
+
+  /// No description provided for @amountRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server has not accepted this amount.'**
+  String get amountRefused;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get accounts;
+
+  /// No description provided for @accountsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No accounts yet'**
+  String get accountsNone;
+
+  /// No description provided for @accountsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 account} other{{count} accounts}}'**
+  String accountsCount(int count);
+
+  /// No description provided for @addAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account'**
+  String get addAccount;
+
+  /// No description provided for @addAccountLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Add later'**
+  String get addAccountLater;
+
+  /// No description provided for @accountNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New account'**
+  String get accountNew;
+
+  /// No description provided for @accountBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'On it right now'**
+  String get accountBalance;
+
+  /// No description provided for @accountBalanceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter what is on it, 0 is fine.'**
+  String get accountBalanceMissing;
+
+  /// No description provided for @accountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get accountName;
+
+  /// No description provided for @accountNameRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'A name has at most 200 characters.'**
+  String get accountNameRefused;
+
+  /// No description provided for @accountNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get accountNameMissing;
+
+  /// No description provided for @accountType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get accountType;
+
+  /// No description provided for @accountEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday'**
+  String get accountEveryday;
+
+  /// No description provided for @accountSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings'**
+  String get accountSavings;
+
+  /// No description provided for @accountsEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday'**
+  String get accountsEveryday;
+
+  /// No description provided for @accountsSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings'**
+  String get accountsSavings;
+
+  /// No description provided for @accountEverydayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'everyday'**
+  String get accountEverydayNote;
+
+  /// No description provided for @accountSavingsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'savings'**
+  String get accountSavingsNote;
+
+  /// No description provided for @accountAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the account'**
+  String get accountAdd;
+
+  /// No description provided for @accountAdding.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding'**
+  String get accountAdding;
+
+  /// No description provided for @accountUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The account may have been added already. Try again to find out: it will not be added twice.'**
+  String get accountUnconfirmed;
+
+  /// No description provided for @accountLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the form?'**
+  String get accountLeaveTitle;
+
+  /// No description provided for @accountLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The account may have been added already'**
+  String get accountLeaveWarning;
+
+  /// No description provided for @accountLeaveWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the list when there is a connection.'**
+  String get accountLeaveWarningText;
+
+  /// No description provided for @accountLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get accountLeave;
+
+  /// No description provided for @accountLeaveStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay'**
+  String get accountLeaveStay;
+
+  /// No description provided for @deleteAccountNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}'**
+  String deleteAccountNamed(String name);
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account?'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an account without transactions can be deleted. Nothing is left after it.'**
+  String get deleteAccountText;
+
+  /// No description provided for @deleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteAction;
+
+  /// No description provided for @deleteRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting'**
+  String get deleteRunning;
+
+  /// No description provided for @accountHasTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has transactions'**
+  String get accountHasTransactions;
+
+  /// No description provided for @accountHasTransactionsText.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be deleted: its history would be lost.'**
+  String get accountHasTransactionsText;
+
+  /// No description provided for @feedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your feed'**
+  String get feedEmpty;
+
+  /// No description provided for @feedNoAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account and the current balance'**
+  String get feedNoAccounts;
+
+  /// No description provided for @feedNoAccountsText.
+  ///
+  /// In en, this message translates to:
+  /// **'The feed starts from what you have now.'**
+  String get feedNoAccountsText;
+
+  /// No description provided for @feedSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The feed will be here soon'**
+  String get feedSoon;
+
+  /// No description provided for @feedSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.'**
+  String get feedSoonText;
+
+  /// No description provided for @reviewSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The review will be here soon'**
+  String get reviewSoon;
+
+  /// No description provided for @reviewSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Large expenses and other transactions that need your decision.'**
+  String get reviewSoonText;
+
+  /// No description provided for @planSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan will be here soon'**
+  String get planSoon;
+
+  /// No description provided for @planSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Income, mandatory payments, everyday spending and events of the year.'**
+  String get planSoonText;
+
+  /// No description provided for @savingsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings will be here soon'**
+  String get savingsSoon;
+
+  /// No description provided for @savingsSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals, the emergency cushion and what goes into them.'**
+  String get savingsSoonText;
 }
 
 class _AppLocalizationsDelegate

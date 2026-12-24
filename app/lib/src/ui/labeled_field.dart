@@ -25,11 +25,12 @@ class LabeledField extends StatelessWidget {
   }) : value = null,
        onTap = null;
 
-  /// The [value] is chosen from a list that [onTap] opens.
+  /// The [value] is chosen from a list that [onTap] opens. Null: it cannot be
+  /// changed.
   const LabeledField.choice({
     required this.label,
     required String this.value,
-    required VoidCallback this.onTap,
+    required this.onTap,
     this.hint,
     this.error,
     super.key,
@@ -107,17 +108,25 @@ class LabeledField extends StatelessWidget {
             )
           else
             Semantics(
-              button: true,
-              child: InkWell(
-                onTap: onTap,
+              button: onTap != null,
+              child: Material(
+                color: Theme.of(context).inputDecorationTheme.fillColor,
                 borderRadius: const BorderRadius.all(AppRadius.inner),
-                child: InputDecorator(
-                  decoration: decoration,
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(value, style: textTheme.bodyLarge)),
-                      const Icon(Icons.chevron_right_rounded),
-                    ],
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: const BorderRadius.all(AppRadius.inner),
+                  child: InputDecorator(
+                    // Its own fill would cover the highlight.
+                    decoration: decoration.copyWith(filled: false),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(value, style: textTheme.bodyLarge),
+                        ),
+                        if (onTap != null)
+                          const Icon(Icons.chevron_right_rounded),
+                      ],
+                    ),
                   ),
                 ),
               ),

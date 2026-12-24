@@ -8,41 +8,53 @@ import 'labeled_field.dart';
 /// Up to 12 digits, then a point or a comma and the minor units.
 const _maxWholeDigits = 12;
 
-/// An amount of money, zero or more. The large one stands in a `SunBlock`.
+/// An amount of money, zero or more unless it [allowsNegative]. The large one
+/// stands in a `SunBlock`.
 class AmountField extends StatelessWidget {
   const AmountField({
     required this.label,
     required this.controller,
     required this.currency,
     this.isLarge = false,
+    this.allowsNegative = false,
     this.hint,
     this.error,
     this.onChanged,
+    this.onSubmitted,
+    this.textInputAction,
     super.key,
   });
 
   /// The amount in a [text] of this field. Null when there is none yet.
-  static Money? parse(String text, Currency currency) {
-    final amount = text.replaceAll(_spaces, '');
-    if (!_pattern(currency).hasMatch(amount)) return null;
+  static Money? parse(
+    String text,
+    Currency currency, {
+    bool allowsNegative = false,
+  }) {
+    final amount = _plain(text);
+    if (!_pattern(currency, allowsNegative).hasMatch(amount)) return null;
     if (!amount.contains(RegExp(r'\d'))) return null;
 
-    final [whole, ...rest] = amount.split(RegExp('[.,]'));
+    final [whole, ...rest] = amount.replaceFirst('-', '').split(RegExp('[.,]'));
     final fraction = rest.firstOrNull ?? '';
-
-    return Money(
-      int.parse('$whole${fraction.padRight(currency.minorDigits, '0')}'),
-      currency,
+    final minor = int.parse(
+      '$whole${fraction.padRight(currency.minorDigits, '0')}',
     );
+
+    // Not `-minor`: on the web that makes a negative zero.
+    return Money(amount.startsWith('-') ? 0 - minor : minor, currency);
   }
 
   final String label;
   final TextEditingController controller;
   final Currency currency;
   final bool isLarge;
+  final bool allowsNegative;
   final String? hint;
   final String? error;
   final ValueChanged<Money?>? onChanged;
+  final VoidCallback? onSubmitted;
+  final TextInputAction? textInputAction;
 
   @override
   Widget build(BuildContext context) {
@@ -51,17 +63,20 @@ class AmountField extends StatelessWidget {
       locale: locale,
       decimalDigits: currency.minorDigits,
     ).format(0);
-    final pattern = _pattern(currency);
+    final pattern = _pattern(currency, allowsNegative);
     final keyboardType = TextInputType.numberWithOptions(
       decimal: currency.minorDigits > 0,
+      signed: allowsNegative,
     );
     // Keeps the old text when the new one cannot become an amount.
     final formatter = TextInputFormatter.withFunction((old, next) {
-      final amount = _withoutSpaces(next);
+      final amount = _plainValue(next);
 
       return pattern.hasMatch(amount.text) ? amount : old;
     });
-    void handleChanged(String text) => onChanged?.call(parse(text, currency));
+    void handleChanged(String text) =>
+        onChanged?.call(parse(text, currency, allowsNegative: allowsNegative));
+    void handleSubmitted(String _) => onSubmitted?.call();
 
     if (!isLarge) {
       return LabeledField(
@@ -73,6 +88,8 @@ class AmountField extends StatelessWidget {
         keyboardType: keyboardType,
         inputFormatters: [formatter],
         onChanged: handleChanged,
+        onSubmitted: handleSubmitted,
+        textInputAction: textInputAction,
       );
     }
 
@@ -90,6 +107,8 @@ class AmountField extends StatelessWidget {
             keyboardType: keyboardType,
             inputFormatters: [formatter],
             onChanged: handleChanged,
+            onSubmitted: handleSubmitted,
+            textInputAction: textInputAction,
             // The theme gives every field a fill and a frame.
             decoration: InputDecoration(
               isCollapsed: true,
@@ -120,20 +139,30 @@ class AmountField extends StatelessWidget {
 /// Between thousands in a copied amount, some of them do not break a line.
 final _spaces = RegExp('[ \u00A0\u202F]');
 
-TextEditingValue _withoutSpaces(TextEditingValue value) {
-  if (!value.text.contains(_spaces)) return value;
+/// Without spaces, and with the minus of the keyboard for the one of a copied
+/// amount.
+String _plain(String text) =>
+    text.replaceAll(_spaces, '').replaceAll('\u2212', '-');
+
+TextEditingValue _plainValue(TextEditingValue value) {
+  final text = _plain(value.text);
+  if (text == value.text) return value;
 
   final beforeCursor = value.selection.textBefore(value.text);
 
   return TextEditingValue(
-    text: value.text.replaceAll(_spaces, ''),
-    selection: TextSelection.collapsed(
-      offset: beforeCursor.replaceAll(_spaces, '').length,
-    ),
+    text: text,
+    selection: TextSelection.collapsed(offset: _plain(beforeCursor).length),
   );
 }
 
-RegExp _pattern(Currency currency) => switch (currency.minorDigits) {
-  0 => RegExp('^\\d{0,$_maxWholeDigits}\$'),
-  final digits => RegExp('^\\d{0,$_maxWholeDigits}([.,]\\d{0,$digits})?\$'),
-};
+RegExp _pattern(Currency currency, bool allowsNegative) {
+  final sign = allowsNegative ? '-?' : '';
+
+  return switch (currency.minorDigits) {
+    0 => RegExp('^$sign\\d{0,$_maxWholeDigits}\$'),
+    final digits => RegExp(
+      '^$sign\\d{0,$_maxWholeDigits}([.,]\\d{0,$digits})?\$',
+    ),
+  };
+}

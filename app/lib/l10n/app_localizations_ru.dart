@@ -178,6 +178,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newPasswordWrong => 'Неверный пароль. Пароль не изменён.';
 
   @override
+  String get newPasswordDone => 'Пароль изменён';
+
+  @override
   String newPasswordSuspended(DateTime time) {
     final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
     final String timeString = timeDateFormat.format(time);
@@ -349,4 +352,275 @@ class AppLocalizationsRu extends AppLocalizations {
   String deviceWeb(String device) {
     return '$device, веб';
   }
+
+  @override
+  String get saving => 'Сохраняем';
+
+  @override
+  String get save => 'Сохранить';
+
+  @override
+  String get continueAction => 'Продолжить';
+
+  @override
+  String get choose => 'Выбрать';
+
+  @override
+  String get search => 'Поиск';
+
+  @override
+  String get searchNothing => 'Ничего не найдено';
+
+  @override
+  String stepOf(int step, int count) {
+    return 'Шаг $step из $count';
+  }
+
+  @override
+  String get setupBasics => 'Начнём с основного';
+
+  @override
+  String get language => 'Язык';
+
+  @override
+  String get mainCurrency => 'Основная валюта';
+
+  @override
+  String get mainCurrencyHint =>
+      'В ней считаются план и прогноз. После первого счёта её не изменить.';
+
+  @override
+  String get mainCurrencyFixed => 'уже есть счёт';
+
+  @override
+  String get mainCurrencyRefused =>
+      'Уже есть счёт, поэтому основная валюта остаётся прежней.';
+
+  @override
+  String get mainCurrencyLocked => 'Её не изменить: уже есть счёт.';
+
+  @override
+  String get mainCurrencyMissing => 'Выберите основную валюту.';
+
+  @override
+  String get timeZone => 'Часовой пояс';
+
+  @override
+  String get timeZoneOfDevice => 'Как на этом устройстве';
+
+  @override
+  String get timeZoneNote => 'даты закрытых периодов не меняются';
+
+  @override
+  String get timeZoneRefused =>
+      'Сервер не знает этот часовой пояс. Выберите другой.';
+
+  @override
+  String get timeZoneMissing => 'Выберите часовой пояс.';
+
+  @override
+  String get timeZoneSearchHint => 'По-английски, например Europe/Warsaw.';
+
+  @override
+  String get setupResumed => 'В прошлый раз вы остановились здесь';
+
+  @override
+  String get setupResumedText => 'Всё, что вы ввели, сохранено.';
+
+  @override
+  String get setupAccounts => 'Ваши счета';
+
+  @override
+  String get setupAccountsText => 'С тем, что на них сейчас.';
+
+  @override
+  String get setupThreshold => 'Какая трата для вас крупная?';
+
+  @override
+  String get setupThresholdNote => 'Внимания попросят только крупные';
+
+  @override
+  String get setupThresholdNoteText =>
+      'Всё, что меньше, считается повседневными тратами.';
+
+  @override
+  String get setupIncome => 'Когда и сколько?';
+
+  @override
+  String get setupIncomeNote => 'Выплаты могут подождать';
+
+  @override
+  String get setupIncomeNoteText =>
+      'Без них нет прогноза, всё остальное работает.';
+
+  @override
+  String get setupIncomeLater => 'Позже';
+
+  @override
+  String get threshold => 'Крупная трата от';
+
+  @override
+  String get thresholdFrom => 'От этой суммы';
+
+  @override
+  String get thresholdMissing => 'Введите сумму больше нуля.';
+
+  @override
+  String get amountRefused => 'Сервер не принял эту сумму.';
+
+  @override
+  String get settings => 'Настройки';
+
+  @override
+  String get accounts => 'Счета';
+
+  @override
+  String get accountsNone => 'Пока нет счетов';
+
+  @override
+  String accountsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count счёта',
+      many: '$count счетов',
+      few: '$count счёта',
+      one: '$count счёт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addAccount => 'Добавить счёт';
+
+  @override
+  String get addAccountLater => 'Добавить позже';
+
+  @override
+  String get accountNew => 'Новый счёт';
+
+  @override
+  String get accountBalance => 'На нём сейчас';
+
+  @override
+  String get accountBalanceMissing =>
+      'Введите, сколько на нём сейчас, можно 0.';
+
+  @override
+  String get accountName => 'Название';
+
+  @override
+  String get accountNameRefused => 'В названии не больше 200 символов.';
+
+  @override
+  String get accountNameMissing => 'Введите название.';
+
+  @override
+  String get accountType => 'Тип';
+
+  @override
+  String get accountEveryday => 'Повседневный';
+
+  @override
+  String get accountSavings => 'Накопительный';
+
+  @override
+  String get accountsEveryday => 'Повседневные';
+
+  @override
+  String get accountsSavings => 'Накопительные';
+
+  @override
+  String get accountEverydayNote => 'повседневный';
+
+  @override
+  String get accountSavingsNote => 'накопительный';
+
+  @override
+  String get accountAdd => 'Добавить счёт';
+
+  @override
+  String get accountAdding => 'Добавляем';
+
+  @override
+  String get accountUnconfirmed =>
+      'Возможно, счёт уже добавлен. Повторите, чтобы узнать: второй раз он не добавится.';
+
+  @override
+  String get accountLeaveTitle => 'Закрыть форму?';
+
+  @override
+  String get accountLeaveWarning => 'Возможно, счёт уже создан';
+
+  @override
+  String get accountLeaveWarningText =>
+      'Проверьте список, когда появится связь.';
+
+  @override
+  String get accountLeave => 'Закрыть';
+
+  @override
+  String get accountLeaveStay => 'Остаться';
+
+  @override
+  String deleteAccountNamed(String name) {
+    return 'Удалить $name';
+  }
+
+  @override
+  String get deleteAccountTitle => 'Удалить счёт?';
+
+  @override
+  String get deleteAccountText =>
+      'Удалить можно только счёт без операций. После него ничего не останется.';
+
+  @override
+  String get deleteAction => 'Удалить';
+
+  @override
+  String get deleteRunning => 'Удаляем';
+
+  @override
+  String get accountHasTransactions => 'На этом счёте есть операции';
+
+  @override
+  String get accountHasTransactionsText =>
+      'Его нельзя удалить: пропала бы история.';
+
+  @override
+  String get feedEmpty => 'Ваша лента';
+
+  @override
+  String get feedNoAccounts => 'Добавьте счёт и текущий остаток';
+
+  @override
+  String get feedNoAccountsText =>
+      'Лента начинается с того, что у вас есть сейчас.';
+
+  @override
+  String get feedSoon => 'Скоро здесь будет лента';
+
+  @override
+  String get feedSoonText =>
+      'Сколько можно тратить до выплаты и ваши операции. Счета сейчас здесь: Ещё › Счета.';
+
+  @override
+  String get reviewSoon => 'Скоро здесь будет разбор';
+
+  @override
+  String get reviewSoonText =>
+      'Крупные траты и другие операции, которым нужно ваше решение.';
+
+  @override
+  String get planSoon => 'Скоро здесь будет план';
+
+  @override
+  String get planSoonText =>
+      'Доход, обязательные платежи, повседневные траты и события года.';
+
+  @override
+  String get savingsSoon => 'Скоро здесь будут копилки';
+
+  @override
+  String get savingsSoonText => 'Цели, подушка безопасности и взносы в них.';
 }

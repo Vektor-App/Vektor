@@ -179,6 +179,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wrong password. The password was not changed.';
 
   @override
+  String get newPasswordDone => 'The password is changed';
+
+  @override
   String newPasswordSuspended(DateTime time) {
     final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
     final String timeString = timeDateFormat.format(time);
@@ -347,4 +350,274 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceWeb(String device) {
     return '$device, web';
   }
+
+  @override
+  String get saving => 'Saving';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get continueAction => 'Continue';
+
+  @override
+  String get choose => 'Choose';
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get searchNothing => 'Nothing found';
+
+  @override
+  String stepOf(int step, int count) {
+    return 'Step $step of $count';
+  }
+
+  @override
+  String get setupBasics => 'Start with the basics';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get mainCurrency => 'Main currency';
+
+  @override
+  String get mainCurrencyHint =>
+      'The plan and the forecast are counted in it. It cannot be changed after the first account.';
+
+  @override
+  String get mainCurrencyFixed => 'there is already an account';
+
+  @override
+  String get mainCurrencyRefused =>
+      'There is already an account, so the main currency stays as it was.';
+
+  @override
+  String get mainCurrencyLocked =>
+      'It cannot be changed: there is already an account.';
+
+  @override
+  String get mainCurrencyMissing => 'Choose the main currency.';
+
+  @override
+  String get timeZone => 'Time zone';
+
+  @override
+  String get timeZoneOfDevice => 'Same as on this device';
+
+  @override
+  String get timeZoneNote => 'dates of closed periods do not change';
+
+  @override
+  String get timeZoneRefused =>
+      'The server does not know this time zone. Choose another one.';
+
+  @override
+  String get timeZoneMissing => 'Choose the time zone.';
+
+  @override
+  String get timeZoneSearchHint => 'In English, for example Europe/Warsaw.';
+
+  @override
+  String get setupResumed => 'You stopped here last time';
+
+  @override
+  String get setupResumedText => 'What you entered is saved.';
+
+  @override
+  String get setupAccounts => 'Your accounts';
+
+  @override
+  String get setupAccountsText => 'With what is on them right now.';
+
+  @override
+  String get setupThreshold => 'What is a large expense for you?';
+
+  @override
+  String get setupThresholdNote =>
+      'Only large ones will ask for your attention';
+
+  @override
+  String get setupThresholdNoteText =>
+      'Everything smaller is counted as everyday spending.';
+
+  @override
+  String get setupIncome => 'When and how much?';
+
+  @override
+  String get setupIncomeNote => 'Payouts can wait';
+
+  @override
+  String get setupIncomeNoteText =>
+      'There is no forecast without them, everything else works.';
+
+  @override
+  String get setupIncomeLater => 'Later';
+
+  @override
+  String get threshold => 'Large expense from';
+
+  @override
+  String get thresholdFrom => 'From this amount';
+
+  @override
+  String get thresholdMissing => 'Enter an amount above zero.';
+
+  @override
+  String get amountRefused => 'The server has not accepted this amount.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get accounts => 'Accounts';
+
+  @override
+  String get accountsNone => 'No accounts yet';
+
+  @override
+  String accountsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addAccount => 'Add an account';
+
+  @override
+  String get addAccountLater => 'Add later';
+
+  @override
+  String get accountNew => 'New account';
+
+  @override
+  String get accountBalance => 'On it right now';
+
+  @override
+  String get accountBalanceMissing => 'Enter what is on it, 0 is fine.';
+
+  @override
+  String get accountName => 'Name';
+
+  @override
+  String get accountNameRefused => 'A name has at most 200 characters.';
+
+  @override
+  String get accountNameMissing => 'Enter a name.';
+
+  @override
+  String get accountType => 'Type';
+
+  @override
+  String get accountEveryday => 'Everyday';
+
+  @override
+  String get accountSavings => 'Savings';
+
+  @override
+  String get accountsEveryday => 'Everyday';
+
+  @override
+  String get accountsSavings => 'Savings';
+
+  @override
+  String get accountEverydayNote => 'everyday';
+
+  @override
+  String get accountSavingsNote => 'savings';
+
+  @override
+  String get accountAdd => 'Add the account';
+
+  @override
+  String get accountAdding => 'Adding';
+
+  @override
+  String get accountUnconfirmed =>
+      'The account may have been added already. Try again to find out: it will not be added twice.';
+
+  @override
+  String get accountLeaveTitle => 'Leave the form?';
+
+  @override
+  String get accountLeaveWarning => 'The account may have been added already';
+
+  @override
+  String get accountLeaveWarningText =>
+      'Check the list when there is a connection.';
+
+  @override
+  String get accountLeave => 'Leave';
+
+  @override
+  String get accountLeaveStay => 'Stay';
+
+  @override
+  String deleteAccountNamed(String name) {
+    return 'Delete $name';
+  }
+
+  @override
+  String get deleteAccountTitle => 'Delete the account?';
+
+  @override
+  String get deleteAccountText =>
+      'Only an account without transactions can be deleted. Nothing is left after it.';
+
+  @override
+  String get deleteAction => 'Delete';
+
+  @override
+  String get deleteRunning => 'Deleting';
+
+  @override
+  String get accountHasTransactions => 'This account has transactions';
+
+  @override
+  String get accountHasTransactionsText =>
+      'It cannot be deleted: its history would be lost.';
+
+  @override
+  String get feedEmpty => 'Your feed';
+
+  @override
+  String get feedNoAccounts => 'Add an account and the current balance';
+
+  @override
+  String get feedNoAccountsText => 'The feed starts from what you have now.';
+
+  @override
+  String get feedSoon => 'The feed will be here soon';
+
+  @override
+  String get feedSoonText =>
+      'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.';
+
+  @override
+  String get reviewSoon => 'The review will be here soon';
+
+  @override
+  String get reviewSoonText =>
+      'Large expenses and other transactions that need your decision.';
+
+  @override
+  String get planSoon => 'The plan will be here soon';
+
+  @override
+  String get planSoonText =>
+      'Income, mandatory payments, everyday spending and events of the year.';
+
+  @override
+  String get savingsSoon => 'The savings will be here soon';
+
+  @override
+  String get savingsSoonText =>
+      'Goals, the emergency cushion and what goes into them.';
 }

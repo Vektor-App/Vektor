@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'theme.dart';
 import 'tone.dart';
 
+/// At the sides of an action. The texts above are in line with its label.
+const _actionPadding = 12.0;
+
 /// A warning, an error, a refusal or a note.
 class WarningBlock extends StatelessWidget {
   const WarningBlock({
@@ -42,32 +45,39 @@ class WarningBlock extends StatelessWidget {
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 14,
+        spacing: 14 - _actionPadding,
         children: [
           Icon(icon ?? _toneIcon, size: 20, color: foreground),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: bold),
-                if (text case final text?) Text(text, style: bodySmall),
+                Padding(
+                  padding: const EdgeInsets.only(left: _actionPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: bold),
+                      if (text case final text?) Text(text, style: bodySmall),
+                    ],
+                  ),
+                ),
                 if (actions.isNotEmpty)
                   TextButtonTheme(
                     data: TextButtonThemeData(
                       style: TextButton.styleFrom(
                         foregroundColor: foreground,
                         textStyle: bold,
-                        padding: EdgeInsets.zero,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _actionPadding,
+                        ),
                         minimumSize: const Size(
                           AppSize.touchTarget,
                           AppSize.touchTarget,
                         ),
                       ),
                     ),
-                    child: Wrap(
-                      spacing: AppSpace.cardPadding,
-                      children: actions,
-                    ),
+                    child: Wrap(children: actions),
                   ),
               ],
             ),

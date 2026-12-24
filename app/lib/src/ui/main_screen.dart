@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
+import '../local/settings.dart';
+import 'empty_state.dart';
+import 'feed/feed_section.dart';
 import 'more/more_section.dart';
 import 'section.dart';
 import 'theme.dart';
@@ -11,11 +14,12 @@ const _wideFrom = 840.0;
 
 typedef SectionItem = ({IconData icon, String label});
 
-/// The main sections. All but "More" are still empty.
+/// The main sections. "Review", "Plan" and "Savings" only say what will be there.
 class MainScreen extends StatefulWidget {
-  const MainScreen({required this.session, super.key});
+  const MainScreen({required this.session, required this.settings, super.key});
 
   final Session session;
+  final Settings settings;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -37,9 +41,14 @@ class _MainScreenState extends State<MainScreen> {
       (icon: Icons.more_horiz_rounded, label: texts.more),
     ];
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
-    final section = _selected == items.length - 1
-        ? MoreSection(session: widget.session)
-        : Section(title: items[_selected].label);
+    final MainScreen(:session, :settings) = widget;
+    final section = switch (_selected) {
+      0 => FeedSection(data: session.data, currency: settings.primaryCurrency!),
+      1 => _soon(texts.review, texts.reviewSoon, texts.reviewSoonText),
+      2 => _soon(texts.plan, texts.planSoon, texts.planSoonText),
+      3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
+      _ => MoreSection(session: session, settings: settings),
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -68,6 +77,12 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+/// What will be in a section that is not made yet.
+Widget _soon(String section, String title, String text) => Section(
+  title: section,
+  child: EmptyState(title: title, text: text),
+);
+
 /// The sections on a phone.
 class BottomBar extends StatelessWidget {
   const BottomBar({
@@ -92,7 +107,7 @@ class BottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.inline),
+          padding: const EdgeInsets.all(AppSpace.inline),
           child: Row(
             children: [
               for (final (index, (:icon, :label)) in items.indexed)
@@ -105,11 +120,16 @@ class BottomBar extends StatelessWidget {
                       children: [
                         Icon(icon, size: 22, color: color),
                         // Long words and large fonts keep one line.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            style: textTheme.labelSmall?.copyWith(color: color),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: color,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -215,6 +235,7 @@ class _Tab extends StatelessWidget {
         selected: isSelected,
         child: InkWell(
           onTap: onTap,
+          borderRadius: const BorderRadius.all(AppRadius.chip),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
             child: content(isSelected ? primary : onSurfaceVariant),

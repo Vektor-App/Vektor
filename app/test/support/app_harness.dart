@@ -55,6 +55,7 @@ class AppHarness {
     Size size = const Size(390, 844),
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    String? deviceTimeZone = 'Europe/Berlin',
   }) async {
     tester.view
       ..physicalSize = size
@@ -71,15 +72,17 @@ class AppHarness {
       AppScope(
         auth: auth,
         lifecycle: AppLifecycleListener(),
+        deviceTimeZone: deviceTimeZone,
         child: AuthView(
-          app: (key, home) => VektorApp(key: key, home: home),
+          app: (key, locale, home) =>
+              VektorApp(key: key, locale: locale, home: home),
         ),
       ),
     );
     await tester.pump();
   }
 
-  /// Signs in without the screen.
+  /// Signs in without the screen, and waits for the first sync.
   Future<void> signIn({String withPassword = password}) async {
     await tester.runAsync(
       () => auth.signIn(
@@ -90,6 +93,30 @@ class AppHarness {
       ),
     );
     await tester.pump();
+    await waitUntil(
+      () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      reason: 'the first sync',
+    );
+  }
+
+  Session get session => (auth.state as SignedIn).session;
+
+  /// The connection is lost, and the app knows it.
+  Future<void> goOffline() async {
+    server
+      ..isOnline = false
+      ..wake();
+    await tester.runAsync(
+      () => session.engine.status.firstWhere((status) => !status.online),
+    );
+    server.requests.clear();
+  }
+
+  Future<void> goOnline() async {
+    server.isOnline = true;
+    await tester.runAsync(
+      () => session.engine.status.firstWhere((status) => status.online),
+    );
   }
 
   Finder field(String label) => find.descendant(

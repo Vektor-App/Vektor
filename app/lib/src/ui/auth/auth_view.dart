@@ -3,20 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
+import '../../local/settings.dart';
 import '../app_scope.dart';
-import '../main_screen.dart';
+import '../home_view.dart';
 import '../more/sign_out_screen.dart';
 import '../start_error_screen.dart';
 import '../theme.dart';
 import 'new_password_screen.dart';
 import 'sign_in_screen.dart';
 
+typedef AppBuilder = Widget Function(Key key, Locale? locale, Widget home);
+
 /// The app of the current [AuthState].
 class AuthView extends StatelessWidget {
   const AuthView({required this.app, super.key});
 
   /// Builds the app around its first screen.
-  final Widget Function(Key key, Widget home) app;
+  final AppBuilder app;
 
   @override
   Widget build(BuildContext context) {
@@ -29,34 +32,62 @@ class AuthView extends StatelessWidget {
         final state = snapshot.requireData;
 
         // The key closes every screen that was opened in the state before.
-        return app(ObjectKey(state), _screen(auth, state));
+        final key = ObjectKey(state);
+
+        final session = switch (state) {
+          SignedIn(:final session) ||
+          PasswordChangeNeeded(:final session) ||
+          SignOutStopped(:final session?) => session,
+          _ => null,
+        };
+        if (session == null) return app(key, null, _screen(auth, state, null));
+
+        // In the language of the account.
+        return StreamBuilder(
+          key: key,
+          stream: session.data.settings,
+          builder: (context, snapshot) {
+            final settings = snapshot.data;
+            final language = settings?.language;
+
+            return app(
+              key,
+              language == null ? null : Locale(language.name),
+              _screen(auth, state, settings),
+            );
+          },
+        );
       },
     );
   }
 
-  Widget _screen(Auth auth, AuthState state) => switch (state) {
-    StartFailed(:final error, :final canSignOut) => StartErrorScreen(
-      error: error,
-      canSignOut: canSignOut,
-    ),
-    SignedOut(:final serverUrl, :final login) => SignInScreen(
-      serverUrl: serverUrl,
-      login: login,
-      webOrigin: kIsWeb ? Uri.base.origin : null,
-    ),
-    PasswordChangeNeeded(:final temporaryPassword) => NewPasswordScreen.forced(
-      temporaryPassword: temporaryPassword,
-    ),
-    SignedIn(:final session) => MainScreen(session: session),
-    SignOutStopped(:final count) => SignOutScreen(
-      count: count,
-      onStay: auth.staySignedIn,
-    ),
-    SigningOut() => const _SigningOutScreen(),
-    WipeFailed() => _WipeFailedScreen(
-      onRetry: () => auth.signOut(confirmedUnsent: true),
-    ),
-  };
+  /// [settings] is null until they are read.
+  Widget _screen(Auth auth, AuthState state, Settings? settings) =>
+      switch (state) {
+        SignedIn(:final session) => HomeView(
+          session: session,
+          settings: settings,
+        ),
+        StartFailed(:final error, :final canSignOut) => StartErrorScreen(
+          error: error,
+          canSignOut: canSignOut,
+        ),
+        SignedOut(:final serverUrl, :final login) => SignInScreen(
+          serverUrl: serverUrl,
+          login: login,
+          webOrigin: kIsWeb ? Uri.base.origin : null,
+        ),
+        PasswordChangeNeeded(:final temporaryPassword) =>
+          NewPasswordScreen.forced(temporaryPassword: temporaryPassword),
+        SignOutStopped(:final count) => SignOutScreen(
+          count: count,
+          onStay: auth.staySignedIn,
+        ),
+        SigningOut() => const _SigningOutScreen(),
+        WipeFailed() => _WipeFailedScreen(
+          onRetry: () => auth.signOut(confirmedUnsent: true),
+        ),
+      };
 }
 
 /// A record that is being sent gets its answer first, so it can take a while.

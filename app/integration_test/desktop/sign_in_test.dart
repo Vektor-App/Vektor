@@ -8,6 +8,7 @@ import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/setup/setup_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../test/support/test_storage.dart';
@@ -90,6 +91,23 @@ void main() {
     await tester.pump();
   }
 
+  /// As from another device.
+  Future<void> finishSetup(WidgetTester tester) async {
+    final auth = AppScope.of(tester.element(find.byType(SetupScreen))).auth;
+    final currency = currencies['EUR']!;
+
+    await (auth.state as SignedIn).session.engine.submit(
+      UpdateSettings(
+        CommandId.random(SecureRandomSource()),
+        language: Language.en,
+        primaryCurrency: currency,
+        timeZone: 'Europe/Berlin',
+        thresholds: Thresholds(primary: Money(20000, currency)),
+        setupStep: SetupStep.done,
+      ),
+    );
+  }
+
   testWidgets('S-2 a temporary password, a new one, the device is listed', (
     tester,
   ) async {
@@ -118,6 +136,9 @@ void main() {
     expect(find.byType(MainScreen), findsNothing);
 
     await setPassword(tester, '10 letters');
+    // The setup has its own test (S-3).
+    await waitFor(tester, find.byType(SetupScreen));
+    await finishSetup(tester);
     await waitFor(tester, find.byType(MainScreen));
 
     await tap(tester, 'More');

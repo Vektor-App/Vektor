@@ -2,16 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
+import '../../local/settings.dart';
+import '../accounts/accounts_screen.dart';
 import '../app_card.dart';
 import '../auth/devices_screen.dart';
+import '../entry.dart';
 import '../section.dart';
+import '../settings/settings_screen.dart';
 import '../theme.dart';
 import 'sign_out_screen.dart';
 
 class MoreSection extends StatelessWidget {
-  const MoreSection({required this.session, super.key});
+  const MoreSection({required this.session, required this.settings, super.key});
 
   final Session session;
+  final Settings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -19,79 +24,69 @@ class MoreSection extends StatelessWidget {
 
     return Section(
       title: texts.more,
-      child: AppCard(
-        child: Column(
-          spacing: AppSpace.inline,
-          children: [
-            StreamBuilder(
-              stream: session.devices,
+      child: Column(
+        spacing: AppSpace.betweenCards,
+        children: [
+          AppCard(
+            hasRows: true,
+            child: StreamBuilder(
+              stream: session.data.accounts,
               builder: (context, snapshot) {
                 final count = snapshot.data?.length ?? 0;
 
-                return _Entry(
-                  title: texts.devices,
-                  text: count == 0 ? null : texts.devicesCount(count),
+                return Entry(
+                  title: texts.accounts,
+                  text: count == 0 ? null : texts.accountsCount(count),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => DevicesScreen(session: session),
+                      builder: (_) => AccountsScreen(
+                        data: session.data,
+                        currency: settings.primaryCurrency!,
+                      ),
                     ),
                   ),
                 );
               },
             ),
-            _Entry(
-              title: texts.signOut,
-              text: texts.signOutText,
-              onTap: () => signOut(context),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Entry extends StatelessWidget {
-  const _Entry({required this.title, required this.text, required this.onTap});
-
-  final String title;
-  final String? text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: const BorderRadius.all(AppRadius.inner),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
-            child: Row(
+          ),
+          AppCard(
+            hasRows: true,
+            child: Column(
+              spacing: AppSpace.inline,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: textTheme.bodyLarge),
-                      if (text case final text?)
-                        Text(
-                          text,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
+                Entry(
+                  title: texts.settings,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SettingsScreen(data: session.data),
+                    ),
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded),
+                StreamBuilder(
+                  stream: session.devices,
+                  builder: (context, snapshot) {
+                    final count = snapshot.data?.length ?? 0;
+
+                    return Entry(
+                      title: texts.devices,
+                      text: count == 0 ? null : texts.devicesCount(count),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DevicesScreen(session: session),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Entry(
+                  title: texts.signOut,
+                  text: texts.signOutText,
+                  onTap: () => signOut(context),
+                ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

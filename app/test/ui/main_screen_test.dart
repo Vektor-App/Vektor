@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/auth/end_device_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
+import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../support/app_harness.dart';
@@ -19,8 +21,6 @@ const _laptop = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 String _session(int number) => '00000000-0000-4000-8000-00000000000$number';
 
 void main() {
-  Session sessionOf(AppHarness app) => (app.auth.state as SignedIn).session;
-
   /// Signed in on this device and twice on a laptop, in "More".
   Future<void> openMore(AppHarness app) async {
     await app.show();
@@ -68,8 +68,10 @@ void main() {
     tester,
     app,
   ) async {
+    app.server.addAccount('Cash');
     await app.show();
     await app.signIn();
+    await app.waitFor(find.textContaining('More › Accounts'));
 
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
       tester.view.physicalSize = size;
@@ -87,7 +89,87 @@ void main() {
         await tester.pump();
         // The title and the tab.
         expect(find.text(name), findsNWidgets(2));
+        final soon = find.textContaining('will be here soon');
+
+        if (name == 'More') {
+          expect(soon, findsNothing);
+        } else {
+          await app.waitFor(soon);
+        }
       }
+    }
+  });
+
+  testApp('the highlight of a tab is round and inside the bar', (
+    tester,
+    app,
+  ) async {
+    await app.show();
+    await app.signIn();
+
+    for (final (size, bar) in [
+      (const Size(390, 844), BottomBar),
+      (const Size(1440, 900), SideBar),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final tabs = find.descendant(
+        of: find.byType(bar),
+        matching: find.byType(InkWell),
+      );
+      expect(tabs, findsNWidgets(5));
+
+      for (final tab in tester.widgetList<InkWell>(tabs)) {
+        expect(tab.borderRadius, const BorderRadius.all(AppRadius.chip));
+      }
+
+      final area = tester.getRect(find.byType(bar));
+      expect(tester.getRect(tabs.first).left, greaterThanOrEqualTo(8));
+      expect(
+        tester.getRect(tabs.last).right,
+        lessThanOrEqualTo(area.right - 8),
+      );
+    }
+  });
+
+  testApp('the names of the tabs do not touch in a large font', (
+    tester,
+    app,
+  ) async {
+    await app.show(
+      locale: const Locale('ru'),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await app.signIn();
+
+    final names = [
+      for (final name in ['Лента', 'Разбор', 'План', 'Копилки', 'Ещё'])
+        tester.getRect(
+          find.descendant(
+            of: find.byType(BottomBar),
+            matching: find.text(name),
+          ),
+        ),
+    ];
+    for (final (index, name) in names.skip(1).indexed) {
+      expect(name.left - names[index].right, greaterThan(5));
+    }
+  });
+
+  testApp('a line of "More" has room around its text', (tester, app) async {
+    await openMore(app);
+
+    for (final title in ['Accounts', 'Settings', 'Sign out']) {
+      final line = tester.getRect(
+        find.ancestor(of: find.text(title), matching: find.byType(InkWell)),
+      );
+      final card = tester.getRect(
+        find.ancestor(of: find.text(title), matching: find.byType(AppCard)),
+      );
+      final text = tester.getRect(find.text(title));
+      expect(text.left - line.left, 12, reason: title);
+      expect(text.left - card.left, 20, reason: title);
     }
   });
 
@@ -165,7 +247,7 @@ void main() {
 
   testApp('a session that has already ended is no error', (tester, app) async {
     await openLaptop(app);
-    app.server.commandRefusal = 'notFound';
+    app.server.commandRefusal = ('notFound', const {});
 
     await app.submit();
     await app.waitFor(find.byType(DevicesScreen));
@@ -202,13 +284,7 @@ void main() {
 
   testApp('without a connection no device is ended', (tester, app) async {
     await openLaptop(app);
-    app.server
-      ..isOnline = false
-      ..wake();
-    await tester.runAsync(
-      () => sessionOf(app).engine.status.firstWhere((s) => !s.online),
-    );
-    app.server.requests.clear();
+    await app.goOffline();
 
     await app.submit();
 
@@ -234,7 +310,7 @@ void main() {
     await tester.runAsync(() async {
       for (var i = 0; i < 3; i++) {
         final id = CommandId.random(SecureRandomSource());
-        await sessionOf(app).engine.record(UpdateSettings(id));
+        await app.session.engine.record(UpdateSettings(id));
       }
     });
 
@@ -249,7 +325,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SignOutScreen), findsNothing);
     expect(find.byType(MainScreen), findsOneWidget);
-    expect(await tester.runAsync(sessionOf(app).db.countUnsent), 3);
+    expect(await tester.runAsync(app.session.db.countUnsent), 3);
 
     await app.tap(find.text('Sign out'));
     await app.waitFor(find.byType(SignOutScreen));
@@ -261,7 +337,7 @@ void main() {
   /// A sign-out that a new record has stopped.
   Future<void> stopSignOut(WidgetTester tester, AppHarness app) async {
     await openMore(app);
-    final session = sessionOf(app);
+    final session = app.session;
     // In real time, like the database.
     await tester.runAsync(() async {
       unawaited(
@@ -379,7 +455,8 @@ void main() {
     await app.tap(find.byIcon(Icons.more_horiz_rounded));
     await app.waitFor(find.byIcon(Icons.chevron_right_rounded));
     await check('more');
-    await app.tap(find.byIcon(Icons.chevron_right_rounded).first);
+    // After the accounts and the settings.
+    await app.tap(find.byIcon(Icons.chevron_right_rounded).at(2));
     await app.waitFor(find.text('Телефон Android'));
     await check('devices');
     await app.tap(find.byType(TextButton).first);

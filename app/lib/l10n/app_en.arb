@@ -63,6 +63,7 @@
   "newPasswordSameAsTemporary": "This is the temporary password. Choose another one.",
   "newPasswordNotRepeated": "The passwords are not the same.",
   "newPasswordWrong": "Wrong password. The password was not changed.",
+  "newPasswordDone": "The password is changed",
   "newPasswordSuspended": "Not possible until {time}",
   "@newPasswordSuspended": {
     "placeholders": {
@@ -167,5 +168,110 @@
         "type": "String"
       }
     }
-  }
+  },
+  "saving": "Saving",
+  "save": "Save",
+  "continueAction": "Continue",
+  "choose": "Choose",
+  "search": "Search",
+  "searchNothing": "Nothing found",
+  "stepOf": "Step {step} of {count}",
+  "@stepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupBasics": "Start with the basics",
+  "language": "Language",
+  "mainCurrency": "Main currency",
+  "mainCurrencyHint": "The plan and the forecast are counted in it. It cannot be changed after the first account.",
+  "mainCurrencyFixed": "there is already an account",
+  "mainCurrencyRefused": "There is already an account, so the main currency stays as it was.",
+  "mainCurrencyLocked": "It cannot be changed: there is already an account.",
+  "mainCurrencyMissing": "Choose the main currency.",
+  "timeZone": "Time zone",
+  "timeZoneOfDevice": "Same as on this device",
+  "timeZoneNote": "dates of closed periods do not change",
+  "timeZoneRefused": "The server does not know this time zone. Choose another one.",
+  "timeZoneMissing": "Choose the time zone.",
+  "timeZoneSearchHint": "In English, for example Europe/Warsaw.",
+  "setupResumed": "You stopped here last time",
+  "setupResumedText": "What you entered is saved.",
+  "setupAccounts": "Your accounts",
+  "setupAccountsText": "With what is on them right now.",
+  "setupThreshold": "What is a large expense for you?",
+  "setupThresholdNote": "Only large ones will ask for your attention",
+  "setupThresholdNoteText": "Everything smaller is counted as everyday spending.",
+  "setupIncome": "When and how much?",
+  "setupIncomeNote": "Payouts can wait",
+  "setupIncomeNoteText": "There is no forecast without them, everything else works.",
+  "setupIncomeLater": "Later",
+  "threshold": "Large expense from",
+  "thresholdFrom": "From this amount",
+  "thresholdMissing": "Enter an amount above zero.",
+  "amountRefused": "The server has not accepted this amount.",
+  "settings": "Settings",
+  "accounts": "Accounts",
+  "accountsNone": "No accounts yet",
+  "accountsCount": "{count, plural, =1{1 account} other{{count} accounts}}",
+  "@accountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addAccount": "Add an account",
+  "addAccountLater": "Add later",
+  "accountNew": "New account",
+  "accountBalance": "On it right now",
+  "accountBalanceMissing": "Enter what is on it, 0 is fine.",
+  "accountName": "Name",
+  "accountNameRefused": "A name has at most 200 characters.",
+  "accountNameMissing": "Enter a name.",
+  "accountType": "Type",
+  "accountEveryday": "Everyday",
+  "accountSavings": "Savings",
+  "accountsEveryday": "Everyday",
+  "accountsSavings": "Savings",
+  "accountEverydayNote": "everyday",
+  "accountSavingsNote": "savings",
+  "accountAdd": "Add the account",
+  "accountAdding": "Adding",
+  "accountUnconfirmed": "The account may have been added already. Try again to find out: it will not be added twice.",
+  "accountLeaveTitle": "Leave the form?",
+  "accountLeaveWarning": "The account may have been added already",
+  "accountLeaveWarningText": "Check the list when there is a connection.",
+  "accountLeave": "Leave",
+  "accountLeaveStay": "Stay",
+  "deleteAccountNamed": "Delete {name}",
+  "@deleteAccountNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountTitle": "Delete the account?",
+  "deleteAccountText": "Only an account without transactions can be deleted. Nothing is left after it.",
+  "deleteAction": "Delete",
+  "deleteRunning": "Deleting",
+  "accountHasTransactions": "This account has transactions",
+  "accountHasTransactionsText": "It cannot be deleted: its history would be lost.",
+  "feedEmpty": "Your feed",
+  "feedNoAccounts": "Add an account and the current balance",
+  "feedNoAccountsText": "The feed starts from what you have now.",
+  "feedSoon": "The feed will be here soon",
+  "feedSoonText": "What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.",
+  "reviewSoon": "The review will be here soon",
+  "reviewSoonText": "Large expenses and other transactions that need your decision.",
+  "planSoon": "The plan will be here soon",
+  "planSoonText": "Income, mandatory payments, everyday spending and events of the year.",
+  "savingsSoon": "The savings will be here soon",
+  "savingsSoonText": "Goals, the emergency cushion and what goes into them."
 }

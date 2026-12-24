@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 const annaDevice = '9b2d7c1a-6e5f-4a3b-8c9d-1e2f3a4b5c6d';
 
 typedef _User = ({String password, bool isTemporary});
 
-/// The answers of the server to one app. The real one is in the e2e tests.
+/// The answers of the server to one app, which has one user. The real one is in
+/// the e2e tests.
 class FakeServer {
   late final http.Client client = MockClient(_answer);
 
@@ -33,6 +35,18 @@ class FakeServer {
   /// The next answer to this request is lost, after everything is done.
   String? losesAnswerTo;
 
+  /// Gets the id of each command, also of one that is sent again.
+  void Function(String id)? onCommand;
+
+  /// No sync is answered, everything else is.
+  var losesSync = false;
+
+  /// The answer to every command instead of handling it.
+  (String code, Map<String, Object?> params)? busy;
+
+  /// The answers to sync wait for it.
+  Future<void>? syncHeld;
+
   /// Runs before each request is handled.
   Future<void> Function(String request)? before;
 
@@ -45,8 +59,56 @@ class FakeServer {
   /// The rows of the first sync.
   var rows = <Map<String, Object?>>[];
 
-  /// The code of the refusal of every command.
-  String? commandRefusal;
+  /// The refusal of every command.
+  (String code, Map<String, Object?> params)? commandRefusal;
+
+  /// The row of the user. Call [change] after a change from another device.
+  Map<String, Object?> settings = {
+    'language': null,
+    'primary_currency': 'EUR',
+    'time_zone': 'Europe/Berlin',
+    'threshold_primary': 20000,
+    'modules': <String>[],
+    'setup_step': 'done',
+  };
+
+  /// The rows of accounts by id.
+  final accounts = <String, Map<String, Object?>>{};
+
+  /// By the id of the account, in minor units.
+  final balances = <String, int>{};
+
+  /// The bodies of the commands that were applied, each once.
+  final applied = <Map<String, Object?>>[];
+
+  /// False: the server has no feed.
+  var hasFeed = true;
+
+  final _results = <String, Object?>{};
+  final _deletedAccounts = <String>{};
+  var _rev = 1;
+
+  /// The data has changed: the waiting sync gets it.
+  void change() {
+    _rev++;
+    wake();
+  }
+
+  String addAccount(String name, {String type = 'everyday', int minor = 0}) {
+    final id =
+        '00000000-0000-4000-9000-${'${accounts.length + _deletedAccounts.length}'.padLeft(12, '0')}';
+    accounts[id] = {
+      'id': id,
+      'name': name,
+      'type': type,
+      'currency_role': 'primary',
+      'status': 'active',
+      'archived_at': null,
+    };
+    balances[id] = minor;
+
+    return id;
+  }
 
   Completer<void> _change = Completer();
 
@@ -71,6 +133,9 @@ class FakeServer {
     final name = '${request.method} ${request.url.path}';
     requests.add(name);
     await before?.call(name);
+    if (name == 'POST /v1/commands') {
+      onCommand?.call((jsonDecode(request.body) as Map)['id'] as String);
+    }
     if (!isOnline) throw http.ClientException('Connection refused');
 
     final response = await _handle(name, request);
@@ -120,37 +185,145 @@ class FakeServer {
     if (user.isTemporary) return _error(403, 'passwordChangeRequired');
 
     if (name == 'POST /v1/commands') {
-      if (commandRefusal case final code?) return _error(422, code);
-
-      if (body['type'] == 'terminateSession') {
-        final payload = body['payload']! as Map<String, Object?>;
-        terminated.add(payload['sessionId']! as String);
+      if (busy case (final code, final params)?) {
+        return _error(429, code, params);
       }
-      (commands[login] ??= []).add(body['id']! as String);
 
-      return _json({'rev': 1, 'result': null});
+      final id = body['id']! as String;
+      if (_results.containsKey(id)) {
+        return _json({'rev': _rev, 'result': _results[id]});
+      }
+
+      if (commandRefusal case (final code, final params)?) {
+        return _error(422, code, params);
+      }
+
+      final payload = body['payload']! as Map<String, Object?>;
+      if (_refusedField(payload) case final field?) {
+        return _error(422, 'invalidPayload', {'field': 'payload.$field'});
+      }
+
+      _results[id] = _apply(body['type']! as String, payload);
+      applied.add(body);
+      (commands[login] ??= []).add(id);
+
+      return _json({'rev': _rev, 'result': _results[id]});
     }
 
     final query = request.url.queryParameters;
-    if (query['since'] == '0' && rows.isNotEmpty) {
-      return _json({
-        'rev': 1,
-        'changes': [
-          for (final row in rows)
-            {'entity': 'sessions', 'id': row['id'], 'op': 'upsert', 'row': row},
-        ],
-        'hasMore': false,
-      });
+    if (int.parse(query['since']!) >= _rev && query['wait'] != '0') {
+      await _change.future;
+    }
+    await syncHeld;
+    if (losesSync) throw http.ClientException('Connection reset');
+
+    return refuse() ?? _json(_batch(login, int.parse(query['since']!)));
+  }
+
+  /// Everything, also what has not changed.
+  Map<String, Object?> _batch(String login, int since) => {
+    'rev': _rev,
+    'changes': [
+      if (since < _rev) ...[
+        _upsert('users', annaDevice, {'login': login, ...settings}),
+        for (final row in rows) _upsert('sessions', row['id']! as String, row),
+        for (final MapEntry(key: id, value: row) in accounts.entries)
+          _upsert('accounts', id, row),
+        for (final id in _deletedAccounts)
+          {'entity': 'accounts', 'id': id, 'op': 'delete'},
+      ],
+    ],
+    'hasMore': false,
+    'feed': ?_feed()?.toJson(),
+  };
+
+  FeedView? _feed() {
+    final currency = currencies[settings['primary_currency']];
+    if (!hasFeed || currency == null || settings['time_zone'] == null) {
+      return null;
     }
 
-    if (query['wait'] != '0') await _change.future;
+    return FeedView(
+      rev: _rev,
+      computedFor: LocalDate(2026, 12, 24),
+      current: CurrentPeriodView(
+        balances: [
+          for (final MapEntry(key: id, value: minor) in balances.entries)
+            BalanceView(
+              accountId: id,
+              available: Money(minor, currency),
+              source: BalanceSource.manual,
+              asOf: DateTime.utc(2026, 12, 24, 9),
+              holds: Money(0, currency),
+            ),
+        ],
+      ),
+      canSpend: CanSpendView(untilPayout: Money(0, currency)),
+    );
+  }
 
-    return refuse() ??
-        _json({
-          'rev': int.parse(query['since']!),
-          'changes': const <Object>[],
-          'hasMore': false,
-        });
+  /// The rules of `UpdateSettings` for another primary currency.
+  String? _refusedField(Map<String, Object?> payload) {
+    final currency = settings['primary_currency'];
+    final next = payload['primaryCurrency'] ?? currency;
+    if (currency == null || next == currency) return null;
+    if (accounts.isNotEmpty) return 'primaryCurrency';
+
+    return settings['threshold_primary'] != null &&
+            payload['thresholds'] == null
+        ? 'thresholds'
+        : null;
+  }
+
+  Object? _apply(String type, Map<String, Object?> payload) {
+    switch (type) {
+      case 'terminateSession':
+        terminated.add(payload['sessionId']! as String);
+
+        return null;
+      case 'updateSettings':
+        const columns = {
+          'language': 'language',
+          'primaryCurrency': 'primary_currency',
+          'timeZone': 'time_zone',
+          'setupStep': 'setup_step',
+        };
+
+        final step = payload['setupStep'];
+        if (step != null && _stepOf(step) < _stepOf(settings['setup_step'])) {
+          payload = {...payload}..remove('setupStep');
+        }
+
+        for (final MapEntry(key: field, value: column) in columns.entries) {
+          settings[column] = payload[field] ?? settings[column];
+        }
+
+        if (payload['thresholds'] case {'primary': {'minor': final minor}}) {
+          settings['threshold_primary'] = minor;
+        }
+        change();
+
+        return null;
+      case 'createAccount':
+        final id = addAccount(
+          payload['name']! as String,
+          type: payload['type']! as String,
+          minor: (payload['balance']! as Map)['minor'] as int,
+        );
+        change();
+
+        return {'accountId': id};
+      case 'deleteAccount':
+        final id = payload['accountId']! as String;
+        accounts.remove(id);
+        balances.remove(id);
+        _deletedAccounts.add(id);
+        change();
+
+        return null;
+      default:
+        throw ArgumentError.value(type, 'type');
+    }
   }
 
   http.Response _login(Map<String, Object?> body) {
@@ -170,6 +343,14 @@ class FakeServer {
     });
   }
 }
+
+int _stepOf(Object? name) => SetupStep.values.byName(name! as String).index;
+
+Map<String, Object?> _upsert(
+  String entity,
+  String id,
+  Map<String, Object?> row,
+) => {'entity': entity, 'id': id, 'op': 'upsert', 'row': row};
 
 http.Response _json(Object body) => http.Response.bytes(
   utf8.encode(jsonEncode(body)),

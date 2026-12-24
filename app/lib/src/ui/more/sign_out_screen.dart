@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/sign_out.dart';
 import '../app_scope.dart';
+import '../in_language.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -17,11 +18,7 @@ Future<void> signOut(BuildContext context) async {
       return;
     }
 
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SignOutScreen(count: unsent.count),
-      ),
-    );
+    await openInLanguage<void>(context, SignOutScreen(count: unsent.count));
   }
 }
 

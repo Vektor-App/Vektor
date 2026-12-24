@@ -6,9 +6,17 @@ import 'package:material_ui/material_ui.dart';
 /// letters get smaller until the longest word fits, but not smaller than those
 /// of [style].
 class WholeWords extends StatelessWidget {
-  const WholeWords(this.text, {required this.style, super.key});
+  const WholeWords(
+    this.text, {
+    required this.style,
+    this.semanticsLabel,
+    super.key,
+  });
 
   final String text;
+
+  /// For a screen reader instead of the [text].
+  final String? semanticsLabel;
   final TextStyle style;
 
   @override
@@ -34,6 +42,7 @@ class WholeWords extends StatelessWidget {
 
         return Text(
           text,
+          semanticsLabel: semanticsLabel,
           style: style.copyWith(
             fontSize: min(scaled, max(size, scaled * ratio)),
           ),

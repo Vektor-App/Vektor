@@ -2,15 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// One of the main sections: its title, if any, and content, in a column
+/// One of the main sections: its title, if any, with a [subtitle], and content, in a column
 /// of phone width by default.
 class Section extends StatelessWidget {
-  const Section({this.title, this.child, this.maxWidth = width, super.key});
+  const Section({
+    this.title,
+    this.subtitle,
+    this.child,
+    this.maxWidth = width,
+    super.key,
+  });
 
   /// Of a phone.
   static const width = 390.0;
 
   final String? title;
+  final String? subtitle;
   final Widget? child;
   final double maxWidth;
 
@@ -28,12 +35,24 @@ class Section extends StatelessWidget {
             if (title case final title?)
               Padding(
                 padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                    ),
+                    if (subtitle case final subtitle?)
+                      Text(
+                        subtitle,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ?child,

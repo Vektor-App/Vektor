@@ -1629,6 +1629,18 @@ abstract class AppLocalizations {
   /// **'Nothing to review.'**
   String get balanceSmallText;
 
+  /// No description provided for @balanceSaveReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and review'**
+  String get balanceSaveReview;
+
+  /// No description provided for @balanceSaveLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Save, review later'**
+  String get balanceSaveLater;
+
   /// No description provided for @balanceLargeOut.
   ///
   /// In en, this message translates to:
@@ -1731,23 +1743,89 @@ abstract class AppLocalizations {
   /// **'They are not subtracted here.'**
   String get breakdownNextPeriodText;
 
-  /// No description provided for @reviewSoon.
+  /// No description provided for @reviewEmpty.
   ///
   /// In en, this message translates to:
-  /// **'The review will be here soon'**
-  String get reviewSoon;
+  /// **'Nothing to review'**
+  String get reviewEmpty;
 
-  /// No description provided for @reviewSoonText.
+  /// No description provided for @reviewEmptyText.
   ///
   /// In en, this message translates to:
-  /// **'Large expenses and other transactions that need your decision.'**
-  String get reviewSoonText;
+  /// **'Large and unclear transactions will appear here.'**
+  String get reviewEmptyText;
 
-  /// No description provided for @reviewSoonWaiting.
+  /// No description provided for @reviewNote.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 entry is saved and waits} other{{count} entries are saved and wait}} for your decision. You will see them here.'**
-  String reviewSoonWaiting(int count);
+  /// **'Everyday spending is already taken care of.'**
+  String get reviewNote;
+
+  /// No description provided for @reviewOfflineText.
+  ///
+  /// In en, this message translates to:
+  /// **'You can look, choices are available when the connection is back.'**
+  String get reviewOfflineText;
+
+  /// No description provided for @reviewUnsentText.
+  ///
+  /// In en, this message translates to:
+  /// **'If something in it has to be reviewed, it appears here when it is sent.'**
+  String get reviewUnsentText;
+
+  /// No description provided for @reviewEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as everyday'**
+  String get reviewEveryday;
+
+  /// No description provided for @reviewKeepLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as large'**
+  String get reviewKeepLarge;
+
+  /// No description provided for @reviewKeepIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Other income'**
+  String get reviewKeepIncome;
+
+  /// No description provided for @reviewBalanceLower.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance is lower than the app counted.'**
+  String get reviewBalanceLower;
+
+  /// No description provided for @reviewBalanceHigher.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance is higher than the app counted.'**
+  String get reviewBalanceHigher;
+
+  /// No description provided for @reviewDoneEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: marked as everyday'**
+  String reviewDoneEveryday(String amount);
+
+  /// No description provided for @reviewDoneLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: kept as large'**
+  String reviewDoneLarge(String amount);
+
+  /// No description provided for @reviewDoneIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: other income'**
+  String reviewDoneIncome(String amount);
+
+  /// No description provided for @reviewDoneElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: already reviewed on another device'**
+  String reviewDoneElsewhere(String amount);
 
   /// No description provided for @paymentAdd.
   ///
@@ -2890,6 +2968,24 @@ abstract class AppLocalizations {
   /// **'other large'**
   String get transactionOther;
 
+  /// No description provided for @transactionOtherIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'other income'**
+  String get transactionOtherIncome;
+
+  /// No description provided for @transactionOtherPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'another purpose'**
+  String get transactionOtherPurpose;
+
+  /// No description provided for @transactionPurposeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Purpose changed'**
+  String get transactionPurposeChanged;
+
   /// No description provided for @transactionToReview.
   ///
   /// In en, this message translates to:
@@ -3025,7 +3121,7 @@ abstract class AppLocalizations {
   /// No description provided for @transactionLockedOther.
   ///
   /// In en, this message translates to:
-  /// **'That is only for what is everyday, \"other large\" or still to review.'**
+  /// **'That is only for what is everyday, \"other large\", \"other income\" or still to review.'**
   String get transactionLockedOther;
 
   /// No description provided for @transactionWrongExpense.

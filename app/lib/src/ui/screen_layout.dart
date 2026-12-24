@@ -218,10 +218,14 @@ class SecondaryButton extends StatelessWidget {
   const SecondaryButton({
     required this.label,
     required this.onPressed,
+    this.semanticsLabel,
     super.key,
   });
 
   final String label;
+
+  /// For a screen reader, when several buttons have the same [label].
+  final String? semanticsLabel;
 
   /// Null: disabled.
   final VoidCallback? onPressed;
@@ -242,7 +246,13 @@ class SecondaryButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
           ),
-      child: Text(label),
+      child: Builder(
+        builder: (context) => WholeWords(
+          label,
+          style: DefaultTextStyle.of(context).style,
+          semanticsLabel: semanticsLabel,
+        ),
+      ),
     );
   }
 }

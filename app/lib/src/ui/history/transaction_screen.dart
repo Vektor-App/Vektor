@@ -257,6 +257,15 @@ class _History extends StatelessWidget {
                   time: moment(at),
                   change: (was: moment(was), became: moment(became)),
                 ),
+                AssignmentChange(:final at, :final was, :final became) =>
+                  RoadEvent(
+                    title: texts.transactionPurposeChanged,
+                    time: moment(at),
+                    change: (
+                      was: purposeText(texts, transaction, was),
+                      became: purposeText(texts, transaction, became),
+                    ),
+                  ),
               },
             RoadEvent(
               title: texts.transactionRecorded,

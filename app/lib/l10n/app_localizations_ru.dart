@@ -962,6 +962,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get balanceSmallText => 'Разбирать ничего не нужно.';
 
   @override
+  String get balanceSaveReview => 'Сохранить и разобрать';
+
+  @override
+  String get balanceSaveLater => 'Сохранить, разобрать позже';
+
+  @override
   String balanceLargeOut(String amount) {
     return '$amount не учтено';
   }
@@ -1048,23 +1054,55 @@ class AppLocalizationsRu extends AppLocalizations {
   String get breakdownNextPeriodText => 'Здесь они не вычтены.';
 
   @override
-  String get reviewSoon => 'Скоро здесь будет разбор';
+  String get reviewEmpty => 'Разбирать нечего';
 
   @override
-  String get reviewSoonText =>
-      'Крупные траты и другие операции, которым нужно ваше решение.';
+  String get reviewEmptyText => 'Здесь появятся крупные и непонятные операции.';
 
   @override
-  String reviewSoonWaiting(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count записи сохранены и ждут',
-      many: '$count записей сохранены и ждут',
-      few: '$count записи сохранены и ждут',
-      one: '$count запись сохранена и ждёт',
-    );
-    return '$_temp0 вашего решения. Вы увидите их здесь.';
+  String get reviewNote => 'Повседневные траты уже учтены.';
+
+  @override
+  String get reviewOfflineText =>
+      'Посмотреть можно сейчас, а решить — когда появится связь.';
+
+  @override
+  String get reviewUnsentText =>
+      'Если что-то из этого нужно разобрать, оно появится здесь после отправки.';
+
+  @override
+  String get reviewEveryday => 'Отметить повседневной';
+
+  @override
+  String get reviewKeepLarge => 'Оставить крупной';
+
+  @override
+  String get reviewKeepIncome => 'Другой доход';
+
+  @override
+  String get reviewBalanceLower => 'Остаток меньше, чем насчитало приложение.';
+
+  @override
+  String get reviewBalanceHigher => 'Остаток больше, чем насчитало приложение.';
+
+  @override
+  String reviewDoneEveryday(String amount) {
+    return '$amount: теперь повседневная';
+  }
+
+  @override
+  String reviewDoneLarge(String amount) {
+    return '$amount: осталась крупной';
+  }
+
+  @override
+  String reviewDoneIncome(String amount) {
+    return '$amount: другой доход';
+  }
+
+  @override
+  String reviewDoneElsewhere(String amount) {
+    return '$amount: уже разобрана на другом устройстве';
   }
 
   @override
@@ -1776,6 +1814,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transactionOther => 'другое крупное';
 
   @override
+  String get transactionOtherIncome => 'другой доход';
+
+  @override
+  String get transactionOtherPurpose => 'другое назначение';
+
+  @override
+  String get transactionPurposeChanged => 'Назначение изменено';
+
+  @override
   String get transactionToReview => 'ждёт разбора';
 
   @override
@@ -1850,7 +1897,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionLockedOther =>
-      'Это можно только с повседневными, с «другое крупное» и с теми, что ждут разбора.';
+      'Это можно только с повседневными, с «другое крупное», с «другой доход» и с теми, что ждут разбора.';
 
   @override
   String get transactionWrongExpense =>

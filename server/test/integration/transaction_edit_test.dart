@@ -538,4 +538,34 @@ void main() {
       expect(await numbers(), [100000, 50000, 150000, 0]);
     },
   );
+
+  test('AC-180: "other income" is edited and deleted as it is', () async {
+    final id = await spend(-30000, intent: 'review');
+    await server.rows(
+      "UPDATE transactions SET assignment = '{\"type\": \"otherIncome\"}' "
+      "WHERE id = '$id'",
+    );
+    await server.rows("UPDATE review_items SET status = 'reviewed'");
+    final before = await numbers();
+
+    await edit(id, {'amount': _money(25000)});
+    final after = await numbers();
+    expect((await row(id)).first, 25000);
+    expect(
+      [for (final (index, value) in after.indexed) value - before[index]],
+      [-5000, 0, -5000, 0],
+    );
+    expect(
+      await server.rows(
+        "SELECT assignment->>'type' FROM transactions WHERE id = '$id'",
+      ),
+      [
+        ['otherIncome'],
+      ],
+    );
+
+    await delete(id);
+    expect((await row(id)).last, isTrue);
+    expect(await numbers(), [100000, 50000, 150000, 0]);
+  });
 }

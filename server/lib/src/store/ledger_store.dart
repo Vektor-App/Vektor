@@ -240,6 +240,41 @@ Future<String?> findUnrecognizedStatus(ScopedDb db, String id) async {
   return rows.firstOrNull?.single as String?;
 }
 
+/// The item of a large transaction or of a difference. Null if the user has no
+/// such one.
+Future<({String status, String transactionId})?> findReviewItem(
+  ScopedDb db,
+  String id,
+) async {
+  final rows = await db.query(
+    r'''
+    SELECT status, transaction_id::text FROM review_items
+    WHERE user_id = $1::uuid AND id = $2::uuid
+      AND kind IN ('large', 'discrepancy')
+    ''',
+    [db.userId.value, id],
+  );
+  final row = rows.firstOrNull;
+
+  return row == null
+      ? null
+      : (status: row[0]! as String, transactionId: row[1]! as String);
+}
+
+/// Whether the transaction waits for the user to say what it was.
+Future<bool> isInReview(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM review_items
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      AND kind IN ('large', 'discrepancy') AND status = 'waiting'
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return rows.isNotEmpty;
+}
+
 Future<void> setReviewed(ScopedDb db, String id) async {
   await db.query(
     r'''
@@ -251,7 +286,41 @@ Future<void> setReviewed(ScopedDb db, String id) async {
   await db.record(Entity.reviewItems, id, ChangeOp.upsert);
 }
 
-/// Says what the transaction was for and takes it out of the "review" queue.
+Future<Assignment?> findAssignment(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    SELECT assignment FROM transactions
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return _assignmentIn(rows.firstOrNull?.single);
+}
+
+/// The one before the last change. Null also when there was none.
+Future<Assignment?> findPreviousAssignment(
+  ScopedDb db,
+  String transactionId,
+) async {
+  final rows = await db.query(
+    r'''
+    SELECT was FROM transaction_history
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      AND field = 'assignment'
+    ORDER BY rev DESC LIMIT 1
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return _assignmentIn(rows.firstOrNull?.single);
+}
+
+Assignment? _assignmentIn(Object? json) =>
+    json == null ? null : Assignment.fromJson(json);
+
+/// Only for `AssignmentService`, which also writes the history. Takes the
+/// transaction out of the "review" queue.
 /// Without [assignment] it is undone: what waited there waits again.
 Future<void> setAssignment(
   ScopedDb db,

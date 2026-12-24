@@ -11,6 +11,17 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'feed_builder.dart';
 
+/// How old the data is. Only while there is no connection.
+String dataAsOfText(AppLocalizations texts, FeedData shown) {
+  final since = shown.offlineSince!;
+
+  return texts.feedDataAsOf(
+    DateUtils.isSameDay(since, shown.now)
+        ? texts.todayAt(since)
+        : texts.devicesLastSeen(since, since),
+  );
+}
+
 /// There is no connection: how old the numbers are.
 class OfflineMark extends StatelessWidget {
   const OfflineMark({required this.shown, super.key});
@@ -23,7 +34,6 @@ class OfflineMark extends StatelessWidget {
     final (:background, :foreground) = Tone.info.colors(context);
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: foreground, fontWeight: FontWeight.w700);
-    final since = shown.offlineSince!;
 
     return MergeSemantics(
       child: Container(
@@ -36,14 +46,7 @@ class OfflineMark extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           spacing: AppSpace.inline,
           children: [
-            Text(
-              texts.feedDataAsOf(
-                DateUtils.isSameDay(since, shown.now)
-                    ? texts.todayAt(since)
-                    : texts.devicesLastSeen(since, since),
-              ),
-              style: style,
-            ),
+            Text(dataAsOfText(texts, shown), style: style),
             Text(texts.feedOffline, style: style),
           ],
         ),

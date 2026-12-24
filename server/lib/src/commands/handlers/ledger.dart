@@ -131,8 +131,8 @@ class LedgerHandler implements CommandHandler {
     return null;
   }
 
-  /// Entered by hand, on its own, and everyday, waiting or "other large": the
-  /// others change more than a balance.
+  /// Entered by hand, on its own, and everyday, waiting, "other large" or "other
+  /// income": the others change more than a balance.
   Future<StoredTransaction> _findCorrectable(ScopedDb db, String id) async {
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
@@ -140,7 +140,7 @@ class LedgerHandler implements CommandHandler {
     final isPlain = switch (transaction.assignment) {
       null => true,
       final json => switch (Assignment.fromJson(json)) {
-        Everyday() || LargeOther() => true,
+        Everyday() || LargeOther() || OtherIncome() => true,
         _ => false,
       },
     };

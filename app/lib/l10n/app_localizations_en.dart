@@ -958,6 +958,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get balanceSmallText => 'Nothing to review.';
 
   @override
+  String get balanceSaveReview => 'Save and review';
+
+  @override
+  String get balanceSaveLater => 'Save, review later';
+
+  @override
   String balanceLargeOut(String amount) {
     return '$amount is not accounted for';
   }
@@ -1040,21 +1046,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get breakdownNextPeriodText => 'They are not subtracted here.';
 
   @override
-  String get reviewSoon => 'The review will be here soon';
+  String get reviewEmpty => 'Nothing to review';
 
   @override
-  String get reviewSoonText =>
-      'Large expenses and other transactions that need your decision.';
+  String get reviewEmptyText =>
+      'Large and unclear transactions will appear here.';
 
   @override
-  String reviewSoonWaiting(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count entries are saved and wait',
-      one: '1 entry is saved and waits',
-    );
-    return '$_temp0 for your decision. You will see them here.';
+  String get reviewNote => 'Everyday spending is already taken care of.';
+
+  @override
+  String get reviewOfflineText =>
+      'You can look, choices are available when the connection is back.';
+
+  @override
+  String get reviewUnsentText =>
+      'If something in it has to be reviewed, it appears here when it is sent.';
+
+  @override
+  String get reviewEveryday => 'Mark as everyday';
+
+  @override
+  String get reviewKeepLarge => 'Keep as large';
+
+  @override
+  String get reviewKeepIncome => 'Other income';
+
+  @override
+  String get reviewBalanceLower => 'The balance is lower than the app counted.';
+
+  @override
+  String get reviewBalanceHigher =>
+      'The balance is higher than the app counted.';
+
+  @override
+  String reviewDoneEveryday(String amount) {
+    return '$amount: marked as everyday';
+  }
+
+  @override
+  String reviewDoneLarge(String amount) {
+    return '$amount: kept as large';
+  }
+
+  @override
+  String reviewDoneIncome(String amount) {
+    return '$amount: other income';
+  }
+
+  @override
+  String reviewDoneElsewhere(String amount) {
+    return '$amount: already reviewed on another device';
   }
 
   @override
@@ -1768,6 +1810,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionOther => 'other large';
 
   @override
+  String get transactionOtherIncome => 'other income';
+
+  @override
+  String get transactionOtherPurpose => 'another purpose';
+
+  @override
+  String get transactionPurposeChanged => 'Purpose changed';
+
+  @override
   String get transactionToReview => 'to review';
 
   @override
@@ -1844,7 +1895,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionLockedOther =>
-      'That is only for what is everyday, \"other large\" or still to review.';
+      'That is only for what is everyday, \"other large\", \"other income\" or still to review.';
 
   @override
   String get transactionWrongExpense =>

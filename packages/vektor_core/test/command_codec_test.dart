@@ -83,6 +83,16 @@ void main() {
         'accountId': _id,
       }),
       _command('deleteTransaction', {'transactionId': _id}),
+      _command('assign', {
+        'transactionId': _id,
+        'assignment': {'type': 'largeOther'},
+      }),
+      _command('assign', {
+        'transactionId': _id,
+        'assignment': {'type': 'otherIncome'},
+        'expectStatus': 'waiting',
+      }),
+      _command('markEveryday', {'reviewItemId': _id}),
       _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
       _plan('revisePlanItem'),
       _plan('deletePlanItem', {}, 'data'),

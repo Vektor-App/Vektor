@@ -1,0 +1,185 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/account_transaction.dart';
+import '../app_card.dart';
+import '../history/transaction_text.dart';
+import '../money_text.dart';
+import '../screen_layout.dart';
+import '../theme.dart';
+import '../whole_words.dart';
+
+/// What the user can say about a transaction. [keep]: it is a large expense or
+/// another income.
+enum ReviewChoice { everyday, keep }
+
+/// `−240.00`, an inflow with a plus.
+String signedText(BuildContext context, Money amount) =>
+    '${amount.minor > 0 ? '+' : ''}${moneyText(context, amount)}';
+
+/// A large transaction or a difference that waits for the user.
+class ReviewCard extends StatelessWidget {
+  const ReviewCard({
+    required this.summary,
+    required this.isBusy,
+    required this.onChoose,
+    required this.onEdit,
+    this.running,
+    this.refusal,
+    super.key,
+  });
+
+  final ReviewSummary summary;
+
+  /// A choice of any card is on its way.
+  final bool isBusy;
+
+  /// The one of this card that is.
+  final ReviewChoice? running;
+
+  /// Why the last choice was not taken.
+  final Widget? refusal;
+  final ValueChanged<ReviewChoice> onChoose;
+
+  /// Null: it cannot be corrected.
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final transaction = summary.transaction;
+    final isExpense = transaction.minor < 0;
+    final amount = signedText(
+      context,
+      Money(transaction.minor, summary.currency),
+    );
+
+    return AppCard(
+      hasRows: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          for (final child in [
+            summary,
+            if (transaction.kind == TransactionKind.discrepancy)
+              Text(
+                isExpense
+                    ? texts.reviewBalanceLower
+                    : texts.reviewBalanceHigher,
+              ),
+            ?refusal,
+            Wrap(
+              spacing: AppSpace.inline,
+              runSpacing: AppSpace.inline,
+              children: [
+                for (final (choice, label) in [
+                  (ReviewChoice.everyday, texts.reviewEveryday),
+                  (
+                    ReviewChoice.keep,
+                    isExpense ? texts.reviewKeepLarge : texts.reviewKeepIncome,
+                  ),
+                ])
+                  SecondaryButton(
+                    label: choice == running ? texts.saving : label,
+                    semanticsLabel: '$label, $amount',
+                    onPressed: isBusy ? null : () => onChoose(choice),
+                  ),
+              ],
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCard.rowPadding,
+              ),
+              child: child,
+            ),
+          // In line with them.
+          if (onEdit != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: isBusy ? null : onEdit,
+                child: Text(
+                  texts.transactionEdit,
+                  semanticsLabel: '${texts.transactionEdit}, $amount',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What it was, from which account and when.
+class ReviewSummary extends StatelessWidget {
+  const ReviewSummary({
+    required this.transaction,
+    required this.accounts,
+    required this.currency,
+    required this.now,
+    required this.timeZone,
+    super.key,
+  });
+
+  final AccountTransaction transaction;
+  final List<Account> accounts;
+
+  /// Of the account.
+  final Currency currency;
+
+  /// On the clocks of [timeZone].
+  final DateTime now;
+  final String timeZone;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final account = accounts
+        .where((account) => account.id == transaction.accountId)
+        .firstOrNull;
+    final moment = transactionMomentText(context, transaction, now, timeZone);
+
+    return MergeSemantics(
+      child: Semantics(
+        header: true,
+        child: SizedBox(
+          width: double.infinity,
+          // With a long name or a large font the amount goes to the next line.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpace.inline,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WholeWords(
+                    transactionName(texts, transaction),
+                    style: textTheme.titleMedium!,
+                  ),
+                  Text(
+                    '${account?.name ?? texts.transactionNoAccount} · $moment',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  signedText(context, Money(transaction.minor, currency)),
+                  style: textTheme.titleLarge,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

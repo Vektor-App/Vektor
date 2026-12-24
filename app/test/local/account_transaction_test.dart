@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:vektor_app/src/local/account_transaction.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 const _card = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
@@ -78,6 +79,15 @@ void main() {
         'kind': 'large',
         'assignment': {'type': 'otherIncome'},
       },
+      true,
+      false,
+    ),
+    (
+      'something of another kind',
+      {
+        'kind': 'large',
+        'assignment': {'type': 'peopleUnexpected'},
+      },
       false,
       false,
     ),
@@ -114,21 +124,22 @@ void main() {
     }
   });
 
+  Map<String, Object?> change(
+    String field,
+    Object? was,
+    Object? became, {
+    String of = 'a',
+    int minute = 0,
+  }) => {
+    'id': 'x',
+    'transaction_id': of,
+    'at': '2026-12-24T10:0$minute:00.000Z',
+    'field': field,
+    'was': was,
+    'became': became,
+  };
+
   test('the changes of one transaction, the last one first', () {
-    Map<String, Object?> change(
-      String field,
-      Object? was,
-      Object? became, {
-      String of = 'a',
-      int minute = 0,
-    }) => {
-      'id': 'x',
-      'transaction_id': of,
-      'at': '2026-12-24T10:0$minute:00.000Z',
-      'field': field,
-      'was': was,
-      'became': became,
-    };
     Map<String, Object?> euros(int minor) => {
       'minor': minor,
       'currency': 'EUR',
@@ -150,6 +161,35 @@ void main() {
     expect(
       () => readTransactionChange(change('deleted', false, true)),
       throwsFormatException,
+    );
+  });
+
+  test('a purpose can be there for the first time and be taken off', () {
+    const large = {'type': 'largeOther'};
+
+    for (final (was, became) in [(null, large), (large, null)]) {
+      final read = readTransactionChange(change('assignment', was, became));
+
+      expect(
+        read,
+        isA<AssignmentChange>()
+            .having(
+              (c) => c.was,
+              'was',
+              was == null ? isNull : isA<LargeOther>(),
+            )
+            .having(
+              (c) => c.became,
+              'became',
+              became == null ? isNull : isA<LargeOther>(),
+            ),
+      );
+    }
+
+    // Of a newer version of the server.
+    expect(
+      () => readTransactionChange(change('assignment', null, {'type': 'x'})),
+      throwsA(isA<Exception>()),
     );
   });
 }

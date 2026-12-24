@@ -53,6 +53,9 @@ class Periods extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class ReserveEntries extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class ReviewItems extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -119,6 +122,7 @@ const _start = (rev: 0, lastSyncAt: null);
     TransactionHistory,
     Periods,
     ReserveEntries,
+    ReviewItems,
     FeedCache,
     SyncState,
     Outbox,
@@ -175,6 +179,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       transactionHistory,
       periods,
       reserveEntries,
+      reviewItems,
     ])
       table.actualTableName: table,
   };
@@ -187,7 +192,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

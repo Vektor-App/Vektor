@@ -1,0 +1,423 @@
+import 'package:test/test.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../support/auth_harness.dart';
+
+const _password = 'correct horse';
+const _unknownId = '7e0c5d2b-3a4f-4b6c-8d1e-2f3a4b5c6d7e';
+const _otherId = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d';
+
+typedef Json = Map<String, Object?>;
+
+const _largeOther = {'type': 'largeOther'};
+const _otherIncome = {'type': 'otherIncome'};
+const _everyday = {'type': 'everyday'};
+
+Json _money(int euros) => {'minor': euros * 100, 'currency': 'EUR'};
+
+/// 1000 is on the card since the morning of the 24th, the threshold is 200.
+void main() {
+  late AuthHarness server;
+  late String token;
+  late String card;
+
+  Future<Object?> send(String type, Json payload, {String? by}) async {
+    final reply = await server.command(by ?? token, type, payload);
+    expect(reply.status, 200, reason: '$type ${reply.json}');
+
+    return reply.json!['result'];
+  }
+
+  Future<String> setUpUser(String token) async {
+    await send('updateSettings', {
+      'primaryCurrency': 'EUR',
+      'timeZone': 'Europe/Berlin',
+      'thresholds': {'primary': _money(200)},
+    }, by: token);
+    final account = await send('createAccount', {
+      'name': 'Card',
+      'type': 'everyday',
+      'currencyRole': 'primary',
+      'balance': _money(1000),
+    }, by: token);
+    await send('updateSettings', {'setupStep': 'done'}, by: token);
+
+    return (account! as Json)['accountId']! as String;
+  }
+
+  setUp(() async {
+    server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    token = await server.token('anna', _password);
+    card = await setUpUser(token);
+    server.clock.advance(const Duration(hours: 12));
+  });
+
+  Future<String> lastTransaction() async {
+    final rows = await server.rows(
+      'SELECT id::text FROM transactions ORDER BY rev DESC LIMIT 1',
+    );
+
+    return rows.single.single! as String;
+  }
+
+  /// A record that waits; an expense is negative. Returns its id.
+  Future<String> record(int euros, {String intent = 'review'}) async {
+    server.clock.advance(const Duration(minutes: 1));
+    await send('recordTransaction', {
+      'accountId': card,
+      'amount': _money(euros),
+      'occurredAt': server.clock.now().toIso8601String(),
+      'intent': intent,
+    });
+
+    return lastTransaction();
+  }
+
+  /// The difference from what was counted waits. Returns its id.
+  Future<String> recordBalance(int euros) async {
+    server.clock.advance(const Duration(minutes: 1));
+    await send('recordBalance', {
+      'accountId': card,
+      'amount': _money(euros),
+      'kind': 'available',
+      'at': server.clock.now().toIso8601String(),
+    });
+
+    return lastTransaction();
+  }
+
+  Future<List<Object?>> itemOf(String transaction) async => (await server.rows(
+    "SELECT id::text, status FROM review_items "
+    "WHERE transaction_id = '$transaction'",
+  )).single;
+
+  Future<Reply> markEveryday(String item, {String? by, String? id}) => server
+      .command(by ?? token, 'markEveryday', {'reviewItemId': item}, id: id);
+
+  Future<Reply> assign(
+    String transaction,
+    Json assignment, {
+    String? by,
+    bool isReview = true,
+  }) => server.command(by ?? token, 'assign', {
+    'transactionId': transaction,
+    'assignment': assignment,
+    if (isReview) 'expectStatus': 'waiting',
+  });
+
+  Future<void> applied(Future<Reply> sent) async {
+    final reply = await sent;
+    expect(reply.status, 200, reason: '${reply.json}');
+    expect(reply.json!['result'], isNull);
+  }
+
+  Future<void> refuses(
+    Future<Reply> Function() send,
+    String code, [
+    String? field,
+  ]) async {
+    // Any request moves the last use of the session.
+    await server.sync(token);
+    final before = await server.dump();
+    expect(
+      await send(),
+      isError(422, code, field == null ? isEmpty : {'field': field}),
+    );
+    expect(await server.dump(), before);
+  }
+
+  Future<Object?> assignmentOf(String transaction) async => (await server.rows(
+    "SELECT assignment FROM transactions WHERE id = '$transaction'",
+  )).single.single;
+
+  Future<List<List<Object?>>> history(String transaction) => server.rows(
+    'SELECT field, was, became FROM transaction_history '
+    "WHERE transaction_id = '$transaction' ORDER BY rev",
+  );
+
+  Future<FeedView> feed() async {
+    final reply = await server.sync(token, feedFor: '2026-12-24');
+
+    return SyncBatch.fromJson(reply.json).feed!;
+  }
+
+  /// "Can spend", what was spent every day and what waits.
+  Future<List<int>> numbers() async {
+    final FeedView(:canSpend, :current) = await feed();
+
+    return [
+      canSpend.untilPayout.minor ~/ 100,
+      current.everydaySpent!.minor ~/ 100,
+      current.reviewCount,
+    ];
+  }
+
+  test(
+    'S-15e: "everyday" leaves the queue and is in the everyday spending',
+    () async {
+      final large = await record(-250);
+      final [item, status] = await itemOf(large);
+      expect(status, 'waiting');
+      expect(await numbers(), [750, 250, 1]);
+
+      await applied(markEveryday(item! as String));
+
+      expect(await numbers(), [750, 250, 0]);
+      expect((await itemOf(large)).last, 'reviewed');
+      // It says only that this is decided, there is no purpose.
+      expect(await assignmentOf(large), _everyday);
+      expect(await history(large), [
+        ['assignment', null, _everyday],
+      ]);
+    },
+  );
+
+  test('a large expense that is kept is not everyday spending', () async {
+    final large = await record(-250);
+
+    await applied(assign(large, _largeOther));
+
+    expect(await numbers(), [750, 0, 0]);
+    expect((await itemOf(large)).last, 'reviewed');
+    expect(await assignmentOf(large), _largeOther);
+    expect(await history(large), [
+      ['assignment', null, _largeOther],
+    ]);
+  });
+
+  test('an inflow that is kept is other income', () async {
+    final inflow = await record(320);
+    expect(await numbers(), [1320, -320, 1]);
+
+    await refuses(
+      () => assign(inflow, _largeOther),
+      'invalidPayload',
+      'payload.assignment',
+    );
+    await applied(assign(inflow, _otherIncome));
+
+    expect(await numbers(), [1320, 0, 0]);
+    expect(await assignmentOf(inflow), _otherIncome);
+  });
+
+  test('the difference of a balance is reviewed the same way', () async {
+    final missing = await recordBalance(500);
+    expect(await numbers(), [500, 500, 1]);
+    await applied(assign(missing, _largeOther));
+    expect(await numbers(), [500, 0, 0]);
+
+    final found = await recordBalance(900);
+    expect(await numbers(), [900, -400, 1]);
+    await applied(assign(found, _otherIncome));
+    expect(await numbers(), [900, 0, 0]);
+
+    final spent = await recordBalance(600);
+    await applied(markEveryday((await itemOf(spent)).first! as String));
+    expect(await numbers(), [600, 300, 0]);
+  });
+
+  group('S-15b: an item reviewed twice', () {
+    test('is decided by the first one', () async {
+      final other = await server.token('anna', _password, deviceId: deviceB);
+      final large = await record(-250);
+      final item = (await itemOf(large)).first! as String;
+
+      final replies = await Future.wait([
+        markEveryday(item),
+        assign(large, _largeOther, by: other),
+      ]);
+
+      expect([for (final reply in replies) reply.status]..sort(), [
+        200,
+        422,
+      ], reason: '${[for (final reply in replies) reply.json]}');
+      expect(
+        replies.singleWhere((reply) => reply.status == 422),
+        isError(422, 'alreadyReviewed', isEmpty),
+      );
+      expect(await history(large), hasLength(1));
+      expect((await numbers()).last, 0);
+
+      for (final again in [
+        () => markEveryday(item),
+        () => assign(large, _largeOther),
+      ]) {
+        await refuses(again, 'alreadyReviewed');
+      }
+    });
+
+    test('by the same command is one change', () async {
+      final item = (await itemOf(await record(-250))).first! as String;
+
+      final first = await markEveryday(item, id: _otherId);
+      expect(first.status, 200);
+      expect((await markEveryday(item, id: _otherId)).json, first.json);
+    });
+  });
+
+  test('what does not wait is not reviewed', () async {
+    final everyday = await record(-30, intent: 'everyday');
+    await refuses(() => assign(everyday, _largeOther), 'alreadyReviewed');
+
+    final deleted = await record(-250);
+    final item = (await itemOf(deleted)).first! as String;
+    await send('deleteTransaction', {'transactionId': deleted});
+    await refuses(() => markEveryday(item), 'alreadyReviewed');
+    await refuses(() => assign(deleted, _largeOther), 'notFound');
+
+    await refuses(() => markEveryday(_unknownId), 'notFound');
+    await refuses(() => assign(_unknownId, _largeOther), 'notFound');
+  });
+
+  test('the queue of another user stays as it is', () async {
+    final large = await record(-250);
+    final item = (await itemOf(large)).first! as String;
+    await server.createUser('boris', _password);
+    final boris = await server.token('boris', _password);
+    await setUpUser(boris);
+
+    await refuses(() => markEveryday(item, by: boris), 'notFound');
+    await refuses(() => assign(large, _largeOther, by: boris), 'notFound');
+    expect((await itemOf(large)).last, 'waiting');
+  });
+
+  test('only a decision of this phase is accepted', () async {
+    final large = await record(-250);
+
+    for (final assignment in [
+      _everyday,
+      _otherIncome,
+      {'type': 'peopleUnexpected'},
+      {'type': 'paymentPaid', 'itemId': _otherId, 'occurrence': '2026-12-08'},
+    ]) {
+      await refuses(
+        () => assign(large, assignment),
+        'invalidPayload',
+        'payload.assignment',
+      );
+    }
+  });
+
+  test('a side of a transfer is not assigned on its own', () async {
+    final large = await record(-250);
+    await server.rows('''
+      WITH t AS (
+        INSERT INTO transfers (user_id, id, debit_tx, by_rule)
+        SELECT user_id, '$_otherId', id, false FROM transactions
+        WHERE id = '$large' RETURNING user_id, id
+      )
+      UPDATE transactions SET transfer_id = t.id FROM t
+      WHERE transactions.id = '$large'
+    ''');
+
+    await refuses(
+      () => assign(large, _largeOther),
+      'invalidPayload',
+      'payload.transactionId',
+    );
+  });
+
+  group('a paid payment', () {
+    late String rent;
+
+    setUp(() async {
+      await server.rows("UPDATE periods SET start_date = '2026-12-01'");
+
+      Future<Object?> add(Json data) => send('addPlanItem', {
+        'kind': data['type'],
+        'data': data,
+        'effectiveFrom': '2026-12-01',
+      });
+      await add({'type': 'incomeSchedule', 'day': 28, 'accountId': card});
+      final added = await add({
+        'type': 'mandatoryPayment',
+        'name': 'Rent',
+        'amount': _money(300),
+        'frequency': {'type': 'everyPeriod', 'day': 8},
+        'accountId': card,
+      });
+      rent = (added! as Json)['itemId']! as String;
+    });
+
+    Future<void> mark(String mark, [String? transaction]) =>
+        send('markPayment', {
+          'itemId': rent,
+          'occurrence': '2026-12-08',
+          'mark': mark,
+          'transactionId': ?transaction,
+        });
+
+    Json paid() => {
+      'type': 'paymentPaid',
+      'itemId': rent,
+      'occurrence': '2026-12-08',
+    };
+
+    test('is not paid any more when its transaction gets another '
+        'purpose', () async {
+      final large = await record(-300);
+      await mark('paid', large);
+      expect(await numbers(), [700, 0, 0]);
+      await refuses(() => assign(large, _largeOther), 'alreadyReviewed');
+
+      await applied(assign(large, _largeOther, isReview: false));
+
+      final payment = (await feed()).current.payments.single;
+      expect(payment.mark, PaymentMark.unpaid);
+      expect(payment.transactionId, isNull);
+      expect(await server.rows('SELECT 1 FROM item_marks'), isEmpty);
+      // The payment is ahead again.
+      expect(await numbers(), [400, 0, 0]);
+      expect(await history(large), [
+        ['assignment', null, paid()],
+        ['assignment', paid(), _largeOther],
+      ]);
+    });
+
+    test('that is undone puts back what waited', () async {
+      final large = await record(-300);
+      await mark('paid', large);
+
+      await mark('unpaid');
+
+      expect((await itemOf(large)).last, 'waiting');
+      expect(await assignmentOf(large), isNull);
+      expect(await history(large), [
+        ['assignment', null, paid()],
+        ['assignment', paid(), null],
+      ]);
+    });
+
+    test('that is undone leaves what was everyday before', () async {
+      final first = await record(-300);
+      await applied(markEveryday((await itemOf(first)).first! as String));
+      final second = await record(-310);
+
+      await mark('paid', first);
+      // Another transaction lets the first one go.
+      await mark('paid', second);
+      expect(await assignmentOf(first), _everyday);
+      expect((await itemOf(first)).last, 'reviewed');
+
+      await mark('paid', first);
+      await mark('unpaid');
+
+      expect(await assignmentOf(first), _everyday);
+      expect((await itemOf(first)).last, 'reviewed');
+      expect((await itemOf(second)).last, 'waiting');
+      expect(await numbers(), [90, 610, 1]);
+    });
+  });
+
+  test('the same purpose again changes nothing', () async {
+    final large = await record(-250);
+    await applied(assign(large, _largeOther));
+    final rev = (await feed()).rev;
+
+    await applied(assign(large, _largeOther, isReview: false));
+
+    expect((await feed()).rev, rev);
+    expect(await history(large), hasLength(1));
+  });
+}

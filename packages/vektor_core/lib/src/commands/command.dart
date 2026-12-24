@@ -1,3 +1,4 @@
+import '../assignment/assignment.dart';
 import '../money/currency.dart';
 import '../money/money.dart';
 import '../plan/payment_mark.dart';
@@ -242,6 +243,33 @@ class MarkPayment extends Command {
 
   /// What it was paid with. Only of a paid one.
   final String? transactionId;
+}
+
+/// What the transaction must be in the "review" queue for a command to apply.
+enum ExpectedStatus { waiting }
+
+/// Says what a transaction was for (UC-14).
+class Assign extends Command {
+  const Assign(
+    super.id, {
+    required this.transactionId,
+    required this.assignment,
+    this.expectStatus,
+  });
+
+  final String transactionId;
+  final Assignment assignment;
+
+  /// From the queue: a second decision about the same item is not applied. Null
+  /// changes the assignment whatever it was.
+  final ExpectedStatus? expectStatus;
+}
+
+/// Takes a large transaction or a difference out of the "review" queue.
+class MarkEveryday extends Command {
+  const MarkEveryday(super.id, {required this.reviewItemId});
+
+  final String reviewItemId;
 }
 
 class TerminateSession extends Command {

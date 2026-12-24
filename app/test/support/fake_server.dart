@@ -89,6 +89,9 @@ class FakeServer {
   final periods = <Map<String, Object?>>[];
   final reserveEntries = <Map<String, Object?>>[];
 
+  /// The rows of the "review" queue by id, see [addToReview].
+  final reviewItems = <String, Map<String, Object?>>{};
+
   /// What `markPayment` has set, by the payment as `item date`.
   final paymentMarks = <String, ({PaymentMark mark, String? transactionId})>{};
 
@@ -168,12 +171,49 @@ class FakeServer {
     return id;
   }
 
+  /// Gives the id of the item.
+  String addToReview(String transactionId, {String kind = 'large'}) {
+    final id =
+        '00000000-0000-4000-b002-${'${reviewItems.length}'.padLeft(12, '0')}';
+    reviewItems[id] = {
+      'id': id,
+      'kind': kind,
+      'reason': null,
+      'status': 'waiting',
+      'transaction_id': transactionId,
+      'other_transaction_id': null,
+      'package': null,
+      'device_id': null,
+      'device_name': null,
+      'source_ref': null,
+      'posted_at': null,
+    };
+
+    return id;
+  }
+
+  /// This device or another one has decided what the transaction was.
+  void review(String transactionId, Assignment? assignment) {
+    transactions[transactionId]!['assignment'] = assignment?.toJson();
+
+    for (final row in reviewItems.values) {
+      if (row['transaction_id'] == transactionId) {
+        row['status'] = assignment == null ? 'waiting' : 'reviewed';
+      }
+    }
+  }
+
+  bool _isInReview(Object? transactionId) => reviewItems.values.any(
+    (row) =>
+        row['transaction_id'] == transactionId && row['status'] == 'waiting',
+  );
+
   /// Another device or this one has corrected the transaction [id].
   void correct(
     String id,
     String field,
-    Object was,
-    Object became,
+    Object? was,
+    Object? became,
   ) => transactionHistory.add({
     'id':
         '00000000-0000-4000-b001-${'${transactionHistory.length}'.padLeft(12, '0')}',
@@ -349,6 +389,10 @@ class FakeServer {
         return _error(422, 'invalidPayload', {'field': 'payload.$field'});
       }
 
+      if (_reviewed(body['type']! as String, payload)) {
+        return _error(422, 'alreadyReviewed');
+      }
+
       _results[id] = _apply(body['type']! as String, payload);
       applied.add(body);
       (commands[login] ??= []).add(id);
@@ -385,6 +429,8 @@ class FakeServer {
           _upsert('transactions', id, row),
         for (final row in transactionHistory)
           _upsert('transaction_history', row['id']! as String, row),
+        for (final MapEntry(key: id, value: row) in reviewItems.entries)
+          _upsert('review_items', id, row),
         for (final id in _deletedAccounts)
           {'entity': 'accounts', 'id': id, 'op': 'delete'},
       ],
@@ -442,6 +488,14 @@ class FakeServer {
         ? 'thresholds'
         : null;
   }
+
+  /// Another decision was made before.
+  bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
+    'markEveryday' =>
+      reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
+    'assign' => !_isInReview(payload['transactionId']),
+    _ => false,
+  };
 
   Object? _apply(String type, Map<String, Object?> payload) {
     switch (type) {
@@ -538,13 +592,15 @@ class FakeServer {
         for (final row in transactions.values) {
           if (row['assignment'] case {'itemId': final String other}
               when other == id) {
-            row['assignment'] = null;
+            review(row['id']! as String, null);
           }
         }
-        transactions[payload['transactionId']]?['assignment'] = PaymentPaid(
-          id! as String,
-          LocalDate.parse(date! as String),
-        ).toJson();
+        if (payload['transactionId'] case final String paidWith) {
+          review(
+            paidWith,
+            PaymentPaid(id! as String, LocalDate.parse(date! as String)),
+          );
+        }
         change();
 
         return null;
@@ -553,12 +609,14 @@ class FakeServer {
         final id = payload['accountId']! as String;
         final amount = payload['amount']! as Map;
         balances[id] = balances[id]! + (amount['minor'] as int);
-        addTransaction(
+        final isLarge = payload['intent'] == 'review';
+        final transactionId = addTransaction(
           id,
           amount['minor'] as int,
           at: payload['occurredAt']! as String,
-          columns: {if (payload['intent'] == 'review') 'kind': 'large'},
+          columns: {if (isLarge) 'kind': 'large'},
         );
+        if (isLarge) addToReview(transactionId);
         change();
 
         return null;
@@ -594,12 +652,42 @@ class FakeServer {
         final id = row['account_id']! as String;
         balances[id] = balances[id]! - (row['amount']! as int);
         row['deleted_at'] = '2026-12-24T12:00:00.000Z';
+        reviewItems.removeWhere(
+          (_, item) => item['transaction_id'] == row['id'],
+        );
         change();
 
         return null;
       case 'recordBalance':
-        balances[payload['accountId']! as String] =
-            (payload['amount']! as Map)['minor'] as int;
+        final id = payload['accountId']! as String;
+        final minor = (payload['amount']! as Map)['minor'] as int;
+        final difference = minor - balances[id]!;
+        final threshold = settings['threshold_primary'] as int?;
+        balances[id] = minor;
+
+        if (threshold != null && difference.abs() >= threshold) {
+          final transactionId = addTransaction(
+            id,
+            difference,
+            at: payload['at']! as String,
+            columns: {'kind': 'discrepancy', 'remaining': difference},
+          );
+          addToReview(transactionId, kind: 'discrepancy');
+        }
+        change();
+
+        return null;
+      case 'markEveryday':
+        final item = reviewItems[payload['reviewItemId']]!;
+        review(item['transaction_id']! as String, const Everyday());
+        change();
+
+        return null;
+      case 'assign':
+        review(
+          payload['transactionId']! as String,
+          Assignment.fromJson(payload['assignment']),
+        );
         change();
 
         return null;

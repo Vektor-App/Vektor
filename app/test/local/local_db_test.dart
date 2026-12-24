@@ -562,6 +562,35 @@ void main() {
       });
     }
 
+    for (final (version, tables) in [
+      (5, ['review_items', 'reserve_entries', 'periods']),
+      (6, ['review_items']),
+    ]) {
+      test('from version $version, without the review queue', () async {
+        await fill();
+        final raw = sqlite3.open(file.path);
+
+        for (final table in tables) {
+          raw.execute('DROP TABLE IF EXISTS $table');
+        }
+
+        raw
+          ..execute('PRAGMA user_version = $version')
+          ..close();
+
+        final db = await openFile();
+
+        // At rev 0 the next sync brings the queue.
+        await expectUpgraded(db);
+        final [refused] = await db.watchRefused().first;
+        expect(refused.command.id, testCommand(1).id);
+        expect(
+          await db.customSelect('SELECT * FROM review_items').get(),
+          isEmpty,
+        );
+      });
+    }
+
     test('adds a replica table that was not there', () async {
       await fill();
       sqlite3.open(file.path)

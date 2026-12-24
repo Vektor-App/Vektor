@@ -28,10 +28,27 @@ String? transactionKindText(
   AccountTransaction transaction,
 ) => switch (transaction.assignment) {
   LargeOther() => texts.transactionOther,
+  OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   _ => null,
+};
+
+/// One in the history of [transaction], null while it was not said.
+String purposeText(
+  AppLocalizations texts,
+  AccountTransaction transaction,
+  Assignment? assignment,
+) => switch (assignment) {
+  Everyday() => texts.transactionEveryday,
+  LargeOther() => texts.transactionOther,
+  OtherIncome() => texts.transactionOtherIncome,
+  PaymentPaid() => texts.paymentKind.toLowerCase(),
+  null when transaction.kind == TransactionKind.everyday =>
+    texts.transactionEveryday,
+  null => texts.transactionToReview,
+  _ => texts.transactionOtherPurpose,
 };
 
 /// Why a transaction cannot be edited or deleted.

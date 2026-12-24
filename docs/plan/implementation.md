@@ -352,7 +352,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Steps:**
 1. Theme from `tokens.json`: `ColorScheme` and `TextTheme` light and dark, `ThemeExtension` for `sun`, `rail`, `ok`, `warn` and their soft pairs; radii, spacing, touch target 44.
 2. `l10n.yaml` with `untranslated-messages-file`; the `static` job and lefthook fail if it is not empty.
-3. `LocalDb` (drift, `build_runner`): replica tables, `feed_cache`, `outbox`; one file per `sha256(serverUrl + login)`; `watchFeed()` cached; `wipe()`. iOS: excluded from backup.
+3. `LocalDb` (drift, `build_runner`): replica tables, `feed_cache`, `outbox`; a replica row keeps its raw JSON, a row that cannot be read is skipped (§4.3); one file per `sha256(serverUrl + login)`; `watchFeed()` cached; `wipe()`. iOS: excluded from backup.
 4. `SessionPrefs`: token in secure storage, memory only without a keyring; `serverUrl`, `login`, `deviceId` in a plain file. `https://` required except `http://localhost` in debug and profile (§9).
 5. `AppScope` owns services and an `AppLifecycleListener`, both created in `main()` before `runApp`.
 6. `LocalDb` upgrade (§4.6): unknown entities in a batch are skipped; a higher schema version recreates replica tables and `feed_cache` and sets `rev` to 0; `outbox` (and later `original_notifications` and `template_samples`) are migrated, never dropped; a new local-only table is created by the migration. The web build compiles the drift worker.
@@ -361,7 +361,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Tests that must go green:**
 - Static: `S-3f` — removing one RU key fails the check (AC-176)
-- Unit: a schema upgrade keeps the outbox and resets `rev`; an unknown entity is skipped
+- Unit: a schema upgrade keeps the outbox and resets `rev`; an unknown entity is skipped; a row with an unknown `type` or enum value is kept in the replica and skipped by the streams, the other rows are shown
 - Contract: `ReplicaStore` suite on `LocalDb`
 - Security: `test_no_keyring_keeps_token_in_memory_only`, `test_token_not_in_localdb`, `test_client_rejects_http_url`
 
@@ -401,13 +401,13 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Files / modules:** `server/migrations/` (`accounts`, `balance_snapshots`, `transactions`, `transaction_history`, `transfers`, `review_items`), `commands/handlers/accounts.dart` (`CreateAccount`, `DeleteAccount`), `handlers/settings.dart`
 
 **Steps:**
-1. `CreateAccount(name, type, currencyRole, balance)` records a manual snapshot; second currency without the module → `secondCurrencyModuleOff`.
-2. `UpdateSettings`: language, time zone, thresholds, modules, `setupStep`.
+1. `CreateAccount(name, type, currencyRole, balance)` records a manual snapshot; second currency without the module → `secondCurrencyModuleOff`; `balance` in another currency than the account's → `invalidPayload`.
+2. `UpdateSettings`: language, time zone, currencies (rules in §4.3, the pair rule comes in phase 65), thresholds in these currencies, a new threshold together with a changed currency, modules, `setupStep`.
 3. `DeleteAccount` only without transactions → `accountHasTransactions`.
 4. `import_id` columns are not created here: the migration that creates `imports` adds them (§5).
 
 **Tests that must go green:**
-- Integration: `S-3a`, `S-3c`, `S-3d`
+- Integration: `S-3a`, `S-3c`, `S-3d`; the currency rules of `UpdateSettings` (with accounts, archived included; equal currencies; a changed currency without its new threshold) and `CreateAccount`
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `scenarios.py tests app server packages --only S-3a,S-3c,S-3d`.
 
@@ -640,7 +640,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. Latest non-undone version with `effective_from ≤ D`; `was` stored at the event.
-2. Errors `reasonRequired`, `closedPeriodsNotRewritten`, `undoUnavailable`, `itemNotDeletable`.
+2. Errors `reasonRequired`, `closedPeriodsNotRewritten`, `undoUnavailable`, `itemNotDeletable`; `PlanItemData.validate`; an amount not in the primary currency → `invalidPayload`.
 3. The first payout schedule sets `next_expected_date` at once; a later change applies from the payout after the next one.
 
 **Tests that must go green:**
@@ -870,7 +870,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `AssignmentService` (`FromGoal`, `FromCushion`), `handlers/review.dart` (`CancelWithdrawal`), `app/lib/src/ui/savings/`, `ui/assign/`
 
 **Steps:**
-1. Warning before confirmation when above the accumulated amount; reason required for the cushion.
+1. Warning before confirmation when above the accumulated amount; reason required for the cushion: the handler answers a blank one with `reasonRequired`.
 2. Cancel returns the transaction to the queue and writes history.
 
 **Tests that must go green:**
@@ -1449,7 +1449,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. Rate = pair of amounts, rounded only on display; separate period lines; excluded from "can spend", forecast, hints.
-2. Module off hides accounts; notifications still recorded; `moduleDisabled`, and `exchangeNeedsBothAmounts` on edit. Exchange row in the S-26f table; exchanges in export and deletion; module switch and second-currency threshold in setup (extend the `S-3` test).
+2. Module off hides accounts; notifications still recorded; `moduleDisabled`, and `exchangeNeedsBothAmounts` on edit. Exchange row in the S-26f table; exchanges in export and deletion; module switch, choice of the second currency and its threshold in setup and settings (extend the `S-3` test).
 
 **Tests that must go green:**
 - E2E: `S-22` — `app/integration_test/desktop/exchange_test.dart`
@@ -1465,16 +1465,17 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-23, S-23a, S-23b, S-23e; AC-104, AC-119; screen 34; T-E2.
 **Depends on:** 63.
 
-**Files / modules:** `server/migrations/` (`pairs`), `handlers/sharing.dart` (`InvitePartner`, `AnswerInvitation`, `BreakPair`, `SetDefaultShares`), `ScopedDb.requireMember`, `ui/pairs/`
+**Files / modules:** `server/migrations/` (`pairs`), `handlers/sharing.dart` (`InvitePartner`, `AnswerInvitation`, `BreakPair`, `SetDefaultShares`), `handlers/settings.dart` (`UpdateSettings`), `ScopedDb.requireMember`, `ui/pairs/`
 
 **Steps:**
 1. `userNotFound`, `invitationRejected(self/linked/currency)`; only the invitee answers; pair rows logged for both members; `moduleDisabled` while off; module switch in setup and settings (extend the `S-3` test).
 2. Pairs in export; account deletion nulls `pairs.user_*`.
+3. `UpdateSettings` refuses to change the primary currency while the user has an active or broken pair → `invalidPayload(primaryCurrency)`; an invitation does not block it, accepting one compares the currencies again → `invitationRejected(currency)`.
 
 **Tests that must go green:**
 - Integration: account deletion nulls `pairs.user_*`; the export contains the pair (`S-27c` is complete in phase 66, with the ledger)
 - E2E: `S-23` — `app/integration_test/desktop/pairs_test.dart` (second user through `vektor_sync` or a second sign-in; asserts the active pair only, the empty ledger screen is checked in phase 67)
-- Integration: `S-23a`, `S-23b`, `S-23e`
+- Integration: `S-23a`, `S-23b`, `S-23e`; the primary currency cannot be changed with an active or broken pair, can be with an invitation, and accepting then is rejected
 - Security: `test_inviter_cannot_accept_own_invitation`
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/pairs_test.dart -d macos)`; `scenarios.py tests app server packages --only S-23,S-23a,S-23b,S-23e`.

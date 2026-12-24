@@ -17,6 +17,8 @@ import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_app/src/ui/whole_words.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import '../support/broken_words.dart';
+
 final _eur = currencies['EUR']!;
 
 void main() {
@@ -658,6 +660,35 @@ void main() {
       );
 
       expect(tester.getTopLeft(find.byKey(const Key('action'))).dy, top);
+    }
+  });
+
+  testWidgets('no word is broken with the bold text of the system', (
+    tester,
+  ) async {
+    await loadNunito(tester);
+    tester.platformDispatcher
+      ..textScaleFactorTestValue = 2
+      ..accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        boldText: true,
+      );
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+    for (var width = 150.0; width < 260; width += 10) {
+      await show(
+        tester,
+        Center(
+          child: SizedBox(
+            width: width,
+            child: WholeWords(
+              'Неоплаченные платежи',
+              style: lightTheme.textTheme.bodyMedium!,
+            ),
+          ),
+        ),
+      );
+
+      expect(brokenWords(tester), isEmpty, reason: '$width');
     }
   });
 

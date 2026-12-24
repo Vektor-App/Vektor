@@ -133,6 +133,19 @@ class AppHarness {
     matching: find.byType(TextField),
   );
 
+  /// The user can type in it at once.
+  bool isTypingIn(String label) =>
+      tester.testTextInput.isVisible &&
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: field(label),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasPrimaryFocus;
+
   /// Lets the database work, which is in an isolate of its own.
   Future<void> waitFor(Finder finder) async {
     await waitUntil(() => finder.evaluate().isNotEmpty, reason: '$finder');
@@ -153,6 +166,14 @@ class AppHarness {
       }
       await tester.runAsync(() => pumpEventQueue(times: 5));
       await tester.pump(step);
+    }
+  }
+
+  /// Everything that can still happen by itself has happened.
+  Future<void> settle() async {
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
     }
   }
 

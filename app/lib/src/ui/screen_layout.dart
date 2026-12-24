@@ -116,9 +116,9 @@ class ScreenTitle extends StatelessWidget {
           child: WholeWords(title, style: textTheme.titleLarge!),
         ),
         if (subtitle case final subtitle?)
-          Text(
+          WholeWords(
             subtitle,
-            style: textTheme.bodySmall?.copyWith(
+            style: textTheme.bodySmall!.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),

@@ -74,6 +74,58 @@ void main() {
     expect(enabled(), [true, true, true]);
   });
 
+  for (final withEnter in [true, false]) {
+    testApp('after a refusal the password can be typed at once, '
+        '${withEnter ? 'Enter' : 'the button'}', (tester, app) async {
+      await fill(tester, app, withPassword: 'wrong horse');
+      if (withEnter) {
+        await tester.showKeyboard(app.field('Password'));
+        await app.act(
+          () => tester.testTextInput.receiveAction(TextInputAction.go),
+        );
+      } else {
+        FocusManager.instance.primaryFocus!.unfocus();
+        await tester.pump();
+        await app.submit();
+      }
+      await app.waitFor(find.text('Wrong login or password'));
+
+      await app.waitUntil(() => app.isTypingIn('Password'));
+      expect(typedPassword(tester, app), isEmpty);
+    });
+  }
+
+  testApp('what was found before sending can be typed at once', (
+    tester,
+    app,
+  ) async {
+    await fill(tester, app, address: 'http://', withPassword: '');
+
+    await app.submit();
+    await tester.pump();
+    expect(app.isTypingIn('Server address'), isTrue);
+
+    await tester.enterText(app.field('Server address'), 'vektor.example.org');
+    await tester.pump();
+    await app.submit();
+    await tester.pump();
+    expect(app.isTypingIn('Password'), isTrue);
+  });
+
+  testApp('without a connection no field asks to be typed in', (
+    tester,
+    app,
+  ) async {
+    await fill(tester, app);
+    app.server.isOnline = false;
+
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+    await app.settle();
+
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
   testApp('a second press sends nothing', (tester, app) async {
     await fill(tester, app);
     final answer = Completer<void>();

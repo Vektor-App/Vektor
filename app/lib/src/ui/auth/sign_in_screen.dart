@@ -15,6 +15,7 @@ import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../whole_words.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
@@ -41,6 +42,8 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
   );
   late final _login = TextEditingController(text: widget.login);
   final _password = TextEditingController();
+  final _addressFocus = FocusNode();
+  final _passwordFocus = FocusNode();
 
   /// Found before anything was sent.
   ServerUrlError? _addressError;
@@ -51,6 +54,8 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
     _address.dispose();
     _login.dispose();
     _password.dispose();
+    _addressFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -74,11 +79,13 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       serverUrl = ServerUrl.parse(_address.text);
     } on ServerUrlError catch (error) {
       setState(() => _addressError = error);
+      _addressFocus.requestFocus();
       return;
     }
 
     if (_password.text.isEmpty) {
       setState(() => _isPasswordMissing = true);
+      _passwordFocus.requestFocus();
       return;
     }
 
@@ -100,8 +107,14 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
 
         rethrow;
       }
-    });
+    }, refusedField: _refusedField);
   }
+
+  FocusNode? _refusedField(DomainErrorCode code) => switch (code) {
+    DomainErrorCode.wrongCredentials ||
+    DomainErrorCode.temporaryPasswordExpired => _passwordFocus,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +148,10 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
             children: [
               Semantics(
                 header: true,
-                child: Text(texts.appTitle, style: textTheme.displayMedium),
+                child: WholeWords(
+                  texts.appTitle,
+                  style: textTheme.displayMedium!,
+                ),
               ),
               Text(
                 texts.signInSubtitle,
@@ -172,6 +188,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                       LabeledField(
                         label: texts.signInAddress,
                         controller: _address,
+                        focusNode: _addressFocus,
                         error: addressError,
                         isVerbatim: true,
                         keyboardType: TextInputType.url,
@@ -190,6 +207,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                     LabeledField(
                       label: texts.signInPassword,
                       controller: _password,
+                      focusNode: _passwordFocus,
                       error: _isPasswordMissing ? texts.passwordEmpty : null,
                       obscureText: true,
                       isVerbatim: true,

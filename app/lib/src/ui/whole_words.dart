@@ -16,13 +16,15 @@ class WholeWords extends StatelessWidget {
     final size = style.fontSize!;
     final scaled = MediaQuery.textScalerOf(context).scale(size);
     final textDirection = Directionality.of(context);
+    // As [Text] draws it.
+    final weight = MediaQuery.boldTextOf(context) ? FontWeight.bold : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
           text: TextSpan(
             text: text,
-            style: style.copyWith(fontSize: scaled),
+            style: style.copyWith(fontSize: scaled, fontWeight: weight),
           ),
           textDirection: textDirection,
         )..layout();

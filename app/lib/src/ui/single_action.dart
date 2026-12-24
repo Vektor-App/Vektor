@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -8,8 +10,12 @@ mixin SingleAction<T extends StatefulWidget> on State<T> {
   var _isEdited = false;
 
   /// For the handler of a button. A second press does nothing until [action] has
-  /// ended.
-  void start(Future<void> Function() action) {
+  /// ended. [refusedField] is the field to correct after a refusal, if there is
+  /// one: the user types in it at once.
+  void start(
+    Future<void> Function() action, {
+    FocusNode? Function(DomainErrorCode code)? refusedField,
+  }) {
     if (_isRunning) return;
 
     _isRunning = true;
@@ -17,6 +23,25 @@ mixin SingleAction<T extends StatefulWidget> on State<T> {
       _isEdited = false;
       _result = _run(action);
     });
+
+    if (refusedField != null) unawaited(_focus(refusedField));
+  }
+
+  Future<void> _focus(
+    FocusNode? Function(DomainErrorCode code) refusedField,
+  ) async {
+    final frames = WidgetsBinding.instance;
+    // The one that shows the action as running, and then the one with its result:
+    // until then the fields are disabled and cannot get the focus.
+    final running = frames.endOfFrame;
+    final error = await _result;
+    await running;
+    if (error == null) return;
+
+    await frames.endOfFrame;
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+
+    refusedField(error.code)?.requestFocus();
   }
 
   /// The user has changed something since the last try.

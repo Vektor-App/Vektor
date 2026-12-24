@@ -80,7 +80,10 @@ class AmountLine extends StatelessWidget {
       spacing: AppSpace.inline,
       children: [
         WholeWords(label, style: style),
-        Text(moneyText(context, amount), style: amountStyle ?? style),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(moneyText(context, amount), style: amountStyle ?? style),
+        ),
       ],
     ),
   );

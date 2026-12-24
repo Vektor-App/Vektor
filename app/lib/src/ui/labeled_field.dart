@@ -10,6 +10,7 @@ class LabeledField extends StatelessWidget {
   const LabeledField({
     required this.label,
     required TextEditingController this.controller,
+    this.focusNode,
     this.hint,
     this.error,
     this.placeholder,
@@ -36,6 +37,7 @@ class LabeledField extends StatelessWidget {
     this.error,
     super.key,
   }) : controller = null,
+       focusNode = null,
        placeholder = null,
        obscureText = false,
        maxLines = 1,
@@ -54,6 +56,7 @@ class LabeledField extends StatelessWidget {
   final String? error;
 
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final String? placeholder;
   final bool obscureText;
   final int maxLines;
@@ -90,6 +93,7 @@ class LabeledField extends StatelessWidget {
           if (value == null)
             TextField(
               controller: controller,
+              focusNode: focusNode,
               enabled: !isLocked,
               // The border shows the error, the text is drawn below like the
               // hint.

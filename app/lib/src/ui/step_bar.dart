@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// The title of one of several steps, and how many of them are done.
 class StepBar extends StatelessWidget {
@@ -48,7 +49,10 @@ class StepBar extends StatelessWidget {
                     ),
                     Semantics(
                       header: true,
-                      child: Text(title, style: textTheme.headlineMedium),
+                      child: WholeWords(
+                        title,
+                        style: textTheme.headlineMedium!,
+                      ),
                     ),
                     if (subtitle case final subtitle?)
                       Text(

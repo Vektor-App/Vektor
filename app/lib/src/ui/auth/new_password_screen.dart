@@ -39,6 +39,9 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
   late final _current = TextEditingController(text: widget.temporaryPassword);
   final _next = TextEditingController();
   final _repeated = TextEditingController();
+  final _currentFocus = FocusNode();
+  final _nextFocus = FocusNode();
+  final _repeatedFocus = FocusNode();
   late var _asksCurrent = widget.temporaryPassword == null;
 
   /// Found before anything was sent.
@@ -50,6 +53,9 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
     _current.dispose();
     _next.dispose();
     _repeated.dispose();
+    _currentFocus.dispose();
+    _nextFocus.dispose();
+    _repeatedFocus.dispose();
     super.dispose();
   }
 
@@ -68,6 +74,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
         _isCurrentMissing = isCurrentMissing;
         _isNotRepeated = isNotRepeated;
       });
+      (isCurrentMissing ? _currentFocus : _repeatedFocus).requestFocus();
       return;
     }
 
@@ -90,8 +97,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
           ModalRoute.isCurrentOf(context) == true) {
         Navigator.of(context).pop(true);
       }
-    });
+    }, refusedField: _refusedField);
   }
+
+  FocusNode? _refusedField(DomainErrorCode code) => switch (code) {
+    DomainErrorCode.wrongPassword => _currentFocus,
+    DomainErrorCode.weakPassword => _nextFocus,
+    _ => null,
+  };
 
   void _handleRefusal(DomainErrorCode code) {
     // The one from the sign-in is not right any more.
@@ -166,6 +179,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                             ? texts.newPasswordTemporary
                             : texts.newPasswordCurrent,
                         controller: _current,
+                        focusNode: _currentFocus,
                         error: _isCurrentMissing
                             ? texts.passwordEmpty
                             : code == DomainErrorCode.wrongPassword
@@ -180,6 +194,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                     LabeledField(
                       label: texts.newPasswordNew,
                       controller: _next,
+                      focusNode: _nextFocus,
                       hint: hint,
                       error: isWeak ? _weakness(texts, error!) : null,
                       obscureText: true,
@@ -191,6 +206,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                     LabeledField(
                       label: texts.newPasswordRepeat,
                       controller: _repeated,
+                      focusNode: _repeatedFocus,
                       error: _isNotRepeated
                           ? texts.newPasswordNotRepeated
                           : null,

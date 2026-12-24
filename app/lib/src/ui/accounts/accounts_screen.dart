@@ -6,6 +6,7 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import '../whole_words.dart';
 import 'account_form_screen.dart';
 import 'account_list.dart';
 import 'delete_account_screen.dart';
@@ -21,7 +22,7 @@ class AccountsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final titleStyle = Theme.of(context).textTheme.titleMedium;
+    final titleStyle = Theme.of(context).textTheme.titleMedium!;
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -54,7 +55,7 @@ class AccountsScreen extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(title, style: titleStyle),
+                      child: WholeWords(title, style: titleStyle),
                     ),
                     for (final account in accounts)
                       AccountRow(

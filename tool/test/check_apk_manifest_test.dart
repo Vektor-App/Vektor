@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 const _permissions =
     '<uses-permission android:name="android.permission.INTERNET" />';
@@ -13,6 +14,22 @@ const _launcher =
     'android:exported="true" />';
 
 void main() {
+  // The job that signs has no checkout, so the check is written there again.
+  final release =
+      loadYaml(File('.github/workflows/release.yml').readAsStringSync()) as Map;
+  final step = (((release['jobs'] as Map)['sign'] as Map)['steps'] as List)
+      .cast<Map<Object?, Object?>>()
+      .singleWhere((step) => step['name'] == 'Merged manifest');
+
+  group('tool/check_apk_manifest.sh', () {
+    _test(['${Directory.current.path}/tool/check_apk_manifest.sh']);
+  });
+  group('release.yml', () {
+    _test(['bash', '-euo', 'pipefail', '-c', step['run']! as String]);
+  });
+}
+
+void _test(List<String> command) {
   late Directory root;
 
   // A stand-in for apkanalyzer of the Android SDK: the "APK" is the manifest.
@@ -27,7 +44,8 @@ void main() {
     String elements = '',
     String manifestAttributes = '',
   }) {
-    final apk = File(p.join(root.path, 'app.apk'))
+    final apk = File(p.join(root.path, 'unsigned/app-release.apk'))
+      ..createSync(recursive: true)
       ..writeAsStringSync(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
         'package="$package" $manifestAttributes>$permissions$elements'
@@ -43,8 +61,9 @@ void main() {
     Process.runSync('chmod', ['+x', analyzer.path]);
 
     final result = Process.runSync(
-      'tool/check_apk_manifest.sh',
-      [apk.path],
+      command.first,
+      [...command.skip(1), apk.path],
+      workingDirectory: root.path,
       environment: {'ANDROID_HOME': root.path},
     );
 

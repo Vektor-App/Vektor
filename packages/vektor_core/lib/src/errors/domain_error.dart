@@ -1,0 +1,74 @@
+/// The name of a value is its code on the wire.
+enum DomainErrorCode {
+  wrongCredentials,
+  loginLocked,
+  passwordChangeRequired,
+  wrongPassword,
+  weakPassword,
+  notFound,
+  reasonRequired,
+  closedPeriodsNotRewritten,
+  cautiousAboveUsual,
+  futureDate,
+  zeroAmount,
+  goalDateInPast,
+  needsSavingsAccount,
+  undoUnavailable,
+  accountHasTransactions,
+  accountHasSavings,
+  itemNotDeletable,
+  moveToRequired,
+  alreadyReviewed,
+  invalidPayload,
+  loginBusy,
+  temporaryPasswordExpired,
+  sessionExpired,
+  sessionTerminated,
+  counterpartyHasBalance,
+  payoutLinked,
+  exchangeNeedsBothAmounts,
+  splitMismatch,
+  sharesMismatch,
+  userNotFound,
+  invitationRejected,
+  pairBroken,
+  moduleDisabled,
+  secondCurrencyModuleOff,
+  templateInvalid,
+  fileAlreadyImported,
+  accountInUse,
+  balanceNotZero,
+
+  // Only on the client.
+  connectionNeeded,
+  serverUnavailable,
+  signatureInvalid,
+  couldNotReadFile,
+  fileTooLarge,
+}
+
+class DomainError implements Exception {
+  const DomainError(this.code, [this.params = const {}]);
+
+  /// [field] is the path of the wrong value, for example `payload.name`.
+  DomainError.invalidPayload(String field)
+    : this(DomainErrorCode.invalidPayload, {'field': field});
+
+  final DomainErrorCode code;
+  final Map<String, Object?> params;
+
+  // Without params: they can hold user data, and errors are logged.
+  @override
+  String toString() => 'DomainError ${code.name}';
+}
+
+/// A wrong field of a form or a payload.
+class FieldError {
+  const FieldError(this.field, [this.code = DomainErrorCode.invalidPayload]);
+
+  final String field;
+  final DomainErrorCode code;
+
+  @override
+  String toString() => '$field: ${code.name}';
+}

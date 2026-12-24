@@ -132,8 +132,12 @@
 | 2026-12-24 | `audit` does not see `androidLintTool` and `unified-test-platform-*`: tools of the Android Gradle Plugin with 90 known vulnerabilities, not part of the APK, versions set by the plugin | orchestrator, to be confirmed by the user | app/android/build.gradle.kts |
 | 2026-12-24 | `store/db.dart` may also be imported by `server/bin` and `server/test`; `ScopedDb.query` stays inside `store/` and takes only constant SQL | orchestrator, to be confirmed by the user | design.md D-17 |
 | 2026-12-24 | UI is built on `material_ui` (flutter.dev): `package:flutter/material.dart` is deprecated in Flutter 3.50 | orchestrator, to be confirmed by the user | from phase 2 |
+| 2026-12-24 | Currencies are set in `UpdateSettings`. The primary one is fixed once there is an account or an active or broken pair, the second one once there is an account in it; a change of currency needs a new threshold | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | Money in JSON is `{"minor", "currency"}`; amounts stay within ±(2^53 − 1), so the web client counts exactly; "every N periods" is at most 120 | orchestrator, to be confirmed by the user | design.md §4.1, §8 |
+| 2026-12-24 | Commands are read strictly, stored data skips unknown fields, the client skips records it cannot read: an older app works with a newer server | orchestrator, to be confirmed by the user | design.md §4.3 |
 
 ## Open questions
+- [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 
 ## Out-of-project findings
@@ -189,3 +193,4 @@
 | Phase | Status | Verify | Deviations | Date |
 |---|---|---|---|---|
 | 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |
+| 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |

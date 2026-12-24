@@ -1,0 +1,15 @@
+{
+  "name": "vektor-web-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
+  }
+}

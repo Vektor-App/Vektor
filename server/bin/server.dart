@@ -6,6 +6,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/auth/auth_service.dart';
 import 'package:vektor_server/src/auth/password_hasher.dart';
 import 'package:vektor_server/src/http/http_api.dart';
+import 'package:vektor_server/src/http/security_headers.dart';
 import 'package:vektor_server/src/limits.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/auth_store.dart';
@@ -43,20 +44,25 @@ Future<void> _run(Clock clock, Log log) async {
 
   try {
     db = Db(databaseUrl);
-    // bin/server and migrations/ lie side by side in the image, build/server
-    // and migrations/ in the sources.
+    // bin/server, migrations/ and web/ lie side by side in the image,
+    // build/server and migrations/ in the sources.
     final migrations = Directory.fromUri(
       Platform.script.resolve('../migrations'),
     );
     await Future.any([Migrator(db, migrations, log).run(), stop]);
 
     if (!isStopping) {
+      final web = Directory.fromUri(Platform.script.resolve('../web'));
+      final hasWeb = web.existsSync();
+      if (!hasWeb) log.info('no web build, only the API is served');
+
       final random = SecureRandomSource();
       final api = HttpApi(
         checkDatabase: db.ping,
         auth: AuthService(AuthStore(db), PasswordHasher(random), clock, random),
         clock: clock,
         log: log,
+        web: hasWeb ? web : null,
       );
       final server = await shelf_io.serve(
         api.handler,
@@ -64,6 +70,11 @@ Future<void> _run(Clock clock, Log log) async {
         port,
         poweredByHeader: null,
       );
+      // For requests shelf answers itself, before they reach the handler.
+      ({
+        ...securityHeaders,
+        'cache-control': 'no-store',
+      }).forEach(server.defaultResponseHeaders.set);
       log.info('listening on port ${server.port}');
 
       await stop;

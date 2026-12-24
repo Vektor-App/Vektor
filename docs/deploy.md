@@ -68,6 +68,8 @@ The server writes to the container console, which is not saved to a file (`lxc.c
 
 The server serves `web/` from the same origin; an unknown `GET` path outside `/v1/` returns `index.html`; an unknown `/v1/*` path and any other method return 404. Built with `--no-web-resources-cdn`; fonts, including the fallback fonts (`fontFallbackBaseUrl`), are served from the same origin.
 
+Fallback fonts are in `app/web/fonts/` (2.5 MB): Noto Color Emoji, Noto Sans Symbols and Noto Sans Symbols 2. Characters that neither they nor the fonts of the app have are shown as empty boxes on the web: other scripts (Chinese, Arabic and so on) and rare signs such as `↳` and `‖`. A missing file under `/fonts/` is 404, not `index.html`. A Flutter update can change the font paths; the `web` job then fails and the files are downloaded again.
+
 The headers are on every response: pages, scripts, workers, WASM and errors. A worker takes its CSP from its own response.
 
 | Header | Value |

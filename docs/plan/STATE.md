@@ -137,8 +137,10 @@
 | 2026-12-24 | Commands are read strictly, stored data skips unknown fields, the client skips records it cannot read: an older app works with a newer server | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | Logins: 1–200 characters, no spaces, case-sensitive; passwords up to 1,000 characters; the sign-in answer carries `user {id, login}`, errors are `{"code", "params"}`; `reset-password` also lifts the sign-in lock | orchestrator, to be confirmed by the user | design.md |
 | 2026-12-24 | A second sign-in from the same device keeps both sessions for now, to be decided before the device screen | orchestrator, to be confirmed by the user | plan/implementation.md phase 14 |
+| 2026-12-24 | The web version keeps 2.5 MB of fallback fonts (emoji and symbols) in the repository; other scripts and rare signs are drawn as empty boxes | orchestrator, to be confirmed by the user | deploy.md §3 |
 
 ## Open questions
+- [ ] Phase 10: when all 10 pool connections are busy for over 2 s, `Db` throws `TimeoutException`; `CommandService` must answer 503 with a retry, not 500 (to whom: implementer of phase 10)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 
@@ -196,5 +198,6 @@
 |---|---|---|---|---|
 | 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |
 | 2 — Server health and first e2e | ✅ | all local commands green on the merged code, 2 review rounds | `test-pg` on port 5434 locally; pool of 10 connections, stop within 8 s; Gradle constraints for guava and junit in debug and profile; `postgres` 3.7.2 (3.8.0 was 3 days old) | 2026-12-24 |
+| 3 — Web build and security headers | ✅ | all local commands green, 2 review rounds | `<base>` removed instead of a weaker CSP; own wait for a quiet network instead of `networkidle`; TypeScript and Biome added for the browser check | 2026-12-24 |
 | 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |
 | 8 — Sign-in core and `vektor-admin` | ✅ | all local commands green, 2 review rounds; `vektor-admin` on the deployed container still to be checked by the user | user lock, dummy hash and the 1 MiB body limit taken from phases 9 and 10 | 2026-12-24 |

@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-const _serverUrl = String.fromEnvironment(
-  'VEKTOR_SERVER_URL',
-  defaultValue: 'http://localhost:8080',
-);
+// The web build is served by the server itself.
+const _serverUrl = kIsWeb
+    ? ''
+    : String.fromEnvironment(
+        'VEKTOR_SERVER_URL',
+        defaultValue: 'http://localhost:8080',
+      );
 
 void main() {
   runApp(VektorApp(isServerUp: _checkHealth()));

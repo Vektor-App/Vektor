@@ -215,8 +215,6 @@
   "setupThresholdNote": "Only large ones will ask for your attention",
   "setupThresholdNoteText": "Everything smaller is counted as everyday spending.",
   "setupIncome": "When and how much?",
-  "setupIncomeNote": "Payouts can wait",
-  "setupIncomeNoteText": "There is no forecast without them.",
   "setupIncomeLater": "Later",
   "threshold": "Large expense from",
   "thresholdFrom": "From this amount",
@@ -397,8 +395,8 @@
       }
     }
   },
-  "feedNoIncome": "No forecast yet",
-  "feedNoIncomeText": "You will enter the payout day and the income you expect in the Plan section. It is not ready yet.",
+  "feedNoIncome": "Set up payouts to see the forecast",
+  "feedNoIncomeText": "A payout day and the income you expect: usual and cautious.",
   "feedNotCounted": "The numbers cannot be calculated",
   "feedNotCountedText": "The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.",
   "feedOpenAccounts": "Open the accounts",
@@ -604,7 +602,284 @@
     }
   },
   "planSoon": "The plan will be here soon",
-  "planSoonText": "Income, mandatory payments, everyday spending and events of the year.",
+  "planSoonText": "Mandatory payments, everyday spending and events of the year.",
   "savingsSoon": "The savings will be here soon",
-  "savingsSoonText": "Goals, the emergency cushion and what goes into them."
+  "savingsSoonText": "Goals, the emergency cushion and what goes into them.",
+  "incomeExpected": "Expected income",
+  "incomeRate": "Rate × hours",
+  "incomeUsual": "Usual income",
+  "incomeCautious": "Cautious income",
+  "incomeCautiousHint": "What comes even in a bad month.",
+  "incomeUsualTitle": "Usual",
+  "incomeCautiousTitle": "Cautious",
+  "incomeRateOne": "Rate",
+  "incomeHours": "Hours",
+  "incomeEach": "Each payout",
+  "incomeMissing": "Enter the usual and the cautious income.",
+  "incomeRateMissing": "Enter the rates and the hours.",
+  "incomeCautiousAbove": "Cautious income cannot be greater than usual.",
+  "incomeCautiousAboveMissing": "Lower the cautious income.",
+  "incomeTooLarge": "This amount is too large.",
+  "incomeTooLargeMissing": "Enter a smaller income.",
+  "payoutsSetUp": "Set up payouts",
+  "payoutsAreSetUp": "The payouts are set up already. Change them in the plan.",
+  "payoutsNeedAccount": "Add an account first",
+  "payoutsNeedAccountText": "Payouts come to one of your accounts.",
+  "payoutDay": "Payout day",
+  "payoutDayOf": "{day, select, 1{the 1st} 2{the 2nd} 3{the 3rd} 21{the 21st} 22{the 22nd} 23{the 23rd} 31{the 31st} other{the {day}th}}",
+  "@payoutDayOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDayMissing": "Choose the payout day.",
+  "payoutDayShort": "In a shorter month, its last day.",
+  "payoutAccount": "Comes to the account",
+  "payoutDayStays": "{date} stays",
+  "@payoutDayStays": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDayStaysThen": "{date} stays, then {next}",
+  "@payoutDayStaysThen": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDayStaysText": "The new day works from the payout after the next one.",
+  "planChange": "Change of the plan",
+  "planChangeSave": "Save the change",
+  "planFrom": "From",
+  "planReason": "Reason",
+  "planReasonMissing": "Write the reason.",
+  "planReasonRefused": "A reason has at most 1,000 characters.",
+  "planUnchanged": "Nothing has changed yet.",
+  "planClosed": "Closed periods are not rewritten",
+  "planClosedText": "Choose a day of the current period or a later one.",
+  "planIncomeOf": "usual {usual}, cautious {cautious}",
+  "@planIncomeOf": {
+    "placeholders": {
+      "usual": {
+        "type": "String"
+      },
+      "cautious": {
+        "type": "String"
+      }
+    }
+  },
+  "planLater": "from {date}: {content}",
+  "@planLater": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "content": {
+        "type": "String"
+      }
+    }
+  },
+  "planStart": "Start with your income",
+  "planSchedule": "payout schedule",
+  "planReserve": "contingency reserve",
+  "planCushion": "emergency cushion",
+  "roadTitle": "The road ahead",
+  "roadText": "{count, plural, =1{Free money after the next payout} other{Free money after each of {count} payouts}}",
+  "@roadText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "roadUsual": "usual",
+  "roadCautious": "cautious",
+  "roadUsualOf": "usual {amount}",
+  "@roadUsualOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "roadCautiousOf": "cautious {amount}",
+  "@roadCautiousOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "roadChart": "Chart. With usual income from {usualFrom} on {from} to {usualTo} on {to}. With cautious income from {cautiousFrom} to {cautiousTo}.",
+  "@roadChart": {
+    "placeholders": {
+      "usualFrom": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "usualTo": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "cautiousFrom": {
+        "type": "String"
+      },
+      "cautiousTo": {
+        "type": "String"
+      }
+    }
+  },
+  "roadShort": "Short by {amount} on {date} if income is cautious",
+  "@roadShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roadShortUsual": "Short by {amount} on {date} even with usual income",
+  "@roadShortUsual": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roadRunsOut": "The money runs out on {date}",
+  "@roadRunsOut": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roadIncomeZeroFrom": "Income is 0 from {date}.",
+  "@roadIncomeZeroFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roadFirstShort": "If income is cautious, the first shortfall is on {date}.",
+  "@roadFirstShort": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roadOverstated": "Forecast without a contingency reserve, most likely overstated",
+  "roadOverstatedText": "Yearly events, savings and debts are not subtracted yet.",
+  "roadUnsent": "The forecast does not have the records that are not sent yet.",
+  "payouts": "Payouts",
+  "payoutsFree": "Free after the payout",
+  "payoutFreeOf": "{day}, free after the payout",
+  "@payoutFreeOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDelayed": "delayed",
+  "payoutShort": "Short by {amount}",
+  "@payoutShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutIncomeZero": "Income 0",
+  "payoutCorridor": "{from} to {to}",
+  "@payoutCorridor": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutPayments": "Mandatory payments",
+  "payoutEveryday": "Everyday spending",
+  "payoutOn": "Payout on {date}",
+  "@payoutOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutUntil": "Until {date}",
+  "@payoutUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutShortCautious": "Short by {amount} if income is cautious",
+  "@payoutShortCautious": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutShortUsual": "Short by {amount} even with usual income",
+  "@payoutShortUsual": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDelayedTitle": "Delayed",
+  "payoutDelayedText": "Expected on {date}, not confirmed yet.",
+  "@payoutDelayedText": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutFreeBefore": "Free before",
+  "payoutFreeAfter": "Free after",
+  "payoutCanSpend": "You can spend before it",
+  "payoutEverydayLeft": "Everyday spending before it",
+  "payoutGoesOut": "Goes out",
+  "payoutNothingOut": "No payments or everyday spending are planned yet.",
+  "payoutGone": "This payout is not in the forecast any more",
+  "accountInUse": "This account is used in the plan",
+  "accountInUseText": "First choose another account in \"Plan\" for: {items}.",
+  "@accountInUseText": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "planStartText": "A payout day, the usual and the cautious amount."
 }

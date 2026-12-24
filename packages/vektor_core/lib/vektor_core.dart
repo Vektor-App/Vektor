@@ -20,6 +20,7 @@ export 'src/plan/deviation_change.dart';
 export 'src/plan/income_value.dart';
 export 'src/plan/item_ref.dart';
 export 'src/plan/payment_frequency.dart';
+export 'src/plan/plan_item.dart';
 export 'src/plan/plan_item_data.dart';
 export 'src/plan/priority_ref.dart';
 export 'src/provisional/provisional_feed.dart';

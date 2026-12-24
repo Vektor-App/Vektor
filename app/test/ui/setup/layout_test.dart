@@ -6,12 +6,21 @@ import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/accounts/leave_account_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/plan/income_fields.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/forecast.dart';
 
-/// The screens of the setup, the accounts and the settings on every size.
+ExpectedIncome _income(num amount) => ExpectedIncome(
+  usual: IncomeAmount(euros(amount)),
+  cautious: IncomeAmount(euros(amount)),
+);
+
+/// The screens of the setup, the plan, the accounts and the settings on every
+/// size.
 void main() {
   Future<void> walk(
     WidgetTester tester,
@@ -63,11 +72,33 @@ void main() {
 
     server.settings['threshold_primary'] = 20000;
     goTo('income');
-    await app.waitUntil(() => find.byType(TextField).evaluate().isEmpty);
+    await app.waitFor(find.byType(IncomeFields));
     await check('income step');
+    await open(
+      find
+          .descendant(
+            of: find.byType(IncomeFields),
+            matching: find.byType(InkWell),
+          )
+          .at(1),
+    );
+    await check('income by rate');
 
+    server.addPlanVersion(
+      IncomeSchedule(day: 31, accountId: server.accounts.keys.first),
+    );
+    final income = server.addPlanVersion(_income(280000));
+    server.addPlanVersion(_income(150000), from: '2027-03-01', itemId: income);
     goTo('done');
     await app.waitFor(find.byType(MainScreen));
+    await open(find.byIcon(Icons.article_outlined));
+    await app.waitFor(find.byIcon(Icons.chevron_right_rounded));
+    await check('plan');
+    for (final (index, name) in ['payout day', 'income'].indexed) {
+      await open(find.byIcon(Icons.chevron_right_rounded).at(index));
+      await check(name);
+      await open(find.byIcon(Icons.chevron_left_rounded));
+    }
     await open(find.byIcon(Icons.more_horiz_rounded));
     await open(find.byIcon(Icons.chevron_right_rounded).first);
     await app.waitFor(find.textContaining('Подушка'));

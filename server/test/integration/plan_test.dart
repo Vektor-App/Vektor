@@ -549,6 +549,25 @@ void main() {
       expect(await canSpend(), 100000);
     });
 
+    test('S-4c a new day works from the payout after the next', () async {
+      // AC-156 on March 3.
+      server.clock.advance(const Duration(days: 69));
+      await finishSetup();
+      await added(_income(2400, 1800), '2027-03-03');
+      Future<List<String>> payouts() async => [
+        for (final payout in (await sync()).feed!.payouts.take(3))
+          '${payout.expectedDate}',
+      ];
+      expect(await payouts(), isEmpty);
+
+      // The first schedule applies at once.
+      final item = await added(schedule(15), '2027-03-03');
+      expect(await payouts(), ['2027-03-15', '2027-04-15', '2027-05-15']);
+
+      await ok(revise(item, schedule(20), '2027-03-03'));
+      expect(await payouts(), ['2027-03-15', '2027-04-20', '2027-05-20']);
+    });
+
     test('a deleted one leaves the next payout', () async {
       await finishSetup();
       final first = await added(schedule(15), '2026-12-24');

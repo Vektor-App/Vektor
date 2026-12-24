@@ -13,6 +13,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../day_text.dart';
+import '../plan/payout_form.dart';
 import '../screen_layout.dart';
 import '../settings/threshold_form.dart';
 import '../step_bar.dart';
@@ -120,22 +121,14 @@ class _SetupScreenState extends State<SetupScreen> {
                 text: texts.setupThresholdNoteText,
               ),
       ),
-      SetupStep.income => CommandForm(
+      SetupStep.income => PayoutForm(
         key: ValueKey(step),
         data: data,
-        command: (id) => UpdateSettings(id, setupStep: SetupStep.done),
+        currency: settings.primaryCurrency!,
+        timeZone: settings.timeZone!,
         header: header(texts.setupIncome),
-        label: texts.setupIncomeLater,
-        runningLabel: texts.saving,
-        onDone: handleDone,
-        builder: (_, _) => [
-          ?resumed,
-          WarningBlock(
-            tone: Tone.info,
-            title: texts.setupIncomeNote,
-            text: texts.setupIncomeNoteText,
-          ),
-        ],
+        isSetup: true,
+        above: resumed,
       ),
       _ => BasicsStep(
         key: ValueKey(step),

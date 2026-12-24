@@ -468,12 +468,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupIncome => 'When and how much?';
 
   @override
-  String get setupIncomeNote => 'Payouts can wait';
-
-  @override
-  String get setupIncomeNoteText => 'There is no forecast without them.';
-
-  @override
   String get setupIncomeLater => 'Later';
 
   @override
@@ -740,11 +734,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get feedNoIncome => 'No forecast yet';
+  String get feedNoIncome => 'Set up payouts to see the forecast';
 
   @override
   String get feedNoIncomeText =>
-      'You will enter the payout day and the income you expect in the Plan section. It is not ready yet.';
+      'A payout day and the income you expect: usual and cautious.';
 
   @override
   String get feedNotCounted => 'The numbers cannot be calculated';
@@ -1031,7 +1025,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get planSoonText =>
-      'Income, mandatory payments, everyday spending and events of the year.';
+      'Mandatory payments, everyday spending and events of the year.';
 
   @override
   String get savingsSoon => 'The savings will be here soon';
@@ -1039,4 +1033,331 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get savingsSoonText =>
       'Goals, the emergency cushion and what goes into them.';
+
+  @override
+  String get incomeExpected => 'Expected income';
+
+  @override
+  String get incomeRate => 'Rate × hours';
+
+  @override
+  String get incomeUsual => 'Usual income';
+
+  @override
+  String get incomeCautious => 'Cautious income';
+
+  @override
+  String get incomeCautiousHint => 'What comes even in a bad month.';
+
+  @override
+  String get incomeUsualTitle => 'Usual';
+
+  @override
+  String get incomeCautiousTitle => 'Cautious';
+
+  @override
+  String get incomeRateOne => 'Rate';
+
+  @override
+  String get incomeHours => 'Hours';
+
+  @override
+  String get incomeEach => 'Each payout';
+
+  @override
+  String get incomeMissing => 'Enter the usual and the cautious income.';
+
+  @override
+  String get incomeRateMissing => 'Enter the rates and the hours.';
+
+  @override
+  String get incomeCautiousAbove =>
+      'Cautious income cannot be greater than usual.';
+
+  @override
+  String get incomeCautiousAboveMissing => 'Lower the cautious income.';
+
+  @override
+  String get incomeTooLarge => 'This amount is too large.';
+
+  @override
+  String get incomeTooLargeMissing => 'Enter a smaller income.';
+
+  @override
+  String get payoutsSetUp => 'Set up payouts';
+
+  @override
+  String get payoutsAreSetUp =>
+      'The payouts are set up already. Change them in the plan.';
+
+  @override
+  String get payoutsNeedAccount => 'Add an account first';
+
+  @override
+  String get payoutsNeedAccountText => 'Payouts come to one of your accounts.';
+
+  @override
+  String get payoutDay => 'Payout day';
+
+  @override
+  String payoutDayOf(String day) {
+    String _temp0 = intl.Intl.selectLogic(day, {
+      '1': 'the 1st',
+      '2': 'the 2nd',
+      '3': 'the 3rd',
+      '21': 'the 21st',
+      '22': 'the 22nd',
+      '23': 'the 23rd',
+      '31': 'the 31st',
+      'other': 'the ${day}th',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get payoutDayMissing => 'Choose the payout day.';
+
+  @override
+  String get payoutDayShort => 'In a shorter month, its last day.';
+
+  @override
+  String get payoutAccount => 'Comes to the account';
+
+  @override
+  String payoutDayStays(String date) {
+    return '$date stays';
+  }
+
+  @override
+  String payoutDayStaysThen(String date, String next) {
+    return '$date stays, then $next';
+  }
+
+  @override
+  String get payoutDayStaysText =>
+      'The new day works from the payout after the next one.';
+
+  @override
+  String get planChange => 'Change of the plan';
+
+  @override
+  String get planChangeSave => 'Save the change';
+
+  @override
+  String get planFrom => 'From';
+
+  @override
+  String get planReason => 'Reason';
+
+  @override
+  String get planReasonMissing => 'Write the reason.';
+
+  @override
+  String get planReasonRefused => 'A reason has at most 1,000 characters.';
+
+  @override
+  String get planUnchanged => 'Nothing has changed yet.';
+
+  @override
+  String get planClosed => 'Closed periods are not rewritten';
+
+  @override
+  String get planClosedText =>
+      'Choose a day of the current period or a later one.';
+
+  @override
+  String planIncomeOf(String usual, String cautious) {
+    return 'usual $usual, cautious $cautious';
+  }
+
+  @override
+  String planLater(String date, String content) {
+    return 'from $date: $content';
+  }
+
+  @override
+  String get planStart => 'Start with your income';
+
+  @override
+  String get planSchedule => 'payout schedule';
+
+  @override
+  String get planReserve => 'contingency reserve';
+
+  @override
+  String get planCushion => 'emergency cushion';
+
+  @override
+  String get roadTitle => 'The road ahead';
+
+  @override
+  String roadText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Free money after each of $count payouts',
+      one: 'Free money after the next payout',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get roadUsual => 'usual';
+
+  @override
+  String get roadCautious => 'cautious';
+
+  @override
+  String roadUsualOf(String amount) {
+    return 'usual $amount';
+  }
+
+  @override
+  String roadCautiousOf(String amount) {
+    return 'cautious $amount';
+  }
+
+  @override
+  String roadChart(
+    String usualFrom,
+    String from,
+    String usualTo,
+    String to,
+    String cautiousFrom,
+    String cautiousTo,
+  ) {
+    return 'Chart. With usual income from $usualFrom on $from to $usualTo on $to. With cautious income from $cautiousFrom to $cautiousTo.';
+  }
+
+  @override
+  String roadShort(String amount, String date) {
+    return 'Short by $amount on $date if income is cautious';
+  }
+
+  @override
+  String roadShortUsual(String amount, String date) {
+    return 'Short by $amount on $date even with usual income';
+  }
+
+  @override
+  String roadRunsOut(String date) {
+    return 'The money runs out on $date';
+  }
+
+  @override
+  String roadIncomeZeroFrom(String date) {
+    return 'Income is 0 from $date.';
+  }
+
+  @override
+  String roadFirstShort(String date) {
+    return 'If income is cautious, the first shortfall is on $date.';
+  }
+
+  @override
+  String get roadOverstated =>
+      'Forecast without a contingency reserve, most likely overstated';
+
+  @override
+  String get roadOverstatedText =>
+      'Yearly events, savings and debts are not subtracted yet.';
+
+  @override
+  String get roadUnsent =>
+      'The forecast does not have the records that are not sent yet.';
+
+  @override
+  String get payouts => 'Payouts';
+
+  @override
+  String get payoutsFree => 'Free after the payout';
+
+  @override
+  String payoutFreeOf(String day) {
+    return '$day, free after the payout';
+  }
+
+  @override
+  String get payoutDelayed => 'delayed';
+
+  @override
+  String payoutShort(String amount) {
+    return 'Short by $amount';
+  }
+
+  @override
+  String get payoutIncomeZero => 'Income 0';
+
+  @override
+  String payoutCorridor(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get payoutPayments => 'Mandatory payments';
+
+  @override
+  String get payoutEveryday => 'Everyday spending';
+
+  @override
+  String payoutOn(String date) {
+    return 'Payout on $date';
+  }
+
+  @override
+  String payoutUntil(String date) {
+    return 'Until $date';
+  }
+
+  @override
+  String payoutShortCautious(String amount) {
+    return 'Short by $amount if income is cautious';
+  }
+
+  @override
+  String payoutShortUsual(String amount) {
+    return 'Short by $amount even with usual income';
+  }
+
+  @override
+  String get payoutDelayedTitle => 'Delayed';
+
+  @override
+  String payoutDelayedText(String date) {
+    return 'Expected on $date, not confirmed yet.';
+  }
+
+  @override
+  String get payoutFreeBefore => 'Free before';
+
+  @override
+  String get payoutFreeAfter => 'Free after';
+
+  @override
+  String get payoutCanSpend => 'You can spend before it';
+
+  @override
+  String get payoutEverydayLeft => 'Everyday spending before it';
+
+  @override
+  String get payoutGoesOut => 'Goes out';
+
+  @override
+  String get payoutNothingOut =>
+      'No payments or everyday spending are planned yet.';
+
+  @override
+  String get payoutGone => 'This payout is not in the forecast any more';
+
+  @override
+  String get accountInUse => 'This account is used in the plan';
+
+  @override
+  String accountInUseText(String items) {
+    return 'First choose another account in \"Plan\" for: $items.';
+  }
+
+  @override
+  String get planStartText =>
+      'A payout day, the usual and the cautious amount.';
 }

@@ -37,6 +37,7 @@ class CommandForm extends StatefulWidget {
     this.isDestructive = false,
     this.staysAboveKeyboard = false,
     this.mainAction,
+    this.other,
     this.secondary,
     super.key,
   }) : assert(
@@ -75,7 +76,7 @@ class CommandForm extends StatefulWidget {
   final Map<String, String> fieldErrors;
 
   /// The block of a refusal that another try does not change.
-  final Widget? Function(DomainErrorCode code)? finalRefusal;
+  final Widget? Function(DomainError error)? finalRefusal;
 
   /// For a command that must not be applied twice, such as a new account. After
   /// a lost answer the fields are locked, because only the same command may be
@@ -102,6 +103,9 @@ class CommandForm extends StatefulWidget {
 
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
+
+  /// Another command that needs no fields, with a button under the main one.
+  final ({String label, Command Function(CommandId id) command})? other;
 
   /// A button under the main one. The command may be applied while it runs and
   /// after a lost answer.
@@ -130,21 +134,23 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   var _isDone = false;
 
   /// The fields still hold what was sent last.
-  bool get _isSame {
-    final last = _last;
-    final next = widget.command;
+  bool get _isSame => switch (widget.command) {
+    null => false,
+    final next => _isLast(next),
+  };
 
-    return last != null &&
-        next != null &&
-        _payload(next(last.id)) == _payload(last);
-  }
+  bool _isLast(Command Function(CommandId id) next) => switch (_last) {
+    null => false,
+    final last => _payload(next(last.id)) == _payload(last),
+  };
 
   void _handleSubmit() {
-    final next = widget.command;
-    if (next == null) return;
+    if (widget.command case final next?) _send(next);
+  }
 
+  void _send(Command Function(CommandId id) next) {
     // With the same id the server does not apply it again.
-    final command = _isSame ? _last! : next(widget.data.newCommandId());
+    final command = _isLast(next) ? _last! : next(widget.data.newCommandId());
 
     start(() async {
       _last = command;
@@ -168,9 +174,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       // Not when it was closed meanwhile: that would close the one below.
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
 
-      final onDone = widget.onDone ?? Navigator.of(context).pop;
+      final onDone = widget.onDone ?? _close;
       onDone();
     });
+  }
+
+  /// Not the first screen of the app: something else takes its place, such as
+  /// the main one after the setup.
+  void _close() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<void> _handleLeave(WidgetBuilder builder) async {
@@ -193,7 +206,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
   Widget _buildForm(BuildContext context, {required bool isOnline}) {
     final texts = AppLocalizations.of(context);
-    final CommandForm(:label, :missing, :mainAction) = widget;
+    final CommandForm(:label, :missing, :mainAction, :other) = widget;
 
     return buildAction(({
       required isRunning,
@@ -208,7 +221,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final field = _isSame ? _refusedField(error) : null;
       final finalRefusal = code == null
           ? null
-          : widget.finalRefusal?.call(code);
+          : widget.finalRefusal?.call(error!);
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
           : null;
@@ -216,8 +229,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final canRepeat =
           unconfirmedText != null ||
           code == DomainErrorCode.serverUnavailable && _isSame ||
-          code == DomainErrorCode.connectionNeeded ||
-          code == DomainErrorCode.loginBusy;
+          (code == DomainErrorCode.connectionNeeded ||
+                  code == DomainErrorCode.loginBusy) &&
+              (other == null || _isSame);
 
       final submitLabel = isRunning
           ? widget.runningLabel
@@ -249,6 +263,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
           ?button,
+          if (other case (:final label, :final command))
+            TextButton(
+              onPressed: isRunning ? null : () => _send(command),
+              child: Text(label),
+            ),
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
         keyboardAction: widget.staysAboveKeyboard ? button : null,

@@ -7,6 +7,7 @@ import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/auth/end_device_screen.dart';
+import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
 import 'package:vektor_app/src/ui/theme.dart';
@@ -14,6 +15,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../support/app_harness.dart';
 import '../support/fake_server.dart';
+import '../support/forecast.dart';
 
 const _command = 'POST /v1/commands';
 const _laptop = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -573,6 +575,31 @@ void main() {
       );
     }
     semantics.dispose();
+  });
+
+  testApp('on a wide window Tab goes through the menu, then the section', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card', minor: 98020)
+      ..editFeed = withForecast;
+    await app.show(size: const Size(1440, 900));
+    await app.signIn();
+    await app.waitFor(find.byType(PayoutRoad));
+
+    final isInMenu = <bool>[];
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      isInMenu.add(
+        FocusManager.instance.primaryFocus!.context!
+                .findAncestorWidgetOfExactType<SideBar>() !=
+            null,
+      );
+    }
+
+    expect(isInMenu, [for (var i = 0; i < 12; i++) i < 5]);
   });
 }
 

@@ -83,6 +83,7 @@ class AccountField extends StatelessWidget {
     required this.accounts,
     required this.value,
     required this.onChanged,
+    this.label,
     super.key,
   });
 
@@ -90,13 +91,16 @@ class AccountField extends StatelessWidget {
   final Account value;
   final ValueChanged<String> onChanged;
 
+  /// "Account" by default.
+  final String? label;
+
   Future<void> _handleTap(BuildContext context) async {
     final texts = AppLocalizations.of(context);
     final byId = {for (final account in accounts) account.id: account};
     final chosen = await Navigator.of(context).push(
       MaterialPageRoute<String>(
         builder: (_) => ChoiceScreen(
-          title: texts.entryAccount,
+          title: label ?? texts.entryAccount,
           values: byId.keys.toList(),
           selected: value.id,
           labelOf: (id) => byId[id]!.name,
@@ -113,7 +117,7 @@ class AccountField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LabeledField.choice(
-    label: AppLocalizations.of(context).entryAccount,
+    label: label ?? AppLocalizations.of(context).entryAccount,
     value: value.name,
     onTap: () => _handleTap(context),
   );

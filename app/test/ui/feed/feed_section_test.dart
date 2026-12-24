@@ -106,7 +106,7 @@ void main() {
       ..addAccount('Card', minor: 168420)
       ..addAccount('Pillow', type: 'savings', minor: 370000)
       ..change();
-    await app.waitFor(find.text('No forecast yet'));
+    await app.waitFor(find.text('Set up payouts to see the forecast'));
 
     // On the everyday accounts only: in "can spend" and at the account.
     expect(find.text('You can spend'), findsOneWidget);
@@ -159,7 +159,6 @@ void main() {
       tester.getTopLeft(find.text('1,620.20 until payout')).dy,
       greaterThan(tester.getBottomLeft(find.text('73.64')).dy),
     );
-    expect(find.text('No forecast yet'), findsNothing);
   });
 
   testApp('the first period says so', (tester, app) async {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_card.dart';
 import 'theme.dart';
 import 'tone.dart';
+import 'whole_words.dart';
 
 /// A warning, an error, a refusal or a note.
 class WarningBlock extends StatelessWidget {
@@ -32,7 +33,7 @@ class WarningBlock extends StatelessWidget {
     );
     final TextTheme(:bodyMedium, :bodySmall) = textTheme;
     final (:background, :foreground) = tone.colors(context);
-    final bold = bodyMedium?.copyWith(
+    final bold = bodyMedium!.copyWith(
       color: foreground,
       fontWeight: FontWeight.w700,
     );
@@ -59,7 +60,7 @@ class WarningBlock extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: bold),
+                      WholeWords(title, style: bold),
                       if (text case final text?) Text(text, style: bodySmall),
                     ],
                   ),

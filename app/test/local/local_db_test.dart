@@ -410,6 +410,22 @@ void main() {
       await expectUpgraded(await openFile());
     });
 
+    test('from the version without the plan', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE plan_versions')
+        ..execute('PRAGMA user_version = 3')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      final [refused] = await db.watchRefused().first;
+      expect(refused.command.id, testCommand(1).id);
+      expect(refused.failure!.code, DomainErrorCode.futureDate);
+      expect(await db.select(db.planVersions).get(), isEmpty);
+    });
+
     test('gives a changed replica table its new columns', () async {
       await fill();
       // As if the old version had another table, and none for sessions.

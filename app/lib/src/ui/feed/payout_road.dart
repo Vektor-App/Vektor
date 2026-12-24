@@ -1,0 +1,371 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../control.dart';
+import '../money_text.dart';
+import '../payout/corridor_line.dart';
+import '../payout/payout_text.dart';
+import '../pill.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../whole_words.dart';
+import 'can_spend.dart';
+
+/// Of the nodes.
+const _nodeSize = 28.0;
+
+/// The payouts ahead, one line for each. The first one is open, any other opens
+/// on a tap (UC-7).
+class PayoutRoad extends StatefulWidget {
+  const PayoutRoad({
+    required this.payouts,
+    required this.today,
+    required this.isDelayed,
+    required this.onOpen,
+    super.key,
+  });
+
+  /// At least one.
+  final List<PayoutView> payouts;
+
+  /// Of the user.
+  final LocalDate today;
+
+  /// The first one should have come already.
+  final bool isDelayed;
+
+  /// Opens the page of a payout.
+  final ValueChanged<PayoutView> onOpen;
+
+  @override
+  State<PayoutRoad> createState() => _PayoutRoadState();
+}
+
+class _PayoutRoadState extends State<PayoutRoad> {
+  /// By their dates, those that are not as at the start.
+  final _toggled = <LocalDate>{};
+
+  void _handleToggle(LocalDate date) => setState(() {
+    if (!_toggled.remove(date)) _toggled.add(date);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final PayoutRoad(:payouts, :today, :isDelayed, :onOpen) = widget;
+    final style = textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700);
+    final days = [
+      for (final PayoutView(:expectedDate) in payouts)
+        payoutDayText(context, expectedDate, today: today),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final column = corridorColumn(
+          context,
+          width: constraints.maxWidth - _nodeSize - _Stop.sides - _Stop.arrow,
+          labels: days,
+          corridors: payouts.map((payout) => payout.freeBalance),
+          style: style,
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
+              child: Semantics(
+                header: true,
+                child: WholeWords(
+                  texts.payoutsFree,
+                  style: textTheme.titleLarge!,
+                ),
+              ),
+            ),
+            if (column != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  right: _Stop.arrow + AppSpace.inline,
+                ),
+                child: CorridorHeader(column: column),
+              ),
+            for (final (i, payout) in payouts.indexed)
+              _Stop(
+                payout: payout,
+                day: days[i],
+                column: column,
+                style: style,
+                isDelayed: isDelayed && i == 0,
+                isLast: i == payouts.length - 1,
+                isOpen: (i == 0) != _toggled.contains(payout.expectedDate),
+                onToggle: () => _handleToggle(payout.expectedDate),
+                onOpen: () => onOpen(payout),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Stop extends StatelessWidget {
+  const _Stop({
+    required this.payout,
+    required this.day,
+    required this.column,
+    required this.style,
+    required this.isDelayed,
+    required this.isLast,
+    required this.isOpen,
+    required this.onToggle,
+    required this.onOpen,
+  });
+
+  /// Of the line that can be pressed.
+  static const sides = 2 * AppSpace.inline;
+  static const arrow = 24.0;
+  static const _top = 11.0;
+
+  final PayoutView payout;
+  final String day;
+
+  /// From `corridorColumn`.
+  final double? column;
+  final TextStyle style;
+  final bool isDelayed;
+  final bool isLast;
+  final bool isOpen;
+  final VoidCallback onToggle;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final PayoutView(:income, :freeBalance, :marks) = payout;
+    final short = marks.whereType<ShortBy>().firstOrNull;
+    final height = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    final center = _top + height * style.height! / 2;
+
+    return Stack(
+      // The rail goes on to the next node.
+      clipBehavior: Clip.none,
+      children: [
+        if (!isLast)
+          Positioned(
+            left: _nodeSize / 2 - 2,
+            top: center,
+            bottom: -center,
+            width: 4,
+            child: ColoredBox(color: AppColors.of(context).rail),
+          ),
+        Positioned(
+          top: center - _nodeSize / 2,
+          child: _Node(
+            tone: short != null
+                ? Tone.bad
+                : isDelayed
+                ? Tone.warn
+                : null,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: _nodeSize),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MergeSemantics(
+                child: Semantics(
+                  expanded: isOpen,
+                  child: Control(
+                    onTap: onToggle,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: sides / 2,
+                      vertical: _top,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              CorridorLine(
+                                label: day,
+                                semanticsLabel: texts.payoutFreeOf(day),
+                                corridor: freeBalance,
+                                column: column,
+                                style: style,
+                                isShort: short != null,
+                              ),
+                              if (isDelayed)
+                                Pill(
+                                  label: texts.payoutDelayed,
+                                  tone: Tone.warn,
+                                ),
+                              if (short case ShortBy(:final amount))
+                                // The amount is always whole.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Pill(
+                                    label: texts.payoutShort(
+                                      moneyText(context, amount),
+                                    ),
+                                    tone: Tone.bad,
+                                  ),
+                                ),
+                              if (income.usual.minor == 0)
+                                Text(
+                                  texts.payoutIncomeZero,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          isOpen
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: arrow,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (isOpen)
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpace.inline,
+                    bottom: AppSpace.inline,
+                  ),
+                  child: _Groups(payout: payout, day: day, onOpen: onOpen),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Node extends StatelessWidget {
+  const _Node({required this.tone});
+
+  /// Null: nothing to look at.
+  final Tone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return SizedBox.square(
+      dimension: _nodeSize,
+      child: Center(
+        child: switch (tone) {
+          null => CircleAvatar(radius: 6, backgroundColor: colorScheme.primary),
+          final tone => CircleAvatar(
+            radius: _nodeSize / 2,
+            backgroundColor: tone.colors(context).foreground,
+            child: Icon(
+              Icons.warning_amber_rounded,
+              size: 16,
+              color: colorScheme.surface,
+            ),
+          ),
+        },
+      ),
+    );
+  }
+}
+
+/// What comes and what goes out, by group.
+class _Groups extends StatelessWidget {
+  const _Groups({
+    required this.payout,
+    required this.day,
+    required this.onOpen,
+  });
+
+  final PayoutView payout;
+  final String day;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final PayoutView(:income, :deductions) = payout;
+    final muted = textTheme.bodySmall!.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+    final bold = textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w700);
+    const row = EdgeInsets.symmetric(horizontal: 8);
+
+    return Material(
+      color: colorScheme.surface,
+      borderRadius: const BorderRadius.all(AppRadius.inner),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.inline,
+          children: [
+            Padding(
+              padding: row,
+              child: EndLine(
+                label: texts.incomeExpected,
+                style: muted,
+                end: WholeWords(
+                  income.usual == income.cautious
+                      ? moneyText(context, income.usual)
+                      : texts.payoutCorridor(
+                          moneyText(context, income.cautious),
+                          moneyText(context, income.usual),
+                        ),
+                  style: bold,
+                ),
+              ),
+            ),
+            for (final PayoutDeduction(:kind, :amount) in deductions)
+              Padding(
+                padding: row,
+                child: AmountLine(
+                  label: deductionText(texts, kind),
+                  amount: amount,
+                  style: muted,
+                  amountStyle: bold,
+                ),
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: onOpen,
+                iconAlignment: IconAlignment.end,
+                style: TextButton.styleFrom(padding: row),
+                icon: const Icon(Icons.chevron_right_rounded, size: 24),
+                label: Semantics(
+                  label: '${texts.feedMadeOf}, $day',
+                  excludeSemantics: true,
+                  child: Builder(
+                    builder: (context) => WholeWords(
+                      texts.feedMadeOf,
+                      style: DefaultTextStyle.of(context).style,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

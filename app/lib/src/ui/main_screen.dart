@@ -7,6 +7,7 @@ import 'control.dart';
 import 'empty_state.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
+import 'plan/plan_section.dart';
 import 'section.dart';
 import 'theme.dart';
 
@@ -15,7 +16,7 @@ const _wideFrom = 840.0;
 
 typedef SectionItem = ({IconData icon, String label});
 
-/// The main sections. "Review", "Plan" and "Savings" only say what will be there.
+/// The main sections. "Review" and "Savings" only say what will be there.
 class MainScreen extends StatefulWidget {
   const MainScreen({required this.session, required this.settings, super.key});
 
@@ -62,7 +63,11 @@ class _MainScreenState extends State<MainScreen> {
           );
         },
       ),
-      2 => _soon(texts.plan, texts.planSoon, texts.planSoonText),
+      2 => PlanSection(
+        data: session.data,
+        currency: settings.primaryCurrency!,
+        timeZone: settings.timeZone!,
+      ),
       3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
       _ => MoreSection(session: session, settings: settings),
     };
@@ -73,12 +78,15 @@ class _MainScreenState extends State<MainScreen> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SideBar(
-                    items: items,
-                    selected: _selected,
-                    onSelect: _handleSelect,
+                  // Tab goes through the menu, then through the section.
+                  FocusTraversalGroup(
+                    child: SideBar(
+                      items: items,
+                      selected: _selected,
+                      onSelect: _handleSelect,
+                    ),
                   ),
-                  Expanded(child: section),
+                  Expanded(child: FocusTraversalGroup(child: section)),
                 ],
               )
             : section,

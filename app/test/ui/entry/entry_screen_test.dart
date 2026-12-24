@@ -751,6 +751,18 @@ void main() {
     expect(app.server.applied, hasLength(1));
   });
 
+  testApp('two quick taps open one screen', (tester, app) async {
+    await openFeed(app);
+    final add = find.byTooltip('Add an expense or income');
+
+    await tester.tap(add);
+    await tester.tap(add);
+    await app.waitFor(find.byType(EntryScreen));
+    await app.settle();
+
+    expect(find.byType(EntryScreen, skipOffstage: false), findsOneWidget);
+  });
+
   testApp('every control has a name and a size to touch', (tester, app) async {
     final semantics = tester.ensureSemantics();
     await app.show(size: const Size(390, 2400));

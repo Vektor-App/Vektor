@@ -413,6 +413,31 @@ void main() {
     },
   );
 
+  testApp('UC-25: a lost answer to another account: the same command goes again, also '
+      'when the transaction is there already', (tester, app) async {
+    final (:card, :cash, savings: _) = await openFeed(app);
+    final id = app.server.addTransaction(card, -3000);
+    app.server.change();
+    await openEdit(app, '-30.00');
+    final ids = <String>[];
+    app.server
+      ..onCommand = ids.add
+      ..losesAnswerTo = _command;
+
+    await choose(app, 'Card', 'Cash');
+    await app.tap(find.text('Save'));
+    await app.waitFor(find.textContaining('may have been saved already'));
+    app.server.change();
+    await app.settle();
+    expect(app.server.transactions[id]!['account_id'], cash);
+    expect(find.text('Nothing has changed yet.'), findsNothing);
+
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.byType(TransactionScreen));
+    expect({...ids}, hasLength(1));
+    expect(ids, hasLength(2));
+  });
+
   testApp('UC-25: another device has deleted it: the edit is not saved, the '
       'deletion is done', (tester, app) async {
     final (:card, cash: _, savings: _) = await openFeed(app);

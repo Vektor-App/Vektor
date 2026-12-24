@@ -101,6 +101,8 @@ class FeedSection extends StatelessWidget {
     Future<void> handleAdd() async {
       final account = await data.entryAccount();
       if (account == null || !context.mounted) return;
+      // A second quick tap: the screen is open already.
+      if (ModalRoute.isCurrentOf(context) == false) return;
 
       open(
         EntryScreen(

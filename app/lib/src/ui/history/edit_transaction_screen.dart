@@ -116,7 +116,12 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         final isOtherTime = time != (hour: _wasAt.hour, minute: _wasAt.minute);
         final hasMoved = isOtherDay || isOtherTime;
         final isFuture = hasMoved && _moment.isAfter(shown.now);
-        final isOtherAccount = account.id != current.accountId;
+        // Also when the transaction is there already: after a lost answer the
+        // same command goes again.
+        final isOtherAccount =
+            _account != null &&
+            (account.id != current.accountId ||
+                account.id != transaction.accountId);
         final now = placeOf(current, currency);
         final nowAt = inTimeZone(now.at, timeZone);
         final isChanged = amount != _was || hasMoved || isOtherAccount;

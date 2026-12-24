@@ -215,6 +215,7 @@
 - [ ] Phase 23: `setAssignment` moves from `ledger_store.dart` to `AssignmentService`, which also writes the history of the assignment; a transaction that stops being `PaymentPaid` takes the mark of the payment off (to whom: orchestrator)
 - [ ] Phase 23 or 37: `setAssignment` that takes an assignment off puts every reviewed item of the transaction back to waiting, also one reviewed before the payment was linked (to whom: orchestrator)
 - [ ] Before phase 34: a payment marked as paid without a transaction, whose expense comes later, is not suggested for it; the expense counts as everyday spending and the forecast is too high by it (to whom: orchestrator)
+- [ ] Phase 32: while the payout is late, "Count it too" of a new payment promises to count a date that is not before the expected payout, but it is counted only after the payout is confirmed (to whom: orchestrator)
 - [ ] Phase 38: the opening of a period fills `period_id` of the payments paid in advance; `paid` is allowed for a payment moved out of a closed period (to whom: orchestrator)
 - [ ] Phase 39: `unpaid` does not delete the deviation `Skip`, the feed shows such a payment as `skipped` (to whom: orchestrator)
 - [ ] Phase 34: an assignment to a savings pot, the cushion or an own transfer must create a transfer with one side, or its second side will not join it ("Contribution deposited", item 3) (to whom: orchestrator)

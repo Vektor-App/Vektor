@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:shelf/shelf.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../auth/auth_service.dart';
+import 'json_request.dart';
 import 'json_response.dart';
 
 class AuthRoutes {
@@ -52,18 +51,11 @@ class AuthRoutes {
   }
 }
 
-Future<Map<String, Object?>> _readBody(Request request) async {
-  try {
-    if (jsonDecode(await request.readAsString())
-        case final Map<String, Object?> body) {
-      return body;
-    }
-  } on FormatException {
-    // The text of the exception repeats the body.
-  }
-
-  throw DomainError.invalidPayload('');
-}
+Future<Map<String, Object?>> _readBody(Request request) async =>
+    switch (await readJson(request)) {
+      final Map<String, Object?> body => body,
+      _ => throw DomainError.invalidPayload(''),
+    };
 
 // PostgreSQL does not store the character 0 in a text.
 String _string(Map<String, Object?> body, String field) =>

@@ -79,3 +79,9 @@ class CreateAccount extends Command {
   final CurrencyRole currencyRole;
   final Money balance;
 }
+
+class TerminateSession extends Command {
+  const TerminateSession(super.id, {required this.sessionId});
+
+  final String sessionId;
+}

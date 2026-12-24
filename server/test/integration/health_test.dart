@@ -30,6 +30,7 @@ void main() {
     handler = HttpApi(
       checkDatabase: db.ping,
       auth: testAuthService(db, clock),
+      commands: testCommandService(db, clock),
       clock: clock,
       log: Log(clock, output),
     ).handler;

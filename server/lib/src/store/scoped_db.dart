@@ -1,0 +1,51 @@
+import 'package:postgres/postgres.dart';
+
+import '../auth/auth_log.dart';
+import '../ids.dart';
+import 'auth_store.dart';
+import 'change_log.dart';
+import 'db.dart';
+
+/// A transaction in the name of one user (D-17).
+class ScopedDb {
+  ScopedDb(this._tx, this.userId);
+
+  final Tx _tx;
+  final UserId userId;
+
+  /// The last rev of each user whose data was changed.
+  final revs = <UserId, int>{};
+
+  /// Only for the functions of `store/`, which add [userId] themselves.
+  Future<Result> query(String sql, [List<Object?> params = const []]) =>
+      _tx.execute(sql, parameters: params);
+
+  /// Ends an open session of the user and writes it to the sign-in log. Returns
+  /// false if there is none.
+  Future<bool> endSession(
+    SessionId id,
+    EndReason reason,
+    AuthLog log, {
+    required DateTime at,
+  }) async {
+    final tx = AuthTx(_tx, revs);
+    final user = await tx.userById(userId);
+    final session = await tx.endSession(userId, id, reason, at: at);
+    if (user == null || session == null) return false;
+
+    await log.write(
+      tx,
+      AuthEvent.sessionEnded,
+      login: user.login,
+      userId: userId,
+      sessionId: id,
+      endReason: session.reason,
+      deviceId: session.deviceId,
+    );
+
+    return true;
+  }
+
+  Future<void> record(Entity entity, String id, ChangeOp op) async =>
+      revs.addAll(await ChangeLog.record(_tx, [userId], entity, id, op));
+}

@@ -70,6 +70,115 @@ void main() {
     expect(again.json!['mustChangePassword'], false);
   });
 
+  test('S-2g: session terminated in the device list or idle 90 days', () async {
+    await server.createUser('anna', _password);
+    await server.createUser('boris', _password);
+    final a = await server.token('anna', _password);
+    final b = await server.token('anna', _password, deviceId: deviceB);
+    final boris = await server.token('boris', _password, deviceId: deviceB);
+    final idOfB = await server.sessionId('anna', deviceB);
+    final idOfBoris = await server.sessionId('boris', deviceB);
+
+    Future<Reply> terminate(String id) =>
+        server.command(a, 'terminateSession', {'sessionId': id});
+    Future<Reply> send(String token) =>
+        server.request('GET', '/v1/unknown', token: token);
+
+    expect((await terminate(idOfB)).status, 200);
+    expect(await send(b), isError(401, 'sessionTerminated'));
+    expect((await send(a)).status, 404);
+    final signedIn = await server.login('anna', _password, deviceId: deviceB);
+    expect(signedIn.status, 200);
+
+    // The session of another user, an ended one and an unknown one.
+    final before = await server.dump();
+    for (final id in [idOfBoris, idOfB, deviceA]) {
+      expect(await terminate(id), isError(422, 'notFound'));
+    }
+    expect(await server.dump(), before);
+    expect((await send(boris)).status, 404);
+
+    // A request on the 90th day keeps the session.
+    server.clock.advance(const Duration(days: 89, hours: 23));
+    expect((await send(a)).status, 404);
+    server.clock.advance(const Duration(hours: 1));
+    expect((await send(a)).status, 404);
+    expect(await send(boris), isError(401, 'sessionExpired'));
+    expect(await send(boris), isError(401, 'sessionExpired'));
+    expect((await server.login('boris', _password)).status, 200);
+  });
+
+  for (final (name, reason, end) in [
+    (
+      'a password reset',
+      'reset',
+      (AuthHarness server, String _, String _) =>
+          server.auth.resetPassword('anna'),
+    ),
+    (
+      'a password change',
+      'password_changed',
+      (AuthHarness server, String token, String _) async => expect(
+        (await server.changePassword(token, _password, 'another horse')).status,
+        204,
+      ),
+    ),
+    (
+      'the device list',
+      'terminated',
+      (AuthHarness server, String token, String other) async => expect(
+        (await server.command(token, 'terminateSession', {
+          'sessionId': other,
+        })).status,
+        200,
+      ),
+    ),
+  ]) {
+    test('AC-150: $name keeps the data of a device idle for 90 days', () async {
+      for (final (idle, endReason, code) in [
+        (const Duration(days: 90), 'idle', 'sessionExpired'),
+        (const Duration(days: 89, hours: 23), reason, 'sessionTerminated'),
+      ]) {
+        final server = await AuthHarness.start();
+        await server.createUser('anna', _password);
+        final other = await server.token('anna', _password, deviceId: deviceB);
+        final otherId = await server.sessionId('anna', deviceB);
+        server.clock.advance(idle);
+        final token = await server.token('anna', _password);
+
+        await end(server, token, otherId);
+
+        expect(
+          await server.request('GET', '/v1/unknown', token: other),
+          isError(401, code),
+        );
+        final logged = await server.rows(
+          'SELECT end_reason, device_id::text FROM auth_events '
+          "WHERE session_id = '$otherId' AND kind = 'session_ended'",
+        );
+        expect(logged, [
+          [endReason, deviceB],
+        ]);
+      }
+    });
+  }
+
+  test(
+    'a session used by another request at the last moment goes on',
+    () async {
+      await server.createUser('anna', _password);
+      final token = await server.token('anna', _password);
+      server.clock.advance(const Duration(days: 90));
+
+      final reply = await server.overtake(
+        () => server.request('GET', '/v1/unknown', token: token),
+        ["UPDATE sessions SET last_seen_at = '2027-03-24'"],
+      );
+
+      expect(reply.status, 404);
+    },
+  );
+
   test('S-2h: password changed on another device', () async {
     await server.createUser('anna', _password);
     await server.createUser('boris', _password);
@@ -129,6 +238,8 @@ void main() {
       (String token) =>
           server.changePassword(token, _password, 'another horse'),
       server.logout,
+      (String token) =>
+          server.command(token, 'updateSettings', {'language': 'ru'}),
     ]) {
       final token = await server.token('anna', _password);
       const terminate =
@@ -141,6 +252,8 @@ void main() {
         "SELECT 1 FROM auth_events WHERE kind = 'session_ended'",
       );
       expect(logged, isEmpty);
+      final languages = await server.rows('SELECT language FROM users');
+      expect(languages.single.single, isNull);
       expect((await server.login('anna', _password)).status, 200);
     }
   });

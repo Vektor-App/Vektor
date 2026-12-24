@@ -7,6 +7,7 @@ import 'package:vektor_server/src/auth/password_hasher.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/auth_store.dart';
 import 'package:vektor_server/src/store/db.dart';
+import 'package:vektor_server/src/store/rev_notifier.dart';
 
 Future<void> main(List<String> args) async {
   const clock = SystemClock();
@@ -24,7 +25,9 @@ Future<void> main(List<String> args) async {
     db = Db(databaseUrl);
     final random = SecureRandomSource();
     final auth = AuthService(
-      AuthStore(db),
+      // Not the one of the server: its devices see the change at their next
+      // sync request.
+      AuthStore(db, RevNotifier()),
       PasswordHasher(random),
       clock,
       random,

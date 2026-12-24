@@ -132,6 +132,21 @@ class AuthService {
       return authenticate(token);
     }
 
+    final now = _clock.now();
+    final idle = now.difference(session.lastSeenAt);
+
+    if (idle >= sessionIdleTtl) {
+      final hasEnded = await _end(userId, session.id, EndReason.idle);
+      if (hasEnded) throw const SessionExpired();
+
+      // Another request has just ended or used the session.
+      return authenticate(token);
+    }
+
+    if (idle >= lastSeenInterval) {
+      await _store.transaction((tx) => tx.setLastSeen(session.id, now));
+    }
+
     return AuthContext(
       userId: userId,
       sessionId: session.id,
@@ -241,6 +256,12 @@ class AuthService {
   Future<List<({String login, DateTime? lastSignInAt})>> listUsers() =>
       _store.transaction((tx) => tx.users());
 
+  /// Deletes the sessions that ended long ago: an unknown token gets the same
+  /// answer as theirs.
+  Future<void> purgeEndedSessions() => _store.transaction(
+    (tx) => tx.purgeEndedSessions(_clock.now().subtract(endedSessionTtl)),
+  );
+
   bool _hasExpired(DateTime? until) =>
       until != null && !_clock.now().isBefore(until);
 
@@ -255,13 +276,14 @@ class AuthService {
         await tx.lockUser(userId);
         final user = await tx.userById(userId);
         final session = await tx.endSession(
+          userId,
           sessionId,
           reason,
           at: _clock.now(),
         );
         if (user == null || session == null) return false;
 
-        await _logEnd(tx, user, session, reason);
+        await _logEnd(tx, user, session);
 
         return true;
       });
@@ -280,22 +302,18 @@ class AuthService {
     );
 
     for (final session in sessions) {
-      await _logEnd(tx, user, session, reason);
+      await _logEnd(tx, user, session);
     }
   }
 
-  Future<void> _logEnd(
-    AuthTx tx,
-    StoredUser user,
-    EndedSession session,
-    EndReason reason,
-  ) => _log.write(
-    tx,
-    AuthEvent.sessionEnded,
-    login: user.login,
-    userId: user.id,
-    sessionId: session.id,
-    endReason: reason,
-    deviceId: session.deviceId,
-  );
+  Future<void> _logEnd(AuthTx tx, StoredUser user, EndedSession session) =>
+      _log.write(
+        tx,
+        AuthEvent.sessionEnded,
+        login: user.login,
+        userId: user.id,
+        sessionId: session.id,
+        endReason: session.reason,
+        deviceId: session.deviceId,
+      );
 }

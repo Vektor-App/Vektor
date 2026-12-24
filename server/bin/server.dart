@@ -5,13 +5,16 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/auth/auth_service.dart';
 import 'package:vektor_server/src/auth/password_hasher.dart';
+import 'package:vektor_server/src/commands/command_service.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/http/security_headers.dart';
 import 'package:vektor_server/src/limits.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/auth_store.dart';
+import 'package:vektor_server/src/store/command_store.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
+import 'package:vektor_server/src/store/rev_notifier.dart';
 
 void main() {
   const clock = SystemClock();
@@ -57,9 +60,16 @@ Future<void> _run(Clock clock, Log log) async {
       if (!hasWeb) log.info('no web build, only the API is served');
 
       final random = SecureRandomSource();
+      final revs = RevNotifier();
       final api = HttpApi(
         checkDatabase: db.ping,
-        auth: AuthService(AuthStore(db), PasswordHasher(random), clock, random),
+        auth: AuthService(
+          AuthStore(db, revs),
+          PasswordHasher(random),
+          clock,
+          random,
+        ),
+        commands: CommandService(CommandStore(db, revs), clock),
         clock: clock,
         log: log,
         web: hasWeb ? web : null,

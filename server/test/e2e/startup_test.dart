@@ -121,7 +121,7 @@ void main() {
       'Host: localhost\r\nContent-Length: 10\r\n\r\n',
     );
     await socket.flush();
-    await server.waitFor(RegExp('POST /v1/commands 404'));
+    await server.waitFor(RegExp('POST /v1/commands 401'));
 
     server.terminate();
 

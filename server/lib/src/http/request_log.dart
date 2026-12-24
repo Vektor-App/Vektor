@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:shelf/shelf.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../ids.dart';
 import '../log.dart';
+import '../store/db_exception.dart';
 
 const _userKey = 'vektor.log_user';
 
@@ -15,8 +19,9 @@ void setLogUser(Request request, UserId id) =>
     (request.context[_userKey] as _LogUser?)?.id = id;
 
 /// Logs the method, path, status, duration and user of every request, never
-/// the query, headers or body. An error of the handler becomes a 500 here:
-/// shelf would print it with its text.
+/// the query, headers or body. An error of the handler becomes an answer here:
+/// shelf would print it with its text. An error of the database is a 503, so the
+/// client sends the same command again.
 Middleware requestLog(Clock clock, Log log) =>
     (handler) => (request) async {
       final start = clock.now();
@@ -28,7 +33,7 @@ Middleware requestLog(Clock clock, Log log) =>
         response = await handler(request.change(context: {_userKey: user}));
       } catch (e) {
         log.error(line, e);
-        response = Response.internalServerError();
+        response = Response(_isDatabaseError(e) ? 503 : 500);
       }
 
       final ms = clock.now().difference(start).inMilliseconds;
@@ -38,3 +43,11 @@ Middleware requestLog(Clock clock, Log log) =>
 
       return response;
     };
+
+/// The database is the only thing the server connects to. It gives a
+/// [SocketException] when it is down and a [TimeoutException] when no connection
+/// gets free.
+bool _isDatabaseError(Object error) =>
+    error is DbException ||
+    error is SocketException ||
+    error is TimeoutException;

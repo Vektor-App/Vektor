@@ -2,6 +2,7 @@ export 'src/assignment/assignment.dart';
 export 'src/commands/command.dart';
 export 'src/commands/command_codec.dart';
 export 'src/commands/command_id.dart';
+export 'src/commands/command_result.dart';
 export 'src/device_id.dart';
 export 'src/errors/domain_error.dart';
 export 'src/limits.dart';

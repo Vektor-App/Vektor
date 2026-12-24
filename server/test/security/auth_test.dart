@@ -48,7 +48,11 @@ void main() {
     final server = await AuthHarness.start();
     await server.createUser('anna', _password);
 
-    for (final path in ['/v1/auth/password', '/v1/auth/logout']) {
+    for (final path in [
+      '/v1/auth/password',
+      '/v1/auth/logout',
+      '/v1/commands',
+    ]) {
       for (final token in [null, '', 'unknown']) {
         expect(
           await server.request(
@@ -96,6 +100,62 @@ void main() {
       "device_name = NULL, end_reason = 'user_deleted'",
     );
     expect(await send(), isError(401, 'sessionTerminated'));
+  });
+
+  test('test_session_end_reasons', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final keeper = await server.token('anna', _password);
+    Future<Reply> send(String token) =>
+        server.request('GET', '/v1/unknown', token: token);
+
+    final loggedOut = await server.token('anna', _password);
+    await server.logout(loggedOut);
+
+    final terminated = await server.token('anna', _password, deviceId: deviceB);
+    final reply = await server.command(keeper, 'terminateSession', {
+      'sessionId': await server.sessionId('anna', deviceB),
+    });
+    expect(reply.status, 200);
+
+    final reasons = await server.rows(
+      'SELECT end_reason FROM sessions WHERE ended_at IS NOT NULL '
+      'ORDER BY end_reason',
+    );
+    expect(reasons, [
+      ['logout'],
+      ['terminated'],
+    ]);
+    final logged = await server.rows(
+      'SELECT login, user_id IS NOT NULL, session_id IS NOT NULL, '
+      "device_id::text FROM auth_events WHERE end_reason = 'terminated'",
+    );
+    expect(logged, [
+      ['anna', true, true, deviceB],
+    ]);
+
+    // Keeps the reason for 180 days; without a reason the answer is the same.
+    Future<Object?> count(String reason) async => (await server.rows(
+      "SELECT count(*) FROM sessions WHERE end_reason = '$reason'",
+    )).single.single;
+
+    server.clock.advance(const Duration(days: 179, hours: 23));
+    expect(await send(keeper), isError(401, 'sessionExpired'));
+    await server.auth.purgeEndedSessions();
+    expect([await count('logout'), await count('terminated')], [1, 1]);
+
+    server.clock.advance(const Duration(hours: 1));
+    await server.auth.purgeEndedSessions();
+    expect([await count('logout'), await count('terminated')], [0, 0]);
+
+    for (final token in [loggedOut, terminated]) {
+      expect(await send(token), isError(401, 'sessionTerminated'));
+    }
+
+    // An idle session is never purged.
+    server.clock.advance(const Duration(days: 400));
+    await server.auth.purgeEndedSessions();
+    expect(await send(keeper), isError(401, 'sessionExpired'));
   });
 
   test('test_raw_token_never_stored', () async {

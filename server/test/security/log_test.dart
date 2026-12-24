@@ -48,6 +48,7 @@ void main() {
     final api = HttpApi(
       checkDatabase: () async {},
       auth: server.auth,
+      commands: testCommandService(server.db, clock),
       clock: clock,
       log: log,
     );

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/time_zone.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
@@ -14,6 +15,14 @@ const seedAddress = String.fromEnvironment('VEKTOR_SEED_URL');
 
 /// Of every user made by [seed].
 const seededPassword = '10 letters';
+
+/// In Berlin, like every user of these tests: at night the machine can still
+/// have another day.
+LocalDate todayOfUser() {
+  loadTimeZones();
+
+  return dayOf(inTimeZone(DateTime.now(), 'Europe/Berlin'));
+}
 
 /// Pumps until [finder] finds something, without an end: the test has one.
 Future<void> waitFor(WidgetTester tester, Finder finder) async {

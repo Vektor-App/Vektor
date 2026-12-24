@@ -12,6 +12,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../test/support/test_storage.dart';
+import 'support.dart' show todayOfUser;
 
 const _server = String.fromEnvironment('VEKTOR_SERVER_URL');
 const _seed = String.fromEnvironment('VEKTOR_SEED_URL');
@@ -150,10 +151,13 @@ void main() {
       await tester.enterText(field('Name'), 'Rent');
       await tester.pump();
       await tap(tester, find.text('Choose'));
-      await tester.enterText(field('Search'), '${DateTime.now().day}');
+      final LocalDate(:day) = todayOfUser();
+      await tester.enterText(field('Search'), '$day');
       await tester.pump();
-      final day = RegExp('^the ${DateTime.now().day}(st|nd|rd|th)\$');
-      await tap(tester, find.textContaining(day));
+      await tap(
+        tester,
+        find.textContaining(RegExp('^the $day(st|nd|rd|th)\$')),
+      );
       await tap(tester, find.text('Add the payment'));
 
       // In the plan and among those of the month.

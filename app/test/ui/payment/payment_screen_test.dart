@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -8,6 +9,7 @@ import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 
 const _command = 'POST /v1/commands';
+const _confirmed = 'The Internet payment is marked as paid';
 const _expense = '1c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59';
 
 /// The payouts are on the 15th, the next one is on January 15. "Internet" is due
@@ -147,12 +149,210 @@ void main() {
     await app.tap(find.text('Yes, paid'));
     await app.waitFor(find.text('44.55'));
     expect(find.text('Is this the Internet payment?'), findsNothing);
+    expect(find.text(_confirmed), findsOneWidget);
     expect(payload(app), {
       'itemId': internet,
       'occurrence': '2027-01-05',
       'mark': 'paid',
       'transactionId': _expense,
     });
+  });
+
+  testApp('a confirmation is undone where the offer was', (tester, app) async {
+    final semantics = tester.ensureSemantics();
+    await open(app, isMatched: true);
+    await app.waitFor(find.text('Yes, paid'));
+    await app.tap(find.text('Yes, paid'));
+    await app.waitFor(find.text(_confirmed));
+    expect(
+      find.semantics.byPredicate(
+        (node) =>
+            node.label.contains(_confirmed) &&
+            node.getSemanticsData().flagsCollection.isLiveRegion,
+      ),
+      findsOne,
+    );
+
+    // It is still there after a look at the plan.
+    await app.tap(find.byIcon(Icons.article_outlined));
+    await app.waitFor(find.text('Jan 5, 2027 · Paid'));
+    await app.tap(find.byIcon(Icons.notes_rounded));
+    await app.waitFor(find.text(_confirmed));
+
+    await app.tap(find.text('Undo'));
+    await app.waitFor(find.text('Is this the Internet payment?'));
+    expect(find.text(_confirmed), findsNothing);
+    expect(find.text('43.46'), findsOneWidget);
+    expect(payload(app), {
+      'itemId': internet,
+      'occurrence': '2027-01-05',
+      'mark': 'unpaid',
+    });
+    semantics.dispose();
+  });
+
+  testApp('on a small phone the confirmation and its undo are in view', (
+    tester,
+    app,
+  ) async {
+    await open(app, isMatched: true, size: const Size(320, 568), textScale: 2);
+    await app.waitFor(find.text('Yes, paid'));
+    await app.tap(find.text('Yes, paid'));
+    await app.waitFor(find.text(_confirmed));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.text(_confirmed)).dy, greaterThan(0));
+    expect(find.text('Undo').hitTestable(), findsOneWidget);
+  });
+
+  testApp('a refused and a lost undo are seen at the confirmation', (
+    tester,
+    app,
+  ) async {
+    await open(app, isMatched: true);
+    await app.waitFor(find.text('Yes, paid'));
+    await app.tap(find.text('Yes, paid'));
+    // The confirmation has ended too.
+    await app.waitFor(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextButton &&
+            widget.enabled &&
+            widget.child is Text &&
+            (widget.child! as Text).data == 'Undo',
+      ),
+    );
+
+    app.server.commandRefusal = ('closedPeriodsNotRewritten', const {});
+    await app.tap(find.text('Undo'));
+    await app.waitFor(find.byType(RefusalBlock));
+    expect(find.text(_confirmed), findsOneWidget);
+
+    app.server
+      ..commandRefusal = null
+      ..losesSync = true
+      ..losesAnswerTo = _command;
+    await app.tap(find.text('Undo'));
+    await app.waitFor(find.text('Server unavailable'));
+    expect(find.text(_confirmed), findsOneWidget);
+
+    app.server
+      ..losesSync = false
+      ..wake();
+    // It was applied.
+    await app.waitFor(find.text('Is this the Internet payment?'));
+    expect(find.text(_confirmed), findsNothing);
+    expect(find.text('Server unavailable'), findsNothing);
+  });
+
+  for (final (reason, leave) in <(String, Future<void> Function(AppHarness))>[
+    (
+      'the user leaves the app',
+      (app) => app.act(() async {
+        app.auth
+          ..pause()
+          ..resume();
+      }),
+    ),
+    (
+      'something is entered',
+      (app) => app.act(
+        () => app.session.data.record(
+          RecordTransaction(
+            app.session.data.newCommandId(),
+            accountId: app.server.accounts.keys.first,
+            amount: euros(-10),
+            occurredAt: app.clock.now(),
+            intent: EntryIntent.everyday,
+          ),
+        ),
+      ),
+    ),
+    (
+      'something else is changed',
+      (app) async {
+        await app.tap(find.byIcon(Icons.article_outlined));
+        await app.waitFor(find.textContaining('not set'));
+        await app.tap(find.textContaining('not set'));
+        await app.waitFor(find.text('For each period'));
+        await app.tester.enterText(app.field('For each period'), '900');
+        await app.tester.pump();
+        await app.submit();
+        await app.waitFor(find.text('900.00'));
+        await app.tap(find.byIcon(Icons.notes_rounded));
+        await app.waitFor(find.text('You can spend'));
+      },
+    ),
+  ]) {
+    testApp('the confirmation is over when $reason', (tester, app) async {
+      await open(app, isMatched: true);
+      await app.waitFor(find.text('Yes, paid'));
+      await app.tap(find.text('Yes, paid'));
+      await app.waitFor(find.text(_confirmed));
+
+      await leave(app);
+      await app.waitUntil(() => find.text(_confirmed).evaluate().isEmpty);
+    });
+  }
+
+  testApp('of two offers the first is confirmed, and stays first', (
+    tester,
+    app,
+  ) async {
+    final card = app.server.addAccount('Card', minor: 98020);
+    final items = [
+      for (final name in ['Internet', 'Rent'])
+        app.server.addPlanVersion(
+          MandatoryPayment(
+            name: name,
+            amount: euros(24),
+            frequency: const EveryPeriod(5),
+            accountId: card,
+          ),
+        ),
+    ];
+    const other = '2c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59';
+    app.server.editFeed = (feed) {
+      final marks = [
+        for (final item in items) app.server.paymentMarks['$item $due'],
+      ];
+
+      return withPayments(
+        withForecast(feed),
+        [
+          for (final (i, item) in items.indexed)
+            PaymentView(
+              itemId: item,
+              occurrence: due,
+              amount: euros(24),
+              mark: marks[i]?.mark ?? PaymentMark.unpaid,
+              transactionId: marks[i]?.transactionId,
+            ),
+        ],
+        suggestions: [
+          for (final (i, item) in items.indexed)
+            if (marks[i] == null)
+              PaymentMatch(
+                itemId: item,
+                occurrence: due,
+                transactionId: [_expense, other][i],
+              ),
+        ],
+      );
+    };
+    await app.show();
+    await app.signIn();
+    await app.waitFor(find.text('Is this the Internet payment?'));
+    await app.tap(find.text('Yes, paid').first);
+    await app.waitFor(find.text(_confirmed));
+
+    expect(
+      tester.getTopLeft(find.text(_confirmed)).dy,
+      lessThan(tester.getTopLeft(find.text('Is this the Rent payment?')).dy),
+    );
+    await app.tap(find.text('Yes, paid'));
+    await app.waitFor(find.text('The Rent payment is marked as paid'));
+    expect(find.text(_confirmed), findsNothing);
   });
 
   testApp('a refused and a lost confirmation are seen at the offer', (
@@ -286,7 +486,7 @@ void main() {
     await app.waitFor(find.text('It belongs to the next period'));
     expect(find.text('Skip it in this period'), findsNothing);
 
-    await app.tap(find.text('Paid in advance'));
+    await app.tap(find.text('Mark as paid in advance'));
     await app.waitFor(find.text('Dec 30 · Paid in advance'));
     expect(payload(app), {
       'itemId': internet,
@@ -298,6 +498,20 @@ void main() {
     await app.waitFor(find.text('Mark as not paid'));
     await app.submit();
     await app.waitFor(find.text('Dec 30 · Next period, not paid yet'));
+  });
+
+  testApp('a payment on the day of the late payout is of the next period', (
+    tester,
+    app,
+  ) async {
+    await open(app, isLate: true, date: LocalDate(2026, 12, 15));
+    await app.tap(find.byIcon(Icons.article_outlined));
+    await app.waitFor(find.text('Dec 15 · Next period, not paid yet'));
+    await app.tap(find.text('Internet').first);
+
+    await app.waitFor(find.text('Mark as paid in advance'));
+    // The server would refuse it.
+    expect(find.text('Skip it in this period'), findsNothing);
   });
 
   testApp('a payment paid with other money can be corrected', (
@@ -332,6 +546,22 @@ void main() {
     await app.waitFor(find.text('Bring it back'));
     expect(find.text('Server unavailable'), findsNothing);
     expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('after a lost answer the button still says what it does', (
+    tester,
+    app,
+  ) async {
+    await open(app);
+    await openPayment(app);
+    app.server
+      ..losesSync = true
+      ..losesAnswerTo = _command;
+    await app.tap(find.text('Mark as paid'));
+    await app.waitFor(find.text('Server unavailable'));
+
+    expect(find.text('Mark as paid'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 
   testApp('without a connection nothing is marked, and it says so', (
@@ -475,6 +705,13 @@ void main() {
       await app.tap(openIt);
       await tester.pumpAndSettle();
       await app.settle();
+      expect(brokenWords(tester), isEmpty);
+      expect(tester.takeException(), isNull);
+
+      await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back'));
+      await tester.pumpAndSettle();
+      await app.tap(find.text(isRussian ? 'Да, оплачен' : 'Yes, paid'));
+      await app.waitFor(find.text(isRussian ? 'Отменить' : 'Undo'));
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
     });

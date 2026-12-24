@@ -631,6 +631,7 @@
   "paymentEveryPeriods": "Once every few periods",
   "paymentOnceAYear": "Once a year",
   "paymentOnDates": "On certain dates",
+  "paymentPeriodIs": "A period goes from payout to payout.",
   "paymentEvery": "Every",
   "paymentPeriods": "{count, plural, =1{1 period} other{{count} periods}}",
   "@paymentPeriods": {
@@ -653,6 +654,16 @@
       }
     }
   },
+  "paymentMissed": "{date} has already passed",
+  "@paymentMissed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMissedText": "That payment is not subtracted from “can spend”.",
+  "paymentMissedCount": "Count it too",
   "paymentUntil": "Until",
   "paymentNoEnd": "No end date",
   "paymentNoEndSet": "Remove the end date",
@@ -776,6 +787,7 @@
   "paymentPaidWith": "Paid with this transaction",
   "paymentPaidWithout": "Paid, without a transaction",
   "paymentMarkPaid": "Mark as paid",
+  "paymentMarkPaidAhead": "Mark as paid in advance",
   "paymentMarkUnpaid": "Mark as not paid",
   "paymentSkip": "Skip it in this period",
   "paymentBringBack": "Bring it back",
@@ -817,6 +829,15 @@
   },
   "paymentYes": "Yes, paid",
   "paymentOpen": "Open the payment",
+  "paymentConfirmed": "The {name} payment is marked as paid",
+  "@paymentConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
   "alreadyReviewed": "This transaction is already sorted",
   "alreadyReviewedText": "It has another purpose. If the payment is paid, mark it without a transaction.",
   "planWas": "was {amount}",
@@ -829,13 +850,22 @@
   },
   "planFromHint": "Closed periods keep the old plan.",
   "everydayNotSet": "not set",
+  "everydayWhat": "food, transport and other small things",
   "everydayEach": "For each period",
-  "everydayEachText": "for each period",
+  "everydayEachText": "for each period: food, transport and other small things",
   "everydayMissing": "Enter an amount, 0 is fine.",
   "everydaySpentSince": "Spent since {date}",
   "@everydaySpentSince": {
     "placeholders": {
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "everydayOver": "It is {amount} more than planned.",
+  "@everydayOver": {
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

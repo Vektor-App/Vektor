@@ -7,6 +7,8 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 
+const _each = 'for each period: food, transport and other small things';
+
 /// The payouts are on the 15th, the next one is on January 15.
 void main() {
   late String card;
@@ -144,6 +146,122 @@ void main() {
     });
   });
 
+  testApp('a payment whose day has passed is said, and can be counted', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app);
+    await openNew(app);
+    await fill(tester, app);
+    await choose(tester, app, 'Day', 'the 28th');
+    expect(find.text('The first payment is on Dec 28.'), findsOneWidget);
+    // That of November is before today too, but it is in this period.
+    expect(find.text('Nov 28 has already passed'), findsOneWidget);
+    await choose(tester, app, 'Day', 'the 24th');
+    expect(find.text('The first payment is on Dec 24.'), findsOneWidget);
+
+    await choose(tester, app, 'Day', 'the 5th');
+    expect(find.text('The first payment is on Jan 5, 2027.'), findsOneWidget);
+    expect(find.text('Dec 5 has already passed'), findsOneWidget);
+    expect(
+      find.text('That payment is not subtracted from “can spend”.'),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Count it too'));
+    await tester.pump();
+    expect(find.textContaining('has already passed'), findsNothing);
+    expect(find.text('The first payment is on Dec 5.'), findsOneWidget);
+    expect(find.text('Dec 5'), findsOneWidget);
+    await app.submit();
+
+    await app.waitFor(find.text('every period, on the 5th'));
+    expect(payload(app)['effectiveFrom'], '2026-12-05');
+  });
+
+  testApp('a day before the current period has nothing to count', (
+    tester,
+    app,
+  ) async {
+    await openPlan(
+      app,
+      edit: (feed) {
+        final FeedView(:current, :canSpend, :payouts, :rev, :computedFor) =
+            withForecast(feed);
+
+        return FeedView(
+          rev: rev,
+          computedFor: computedFor,
+          current: CurrentPeriodView(
+            kind: current.kind,
+            start: LocalDate(2026, 12, 15),
+            balances: current.balances,
+          ),
+          canSpend: canSpend,
+          payouts: payouts,
+        );
+      },
+    );
+    await openNew(app);
+    await fill(tester, app);
+    await choose(tester, app, 'Day', 'the 14th');
+    expect(find.textContaining('has already passed'), findsNothing);
+    await choose(tester, app, 'Day', 'the 15th');
+    expect(find.text('Dec 15 has already passed'), findsOneWidget);
+  });
+
+  testApp('the first payment is said for every frequency', (tester, app) async {
+    await openPlan(app);
+    await openNew(app);
+    await fill(tester, app);
+    expect(find.text('A period goes from payout to payout.'), findsOneWidget);
+
+    await app.tap(find.text('Once a year'));
+    await choose(tester, app, 'Month', 'December');
+    await choose(tester, app, 'Day', 'the 5th');
+    expect(find.text('The first payment is on Dec 5, 2027.'), findsOneWidget);
+    expect(find.text('Dec 5 has already passed'), findsOneWidget);
+    await choose(tester, app, 'Month', 'October');
+    // Not in this period.
+    expect(find.text('The first payment is on Oct 5, 2027.'), findsOneWidget);
+    expect(find.textContaining('has already passed'), findsNothing);
+
+    await app.tap(find.text('Once every few periods'));
+    await tester.pump();
+    expect(find.text('Dec 5 has already passed'), findsOneWidget);
+
+    await app.tap(find.text('On certain dates'));
+    await tester.pump();
+    await pickDay(tester, app, find.text('Add a date'), '10');
+    expect(find.text('The first payment is on Dec 10.'), findsOneWidget);
+    expect(find.textContaining('has already passed'), findsNothing);
+  });
+
+  testApp('no first payment after the end', (tester, app) async {
+    await openPlan(app);
+    await openNew(app);
+    await fill(tester, app);
+    await choose(tester, app, 'Day', 'the 5th');
+    await pickDay(tester, app, choiceOf('Until'), '31');
+    expect(find.textContaining('The first payment'), findsNothing);
+  });
+
+  testApp('after a lost answer the button still says what it adds', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app);
+    await openNew(app);
+    await fill(tester, app);
+    await choose(tester, app, 'Day', 'the 5th');
+    app.server
+      ..losesSync = true
+      ..losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+    expect(find.text('Add the payment'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
   testApp('once every few periods is counted from the first payment', (
     tester,
     app,
@@ -154,7 +272,13 @@ void main() {
     await app.tap(find.text('Once every few periods'));
     await choose(tester, app, 'Every', '3 periods');
     await choose(tester, app, 'Day', 'the 31st');
-    expect(find.text('The first payment is on Dec 31.'), findsOneWidget);
+    expect(
+      find.text(
+        'The first payment is on Dec 31.\n'
+        'In a shorter month, its last day.',
+      ),
+      findsOneWidget,
+    );
     await choose(tester, app, 'Day', 'the 5th');
     expect(find.text('The first payment is on Jan 5, 2027.'), findsOneWidget);
     await app.submit();
@@ -252,6 +376,8 @@ void main() {
 
     expect(app.canSubmit, isFalse);
     expect(find.text('Choose Dec 31 or a later day.'), findsNWidgets(2));
+    // The later start was chosen, so nothing is missed.
+    expect(find.textContaining('has already passed'), findsNothing);
     await pickDay(tester, app, choiceOf('Until'), '31');
     await app.submit();
     await app.waitFor(
@@ -379,8 +505,9 @@ void main() {
     expect(find.text('At least 1 closed period needed.'), findsOneWidget);
     expect(find.text('Use it as the new amount'), findsNothing);
 
-    await app.tap(find.text('not set'));
+    await app.tap(find.textContaining('not set'));
     await app.waitFor(find.text('For each period'));
+    expect(find.text('food, transport and other small things'), findsOneWidget);
     expect(find.text('Enter an amount, 0 is fine.'), findsOneWidget);
     expect(find.text('Reason'), findsNothing);
     await tester.enterText(app.field('For each period'), '900');
@@ -388,7 +515,7 @@ void main() {
     await app.submit();
 
     await app.waitFor(find.text('900.00'));
-    expect(find.text('for each period'), findsOneWidget);
+    expect(find.text(_each), findsOneWidget);
     expect(payload(app), {
       'kind': 'everydaySpending',
       'data': EverydaySpending(euros(900)).toJson(),
@@ -425,13 +552,56 @@ void main() {
     await tester.pump();
     await app.submit();
 
-    await app.waitFor(find.text('for each period\nfrom Jan 15, 2027: 872.40'));
+    await app.waitFor(find.text('$_each\nfrom Jan 15, 2027: 872.40'));
     expect(payload(app), {
       'itemId': everyday,
       'data': EverydaySpending(euros(872.4)).toJson(),
       'effectiveFrom': '2027-01-15',
       'reason': 'As it is',
     });
+  });
+
+  for (final (spent, text) in [
+    (420, 'It is 120.00 more than planned.'),
+    (300, null),
+    (299, null),
+  ]) {
+    testApp('S-5c $spent spent of 300', (tester, app) async {
+      await openPlan(
+        app,
+        plan: () => app.server.addPlanVersion(EverydaySpending(euros(300))),
+        edit: (feed) => withPayments(withForecast(feed), [], spent: spent),
+      );
+
+      expect(find.text('Spent since Nov 15'), findsOneWidget);
+      expect(
+        find.textContaining('more than planned'),
+        text == null ? findsNothing : findsOneWidget,
+      );
+      if (text != null) expect(find.text(text), findsOneWidget);
+    });
+  }
+
+  testApp('S-5c while the payout is late, the plan before it is meant', (
+    tester,
+    app,
+  ) async {
+    late String everyday;
+    await openPlan(
+      app,
+      plan: () {
+        everyday = app.server.addPlanVersion(EverydaySpending(euros(300)));
+        app.server.addPlanVersion(
+          EverydaySpending(euros(900)),
+          from: '2026-12-15',
+          itemId: everyday,
+        );
+      },
+      edit: (feed) =>
+          withPayments(withForecast(feed, delayed: true), [], spent: 420),
+    );
+
+    expect(find.text('It is 120.00 more than planned.'), findsOneWidget);
   });
 
   for (final (amount, title) in [

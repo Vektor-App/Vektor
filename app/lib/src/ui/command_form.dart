@@ -252,8 +252,12 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
       final submitLabel = isRunning
           ? widget.runningLabel
-          // Under another main button it would not say what is tried.
-          : canRepeat && mainAction == null
+          // The name of the action says what is tried, "Continue" does not.
+          : canRepeat &&
+                mainAction == null &&
+                (label == null ||
+                    label == texts.continueAction ||
+                    unconfirmedText != null)
           ? texts.tryAgain
           : label;
       final onSubmit =

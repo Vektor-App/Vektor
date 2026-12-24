@@ -1803,6 +1803,12 @@ abstract class AppLocalizations {
   /// **'On certain dates'**
   String get paymentOnDates;
 
+  /// No description provided for @paymentPeriodIs.
+  ///
+  /// In en, this message translates to:
+  /// **'A period goes from payout to payout.'**
+  String get paymentPeriodIs;
+
   /// No description provided for @paymentEvery.
   ///
   /// In en, this message translates to:
@@ -1850,6 +1856,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The first payment is on {date}.'**
   String paymentFirst(String date);
+
+  /// No description provided for @paymentMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} has already passed'**
+  String paymentMissed(String date);
+
+  /// No description provided for @paymentMissedText.
+  ///
+  /// In en, this message translates to:
+  /// **'That payment is not subtracted from “can spend”.'**
+  String get paymentMissedText;
+
+  /// No description provided for @paymentMissedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count it too'**
+  String get paymentMissedCount;
 
   /// No description provided for @paymentUntil.
   ///
@@ -2031,6 +2055,12 @@ abstract class AppLocalizations {
   /// **'Mark as paid'**
   String get paymentMarkPaid;
 
+  /// No description provided for @paymentMarkPaidAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid in advance'**
+  String get paymentMarkPaidAhead;
+
   /// No description provided for @paymentMarkUnpaid.
   ///
   /// In en, this message translates to:
@@ -2133,6 +2163,18 @@ abstract class AppLocalizations {
   /// **'Open the payment'**
   String get paymentOpen;
 
+  /// No description provided for @paymentConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The {name} payment is marked as paid'**
+  String paymentConfirmed(String name);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
   /// No description provided for @alreadyReviewed.
   ///
   /// In en, this message translates to:
@@ -2163,6 +2205,12 @@ abstract class AppLocalizations {
   /// **'not set'**
   String get everydayNotSet;
 
+  /// No description provided for @everydayWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'food, transport and other small things'**
+  String get everydayWhat;
+
   /// No description provided for @everydayEach.
   ///
   /// In en, this message translates to:
@@ -2172,7 +2220,7 @@ abstract class AppLocalizations {
   /// No description provided for @everydayEachText.
   ///
   /// In en, this message translates to:
-  /// **'for each period'**
+  /// **'for each period: food, transport and other small things'**
   String get everydayEachText;
 
   /// No description provided for @everydayMissing.
@@ -2186,6 +2234,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spent since {date}'**
   String everydaySpentSince(String date);
+
+  /// No description provided for @everydayOver.
+  ///
+  /// In en, this message translates to:
+  /// **'It is {amount} more than planned.'**
+  String everydayOver(String amount);
 
   /// No description provided for @everydayBack.
   ///

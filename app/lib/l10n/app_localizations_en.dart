@@ -1086,6 +1086,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentOnDates => 'On certain dates';
 
   @override
+  String get paymentPeriodIs => 'A period goes from payout to payout.';
+
+  @override
   String get paymentEvery => 'Every';
 
   @override
@@ -1118,6 +1121,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String paymentFirst(String date) {
     return 'The first payment is on $date.';
   }
+
+  @override
+  String paymentMissed(String date) {
+    return '$date has already passed';
+  }
+
+  @override
+  String get paymentMissedText =>
+      'That payment is not subtracted from “can spend”.';
+
+  @override
+  String get paymentMissedCount => 'Count it too';
 
   @override
   String get paymentUntil => 'Until';
@@ -1234,6 +1249,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentMarkPaid => 'Mark as paid';
 
   @override
+  String get paymentMarkPaidAhead => 'Mark as paid in advance';
+
+  @override
   String get paymentMarkUnpaid => 'Mark as not paid';
 
   @override
@@ -1293,6 +1311,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentOpen => 'Open the payment';
 
   @override
+  String paymentConfirmed(String name) {
+    return 'The $name payment is marked as paid';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
   String get alreadyReviewed => 'This transaction is already sorted';
 
   @override
@@ -1311,10 +1337,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get everydayNotSet => 'not set';
 
   @override
+  String get everydayWhat => 'food, transport and other small things';
+
+  @override
   String get everydayEach => 'For each period';
 
   @override
-  String get everydayEachText => 'for each period';
+  String get everydayEachText =>
+      'for each period: food, transport and other small things';
 
   @override
   String get everydayMissing => 'Enter an amount, 0 is fine.';
@@ -1322,6 +1352,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String everydaySpentSince(String date) {
     return 'Spent since $date';
+  }
+
+  @override
+  String everydayOver(String amount) {
+    return 'It is $amount more than planned.';
   }
 
   @override

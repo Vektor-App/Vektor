@@ -170,7 +170,7 @@ class _PaymentForm extends StatelessWidget {
         _to(PaymentMark.paid, transactionId: match),
       ),
       PaymentMark.unpaid => (
-        isAhead ? texts.paymentPaidAhead : texts.paymentMarkPaid,
+        isAhead ? texts.paymentMarkPaidAhead : texts.paymentMarkPaid,
         _to(PaymentMark.paid),
       ),
       PaymentMark.skipped => (texts.paymentBringBack, _to(PaymentMark.unpaid)),

@@ -83,6 +83,11 @@ class UserData {
   /// again when the user leaves the app or makes a new record.
   final sentAfterLongOffline = ValueNotifier(0);
 
+  /// The last command that has linked a payment to its transaction, so that it
+  /// can be undone. Null again when the user leaves the app or does something
+  /// else.
+  final confirmedPayment = ValueNotifier<MarkPayment?>(null);
+
   /// The records that the server has refused, until [discard].
   late final Stream<List<OutboxEntry>> refused = _db.watchRefused();
 
@@ -113,6 +118,8 @@ class UserData {
 
   /// Saves an entry on this device; it is sent as soon as there is a connection.
   Future<void> record(Command command) async {
+    confirmedPayment.value = null;
+
     if (command case RecordTransaction(:final accountId)) {
       await _db.saveLastAccount(accountId);
     }
@@ -127,6 +134,14 @@ class UserData {
   /// screens show it. Throws [ServerUnavailable] also when it was saved but does
   /// not come back: the same command can be sent again.
   Future<void> submit(Command command) async {
+    // Its undo can fail, and is then tried again.
+    if (!_isUndo(command)) {
+      confirmedPayment.value =
+          command is MarkPayment && command.transactionId != null
+          ? command
+          : null;
+    }
+
     final CommandResult result;
 
     try {
@@ -145,6 +160,13 @@ class UserData {
     // The screens read the replica again a moment after it has changed.
     await settings.take(1).drain<void>();
   }
+
+  /// Of the [confirmedPayment].
+  bool _isUndo(Command command) =>
+      command is MarkPayment &&
+      command.mark == PaymentMark.unpaid &&
+      command.itemId == confirmedPayment.value?.itemId &&
+      command.occurrence == confirmedPayment.value?.occurrence;
 
   Future<void> _reached(int rev) async {
     if (_db.rev >= rev) return;

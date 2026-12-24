@@ -19,6 +19,7 @@ void main() {
           accountId: card,
         ),
       );
+      app.server.addPlanVersion(EverydaySpending(euros(900)));
       final occurrence = LocalDate(2027, 1, 5);
       app.server.editFeed = (feed) => withPayments(
         withForecast(feed),
@@ -27,17 +28,22 @@ void main() {
             itemId: item,
             occurrence: occurrence,
             amount: euros(24),
-            mark: PaymentMark.unpaid,
+            mark:
+                app.server.paymentMarks['$item $occurrence']?.mark ??
+                PaymentMark.unpaid,
+            transactionId:
+                app.server.paymentMarks['$item $occurrence']?.transactionId,
           ),
         ],
-        spent: 410,
+        spent: 1010,
         everyday: Hint(amount: euros(872.4), periods: 6),
         suggestions: [
-          PaymentMatch(
-            itemId: item,
-            occurrence: occurrence,
-            transactionId: '1c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59',
-          ),
+          if (app.server.paymentMarks.isEmpty)
+            PaymentMatch(
+              itemId: item,
+              occurrence: occurrence,
+              transactionId: '1c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59',
+            ),
         ],
       );
       await app.show(brightness: brightness, size: const Size(390, 1600));
@@ -56,6 +62,18 @@ void main() {
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await app.tap(find.text('Add a payment'));
       await app.waitFor(find.text('New payment'));
+      await app.tap(find.text('Choose'));
+      await tester.pumpAndSettle();
+      await app.tap(find.text('the 5th'));
+      await app.waitFor(find.text('Count it too'));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      await app.tap(find.byIcon(Icons.notes_rounded));
+      await app.waitFor(find.text('Yes, paid'));
+      await app.tap(find.text('Yes, paid'));
+      await app.waitFor(find.text('Undo'));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
     });
   }

@@ -92,6 +92,46 @@ class PaymentInput {
     _ => null,
   };
 
+  /// The first date of the payment when it begins on [from]. Null while its day
+  /// is not chosen, and when it has ended before.
+  LocalDate? firstFrom(LocalDate from) {
+    final date = kind == PaymentKind.specificDates
+        ? dates.firstOrNull
+        : switch (_near(from)) {
+            final date? when date.compareTo(from) < 0 => _near(from, next: 1),
+            final date => date,
+          };
+
+    return date != null && until != null && date.compareTo(until!) > 0
+        ? null
+        : date;
+  }
+
+  /// The last date before [day] of a payment that has a rhythm.
+  LocalDate? lastBefore(LocalDate day) => switch (_near(day)) {
+    final date? when date.compareTo(day) >= 0 => _near(day, next: -1),
+    final date => date,
+  };
+
+  /// In the month or the year of [near], or in the [next] one. In a shorter
+  /// month the last day.
+  LocalDate? _near(LocalDate near, {int next = 0}) {
+    final isYearly = kind == PaymentKind.onceAYear;
+    final month = isYearly ? this.month : near.month;
+    final day = this.day;
+    if (kind == PaymentKind.specificDates || month == null || day == null) {
+      return null;
+    }
+
+    final last = DateTime.utc(
+      near.year + (isYearly ? next : 0),
+      month + (isYearly ? 0 : next) + 1,
+      0,
+    );
+
+    return LocalDate(last.year, last.month, day < last.day ? day : last.day);
+  }
+
   void dispose() {
     amount.dispose();
     name.dispose();

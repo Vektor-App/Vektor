@@ -18,6 +18,7 @@ import '../payment/suggested_payment.dart';
 import '../payout/payout_screen.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
+import '../read_whole.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -65,10 +66,17 @@ class FeedSection extends StatelessWidget {
     stream: data.planItems,
     builder: (_, planItems) => StreamBuilder(
       stream: data.refused,
-      builder: (_, refused) => ValueListenableBuilder(
-        valueListenable: data.sentAfterLongOffline,
-        builder: (context, sent, _) =>
-            _buildFeed(context, refused.data ?? [], sent, planItems.data ?? []),
+      builder: (_, refused) => ListenableBuilder(
+        listenable: Listenable.merge([
+          data.sentAfterLongOffline,
+          data.confirmedPayment,
+        ]),
+        builder: (context, _) => _buildFeed(
+          context,
+          refused.data ?? [],
+          data.sentAfterLongOffline.value,
+          planItems.data ?? [],
+        ),
       ),
     ),
   );
@@ -200,8 +208,8 @@ class FeedSection extends StatelessWidget {
           ),
           ?sent,
           ...reviewed,
-          for (final match in feed.suggestions.whereType<PaymentMatch>())
-            ?_suggestion(context, match, items, shown),
+          for (final payment in current.payments)
+            ?_offer(context, payment, items, shown),
           if (current.reviewCount > 0)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)
@@ -290,10 +298,10 @@ class FeedSection extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: Section.width,
-                        child: _ReadWhole(child: _Blocks([...top, balances])),
+                        child: ReadWhole(child: _Blocks([...top, balances])),
                       ),
                       Expanded(
-                        child: _ReadWhole(child: _Blocks([forecast, ?road])),
+                        child: ReadWhole(child: _Blocks([forecast, ?road])),
                       ),
                     ],
                   ),
@@ -303,27 +311,45 @@ class FeedSection extends StatelessWidget {
     );
   }
 
-  /// Null when the plan of this device does not have the payment.
-  Widget? _suggestion(
+  /// The transaction that looks like [payment], or in the same place that it was
+  /// confirmed just now. Null also when the plan of this device does not have the
+  /// payment.
+  Widget? _offer(
     BuildContext context,
-    PaymentMatch match,
+    PaymentView payment,
     List<PlanItem> items,
     FeedData shown,
   ) {
-    final PaymentMatch(:itemId, :occurrence, :transactionId) = match;
+    final PaymentView(:itemId, :occurrence) = payment;
     final plan = paymentOn(items, itemId, occurrence);
-    final payment = shown.feed!.current.payments
-        .where(
-          (payment) =>
-              payment.itemId == itemId && payment.occurrence == occurrence,
-        )
-        .firstOrNull;
-    if (plan == null || payment == null) return null;
+    if (plan == null) return null;
+
+    final command = data.confirmedPayment.value;
+    final isConfirmed =
+        command != null &&
+        command.itemId == itemId &&
+        command.occurrence == occurrence &&
+        command.transactionId == payment.transactionId;
+    final match = isConfirmed
+        ? PaymentMatch(
+            itemId: itemId,
+            occurrence: occurrence,
+            transactionId: command.transactionId!,
+          )
+        : shown.feed!.suggestions
+              .whereType<PaymentMatch>()
+              .where(
+                (match) =>
+                    match.itemId == itemId && match.occurrence == occurrence,
+              )
+              .firstOrNull;
+    if (match == null) return null;
 
     return SuggestedPayment(
-      key: ValueKey(transactionId),
+      key: ValueKey(match.transactionId),
       data: data,
       match: match,
+      isConfirmed: isConfirmed,
       name: plan.name,
       amount: payment.amount,
       account: shown.accounts
@@ -344,19 +370,6 @@ class FeedSection extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A column that the keyboard and a screen reader go through before the one
-/// beside it.
-class _ReadWhole extends StatelessWidget {
-  const _ReadWhole({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => FocusTraversalGroup(
-    child: Semantics(container: true, explicitChildNodes: true, child: child),
-  );
 }
 
 class _Blocks extends StatelessWidget {

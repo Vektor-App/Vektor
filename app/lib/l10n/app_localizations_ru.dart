@@ -1096,6 +1096,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentOnDates => 'По датам';
 
   @override
+  String get paymentPeriodIs => 'Период — от выплаты до выплаты.';
+
+  @override
   String get paymentEvery => 'Раз в';
 
   @override
@@ -1130,6 +1133,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String paymentFirst(String date) {
     return '$date — первый платёж.';
   }
+
+  @override
+  String paymentMissed(String date) {
+    return '$date уже прошло';
+  }
+
+  @override
+  String get paymentMissedText =>
+      'Этот платёж не вычитается из «можно потратить».';
+
+  @override
+  String get paymentMissedCount => 'Учесть и его';
 
   @override
   String get paymentUntil => 'По какой день';
@@ -1254,6 +1269,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentMarkPaid => 'Отметить оплаченным';
 
   @override
+  String get paymentMarkPaidAhead => 'Отметить оплаченным заранее';
+
+  @override
   String get paymentMarkUnpaid => 'Отметить неоплаченным';
 
   @override
@@ -1312,6 +1330,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentOpen => 'Открыть платёж';
 
   @override
+  String paymentConfirmed(String name) {
+    return 'Платёж «$name» отмечен оплаченным';
+  }
+
+  @override
+  String get undo => 'Отменить';
+
+  @override
   String get alreadyReviewed => 'Операция уже разобрана';
 
   @override
@@ -1330,10 +1356,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get everydayNotSet => 'не задано';
 
   @override
+  String get everydayWhat => 'еда, транспорт и другие мелочи';
+
+  @override
   String get everydayEach => 'На каждый период';
 
   @override
-  String get everydayEachText => 'на каждый период';
+  String get everydayEachText =>
+      'на каждый период: еда, транспорт и другие мелочи';
 
   @override
   String get everydayMissing => 'Введите сумму, можно 0.';
@@ -1341,6 +1371,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String everydaySpentSince(String date) {
     return 'Потрачено с $date';
+  }
+
+  @override
+  String everydayOver(String amount) {
+    return 'На $amount больше плана.';
   }
 
   @override

@@ -80,6 +80,8 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
 
   void _handleChange() => setState(() {});
 
+  void _handleFrom(LocalDate day) => setState(() => _from = day);
+
   void _handleUntil(LocalDate? day) => setState(() => _input.until = day);
 
   /// Certain dates begin with the first one of them, so one in the past of this
@@ -205,8 +207,9 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                 input: _input,
                 today: today,
                 firstDay: firstDay,
-                first: item == null ? _from : null,
+                from: item == null ? _from : null,
                 onChanged: _handleChange,
+                onFrom: _handleFrom,
               ),
               AccountField(
                 accounts: accounts,
@@ -227,7 +230,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                   today: today,
                   first: firstDay,
                   hint: item == null ? null : texts.paymentFromHint,
-                  onChanged: (day) => setState(() => _from = day),
+                  onChanged: _handleFrom,
                 ),
               if (!isDates || until != null)
                 _UntilField(

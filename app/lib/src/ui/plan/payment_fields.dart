@@ -10,6 +10,8 @@ import '../control.dart';
 import '../day_text.dart';
 import '../labeled_field.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 import 'date_field.dart';
 import 'payment_input.dart';
 
@@ -20,7 +22,8 @@ class FrequencyFields extends StatelessWidget {
     required this.today,
     required this.firstDay,
     required this.onChanged,
-    this.first,
+    this.from,
+    this.onFrom,
     super.key,
   });
 
@@ -32,9 +35,12 @@ class FrequencyFields extends StatelessWidget {
   /// Of the current period: a date in a closed one has no effect.
   final LocalDate? firstDay;
 
-  /// The first payment is on this day or later. Null: not to be shown.
-  final LocalDate? first;
+  /// A new payment begins on this day. Null: it is not a new one.
+  final LocalDate? from;
   final VoidCallback onChanged;
+
+  /// It is to begin earlier, so that a date which has passed counts too.
+  final ValueChanged<LocalDate>? onFrom;
 
   void _handleKind(PaymentKind kind) {
     input.kind = kind;
@@ -48,12 +54,32 @@ class FrequencyFields extends StatelessWidget {
     onChanged();
   }
 
+  /// The date of the current period that has passed and would not count without
+  /// a word.
+  LocalDate? get _missed {
+    final (from, firstDay) = (this.from, this.firstDay);
+    // One that begins later was chosen so.
+    if (from == null || firstDay == null || from.compareTo(today) > 0) {
+      return null;
+    }
+
+    final date = input.lastBefore(from);
+
+    return date == null || date.compareTo(firstDay) < 0 ? null : date;
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final PaymentInput(:kind, :periods, :month, :day) = input;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final monthName = DateFormat('LLLL', locale);
+    final from = this.from;
+    final first = from == null ? null : input.firstFrom(from);
+    final firstText = first == null
+        ? null
+        : texts.paymentFirst(dayText(context, first, today: today));
+    final missed = _missed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,6 +87,7 @@ class FrequencyFields extends StatelessWidget {
       children: [
         ChipField(
           label: texts.paymentHowOften,
+          hint: texts.paymentPeriodIs,
           chips: [
             for (final (value, label) in [
               (PaymentKind.everyPeriod, texts.paymentEveryPeriod),
@@ -101,6 +128,7 @@ class FrequencyFields extends StatelessWidget {
             input: input,
             today: today,
             firstDay: firstDay,
+            hint: firstText,
             onChanged: onChanged,
           )
         else
@@ -112,19 +140,35 @@ class FrequencyFields extends StatelessWidget {
                 : 31,
             value: day,
             textOf: (day) => texts.payoutDayOf('$day'),
-            hint: day == null
-                ? null
-                : first != null && kind == PaymentKind.everyNPeriods
-                ? texts.paymentFirst(
-                    dayText(context, _firstOn(first!, day), today: today),
-                  )
-                : day > 28 && kind != PaymentKind.onceAYear
-                ? texts.payoutDayShort
-                : null,
+            hint: switch ([
+              ?firstText,
+              if (day != null && day > 28 && kind != PaymentKind.onceAYear)
+                texts.payoutDayShort,
+            ]) {
+              [] => null,
+              final lines => lines.join('\n'),
+            },
             onChanged: (day) {
               input.day = day;
               onChanged();
             },
+          ),
+        if (missed != null)
+          Semantics(
+            liveRegion: true,
+            child: WarningBlock(
+              tone: Tone.info,
+              title: texts.paymentMissed(
+                dayText(context, missed, today: today),
+              ),
+              text: texts.paymentMissedText,
+              actions: [
+                TextButton(
+                  onPressed: Locked.of(context) ? null : () => onFrom!(missed),
+                  child: Text(texts.paymentMissedCount),
+                ),
+              ],
+            ),
           ),
       ],
     );
@@ -184,12 +228,14 @@ class _Dates extends StatelessWidget {
     required this.input,
     required this.today,
     required this.firstDay,
+    required this.hint,
     required this.onChanged,
   });
 
   final PaymentInput input;
   final LocalDate today;
   final LocalDate? firstDay;
+  final String? hint;
   final VoidCallback onChanged;
 
   Future<void> _handleAdd(BuildContext context) async {
@@ -218,7 +264,7 @@ class _Dates extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final isLocked = Locked.of(context);
-    final style = Theme.of(context).textTheme.bodyLarge;
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +273,7 @@ class _Dates extends StatelessWidget {
           if (dayText(context, date, today: today) case final text)
             Row(
               children: [
-                Expanded(child: Text(text, style: style)),
+                Expanded(child: Text(text, style: textTheme.bodyLarge)),
                 IconButton(
                   onPressed: isLocked ? null : () => _handleDelete(date),
                   tooltip: texts.paymentDateDelete(text),
@@ -235,6 +281,13 @@ class _Dates extends StatelessWidget {
                 ),
               ],
             ),
+        if (hint case final hint?)
+          Text(
+            hint,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
@@ -249,17 +302,3 @@ class _Dates extends StatelessWidget {
 
 /// February has 29 days in a leap year.
 int _lastDayOf(int month) => DateTime.utc(2000, month + 1, 0).day;
-
-/// The first [day] of a month on [from] or later, or the last one of a shorter
-/// month.
-LocalDate _firstOn(LocalDate from, int day) {
-  LocalDate inMonth(int month) {
-    final last = DateTime.utc(from.year, month + 1, 0);
-
-    return LocalDate(last.year, last.month, day < last.day ? day : last.day);
-  }
-
-  final date = inMonth(from.month);
-
-  return date.compareTo(from) < 0 ? inMonth(from.month + 1) : date;
-}

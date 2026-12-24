@@ -110,7 +110,7 @@ class _EverydayScreenState extends State<EverydayScreen> {
       missing: missing,
       header: (_) => BackHeader(
         title: texts.payoutEveryday,
-        subtitle: item == null ? null : texts.planChange,
+        subtitle: item == null ? texts.everydayWhat : texts.planChange,
       ),
       label: item == null ? texts.save : texts.planChangeSave,
       runningLabel: texts.saving,

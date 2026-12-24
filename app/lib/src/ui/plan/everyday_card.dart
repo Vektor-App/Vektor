@@ -44,6 +44,11 @@ class EverydayCard extends StatelessWidget {
     final feed = shown.feed;
     final today = dayOf(shown.now);
     final planned = item?.contentFrom(today).firstOrNull as EverydaySpending?;
+    final spent = feed?.current.everydaySpent;
+    final plannedNow = _plannedNow(today);
+    final over = spent == null || plannedNow == null
+        ? null
+        : spent - plannedNow;
     void openForm({Money? amount}) => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EverydayScreen(
@@ -70,7 +75,7 @@ class EverydayCard extends StatelessWidget {
             title: texts.payoutEveryday,
             value: planned == null ? null : moneyText(context, planned.amount),
             text: item == null
-                ? texts.everydayNotSet
+                ? '${texts.everydayNotSet}\n${texts.everydayWhat}'
                 : planItemLines<EverydaySpending>(
                     context,
                     item,
@@ -99,6 +104,13 @@ class EverydayCard extends StatelessWidget {
                     style: textTheme.bodyMedium!,
                     amountStyle: textTheme.titleMedium,
                   ),
+                  if (over != null && over.minor > 0)
+                    Text(
+                      texts.everydayOver(moneyText(context, over)),
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   if (everydaySpent.isNegative)
                     Text(
                       texts.everydayBack,
@@ -124,6 +136,20 @@ class EverydayCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Of the current period. As on the server: until a late payout is confirmed,
+  /// the plan of the day before it.
+  Money? _plannedNow(LocalDate today) {
+    final feed = shown.feed;
+    final payout = feed?.canSpend.nextExpectedPayout;
+    final start = feed?.current.start;
+    var day = payout == null || today.compareTo(payout) < 0
+        ? today
+        : dayOf(DateTime(payout.year, payout.month, payout.day - 1));
+    if (start != null && day.compareTo(start) < 0) day = start;
+
+    return (item?.at(day) as EverydaySpending?)?.amount;
   }
 }
 

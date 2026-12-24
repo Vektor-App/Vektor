@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'control.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// One of 2–4 options, or a filter. Hide the `Chip` of Material where it is
 /// used.
@@ -42,8 +43,10 @@ class Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       style: style,
       textStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      // A long word in a large font keeps one line.
-      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+      child: Builder(
+        builder: (context) =>
+            WholeWords(label, style: DefaultTextStyle.of(context).style),
+      ),
     );
   }
 }

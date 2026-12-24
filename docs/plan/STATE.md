@@ -145,6 +145,11 @@
 | 2026-12-24 | Release builds for macOS and iOS are made from a copy without Patrol: Flutter puts plugins of dev dependencies into them | orchestrator, to be confirmed by the user | design.md §12 T-I13, phases 24 and 71 |
 | 2026-12-24 | Every pull request builds the server image and runs `tool/check_image.sh`: a broken `Dockerfile` must not be found at the tag | orchestrator, to be confirmed by the user | deploy.md §5 |
 | 2026-12-24 | The container gets the machine identity as `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` | orchestrator, to be confirmed by the user | deploy.md §7 |
+| 2026-12-24 | Failed sign-ins below the limit are forgotten after 90 days without a new one; a wrong current password in a password change is logged as `password_failed` | orchestrator, to be confirmed by the user | design.md §4.5 |
+| 2026-12-24 | Migration 003 removes a column in one release, against rule 2 of deploy §3: the table was empty, the older code does not read it, there was no release yet | orchestrator, to be confirmed by the user | deploy.md §3 |
+| 2026-12-24 | `VEKTOR_TRUSTED_PROXY` is one IP address; the server does not start with a wrong value | orchestrator, to be confirmed by the user | design.md, deploy.md |
+| 2026-12-24 | `login_locked` is logged once per lock and a busy server is not logged there: refused requests must not fill the disk | orchestrator, to be confirmed by the user | design.md §4.5, deploy.md §11 |
+| 2026-12-24 | The log keeps the login of existing accounts only, the lock key is a SHA-256 of the login without a secret: a password typed into the login field is not stored as text | orchestrator, to be confirmed by the user | design.md §4.5, §5 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -210,4 +215,5 @@
 | 5 — Server image and `release.yml` | ✅ | all local commands green except Trivy, see the open question; the push, the signature and the release are proved only by a real tag | `apt-get upgrade` in the image; scripts in `server/image/`; `tool/check_image.sh` tests the image | 2026-12-24 |
 | 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |
 | 8 — Sign-in core and `vektor-admin` | ✅ | all local commands green, 2 review rounds; `vektor-admin` on the deployed container still to be checked by the user | user lock, dummy hash and the 1 MiB body limit taken from phases 9 and 10 | 2026-12-24 |
+| 9 — Sign-in limits, expiry, audit log | ✅ | all local commands green, 2 security review rounds without blocker or major | migration 003 replaces the empty `login_throttle` columns; the proxy limit and a forged `X-Forwarded-For` still to be checked by the user after the deploy (deploy §10) | 2026-12-24 |
 | 10 — Command pipeline | ✅ | all local commands green, 2 review rounds | idle expiry, `last_seen_at` and the purge of ended sessions taken from phase 9; currencies and thresholds of `UpdateSettings` wait for phase 15 | 2026-12-24 |

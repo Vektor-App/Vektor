@@ -8,10 +8,14 @@ class AuthContext {
     required this.userId,
     required this.sessionId,
     required this.mustChangePassword,
+    this.ip,
   });
 
   final UserId userId;
   final SessionId sessionId;
+
+  /// The address of the client, for the sign-in log.
+  final String? ip;
 
   /// The session was started with a temporary password.
   final bool mustChangePassword;

@@ -2,7 +2,6 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../store/command_store.dart';
-import '../store/session_store.dart';
 import 'handler_registry.dart';
 
 class CommandService {
@@ -18,7 +17,7 @@ class CommandService {
   Future<CommandResult> execute(AuthContext ctx, Command command) =>
       _store.transaction(ctx.userId, (db) async {
         // It may have ended while the command waited for the lock.
-        if (!await isSessionOpen(db, ctx.sessionId)) {
+        if (!await db.isSessionOpen(ctx.sessionId)) {
           throw const SessionTerminated();
         }
 
@@ -34,5 +33,5 @@ class CommandService {
           result,
           at: _clock.now(),
         );
-      });
+      }, ip: ctx.ip);
 }

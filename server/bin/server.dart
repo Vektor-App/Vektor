@@ -37,6 +37,15 @@ Future<void> _run(Clock clock, Log log) async {
     return;
   }
 
+  final proxy = Platform.environment['VEKTOR_TRUSTED_PROXY'] ?? '';
+  final trustedProxy = InternetAddress.tryParse(proxy);
+
+  if (proxy.isNotEmpty && trustedProxy == null) {
+    log.info('VEKTOR_TRUSTED_PROXY must be an IP address');
+    exitCode = 1;
+    return;
+  }
+
   // From here on SIGTERM ends the server in order, also during the start.
   var isStopping = false;
   final stop = ProcessSignal.sigterm.watch().first.then((_) {
@@ -52,27 +61,42 @@ Future<void> _run(Clock clock, Log log) async {
     final migrations = Directory.fromUri(
       Platform.script.resolve('../migrations'),
     );
-    await Future.any([Migrator(db, migrations, log).run(), stop]);
+    final random = SecureRandomSource();
+    final revs = RevNotifier();
+    final auth = AuthService(
+      AuthStore(db, revs),
+      PasswordHasher(random),
+      clock,
+      random,
+    );
+
+    // Old rows are no reason to stop: the next purge deletes them.
+    Future<void> purge() async {
+      try {
+        await auth.purge();
+      } catch (e) {
+        log.error('purge', e);
+      }
+    }
+
+    await Future.any([
+      Migrator(db, migrations, log).run().then((_) => purge()),
+      stop,
+    ]);
 
     if (!isStopping) {
       final web = Directory.fromUri(Platform.script.resolve('../web'));
       final hasWeb = web.existsSync();
       if (!hasWeb) log.info('no web build, only the API is served');
 
-      final random = SecureRandomSource();
-      final revs = RevNotifier();
       final api = HttpApi(
         checkDatabase: db.ping,
-        auth: AuthService(
-          AuthStore(db, revs),
-          PasswordHasher(random),
-          clock,
-          random,
-        ),
+        auth: auth,
         commands: CommandService(CommandStore(db, revs), clock),
         clock: clock,
         log: log,
         web: hasWeb ? web : null,
+        trustedProxy: trustedProxy,
       );
       final server = await shelf_io.serve(
         api.handler,
@@ -87,7 +111,10 @@ Future<void> _run(Clock clock, Log log) async {
       }).forEach(server.defaultResponseHeaders.set);
       log.info('listening on port ${server.port}');
 
+      final purges = Timer.periodic(purgeInterval, (_) => purge());
+
       await stop;
+      purges.cancel();
       await _close(server);
     }
   } catch (e) {

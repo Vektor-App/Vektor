@@ -36,12 +36,19 @@ class ServerProcess {
 
   static Future<void> build() => buildBinary('server');
 
-  static Future<ServerProcess> start(String databaseUrl) async {
+  static Future<ServerProcess> start(
+    String databaseUrl, {
+    Map<String, String> environment = const {},
+  }) async {
     final server = ServerProcess._(
       await Process.start(
         'build/server',
         [],
-        environment: {'DATABASE_URL': databaseUrl, 'VEKTOR_HTTP_PORT': '0'},
+        environment: {
+          'DATABASE_URL': databaseUrl,
+          'VEKTOR_HTTP_PORT': '0',
+          ...environment,
+        },
       ),
     );
     addTearDown(() async {

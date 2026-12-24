@@ -139,6 +139,17 @@ class AuthHarness {
     return reply.json!['token']! as String;
   }
 
+  /// Sends [count] wrong passwords one after another. Each is answered as wrong.
+  Future<void> failLogin(String login, int count) async {
+    for (var i = 0; i < count; i++) {
+      expect(
+        await this.login(login, 'wrong horse'),
+        isError(401, 'wrongCredentials', isEmpty),
+        reason: '$login ${i + 1}',
+      );
+    }
+  }
+
   Future<Reply> changePassword(String token, String current, String next) =>
       request(
         'POST',

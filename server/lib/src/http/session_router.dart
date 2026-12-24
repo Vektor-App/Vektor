@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../auth/auth_service.dart';
+import 'client_address.dart';
 import 'request_log.dart';
 
 typedef SessionHandler = Future<Response> Function(
@@ -46,7 +47,10 @@ Middleware _authentication(AuthService auth) =>
       if (header == null) return handler(request);
 
       if (!header.startsWith(_scheme)) throw const SessionTerminated();
-      final context = await auth.authenticate(header.substring(_scheme.length));
+      final context = await auth.authenticate(
+        header.substring(_scheme.length),
+        ip: clientIp(request),
+      );
       setLogUser(request, context.userId);
 
       return handler(request.change(context: {_contextKey: context}));

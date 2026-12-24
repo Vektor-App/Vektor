@@ -142,6 +142,105 @@ void main() {
       ]);
     });
 
+    group('every 3 periods when a version changes:', () {
+      MandatoryPayment every(int periods, int dayOfMonth, {String? from}) =>
+          payment(
+            1,
+            frequency: EveryNPeriods(periods: periods, day: dayOfMonth),
+            from: day(from ?? '01-10'),
+          );
+      List<String> after(
+        MandatoryPayment was,
+        List<(MandatoryPayment, String)> changes, [
+        String since = '07-01',
+      ]) => _occurrences(
+        PlanItem(
+          id: 'insurance',
+          versions: [
+            added(was, from: '01-01'),
+            for (final (data, from) in changes) changed(data, from: from),
+          ],
+        ),
+        since,
+        '2027-05-01',
+      );
+
+      test('a new day keeps the months', () {
+        expect(after(every(3, 20), [(every(3, 8), '10-10')]), [
+          '2026-07-20',
+          '2026-10-20',
+          '2027-01-08',
+          '2027-04-08',
+        ]);
+        // The first month with the 8th on January 10 or later is February.
+        expect(after(every(3, 8), [(every(3, 20), '11-10')]), [
+          '2026-08-08',
+          '2026-11-08',
+          '2027-02-20',
+        ]);
+        expect(
+          after(every(3, 20), [(every(3, 8), '08-10'), (every(3, 9), '10-01')]),
+          ['2026-07-20', '2026-10-09', '2027-01-09', '2027-04-09'],
+        );
+      });
+
+      test('each payment stays, once, whatever the days and the change', () {
+        for (final was in [1, 9, 20, 31]) {
+          final first = was < 10 ? 2 : 1;
+
+          for (final became in [1, 9, 20, 31]) {
+            for (var i = 0; i < 365; i++) {
+              final date = DateTime.utc(2026, 2, 10 + i);
+              final change = LocalDate(date.year, date.month, date.day);
+              final months = [
+                for (final date in after(every(3, was), [
+                  (every(3, became), '$change'),
+                ], '01-01'))
+                  date.substring(0, 7),
+              ];
+
+              expect(months, [
+                for (var month = first; month <= 16; month += 3)
+                  month > 12
+                      ? '2027-0${month - 12}'
+                      : '2026-${'$month'.padLeft(2, '0')}',
+              ], reason: '$was -> $became from $change');
+            }
+          }
+        }
+      });
+
+      test('a new day before the first payment does not lose it', () {
+        final later = [(every(3, 8, from: '2027-01-10'), '12-01')];
+
+        expect(after(every(3, 20, from: '2027-01-10'), later), ['2027-02-08']);
+      });
+
+      test('another N or another start begins a new cycle', () {
+        expect(after(every(3, 20), [(every(2, 20), '10-25')]), [
+          '2026-07-20',
+          '2026-10-20',
+          '2026-11-20',
+          '2027-01-20',
+          '2027-03-20',
+        ]);
+        expect(after(every(3, 20), [(every(3, 20, from: '12-01'), '10-25')]), [
+          '2026-07-20',
+          '2026-10-20',
+          '2026-12-20',
+          '2027-03-20',
+        ]);
+        // From January 10 the first 8th is in February.
+        expect(after(every(3, 20), [(every(2, 8), '10-25')]), [
+          '2026-07-20',
+          '2026-10-20',
+          '2026-12-08',
+          '2027-02-08',
+          '2027-04-08',
+        ]);
+      });
+    });
+
     test('once a year, on February 29 too', () {
       final tax = item(
         'tax',
@@ -335,6 +434,15 @@ void main() {
           fromNovember(changing(on(20), [changed(yearly, from: '12-10')])),
           ['2026-11-20'],
         );
+      });
+
+      test('the first date is not before the start of the payment', () {
+        // The change was made long before, the old day is not used any more.
+        final rent = changing(on(20, from: day('2027-01-10')), [
+          changed(on(8, from: day('2027-01-10')), from: '12-01'),
+        ]);
+
+        expect(_occurrences(rent, '12-01', '2027-03-01'), ['2027-02-08']);
       });
 
       test('also of every N periods and once a year', () {

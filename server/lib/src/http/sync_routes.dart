@@ -97,7 +97,7 @@ class SyncRoutes {
   Future<FeedView?> _feed(ScopedDb db) async {
     try {
       return await _feeds.feedFor(db, _clock.now());
-    } on RangeError catch (e) {
+    } on MoneyOutOfRange catch (e) {
       _log.error('feed', e);
 
       return null;

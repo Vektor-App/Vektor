@@ -41,7 +41,7 @@ void main() {
       // 2^80, wraps around to 0 in 64 bits.
       () => Money(1099511627776, _eur) * 1099511627776,
     ]) {
-      expect(compute, throwsRangeError);
+      expect(compute, throwsA(isA<MoneyOutOfRange>()));
     }
   });
 

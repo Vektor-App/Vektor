@@ -1,0 +1,138 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/vektor-app/vektor-server
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: The tag is on a master commit with green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          position=$(gh api "repos/$GITHUB_REPOSITORY/compare/master...$GITHUB_SHA" --jq .status)
+          if [ "$position" != identical ] && [ "$position" != behind ]; then
+            echo "$GITHUB_SHA is not a commit of master"; exit 1
+          fi
+
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=master&event=push&status=success" --jq .total_count)
+          if [ "$runs" -eq 0 ]; then
+            echo "$GITHUB_SHA has no green push run of ci.yml on master"; exit 1
+          fi
+
+  image:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vektor_test
+        # Not only on 127.0.0.1: the checked image connects from its container.
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -d vektor_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/vektor_test?sslmode=disable
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      # A second run would move the tag of a published image.
+      - name: The tag has no release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "The release $GITHUB_REF_NAME already exists"; exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Server binaries
+        run: |
+          mkdir -p server/build/image
+          for name in server admin; do
+            dart compile exe --target-os linux --target-arch x64 \
+              "server/bin/$name.dart" -o "server/build/image/$name"
+          done
+
+      - name: Web build
+        working-directory: app
+        run: flutter build web --release --no-web-resources-cdn
+
+      - name: Image
+        run: docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_REF_NAME" .
+
+      - name: Image check
+        run: tool/check_image.sh "$IMAGE:$GITHUB_REF_NAME"
+
+      - name: Trivy
+        uses: docker://aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        with:
+          args: >-
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+            ${{ env.IMAGE }}:${{ github.ref_name }}
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Push
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker push "$IMAGE:$GITHUB_REF_NAME"
+          digest=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$GITHUB_REF_NAME" \
+            | sed -n "s|^$IMAGE@||p")
+          if ! grep -Eqx 'sha256:[0-9a-f]{64}' <<< "$digest"; then
+            echo "Unexpected digest: $digest"; exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+  publish:
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "Server image: \`$IMAGE@$DIGEST\`"

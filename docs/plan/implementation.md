@@ -1246,6 +1246,7 @@ The e2e `S-15` comes in phase 43.
 3. Statement halves of the hold, merge and discrepancy scenarios of phase 44 and phase 45.
 4. Body limit 16 MiB for `/v1/import/preview` and `importStatement`; `/v1/commands` reads at most 16 MiB and answers 413 before decoding when over 1 MiB and not `importStatement` (§4.4).
 5. The migration that creates `imports` adds `transactions.import_id` and `balance_snapshots.import_id` (§5).
+6. A snapshot of a statement keeps the date of the statement in a column of its own (`date`): read from the moment in another time zone it could move by a day, and "can spend" would be too high. Integration test with a changed time zone.
 
 **Tests that must go green:**
 - Integration: `S-1l`, `S-1m`, `S-16h`, `S-17f`, `S-17h`, `S-17i`, `S-19a`, `S-19e`, `S-19f`

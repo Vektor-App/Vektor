@@ -100,11 +100,76 @@ abstract final class ReplicaCodec {
       'source_ref',
       'posted_at',
     ],
+    Entity.planItems => const ['id', 'kind', 'status', 'archived_at'],
+    Entity.planVersions => const [
+      'id',
+      'item_id',
+      'seq',
+      'kind',
+      'effective_from',
+      'reason',
+      'data',
+      'was',
+      'goal_dates',
+      'created_at',
+    ],
+    Entity.periods => const [
+      'id',
+      'kind',
+      'status',
+      'start_date',
+      'end_date',
+      'payout_id',
+      'allocation',
+      'next_expected_date',
+      'next_forecast',
+      'goal_dates',
+      'closed_at',
+    ],
+    Entity.payouts => const [
+      'id',
+      'expected_date',
+      'actual_date',
+      'amount',
+      'transaction_id',
+      'expected_at_confirm',
+      'forecast_at_prev_open',
+      'no_payout',
+      'history',
+    ],
+    Entity.itemMarks => const [
+      'id',
+      'item_id',
+      'occurrence',
+      'period_id',
+      'mark',
+      'transaction_id',
+      'carried_to',
+    ],
+    Entity.deviations => const [
+      'id',
+      'period_id',
+      'item_id',
+      'occurrence',
+      'change',
+      'reason',
+    ],
+  };
+
+  static const _dates = {
+    'occurred_on',
+    'effective_from',
+    'start_date',
+    'end_date',
+    'next_expected_date',
+    'expected_date',
+    'actual_date',
+    'occurrence',
   };
 
   /// A date without a time comes from the database as its midnight in UTC.
   static Object? _json(String column, Object? value) => switch (value) {
-    DateTime() when column == 'occurred_on' =>
+    DateTime() when _dates.contains(column) =>
       '${LocalDate(value.year, value.month, value.day)}',
     DateTime() => value.toIso8601String(),
     _ => value,

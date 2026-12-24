@@ -79,6 +79,38 @@ Future<List<(Entity, String)>> _addRows(
     VALUES (${key(Entity.reviewItems)}, 'large', 'waiting',
       '${ids[Entity.transactions]}')
     ''',
+    '''
+    INSERT INTO plan_items (user_id, id, kind, status)
+    VALUES (${key(Entity.planItems)}, 'peopleLine', 'active')
+    ''',
+    '''
+    INSERT INTO plan_versions
+      (user_id, id, item_id, seq, kind, effective_from, data, created_at)
+    VALUES (${key(Entity.planVersions)}, '${ids[Entity.planItems]}', 1, 'added',
+      '2026-12-24', '{}', now())
+    ''',
+    '''
+    INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+      transaction_id, no_payout)
+    VALUES (${key(Entity.payouts)}, '2026-12-15', '2026-12-16', 1,
+      '${ids[Entity.transactions]}', false)
+    ''',
+    '''
+    INSERT INTO periods
+      (user_id, id, kind, status, start_date, payout_id, next_expected_date)
+    VALUES (${key(Entity.periods)}, 'regular', 'open', '2026-12-16',
+      '${ids[Entity.payouts]}', '2027-01-15')
+    ''',
+    '''
+    INSERT INTO item_marks (user_id, id, item_id, occurrence, period_id, mark)
+    VALUES (${key(Entity.itemMarks)}, '${ids[Entity.planItems]}', '2026-12-20',
+      '${ids[Entity.periods]}', 'paid')
+    ''',
+    '''
+    INSERT INTO deviations (user_id, id, period_id, item_id, occurrence, change)
+    VALUES (${key(Entity.deviations)}, '${ids[Entity.periods]}',
+      '${ids[Entity.planItems]}', '2026-12-20', '{"type": "skip"}')
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -198,10 +230,19 @@ void main() {
         );
       }
 
-      final transaction = changes.singleWhere(
-        (c) => c.entity == 'transactions',
-      );
-      expect(transaction.row, containsPair('occurred_on', '2026-12-24'));
+      for (final (table, column, date) in [
+        ('transactions', 'occurred_on', '2026-12-24'),
+        ('plan_versions', 'effective_from', '2026-12-24'),
+        ('payouts', 'expected_date', '2026-12-15'),
+        ('payouts', 'actual_date', '2026-12-16'),
+        ('periods', 'start_date', '2026-12-16'),
+        ('periods', 'next_expected_date', '2027-01-15'),
+        ('item_marks', 'occurrence', '2026-12-20'),
+        ('deviations', 'occurrence', '2026-12-20'),
+      ]) {
+        final change = changes.singleWhere((c) => c.entity == table);
+        expect(change.row, containsPair(column, date), reason: table);
+      }
     },
   );
 
@@ -221,7 +262,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(11));
+    expect(references, hasLength(20));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

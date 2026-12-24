@@ -1,0 +1,163 @@
+import '../json_reader.dart';
+import '../money/money.dart';
+import '../time/local_date.dart';
+import 'can_spend_view.dart';
+import 'hints_view.dart';
+import 'suggestion.dart';
+import 'warning.dart';
+
+/// Everything the main screen shows, computed by the server.
+///
+/// An older app reads the feed of a newer server and the other way round, so
+/// every field added after the first version is optional here.
+class FeedView {
+  const FeedView({
+    required this.rev,
+    required this.computedFor,
+    required this.current,
+    required this.canSpend,
+    this.warnings = const [],
+    this.suggestions = const [],
+    this.hints = const HintsView(),
+  });
+
+  factory FeedView.fromJson(
+    Object? json, [
+    JsonPlace at = const JsonPlace('feed'),
+  ]) => readObject(
+    json,
+    at,
+    (fields) => FeedView(
+      rev: fields.required('rev', readInt),
+      computedFor: fields.required('computedFor', readDate),
+      current: fields.required('current', CurrentPeriodView.fromJson),
+      canSpend: fields.required('canSpend', CanSpendView.fromJson),
+      warnings:
+          fields.optional('warnings', readKnown(Warning.fromJson)) ?? const [],
+      suggestions:
+          fields.optional('suggestions', readKnown(Suggestion.fromJson)) ??
+          const [],
+      hints: fields.optional('hints', HintsView.fromJson) ?? const HintsView(),
+    ),
+  );
+
+  /// The state of the data it was computed from.
+  final int rev;
+
+  /// "Today" in the time zone of the user.
+  final LocalDate computedFor;
+  final CurrentPeriodView current;
+  final CanSpendView canSpend;
+  final List<Warning> warnings;
+  final List<Suggestion> suggestions;
+  final HintsView hints;
+
+  Map<String, Object?> toJson() => {
+    'rev': rev,
+    'computedFor': '$computedFor',
+    'current': current.toJson(),
+    'canSpend': canSpend.toJson(),
+    'warnings': [for (final warning in warnings) warning.toJson()],
+    'suggestions': [for (final suggestion in suggestions) suggestion.toJson()],
+    'hints': hints.toJson(),
+  };
+}
+
+enum PeriodKind { initial, regular }
+
+/// The period ends with [CanSpendView.nextExpectedPayout].
+class CurrentPeriodView {
+  const CurrentPeriodView({
+    this.kind,
+    this.start,
+    this.balances = const [],
+    this.reviewCount = 0,
+  });
+
+  factory CurrentPeriodView.fromJson(
+    Object? json, [
+    JsonPlace at = const JsonPlace('current'),
+  ]) => readObject(
+    json,
+    at,
+    (fields) => CurrentPeriodView(
+      kind: fields.optional('kind', readEnum(PeriodKind.values)),
+      start: fields.optional('start', readDate),
+      balances:
+          fields.optional('balances', readList(BalanceView.fromJson)) ??
+          const [],
+      reviewCount: fields.optional('reviewCount', readInt) ?? 0,
+    ),
+  );
+
+  /// Null, like [start], until the initial setup is done.
+  final PeriodKind? kind;
+  final LocalDate? start;
+
+  /// Of the active accounts in the primary currency.
+  final List<BalanceView> balances;
+
+  /// The items that wait in the "review" queue.
+  final int reviewCount;
+
+  Map<String, Object?> toJson() => {
+    'kind': ?kind?.name,
+    'start': ?start?.toString(),
+    'balances': [for (final balance in balances) balance.toJson()],
+    'reviewCount': reviewCount,
+  };
+}
+
+enum BalanceSource { notification, statement, manual }
+
+class BalanceView {
+  const BalanceView({
+    required this.accountId,
+    required this.available,
+    this.posted,
+    required this.source,
+    required this.asOf,
+    required this.holds,
+  });
+
+  factory BalanceView.fromJson(
+    Object? json, [
+    JsonPlace at = const JsonPlace('balance'),
+  ]) => readObject(
+    json,
+    at,
+    (fields) => BalanceView(
+      accountId: fields.required('accountId', readUuid),
+      available: fields.required('available', readTotal),
+      posted: fields.optional('posted', readTotal),
+      source: fields.required('source', readEnum(BalanceSource.values)),
+      asOf: fields.required('asOf', readMoment),
+      holds: fields.required('holds', readTotal),
+    ),
+  );
+
+  final String accountId;
+  final Money available;
+
+  /// Known only when the last balance snapshot is a posted one.
+  final Money? posted;
+
+  /// Of the last balance snapshot, like [asOf].
+  final BalanceSource source;
+
+  /// For a statement, the last second of its day.
+  final DateTime asOf;
+
+  /// The sum of the open holds with its sign: negative for expenses. It is
+  /// already part of [available].
+  final Money holds;
+
+  Map<String, Object?> toJson() => {
+    'accountId': accountId,
+    'available': available.toJson(),
+    'posted': ?posted?.toJson(),
+    'source': source.name,
+    'asOf': asOf.toIso8601String(),
+    'holds': holds.toJson(),
+  };
+}

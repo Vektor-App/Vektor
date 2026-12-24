@@ -23,6 +23,13 @@ class LocalDate implements Comparable<LocalDate> {
   final int month;
   final int day;
 
+  /// The number of days from this date to [other], negative if it is earlier.
+  int daysUntil(LocalDate other) => DateTime.utc(
+    other.year,
+    other.month,
+    other.day,
+  ).difference(DateTime.utc(year, month, day)).inDays;
+
   @override
   int compareTo(LocalDate other) => _ordinal.compareTo(other._ordinal);
 

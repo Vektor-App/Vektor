@@ -76,7 +76,7 @@ class HttpApi {
     ..post('/auth/password', _authRoutes.changePassword)
     ..post('/auth/logout', _authRoutes.logout)
     ..post('/commands', CommandRoutes(_commands).execute)
-    ..get('/sync', SyncRoutes(_sync, _revs).sync);
+    ..get('/sync', SyncRoutes(_sync, _revs, _clock).sync);
 
   Future<Response> _health(Request request) async {
     final isUp = await _isDatabaseUp();

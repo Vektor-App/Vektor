@@ -157,6 +157,9 @@
 | 2026-12-24 | While a currency has no threshold, every transaction in it is everyday and the screen asks for the threshold | orchestrator, to be confirmed by the user | plan/implementation.md phase 18 |
 | 2026-12-24 | Generated code (texts, database) is committed, CI fails when it is out of date | orchestrator, to be confirmed by the user | plan/implementation.md phase 13 |
 | 2026-12-24 | The macOS app keeps the token in the login Keychain: the data protection Keychain needs a paid signature | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-24 | "Can spend" without a payout schedule subtracts the payments of the next month: balance 1000, rent 300 in a week → 700 | orchestrator, to be confirmed by the user | design.md §4.5 |
+| 2026-12-24 | A setup finished on the payout day itself starts with that payout: payments after it are not subtracted yet, and the payout can be confirmed today | orchestrator, to be confirmed by the user | design.md §4.5 |
+| 2026-12-24 | Of two versions of a plan item the one entered last wins, also when an earlier one was planned for a later date | orchestrator, to be confirmed by the user before phase 26 | design.md §5 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -228,3 +231,4 @@
 | 12 — `vektor_sync` | ✅ | all local commands green, 2 review rounds | most tests were written after the code and proved by breaks; the first request of `run` does not wait; the server of S-28g runs inside the test with held timers | 2026-12-24 |
 | 13 — App foundation | ✅ | all local commands green, 2 review rounds, findings fixed; the Keychain prompt after an update with another ad-hoc signature still to be checked by the user | the drift worker is the official release file with a checksum; on the web `wipe()` empties the database, the file stays; the backup exclusion on iOS has no automated test | 2026-12-24 |
 | 15 — Accounts and settings on the server | ✅ | all local commands green, 1 review round without blocker or major | the server creates the account id and returns it; the first balance is stored as `available`; `compat` runs only in CI | 2026-12-24 |
+| 16 — Engine: balances, periods, "can spend" | ✅ | all local commands green | the engine was written before its tests, proved by 77 breaks; dependency `timezone` for days with daylight saving; payments are subtracted already, not from phase 30; the class diagram of the server is behind the code | 2026-12-24 |

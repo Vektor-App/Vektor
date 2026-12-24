@@ -1,0 +1,92 @@
+import 'package:vektor_core/vektor_core.dart';
+
+import '../ids.dart';
+import '../limits.dart';
+import '../store/scoped_db.dart';
+import '../store/state_store.dart';
+import 'balance_calculator.dart';
+import 'can_spend_calculator.dart';
+import 'state_loader.dart';
+import 'time_zone.dart';
+import 'user_state.dart';
+
+typedef _Key = (UserId userId, int rev, LocalDate today);
+typedef _Entry = ({FeedView feed, DateTime? validUntil});
+
+class FeedBuilder {
+  /// The last used is at the end. Every change of the data, the settings
+  /// included, has a new rev.
+  final _cache = <_Key, _Entry>{};
+
+  /// The feed as the database is now. Null until the currency and the time zone
+  /// are set.
+  Future<FeedView?> feedFor(ScopedDb db, DateTime now) async {
+    final (:rev, :timeZone, :primaryCurrency) = await loadFeedUser(db);
+    if (timeZone == null || primaryCurrency == null) return null;
+
+    final key = (db.userId, rev, TimeZone(timeZone).dateOf(now));
+    final cached = _cache.remove(key);
+
+    if (cached != null && !_isOver(cached, now)) {
+      _cache[key] = cached;
+
+      return cached.feed;
+    }
+
+    final state = await StateLoader.load(db);
+    if (state == null) return null;
+
+    final feed = build(state, now);
+
+    // A transaction with changes can still be rolled back, and the next one
+    // would get the same rev with other data.
+    if (db.revs.isEmpty) {
+      _cache[key] = (feed: feed, validUntil: _validUntil(feed, now));
+      if (_cache.length > feedCacheSize) _cache.remove(_cache.keys.first);
+    }
+
+    return feed;
+  }
+
+  static FeedView build(UserState state, DateTime now) {
+    final period = state.openPeriod;
+
+    return FeedView(
+      rev: state.rev,
+      computedFor: state.timeZone.dateOf(now),
+      current: CurrentPeriodView(
+        kind: period?.kind,
+        start: period?.start,
+        balances: [
+          for (final account in state.activeAccounts)
+            if (BalanceCalculator.current(state, account.id)
+                case final balance?)
+              BalanceView(
+                accountId: account.id,
+                available: balance.available,
+                posted: balance.posted,
+                source: balance.source,
+                asOf: balance.asOf,
+                holds: balance.holds,
+              ),
+        ],
+        reviewCount: state.reviewItems.length,
+      ),
+      canSpend: CanSpendCalculator.compute(state, now),
+    );
+  }
+
+  static bool _isOver(_Entry entry, DateTime now) =>
+      entry.validUntil?.isBefore(now) ?? false;
+
+  /// The feed changes within a day when a balance becomes too old. Null when
+  /// none will.
+  static DateTime? _validUntil(FeedView feed, DateTime now) {
+    final moments = [
+      for (final balance in feed.current.balances)
+        balance.asOf.add(oldBalanceAfter),
+    ].where((moment) => !moment.isBefore(now)).toList()..sort();
+
+    return moments.firstOrNull;
+  }
+}

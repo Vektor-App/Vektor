@@ -1,0 +1,72 @@
+name: conventions
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TYPES: feat|fix|refactor|test|docs|build|ci|perf|style|chore|revert
+
+jobs:
+  conventions:
+    runs-on: ubuntu-24.04
+    steps:
+      # feat: Noise rules and allow in compare (#5)
+      - name: PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "PR title - $TITLE"
+          if [ ${#TITLE} -gt 100 ]; then
+            echo "Title is longer than 100 characters"; exit 1
+          fi
+          if ! grep -Eq "^($TYPES)(\([a-z0-9-]+\))?!?: [^ |][^|]*[^ .|]( \(#[0-9]+\))?$" <<< "$TITLE"; then
+            echo "Expected: <type>: <Title> (#<issue>)"; exit 1
+          fi
+
+      # feat/#5-noise-rules-and-allow, chore/ci-cache
+      - name: Branch name
+        if: ${{ !cancelled() }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          echo "Branch - $BRANCH"
+          if ! grep -Eq "^($TYPES)/(#[0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$" <<< "$BRANCH"; then
+            echo "Expected: <type>/#<issue>-<short-description> in kebab-case"; exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # feat: send noise rules and allow to compare
+      - name: Commit subjects
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          commits=$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA") || exit 1
+          failed=0
+          for sha in $commits; do
+            subject=$(git log -1 --format=%s "$sha")
+            short=$(git log -1 --format=%h "$sha")
+            if [ ${#subject} -gt 100 ] || ! grep -Eq "^($TYPES)(\([a-z0-9-]+\))?!?: [^A-Z ].*[^ .]$" <<< "$subject"; then
+              echo "✗ $short $subject"; failed=1
+            else
+              echo "✓ $short $subject"
+            fi
+          done
+          if [ $failed -eq 1 ]; then
+            echo "Expected: <type>: <subject>, lower-case start, no full stop, up to 100 characters"; exit 1
+          fi

@@ -1,0 +1,40 @@
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: "*.dart"
+      run: dart format --output=none --set-exit-if-changed .
+
+    analyze:
+      glob: "*.{dart,yaml,lock}"
+      run: dart analyze --fatal-infos
+
+    code-rules:
+      glob: "*.{dart,yaml,lock}"
+      run: dart run tool/code_rules.dart
+
+    # Unit tests of changed packages. A package without tests yet is skipped:
+    # the test runners fail when they find nothing.
+    test-tool:
+      glob: "tool/**"
+      run: dart test tool/test
+
+    test-core:
+      root: packages/vektor_core/
+      glob: "packages/vektor_core/**"
+      run: test -z "$(find test -name '*_test.dart')" || dart test
+
+    test-sync:
+      root: packages/vektor_sync/
+      glob: "packages/vektor_sync/**"
+      run: test -z "$(find test -name '*_test.dart')" || dart test
+
+    test-server:
+      root: server/
+      glob: "server/**"
+      run: test -z "$(find test/engine -name '*_test.dart')" || dart test test/engine
+
+    test-app:
+      root: app/
+      glob: "app/**"
+      run: test -z "$(find test -name '*_test.dart')" || flutter test --exclude-tags harness,golden test

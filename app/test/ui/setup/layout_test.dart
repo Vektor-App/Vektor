@@ -9,6 +9,7 @@ import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 
 /// The screens of the setup, the accounts and the settings on every size.
 void main() {
@@ -141,6 +142,27 @@ void main() {
       });
     });
   }
+
+  testApp('no word is broken on a small phone with a large font', (
+    tester,
+    app,
+  ) async {
+    await loadNunito(tester);
+    await app.show(
+      locale: const Locale('ru'),
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    final broken = {for (final word in brokenWords(tester)) 'sign-in: $word'};
+
+    await walk(tester, app, (screen) async {
+      for (final word in brokenWords(tester)) {
+        broken.add('$screen: $word');
+      }
+    });
+
+    expect(broken, isEmpty);
+  });
 
   testApp('no highlight has sharp corners', (tester, app) async {
     await app.show();

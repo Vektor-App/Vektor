@@ -42,7 +42,8 @@ class Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       style: style,
       textStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      child: Text(label),
+      // A long word in a large font keeps one line.
+      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
     );
   }
 }

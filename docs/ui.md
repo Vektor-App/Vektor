@@ -76,13 +76,13 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 | `PayoutRoad` | feed, payout | `FeedView.payouts`, `PayoutView` | Vertical line with nodes; ok = green flag, first shortfall = red sign |
 | `HistoryRoad` | plan history, transaction history, debts, shared ledger, reserve | `planVersions`, `transactionHistory`, `debtRecords`, `sharedHistory`, `reserveEntries` | The same line with small nodes |
 | `ForecastChart` | feed | `FeedView`, `ScenarioLayer` | Usual and cautious lines of 12 payouts, zero line, first shortfall |
-| `AccountRow` | feed, accounts, setup | `accounts`, `BalanceView` | Name, amount; in the feed the source and time, the holds, the posted balance and "updated N days ago" after 72 hours; in the setup the type and time |
+| `AccountRow` | feed, accounts, setup | `accounts`, `BalanceView` | Name, amount; in the feed the source and time, the holds, the posted balance and "updated N days ago" after 72 hours; in the setup the type and time. An amount is never broken: in a large font its letters get smaller, also in the breakdown |
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
 | `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
-| `WholeWords` | titles of screens, "can spend", lines of its terms | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
+| `WholeWords` | titles of screens, steps and groups, "can spend", lines of its terms, the name and the notes of an `AccountRow` | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
 | `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
-| `Chip` | filters, choices of 2–4 options | — | Selected = accent fill |
+| `Chip` | filters, choices of 2–4 options | — | Selected = accent fill; one line, its letters get smaller when it does not fit |
 | `Pill` | states in lists | — | One line, never wraps |
 | `ModuleSwitch` | setup, settings, scenarios | modules, scenario on/off | Name and a line of explanation |
 | `StepBar` | setup, connect notifications, confirm payout | — | With "Step N of M" in words |
@@ -108,7 +108,7 @@ One place sets them, `controlStyle` in `app/lib/src/ui/theme.dart`; screens do n
 | Keyboard focus | A ring of 2 in `accent`, without a fill: on the edge, around a filled button or chip outside with a gap of 2 |
 | Disabled | Text `muted`; what has a fill gets `line`, the selected chip `muted` with the text in `surface`. Fields, chips and buttons of the content are disabled while a command runs or its answer is unknown, the fields of the sign-in and of a new password while it runs. So is "Keep" beside a deletion or the end of a session: it may have happened already |
 | Selected | Chip `accent`, bottom bar `accentSoft`, side bar `surface`, line of a list a check mark |
-| Error | A border of 2 in `bad` and a bold text under the field; with the focus the border is `accent`, the text stays |
+| Error | A border of 2 in `bad` and a bold text under the field; with the focus the border is `accent`, the text stays. At the sign-in and in a new password the field with the error gets the focus after a refusal, so it can be corrected at once; a refusal that no field can correct, such as no connection, moves no focus. After every refusal its message is seen whole, also above the keyboard: the screen scrolls to it, a text under a field comes with its field. When the message and the field with the focus do not fit together, the message is shown, and the field as soon as something is typed (`SeenWhole`) |
 | Field | Hover: the fill is `accentSoft`; press on one with a list: 12 % on top of it |
 
 The highlight has the shape of its control: buttons 28, chips and sections 22, lines and fields 20, icons a circle. From its side edge to the text there are at least 12, and all of it can be pressed. In the bottom bar there are 3, five names have to fit in 320. Text has a contrast of at least 4.5 in every state, icons and rings 3.

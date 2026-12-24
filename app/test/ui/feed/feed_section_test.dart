@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +16,7 @@ import 'package:vektor_app/src/ui/sun_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 
 final _eur = currencies['EUR']!;
@@ -371,7 +371,9 @@ void main() {
     tester,
     app,
   ) async {
-    app.server.addAccount('Pillow', type: 'savings', minor: 370000);
+    app.server
+      ..addAccount('Pillow', type: 'savings', minor: 370000)
+      ..addAccount('Cash');
     await openFeed(
       app,
       edit: (feed) => _withPayout(
@@ -384,7 +386,7 @@ void main() {
               available: available,
               source: BalanceSource.manual,
               // The savings are older, but they are not in the number.
-              asOf: DateTime.utc(2026, 12, 23 + index, 13),
+              asOf: DateTime.utc(2026, 12, const [23, 25, 24][index], 13),
               holds: Money(0, _eur),
             ),
         ],
@@ -417,6 +419,11 @@ void main() {
     );
     expect(find.text('updated 3 days ago'), findsOneWidget);
     expect(find.text('1,620.20 until payout'), findsOneWidget);
+
+    // Both are old now, the older one counts.
+    await advance(const Duration(days: 1), find.text('per day,\n18 days left'));
+    expect(find.text('updated 3 days ago'), findsOneWidget);
+    expect(find.text('By the balance as of Dec 24'), findsOneWidget);
     await app.tap(find.text('What it is made of'));
     await app.waitFor(find.byType(BreakdownScreen));
     expect(find.text('By the balance as of Dec 24'), findsOneWidget);
@@ -673,14 +680,15 @@ void main() {
     semantics.dispose();
   });
 
-  /// Every state of the feed and of its breakdown.
+  /// Every state of the feed and of its breakdown, with an account of [minor].
   Future<void> walk(
     WidgetTester tester,
     AppHarness app,
-    Future<void> Function(String screen) check,
-  ) async {
+    Future<void> Function(String screen) check, {
+    int minor = 99999999999999,
+  }) async {
     final server = app.server
-      ..addAccount('Повседневная карта с длинным названием', minor: 99999999999)
+      ..addAccount('Повседневная карта с длинным названием', minor: minor)
       ..addAccount('Подушка', type: 'savings', minor: 370000);
     await app.signIn();
     await app.waitFor(find.byType(AccountRow));
@@ -710,7 +718,7 @@ void main() {
 
     for (final (name, edit) in <(String, FeedView Function(FeedView))>[
       ('normal', full),
-      ('negative', (feed) => full(feed, paid: 199999999999)),
+      ('negative', (feed) => full(feed, paid: 2 * minor + 1)),
       ('today', (feed) => full(feed, payout: LocalDate(2026, 12, 24))),
       ('delayed', (feed) => full(feed, payout: LocalDate(2026, 12, 22))),
     ]) {
@@ -740,6 +748,9 @@ void main() {
   }
 
   // High enough for the whole feed: the contrast is checked of what is seen.
+  // It is measured on the drawn letters, so not on those of the longest amounts:
+  // in the wide test font they are too small to have a pixel of their colour.
+  // The colours themselves are checked for small letters in theme_test.dart.
   for (final (name, language, size, textScale, brightness) in [
     ('a small phone', 'ru', const Size(320, 2400), 1.0, Brightness.light),
     ('a phone, dark', 'ru', const Size(390, 2400), 1.0, Brightness.dark),
@@ -781,7 +792,18 @@ void main() {
           expect(left, greaterThan(block.left), reason: screen);
           expect(right, lessThan(block.right), reason: screen);
         }
+      });
+    });
 
+    testApp('the texts have contrast: $name', (tester, app) async {
+      await app.show(
+        locale: Locale(language),
+        size: size,
+        textScale: textScale,
+        brightness: brightness,
+      );
+
+      await walk(tester, app, minor: 168420, (screen) async {
         await expectLater(
           tester,
           meetsGuideline(textContrastGuideline),
@@ -795,12 +817,7 @@ void main() {
     tester,
     app,
   ) async {
-    // The real letters: those of the test font are wider.
-    await tester.runAsync<void>(
-      () => (FontLoader(
-        'Nunito',
-      )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
-    );
+    await loadNunito(tester);
     await app.show(
       locale: const Locale('ru'),
       size: const Size(320, 2400),
@@ -809,18 +826,8 @@ void main() {
 
     final broken = <String>{};
     await walk(tester, app, (screen) async {
-      for (final RenderParagraph paragraph
-          in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
-        final text = paragraph.text.toPlainText();
-
-        for (final word in RegExp('[А-яЁё]+').allMatches(text)) {
-          final boxes = paragraph.getBoxesForSelection(
-            TextSelection(baseOffset: word.start, extentOffset: word.end),
-          );
-          if ({for (final box in boxes) box.top}.length > 1) {
-            broken.add('$screen: ${word[0]}');
-          }
-        }
+      for (final word in brokenWords(tester)) {
+        broken.add('$screen: $word');
       }
     });
 

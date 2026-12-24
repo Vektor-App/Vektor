@@ -52,7 +52,7 @@ class CanSpendBlock extends StatelessWidget {
           builder: (context) {
             final texts = AppLocalizations.of(context);
             final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
-            final bold = textTheme.bodyLarge?.copyWith(
+            final bold = textTheme.bodyLarge!.copyWith(
               fontWeight: FontWeight.w700,
             );
             final day = PayoutDay.of(canSpend, today);
@@ -140,7 +140,7 @@ class CanSpendBlock extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                       horizontal: SunBlock.rowPadding,
                     ),
-                    child: Text(line, style: bold),
+                    child: WholeWords(line, style: bold),
                   ),
                 if (isNegative)
                   Padding(

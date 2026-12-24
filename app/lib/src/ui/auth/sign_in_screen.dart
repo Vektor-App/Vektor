@@ -11,10 +11,12 @@ import '../control.dart';
 import '../labeled_field.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../whole_words.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
@@ -41,6 +43,8 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
   );
   late final _login = TextEditingController(text: widget.login);
   final _password = TextEditingController();
+  final _addressFocus = FocusNode();
+  final _passwordFocus = FocusNode();
 
   /// Found before anything was sent.
   ServerUrlError? _addressError;
@@ -51,6 +55,8 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
     _address.dispose();
     _login.dispose();
     _password.dispose();
+    _addressFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -74,11 +80,13 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       serverUrl = ServerUrl.parse(_address.text);
     } on ServerUrlError catch (error) {
       setState(() => _addressError = error);
+      showMessage(_addressFocus);
       return;
     }
 
     if (_password.text.isEmpty) {
       setState(() => _isPasswordMissing = true);
+      showMessage(_passwordFocus);
       return;
     }
 
@@ -100,8 +108,14 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
 
         rethrow;
       }
-    });
+    }, refusedField: _refusedField);
   }
+
+  FocusNode? _refusedField(DomainErrorCode code) => switch (code) {
+    DomainErrorCode.wrongCredentials ||
+    DomainErrorCode.temporaryPasswordExpired => _passwordFocus,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +129,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       ServerUrlError.notOnlyServer => texts.addressNotOnlyServer,
     };
     final isWeb = widget.webOrigin != null;
+    final webAddressError = isWeb ? addressError : null;
     final missing = _missing(texts);
 
     return buildAction(({
@@ -135,7 +150,10 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
             children: [
               Semantics(
                 header: true,
-                child: Text(texts.appTitle, style: textTheme.displayMedium),
+                child: WholeWords(
+                  texts.appTitle,
+                  style: textTheme.displayMedium!,
+                ),
               ),
               Text(
                 texts.signInSubtitle,
@@ -157,50 +175,64 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
           ButtonNote(texts.signInNoSignUp),
         ],
         children: [
-          if (error != null) _Refusal(error),
-          if (isWeb && addressError != null)
-            WarningBlock(tone: Tone.bad, title: addressError),
-          Locked(
-            isLocked: isRunning,
-            child: AppCard(
-              child: AutofillGroup(
-                onDisposeAction: AutofillContextAction.cancel,
-                child: Column(
-                  spacing: AppSpace.betweenCards,
-                  children: [
-                    if (!isWeb)
-                      LabeledField(
-                        label: texts.signInAddress,
-                        controller: _address,
-                        error: addressError,
-                        isVerbatim: true,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.url],
-                        onChanged: _handleEdit,
+          // The password that is typed again is seen with the reason, if both fit.
+          SeenWhole(
+            hasMessage: webAddressError != null || error != null && !isEdited,
+            child: Column(
+              spacing: AppSpace.betweenCards,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null) _Refusal(error),
+                if (webAddressError != null)
+                  WarningBlock(tone: Tone.bad, title: webAddressError),
+                Locked(
+                  isLocked: isRunning,
+                  child: AppCard(
+                    child: AutofillGroup(
+                      onDisposeAction: AutofillContextAction.cancel,
+                      child: Column(
+                        spacing: AppSpace.betweenCards,
+                        children: [
+                          if (!isWeb)
+                            LabeledField(
+                              label: texts.signInAddress,
+                              controller: _address,
+                              focusNode: _addressFocus,
+                              error: addressError,
+                              isVerbatim: true,
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.url],
+                              onChanged: _handleEdit,
+                            ),
+                          LabeledField(
+                            label: texts.signInLogin,
+                            controller: _login,
+                            isVerbatim: true,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.username],
+                            onChanged: _handleEdit,
+                          ),
+                          LabeledField(
+                            label: texts.signInPassword,
+                            controller: _password,
+                            focusNode: _passwordFocus,
+                            error: _isPasswordMissing
+                                ? texts.passwordEmpty
+                                : null,
+                            obscureText: true,
+                            isVerbatim: true,
+                            textInputAction: TextInputAction.go,
+                            autofillHints: const [AutofillHints.password],
+                            onChanged: _handleEdit,
+                            onSubmitted: (_) => onSubmit?.call(),
+                          ),
+                        ],
                       ),
-                    LabeledField(
-                      label: texts.signInLogin,
-                      controller: _login,
-                      isVerbatim: true,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      onChanged: _handleEdit,
                     ),
-                    LabeledField(
-                      label: texts.signInPassword,
-                      controller: _password,
-                      error: _isPasswordMissing ? texts.passwordEmpty : null,
-                      obscureText: true,
-                      isVerbatim: true,
-                      textInputAction: TextInputAction.go,
-                      autofillHints: const [AutofillHints.password],
-                      onChanged: _handleEdit,
-                      onSubmitted: (_) => onSubmit?.call(),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],

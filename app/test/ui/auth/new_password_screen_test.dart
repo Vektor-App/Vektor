@@ -144,6 +144,7 @@ void main() {
 
       expect(find.text(text), findsOneWidget);
       expect(app.canSubmit, isFalse);
+      await app.waitUntil(() => app.isTypingIn('New password'));
 
       final sent = app.server.requests.length;
       await tester.showKeyboard(app.field('Repeat it'));
@@ -166,6 +167,7 @@ void main() {
     await submit(tester, app, repeated: 'another house');
 
     expect(find.text('The passwords are not the same.'), findsOneWidget);
+    expect(app.isTypingIn('Repeat it'), isTrue);
     expect(app.server.requests, hasLength(sent));
   });
 
@@ -186,6 +188,7 @@ void main() {
     await submit(tester, app);
 
     expect(find.text('Enter the password.'), findsOneWidget);
+    expect(app.isTypingIn('Current password'), isTrue);
     expect(app.server.requests, isNot(contains('POST /v1/auth/password')));
   });
 
@@ -198,6 +201,52 @@ void main() {
       find.text('Wrong password. The password was not changed.'),
       findsOneWidget,
     );
+    await app.waitUntil(() => app.isTypingIn('Current password'));
+  });
+
+  testApp('a refused temporary password can be typed at once', (
+    tester,
+    app,
+  ) async {
+    await forced(app);
+    app.server.refusal = (422, 'wrongPassword', const {});
+
+    await submit(tester, app);
+
+    await app.waitUntil(() => app.isTypingIn('Temporary password'));
+  });
+
+  testApp('a refusal does not take the focus from a screen above', (
+    tester,
+    app,
+  ) async {
+    await fromSettings(tester, app);
+    final answer = Completer<void>();
+    app.server.before = (_) => answer.future;
+    await submit(tester, app, current: 'wrong horse');
+    unawaited(
+      Navigator.of(tester.element(find.byType(NewPasswordScreen))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: TextField(autofocus: true)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final above = FocusManager.instance.primaryFocus;
+
+    answer.complete();
+    await app.waitUntil(
+      () => find
+          .text(
+            'Wrong password. The password was not changed.',
+            skipOffstage: false,
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
+    await app.settle();
+
+    expect(FocusManager.instance.primaryFocus, above);
   });
 
   testApp('the fields are locked while the password is being changed', (

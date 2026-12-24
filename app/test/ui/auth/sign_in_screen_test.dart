@@ -74,6 +74,67 @@ void main() {
     expect(enabled(), [true, true, true]);
   });
 
+  for (final (withEnter, code, message) in [
+    (true, 'wrongCredentials', 'Wrong login or password'),
+    (false, 'wrongCredentials', 'Wrong login or password'),
+    (
+      true,
+      'temporaryPasswordExpired',
+      'Temporary password expired, ask the administrator',
+    ),
+  ]) {
+    testApp('after $code the password can be typed at once, '
+        '${withEnter ? 'Enter' : 'the button'}', (tester, app) async {
+      await fill(tester, app, withPassword: 'wrong horse');
+      app.server.refusal = (401, code, const {});
+      if (withEnter) {
+        await tester.showKeyboard(app.field('Password'));
+        await app.act(
+          () => tester.testTextInput.receiveAction(TextInputAction.go),
+        );
+      } else {
+        FocusManager.instance.primaryFocus!.unfocus();
+        await tester.pump();
+        await app.submit();
+      }
+      await app.waitFor(find.text(message));
+
+      await app.waitUntil(() => app.isTypingIn('Password'));
+      expect(typedPassword(tester, app), isEmpty);
+    });
+  }
+
+  testApp('what was found before sending can be typed at once', (
+    tester,
+    app,
+  ) async {
+    await fill(tester, app, address: 'http://', withPassword: '');
+
+    await app.submit();
+    await tester.pump();
+    expect(app.isTypingIn('Server address'), isTrue);
+
+    await tester.enterText(app.field('Server address'), 'vektor.example.org');
+    await tester.pump();
+    await app.submit();
+    await tester.pump();
+    expect(app.isTypingIn('Password'), isTrue);
+  });
+
+  testApp('without a connection no field asks to be typed in', (
+    tester,
+    app,
+  ) async {
+    await fill(tester, app);
+    app.server.isOnline = false;
+
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+    await app.settle();
+
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
   testApp('a second press sends nothing', (tester, app) async {
     await fill(tester, app);
     final answer = Completer<void>();

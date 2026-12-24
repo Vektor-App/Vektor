@@ -55,6 +55,32 @@ void main() {
       expect(theme.brightness.name, name);
     });
 
+    test('amounts have contrast in small letters too, $name', () {
+      final scheme = theme.colorScheme;
+      final colors = theme.extension<AppColors>()!;
+
+      for (final (color, background) in [
+        (scheme.onSurface, scheme.surface),
+        (scheme.onSurfaceVariant, scheme.surface),
+        (colors.ok, scheme.surface),
+        (colors.onSun, colors.sun),
+        (scheme.error, scheme.errorContainer),
+        (scheme.onSurface, scheme.errorContainer),
+      ]) {
+        final [darker, lighter] = [
+          color.computeLuminance(),
+          background.computeLuminance(),
+        ]..sort();
+
+        // WCAG 2.
+        expect(
+          (lighter + 0.05) / (darker + 0.05),
+          greaterThanOrEqualTo(4.5),
+          reason: '$color on $background',
+        );
+      }
+    });
+
     test('type, $name', () {
       final text = theme.textTheme;
 

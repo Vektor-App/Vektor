@@ -5,6 +5,7 @@ import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../money_text.dart';
 import '../theme.dart';
+import '../whole_words.dart';
 
 /// Gives the accounts and their balances to [builder]. The accounts are null
 /// until they are read; a balance that the server has not sent is not there.
@@ -72,11 +73,11 @@ class AccountRow extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(account.name, style: textTheme.bodyLarge),
+                      WholeWords(account.name, style: textTheme.bodyLarge!),
                       if (text case final text?)
-                        Text(
+                        WholeWords(
                           text,
-                          style: textTheme.bodySmall?.copyWith(
+                          style: textTheme.bodySmall!.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -91,9 +92,12 @@ class AccountRow extends StatelessWidget {
                     ],
                   ),
                   if (balance case final balance?)
-                    Text(
-                      moneyText(context, balance),
-                      style: textTheme.titleMedium,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        moneyText(context, balance),
+                        style: textTheme.titleMedium,
+                      ),
                     ),
                 ],
               ),

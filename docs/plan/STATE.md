@@ -214,7 +214,7 @@
 | 2026-12-24 | "Mark as everyday" is stored as the assignment `Everyday`: a decision, not a purpose, the transaction stays in the everyday spending. When a payment is undone, such a transaction stays everyday and does not go back to the review | orchestrator, to be confirmed by the user | docs/design.md §4.1, §4.3 |
 | 2026-12-24 | A kept "other income" entered by hand can be edited and deleted, like "other large" | orchestrator, to be confirmed by the user | docs/design.md §4.1 |
 | 2026-12-24 | A large difference of a balance has "Save and review" and "Save, review later"; without a connection there is only "Save" | orchestrator, to be confirmed by the user | docs/ui.md |
-| 2026-12-24 | A decided card stays in its place, as high as it was, with "Undo", until the user leaves the section; without a connection the queue can only be read | orchestrator, to be confirmed by the user | docs/ui.md |
+| 2026-12-24 | A decided card shrinks to a line with "Undo" in its place, until the user leaves the section: keeping its height left large empty blocks. A second fast tap is not stopped after the decision is sent, "Undo" is enough; without a connection the queue can only be read | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | `Unassign` names the assignment that the user undoes, so a decision of another device is not undone unseen; an undone decision waits again whatever its amount | orchestrator, to be confirmed by the user | docs/design.md §4.1 |
 
 ## Open questions

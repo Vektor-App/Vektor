@@ -6,11 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/local_db.dart';
-import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/review/decided_card.dart';
+import 'package:vektor_app/src/ui/review/review_card.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -25,11 +26,15 @@ void main() {
   Map<String, Object?> payload(AppHarness app) =>
       app.server.applied.last['payload']! as Map<String, Object?>;
 
-  /// The card with [amount], or what is in it.
+  final anyCard = find.byWidgetPredicate(
+    (widget) => widget is ReviewCard || widget is DecidedCard,
+  );
+
+  /// The card with [amount], also decided, or what is in it.
   Finder card(String amount, [String? text]) {
     final whole = find.ancestor(
-      of: find.text(amount),
-      matching: find.byType(AppCard),
+      of: find.textContaining(RegExp('^${RegExp.escape(amount)}(:|\$)')),
+      matching: anyCard,
     );
 
     return text == null
@@ -43,10 +48,7 @@ void main() {
         find.text('Saving').evaluate().isEmpty &&
         app.tester
             .widgetList<TextButton>(
-              find.descendant(
-                of: find.byType(AppCard),
-                matching: find.byType(TextButton),
-              ),
+              find.descendant(of: anyCard, matching: find.byType(TextButton)),
             )
             .every((button) => button.enabled),
   );
@@ -227,30 +229,63 @@ void main() {
       await app.tap(card('+320.00', 'Other income'));
       await app.waitFor(find.text('Nothing to review'));
       await waitForChoices(app);
-      expect(find.text('+320.00: other income').hitTestable(), findsOneWidget);
+      expect(find.text('Nothing to review').hitTestable(), findsOneWidget);
     });
 
-    testApp('runs one at a time', (tester, app) async {
+    testApp('runs one at a time, until its card is the line', (
+      tester,
+      app,
+    ) async {
       final answer = Completer<void>();
+      final sync = Completer<void>();
       await openReview(app);
-      app.server.before = (request) =>
-          request == _command ? answer.future : Future.value();
+      await app.tap(card('-240.00', 'Keep as large'));
+      await app.waitFor(card('-240.00', 'Undo'));
+      await waitForChoices(app);
+      app.server
+        ..syncHeld = sync.future
+        ..before = (request) =>
+            request == _command ? answer.future : Future.value();
+      Iterable<TextButton> buttons() => tester.widgetList<TextButton>(
+        find.descendant(of: anyCard, matching: find.byType(TextButton)),
+      );
+      Future<void> tapOthers() async {
+        expect(card('-500.00', 'Saving'), findsOneWidget);
+        expect(buttons().where((button) => button.enabled), isEmpty);
 
-      await app.tap(card('-240.00', 'Mark as everyday'));
-      expect(card('-240.00', 'Saving'), findsOneWidget);
-
-      for (final button in tester.widgetList<TextButton>(
-        find.descendant(
-          of: find.byType(AppCard),
-          matching: find.byType(TextButton),
-        ),
-      )) {
-        expect(button.enabled, isFalse);
+        for (final (amount, action) in [
+          ('-500.00', 'Keep as large'),
+          ('+320.00', 'Mark as everyday'),
+          ('-240.00', 'Undo'),
+        ]) {
+          await app.act(
+            () => tester.tap(card(amount, action), warnIfMissed: false),
+          );
+        }
       }
 
+      await app.tap(card('-500.00', 'Mark as everyday'));
+      await tapOthers();
       answer.complete();
-      await app.waitFor(find.text('-240.00: marked as everyday'));
-      expect(app.server.applied, hasLength(1));
+      await app.waitUntil(() => app.server.applied.length > 1);
+      await app.settle();
+      // The change is not here yet.
+      await tapOthers();
+      sync.complete();
+
+      for (
+        var i = 0;
+        i < 200 && card('-500.00', 'Undo').evaluate().isEmpty;
+        i++
+      ) {
+        expect(buttons().where((button) => button.enabled), isEmpty);
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+      }
+
+      expect(card('-500.00', 'Undo'), findsOneWidget);
+      await waitForChoices(app);
+      expect(app.server.applied, hasLength(2));
     });
 
     testApp('S-15b that another device has made first is not an error', (
@@ -381,7 +416,8 @@ void main() {
         await app.tap(card(amount, action));
         await app.waitFor(card(amount, 'Undo'));
         await waitForChoices(app);
-        expect(tester.getSize(card(amount)).height, height);
+        // Only the line is left.
+        expect(tester.getSize(card(amount)).height, lessThan(height / 2));
         expect(find.bySemanticsLabel('Undo, $amount'), findsOneWidget);
 
         await app.tap(card(amount, 'Undo'));
@@ -412,8 +448,8 @@ void main() {
         await waitForChoices(app);
       }
 
-      expect(find.text('Nothing to review'), findsOneWidget);
-      expect(find.text('Undo'), findsNWidgets(3));
+      expect(find.text('Nothing to review').hitTestable(), findsOneWidget);
+      expect(find.text('Undo').hitTestable(), findsNWidgets(3));
       await app.tap(card('-500.00', 'Undo'));
       await app.waitFor(find.text('1 thing to review'));
       expect(find.text('Nothing to review'), findsNothing);
@@ -440,6 +476,32 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testApp('that failed after the last decision says so on the screen', (
+      tester,
+      app,
+    ) async {
+      await openReview(app);
+      tester.view.physicalSize = const Size(320, 480);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+
+      for (final amount in ['-500.00', '+320.00', '-240.00']) {
+        await app.tap(card(amount, 'Mark as everyday'));
+        await app.waitFor(card(amount, 'Undo'));
+        await waitForChoices(app);
+      }
+
+      app.server
+        ..losesAnswerTo = _command
+        ..syncHeld = Completer<void>().future;
+      await app.tap(card('-240.00', 'Undo'));
+      await app.waitFor(card('-240.00', 'Server unavailable'));
+      await waitForChoices(app);
+      await app.settle();
+
+      expect(find.text('Server unavailable').hitTestable(), findsOneWidget);
     });
 
     testApp('whose answer was lost can be repeated', (tester, app) async {
@@ -484,40 +546,6 @@ void main() {
       );
     });
   });
-
-  for (final (name, size, scale) in [
-    ('a phone', const Size(390, 844), 1.0),
-    ('a small phone, a large font', const Size(320, 700), 2.0),
-    ('a wide window', const Size(1440, 900), 1.0),
-  ]) {
-    testApp('a second fast tap decides nothing more: $name', (
-      tester,
-      app,
-    ) async {
-      await openReview(app);
-      tester.view.physicalSize = size;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      await tester.pumpAndSettle();
-
-      for (final (index, (amount, action)) in [
-        ('-500.00', 'Mark as everyday'),
-        ('+320.00', 'Other income'),
-        ('-240.00', 'Keep as large'),
-      ].indexed) {
-        await tester.ensureVisible(card(amount, action));
-        await tester.pumpAndSettle();
-        final place = tester.getCenter(card(amount, action));
-        await app.act(() => tester.tapAt(place));
-        await app.waitFor(card(amount, 'Undo'));
-        await waitForChoices(app);
-
-        await app.act(() => tester.tapAt(place));
-        await app.settle();
-
-        expect(app.server.applied, hasLength(index + 1), reason: amount);
-      }
-    });
-  }
 
   testApp('after an app update the queue is not called empty', (
     tester,

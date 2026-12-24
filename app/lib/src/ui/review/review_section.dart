@@ -20,7 +20,6 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'decided_card.dart';
-import 'keeps_height.dart';
 import 'review_builder.dart';
 import 'review_card.dart';
 
@@ -214,12 +213,31 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           title: texts.historyUnsent,
           text: texts.reviewUnsentText,
         ),
+      if (waiting.isEmpty)
+        if (!widget.data.isLoaded)
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.historyNotLoaded,
+            text: texts.historyNotLoadedText,
+          )
+        else if (!shown.hasUnsent)
+          // Above what was decided, so that it is seen after the last decision.
+          SeenWhole(
+            // The refusal of an "Undo" is below.
+            hasMessage: error == null,
+            child: EmptyState(
+              isDone: true,
+              title: texts.reviewEmpty,
+              text: texts.reviewEmptyText,
+            ),
+          )
+        else if (!isOffline)
+          AppCard(child: Text(texts.devicesLoading)),
       for (final transaction in transactions)
         if (waiting.containsKey(transaction.id) ||
             decided.containsKey(transaction.id))
           _Place(
             key: ValueKey(transaction.id),
-            keepsHeight: _decided.containsKey(transaction.id) && !isOffline,
             builder: (takeFocus) {
               final isLast = transaction.id == _last?.id;
               final isUndo = isLast && _last!.isUndo;
@@ -231,7 +249,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
 
               if (decided[transaction.id] case final choice?) {
                 return DecidedCard(
-                  summary: summaryOf(transaction),
+                  transaction: transaction,
+                  currency: widget.currency,
                   choice: choice,
                   isLast: isLast,
                   isRunning: isRunning && isUndo,
@@ -266,44 +285,24 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
               );
             },
           ),
-      if (waiting.isEmpty)
-        if (!widget.data.isLoaded)
-          WarningBlock(
-            tone: Tone.info,
-            title: texts.historyNotLoaded,
-            text: texts.historyNotLoadedText,
-          )
-        else if (!shown.hasUnsent)
-          EmptyState(
-            isDone: true,
-            title: texts.reviewEmpty,
-            text: texts.reviewEmptyText,
-          )
-        else if (!isOffline)
-          AppCard(child: Text(texts.devicesLoading)),
     ];
   }
 }
 
 /// A transaction in the list, first to decide about and then decided.
 class _Place extends StatelessWidget {
-  const _Place({required this.keepsHeight, required this.builder, super.key});
-
-  final bool keepsHeight;
+  const _Place({required this.builder, super.key});
 
   /// `takeFocus` is for a button that will be gone: the keyboard goes on from
   /// this place.
   final Widget Function(VoidCallback takeFocus) builder;
 
   @override
-  Widget build(BuildContext context) => KeepsHeight(
-    keeps: keepsHeight,
-    child: Focus(
-      skipTraversal: true,
-      includeSemantics: false,
-      child: Builder(
-        builder: (context) => builder(Focus.of(context).requestFocus),
-      ),
+  Widget build(BuildContext context) => Focus(
+    skipTraversal: true,
+    includeSemantics: false,
+    child: Builder(
+      builder: (context) => builder(Focus.of(context).requestFocus),
     ),
   );
 }

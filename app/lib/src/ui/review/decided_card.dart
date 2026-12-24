@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../app_card.dart';
+import '../../local/account_transaction.dart';
 import '../history/transaction_text.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
@@ -10,10 +10,11 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'review_card.dart';
 
-/// In the place of a [ReviewCard]: what the transaction is now.
+/// The line in the place of a [ReviewCard]: what the transaction is now.
 class DecidedCard extends StatelessWidget {
   const DecidedCard({
-    required this.summary,
+    required this.transaction,
+    required this.currency,
     required this.choice,
     required this.isLast,
     required this.isRunning,
@@ -22,7 +23,10 @@ class DecidedCard extends StatelessWidget {
     super.key,
   });
 
-  final ReviewSummary summary;
+  final AccountTransaction transaction;
+
+  /// Of the account.
+  final Currency currency;
 
   /// Of the user. What the transaction is can be another decision, made before.
   final ReviewChoice choice;
@@ -42,11 +46,7 @@ class DecidedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final transaction = summary.transaction;
-    final amount = signedText(
-      context,
-      Money(transaction.minor, summary.currency),
-    );
+    final amount = signedText(context, Money(transaction.minor, currency));
     final title = switch ((choice, transaction.assignment)) {
       (ReviewChoice.everyday, Everyday()) => texts.reviewDoneEveryday(amount),
       (ReviewChoice.keep, LargeOther()) => texts.reviewDoneLarge(amount),
@@ -54,40 +54,35 @@ class DecidedCard extends StatelessWidget {
       _ => null,
     };
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
-        children: [
-          summary,
-          ?refusal,
-          // Without the [summary]: the less it scrolls, the less a second fast
-          // tap can hit "Undo".
-          SeenWhole(
-            hasMessage: isLast,
-            child: Semantics(
-              liveRegion: true,
-              child: WarningBlock(
-                tone: title == null ? Tone.info : Tone.ok,
-                title: title ?? texts.reviewDoneBefore(amount),
-                text: title == null
-                    ? transactionKindText(texts, transaction)
-                    : null,
-                actions: [
-                  if (canUndoReview(transaction.assignment))
-                    TextButton(
-                      onPressed: onUndo,
-                      child: Text(
-                        isRunning ? texts.planUndoRunning : texts.undo,
-                        semanticsLabel: '${texts.undo}, $amount',
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        ?refusal,
+        SeenWhole(
+          hasMessage: isLast,
+          child: Semantics(
+            liveRegion: true,
+            child: WarningBlock(
+              tone: title == null ? Tone.info : Tone.ok,
+              title: title ?? texts.reviewDoneBefore(amount),
+              text: title == null
+                  ? transactionKindText(texts, transaction)
+                  : null,
+              actions: [
+                if (canUndoReview(transaction.assignment))
+                  TextButton(
+                    onPressed: onUndo,
+                    child: Text(
+                      isRunning ? texts.planUndoRunning : texts.undo,
+                      semanticsLabel: '${texts.undo}, $amount',
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

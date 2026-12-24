@@ -13,6 +13,10 @@ pre-commit:
       glob: "*.{dart,yaml,lock}"
       run: dart run tool/code_rules.dart
 
+    l10n:
+      glob: "app/{l10n.yaml,lib/l10n/*}"
+      run: tool/check_l10n.sh
+
     # Unit tests of changed packages. A package without tests yet is skipped:
     # the test runners fail when they find nothing.
     test-tool:

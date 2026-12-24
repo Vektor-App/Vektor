@@ -6,7 +6,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('app starts and shows "server is up"', (tester) async {
-    app.main();
+    await app.main();
     await tester.pump();
 
     // Real network: the answer comes in real time, not in pumped time.

@@ -1,0 +1,506 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show OrderingTerm, TableInfo, Value;
+import 'package:drift/native.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import 'package:test/test.dart';
+import 'package:vektor_app/src/local/local_db.dart';
+import 'package:vektor_app/src/local/server_url.dart';
+import 'package:vektor_app/src/local/session_prefs.dart';
+import 'package:vektor_core/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
+
+import '../../../packages/vektor_sync/test/support/commands.dart';
+import '../../../packages/vektor_sync/test/support/replica_store_contract.dart';
+
+const _anna = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+const _boris = '9b2d7c1a-6e5f-4a3b-8c9d-1e2f3a4b5c6d';
+
+void main() {
+  late FakeClock clock;
+  late Directory directory;
+  late File file;
+
+  setUp(() {
+    clock = FakeClock(DateTime.utc(2026, 12, 24));
+    directory = Directory.systemTemp.createTempSync('local_db_test');
+    file = File(p.join(directory.path, 'vektor.sqlite'));
+  });
+  tearDown(() => directory.deleteSync(recursive: true));
+
+  Future<LocalDb> load(LocalDb db) async {
+    addTearDown(db.close);
+    await db.load();
+
+    return db;
+  }
+
+  Future<LocalDb> openFile() => load(LocalDb(NativeDatabase(file), clock));
+
+  Future<Map<String, Object?>?> readRow(
+    LocalDb db,
+    String entity,
+    String id,
+  ) async {
+    final TableInfo<ReplicaTable, ReplicaRow> table = switch (entity) {
+      'users' => db.users,
+      'sessions' => db.sessions,
+      _ => throw ArgumentError.value(entity),
+    };
+    final query = db.select(table)..where((row) => row.id.equals(id));
+
+    return switch (await query.getSingleOrNull()) {
+      ReplicaRow(:final json) => jsonDecode(json) as Map<String, Object?>,
+      null => null,
+    };
+  }
+
+  /// Every entry in the order of creation, with the failed ones.
+  Future<List<OutboxEntry>> readOutbox(LocalDb db) async {
+    final query = db.select(db.outbox)
+      ..orderBy([(row) => OrderingTerm(expression: row.seq)]);
+
+    return [
+      for (final row in await query.get())
+        OutboxEntry(
+          CommandCodec.decode(jsonDecode(row.command)),
+          failure: switch (row.failure) {
+            null => null,
+            final failure => _readFailure(jsonDecode(failure)),
+          },
+        ),
+    ];
+  }
+
+  Future<List<CommandId>> pendingIds(LocalDb db) async => [
+    for (final entry in await db.pending()) entry.command.id,
+  ];
+
+  SyncBatch users(int rev, Map<String, String> languages) => SyncBatch(
+    rev: rev,
+    changes: [
+      for (final MapEntry(key: id, value: language) in languages.entries)
+        Change(
+          entity: 'users',
+          id: id,
+          op: ChangeOp.upsert,
+          row: {'login': id, 'language': language},
+        ),
+    ],
+    hasMore: false,
+  );
+
+  group('contract', () {
+    testReplicaStore((clock) async {
+      final db = await load(LocalDb(NativeDatabase.memory(), clock));
+
+      return (
+        db,
+        (String entity, String id) => readRow(db, entity, id),
+        () => readOutbox(db),
+      );
+    });
+  });
+
+  group('outbox', () {
+    const refusal = DomainError(DomainErrorCode.invalidPayload, {
+      'field': 'payload.timeZone',
+    });
+
+    test('a refused command stays with the reason after a restart', () async {
+      final db = await openFile();
+      await db.enqueue(testCommand(0));
+      await db.markFailed(testCommand(0).id, refusal);
+      await db.close();
+
+      final entry = (await readOutbox(await openFile())).single;
+
+      expect(
+        CommandCodec.encode(entry.command),
+        CommandCodec.encode(testCommand(0)),
+      );
+      expect(entry.failure!.code, refusal.code);
+      expect(entry.failure!.params, refusal.params);
+    });
+
+    test('a refused command that is recorded again is not sent', () async {
+      final db = await openFile();
+      await db.enqueue(testCommand(0));
+      await db.markFailed(testCommand(0).id, refusal);
+
+      await db.enqueue(testCommand(0));
+
+      expect(await db.pending(), isEmpty);
+      expect((await readOutbox(db)).single.failure!.code, refusal.code);
+    });
+
+    test(
+      'an entry that cannot be read stays and does not stop the others',
+      () async {
+        final db = await openFile();
+        await db.enqueue(testCommand(0));
+
+        for (final (id, command) in [
+          ('newer', '{"id": "$_anna", "type": "flyToMoon", "payload": {}}'),
+          ('broken', '{"id": '),
+        ]) {
+          await db
+              .into(db.outbox)
+              .insert(OutboxCompanion.insert(commandId: id, command: command));
+        }
+
+        await db.enqueue(testCommand(1));
+
+        expect(await pendingIds(db), [testCommand(0).id, testCommand(1).id]);
+        expect(await db.select(db.outbox).get(), hasLength(4));
+      },
+    );
+  });
+
+  group('upgrade', () {
+    Future<void> fill() async {
+      final db = await openFile();
+      await db.applyBatch(users(7, {_anna: 'ru'}));
+      await db.into(db.feedCache).insert(FeedCacheCompanion.insert(json: '{}'));
+      await db.enqueue(testCommand(0));
+      await db.enqueue(testCommand(1));
+      await db.markFailed(
+        testCommand(1).id,
+        const DomainError(DomainErrorCode.futureDate),
+      );
+      await db.close();
+    }
+
+    Future<void> expectUpgraded(LocalDb db) async {
+      expect(db.rev, 0);
+      expect(await readRow(db, 'users', _anna), isNull);
+      expect(await db.watchFeed().first, isNull);
+      expect(await pendingIds(db), [testCommand(0).id]);
+      expect(await db.select(db.outbox).get(), hasLength(2));
+      expect(db.lastSyncAt, clock.now());
+    }
+
+    test('keeps the outbox and loads the replica again', () async {
+      await fill();
+
+      final db = await load(_NextVersion(NativeDatabase(file), clock));
+
+      await expectUpgraded(db);
+      await db.applyBatch(users(8, {_anna: 'en'}));
+      expect(await readRow(db, 'users', _anna), isNotNull);
+      expect(db.rev, 8);
+    });
+
+    test('gives a changed replica table its new columns', () async {
+      await fill();
+      // As if the old version had another table, and none for sessions.
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE users')
+        ..execute('CREATE TABLE users (id TEXT, name TEXT NOT NULL)')
+        ..execute("INSERT INTO users VALUES ('1', 'anna')")
+        ..execute('DROP TABLE sessions')
+        ..close();
+
+      final db = await load(_NextVersion(NativeDatabase(file), clock));
+
+      await expectUpgraded(db);
+      expect(await db.select(db.sessions).get(), isEmpty);
+    });
+
+    test('that fails in the middle loses nothing and is repeated', () async {
+      await fill();
+      // Something the migration trips over after it has dropped tables.
+      sqlite3.open(file.path)
+        ..execute('ALTER TABLE sync_state RENAME TO hidden')
+        ..execute('CREATE VIEW sync_state AS SELECT * FROM hidden')
+        ..close();
+      final broken = _NextVersion(NativeDatabase(file), clock);
+      await expectLater(broken.load(), throwsA(anything));
+      await broken.close();
+
+      final raw = sqlite3.open(file.path);
+      expect(raw.select('SELECT * FROM users'), hasLength(1));
+      expect(raw.select('SELECT * FROM feed_cache'), hasLength(1));
+      expect(raw.select('SELECT * FROM outbox'), hasLength(2));
+      raw
+        ..execute('DROP VIEW sync_state')
+        ..execute('ALTER TABLE hidden RENAME TO sync_state')
+        ..close();
+
+      await expectUpgraded(
+        await load(_NextVersion(NativeDatabase(file), clock)),
+      );
+    });
+
+    test('back to an older version keeps the outbox too', () async {
+      await fill();
+      final newer = await load(_NextVersion(NativeDatabase(file), clock));
+      await newer.applyBatch(users(8, {_anna: 'en'}));
+      await newer.close();
+
+      await expectUpgraded(await openFile());
+    });
+  });
+
+  test('every user on every server has an own file', () async {
+    PathProviderPlatform.instance = _SupportDirectory(directory.path);
+    final server = ServerUrl.parse('https://vektor.example.org');
+
+    for (final (serverUrl, login) in [
+      (server, 'anna'),
+      (server, 'Anna'),
+      (ServerUrl.parse('https://vektor.example.com'), 'anna'),
+    ]) {
+      final db = await LocalDb.open(serverUrl, login, clock);
+      expect(db.rev, 0);
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+      await db.close();
+    }
+
+    final names = [for (final f in directory.listSync()) p.basename(f.path)];
+    expect(names, hasLength(3));
+    expect(names, everyElement(matches(r'^[0-9a-f]{64}\.sqlite$')));
+
+    final db = await LocalDb.open(server, 'anna', clock);
+    expect(db.rev, 1);
+    await db.wipe();
+    expect(directory.listSync(), hasLength(2));
+  });
+
+  test('test_token_not_in_localdb', () async {
+    PathProviderPlatform.instance = _SupportDirectory(directory.path);
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      {},
+    );
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final prefs = await SessionPrefs.open(SeededRandomSource(1));
+    final server = ServerUrl.parse('https://vektor.example.org');
+    await prefs.saveSession(
+      serverUrl: server,
+      login: 'anna',
+      token: 'secret-token',
+    );
+
+    final db = await LocalDb.open(prefs.serverUrl!, prefs.login!, clock);
+    await db.applyBatch(users(1, {_anna: 'ru'}));
+    await db.enqueue(testCommand(0));
+    await db.close();
+
+    final content = [
+      for (final file in directory.listSync().cast<File>())
+        latin1.decode(file.readAsBytesSync()),
+    ].join();
+    expect(content, contains(testCommand(0).id.value));
+    expect(content, isNot(contains('secret-token')));
+  });
+
+  test('a row with an unknown value stays and is not shown', () async {
+    final db = await openFile();
+    final languages = db.watchRows(
+      db.users,
+      (row) => Language.values.firstWhere(
+        (language) => language.name == row['language'],
+        orElse: () => throw DomainError.invalidPayload('language'),
+      ),
+    );
+
+    await db.applyBatch(users(1, {_anna: 'ru', _boris: 'uk'}));
+    // The type of a newer server.
+    await db.applyBatch(
+      const SyncBatch(
+        rev: 2,
+        changes: [
+          Change(
+            entity: 'sessions',
+            id: _anna,
+            op: ChangeOp.upsert,
+            row: {'type': 'rocket', 'fuel': 1},
+          ),
+          Change(
+            entity: 'sessions',
+            id: _boris,
+            op: ChangeOp.upsert,
+            row: {
+              'type': 'peopleLine',
+              'amount': {'minor': 100, 'currency': 'EUR'},
+            },
+          ),
+        ],
+        hasMore: false,
+      ),
+    );
+    final items = db.watchRows(db.sessions, PlanItemData.fromJson);
+
+    expect(await languages.first, [Language.ru]);
+    expect(await readRow(db, 'users', _boris), containsPair('language', 'uk'));
+    expect(await items.first, [isA<PeopleLine>()]);
+    expect(await readRow(db, 'sessions', _anna), {'type': 'rocket', 'fuel': 1});
+  });
+
+  test('watchFeed is one stream with the cached feed', () async {
+    final db = await openFile();
+    expect(db.watchFeed(), same(db.watchFeed()));
+    expect(await db.watchFeed().first, isNull);
+
+    final feeds = expectLater(
+      db.watchFeed(),
+      emitsInOrder([
+        null,
+        {'rev': 1},
+        null,
+      ]),
+    );
+    await pumpEventQueue();
+    final cache = db.into(db.feedCache);
+    await cache.insert(FeedCacheCompanion.insert(json: '{"rev": 1}'));
+    expect(await db.watchFeed().first, {'rev': 1});
+    await cache.insertOnConflictUpdate(
+      FeedCacheCompanion.insert(id: const Value(1), json: '{"rev"'),
+    );
+    await feeds;
+  });
+
+  group('two tabs', () {
+    late LocalDb first;
+    late LocalDb second;
+
+    setUp(() async {
+      first = await openFile();
+      second = await openFile();
+      await first.applyBatch(users(5, {_anna: 'ru'}));
+      // The first request of the second tab started at 0.
+      await second.applyBatch(users(5, {_anna: 'ru'}));
+    });
+
+    test('an old batch does not move the database back', () async {
+      await first.applyBatch(users(7, {_anna: 'en'}));
+
+      await second.applyBatch(users(6, {_anna: 'ru'}));
+
+      expect(second.rev, 7);
+      expect(
+        await readRow(second, 'users', _anna),
+        containsPair('language', 'en'),
+      );
+      expect((await openFile()).rev, 7);
+    });
+
+    test(
+      'a database emptied by the other tab is loaded from the start',
+      () async {
+        await load(_NextVersion(NativeDatabase(file), clock));
+
+        // Holds only what has changed after 5.
+        await second.applyBatch(users(6, {_boris: 'ru'}));
+
+        expect(second.rev, 0);
+        expect(await readRow(second, 'users', _boris), isNull);
+
+        await second.applyBatch(users(6, {_anna: 'ru', _boris: 'ru'}));
+        expect(second.rev, 6);
+        expect(await readRow(second, 'users', _anna), isNotNull);
+      },
+    );
+  });
+
+  group('wipe', () {
+    test('leaves nothing on the disk', () async {
+      final db = await load(
+        LocalDb(NativeDatabase(file), clock, deleteFile: file.delete),
+      );
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+      await db.enqueue(testCommand(0));
+
+      await db.wipe();
+
+      expect(directory.listSync(), isEmpty);
+      expect(db.rev, 0);
+      expect(db.lastSyncAt, isNull);
+      await db.wipe();
+    });
+
+    test(
+      'that cannot delete the file has emptied it and is repeatable',
+      () async {
+        var isLocked = true;
+        final db = await load(
+          LocalDb(
+            NativeDatabase(file),
+            clock,
+            deleteFile: () async {
+              if (isLocked) throw const FileSystemException('locked');
+              await file.delete();
+            },
+          ),
+        );
+        await db.applyBatch(users(1, {_anna: 'ru'}));
+        await db.enqueue(testCommand(0));
+
+        await expectLater(db.wipe(), throwsA(isA<FileSystemException>()));
+
+        final content = latin1.decode(file.readAsBytesSync());
+        expect(content, isNot(contains(_anna)));
+        expect(content, isNot(contains(testCommand(0).id.value)));
+        final next = await openFile();
+        expect(next.rev, 0);
+        expect(await next.pending(), isEmpty);
+        await next.close();
+
+        isLocked = false;
+        await db.wipe();
+        expect(directory.listSync(), isEmpty);
+      },
+    );
+
+    test('all or nothing', () async {
+      final db = await openFile();
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+      await db.enqueue(testCommand(0));
+      await db.customStatement(
+        'CREATE TRIGGER refuse BEFORE DELETE ON outbox '
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+
+      await expectLater(db.wipe(), throwsA(anything));
+
+      expect(db.rev, 1);
+      expect(await readRow(db, 'users', _anna), isNotNull);
+      expect(await pendingIds(db), [testCommand(0).id]);
+
+      await db.customStatement('DROP TRIGGER refuse');
+      await db.wipe();
+      expect(await openFile().then(pendingIds), isEmpty);
+    });
+  });
+}
+
+DomainError _readFailure(Object? json) => switch (json) {
+  {'code': final String code, 'params': final Map<String, Object?> params} =>
+    DomainError(DomainErrorCode.values.byName(code), params),
+  _ => throw FormatException('$json'),
+};
+
+class _NextVersion extends LocalDb {
+  _NextVersion(super.e, super._clock);
+
+  @override
+  int get schemaVersion => super.schemaVersion + 1;
+}
+
+class _SupportDirectory extends PathProviderPlatform {
+  _SupportDirectory(this._path);
+
+  final String _path;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => _path;
+}

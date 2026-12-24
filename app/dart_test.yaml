@@ -1,0 +1,5 @@
+tags:
+  # The capture harness: needs the test server (tool/with_server.sh).
+  harness:
+  # Pictures: made and compared on Linux only.
+  golden:

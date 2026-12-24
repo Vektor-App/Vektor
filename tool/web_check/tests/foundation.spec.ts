@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { type Page, test as plainTest } from '@playwright/test';
+import { expect, test } from './csp.ts';
+
+const url = `http://localhost:${process.env.FOUNDATION_PORT}`;
+
+/** Flutter draws on a canvas and builds the DOM text only for this button. */
+const showText = (page: Page) =>
+  page
+    .getByRole('button', { name: 'Enable accessibility' })
+    .dispatchEvent('click');
+
+test('two tabs share the database with no CSP violation', async ({
+  context,
+  page,
+}) => {
+  const loaded: string[] = [];
+  context.on('response', (response) => {
+    loaded.push(new URL(response.url()).pathname);
+  });
+
+  await page.goto(url);
+  await showText(page);
+  await expect(page.getByText('token: null, rev: 0, unsent: 0')).toBeVisible();
+
+  const secondTab = await context.newPage();
+  await secondTab.goto(url);
+  await showText(secondTab);
+  await expect(
+    secondTab.getByText('token: test, rev: 1, unsent: 1'),
+  ).toBeVisible();
+
+  expect(loaded).toContain('/drift_worker.js');
+  expect(loaded).toContain('/sqlite3.wasm');
+});
+
+// Without the watch for CSP violations: its debugging session keeps the worker
+// of the closed page alive, and that worker keeps the database locked.
+plainTest(
+  'the data and the token are there after a reload',
+  async ({ page }) => {
+    await page.goto(url);
+    await showText(page);
+    await expect(
+      page.getByText('token: null, rev: 0, unsent: 0'),
+    ).toBeVisible();
+
+    await page.reload();
+    await showText(page);
+    await expect(
+      page.getByText('token: test, rev: 1, unsent: 1'),
+    ).toBeVisible();
+  },
+);
+
+test('the sign of every currency is drawn', async ({ page }) => {
+  test.slow();
+
+  const source = readFileSync(
+    '../../packages/vektor_core/lib/src/money/currency.dart',
+    'utf8',
+  );
+  const codes = [...source.matchAll(/^ {2}'([A-Z]{3})'/gm)].map((m) => m[1]);
+  expect(codes.length).toBeGreaterThan(150);
+  const signs = codes.map((currency) =>
+    new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+    })
+      .formatToParts(1)
+      .find((part) => part.type === 'currency'),
+  );
+  const texts = new Set(signs.map((sign) => sign?.value ?? ''));
+  expect(texts).toContain('₴');
+
+  const fonts: string[] = [];
+  const undrawn: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/fonts/')) {
+      fonts.push(`${response.status()} ${pathname}`);
+    }
+  });
+  page.on('console', (message) => {
+    if (message.text().includes('Could not find a set of Noto fonts')) {
+      undrawn.push(page.url());
+    }
+  });
+
+  // Every sign alone: the engine picks a font for all the characters of a page,
+  // and one of several fonts may have the sign. ASCII needs no other font.
+  for (const text of texts) {
+    if (/^[ -~]+$/.test(text)) continue;
+
+    await page.goto(`${url}/?text=${encodeURIComponent(text)}`);
+    await showText(page);
+    await expect(page.getByText(text)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  }
+
+  expect(fonts).not.toEqual([]);
+  expect(fonts.filter((font) => !font.startsWith('200 '))).toEqual([]);
+  expect(undrawn).toEqual([]);
+});

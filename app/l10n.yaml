@@ -1,0 +1,9 @@
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false
+format: true
+# gen-l10n still names the Material library of the SDK (D-19).
+header: "// ignore_for_file: deprecated_member_use"
+# Checked by tool/check_l10n.sh: it must be empty.
+untranslated-messages-file: .dart_tool/untranslated.json

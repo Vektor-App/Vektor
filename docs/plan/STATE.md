@@ -155,6 +155,8 @@
 | 2026-12-24 | `stop()` does not cut a command that is already being sent, so a record made just before the app is closed still leaves the device; a request takes at most 30 s | orchestrator, to be confirmed by the user | design.md §4.2, §8 |
 | 2026-12-24 | An account whose transactions are all deleted or cancelled can only be archived: the history refers to them | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | While a currency has no threshold, every transaction in it is everyday and the screen asks for the threshold | orchestrator, to be confirmed by the user | plan/implementation.md phase 18 |
+| 2026-12-24 | Generated code (texts, database) is committed, CI fails when it is out of date | orchestrator, to be confirmed by the user | plan/implementation.md phase 13 |
+| 2026-12-24 | The macOS app keeps the token in the login Keychain: the data protection Keychain needs a paid signature | orchestrator, to be confirmed by the user | design.md §4.6 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -224,4 +226,5 @@
 | 10 — Command pipeline | ✅ | all local commands green, 2 review rounds | idle expiry, `last_seen_at` and the purge of ended sessions taken from phase 9; currencies and thresholds of `UpdateSettings` wait for phase 15 | 2026-12-24 |
 | 11 — Sync endpoint | ✅ | all local commands green, 1 review round without a defect in the code | sync rows use the column names; a closed connection is noticed only when the wait ends (≤ 25 s); after a rollback an entity unknown to the old image makes sync answer 500 | 2026-12-24 |
 | 12 — `vektor_sync` | ✅ | all local commands green, 2 review rounds | most tests were written after the code and proved by breaks; the first request of `run` does not wait; the server of S-28g runs inside the test with held timers | 2026-12-24 |
+| 13 — App foundation | ✅ | all local commands green; the Keychain prompt after an update with another ad-hoc signature still to be checked by the user | the drift worker is the official release file with a checksum; on the web `wipe()` empties the database, the file stays; the backup exclusion on iOS has no automated test | 2026-12-24 |
 | 15 — Accounts and settings on the server | ✅ | all local commands green, 1 review round without blocker or major | the server creates the account id and returns it; the first balance is stored as `available`; `compat` runs only in CI | 2026-12-24 |

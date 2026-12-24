@@ -1,0 +1,308 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart';
+import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
+
+import 'open_native.dart' if (dart.library.js_interop) 'open_web.dart';
+import 'server_url.dart';
+
+part 'local_db.g.dart';
+
+/// Rows of one entity as the server has sent them, so an app update can read
+/// what this version cannot (design §4.3).
+abstract class ReplicaTable extends Table {
+  TextColumn get id => text()();
+  TextColumn get json => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class ReplicaRow {
+  const ReplicaRow({required this.id, required this.json});
+
+  final String id;
+  final String json;
+}
+
+@UseRowClass(ReplicaRow)
+class Users extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
+class Sessions extends ReplicaTable {}
+
+/// At most one row: the last feed of the server.
+@DataClassName('CachedFeed')
+class FeedCache extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get json => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// At most one row: where the replica ends.
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  IntColumn get rev => integer()();
+
+  /// ISO 8601: the date type of drift has no fractions of a second.
+  TextColumn get lastSyncAt => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('OutboxRow')
+class Outbox extends Table {
+  /// The order of creation.
+  IntColumn get seq => integer().autoIncrement()();
+  TextColumn get commandId => text().unique()();
+  TextColumn get command => text()();
+
+  /// `{code, params}` of the refusal. Such an entry is not sent again.
+  TextColumn get failure => text().nullable()();
+}
+
+typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
+
+const _start = (rev: 0, lastSyncAt: null);
+
+/// The replica and the outbox of one user on one server.
+@DriftDatabase(tables: [Users, Sessions, FeedCache, SyncState, Outbox])
+class LocalDb extends _$LocalDb implements ReplicaStore {
+  /// [load] must be called before anything else.
+  LocalDb(super.e, this._clock, {this._deleteFile = _nothing});
+
+  static Future<LocalDb> open(
+    ServerUrl serverUrl,
+    String login,
+    Clock clock,
+  ) async {
+    final name = sha256.convert(utf8.encode('${serverUrl.uri}\n$login'));
+    final (executor, delete) = await openDatabase('$name');
+    final db = LocalDb(executor, clock, deleteFile: delete);
+    await db.load();
+
+    return db;
+  }
+
+  final Clock _clock;
+  final Future<void> Function() _deleteFile;
+
+  /// By the name of the entity. A new table raises [schemaVersion].
+  late final _replica = {
+    for (final table in <TableInfo<ReplicaTable, ReplicaRow>>[users, sessions])
+      table.actualTableName: table,
+  };
+
+  /// What this instance knows. Another tab can have moved the database on or
+  /// emptied it since: [applyBatch] compares.
+  _SyncPoint _syncPoint = _start;
+
+  Future<void>? _wiping;
+  var _isEmptied = false;
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    // The next sync loads the replica again. What exists only on this device
+    // stays: `createAll` does not touch a table that is there, and a changed one
+    // is migrated here.
+    onUpgrade: (m, from, to) => transaction(() async {
+      for (final table in <TableInfo<Table, Object?>>[
+        ..._replica.values,
+        feedCache,
+      ]) {
+        await m.deleteTable(table.actualTableName);
+      }
+
+      await m.createAll();
+      await update(syncState).write(const SyncStateCompanion(rev: Value(0)));
+    }),
+  );
+
+  /// The cached feed as JSON. Null before the first one, and when it cannot be
+  /// read.
+  late final Stream<Map<String, Object?>?> _feed = select(feedCache)
+      .watchSingleOrNull()
+      .map((feed) => feed == null ? null : _tryRead(() => _decode(feed.json)));
+
+  Future<void> load() async => _syncPoint = await _readSyncPoint();
+
+  @override
+  int get rev => _syncPoint.rev;
+
+  @override
+  DateTime? get lastSyncAt => _syncPoint.lastSyncAt;
+
+  @override
+  Future<void> applyBatch(SyncBatch batch) async {
+    final now = _clock.now();
+
+    _syncPoint = await transaction(() async {
+      final saved = await _readSyncPoint();
+      // Emptied by another tab after this batch was requested: it is only the
+      // end of what is missing now.
+      if (saved.rev < rev) return saved;
+
+      // Another tab has applied more than this batch has.
+      final isOld = batch.rev < saved.rev;
+      final next = (rev: isOld ? saved.rev : batch.rev, lastSyncAt: now);
+      await this.batch((statements) {
+        if (!isOld) batch.changes.forEach(_applyTo(statements));
+
+        statements.insert(
+          syncState,
+          SyncStateCompanion.insert(
+            id: const Value(1),
+            rev: next.rev,
+            lastSyncAt: Value(now.toIso8601String()),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+
+      return next;
+    });
+  }
+
+  @override
+  Future<void> enqueue(Command command) => into(outbox).insert(
+    OutboxCompanion.insert(
+      commandId: command.id.value,
+      command: jsonEncode(CommandCodec.encode(command)),
+    ),
+    onConflict: DoNothing(target: [outbox.commandId]),
+  );
+
+  /// An entry of a newer app version is left out, but stays in the outbox.
+  @override
+  Future<List<OutboxEntry>> pending() async {
+    final rows =
+        await (select(outbox)
+              ..where((row) => row.failure.isNull())
+              ..orderBy([(row) => OrderingTerm(expression: row.seq)]))
+            .get();
+
+    return [
+      for (final row in rows)
+        if (_tryRead(() => CommandCodec.decode(jsonDecode(row.command)))
+            case final command?)
+          OutboxEntry(command),
+    ];
+  }
+
+  @override
+  Future<void> markSent(CommandId id) => _removeFromOutbox(id);
+
+  @override
+  Future<void> markFailed(CommandId id, DomainError error) =>
+      (update(outbox)..where((row) => row.commandId.equals(id.value))).write(
+        OutboxCompanion(
+          failure: Value(
+            jsonEncode({'code': error.code.name, 'params': error.params}),
+          ),
+        ),
+      );
+
+  @override
+  Future<void> discard(CommandId id) => _removeFromOutbox(id);
+
+  /// Always the same stream.
+  Stream<Map<String, Object?>?> watchFeed() => _feed;
+
+  /// The rows of a replica [table], built by [read]. A row that makes it throw
+  /// an [Exception], such as the `invalidPayload` of the readers of vektor_core,
+  /// comes from a newer server and is left out. Call it once and keep the
+  /// stream, not in `build`.
+  Stream<List<T>> watchRows<T extends Object>(
+    TableInfo<ReplicaTable, ReplicaRow> table,
+    T Function(Map<String, Object?> row) read,
+  ) => select(table).watch().map(
+    (rows) => [
+      for (final row in rows) ?_tryRead(() => read(_decode(row.json))),
+    ],
+  );
+
+  /// Deletes everything of the user, also the outbox. The database cannot be
+  /// used afterwards. After an error it can be called again.
+  Future<void> wipe() => _wiping ??= _wipe().onError((error, stack) {
+    _wiping = null;
+    Error.throwWithStackTrace(error!, stack);
+  });
+
+  Future<void> _wipe() async {
+    if (!_isEmptied) {
+      // First at once: a crash before the file is gone leaves an empty database.
+      await transaction(() async {
+        for (final table in allTables) {
+          await delete(table).go();
+        }
+      });
+      _syncPoint = _start;
+      // Deleted rows are still in the free pages of the file.
+      await customStatement('VACUUM');
+      _isEmptied = true;
+    }
+
+    await close();
+    await _deleteFile();
+  }
+
+  void Function(Change) _applyTo(Batch statements) => (change) {
+    final Change(:entity, :id, :op, :row) = change;
+    // The entity of a newer server. The version of the app that knows it
+    // has a higher schema version and loads everything again.
+    final table = _replica[entity];
+    if (table == null) return;
+
+    switch (op) {
+      case ChangeOp.upsert:
+        if (row == null) throw ArgumentError.notNull('row');
+        statements.insert(
+          table,
+          RawValuesInsertable<ReplicaRow>({
+            'id': Variable(id),
+            'json': Variable(jsonEncode(row)),
+          }),
+          mode: InsertMode.insertOrReplace,
+        );
+      case ChangeOp.delete:
+        statements.deleteWhere(table, (row) => row.id.equals(id));
+    }
+  };
+
+  Future<_SyncPoint> _readSyncPoint() async {
+    final row = await select(syncState).getSingleOrNull();
+    if (row == null) return _start;
+
+    final lastSyncAt = row.lastSyncAt;
+
+    return (
+      rev: row.rev,
+      lastSyncAt: lastSyncAt == null ? null : DateTime.parse(lastSyncAt),
+    );
+  }
+
+  Future<void> _removeFromOutbox(CommandId id) =>
+      (delete(outbox)..where((row) => row.commandId.equals(id.value))).go();
+}
+
+Future<void> _nothing() async {}
+
+Map<String, Object?> _decode(String json) =>
+    jsonDecode(json) as Map<String, Object?>;
+
+T? _tryRead<T extends Object>(T Function() read) {
+  try {
+    return read();
+  } on Exception {
+    return null;
+  }
+}

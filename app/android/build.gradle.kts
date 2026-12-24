@@ -13,7 +13,7 @@ allprojects {
 
     // patrol brings a vulnerable http4k. Forced here and not by a constraint of the app,
     // because the plugin itself must be compiled against the same version.
-    configurations.configureEach { resolutionStrategy.force("org.http4k:http4k-core:6.49.0.0") }
+    configurations.configureEach { resolutionStrategy.force("org.http4k:http4k-core:6.61.0.0") }
 
     // Tools of the Android Gradle Plugin (lint, test platform): it sets their versions,
     // with known vulnerabilities, and they are not part of the app.

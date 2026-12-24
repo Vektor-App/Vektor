@@ -7,6 +7,7 @@ import 'l10n/app_localizations.dart';
 import 'src/local/local_db.dart';
 import 'src/local/session_prefs.dart';
 import 'src/ui/app_scope.dart';
+import 'src/ui/start_error_screen.dart';
 import 'src/ui/theme.dart';
 
 // The web build is served by the server itself.
@@ -19,6 +20,31 @@ const _serverUrl = kIsWeb
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(await _start());
+}
+
+Future<Widget> _start() async {
+  final SessionPrefs prefs;
+  final LocalDb? db;
+
+  try {
+    (prefs, db) = await _openData();
+  } on Object catch (error) {
+    // Only the type: the text of a database error can hold data of the user.
+    debugPrint('The start has failed: ${error.runtimeType}');
+
+    return VektorApp(home: StartErrorScreen(error: error));
+  }
+
+  return AppScope(
+    prefs: prefs,
+    db: db,
+    lifecycle: AppLifecycleListener(),
+    child: VektorApp(home: _HealthCheck(isServerUp: _checkHealth())),
+  );
+}
+
+Future<(SessionPrefs, LocalDb?)> _openData() async {
   final prefs = await SessionPrefs.open(SecureRandomSource());
   final db = switch ((prefs.token, prefs.serverUrl, prefs.login)) {
     (_?, final serverUrl?, final login?) => await LocalDb.open(
@@ -29,14 +55,7 @@ Future<void> main() async {
     _ => null,
   };
 
-  runApp(
-    AppScope(
-      prefs: prefs,
-      db: db,
-      lifecycle: AppLifecycleListener(),
-      child: VektorApp(isServerUp: _checkHealth()),
-    ),
-  );
+  return (prefs, db);
 }
 
 Future<bool> _checkHealth() async {
@@ -46,9 +65,9 @@ Future<bool> _checkHealth() async {
 }
 
 class VektorApp extends StatelessWidget {
-  const VektorApp({required this.isServerUp, super.key});
+  const VektorApp({required this.home, super.key});
 
-  final Future<bool> isServerUp;
+  final Widget home;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -60,17 +79,26 @@ class VektorApp extends StatelessWidget {
       AppLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    home: Scaffold(
-      body: Center(
-        child: FutureBuilder(
-          future: isServerUp,
-          builder: (context, snapshot) => Text(switch (snapshot) {
-            AsyncSnapshot(connectionState: ConnectionState.waiting) =>
-              'connecting',
-            AsyncSnapshot(data: true) => 'server is up',
-            _ => 'server is down',
-          }),
-        ),
+    home: home,
+  );
+}
+
+class _HealthCheck extends StatelessWidget {
+  const _HealthCheck({required this.isServerUp});
+
+  final Future<bool> isServerUp;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: FutureBuilder(
+        future: isServerUp,
+        builder: (context, snapshot) => Text(switch (snapshot) {
+          AsyncSnapshot(connectionState: ConnectionState.waiting) =>
+            'connecting',
+          AsyncSnapshot(data: true) => 'server is up',
+          _ => 'server is down',
+        }),
       ),
     ),
   );

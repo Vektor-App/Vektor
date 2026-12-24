@@ -97,7 +97,9 @@ jobs:
         working-directory: app
         run: |
           dart run build_runner build
-          git diff --exit-code
+          git status --porcelain
+          git diff
+          test -z "$(git status --porcelain)"
 
       - name: Fixtures
         run: dart run tool/check_fixtures.dart

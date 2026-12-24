@@ -54,6 +54,10 @@ void main() {
     }
 
     expect(parse('vektor.example.org:8443'), 'https://vektor.example.org:8443');
+    expect(
+      parse('vektor.example.org:65535'),
+      'https://vektor.example.org:65535',
+    );
   });
 
   test('an address with a path, a query or a login is refused', () {
@@ -74,7 +78,15 @@ void main() {
   });
 
   test('a text that is no address is refused', () {
-    for (final text in ['', '  ', 'https://', 'https://:80', 'a b']) {
+    for (final text in [
+      '',
+      '  ',
+      'https://',
+      'https://:80',
+      'a b',
+      'https://a.org:0',
+      'https://a.org:65536',
+    ]) {
       expect(
         () => parse(text),
         throwsA(ServerUrlError.notAnAddress),

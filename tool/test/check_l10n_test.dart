@@ -61,6 +61,18 @@ void main() {
     expectRefused('No en text for: extra');
   });
 
+  test('S-3f: an empty text fails the check', () {
+    for (final text in ['', ' ', r'\u00a0\n']) {
+      replace(
+        'app_ru.arb',
+        RegExp('"appTitle": "[^"]*"'),
+        '"appTitle": "$text"',
+      );
+
+      expectRefused('No ru text for: appTitle');
+    }
+  });
+
   test('fails when the generated files are old', () {
     replace('app_ru.arb', '"appTitle": "', '"appTitle": "New ');
 

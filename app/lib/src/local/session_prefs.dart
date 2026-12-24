@@ -9,7 +9,8 @@ import 'server_url.dart';
 const _serverUrlKey = 'serverUrl';
 const _loginKey = 'login';
 const _deviceIdKey = 'deviceId';
-const _sessionKey = 'session';
+const _sessionIdKey = 'sessionId';
+const _tokenKey = 'token';
 
 const _keyring = FlutterSecureStorage(
   // The token is not restored from a backup to another device (T-I9).
@@ -25,7 +26,8 @@ const _keyring = FlutterSecureStorage(
 /// rest is not secret and is in a plain preferences file.
 class SessionPrefs {
   SessionPrefs._(
-    this._file, {
+    this._file,
+    this._random, {
     required this.deviceId,
     required this._serverUrl,
     required this._login,
@@ -35,27 +37,24 @@ class SessionPrefs {
   /// Reads everything, and creates the [deviceId] at the first start.
   static Future<SessionPrefs> open(RandomSource random) async {
     final file = SharedPreferencesAsync();
-    final savedDeviceId = await file.getString(_deviceIdKey);
-    final deviceId = savedDeviceId == null
-        ? DeviceId.random(random)
-        : DeviceId.parse(savedDeviceId);
+    final savedDeviceId = _readDeviceId(await file.getString(_deviceIdKey));
+    final deviceId = savedDeviceId ?? DeviceId.random(random);
     if (savedDeviceId == null) {
       await file.setString(_deviceIdKey, deviceId.value);
     }
 
-    final serverUrl = _readServerUrl(await file.getString(_serverUrlKey));
-    final login = await file.getString(_loginKey);
-
     return SessionPrefs._(
       file,
+      random,
       deviceId: deviceId,
-      serverUrl: serverUrl,
-      login: login,
-      token: await _readToken(serverUrl, login),
+      serverUrl: _readServerUrl(await file.getString(_serverUrlKey)),
+      login: await file.getString(_loginKey),
+      token: await _readToken(await file.getString(_sessionIdKey)),
     );
   }
 
   final SharedPreferencesAsync _file;
+  final RandomSource _random;
 
   /// Stays the same after a sign-out.
   final DeviceId deviceId;
@@ -80,19 +79,38 @@ class SessionPrefs {
     _login = login;
     _token = token;
 
+    await _forgetSavedToken();
     await _file.setString(_serverUrlKey, '${serverUrl.uri}');
     await _file.setString(_loginKey, login);
+
+    final sessionId = _random.uuid();
     await _withKeyring(
-      () => _keyring.write(
-        key: _sessionKey,
-        value: jsonEncode(['${serverUrl.uri}', login, token]),
-      ),
+      () =>
+          _keyring.write(key: _tokenKey, value: jsonEncode([sessionId, token])),
     );
+    await _file.setString(_sessionIdKey, sessionId);
   }
 
   Future<void> clearToken() async {
     _token = null;
-    await _withKeyring(() => _keyring.delete(key: _sessionKey));
+    await _forgetSavedToken();
+  }
+
+  /// The keyring can refuse to delete the token. Without the id of its session
+  /// in the plain file it is not used any more, so the id goes first.
+  Future<void> _forgetSavedToken() async {
+    await _file.remove(_sessionIdKey);
+    await _withKeyring(() => _keyring.delete(key: _tokenKey));
+  }
+
+  static DeviceId? _readDeviceId(String? text) {
+    if (text == null) return null;
+
+    try {
+      return DeviceId.parse(text);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// A release build does not take over `http://localhost` of a debug build.
@@ -106,20 +124,21 @@ class SessionPrefs {
     }
   }
 
-  /// The token is saved with its server and login. When the keyring has refused
-  /// a later write, the old token must not be used with the data of a new user.
-  static Future<String?> _readToken(ServerUrl? serverUrl, String? login) =>
-      _withKeyring(() async {
-        final saved = await _keyring.read(key: _sessionKey);
-        if (saved == null) return null;
+  /// The token is saved with the id of its session, so an old one that the
+  /// keyring has kept is not used with the server and login of a new session.
+  static Future<String?> _readToken(String? sessionId) async {
+    if (sessionId == null) return null;
 
-        final [savedServerUrl, savedLogin, token] = (jsonDecode(saved) as List)
-            .cast<String>();
+    return _withKeyring(() async {
+      final saved = await _keyring.read(key: _tokenKey);
+      if (saved == null) return null;
 
-        return savedServerUrl == '${serverUrl?.uri}' && savedLogin == login
-            ? token
-            : null;
-      });
+      final [savedSessionId, token] = (jsonDecode(saved) as List)
+          .cast<String>();
+
+      return savedSessionId == sessionId ? token : null;
+    });
+  }
 
   /// Null when there is no keyring or it refuses: the token is then in memory
   /// only. Each platform has its own errors for it, on the web not even an

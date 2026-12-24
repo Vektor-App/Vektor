@@ -23,14 +23,17 @@ class AmountField extends StatelessWidget {
 
   /// The amount in a [text] of this field. Null when there is none yet.
   static Money? parse(String text, Currency currency) {
-    final [whole, ...rest] = text.replaceFirst(',', '.').split('.');
-    final fraction = rest.firstOrNull ?? '';
-    final minor = int.tryParse(
-      '$whole${fraction.padRight(currency.minorDigits, '0')}',
-    );
-    final isAmount = _pattern(currency).hasMatch(text) && whole.isNotEmpty;
+    final amount = text.replaceAll(_spaces, '');
+    if (!_pattern(currency).hasMatch(amount)) return null;
+    if (!amount.contains(RegExp(r'\d'))) return null;
 
-    return isAmount && minor != null ? Money(minor, currency) : null;
+    final [whole, ...rest] = amount.split(RegExp('[.,]'));
+    final fraction = rest.firstOrNull ?? '';
+
+    return Money(
+      int.parse('$whole${fraction.padRight(currency.minorDigits, '0')}'),
+      currency,
+    );
   }
 
   final String label;
@@ -53,9 +56,11 @@ class AmountField extends StatelessWidget {
       decimal: currency.minorDigits > 0,
     );
     // Keeps the old text when the new one cannot become an amount.
-    final formatter = TextInputFormatter.withFunction(
-      (old, next) => pattern.hasMatch(next.text) ? next : old,
-    );
+    final formatter = TextInputFormatter.withFunction((old, next) {
+      final amount = _withoutSpaces(next);
+
+      return pattern.hasMatch(amount.text) ? amount : old;
+    });
     void handleChanged(String text) => onChanged?.call(parse(text, currency));
 
     if (!isLarge) {
@@ -85,7 +90,14 @@ class AmountField extends StatelessWidget {
             keyboardType: keyboardType,
             inputFormatters: [formatter],
             onChanged: handleChanged,
-            decoration: InputDecoration.collapsed(
+            // The theme gives every field a fill and a frame.
+            decoration: InputDecoration(
+              isCollapsed: true,
+              contentPadding: EdgeInsets.zero,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               hintText: zero,
               hintStyle: textTheme.displayLarge?.copyWith(
                 color: colorScheme.onSurface.withValues(alpha: 0.55),
@@ -103,6 +115,22 @@ class AmountField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Between thousands in a copied amount, some of them do not break a line.
+final _spaces = RegExp('[ \u00A0\u202F]');
+
+TextEditingValue _withoutSpaces(TextEditingValue value) {
+  if (!value.text.contains(_spaces)) return value;
+
+  final beforeCursor = value.selection.textBefore(value.text);
+
+  return TextEditingValue(
+    text: value.text.replaceAll(_spaces, ''),
+    selection: TextSelection.collapsed(
+      offset: beforeCursor.replaceAll(_spaces, '').length,
+    ),
+  );
 }
 
 RegExp _pattern(Currency currency) => switch (currency.minorDigits) {

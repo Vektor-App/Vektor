@@ -32,14 +32,17 @@ arb = copy / "lib/l10n"
 missing = json.loads((copy / ".dart_tool/untranslated.json").read_text())
 
 
-def keys(language):
+def texts_in(language):
     texts = json.loads((arb / f"app_{language}.arb").read_text())
-    return {key for key in texts if not key.startswith("@")}
+    return {key: text for key, text in texts.items() if not key.startswith("@")}
 
 
-# gen-l10n does not report a text that only the template lacks.
-if only_ru := sorted(keys("ru") - keys("en")):
-    missing["en"] = only_ru
+# gen-l10n does not report an empty text and one that only the template lacks.
+languages = {language: texts_in(language) for language in ("en", "ru")}
+every_key = {key for texts in languages.values() for key in texts}
+for language, texts in languages.items():
+    if keys := sorted(key for key in every_key if not texts.get(key, "").strip()):
+        missing[language] = keys
 
 for language, texts in missing.items():
     print(f"No {language} text for: {', '.join(texts)}", file=sys.stderr)

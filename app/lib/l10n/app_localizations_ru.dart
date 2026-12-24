@@ -13,4 +13,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appTitle => 'Vektor';
+
+  @override
+  String get startErrorTitle => 'Vektor не запускается';
+
+  @override
+  String get startErrorText =>
+      'Не удалось открыть данные на этом устройстве. Они не удалены. Попробуйте открыть Vektor ещё раз.';
+
+  @override
+  String get startErrorNoStorage =>
+      'Этот браузер не даёт Vektor хранить данные. В некоторых браузерах так работает приватное окно. Откройте Vektor в обычном окне или в другом браузере.';
 }

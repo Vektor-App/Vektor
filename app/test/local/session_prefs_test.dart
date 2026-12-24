@@ -75,7 +75,7 @@ void main() {
   test('the token is not in the plain file', () async {
     await signIn(await start());
 
-    expect(await plainFile(), hasLength(3));
+    expect(await plainFile(), hasLength(4));
     expect('${await plainFile()}', isNot(contains(_token)));
   });
 
@@ -108,6 +108,78 @@ void main() {
     expect(prefs.login, 'boris');
     expect(prefs.token, isNull);
   });
+
+  test('a token is not used for another server', () async {
+    await signIn(await start());
+    FlutterSecureStoragePlatform.instance = _NoKeyring();
+    await (await start()).saveSession(
+      serverUrl: ServerUrl.parse('https://evil.example'),
+      login: 'anna',
+      token: 'other',
+    );
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      keyring,
+    );
+
+    final prefs = await start();
+    expect(prefs.serverUrl, ServerUrl.parse('https://evil.example'));
+    expect(prefs.token, isNull);
+  });
+
+  test('an old token is not used when the keyring refuses the new one or the '
+      'deletion', () async {
+    final working = FlutterSecureStoragePlatform.instance;
+
+    for (final change in <Future<void> Function(SessionPrefs)>[
+      (prefs) =>
+          prefs.saveSession(serverUrl: server, login: 'anna', token: 'new'),
+      (prefs) => prefs.clearToken(),
+    ]) {
+      await signIn(await start());
+      final prefs = await start();
+      expect(prefs.token, _token);
+
+      FlutterSecureStoragePlatform.instance = _NoKeyring();
+      await change(prefs);
+      FlutterSecureStoragePlatform.instance = working;
+
+      expect((await start()).token, isNull);
+    }
+  });
+
+  test('the old token is deleted before the new one is written', () async {
+    await signIn(await start());
+    FlutterSecureStoragePlatform.instance = _FullKeyring(keyring);
+
+    await signIn(await start());
+
+    expect(keyring, isEmpty);
+  });
+
+  test('a device id that cannot be read is created again', () async {
+    await SharedPreferencesAsyncPlatform.instance!.setString(
+      'deviceId',
+      'phone',
+      const SharedPreferencesOptions(),
+    );
+
+    final first = await start();
+
+    expect(first.deviceId.value, hasLength(36));
+    expect((await start()).deviceId, first.deviceId);
+  });
+}
+
+/// Refuses only a new entry.
+class _FullKeyring extends TestFlutterSecureStoragePlatform {
+  _FullKeyring(super.data);
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async => throw PlatformException(code: 'StorageError');
 }
 
 /// What the plugin does on Linux without a secret service.

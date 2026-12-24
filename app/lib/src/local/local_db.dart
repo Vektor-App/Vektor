@@ -75,7 +75,7 @@ const _start = (rev: 0, lastSyncAt: null);
 @DriftDatabase(tables: [Users, Sessions, FeedCache, SyncState, Outbox])
 class LocalDb extends _$LocalDb implements ReplicaStore {
   /// [load] must be called before anything else.
-  LocalDb(super.e, this._clock, {this._deleteFile = _nothing});
+  LocalDb(super.e, this._clock, {this._deleteFile});
 
   static Future<LocalDb> open(
     ServerUrl serverUrl,
@@ -91,7 +91,9 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   }
 
   final Clock _clock;
-  final Future<void> Function() _deleteFile;
+
+  /// Null where the file cannot be deleted.
+  final Future<void> Function()? _deleteFile;
 
   /// By the name of the entity. A new table raises [schemaVersion].
   late final _replica = {
@@ -231,7 +233,8 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   );
 
   /// Deletes everything of the user, also the outbox. The database cannot be
-  /// used afterwards. After an error it can be called again.
+  /// used afterwards. After an error some data is still on the disk, and it can
+  /// be called again.
   Future<void> wipe() => _wiping ??= _wipe().onError((error, stack) {
     _wiping = null;
     Error.throwWithStackTrace(error!, stack);
@@ -241,18 +244,42 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     if (!_isEmptied) {
       // First at once: a crash before the file is gone leaves an empty database.
       await transaction(() async {
-        for (final table in allTables) {
-          await delete(table).go();
+        // Also the tables of a newer version of the app.
+        final tables = await customSelect(
+          "SELECT name FROM sqlite_schema WHERE type = 'table' "
+          r"AND name NOT LIKE 'sqlite\_%' ESCAPE '\'",
+        ).get();
+
+        for (final table in tables) {
+          final name = table.read<String>('name').replaceAll('"', '""');
+          await customStatement('DELETE FROM "$name"');
         }
       });
+      notifyUpdates({
+        for (final table in allTables) TableUpdate.onTable(table),
+      });
       _syncPoint = _start;
-      // Deleted rows are still in the free pages of the file.
-      await customStatement('VACUUM');
       _isEmptied = true;
     }
 
+    // Deleted rows are still in the free pages of the file. It is enough that
+    // one works, this or the deletion of the file.
+    var isClean = true;
+    try {
+      await customStatement('VACUUM');
+    } on Object {
+      if (_deleteFile == null) rethrow;
+
+      isClean = false;
+    }
+
     await close();
-    await _deleteFile();
+
+    try {
+      await _deleteFile?.call();
+    } on Object {
+      if (!isClean) rethrow;
+    }
   }
 
   void Function(Change) _applyTo(Batch statements) => (change) {
@@ -293,8 +320,6 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   Future<void> _removeFromOutbox(CommandId id) =>
       (delete(outbox)..where((row) => row.commandId.equals(id.value))).go();
 }
-
-Future<void> _nothing() async {}
 
 Map<String, Object?> _decode(String json) =>
     jsonDecode(json) as Map<String, Object?>;

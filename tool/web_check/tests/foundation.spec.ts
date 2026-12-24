@@ -53,6 +53,44 @@ plainTest(
   },
 );
 
+// Playwright opens every page in a private window, so the tests above prove that
+// OPFS works there. Other browsers lack it in one, or have no shared workers.
+plainTest('IndexedDB is enough', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SharedWorker');
+  });
+  await page.route('**/drift_worker.js', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: `StorageManager.prototype.getDirectory = undefined;
+        ${await response.text()}`,
+    });
+  });
+  await page.goto(url);
+  await showText(page);
+  await expect(page.getByText('token: null, rev: 0, unsent: 0')).toBeVisible();
+
+  const databases = await page.evaluate(() => indexedDB.databases());
+  expect(databases).not.toEqual([]);
+  await page.reload();
+  await showText(page);
+  await expect(page.getByText('token: test, rev: 1, unsent: 1')).toBeVisible();
+});
+
+test('a browser that keeps no data gets an explanation', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SharedWorker');
+    Reflect.deleteProperty(window, 'Worker');
+  });
+
+  await page.goto(url);
+  await showText(page);
+
+  await expect(page.getByText('Vektor cannot start')).toBeVisible();
+  await expect(page.getByText('does not let Vektor keep data')).toBeVisible();
+});
+
 test('the sign of every currency is drawn', async ({ page }) => {
   test.slow();
 

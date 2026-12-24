@@ -24,7 +24,10 @@ extension type const ServerUrl._(Uri uri) {
     );
     // A host with other characters than ASCII letters is kept as %-codes, and
     // no name service knows such a name.
-    if (uri == null || uri.host.isEmpty || uri.host.contains('%')) {
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.host.contains('%') ||
+        uri.hasPort && (uri.port < 1 || uri.port > 65535)) {
       throw ServerUrlError.notAnAddress;
     }
 

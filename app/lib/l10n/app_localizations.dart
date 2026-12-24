@@ -104,6 +104,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vektor'**
   String get appTitle;
+
+  /// No description provided for @startErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor cannot start'**
+  String get startErrorTitle;
+
+  /// No description provided for @startErrorText.
+  ///
+  /// In en, this message translates to:
+  /// **'The data on this device could not be opened. It has not been deleted. Try to open Vektor again.'**
+  String get startErrorText;
+
+  /// No description provided for @startErrorNoStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser does not let Vektor keep data. In some browsers a private window does that. Open Vektor in a normal window or in another browser.'**
+  String get startErrorNoStorage;
 }
 
 class _AppLocalizationsDelegate

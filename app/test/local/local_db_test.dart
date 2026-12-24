@@ -1,7 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show OrderingTerm, TableInfo, Value;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        OrderingTerm,
+        QueryExecutor,
+        QueryInterceptor,
+        TableInfo,
+        Value;
 import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -428,13 +435,56 @@ void main() {
       await db.wipe();
     });
 
+    test('after going back to an older version leaves nothing too', () async {
+      await (await openFile()).close();
+      sqlite3.open(file.path)
+        ..execute('PRAGMA user_version = 2')
+        ..execute('CREATE TABLE "original ""notes" (text TEXT)')
+        ..execute("""INSERT INTO "original ""notes" VALUES ('paid 30')""")
+        ..close();
+
+      await (await openFile()).wipe();
+
+      expect(latin1.decode(file.readAsBytesSync()), isNot(contains('paid 30')));
+    });
+
+    // VACUUM needs free space on the disk.
+    test('deletes the file also when it cannot be compacted', () async {
+      final db = await load(
+        LocalDb(
+          NativeDatabase(file).interceptWith(_NoVacuum()),
+          clock,
+          deleteFile: file.delete,
+        ),
+      );
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+
+      await db.wipe();
+
+      expect(directory.listSync(), isEmpty);
+    });
+
+    test('fails when data stays in the file, and is repeatable', () async {
+      final vacuum = _NoVacuum();
+      final database = NativeDatabase(file).interceptWith(vacuum);
+      final db = await load(LocalDb(database, clock));
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+      await expectLater(db.wipe(), throwsA(isA<FileSystemException>()));
+      expect(latin1.decode(file.readAsBytesSync()), contains(_anna));
+
+      vacuum.isFull = false;
+      await db.wipe();
+
+      expect(latin1.decode(file.readAsBytesSync()), isNot(contains(_anna)));
+    });
+
     test(
-      'that cannot delete the file has emptied it and is repeatable',
+      'that can neither compact nor delete the file is repeatable',
       () async {
         var isLocked = true;
         final db = await load(
           LocalDb(
-            NativeDatabase(file),
+            NativeDatabase(file).interceptWith(_NoVacuum()),
             clock,
             deleteFile: () async {
               if (isLocked) throw const FileSystemException('locked');
@@ -443,23 +493,35 @@ void main() {
           ),
         );
         await db.applyBatch(users(1, {_anna: 'ru'}));
-        await db.enqueue(testCommand(0));
-
         await expectLater(db.wipe(), throwsA(isA<FileSystemException>()));
-
-        final content = latin1.decode(file.readAsBytesSync());
-        expect(content, isNot(contains(_anna)));
-        expect(content, isNot(contains(testCommand(0).id.value)));
-        final next = await openFile();
-        expect(next.rev, 0);
-        expect(await next.pending(), isEmpty);
-        await next.close();
 
         isLocked = false;
         await db.wipe();
+
         expect(directory.listSync(), isEmpty);
       },
     );
+
+    test('that cannot delete the file has emptied it', () async {
+      final db = await load(
+        LocalDb(
+          NativeDatabase(file),
+          clock,
+          deleteFile: () => throw const FileSystemException('locked'),
+        ),
+      );
+      await db.applyBatch(users(1, {_anna: 'ru'}));
+      await db.enqueue(testCommand(0));
+
+      await db.wipe();
+
+      final content = latin1.decode(file.readAsBytesSync());
+      expect(content, isNot(contains(_anna)));
+      expect(content, isNot(contains(testCommand(0).id.value)));
+      final next = await openFile();
+      expect(next.rev, 0);
+      expect(await next.pending(), isEmpty);
+    });
 
     test('all or nothing', () async {
       final db = await openFile();
@@ -494,6 +556,24 @@ class _NextVersion extends LocalDb {
 
   @override
   int get schemaVersion => super.schemaVersion + 1;
+}
+
+/// A disk that is too full for `VACUUM`.
+class _NoVacuum extends QueryInterceptor {
+  var isFull = true;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    final fails = isFull && statement == 'VACUUM';
+
+    return fails
+        ? throw const FileSystemException('full')
+        : super.runCustom(executor, statement, args);
+  }
 }
 
 class _SupportDirectory extends PathProviderPlatform {

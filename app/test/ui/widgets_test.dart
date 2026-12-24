@@ -49,7 +49,11 @@ void main() {
         ('1.234', 'KWD', 1234),
         ('', 'EUR', null),
         ('.', 'EUR', null),
-        ('.5', 'EUR', null),
+        ('.5', 'EUR', 50),
+        (',05', 'EUR', 5),
+        ('1 234,50', 'EUR', 123450),
+        ('1\u00A0234,50', 'EUR', 123450),
+        ('1\u202F234\u202F567.8', 'EUR', 123456780),
         ('-5', 'EUR', null),
         ('1.234', 'EUR', null),
         ('1.2.3', 'EUR', null),
@@ -94,6 +98,59 @@ void main() {
       });
     }
 
+    testWidgets('takes a pasted amount with spaces', (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final amounts = <Money?>[];
+      await show(
+        tester,
+        AmountField(
+          label: 'Amount',
+          controller: controller,
+          currency: _eur,
+          onChanged: amounts.add,
+        ),
+      );
+
+      for (final space in [' ', '\u00A0', '\u202F']) {
+        await tester.enterText(find.byType(TextField), '1${space}234,50');
+
+        expect(controller.text, '1234,50');
+        expect(controller.selection, const TextSelection.collapsed(offset: 7));
+        expect(amounts.removeLast(), Money(123450, _eur));
+        await tester.enterText(find.byType(TextField), '');
+      }
+    });
+
+    testWidgets('the large field has no frame, fill or padding', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await show(
+        tester,
+        AmountField(
+          label: 'Amount',
+          controller: controller,
+          currency: _eur,
+          isLarge: true,
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      final decoration = tester
+          .widget<InputDecorator>(find.byType(InputDecorator))
+          .decoration;
+      expect(decoration.filled, isFalse);
+      expect(decoration.enabledBorder, InputBorder.none);
+      expect(decoration.focusedBorder, InputBorder.none);
+      expect(
+        tester.getTopLeft(find.byType(EditableText)).dx,
+        tester.getTopLeft(find.text('Amount')).dx,
+      );
+    });
+
     testWidgets('the empty field shows zero of the language', (tester) async {
       final controller = TextEditingController();
       addTearDown(controller.dispose);
@@ -129,6 +186,104 @@ void main() {
     expect(colorOf(tester, 'plain'), onSun);
     expect(colorOf(tester, 'number'), onSun);
   });
+
+  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+    testWidgets('all on a SunBlock can be read, $name', (tester) async {
+      final controller = TextEditingController(text: '24');
+      final empty = TextEditingController();
+      addTearDown(controller.dispose);
+      addTearDown(empty.dispose);
+      await show(
+        tester,
+        SingleChildScrollView(
+          child: SunBlock(
+            child: Column(
+              children: [
+                for (final error in [null, 'Error'])
+                  for (final field in [controller, empty]) ...[
+                    LabeledField(
+                      label: 'Label',
+                      controller: field,
+                      placeholder: 'Placeholder',
+                      hint: 'Hint',
+                      error: error,
+                    ),
+                    AmountField(
+                      label: 'Label',
+                      controller: field,
+                      currency: _eur,
+                      isLarge: true,
+                      hint: 'Hint',
+                      error: error,
+                    ),
+                  ],
+                LabeledField.choice(label: 'Label', value: 'V', onTap: () {}),
+                for (final tone in Tone.values)
+                  WarningBlock(
+                    tone: tone,
+                    title: 'Title',
+                    text: 'Text',
+                    actions: [
+                      TextButton(onPressed: () {}, child: const Text('Action')),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        theme: theme,
+      );
+      await tester.pumpAndSettle();
+
+      final texts = [
+        for (final element in find.byType(RichText).evaluate())
+          (element, (element.widget as RichText).text),
+        for (final element in find.byType(EditableText).evaluate())
+          (
+            element,
+            TextSpan(
+              text: 'typed',
+              style: (element.widget as EditableText).style,
+            ),
+          ),
+      ];
+      expect(texts.length, greaterThan(30));
+
+      for (final (element, text) in texts) {
+        final style = text.style!;
+        final background = _backgroundOf(element);
+        final isLargeText = style.fontSize! >= 24;
+
+        expect(
+          _contrast(Color.alphaBlend(style.color!, background), background),
+          greaterThanOrEqualTo(isLargeText ? 3 : 4.5),
+          reason: '${text.toPlainText()}: ${style.color} on $background',
+        );
+      }
+    });
+
+    testWidgets('buttons are large enough, $name', (tester) async {
+      await show(
+        tester,
+        Column(
+          children: [
+            FilledButton(onPressed: () {}, child: const Text('A')),
+            TextButton(onPressed: () {}, child: const Text('B')),
+          ],
+        ),
+        theme: theme,
+      );
+
+      Size sizeOf(Type button) => tester.getSize(
+        find.descendant(
+          of: find.byType(button),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(sizeOf(FilledButton).height, AppSize.mainButton);
+      expect(sizeOf(TextButton), const Size.square(AppSize.touchTarget));
+    });
+  }
 
   group('LabeledField', () {
     testWidgets('shows the error in place of the hint', (tester) async {
@@ -266,4 +421,38 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     expect(taps, 1);
   });
+}
+
+/// The nearest colour painted under [element].
+Color _backgroundOf(Element element) {
+  Color? color;
+  element.visitAncestorElements((ancestor) {
+    color = switch (ancestor.widget) {
+      Material(:final color?) when color.a > 0 => color,
+      DecoratedBox(decoration: BoxDecoration(:final color?)) => color,
+      InputDecorator(:final decoration) => _fillOf(
+        decoration.applyDefaults(Theme.of(ancestor).inputDecorationTheme),
+      ),
+      _ => null,
+    };
+
+    return color == null;
+  });
+
+  return color!;
+}
+
+Color? _fillOf(InputDecoration decoration) =>
+    decoration.filled! ? decoration.fillColor : null;
+
+/// WCAG 2.
+double _contrast(Color a, Color b) {
+  final (lighter, darker) = switch ((
+    a.computeLuminance(),
+    b.computeLuminance(),
+  )) {
+    (final a, final b) => a > b ? (a, b) : (b, a),
+  };
+
+  return (lighter + 0.05) / (darker + 0.05);
 }

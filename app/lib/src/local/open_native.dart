@@ -5,7 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-Future<(QueryExecutor, Future<void> Function() delete)> openDatabase(
+Future<(QueryExecutor, Future<void> Function()? delete)> openDatabase(
   String name,
 ) async {
   // ios/Runner/AppDelegate.swift keeps this directory out of backups.

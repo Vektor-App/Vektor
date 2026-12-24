@@ -150,8 +150,10 @@ abstract final class StateLoader {
   );
 
   static PlanVersion _version(Row row) => PlanVersion(
+    id: row['id']! as String,
     kind: PlanVersionKind.values.byName(row['kind']! as String),
     effectiveFrom: _date(row['effective_from'])!,
+    isFixed: row['is_fixed']! as bool,
     data: switch (row['data']) {
       null => null,
       final data => PlanItemData.fromJson(data),

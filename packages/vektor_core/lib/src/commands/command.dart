@@ -1,5 +1,7 @@
 import '../money/currency.dart';
 import '../money/money.dart';
+import '../plan/plan_item_data.dart';
+import '../time/local_date.dart';
 import 'command_id.dart';
 
 sealed class Command {
@@ -135,6 +137,62 @@ class RecordBalance extends Command {
 
   @override
   bool get offlineCapable => true;
+}
+
+/// Creates a plan item with its first version (UC-10).
+class AddPlanItem extends Command {
+  const AddPlanItem(
+    super.id, {
+    required this.data,
+    required this.effectiveFrom,
+    this.reason,
+  });
+
+  final PlanItemData data;
+  final LocalDate effectiveFrom;
+  final String? reason;
+}
+
+class RevisePlanItem extends Command {
+  const RevisePlanItem(
+    super.id, {
+    required this.itemId,
+    required this.data,
+    required this.effectiveFrom,
+    required this.reason,
+  });
+
+  final String itemId;
+
+  /// Of the same kind as before.
+  final PlanItemData data;
+  final LocalDate effectiveFrom;
+  final String reason;
+}
+
+class DeletePlanItem extends Command {
+  const DeletePlanItem(
+    super.id, {
+    required this.itemId,
+    required this.effectiveFrom,
+    required this.reason,
+  });
+
+  final String itemId;
+  final LocalDate effectiveFrom;
+  final String reason;
+}
+
+/// Cancels [versionId], the last version of the item that is not cancelled yet.
+class UndoPlanVersion extends Command {
+  const UndoPlanVersion(
+    super.id, {
+    required this.itemId,
+    required this.versionId,
+  });
+
+  final String itemId;
+  final String versionId;
 }
 
 class TerminateSession extends Command {

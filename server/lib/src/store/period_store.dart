@@ -21,3 +21,19 @@ Future<void> insertInitialPeriod(
   );
   await db.record(Entity.periods, id, ChangeOp.upsert);
 }
+
+/// The date of the payout that will close the period, null without a schedule.
+Future<void> setNextExpected(
+  ScopedDb db,
+  String periodId,
+  LocalDate? date,
+) async {
+  await db.query(
+    r'''
+    UPDATE periods SET next_expected_date = $3::text::date
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, periodId, date?.toString()],
+  );
+  await db.record(Entity.periods, periodId, ChangeOp.upsert);
+}

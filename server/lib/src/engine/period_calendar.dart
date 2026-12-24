@@ -8,6 +8,20 @@ abstract final class PeriodCalendar {
   static LocalDate firstExpected(IncomeSchedule schedule, LocalDate from) =>
       _monthlyFrom(from, schedule.day);
 
+  /// The next payout of a user who had no [schedule] so far: the first one from
+  /// [today], or from the start of a schedule that is planned for later.
+  static LocalDate? firstPayout(PlanItem schedule, LocalDate today) {
+    final start = schedule.versions.firstOrNull?.effectiveFrom;
+    if (start == null) return null;
+
+    final from = start.compareTo(today) > 0 ? start : today;
+
+    return switch (schedule.at(from)) {
+      final IncomeSchedule data => firstExpected(data, from),
+      _ => null,
+    };
+  }
+
   /// [count] expected payouts: [from], the next one, keeps its date, the later
   /// ones follow [schedule], one in each month (UC-3.1).
   static List<LocalDate> expectedDates(

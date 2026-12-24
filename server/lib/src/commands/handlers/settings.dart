@@ -1,11 +1,11 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/period_calendar.dart';
-import '../../engine/plan_resolver.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/time_zone.dart';
 import '../../store/account_store.dart';
 import '../../store/period_store.dart';
+import '../../store/plan_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../command_handler.dart';
@@ -64,15 +64,16 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     if (state.periods.isNotEmpty) return;
 
     final today = state.timeZone.dateOf(_clock.now());
-    final schedule = PlanResolver.planAt(state, today).schedule;
+    final payouts = [
+      for (final item in state.planItems)
+        ?PeriodCalendar.firstPayout(item, today),
+    ]..sort();
 
     await insertInitialPeriod(
       db,
       id: _random.uuid(),
       start: today,
-      nextExpected: schedule == null
-          ? null
-          : PeriodCalendar.firstExpected(schedule, today),
+      nextExpected: payouts.firstOrNull,
     );
   }
 
@@ -94,7 +95,7 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     // It is null when only the second one was set so far.
     if (isPrimaryChanged &&
         current.primaryCurrency != null &&
-        await hasAccounts(db)) {
+        (await hasAccounts(db) || await hasPlanItems(db))) {
       throw DomainError.invalidPayload('payload.primaryCurrency');
     }
 

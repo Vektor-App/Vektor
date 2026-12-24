@@ -123,12 +123,14 @@ PlanItem item(String id, PlanItemData data, {String from = '2026-01-01'}) =>
     );
 
 PlanVersion added(PlanItemData data, {required String from}) => PlanVersion(
+  id: 'version',
   kind: PlanVersionKind.added,
   effectiveFrom: day(from),
   data: data,
 );
 
 PlanVersion changed(PlanItemData data, {required String from}) => PlanVersion(
+  id: 'version',
   kind: PlanVersionKind.changed,
   effectiveFrom: day(from),
   data: data,

@@ -1,4 +1,8 @@
+import '../errors/domain_error.dart';
 import '../json_reader.dart';
+import '../limits.dart';
+import '../plan/plan_item_data.dart';
+import '../time/local_date.dart';
 import 'command.dart';
 import 'command_id.dart';
 
@@ -14,6 +18,10 @@ abstract final class CommandCodec {
           'deleteAccount' => _deleteAccount,
           'recordTransaction' => _recordTransaction,
           'recordBalance' => _recordBalance,
+          'addPlanItem' => _addPlanItem,
+          'revisePlanItem' => _revisePlanItem,
+          'deletePlanItem' => _deletePlanItem,
+          'undoPlanVersion' => _undoPlanVersion,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -73,6 +81,36 @@ abstract final class CommandCodec {
           'at': command.at.toUtc().toIso8601String(),
         },
       ),
+      AddPlanItem() => (
+        'addPlanItem',
+        {
+          'kind': command.data.type,
+          'data': command.data.toJson(),
+          'effectiveFrom': '${command.effectiveFrom}',
+          'reason': ?command.reason,
+        },
+      ),
+      RevisePlanItem() => (
+        'revisePlanItem',
+        {
+          'itemId': command.itemId,
+          'data': command.data.toJson(),
+          'effectiveFrom': '${command.effectiveFrom}',
+          'reason': command.reason,
+        },
+      ),
+      DeletePlanItem() => (
+        'deletePlanItem',
+        {
+          'itemId': command.itemId,
+          'effectiveFrom': '${command.effectiveFrom}',
+          'reason': command.reason,
+        },
+      ),
+      UndoPlanVersion() => (
+        'undoPlanVersion',
+        {'itemId': command.itemId, 'versionId': command.versionId},
+      ),
       TerminateSession() => (
         'terminateSession',
         {'sessionId': command.sessionId},
@@ -129,6 +167,40 @@ Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(
   at: payload.required('at', _readMoment),
 );
 
+Command _addPlanItem(CommandId id, JsonFields payload) {
+  final kind = payload.required('kind', readString);
+  final data = payload.required('data', _readPlanData);
+  if (kind != data.type) throw payload.invalid('kind');
+
+  return AddPlanItem(
+    id,
+    data: data,
+    effectiveFrom: payload.required('effectiveFrom', _readPlanDate),
+    reason: _reason(payload),
+  );
+}
+
+Command _revisePlanItem(CommandId id, JsonFields payload) => RevisePlanItem(
+  id,
+  itemId: payload.required('itemId', readUuid),
+  data: payload.required('data', _readPlanData),
+  effectiveFrom: payload.required('effectiveFrom', _readPlanDate),
+  reason: _requiredReason(payload),
+);
+
+Command _deletePlanItem(CommandId id, JsonFields payload) => DeletePlanItem(
+  id,
+  itemId: payload.required('itemId', readUuid),
+  effectiveFrom: payload.required('effectiveFrom', _readPlanDate),
+  reason: _requiredReason(payload),
+);
+
+Command _undoPlanVersion(CommandId id, JsonFields payload) => UndoPlanVersion(
+  id,
+  itemId: payload.required('itemId', readUuid),
+  versionId: payload.required('versionId', readUuid),
+);
+
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));
 
@@ -158,3 +230,32 @@ final _moment = RegExp(
   r'^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?'
   r'(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$',
 );
+
+PlanItemData _readPlanData(Object? json, JsonPlace at) {
+  final data = PlanItemData.fromJson(json, at);
+
+  if (data.validate().firstOrNull case final error?) {
+    throw error.code == DomainErrorCode.invalidPayload
+        ? at.field(error.field).invalid()
+        : DomainError(error.code);
+  }
+
+  return data;
+}
+
+LocalDate _readPlanDate(Object? json, JsonPlace at) {
+  final date = readDate(json, at);
+
+  return date.year > maxPlanYear ? throw at.invalid() : date;
+}
+
+/// Null when there is none: a blank one says nothing.
+String? _reason(JsonFields payload) {
+  final reason = payload.optional('reason', readReason);
+
+  return reason == null || reason.trim().isEmpty ? null : reason;
+}
+
+String _requiredReason(JsonFields payload) =>
+    _reason(payload) ??
+    (throw const DomainError(DomainErrorCode.reasonRequired));

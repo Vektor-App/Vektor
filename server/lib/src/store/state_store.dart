@@ -85,8 +85,11 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     planVersions: _rows(
       await db.query(r'''
-      SELECT item_id::text, kind, effective_from, data FROM plan_versions
-      WHERE user_id = $1::uuid ORDER BY item_id, seq
+      SELECT id::text, item_id::text, kind, effective_from, data,
+        coalesce(created_at <= (
+          SELECT max(closed_at) FROM periods WHERE user_id = $1::uuid
+        ), false) AS is_fixed
+      FROM plan_versions WHERE user_id = $1::uuid ORDER BY item_id, seq
       ''', user),
     ),
     periods: _rows(

@@ -87,7 +87,8 @@ Future<List<(Entity, String)>> _addRows(
     INSERT INTO plan_versions
       (user_id, id, item_id, seq, kind, effective_from, data, created_at)
     VALUES (${key(Entity.planVersions)}, '${ids[Entity.planItems]}', 1, 'added',
-      '2026-12-24', '{}', now())
+      '2026-12-24', '{"type": "peopleLine", "amount": {"minor": 1,
+      "currency": "EUR"}}', now())
     ''',
     '''
     INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
@@ -135,6 +136,17 @@ void main() {
     final foreign = await _addRows(server, 'boris', account: _accountB);
     final added = await _addRows(server, 'anna', account: _accountA);
 
+    await server.command(anna, 'updateSettings', {
+      'primaryCurrency': 'EUR',
+      'timeZone': 'Europe/Berlin',
+    });
+    final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
+    final version = foreign
+        .singleWhere((row) => row.$1 == Entity.planVersions)
+        .$2;
+    final data = PeopleLine(Money(1, currencies['EUR']!));
+    final from = LocalDate(2026, 12, 24);
+
     // A command of every type with the ids of boris. Null: it has no ids.
     final fixtures = <Type, Command Function(CommandId id)?>{
       UpdateSettings: null,
@@ -154,6 +166,22 @@ void main() {
         kind: BalanceKind.available,
         at: server.clock.now(),
       ),
+      AddPlanItem: (id) => AddPlanItem(
+        id,
+        data: const IncomeSchedule(day: 15, accountId: _accountB),
+        effectiveFrom: from,
+      ),
+      RevisePlanItem: (id) => RevisePlanItem(
+        id,
+        itemId: item,
+        data: data,
+        effectiveFrom: from,
+        reason: 'x',
+      ),
+      DeletePlanItem: (id) =>
+          DeletePlanItem(id, itemId: item, effectiveFrom: from, reason: 'x'),
+      UndoPlanVersion: (id) =>
+          UndoPlanVersion(id, itemId: item, versionId: version),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([

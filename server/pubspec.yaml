@@ -18,3 +18,4 @@ dependencies:
 dev_dependencies:
   http: 1.7.0
   test: 1.32.0
+  vektor_sync: any

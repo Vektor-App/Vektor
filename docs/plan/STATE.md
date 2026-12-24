@@ -151,6 +151,8 @@
 | 2026-12-24 | `login_locked` is logged once per lock and a busy server is not logged there: refused requests must not fill the disk | orchestrator, to be confirmed by the user | design.md §4.5, deploy.md §11 |
 | 2026-12-24 | The log keeps the login of existing accounts only, the lock key is a SHA-256 of the login without a secret: a password typed into the login field is not stored as text | orchestrator, to be confirmed by the user | design.md §4.5, §5 |
 | 2026-12-24 | One long-poll per session; a client whose wait ends early without changes pauses for 2 s, so two browser tabs do not end each other in a loop | orchestrator, to be confirmed by the user | design.md §4.4, phase 12 |
+| 2026-12-24 | A connection lost during an online action gives its own error `ServerUnavailable`: the screen repeats the command with the same id, so nothing is created twice | orchestrator, to be confirmed by the user | design.md §4.2 |
+| 2026-12-24 | `stop()` does not cut a command that is already being sent, so a record made just before the app is closed still leaves the device; a request takes at most 30 s | orchestrator, to be confirmed by the user | design.md §4.2, §8 |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
@@ -219,3 +221,4 @@
 | 9 — Sign-in limits, expiry, audit log | ✅ | all local commands green, 2 security review rounds without blocker or major | migration 003 replaces the empty `login_throttle` columns; the proxy limit and a forged `X-Forwarded-For` still to be checked by the user after the deploy (deploy §10) | 2026-12-24 |
 | 10 — Command pipeline | ✅ | all local commands green, 2 review rounds | idle expiry, `last_seen_at` and the purge of ended sessions taken from phase 9; currencies and thresholds of `UpdateSettings` wait for phase 15 | 2026-12-24 |
 | 11 — Sync endpoint | ✅ | all local commands green, 1 review round without a defect in the code | sync rows use the column names; a closed connection is noticed only when the wait ends (≤ 25 s); after a rollback an entity unknown to the old image makes sync answer 500 | 2026-12-24 |
+| 12 — `vektor_sync` | ✅ | all local commands green | the tests were written after the code and proved by 48 breaks; the first request of `run` does not wait; the server of S-28g runs inside the test with held timers | 2026-12-24 |

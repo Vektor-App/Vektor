@@ -64,16 +64,12 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     if (state.periods.isNotEmpty) return;
 
     final today = state.timeZone.dateOf(_clock.now());
-    final payouts = [
-      for (final item in state.planItems)
-        ?PeriodCalendar.firstPayout(item, today),
-    ]..sort();
 
     await insertInitialPeriod(
       db,
       id: _random.uuid(),
       start: today,
-      nextExpected: payouts.firstOrNull,
+      nextExpected: PeriodCalendar.firstPayout(state.planItems, today),
     );
   }
 

@@ -42,44 +42,24 @@ class PlanHandler implements CommandHandler {
     _checkDate(state, effectiveFrom);
     _checkData(state, data);
 
-    if (_hasAnother(state, data, effectiveFrom)) {
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.added,
+      effectiveFrom: effectiveFrom,
+      data: data,
+    );
+    final item = PlanItem(id: _random.uuid(), versions: [version]);
+
+    if (_overlapsAnother(state, item)) {
       throw DomainError.invalidPayload('payload.kind');
     }
 
-    final id = _random.uuid();
-    await insertPlanItem(db, id: id, kind: data.type);
-    final versionId = await _insertVersion(
-      db,
-      id,
-      PlanVersionKind.added,
-      effectiveFrom,
-      reason: command.reason,
-      data: data,
-    );
+    await insertPlanItem(db, id: item.id, kind: data.type);
+    await _insertVersion(db, item.id, version, reason: command.reason);
 
-    // The first schedule applies at once, a later one after the next payout
-    // (UC-3.1).
-    if (state.openPeriod case final period?
-        when period.nextExpectedDate == null) {
-      final item = PlanItem(
-        id: id,
-        versions: [
-          PlanVersion(
-            id: versionId,
-            kind: PlanVersionKind.added,
-            effectiveFrom: effectiveFrom,
-            data: data,
-          ),
-        ],
-      );
-      final today = state.timeZone.dateOf(_clock.now());
+    if (data is IncomeSchedule) await _updateNextPayout(db, state, item);
 
-      if (PeriodCalendar.firstPayout(item, today) case final date?) {
-        await setNextExpected(db, period.id, date);
-      }
-    }
-
-    return {'itemId': id};
+    return {'itemId': item.id};
   }
 
   Future<Object?> _revise(
@@ -97,15 +77,28 @@ class PlanHandler implements CommandHandler {
     _checkDate(state!, effectiveFrom);
     _checkData(state, data);
 
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.changed,
+      effectiveFrom: effectiveFrom,
+      data: data,
+    );
+    final revised = _with(item, version);
+
+    // It would start before the end of the one that it has replaced.
+    if (_overlapsAnother(state, revised)) {
+      throw DomainError.invalidPayload('payload.effectiveFrom');
+    }
+
     await _insertVersion(
       db,
       item.id,
-      PlanVersionKind.changed,
-      effectiveFrom,
+      version,
       reason: command.reason,
       was: was,
-      data: data,
     );
+
+    if (data is IncomeSchedule) await _updateNextPayout(db, state, revised);
 
     return null;
   }
@@ -125,15 +118,23 @@ class PlanHandler implements CommandHandler {
 
     _checkDate(state!, effectiveFrom);
 
+    final version = PlanVersion(
+      id: _random.uuid(),
+      kind: PlanVersionKind.deleted,
+      effectiveFrom: effectiveFrom,
+    );
     await _insertVersion(
       db,
       item.id,
-      PlanVersionKind.deleted,
-      effectiveFrom,
+      version,
       reason: command.reason,
       was: was,
     );
     await setPlanItemStatus(db, item.id, 'deleted');
+
+    if (item.made.first.data is IncomeSchedule) {
+      await _updateNextPayout(db, state, _with(item, version));
+    }
 
     return null;
   }
@@ -158,30 +159,26 @@ class PlanHandler implements CommandHandler {
       id: item.id,
       versions: item.made.sublist(0, item.made.length - 1),
     );
-    final data = before.at(last.effectiveFrom);
 
     // Since then the account may have been deleted, or another item of the kind
     // may have replaced a deleted one.
     if (before
             .contentFrom(last.effectiveFrom)
             .any((content) => _accountError(state!, content) != null) ||
-        last.kind == PlanVersionKind.deleted &&
-            _hasAnother(
-              state!,
-              item.made.first.data!,
-              last.effectiveFrom,
-              except: item.id,
-            )) {
+        _overlapsAnother(state!, before)) {
       throw _undoUnavailable;
     }
 
     await _insertVersion(
       db,
       item.id,
-      PlanVersionKind.undo,
-      last.effectiveFrom,
+      PlanVersion(
+        id: _random.uuid(),
+        kind: PlanVersionKind.undo,
+        effectiveFrom: last.effectiveFrom,
+        data: before.at(last.effectiveFrom),
+      ),
       was: item.at(last.effectiveFrom),
-      data: data,
     );
     await setPlanItemStatus(
       db,
@@ -189,47 +186,64 @@ class PlanHandler implements CommandHandler {
       before.made.isEmpty || before.deletedFrom != null ? 'deleted' : 'active',
     );
 
-    // Without any schedule there is no next payout, as before the first one.
-    if (state!.openPeriod case final period?
-        when period.nextExpectedDate != null &&
-            before.made.isEmpty &&
-            last.data is IncomeSchedule &&
-            !state.planItems.any(
-              (other) =>
-                  other.id != item.id &&
-                  other.made.firstOrNull?.data is IncomeSchedule,
-            )) {
-      await setNextExpected(db, period.id, null);
+    if (item.made.first.data is IncomeSchedule) {
+      await _updateNextPayout(db, state, before);
     }
 
     return null;
   }
 
-  /// Returns the id of the version.
-  Future<String> _insertVersion(
+  /// The next payout stays when a schedule that has started changes (UC-3.1).
+  /// It is set when there is none yet, and found again when the schedule
+  /// [changed] was planned for later or no longer has a day in force.
+  Future<void> _updateNextPayout(
+    ScopedDb db,
+    UserState state,
+    PlanItem changed,
+  ) async {
+    final period = state.openPeriod;
+
+    if (period == null) return;
+
+    final today = state.timeZone.dateOf(_clock.now());
+    final next = period.nextExpectedDate;
+    final was = _item(state, changed.id);
+    final others = state.planItems.where((item) => item.id != changed.id);
+    final isStarted =
+        was != null && _hasStarted(was, today) && _hasStarted(changed, today);
+    final isOwn = was != null && next != null && _pays(was, next);
+
+    if (next != null &&
+        (isStarted ||
+            others.any(
+              (item) =>
+                  _hasStarted(item, today) && (_pays(item, next) || !isOwn),
+            ))) {
+      return;
+    }
+
+    final date = PeriodCalendar.firstPayout([...others, changed], today);
+
+    if (date != next) await setNextExpected(db, period.id, date);
+  }
+
+  Future<void> _insertVersion(
     ScopedDb db,
     String itemId,
-    PlanVersionKind kind,
-    LocalDate effectiveFrom, {
+    PlanVersion version, {
     String? reason,
     PlanItemData? was,
-    PlanItemData? data,
-  }) async {
-    final id = _random.uuid();
-    await insertPlanVersion(
-      db,
-      id: id,
-      itemId: itemId,
-      kind: kind.name,
-      effectiveFrom: effectiveFrom,
-      reason: reason,
-      was: was,
-      data: data,
-      at: _clock.now(),
-    );
-
-    return id;
-  }
+  }) => insertPlanVersion(
+    db,
+    id: version.id,
+    itemId: itemId,
+    kind: version.kind.name,
+    effectiveFrom: version.effectiveFrom,
+    reason: reason,
+    was: was,
+    data: version.data,
+    at: _clock.now(),
+  );
 
   static const _undoUnavailable = DomainError(DomainErrorCode.undoUnavailable);
 
@@ -332,21 +346,42 @@ class PlanHandler implements CommandHandler {
         : DomainError.invalidPayload('payload.data.accountId');
   }
 
-  /// Whether the user has another item of the kind of [data] on [date] or later.
-  /// Only payments, events and goals are lists.
-  static bool _hasAnother(
-    UserState state,
-    PlanItemData data,
-    LocalDate date, {
-    String? except,
-  }) =>
-      data is! MandatoryPayment &&
-      data is! YearlyEvent &&
-      data is! Goal &&
-      state.planItems.any(
-        (item) =>
-            item.id != except &&
-            item.made.firstOrNull?.data?.type == data.type &&
-            !_isDeletedOn(item, date),
-      );
+  static PlanItem _with(PlanItem item, PlanVersion version) =>
+      PlanItem(id: item.id, versions: [...item.made, version]);
+
+  /// Not when the creation is undone or the deletion is not after the start.
+  static bool _isEverInForce(PlanItem item) =>
+      item.versions.any((version) => version.data != null);
+
+  static bool _hasStarted(PlanItem item, LocalDate today) =>
+      _isEverInForce(item) &&
+      item.versions.first.effectiveFrom.compareTo(today) <= 0;
+
+  /// Whether [date] is a payout of a version of the schedule [item].
+  static bool _pays(PlanItem item, LocalDate date) => item.made.any(
+    (version) => switch (version.data) {
+      final IncomeSchedule data =>
+        PeriodCalendar.firstExpected(data, date) == date,
+      _ => false,
+    },
+  );
+
+  /// Whether [item] is in force on one day with another item of its kind. Only
+  /// payments, events and goals are lists.
+  static bool _overlapsAnother(UserState state, PlanItem item) {
+    final data = item.made.firstOrNull?.data;
+
+    return data is! MandatoryPayment &&
+        data is! YearlyEvent &&
+        data is! Goal &&
+        _isEverInForce(item) &&
+        state.planItems.any(
+          (other) =>
+              other.id != item.id &&
+              other.made.firstOrNull?.data?.type == data?.type &&
+              _isEverInForce(other) &&
+              !_isDeletedOn(other, item.versions.first.effectiveFrom) &&
+              !_isDeletedOn(item, other.versions.first.effectiveFrom),
+        );
+  }
 }

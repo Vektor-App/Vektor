@@ -181,7 +181,7 @@
 | 2026-12-24 | In the settings the language is saved at a tap; an empty section says what will be there; an account can be deleted on the accounts step of the setup; without accounts "Add an account" is the main button of that step and "Add later" the second one | user | docs/ui.md |
 | 2026-12-24 | A main button that is not active always has the reason next to it; the currency is found by its name in both languages | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | "Undo" of a plan change names the version the user sees, so two devices never undo two changes at once | orchestrator, to be confirmed by the user | design.md §4.3 |
-| 2026-12-24 | After the payout schedule is deleted, the date of the next payout stays until that payout | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | After a payout schedule that has started is changed or deleted, the date of the next payout stays until that payout; one that has not started never holds the date | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | An account that the plan uses now or later cannot be deleted, already from phase 26 on (planned in phase 60); what an undo would bring back does not hold it, that undo is refused instead | orchestrator, to be confirmed by the user | design.md §4.3 |
 
 ## Open questions
@@ -258,4 +258,4 @@
 | 16 — Engine: balances, periods, "can spend" | ✅ | all local commands green, 1 review round, 3 major findings fixed | the engine was written before its tests, proved by 77 breaks; dependency `timezone` for days with daylight saving; payments are subtracted already, not from phase 30; the class diagram of the server is behind the code | 2026-12-24 |
 | 17 — UC-2: initial setup and accounts screen | ✅ | all local commands green, 2 review rounds and a UX review, all major findings fixed | the setup has 4 steps until modules and notifications exist; settings are saved with a button, the language at once; a new dependency `flutter_timezone` | 2026-12-24 |
 | 18 — Manual ledger on the server | ✅ | all local commands green, 1 review round, 1 major finding fixed | the commands are added to `vektor_core` too; a difference below the threshold is not stored as a transaction; the same balance sent with another command id adds a snapshot, no money | 2026-12-24 |
-| 26 — Plan items and versions (server) | ✅ | all local commands green | the four commands are added to `vektor_core` too; the primary currency cannot change once a plan item exists; only payments, events and goals can be several | 2026-12-24 |
+| 26 — Plan items and versions (server) | ✅ | all local commands green, 1 review round, 1 major finding fixed | the four commands are added to `vektor_core` too; the primary currency cannot change once a plan item exists; only payments, events and goals can be several | 2026-12-24 |

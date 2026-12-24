@@ -580,6 +580,9 @@ void main() {
 
       await ok(undo(item));
       expect(await nextPayout(), '2027-01-15');
+      // Only a schedule moves it.
+      await ok(undo(await added(rent(300, _everyMonth(28)), '2026-12-24')));
+      expect(await nextPayout(), '2027-01-15');
       await ok(undo(item));
       expect(await nextPayout(), isNull);
     });
@@ -592,10 +595,122 @@ void main() {
       expect(await nextPayout(), isNull);
     });
 
+    test('a change of a planned one moves it until the start', () async {
+      await finishSetup();
+      final item = await added(schedule(10), '2027-01-12');
+      expect(await nextPayout(), '2027-02-10');
+      await ok(revise(item, schedule(10), '2026-12-24'));
+      expect(await nextPayout(), '2027-01-10');
+      await ok(undo(item));
+      expect(await nextPayout(), '2027-02-10');
+
+      await ok(revise(item, schedule(20), '2027-01-12'));
+      expect(await nextPayout(), '2027-01-20');
+
+      // On the day of the start.
+      server.clock.advance(const Duration(days: 19));
+      await ok(revise(item, schedule(25), '2027-01-12'));
+      expect(await nextPayout(), '2027-01-20');
+      await ok(undo(item));
+      expect(await nextPayout(), '2027-01-20');
+    });
+
+    test('a change of a planned one leaves that of a started one', () async {
+      await finishSetup();
+      final first = await added(schedule(15), '2026-12-24');
+      await ok(delete(first, '2026-12-28'));
+      final second = await added(schedule(20), '2026-12-28');
+      await ok(revise(second, schedule(5), '2026-12-28'));
+      expect(await nextPayout(), '2027-01-15');
+      await ok(undo(second));
+      expect(await nextPayout(), '2027-01-15');
+    });
+
+    test('a started one keeps the payout of an undone change', () async {
+      final first = await added(schedule(20), '2026-12-24');
+      await ok(revise(first, schedule(15), '2026-12-24'));
+      await finishSetup();
+      await ok(undo(first));
+      await ok(delete(first, '2026-12-28'));
+
+      final second = await added(schedule(5), '2026-12-28');
+      expect(await nextPayout(), '2027-01-15');
+      await ok(undo(second));
+      expect(await nextPayout(), '2027-01-15');
+    });
+
+    test('of two planned ones only the first counts', () async {
+      await finishSetup();
+      final first = await added(schedule(10), '2027-01-05');
+      await ok(delete(first, '2027-01-20'));
+      await added(schedule(10), '2027-01-20');
+      expect(await nextPayout(), '2027-01-10');
+
+      await ok(revise(first, schedule(15), '2027-01-05'));
+      expect(await nextPayout(), '2027-01-15');
+    });
+
     test('a planned one is known at the end of the setup', () async {
       await added(schedule(10), '2027-01-12');
       await finishSetup();
       expect(await nextPayout(), '2027-02-10');
+    });
+
+    test('a payout after the deletion does not count', () async {
+      final first = await added(schedule(15), '2026-12-24');
+      await ok(delete(first, '2026-12-28'));
+      final second = await added(schedule(20), '2026-12-28');
+      await finishSetup();
+      expect(await nextPayout(), '2027-01-20');
+
+      // It was the payout of the second one.
+      await ok(undo(second));
+      expect(await nextPayout(), isNull);
+    });
+
+    test('a payout on the day of the deletion does not count', () async {
+      final item = await added(schedule(28), '2026-12-24');
+      await ok(delete(item, '2026-12-28'));
+      await finishSetup();
+      expect(await nextPayout(), isNull);
+    });
+
+    test('one deleted before its start has no payout', () async {
+      await finishSetup();
+      // On the day of the start it is not in force for a day either.
+      for (final date in ['2027-01-05', '2027-01-12']) {
+        final item = await added(schedule(10), '2027-01-12');
+        expect(await nextPayout(), '2027-02-10');
+        await ok(delete(item, date));
+        expect(await nextPayout(), isNull, reason: date);
+        await ok(undo(item));
+        expect(await nextPayout(), '2027-02-10', reason: date);
+        await ok(delete(item, date));
+      }
+
+      await added(schedule(20), '2026-12-24');
+      expect(await nextPayout(), '2027-01-20');
+    });
+
+    test('one deleted before its start gives way to the next', () async {
+      await finishSetup();
+      final first = await added(schedule(10), '2027-01-05');
+      await ok(delete(first, '2027-01-20'));
+      await added(schedule(25), '2027-01-20');
+      expect(await nextPayout(), '2027-01-10');
+
+      await ok(delete(first, '2027-01-05'));
+      expect(await nextPayout(), '2027-01-25');
+    });
+
+    test('one deleted before its start leaves that of another', () async {
+      await finishSetup();
+      final first = await added(schedule(15), '2026-12-24');
+      await ok(revise(first, schedule(17), '2026-12-24'));
+      await ok(delete(first, '2026-12-28'));
+      final second = await added(schedule(20), '2027-01-12');
+      await ok(delete(second, '2027-01-05'));
+      expect(await nextPayout(), '2027-01-15');
     });
 
     test('today is that of the user', () async {
@@ -652,14 +767,14 @@ void main() {
 
   test('ids that the user cannot use are refused', () async {
     final data = rent(300, _everyMonth(28));
-    final own = (token, card);
+    final own = (token, card, savings);
     await server.createUser('boris', _password);
     token = await server.token('boris', _password);
     await prepare();
     final foreignCard = card;
     final foreignItem = await added(rent(1, _everyMonth(1)), '2026-12-24');
     final foreignGoal = await added(goal(), '2026-12-24');
-    (token, card) = own;
+    (token, card, savings) = own;
 
     final item = await added(data, '2026-12-24');
     final archived = await added(data, '2026-12-24');
@@ -685,8 +800,11 @@ void main() {
       await refuses(() => revise(item, other, '2026-12-24'), 'notFound');
     }
 
+    final deleted = await added(goal(), '2026-12-24');
+    await ok(delete(deleted, '2027-06-01'));
+
     // A payment is no goal.
-    for (final id in [foreignGoal, item, _unknownId]) {
+    for (final id in [foreignGoal, item, deleted, _unknownId]) {
       await refuses(
         () => add({
           'type': 'priorities',
@@ -800,6 +918,53 @@ void main() {
         reason: 'a' * 1000,
       ),
     );
+  });
+
+  test('two items of one kind are never in force on one day', () async {
+    for (final data in [
+      schedule(15),
+      _income(2400, 1800),
+      _line('everydaySpending', 900),
+      {'type': 'priorities', 'order': <Object?>[]},
+    ]) {
+      final reason = '${data['type']}';
+      final first = await added(data, '2026-12-24');
+      await ok(delete(first, '2026-12-28'));
+      final second = await added(data, '2026-12-28');
+
+      // The first one is in force until the 28th.
+      for (final from in ['2026-12-24', '2026-12-27']) {
+        await refuses(
+          () => revise(second, data, from),
+          'invalidPayload',
+          field: 'payload.effectiveFrom',
+          reason: reason,
+        );
+      }
+      await ok(revise(second, data, '2026-12-28'));
+      await ok(revise(first, data, '2026-12-27'));
+
+      // Neither undo brings a day with both.
+      await ok(undo(first));
+      await refuses(() => undo(first), 'undoUnavailable', reason: reason);
+      await ok(undo(second));
+      await ok(undo(second));
+      await ok(undo(first));
+      await ok(undo(first));
+    }
+  });
+
+  test('an undone deletion may leave an earlier one', () async {
+    final first = await added(schedule(15), '2026-12-24');
+    await ok(delete(first, '2027-01-20'));
+    final second = await added(schedule(20), '2027-01-20');
+    await ok(delete(first, '2027-01-05'));
+
+    // Until January 20 again, when the second one starts.
+    await ok(undo(first));
+    await ok(delete(first, '2027-01-05'));
+    await ok(revise(second, schedule(20), '2027-01-05'));
+    await refuses(() => undo(first), 'undoUnavailable');
   });
 
   test('a user has one of the items that are not a list', () async {

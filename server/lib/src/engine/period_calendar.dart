@@ -8,18 +8,27 @@ abstract final class PeriodCalendar {
   static LocalDate firstExpected(IncomeSchedule schedule, LocalDate from) =>
       _monthlyFrom(from, schedule.day);
 
-  /// The next payout of a user who had no [schedule] so far: the first one from
-  /// [today], or from the start of a schedule that is planned for later.
-  static LocalDate? firstPayout(PlanItem schedule, LocalDate today) {
-    final start = schedule.versions.firstOrNull?.effectiveFrom;
+  /// The next payout of a user who had no schedule so far: the first one of
+  /// [items] from [today], or from the start of a schedule that is planned for
+  /// later. One after the deletion of its schedule does not count.
+  static LocalDate? firstPayout(Iterable<PlanItem> items, LocalDate today) => ([
+    for (final item in items) ?_firstPayoutOf(item, today),
+  ]..sort()).firstOrNull;
+
+  static LocalDate? _firstPayoutOf(PlanItem item, LocalDate today) {
+    final start = item.versions.firstOrNull?.effectiveFrom;
     if (start == null) return null;
 
     final from = start.compareTo(today) > 0 ? start : today;
-
-    return switch (schedule.at(from)) {
+    final date = switch (item.at(from)) {
       final IncomeSchedule data => firstExpected(data, from),
       _ => null,
     };
+    final end = item.deletedFrom;
+
+    return date != null && end != null && date.compareTo(end) >= 0
+        ? null
+        : date;
   }
 
   /// [count] expected payouts: [from], the next one, keeps its date, the later

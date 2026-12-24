@@ -114,7 +114,7 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 
 | Job | What |
 |---|---|
-| `static` | Format, analyze, `tool/code_rules.dart`, semgrep, `tool/check_android_sources.sh`, ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
+| `static` | Format, analyze, `tool/code_rules.dart`, semgrep, `tool/check_android_sources.sh`, `tool/check_release_key.dart` (the signing key is read only in `sign`), ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
 | `audit` | `osv-scanner` on every lockfile (pub, Gradle, npm of the web check); blocks; an exception needs a comment with the reason |
 | `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test` |
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |
@@ -135,11 +135,13 @@ Checks the title, the branch name and the commit subjects against the project co
 
 ### `release.yml` — tag `v*`
 
-1. `verify` — the tag points to a commit of `master` whose `push` run of `ci.yml` is green.
-2. `image` — stops if the tag already has a release, so a second run cannot replace a published image; builds the binary, the web build and the image; Trivy blocks on fixable high and critical findings (an exception has a reason and an expiry date); pushes to GHCR, signs the digest with keyless `cosign`. `packages: write` and `id-token: write` only here.
-3. `apps` — unsigned release APK, Linux and macOS builds. No secrets.
-4. `sign` — protected environment `release`: tags `v*` only, approval by the maintainer. Takes the APK from `apps`, runs the merged-manifest check (design §12) and signs with `apksigner`. No checkout, Gradle, Flutter or pub: a dependency of the build never sees the key.
-5. `publish` — GitHub Release with the files, `SHA256SUMS` signed by `cosign`, and the image digest. `contents: write` and `id-token: write` only here.
+1. `verify` — the tag is a version like `v1.2.3` and points to a commit of `master` whose `push` run of `ci.yml` is green.
+2. `image` — stops if the tag already has a release, so a second run cannot replace a published image; builds the binary, the web build and the image; Trivy blocks on fixable high and critical findings (an exception has a reason and an expiry date); pushes to GHCR, signs the digest with keyless `cosign`. `packages: write` only here, `id-token: write` only here and in `publish`.
+3. `apps` — unsigned release APK and Linux build; `macos` — macOS build from a temporary copy without `patrol` (T-I13), and without the entitlement `get-task-allow`. No secrets. The version name and the `versionCode` come from the tag (`tool/app_version.sh`): `v1.2.3` is 1002003, so the numbers of a tag go up to 999.
+4. `sign` — protected environment `release`: tags `v*` only, approval by the maintainer. Takes the APK from `apps`, runs the merged-manifest check (design §12) and signs with `apksigner`. No checkout, Gradle, Flutter or pub: a dependency of the build never sees the key. The job runs only when the repository variable `APK_SIGNING` is `on`; the maintainer sets it after the key and the approval are in place. Until then it is skipped and the release comes out without an APK. When the job fails or is rejected, nothing is published; its failed jobs can be run again.
+5. `publish` — GitHub Release with the files, `SHA256SUMS` signed by `cosign`, and the image digest. The signature of the checksums is `SHA256SUMS.sigstore.json`. `contents: write` only here.
+
+Files go from job to job by the id of the artifact, not by its name: a dependency in any job of the run could add or replace a named one. `publish` takes exactly the expected file of each job.
 
 Release jobs restore no caches. The APK signing key exists only in the `release` environment and in the maintainer's password manager. **If the key is lost, installed apps cannot be updated.** The SHA-256 fingerprint of the signing certificate is published in the README. The macOS build is not notarized.
 
@@ -267,7 +269,7 @@ Commands with real values are kept with the private deploy repository.
 2. PostgreSQL: role and database `vektor`, `CONNECT` revoked from `PUBLIC`, the `pg_hba.conf` lines of §7 above the general ones, reload.
 3. Infisical: projects `vektor` and `vektor-deploy`, the two identities, the secrets of §7.
 4. GitLab: private project `vektor-deploy` with protected `master`; the Infisical URL, the ids and the cluster CA are in its files, none of them is secret; "Minimum role to use pipeline variables" is "No one allowed".
-5. GitHub: environment `release` with approval, rules for `master` and `v*` tags, approval for outside contributors, the signing secrets; after the first push make the GHCR package public.
+5. GitHub: environment `release` with approval, rules for `master` and `v*` tags, approval for outside contributors, the signing secrets, then the variable `APK_SIGNING=on`; after the first push make the GHCR package public.
 6. Router: check that the rules nginx → `<app-ip>`:3000, `<app-ip>` → PostgreSQL :5432, `<app-ip>` → nginx :443 and node → Uptime Kuma :3001 exist. Add a missing one **before** the general drop between VLANs and check its packet counter.
 7. nginx: certificate with the reload hook, the virtual host of §4, reload; then check every other site through Cloudflare.
 8. Cloudflare, after step 7: proxied record for `<domain>`; mode Full (strict); no challenge for `/v1/*` and `/health`, because the apps cannot solve one; Rocket Loader, Web Analytics, email obfuscation and other script injection off for this host.

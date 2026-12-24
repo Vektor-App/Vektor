@@ -16,6 +16,15 @@ jobs:
       actions: read
       contents: read
     steps:
+      # The same as in tool/app_version.sh, whose test runs both: a tag that has
+      # no version of the apps must not leave an image without a release.
+      - name: The tag is a version
+        run: |
+          number='(0|[1-9][0-9]{0,2})'
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]] || [ "$GITHUB_REF_NAME" = v0.0.0 ]; then
+            echo "$GITHUB_REF_NAME is not a tag like v1.2.3 with numbers up to 999"; exit 1
+          fi
+
       - name: The tag is on a master commit with green CI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,12 +131,293 @@ jobs:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
 
+  # Without secrets: a dependency of the build never sees the signing key. The
+  # next jobs take the files by id: any job can replace an artifact by its name.
+  apps:
+    needs: verify
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      unsigned: ${{ steps.unsigned.outputs.artifact-id }}
+      linux: ${{ steps.linux.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        run: |
+          version=$(tool/app_version.sh "$GITHUB_REF_NAME")
+          read -r name code <<< "$version"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Packages for the Linux build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Java 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      # The debug key is only for running a release build on a phone by hand.
+      - name: Unsigned APK
+        working-directory: app
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          sed -i '/signingConfig = signingConfigs.getByName("debug")/d' android/app/build.gradle.kts
+          flutter build apk --release --build-name "$NAME" --build-number "$CODE"
+          mkdir ../unsigned
+          mv build/app/outputs/flutter-apk/app-release.apk ../unsigned/
+          result=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify ../unsigned/app-release.apk 2>&1 || true)
+          if ! grep -Fxq "DOES NOT VERIFY" <<< "$result"; then
+            echo "The APK must have no signature: $result"; exit 1
+          fi
+
+      - name: Linux build
+        working-directory: app
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          flutter build linux --release --build-name "$NAME" --build-number "$CODE"
+          mkdir ../files
+          mv build/linux/x64/release/bundle vektor
+          tar -czf "../files/vektor-$NAME-linux-x64.tar.gz" vektor
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: unsigned
+        with:
+          name: unsigned
+          path: unsigned
+          if-no-files-found: error
+          overwrite: true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: linux
+        with:
+          name: linux
+          path: files
+          if-no-files-found: error
+          overwrite: true
+
+  macos:
+    needs: verify
+    runs-on: macos-26
+    permissions:
+      contents: read
+    outputs:
+      macos: ${{ steps.macos.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - name: macOS build
+        run: |
+          version=$(tool/app_version.sh "$GITHUB_REF_NAME")
+          read -r name code <<< "$version"
+          mkdir files
+          tool/build_macos.sh "$name" "$code" "files/vektor-$name-macos.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: macos
+        with:
+          name: macos
+          path: files
+          if-no-files-found: error
+          overwrite: true
+
+  # No checkout and no code of the project here (T-I11). Without the variable the
+  # maintainer has no key yet: the job is skipped, the release has no APK.
+  sign:
+    needs: [image, apps, macos]
+    if: vars.APK_SIGNING == 'on'
+    runs-on: ubuntu-26.04
+    environment: release
+    permissions: {}
+    outputs:
+      android: ${{ steps.android.outputs.artifact-id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.apps.outputs.unsigned }}
+          path: unsigned
+
+      # The same as tool/check_apk_manifest.sh, whose test runs both.
+      - name: Merged manifest
+        run: |
+          manifest="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print unsigned/app-release.apk)"
+
+          MANIFEST="$manifest" python3 -I - <<'PYTHON'
+          import os
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
+          EXPORTED = {("activity", "app.vektor.MainActivity")}
+          TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
+
+          manifest = ET.fromstring(os.environ["MANIFEST"])
+          application = manifest.find("application")
+          errors = []
+
+
+          def attribute(element, name):
+              return element.get(ANDROID + name)
+
+
+          if manifest.get("package") != "app.vektor":
+              errors.append(f"package {manifest.get('package')} is not app.vektor")
+          if attribute(manifest, "sharedUserId") is not None:
+              errors.append("android:sharedUserId is not allowed")
+
+          permissions = {
+              attribute(e, "name") for e in manifest if e.tag.startswith("uses-permission")
+          }
+          if not any(
+              attribute(e, "name") == "android.permission.INTERNET"
+              and attribute(e, "maxSdkVersion") is None
+              for e in manifest.iterfind("uses-permission")
+          ):
+              errors.append("android.permission.INTERNET is missing")
+          if "android.permission.QUERY_ALL_PACKAGES" in permissions:
+              errors.append("android.permission.QUERY_ALL_PACKAGES is not allowed")
+
+          for name in ("allowBackup", "fullBackupContent"):
+              if attribute(application, name) != "false":
+                  errors.append(f"android:{name} must be false")
+          if attribute(application, "dataExtractionRules") is None:
+              errors.append("android:dataExtractionRules is missing")
+
+          for name in ("debuggable", "testOnly", "usesCleartextTraffic"):
+              if attribute(application, name) not in (None, "false"):
+                  errors.append(f"android:{name} is not allowed")
+          # The platform default is no cleartext; a network config could allow it again.
+          if attribute(application, "networkSecurityConfig") is not None:
+              errors.append("android:networkSecurityConfig is not allowed")
+
+          for element in manifest.iter():
+              name = attribute(element, "name") or ""
+              if element.tag == "instrumentation" or (
+                  element.tag in COMPONENTS and TEST_CODE.search(name)
+              ):
+                  errors.append(f"test component {name}")
+              if element.tag not in COMPONENTS:
+                  continue
+
+              exported = attribute(element, "exported")
+              if exported is None:
+                  exported = "false" if element.find("intent-filter") is None else "true"
+              if exported != "false" and (element.tag, name) not in EXPORTED:
+                  errors.append(f"exported {element.tag} {name} is not in the allowlist")
+
+          for error in errors:
+              print(error, file=sys.stderr)
+          sys.exit(1 if errors else 0)
+          PYTHON
+
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "The secret $name is not set"; exit 1; fi
+          done
+
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          apk="files/vektor-${GITHUB_REF_NAME#v}.apk"
+          keystore="$(mktemp)"
+          trap 'rm -f "$keystore"' EXIT
+          base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$keystore"
+          mkdir files
+          "$apksigner" sign --ks "$keystore" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$apk" unsigned/app-release.apk
+          "$apksigner" verify --print-certs "$apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: android
+        with:
+          name: android
+          path: files
+          if-no-files-found: error
+          overwrite: true
+
   publish:
-    needs: image
+    needs: [image, apps, macos, sign]
+    if: >-
+      !cancelled() && needs.image.result == 'success' && needs.apps.result == 'success'
+      && needs.macos.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign.result)
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      id-token: write
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.apps.outputs.linux }}
+          path: artifacts/linux
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.macos.outputs.macos }}
+          path: artifacts/macos
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign.result == 'success'
+        with:
+          artifact-ids: ${{ needs.sign.outputs.android }}
+          path: artifacts/android
+
+      # Each folder has the one file that its job has built.
+      - name: Files of the release
+        shell: bash
+        env:
+          SIGNED: ${{ needs.sign.result == 'success' }}
+        run: |
+          name="vektor-${GITHUB_REF_NAME#v}"
+          expected=("artifacts/linux/$name-linux-x64.tar.gz" "artifacts/macos/$name-macos.zip")
+          if [ "$SIGNED" = true ]; then expected+=("artifacts/android/$name.apk"); fi
+
+          found=$(find artifacts ! -type d | sort)
+          if [ "$found" != "$(printf '%s\n' "${expected[@]}" | sort)" ]; then
+            echo "Unexpected files: $found"; exit 1
+          fi
+
+          mkdir files
+          mv -- "${expected[@]}" files/
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Checksums
+        working-directory: files
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,4 +425,4 @@ jobs:
           DIGEST: ${{ needs.image.outputs.digest }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "Server image: \`$IMAGE@$DIGEST\`"
+            --notes "Server image: \`$IMAGE@$DIGEST\`" files/*

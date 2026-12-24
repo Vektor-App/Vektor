@@ -89,6 +89,9 @@ jobs:
           dart test tool/test
           dart run tool/code_rules.dart
 
+      - name: The signing key is only in the job that signs
+        run: dart run tool/check_release_key.dart
+
       - name: Texts in both languages
         run: tool/check_l10n.sh
 

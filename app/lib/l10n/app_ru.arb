@@ -530,6 +530,7 @@
   "planUndoTitle": "Отменить изменение?",
   "planUndoText": "Изменение и его отмена останутся в истории.",
   "planUndoAdded": "То, что добавлено с {date}, отмена уберёт из плана.",
+  "planUndoLater": "После отмены это будет в плане с {date}",
   "planUndoReserve": "Резерв останется: он будет на {isPayouts, select, true{счёте выплат} other{счёте}} «{account}».",
   "planUndoIncome": "Без этого выплаты и прогноз не считаются",
   "planUndoIncomeText": "Задать это заново можно в разделе «План».",

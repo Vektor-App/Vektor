@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/local_db.dart';
+import 'package:vektor_app/src/ui/history/history_road.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -55,6 +56,8 @@ void main() {
     await app.tap(find.text(title));
     await app.waitFor(find.byIcon(Icons.chevron_left_rounded));
     await app.waitUntil(() => find.text(title).evaluate().length == 1);
+    // The screen opens before its data is read.
+    await app.waitFor(find.byType(HistoryRoad));
   }
 
   /// `was → became` has an icon in the middle.
@@ -194,6 +197,33 @@ void main() {
       find.text('Added from Dec 1 on. Undo takes it out of the plan.'),
       findsOneWidget,
     );
+    expect(find.textContaining('are not counted'), findsNothing);
+  });
+
+  testApp('S-11b a change from before the first day leaves what was added', (
+    tester,
+    app,
+  ) async {
+    ExpectedIncome income(num usual) => ExpectedIncome(
+      usual: IncomeAmount(euros(usual)),
+      cautious: IncomeAmount(euros(2400)),
+    );
+    await openPlan(
+      app,
+      plan: (_) => app.server.addPlanVersion(
+        income(3000),
+        itemId: app.server.planVersions.last['item_id']! as String,
+        from: '2026-11-15',
+        reason: 'It was so before too',
+      ),
+    );
+    await openUndo(app, 'Expected income');
+
+    expect(
+      find.text('From Nov 15\nAfter the undo it is in the plan from Dec 1 on.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('out of the plan'), findsNothing);
     expect(find.textContaining('are not counted'), findsNothing);
   });
 

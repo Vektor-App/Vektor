@@ -1,0 +1,65 @@
+import 'package:postgres/postgres.dart';
+
+import '../limits.dart';
+import 'db_exception.dart';
+
+export 'db_exception.dart';
+
+typedef Tx = TxSession;
+
+/// The connection pool of the server.
+class Db {
+  Db(String url)
+    : _pool = Pool.withUrl(_withLimits(url)),
+      redactedUrl = _redact(url);
+
+  final Pool<void> _pool;
+
+  /// The database URL without the password and the parameters.
+  final String redactedUrl;
+
+  /// Completes if PostgreSQL answers within [databasePingTimeout].
+  Future<void> ping() => _translate(
+    () => _pool
+        .execute('SELECT 1', timeout: databasePingTimeout)
+        .timeout(databasePingTimeout),
+  );
+
+  Future<T> transaction<T>(Future<T> Function(Tx tx) run) =>
+      _translate(() => _pool.runTx(run));
+
+  Future<void> close() => _pool.close();
+
+  static Future<T> _translate<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on ServerException catch (e) {
+      throw DbException(e.code);
+    }
+  }
+
+  // Pool.withUrl takes its settings only from the URL. An attempt to connect
+  // holds up the next ones, so it may not outlive a ping.
+  static String _withLimits(String url) {
+    final uri = Uri.parse(url);
+
+    return uri
+        .replace(
+          queryParameters: {
+            ...uri.queryParameters,
+            'connect_timeout': '${databasePingTimeout.inSeconds}',
+            'max_connection_count': '$databaseConnections',
+          },
+        )
+        .toString();
+  }
+
+  // Up to the last @, because a password can contain any character.
+  static String _redact(String url) => url
+      .replaceFirstMapped(
+        RegExp('//([^:/@]*).*@'),
+        (match) => '//${match[1]}:***@',
+      )
+      .split('?')
+      .first;
+}

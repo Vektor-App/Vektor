@@ -10,7 +10,11 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  http: 1.7.0
+  material_ui: 1.14.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter

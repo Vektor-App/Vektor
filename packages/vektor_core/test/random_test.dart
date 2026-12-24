@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vektor_core/src/random/testing.dart';
+import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 void main() {

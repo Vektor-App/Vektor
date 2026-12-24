@@ -193,4 +193,5 @@
 | Phase | Status | Verify | Deviations | Date |
 |---|---|---|---|---|
 | 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |
+| 2 — Server health and first e2e | ✅ | all local commands green on the merged code, 2 review rounds | `test-pg` on port 5434 locally; pool of 10 connections, stop within 8 s; Gradle constraints for guava and junit in debug and profile; `postgres` 3.7.2 (3.8.0 was 3 days old) | 2026-12-24 |
 | 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |

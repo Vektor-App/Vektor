@@ -1,0 +1,126 @@
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:test/test.dart';
+import 'package:vektor_server/src/store/db.dart';
+
+import '../support/database_proxy.dart';
+import '../support/server_process.dart';
+import '../support/test_database.dart';
+
+void main() {
+  late Db db;
+
+  setUpAll(ServerProcess.build);
+
+  setUp(() async {
+    db = Db(testDatabaseUrl());
+    addTearDown(db.close);
+    await resetDatabase(db);
+  });
+
+  test('S-29d: server starts while the database is down', () async {
+    final proxy = await DatabaseProxy.start(testDatabaseUrl(), ProxyMode.drop);
+    addTearDown(proxy.close);
+
+    final server = await ServerProcess.start(proxy.url);
+    await server.waitFor(RegExp('attempt 1 of 3'));
+    proxy.mode = ProxyMode.forward;
+
+    final response = await http.get((await server.url).resolve('/health'));
+    expect(response.statusCode, 200);
+    expect(response.body, '{"status":"up"}');
+
+    final migrations = await db.transaction(
+      (tx) =>
+          tx.execute("SELECT to_regclass('public.schema_migrations')::text"),
+    );
+    expect(migrations.single.single, 'schema_migrations');
+  });
+
+  test('server starts after a first attempt that hangs', () async {
+    final proxy = await DatabaseProxy.start(testDatabaseUrl(), ProxyMode.hang);
+    addTearDown(proxy.close);
+
+    final server = await ServerProcess.start(proxy.url);
+    await server.waitFor(RegExp('attempt 1 of 3'));
+    proxy.mode = ProxyMode.forward;
+
+    final response = await http.get((await server.url).resolve('/health'));
+    expect(response.statusCode, 200);
+  });
+
+  test('server stops with an error when the database stays down', () async {
+    final proxy = await DatabaseProxy.start(testDatabaseUrl(), ProxyMode.drop);
+    addTearDown(proxy.close);
+
+    final server = await ServerProcess.start(proxy.url);
+
+    expect(await server.exitCode, 1);
+    expect(server.output, contains('attempt 3 of 3'));
+    expect(server.output, isNot(contains('listening')));
+  });
+
+  test('server stops cleanly on SIGTERM', () async {
+    final server = await ServerProcess.start(testDatabaseUrl());
+    final client = http.Client();
+    addTearDown(client.close);
+    // Leaves an idle keep-alive connection open.
+    await client.get((await server.url).resolve('/health'));
+
+    server.terminate();
+
+    expect(await server.exitCode, 0);
+  });
+
+  test('server answers an open request before it stops', () async {
+    final proxy = await DatabaseProxy.start(
+      testDatabaseUrl(),
+      ProxyMode.forward,
+    );
+    addTearDown(proxy.close);
+    final server = await ServerProcess.start(proxy.url);
+    final url = await server.url;
+
+    // The check of a database that hangs takes 2 s.
+    proxy.mode = ProxyMode.hang;
+    final checkStarted = proxy.nextConnection;
+    final response = http.get(url.resolve('/health'));
+    await checkStarted;
+    server.terminate();
+
+    expect((await response).statusCode, 503);
+    expect(await server.exitCode, 0);
+  });
+
+  test('server stops on SIGTERM with an unfinished request', () async {
+    final server = await ServerProcess.start(testDatabaseUrl());
+    final url = await server.url;
+    final socket = await Socket.connect(url.host, url.port);
+    addTearDown(socket.destroy);
+    // Announces a body that never comes.
+    socket.write(
+      'POST /v1/commands HTTP/1.1\r\n'
+      'Host: localhost\r\nContent-Length: 10\r\n\r\n',
+    );
+    await socket.flush();
+    await server.waitFor(RegExp('POST /v1/commands 404'));
+
+    server.terminate();
+
+    expect(await server.exitCode, 0);
+  });
+
+  test('server stops cleanly on SIGTERM while it waits', () async {
+    final proxy = await DatabaseProxy.start(testDatabaseUrl(), ProxyMode.drop);
+    addTearDown(proxy.close);
+    final server = await ServerProcess.start(proxy.url);
+    await server.waitFor(RegExp('attempt 1 of 3'));
+
+    server.terminate();
+
+    expect(await server.exitCode, 0);
+    expect(server.output, contains('stopping'));
+    expect(server.output, isNot(contains('attempt 2')));
+  });
+}

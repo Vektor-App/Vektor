@@ -1,0 +1,2 @@
+# The suites share one test database.
+concurrency: 1

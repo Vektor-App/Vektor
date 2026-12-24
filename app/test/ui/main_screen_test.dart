@@ -257,6 +257,34 @@ void main() {
     expect(app.storage.databases, isEmpty);
   });
 
+  testApp('a record made during the sign-out is asked about', (
+    tester,
+    app,
+  ) async {
+    await openMore(app);
+    final session = sessionOf(app);
+    // In real time, like the database.
+    await tester.runAsync(() async {
+      unawaited(
+        app.auth.states
+            .firstWhere((state) => state is SigningOut)
+            .then(
+              (_) => session.db.enqueue(
+                UpdateSettings(CommandId.random(SecureRandomSource())),
+              ),
+            ),
+      );
+    });
+
+    await app.tap(find.text('Sign out'));
+    await app.waitFor(find.byType(SignOutScreen));
+    expect(find.text('1 unsent record will be lost'), findsOneWidget);
+
+    await app.tap(find.text('Stay signed in'));
+    await app.waitFor(find.byType(MainScreen));
+    expect(app.server.sessions, isNotEmpty);
+  });
+
   testApp('a sign-out that takes long shows it', (tester, app) async {
     await openMore(app);
     final answer = Completer<void>();

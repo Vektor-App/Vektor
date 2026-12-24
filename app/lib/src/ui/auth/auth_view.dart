@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
 import '../app_scope.dart';
 import '../main_screen.dart';
+import '../more/sign_out_screen.dart';
 import '../start_error_screen.dart';
 import '../theme.dart';
 import 'new_password_screen.dart';
@@ -47,6 +48,10 @@ class AuthView extends StatelessWidget {
       temporaryPassword: temporaryPassword,
     ),
     SignedIn(:final session) => MainScreen(session: session),
+    SignOutStopped(:final count) => SignOutScreen(
+      count: count,
+      onStay: auth.staySignedIn,
+    ),
     SigningOut() => const _SigningOutScreen(),
     WipeFailed() => _WipeFailedScreen(
       onRetry: () => auth.signOut(confirmedUnsent: true),

@@ -63,8 +63,6 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
   }
 
   void _handleSubmit() {
-    if (!_isFilled) return;
-
     final ServerUrl serverUrl;
 
     try {
@@ -119,6 +117,9 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       required error,
     }) {
       final isLocked = error?.code == DomainErrorCode.loginLocked && !isEdited;
+      final onSubmit = isRunning || isLocked || !_isFilled
+          ? null
+          : _handleSubmit;
 
       return ScreenLayout(
         header: Padding(
@@ -144,9 +145,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                 : error != null && _canRepeat(error.code)
                 ? texts.tryAgain
                 : texts.signInAction,
-            onPressed: isRunning || isLocked || !_isFilled
-                ? null
-                : _handleSubmit,
+            onPressed: onSubmit,
           ),
           Text(
             texts.signInNoSignUp,
@@ -192,7 +191,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                     textInputAction: TextInputAction.go,
                     autofillHints: const [AutofillHints.password],
                     onChanged: _handleEdit,
-                    onSubmitted: (_) => _handleSubmit(),
+                    onSubmitted: (_) => onSubmit?.call(),
                   ),
                 ],
               ),

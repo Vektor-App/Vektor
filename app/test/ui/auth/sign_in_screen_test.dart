@@ -173,6 +173,17 @@ void main() {
       expect(app.canSubmit, isActive);
       expect(typedPassword(tester, app), isKept ? password : isEmpty);
 
+      if (!isActive) {
+        final sent = app.server.requests.length;
+        await tester.showKeyboard(app.field('Password'));
+        await app.act(
+          () => tester.testTextInput.receiveAction(TextInputAction.go),
+        );
+        expect(app.server.requests, hasLength(sent));
+        expect(find.text(texts.first), findsOneWidget);
+        expect(find.text('Enter the password.'), findsNothing);
+      }
+
       // Another try is possible after a change.
       await tester.enterText(app.field('Password'), password);
       await tester.pump();

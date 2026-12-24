@@ -88,7 +88,13 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       _name(serverUrl, login),
     );
     final db = LocalDb(executor, clock, deleteFile: delete);
-    await db.load();
+
+    try {
+      await db.load();
+    } on Object {
+      await db.close();
+      rethrow;
+    }
 
     return db;
   }

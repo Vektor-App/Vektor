@@ -26,18 +26,22 @@ Future<void> signOut(BuildContext context) async {
 }
 
 class SignOutScreen extends StatelessWidget {
-  const SignOutScreen({required this.count, super.key});
+  const SignOutScreen({required this.count, this.onStay, super.key});
 
   /// Of the unsent records, null if it is not known.
   final int? count;
+
+  /// Closes the screen by default.
+  final VoidCallback? onStay;
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final count = this.count;
+    final onStay = this.onStay ?? () => Navigator.of(context).pop();
 
     return ScreenLayout(
-      header: BackHeader(title: texts.signOutTitle),
+      header: BackHeader(title: texts.signOutTitle, onBack: onStay),
       actions: [
         MainButton(
           label: texts.signOutAction,
@@ -45,10 +49,7 @@ class SignOutScreen extends StatelessWidget {
               AppScope.of(context).auth.signOut(confirmedUnsent: true),
           isDestructive: true,
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(texts.signOutStay),
-        ),
+        TextButton(onPressed: onStay, child: Text(texts.signOutStay)),
       ],
       children: [
         WarningBlock(

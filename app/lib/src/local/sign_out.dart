@@ -11,7 +11,8 @@ class UnsentRecords implements Exception {
   final int? count;
 }
 
-/// Ends one session on this device and deletes its data.
+/// Ends one session on this device and deletes its data. The caller lets only one
+/// of the methods run at a time.
 class SignOut {
   SignOut({
     required this._prefs,
@@ -28,8 +29,6 @@ class SignOut {
   final SyncEngine? _engine;
   final Future<int?> Function() _countUnsent;
   final Future<void> Function() _wipe;
-
-  Future<void>? _wiping;
 
   /// Throws [UnsentRecords] when there are any and their loss is not
   /// [confirmedUnsent]; the user is still signed in then. [start] is called when
@@ -76,15 +75,8 @@ class SignOut {
     if (count != 0) throw UnsentRecords(count);
   }
 
-  /// Once, also when the user signs out while the end of the session is found
-  /// out: a second one would delete the token of the next user.
-  Future<void> _delete() => _wiping ??= _deleteAll().onError((error, stack) {
-    _wiping = null;
-    Error.throwWithStackTrace(error!, stack);
-  });
-
   // The token is the last: it leads back here if the app is closed meanwhile.
-  Future<void> _deleteAll() async {
+  Future<void> _delete() async {
     await _wipe();
     await _prefs.clearToken();
   }

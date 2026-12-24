@@ -117,6 +117,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
       final canRepeat =
           error?.code == DomainErrorCode.serverUnavailable ||
           error?.code == DomainErrorCode.loginBusy;
+      final onSubmit = isRunning || isWeak || isLocked ? null : _handleSubmit;
       final hint = isForced
           ? texts.newPasswordForcedHint
           : texts.newPasswordHint;
@@ -139,7 +140,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                 : isForced
                 ? texts.newPasswordForcedAction
                 : texts.newPasswordTitle,
-            onPressed: isRunning || isWeak || isLocked ? null : _handleSubmit,
+            onPressed: onSubmit,
           ),
         ],
         children: [
@@ -187,7 +188,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.newPassword],
                     onChanged: _handleEdit,
-                    onSubmitted: (_) => _handleSubmit(),
+                    onSubmitted: (_) => onSubmit?.call(),
                   ),
                 ],
               ),

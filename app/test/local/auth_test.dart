@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/local_db.dart';
@@ -186,6 +188,38 @@ void main() {
       expect(state.temporaryPassword, isNull);
     });
 
+    test('is asked for after a restart without a connection', () async {
+      final first = await start();
+      await signIn(first, password: 'temporary');
+      server.isOnline = false;
+      final auth = await start();
+      expect(auth.state, isA<PasswordChangeNeeded>());
+
+      server.isOnline = true;
+      await auth.changePassword('temporary', _password);
+      final SignedIn(:session) = auth.state as SignedIn;
+      await session.engine.stop();
+      await session.db.close();
+
+      expect((await start()).state, isA<SignedIn>());
+    });
+
+    test('that the administrator has set is known offline too', () async {
+      server.users['anna'] = (password: _password, isTemporary: false);
+      final auth = await start();
+      final asked = request(_sync);
+      await signedIn(auth);
+      await asked;
+      server
+        ..users['anna'] = (password: 'temporary', isTemporary: true)
+        ..wake();
+      await become<PasswordChangeNeeded>(auth);
+      await pumpEventQueue();
+
+      server.isOnline = false;
+      expect((await start()).state, isA<PasswordChangeNeeded>());
+    });
+
     test('whose session has ended leads to the sign-in', () async {
       for (final reason in ['sessionTerminated', 'sessionExpired']) {
         final auth = await start();
@@ -204,32 +238,62 @@ void main() {
     });
   });
 
-  test('a change of the password whose answer was lost can be repeated, also '
-      'with another password', () async {
+  test('after a lost answer the new password is the current one', () async {
     final auth = await start();
     await signedIn(auth);
-
     server.losesAnswerTo = 'POST /v1/auth/password';
     await expectLater(
       auth.changePassword(_password, 'first new one'),
       throwsA(isA<ServerUnavailable>()),
     );
-    expect(server.users['anna']!.password, 'first new one');
+    server.requests.clear();
 
-    await auth.changePassword(_password, 'second new one');
-    expect(server.users['anna']!.password, 'second new one');
-
-    // Nothing is unclear any more.
+    // One attempt for one press: the wrong ones are counted.
     await expectLater(
-      auth.changePassword('first new one', 'third new one'),
-      throwsA(
-        isA<DomainError>().having(
-          (e) => e.code,
-          'code',
-          DomainErrorCode.wrongPassword,
-        ),
-      ),
+      auth.changePassword(_password, 'second new one'),
+      throwsA(isA<DomainError>()),
     );
+    expect(
+      server.requests.where((request) => request.endsWith('/password')),
+      hasLength(1),
+    );
+
+    await auth.changePassword('first new one', 'second new one');
+    expect(server.users['anna']!.password, 'second new one');
+  });
+
+  test('a pause ends the wait for changes until the app is back', () async {
+    final auth = await start();
+    final asked = request(_sync);
+    final session = await signedIn(auth);
+    await asked;
+    // Joins the wait that is open.
+    final waiting = session.engine.run();
+
+    auth.pause();
+    await waiting.timeout(const Duration(seconds: 10));
+    server.requests.clear();
+    server.wake();
+    await pumpEventQueue();
+
+    expect(server.requests, isEmpty);
+    final askedAgain = request(_sync);
+    auth.resume();
+    await askedAgain;
+  });
+
+  test('a session without a readable address or login is signed out', () async {
+    await signedIn(await start());
+
+    for (final key in ['serverUrl', 'login']) {
+      final file = SharedPreferencesAsync();
+      final value = (await file.getString(key))!;
+      await file.remove(key);
+
+      expect((await start()).state, isA<SignedOut>(), reason: key);
+
+      await file.setString(key, value);
+    }
   });
 
   group('an expired session', () {
@@ -400,26 +464,82 @@ void main() {
       }
     });
 
-    test('keeps a record that was made at the same moment', () async {
-      final auth = await start();
-      final session = await signedIn(auth);
-      server.isOnline = false;
-      // Stored after the records were counted.
+    /// Stores a record after the others were counted.
+    void recordOnceBegun(Auth auth, Session session) {
       final sub = auth.states.listen((state) {
         if (state is SigningOut) unawaited(session.db.enqueue(_record()));
       });
       addTearDown(sub.cancel);
+    }
 
-      await expectLater(
-        auth.signOut(confirmedUnsent: false),
-        throwsA(isA<UnsentRecords>()),
-      );
+    test('asks about a record that was made at the same moment', () async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      server.isOnline = false;
+      recordOnceBegun(auth, session);
 
-      expect(auth.state, isA<SignedIn>());
-      expect(await session.db.countUnsent(), 1);
-      final synced = request(_sync);
+      await auth.signOut(confirmedUnsent: false);
+
+      expect((auth.state as SignOutStopped).count, 1);
+      expect(server.requests, isNot(contains(_logout)));
+      final sent = request(_command);
       server.isOnline = true;
-      await synced;
+      auth.staySignedIn();
+      expect((auth.state as SignedIn).session, session);
+      await sent;
+    });
+
+    test('goes on after a yes to such a record', () async {
+      final auth = await start();
+      recordOnceBegun(auth, await signedIn(auth));
+      await auth.signOut(confirmedUnsent: false);
+
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+    });
+
+    test('does not bring back a session that the server has ended', () async {
+      for (final reason in ['sessionTerminated', 'sessionExpired']) {
+        final auth = await start();
+        final session = await signedIn(auth);
+        final isAsked = Completer<void>();
+        final answer = Completer<void>();
+        server.before = (request) async {
+          if (!request.endsWith('/password')) return;
+
+          isAsked.complete();
+          await answer.future;
+        };
+        final change = expectLater(
+          auth.changePassword(_password, 'another horse'),
+          throwsA(isA<DomainError>()),
+        );
+        await isAsked.future;
+        var isHeld = false;
+        final sub = auth.states.listen((state) {
+          if (state is! SigningOut || isHeld) return;
+
+          isHeld = true;
+          // The new record is counted only after the end of the session is known.
+          server.end('anna', reason);
+          unawaited(
+            session.db.transaction(() async {
+              await session.db.enqueue(_record());
+              answer.complete();
+              await change;
+            }),
+          );
+        });
+
+        await auth.signOut(confirmedUnsent: false);
+        await sub.cancel();
+
+        expect(auth.state, isA<SignedOut>());
+        final isKept = reason == 'sessionExpired';
+        expect(storage.databases, isKept ? isNotEmpty : isEmpty);
+      }
     });
 
     test('starts no sync when the app comes back meanwhile', () async {
@@ -431,7 +551,8 @@ void main() {
         auth
           ..pause()
           ..resume();
-        await pumpEventQueue();
+        await auth.open();
+        expect(auth.state, isA<SigningOut>());
       };
 
       await auth.signOut(confirmedUnsent: false);
@@ -461,6 +582,95 @@ void main() {
       expect(storage.keyring, isEmpty);
     });
 
+    /// Lets nobody use the database until the returned function is called.
+    Future<void Function()> hold(LocalDb db) async {
+      final isHeld = Completer<void>();
+      final release = Completer<void>();
+      unawaited(
+        db.transaction(() async {
+          await db.customSelect('SELECT 1').get();
+          isHeld.complete();
+          await release.future;
+        }),
+      );
+      await isHeld.future;
+
+      return release.complete;
+    }
+
+    test('that is asked for twice is done by the first', () async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      final isAsked = Completer<void>();
+      final logoutAnswer = Completer<void>();
+      server.before = (request) async {
+        if (request != _logout) return;
+
+        isAsked.complete();
+        await logoutAnswer.future;
+      };
+      final release = await hold(session.db);
+
+      final first = auth.signOut(confirmedUnsent: false);
+      final second = auth.signOut(confirmedUnsent: false);
+      release();
+      await second;
+      await isAsked.future;
+      await pumpEventQueue();
+
+      expect(auth.state, isA<SigningOut>());
+      expect(storage.keyring, isNotEmpty);
+      logoutAnswer.complete();
+      await first;
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+      await signIn(auth);
+      await pumpEventQueue();
+      expect(auth.state, isA<SignedIn>());
+      expect(storage.keyring, isNotEmpty);
+    });
+
+    test('leaves a session that ends meanwhile to its end', () async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      final release = await hold(session.db);
+      final signOut = auth.signOut(confirmedUnsent: false);
+      server.end('anna', 'sessionTerminated');
+      final isEnding = become<SigningOut>(auth);
+      final change = expectLater(
+        auth.changePassword(_password, 'another horse'),
+        throwsA(isA<SessionTerminated>()),
+      );
+      await isEnding;
+      final left = become<SignedOut>(auth);
+      release();
+      await left;
+
+      // Not before everything is deleted.
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+      await signOut;
+      await change;
+      expect(server.requests, isNot(contains(_logout)));
+    });
+
+    test('deletes nothing when the records cannot be counted', () async {
+      final (auth, session) = await offline(1);
+      auth.pause();
+      await session.engine.stop();
+      await session.db.customStatement('ALTER TABLE outbox RENAME TO other');
+
+      await expectLater(
+        auth.signOut(confirmedUnsent: false),
+        throwsA(isA<UnsentRecords>().having((e) => e.count, 'count', isNull)),
+      );
+
+      expect(auth.state, isA<SignedIn>());
+      expect(storage.databases, isNotEmpty);
+      expect(storage.keyring, isNotEmpty);
+      expect(server.requests, isNot(contains(_logout)));
+    });
+
     test('during the end of the session leaves the next user alone', () async {
       final auth = await start();
       await signedIn(auth);
@@ -482,10 +692,13 @@ void main() {
       server.end('anna', 'sessionTerminated');
       passwordAnswer.complete();
       await expectLater(change, throwsA(isA<SessionTerminated>()));
-      expect(auth.state, isA<SignedOut>());
-      await signIn(auth, login: 'boris');
+      // Whoever has begun to close the session also completes it.
+      expect(auth.state, isA<SigningOut>());
       logoutAnswer.complete();
       await signOut;
+      expect(auth.state, isA<SignedOut>());
+      await signIn(auth, login: 'boris');
+      await pumpEventQueue();
 
       expect(auth.state, isA<SignedIn>());
       expect(storage.keyring, isNotEmpty);
@@ -519,6 +732,36 @@ void main() {
       await auth.open();
 
       expect(auth.state, isA<SignedIn>());
+    });
+
+    test('that is being opened again is signed out of afterwards', () async {
+      file.writeAsBytesSync(good);
+
+      final opened = auth.open();
+      final signOut = auth.signOut(confirmedUnsent: true);
+      await opened;
+      await signOut;
+
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+      await auth.open();
+      expect(auth.state, isA<SignedOut>());
+    });
+
+    test('is closed after each try', () async {
+      final warnings = <String>[];
+      final print = driftRuntimeOptions.debugPrint;
+      driftRuntimeOptions
+        ..dontWarnAboutMultipleDatabases = false
+        ..debugPrint = warnings.add;
+      addTearDown(() => driftRuntimeOptions.debugPrint = print);
+
+      await auth.open();
+      await auth.open();
+
+      // drift counts the databases that are open at the same time.
+      expect(warnings, isEmpty);
     });
 
     test('is deleted only after a yes', () async {

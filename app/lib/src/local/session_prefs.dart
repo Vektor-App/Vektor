@@ -11,6 +11,7 @@ const _loginKey = 'login';
 const _deviceIdKey = 'deviceId';
 const _sessionIdKey = 'sessionId';
 const _tokenKey = 'token';
+const _mustChangePasswordKey = 'mustChangePassword';
 
 const _keyring = FlutterSecureStorage(
   // The token is not restored from a backup to another device (T-I9).
@@ -32,6 +33,7 @@ class SessionPrefs {
     required this._serverUrl,
     required this._login,
     required this._token,
+    required this._mustChangePassword,
   });
 
   /// Reads everything, and creates the [deviceId] at the first start.
@@ -50,6 +52,7 @@ class SessionPrefs {
       serverUrl: _readServerUrl(await file.getString(_serverUrlKey)),
       login: await file.getString(_loginKey),
       token: await _readToken(await file.getString(_sessionIdKey)),
+      mustChangePassword: await file.getBool(_mustChangePasswordKey) ?? false,
     );
   }
 
@@ -62,6 +65,7 @@ class SessionPrefs {
   ServerUrl? _serverUrl;
   String? _login;
   String? _token;
+  bool _mustChangePassword;
 
   /// The server and the login of the last sign-in: the next one starts with them.
   ServerUrl? get serverUrl => _serverUrl;
@@ -70,10 +74,14 @@ class SessionPrefs {
   /// Null when nobody is signed in.
   String? get token => _token;
 
+  /// The session was started with a temporary password that is still in use.
+  bool get mustChangePassword => _mustChangePassword;
+
   Future<void> saveSession({
     required ServerUrl serverUrl,
     required String login,
     required String token,
+    bool mustChangePassword = false,
   }) async {
     _serverUrl = serverUrl;
     _login = login;
@@ -82,6 +90,7 @@ class SessionPrefs {
     await _forgetSavedToken();
     await _file.setString(_serverUrlKey, '${serverUrl.uri}');
     await _file.setString(_loginKey, login);
+    await _saveMustChangePassword(mustChangePassword);
 
     final sessionId = _random.uuid();
     await _withKeyring(
@@ -89,6 +98,20 @@ class SessionPrefs {
           _keyring.write(key: _tokenKey, value: jsonEncode([sessionId, token])),
     );
     await _file.setString(_sessionIdKey, sessionId);
+  }
+
+  Future<void> savePasswordChangeNeeded() => _saveMustChangePassword(true);
+
+  Future<void> savePasswordChanged() => _saveMustChangePassword(false);
+
+  Future<void> _saveMustChangePassword(bool value) async {
+    _mustChangePassword = value;
+
+    if (value) {
+      await _file.setBool(_mustChangePasswordKey, true);
+    } else {
+      await _file.remove(_mustChangePasswordKey);
+    }
   }
 
   /// Keeps what was typed for the next attempt. Nobody is signed in then.

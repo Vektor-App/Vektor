@@ -114,6 +114,14 @@ void main() {
 
       expect(find.text(text), findsOneWidget);
       expect(app.canSubmit, isFalse);
+
+      final sent = app.server.requests.length;
+      await tester.showKeyboard(app.field('Repeat it'));
+      await app.act(
+        () => tester.testTextInput.receiveAction(TextInputAction.done),
+      );
+      expect(app.server.requests, hasLength(sent));
+
       await tester.enterText(app.field('New password'), 'another');
       await tester.pump();
       expect(find.text(text), findsNothing);

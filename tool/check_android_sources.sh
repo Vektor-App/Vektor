@@ -5,11 +5,13 @@ set -euo pipefail
 
 root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
-python3 -I - "$root/app/android/app/src/main" <<'PYTHON'
+python3 -I - "$root" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+EXPORTED = {("activity", ".MainActivity")}
 ATTRIBUTES = {
     "allowBackup": "false",
     "fullBackupContent": "false",
@@ -20,16 +22,27 @@ DOMAINS = (
     "device_root", "device_file", "device_database", "device_sharedpref",
 )
 
-manifest = ET.parse(f"{sys.argv[1]}/AndroidManifest.xml").getroot()
-rules = ET.parse(f"{sys.argv[1]}/res/xml/data_extraction_rules.xml").getroot()
+root = Path(sys.argv[1])
+sources = root / "app/android/app/src"
+rules_path = sources / "main/res/xml/data_extraction_rules.xml"
+manifest = ET.parse(sources / "main/AndroidManifest.xml").getroot()
+rules = ET.parse(rules_path).getroot()
 errors = []
 
 for name, value in ATTRIBUTES.items():
     if manifest.find("application").get(ANDROID + name) != value:
         errors.append(f'android:{name}="{value}" is missing')
 
-if sum(e.get(ANDROID + "exported") == "true" for e in manifest.iter()) != 1:
-    errors.append("Only the launcher activity may be exported")
+for e in manifest.iter():
+    name = e.get(ANDROID + "name")
+    exported = e.get(ANDROID + "exported") not in (None, "false")
+    if exported and (e.tag, name) not in EXPORTED:
+        errors.append(f"exported {e.tag} {name} is not in the allowlist")
+
+# A resource qualifier or a build type would replace the checked file.
+for path in sorted(sources.rglob("data_extraction_rules.xml")):
+    if path != rules_path:
+        errors.append(f"{path.relative_to(root)} overrides the rules")
 
 for section in ("cloud-backup", "device-transfer"):
     excluded = {

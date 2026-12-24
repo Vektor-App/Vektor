@@ -594,7 +594,7 @@ The e2e `S-15` comes in phase 43.
 ## Phase 24 — App release: signed APK and desktop builds
 
 **Goal:** a tag produces an installable signed APK, Linux and macOS builds with signed checksums.
-**Covers:** S-30; deploy §5 (`apps`, `sign`, `publish`), T-I11, T-S5.
+**Covers:** S-30; deploy §5 (`apps`, `sign`, `publish`), T-I11, T-I13, T-S5.
 **Depends on:** 5, 23.
 
 **Files / modules:** `.github/workflows/release.yml`, `ci.yml` (`static` checks that `ANDROID_*` appear only in `sign`), `README.md` (certificate fingerprint)
@@ -1113,7 +1113,7 @@ The e2e `S-15` comes in phase 43.
 1. Service protected by `BIND_NOTIFICATION_LISTENER_SERVICE`, filters watched packages, drops hidden content before writing, writes `RawInbox` (rows deleted when drained, last caught time per package kept), starts or pings the `captureMain` engine.
 2. MethodChannel `vektor/notifications` with the methods of §4.6, including `listApps()` and `setSilenceConfig(SilenceConfig)`; `accessGranted` re-emitted on resume by the lifecycle listener.
 3. `LocalDb` through one drift isolate registered as `vektor_db`, shared by both engines.
-4. Manifest: `POST_NOTIFICATIONS`, `<queries>` with the launcher intent, no `QUERY_ALL_PACKAGES`; add the listener to the allowlist (tag, name and `BIND_NOTIFICATION_LISTENER_SERVICE`); `tool/check_apk_manifest.sh` requires `POST_NOTIFICATIONS` from now on (design §12).
+4. Manifest: `POST_NOTIFICATIONS`, `<queries>` with the launcher intent, no `QUERY_ALL_PACKAGES`; add the listener to the allowlist of `tool/check_apk_manifest.sh` (tag, name and `BIND_NOTIFICATION_LISTENER_SERVICE`) and to that of `tool/check_android_sources.sh`; `tool/check_apk_manifest.sh` requires `POST_NOTIFICATIONS` from now on (design §12).
 
 **Tests that must go green:**
 - Contract: `NotificationChannel` suite (`FakeNotificationChannel` in `flutter test`; MethodChannel in Patrol)

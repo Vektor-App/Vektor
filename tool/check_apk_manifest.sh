@@ -29,6 +29,8 @@ def attribute(element, name):
 
 if manifest.get("package") != "app.vektor":
     errors.append(f"package {manifest.get('package')} is not app.vektor")
+if attribute(manifest, "sharedUserId") is not None:
+    errors.append("android:sharedUserId is not allowed")
 
 permissions = {
     attribute(e, "name") for e in manifest if e.tag.startswith("uses-permission")

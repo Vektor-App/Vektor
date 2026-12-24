@@ -25,11 +25,12 @@ void main() {
     String components = '',
     String package = 'app.vektor',
     String elements = '',
+    String manifestAttributes = '',
   }) {
     final apk = File(p.join(root.path, 'app.apk'))
       ..writeAsStringSync(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-        'package="$package">$permissions$elements'
+        'package="$package" $manifestAttributes>$permissions$elements'
         '<application $attributes>$_launcher$components</application>'
         '</manifest>',
       );
@@ -118,6 +119,13 @@ void main() {
     expectRefused(
       check(elements: '<instrumentation android:name="com.example.Runner" />'),
       'test component com.example.Runner',
+    );
+  });
+
+  test('fails on android:sharedUserId', () {
+    expectRefused(
+      check(manifestAttributes: 'android:sharedUserId="com.example.shared"'),
+      'android:sharedUserId',
     );
   });
 

@@ -114,7 +114,7 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 
 | Job | What |
 |---|---|
-| `static` | Format, analyze, `tool/code_rules.dart`, semgrep, manifest grep, ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
+| `static` | Format, analyze, `tool/code_rules.dart`, semgrep, `tool/check_android_sources.sh`, ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
 | `audit` | `osv-scanner` on every lockfile (pub, Gradle, npm of the web check); blocks; an exception needs a comment with the reason |
 | `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test` |
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |

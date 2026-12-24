@@ -67,8 +67,33 @@ void main() {
       '<service android:name=".Extra" android:exported="true"/></application>',
     );
 
-    expectRefused('Only the launcher activity may be exported');
+    expectRefused('exported service .Extra is not in the allowlist');
   });
+
+  test('fails when another component is exported instead of the launcher', () {
+    replace(_manifest, 'android:exported="true"', 'android:exported="false"');
+    replace(
+      _manifest,
+      '</application>',
+      '<service android:name=".MainActivity" android:exported="true"/>'
+          '</application>',
+    );
+
+    expectRefused('exported service .MainActivity is not in the allowlist');
+  });
+
+  for (final path in [
+    'app/android/app/src/main/res/xml-v31/data_extraction_rules.xml',
+    'app/android/app/src/release/res/xml/data_extraction_rules.xml',
+  ]) {
+    test('fails on a second set of rules in $path', () {
+      File(p.join(root.path, path))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(File(_rules).readAsStringSync());
+
+      expectRefused('$path overrides the rules');
+    });
+  }
 
   for (final section in ['cloud-backup', 'device-transfer']) {
     for (final domain in [

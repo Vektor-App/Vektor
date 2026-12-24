@@ -4,11 +4,14 @@ import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/ids.dart';
 import 'package:vektor_server/src/store/change_log.dart';
+import 'package:vektor_server/src/store/db_exception.dart';
 
 import '../support/auth_harness.dart';
 import '../support/held_timers.dart';
 
 const _password = 'correct horse';
+const _accountA = '1c6b1f0a-7d2e-4c3b-9a8f-0e1d2c3b4a59';
+const _accountB = '7e0c5d2b-3a4f-4b6c-8d1e-2f3a4b5c6d7e';
 const _maxWait = Duration(seconds: 25);
 const _answerTimeout = Duration(seconds: 10);
 
@@ -25,6 +28,70 @@ List<String> _commandTypes() {
   ];
 }
 
+/// Gives [login] an account and a row in every table that hangs on it, with the
+/// changes. Returns the ids.
+Future<List<(Entity, String)>> _addRows(
+  AuthHarness server,
+  String login, {
+  required String account,
+}) async {
+  final user =
+      (await server.rows("SELECT id::text FROM users WHERE login = '$login'"))
+              .single
+              .single!
+          as String;
+  final ids = {
+    for (final entity in Entity.values)
+      if (entity != Entity.users && entity != Entity.sessions)
+        entity: entity == Entity.accounts ? account : server.random.uuid(),
+  };
+  String key(Entity entity) => "'$user', '${ids[entity]}'";
+
+  for (final sql in [
+    '''
+    INSERT INTO accounts (user_id, id, name, type, currency_role, status)
+    VALUES (${key(Entity.accounts)}, 'Card', 'everyday', 'primary', 'active')
+    ''',
+    '''
+    INSERT INTO balance_snapshots (user_id, id, account_id, amount, kind,
+      source, moment, moment_rank, recorded_at)
+    VALUES (${key(Entity.balanceSnapshots)}, '$account', 1, 'available',
+      'manual', now(), 1, now())
+    ''',
+    '''
+    INSERT INTO transactions
+      (user_id, id, account_id, amount, occurred_on, source, status, kind)
+    VALUES (${key(Entity.transactions)}, '$account', -1, '2026-12-24',
+      'manual', 'posted', 'everyday')
+    ''',
+    '''
+    INSERT INTO transaction_history
+      (user_id, id, transaction_id, at, field, was, became)
+    VALUES (${key(Entity.transactionHistory)}, '${ids[Entity.transactions]}',
+      now(), 'amount', '-2', '-1')
+    ''',
+    '''
+    INSERT INTO transfers (user_id, id, debit_tx, by_rule)
+    VALUES (${key(Entity.transfers)}, '${ids[Entity.transactions]}', false)
+    ''',
+    '''
+    INSERT INTO review_items (user_id, id, kind, status, transaction_id)
+    VALUES (${key(Entity.reviewItems)}, 'large', 'waiting',
+      '${ids[Entity.transactions]}')
+    ''',
+  ]) {
+    await server.rows(sql);
+  }
+
+  for (final MapEntry(key: entity, value: id) in ids.entries) {
+    await server.db.transaction(
+      (tx) => ChangeLog.record(tx, [UserId(user)], entity, id, ChangeOp.upsert),
+    );
+  }
+
+  return [for (final MapEntry(:key, :value) in ids.entries) (key, value)];
+}
+
 void main() {
   test("S-2l: A's session uses B's ids", () async {
     final server = await AuthHarness.start();
@@ -33,11 +100,14 @@ void main() {
     final anna = await server.token('anna', _password);
     await server.token('boris', _password, deviceId: deviceB);
     final session = await server.sessionId('boris', deviceB);
+    final foreign = await _addRows(server, 'boris', account: _accountB);
+    final added = await _addRows(server, 'anna', account: _accountA);
 
     // A command of every type with the ids of boris. Null: it has no ids.
     final fixtures = <Type, Command Function(CommandId id)?>{
       UpdateSettings: null,
       CreateAccount: null,
+      DeleteAccount: (id) => DeleteAccount(id, accountId: _accountB),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([
@@ -69,9 +139,13 @@ void main() {
     Future<List<Change>> changes() async =>
         SyncBatch.fromJson((await server.sync(anna)).json).changes;
 
-    expect([
-      for (final change in await changes()) change.id,
-    ], unorderedEquals([for (final row in own) row.single]));
+    expect(
+      [for (final change in await changes()) change.id],
+      unorderedEquals([
+        for (final row in own) row.single,
+        for (final (_, id) in added) id,
+      ]),
+    );
 
     // Even an id of boris in the change log of anna does not show his row.
     final boris = await server.rows(
@@ -81,6 +155,7 @@ void main() {
     for (final (entity, id) in [
       (Entity.users, boris.single.single! as String),
       (Entity.sessions, session),
+      ...foreign,
     ]) {
       await server.db.transaction(
         (tx) => ChangeLog.record(
@@ -91,9 +166,77 @@ void main() {
           ChangeOp.upsert,
         ),
       );
-      final foreign = (await changes()).last;
-      expect(foreign.id, id);
-      expect(foreign.row, isNull, reason: entity.name);
+      final change = (await changes()).last;
+      expect(change.id, id);
+      expect(change.row, isNull, reason: entity.name);
+    }
+  });
+
+  test(
+    'a row comes with all its columns except the user and the rev',
+    () async {
+      final server = await AuthHarness.start();
+      await server.createUser('anna', _password);
+      final token = await server.token('anna', _password);
+      final added = await _addRows(server, 'anna', account: _accountA);
+      final changes = SyncBatch.fromJson((await server.sync(token)).json)
+          .changes;
+
+      for (final (entity, id) in added) {
+        final change = changes.singleWhere((change) => change.id == id);
+        final columns = await server.rows(
+          'SELECT column_name::text FROM information_schema.columns '
+          "WHERE table_name = '${entity.table}' "
+          "AND column_name NOT IN ('user_id', 'rev')",
+        );
+
+        expect(change.entity, entity.table);
+        expect(
+          change.row!.keys,
+          unorderedEquals([for (final column in columns) column.single]),
+          reason: entity.table,
+        );
+      }
+
+      final transaction = changes.singleWhere(
+        (c) => c.entity == 'transactions',
+      );
+      expect(transaction.row, containsPair('occurred_on', '2026-12-24'));
+    },
+  );
+
+  test('a row cannot refer to a row of another user', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    await server.createUser('boris', _password);
+    await _addRows(server, 'boris', account: _accountB);
+    await _addRows(server, 'anna', account: _accountA);
+
+    // Every reference between two tables of user data.
+    final references = await server.rows('''
+      SELECT c.conrelid::regclass::text, a.attname, c.confrelid::regclass::text
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid
+        AND a.attnum = ANY(c.conkey) AND a.attname <> 'user_id'
+      WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
+      ORDER BY 1, 2
+    ''');
+    expect(references, hasLength(11));
+
+    for (final [table, column, target] in references) {
+      Future<Object?> pointTo(String login) => server.rows('''
+        UPDATE $table SET $column = (
+          SELECT t.id FROM $target t JOIN users u ON u.id = t.user_id
+          WHERE u.login = '$login' LIMIT 1
+        ) WHERE user_id = (SELECT id FROM users WHERE login = 'anna')
+      ''');
+
+      await pointTo('anna');
+      await expectLater(
+        pointTo('boris'),
+        throwsA(isA<DbException>().having((e) => e.code, 'code', '23503')),
+        reason: '$table.$column',
+      );
     }
   });
 

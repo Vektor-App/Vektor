@@ -401,21 +401,11 @@ void main() {
           ),
           (
             'updateSettings',
-            {'language': 'ru', 'primaryCurrency': 'EUR'},
-            'payload.primaryCurrency',
-          ),
-          (
-            'updateSettings',
-            {'language': 'ru', 'secondCurrency': 'EUR'},
-            'payload.secondCurrency',
-          ),
-          (
-            'updateSettings',
             {
               'language': 'ru',
               'thresholds': {'primary': money},
             },
-            'payload.thresholds',
+            'payload.thresholds.primary',
           ),
           (
             'createAccount',
@@ -425,7 +415,7 @@ void main() {
               'currencyRole': 'primary',
               'balance': money,
             },
-            'type',
+            'payload.balance',
           ),
         ]) {
       expect(

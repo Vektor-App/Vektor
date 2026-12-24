@@ -80,6 +80,12 @@ class CreateAccount extends Command {
   final Money balance;
 }
 
+class DeleteAccount extends Command {
+  const DeleteAccount(super.id, {required this.accountId});
+
+  final String accountId;
+}
+
 class TerminateSession extends Command {
   const TerminateSession(super.id, {required this.sessionId});
 

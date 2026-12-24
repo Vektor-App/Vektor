@@ -475,6 +475,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Steps:**
 1. `Ingestor.recordTransaction`: dedupe by `sourceRef`; threshold (≥ → review item "large", else everyday); `lateArrival`; the late transaction keeps its own kind. `recordSnapshot`: a freshest snapshot → `compare`.
 2. `RecordTransaction` errors `futureDate`, `zeroAmount`; `replacesReviewItemId` accepted; `assignment` is added in phase 34.
+3. While the currency of a transaction has no threshold, the transaction is everyday; the screen that asks for the threshold comes with the screens of settings. Integration test.
 
 **Tests that must go green:**
 - Integration: `S-16a`, `S-16c`, `S-16d`; field limits and amount above 10¹⁵ → `invalidPayload` (`S-16g` is complete in phase 34)
@@ -1025,7 +1026,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `server/migrations/` (`templates`, `notification_sources`), `handlers/ledger.dart` (`RecordNotification`), `handlers/templates.dart` (`SaveTemplate`, `DeleteTemplate`, `SaveNotificationSource`, `DeleteNotificationSource`), `packages/vektor_core/lib/src/template/` (`Template`, `NotificationTemplate`, `StatementTemplate`, `TemplateValidator`)
 
 **Steps:**
-1. `RecordNotification`: `parsed == null` → unrecognized `notParsed`; source without account → `unbound`; device from the session; balance → snapshot including its transaction; hold flag.
+1. `RecordNotification`: `parsed == null` → unrecognized `notParsed`; source without account → `unbound`; an unrecognized item keeps `postedAt` in `review_items.posted_at` (the column exists since phase 15); device from the session; balance → snapshot including its transaction; hold flag.
 2. `TemplateValidator` rejects unknown keys (no sample texts server side); source unique per (user, device, package); a new notification clears `warning_hidden`.
 
 **Tests that must go green:**
@@ -1047,7 +1048,7 @@ The e2e `S-15` comes in phase 43.
 **Steps:**
 1. A match creates a review item and supersedes the large check; only the first is counted.
 2. Merge keeps the review assignment; "different" never offered again; then the remaining rules run.
-3. Hold older than 14 days marked from day 15 while `hold_kept_at` is null; `ResolveHold(keep)` sets it (new column, §5, §8): no balance changes, the hold can still be merged or deleted. Reviewed unknown + late arrival → merge offer.
+3. Hold older than 14 days marked from day 15 while `hold_kept_at` is null; `ResolveHold(keep)` sets it (§5, §8; the column exists since phase 15): no balance changes, the hold can still be merged or deleted. Reviewed unknown + late arrival → merge offer.
 
 **Tests that must go green:**
 - Integration: `S-16e`, `S-19d`; posting notification after a hold, and merge / different / unmerge between notification and manual (`S-1l` and `S-19a` are complete in phase 54, with statement lines)
@@ -1387,7 +1388,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. `formatVersion: 1`, every list of UC-25.6 present (lists of later modules empty), through `ReplicaCodec`.
-2. `deleteMe`: throttled; under the user lock delete all rows, tombstone sessions, delete `auth_events`. Every later table is added to this deletion and to the export in its own phase (`pairs.user_*` nulled: phase 65).
+2. `deleteMe`: throttled; under the user lock delete all rows, tombstone sessions, delete `auth_events`. `transactions` refer to `transfers` and `balance_snapshots` and back, so first `transfer_id` and `discrepancy_of_snapshot` are set to null in `transactions` (one UPDATE), then the rows go in this order: `review_items`, `transaction_history`, `transfers`, `balance_snapshots`, `transactions`, `accounts`. `transactions` are deleted in one statement because of `merged_into`. Every later table is added to this deletion and to the export in its own phase (`pairs.user_*` nulled: phase 65).
 3. Account deletion counts wrong passwords like sign-in (completes `S-2d`, `S-2n`). Screen says backups keep a copy up to 15 days. Web check: export file saving, no CSP violation. The data screen uses the refusal block of phase 17.
 4. `👤 user` Restore drill, last step: delete an account again after a restore (completes `S-32a`, deploy §10).
 

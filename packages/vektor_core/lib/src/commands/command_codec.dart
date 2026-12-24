@@ -11,6 +11,7 @@ abstract final class CommandCodec {
         final read = switch (fields.required('type', readString)) {
           'updateSettings' => _updateSettings,
           'createAccount' => _createAccount,
+          'deleteAccount' => _deleteAccount,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -50,6 +51,7 @@ abstract final class CommandCodec {
           'balance': command.balance.toJson(),
         },
       ),
+      DeleteAccount() => ('deleteAccount', {'accountId': command.accountId}),
       TerminateSession() => (
         'terminateSession',
         {'sessionId': command.sessionId},
@@ -84,6 +86,9 @@ Command _createAccount(CommandId id, JsonFields payload) => CreateAccount(
   currencyRole: payload.required('currencyRole', readEnum(CurrencyRole.values)),
   balance: payload.required('balance', readMoney),
 );
+
+Command _deleteAccount(CommandId id, JsonFields payload) =>
+    DeleteAccount(id, accountId: payload.required('accountId', readUuid));
 
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));

@@ -93,7 +93,7 @@ Future<void> _run(Clock clock, Log log) async {
       final api = HttpApi(
         checkDatabase: db.ping,
         auth: auth,
-        commands: CommandService(CommandStore(db, revs), clock),
+        commands: CommandService(CommandStore(db, revs), clock, random),
         sync: SyncStore(db),
         revs: revs,
         clock: clock,

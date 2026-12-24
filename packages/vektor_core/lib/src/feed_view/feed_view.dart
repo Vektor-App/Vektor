@@ -80,6 +80,7 @@ class CurrentPeriodView {
     this.start,
     this.balances = const [],
     this.reviewCount = 0,
+    this.everydayLeft,
   });
 
   factory CurrentPeriodView.fromJson(
@@ -95,6 +96,7 @@ class CurrentPeriodView {
           fields.optional('balances', readList(BalanceView.fromJson)) ??
           const [],
       reviewCount: fields.optional('reviewCount', readInt) ?? 0,
+      everydayLeft: fields.optional('everydayLeft', readTotal),
     ),
   );
 
@@ -108,11 +110,16 @@ class CurrentPeriodView {
   /// The items that wait in the "review" queue.
   final int reviewCount;
 
+  /// The unspent part of the everyday spending. "Can spend" still has it, the
+  /// forecast starts without it. Null when no everyday spending is planned.
+  final Money? everydayLeft;
+
   Map<String, Object?> toJson() => {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
     'balances': [for (final balance in balances) balance.toJson()],
     'reviewCount': reviewCount,
+    'everydayLeft': ?everydayLeft?.toJson(),
   };
 }
 

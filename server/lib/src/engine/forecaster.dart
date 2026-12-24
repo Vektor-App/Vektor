@@ -14,6 +14,7 @@ abstract final class Forecaster {
   static List<PayoutView> forecast(
     UserState state,
     CanSpendView canSpend,
+    Money? everydayLeft,
     LocalDate today,
   ) {
     final next = canSpend.nextExpectedPayout;
@@ -28,14 +29,15 @@ abstract final class Forecaster {
       forecastPayouts + 1,
     );
     final plans = [
+      // A late payout is not confirmed: a change up to today applies to it.
       for (final date in dates.take(forecastPayouts))
-        PlanResolver.planAt(state, date),
+        PlanResolver.planAt(state, date.compareTo(today) < 0 ? today : date),
     ];
 
     if (plans.every((plan) => plan.income == null)) return const [];
 
     final zero = Money(0, state.currency);
-    final start = canSpend.untilPayout - _unspent(state, next, today);
+    final start = canSpend.untilPayout - (everydayLeft ?? zero);
     var free = Corridor(usual: start, cautious: start);
     var isShort = false;
     final payouts = <PayoutView>[];
@@ -82,22 +84,27 @@ abstract final class Forecaster {
   }
 
   /// What is left of the everyday spending of the current period. Until the
-  /// payout is confirmed, its plan is that of the day before the payout.
-  static Money _unspent(UserState state, LocalDate next, LocalDate today) {
-    final zero = Money(0, state.currency);
-    final period = state.openPeriod!;
-    var date = today.compareTo(next) < 0 ? today : _dayBefore(next);
+  /// payout is confirmed, its plan is that of the day before the payout. Null
+  /// without such a plan.
+  static Money? everydayLeft(UserState state, LocalDate today) {
+    final period = state.openPeriod;
+    if (period == null) return null;
+
+    final next = period.nextExpectedDate;
+    var date = next == null || today.compareTo(next) < 0
+        ? today
+        : _dayBefore(next);
     if (date.compareTo(period.start) < 0) date = period.start;
 
     final planned = PlanResolver.planAt(
       state,
       date,
     ).items.values.whereType<plan.EverydaySpending>().firstOrNull;
-    if (planned == null) return zero;
+    if (planned == null) return null;
 
     final left = planned.amount - EverydaySpending.actual(state, period);
 
-    return left.isNegative ? zero : left;
+    return left.isNegative ? Money(0, state.currency) : left;
   }
 
   static List<CanSpendItem> _everyday(Plan current, Money zero) => [

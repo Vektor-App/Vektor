@@ -85,6 +85,7 @@ void main() {
     final [first, second, third, ...] = feed.payouts;
 
     expect(feed.canSpend.untilPayout, eur(400));
+    expect(feed.current.everydayLeft, eur(300));
     // F0 = 400 - 300 = 100, F1 = 100 + 2000 - 1800.
     expect(_text(first.freeBalance), '300.0 / 300.0');
     expect(_deductions(first), {'payments': -900, 'everyday': -900});
@@ -209,6 +210,70 @@ void main() {
     expect(old.current.balances.single.asOf, at('12-03 10:00'));
   });
 
+  test('each free balance is the sum of what the feed shows', () {
+    final feed = FeedBuilder.build(
+      _december(
+        more: [balance(400, '12-08 10:00', id: 'now')],
+        plan: [
+          item(_income, _expected(2400, 1800)),
+          _everydayOf(900),
+          item(_rent, payment(500, frequency: const EveryPeriod(20))),
+        ],
+      ),
+      at('12-10 12:00'),
+    );
+    final start = feed.canSpend.untilPayout - feed.current.everydayLeft!;
+    var (usual, cautious) = (start, start);
+
+    for (final payout in feed.payouts) {
+      for (final PayoutDeduction(:amount) in payout.deductions) {
+        usual += amount;
+        cautious += amount;
+      }
+      usual += payout.income.usual;
+      cautious += payout.income.cautious;
+
+      expect(payout.freeBalance.usual, usual);
+      expect(payout.freeBalance.cautious, cautious);
+    }
+    // 400 - 300 + 2400 - 500 - 900.
+    expect(_free(feed.payouts).first, '1100.0 / 500.0');
+  });
+
+  test('a change applies to the payouts that are late (UC-3)', () {
+    UserState from(String date) => _december(
+      plan: [
+        PlanItem(
+          id: _income,
+          versions: [
+            added(_expected(2400, 1800), from: '01-01'),
+            changed(_expected(1000, 500), from: date),
+          ],
+        ),
+        PlanItem(
+          id: _everyday,
+          versions: [
+            added(EverydaySpending(eur(900)), from: '01-01'),
+            changed(EverydaySpending(eur(700)), from: date),
+          ],
+        ),
+      ],
+    );
+    List<(String, num)> on(String now, String date) => [
+      for (final payout in _payouts(from(date), now).take(3))
+        (_text(payout.income), _deductions(payout)['everyday']!),
+    ];
+    const before = ('2400.0 / 1800.0', -900);
+    const after = ('1000.0 / 500.0', -700);
+
+    expect(on('12-17 12:00', '12-17'), [after, after, after]);
+    expect(on('12-17 12:00', '12-18'), [before, after, after]);
+    // It is not late yet.
+    expect(on('12-14 12:00', '12-17'), [before, after, after]);
+    // Two payouts are late.
+    expect(on('2027-01-18 12:00', '2027-01-17'), [after, after, after]);
+  });
+
   group('everyday spending', () {
     test('of the current period is not less than 0', () {
       // 950 are spent of 900.
@@ -220,6 +285,28 @@ void main() {
       );
 
       expect(_free(payouts).first, '150.0 / 150.0');
+    });
+
+    test('that is left is known without a forecast', () {
+      Money? left(List<PlanItem> plan, {String? next}) => FeedBuilder.build(
+        _december(
+          more: [balance(400, '12-08 10:00', id: 'now')],
+          plan: plan,
+          next: next,
+        ),
+        at('12-10 12:00'),
+      ).current.everydayLeft;
+
+      expect(left([_everydayOf(900)]), eur(300));
+      expect(left([_everydayOf(900)], next: '12-15'), eur(300));
+      expect(left([], next: '12-15'), isNull);
+      expect(
+        FeedBuilder.build(
+          state(accounts: []),
+          at('12-03 12:00'),
+        ).current.everydayLeft,
+        isNull,
+      );
     });
 
     test('has the amount in force in each period', () {

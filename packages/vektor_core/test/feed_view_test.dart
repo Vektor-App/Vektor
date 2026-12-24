@@ -33,6 +33,7 @@ Map<String, Object?> _full() => {
       },
     ],
     'reviewCount': 2,
+    'everydayLeft': _eur(30000),
   },
   'canSpend': {
     'untilPayout': _eur(60000),
@@ -154,6 +155,7 @@ void main() {
     expect(feed.current.start, isNull);
     expect(feed.current.balances, isEmpty);
     expect(feed.current.reviewCount, 0);
+    expect(feed.current.everydayLeft, isNull);
     expect(feed.canSpend.terms, isEmpty);
     expect(feed.canSpend.nextExpectedPayout, isNull);
     expect(feed.canSpend.delayed, isFalse);

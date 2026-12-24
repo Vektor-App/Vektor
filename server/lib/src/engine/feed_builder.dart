@@ -53,6 +53,7 @@ class FeedBuilder {
     final period = state.openPeriod;
     final today = state.timeZone.dateOf(now);
     final canSpend = CanSpendCalculator.compute(state, now);
+    final everydayLeft = Forecaster.everydayLeft(state, today);
 
     return FeedView(
       rev: state.rev,
@@ -74,9 +75,10 @@ class FeedBuilder {
               ),
         ],
         reviewCount: state.reviewItems.length,
+        everydayLeft: everydayLeft,
       ),
       canSpend: canSpend,
-      payouts: Forecaster.forecast(state, canSpend, today),
+      payouts: Forecaster.forecast(state, canSpend, everydayLeft, today),
     );
   }
 

@@ -1,0 +1,259 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/server_url.dart';
+import '../app_card.dart';
+import '../app_scope.dart';
+import '../labeled_field.dart';
+import '../refusal_block.dart';
+import '../screen_layout.dart';
+import '../single_action.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({
+    required this.serverUrl,
+    required this.login,
+    this.webOrigin,
+    super.key,
+  });
+
+  /// Of the last sign-in.
+  final ServerUrl? serverUrl;
+  final String? login;
+
+  /// The server that the page has come from. Then no address is asked for.
+  final String? webOrigin;
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> with SingleAction {
+  late final _address = TextEditingController(
+    text: widget.webOrigin ?? _shownAddress(widget.serverUrl),
+  );
+  late final _login = TextEditingController(text: widget.login);
+  final _password = TextEditingController();
+
+  /// Found before anything was sent.
+  ServerUrlError? _addressError;
+  var _isPasswordMissing = false;
+
+  @override
+  void dispose() {
+    _address.dispose();
+    _login.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  bool get _isFilled =>
+      _address.text.trim().isNotEmpty && _login.text.trim().isNotEmpty;
+
+  void _handleEdit(String _) {
+    _addressError = null;
+    _isPasswordMissing = false;
+    edited();
+  }
+
+  void _handleSubmit() {
+    if (!_isFilled) return;
+
+    final ServerUrl serverUrl;
+
+    try {
+      serverUrl = ServerUrl.parse(_address.text);
+    } on ServerUrlError catch (error) {
+      setState(() => _addressError = error);
+      return;
+    }
+
+    if (_password.text.isEmpty) {
+      setState(() => _isPasswordMissing = true);
+      return;
+    }
+
+    final auth = AppScope.of(context).auth;
+    final deviceName = _deviceName(AppLocalizations.of(context));
+
+    start(() async {
+      try {
+        await auth.signIn(
+          serverUrl: serverUrl,
+          login: _login.text.trim(),
+          password: _password.text,
+          deviceName: deviceName,
+        );
+        // The system offers to save the password.
+        TextInput.finishAutofillContext();
+      } on DomainError catch (error) {
+        if (mounted && !_canRepeat(error.code)) _password.clear();
+
+        rethrow;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final muted = colorScheme.onSurfaceVariant;
+    final addressError = switch (_addressError) {
+      null => null,
+      ServerUrlError.notAnAddress => texts.addressInvalid,
+      ServerUrlError.notHttps => texts.addressNotHttps,
+      ServerUrlError.notOnlyServer => texts.addressNotOnlyServer,
+    };
+    final isWeb = widget.webOrigin != null;
+
+    return buildAction(({
+      required isRunning,
+      required isEdited,
+      required error,
+    }) {
+      final isLocked = error?.code == DomainErrorCode.loginLocked && !isEdited;
+
+      return ScreenLayout(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 32, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(texts.appTitle, style: textTheme.displayMedium),
+              ),
+              Text(
+                texts.signInSubtitle,
+                style: textTheme.bodyLarge?.copyWith(color: muted),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          MainButton(
+            label: isRunning
+                ? texts.signInRunning
+                : error != null && _canRepeat(error.code)
+                ? texts.tryAgain
+                : texts.signInAction,
+            onPressed: isRunning || isLocked || !_isFilled
+                ? null
+                : _handleSubmit,
+          ),
+          Text(
+            texts.signInNoSignUp,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(color: muted),
+          ),
+        ],
+        children: [
+          if (error != null) _Refusal(error),
+          if (isWeb && addressError != null)
+            WarningBlock(tone: Tone.bad, title: addressError),
+          AppCard(
+            child: AutofillGroup(
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Column(
+                spacing: AppSpace.betweenCards,
+                children: [
+                  if (!isWeb)
+                    LabeledField(
+                      label: texts.signInAddress,
+                      controller: _address,
+                      error: addressError,
+                      isVerbatim: true,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.url],
+                      onChanged: _handleEdit,
+                    ),
+                  LabeledField(
+                    label: texts.signInLogin,
+                    controller: _login,
+                    isVerbatim: true,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.username],
+                    onChanged: _handleEdit,
+                  ),
+                  LabeledField(
+                    label: texts.signInPassword,
+                    controller: _password,
+                    error: _isPasswordMissing ? texts.passwordEmpty : null,
+                    obscureText: true,
+                    isVerbatim: true,
+                    textInputAction: TextInputAction.go,
+                    autofillHints: const [AutofillHints.password],
+                    onChanged: _handleEdit,
+                    onSubmitted: (_) => _handleSubmit(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _Refusal extends StatelessWidget {
+  const _Refusal(this.error);
+
+  final DomainError error;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final (title, text) = switch (error.code) {
+      DomainErrorCode.wrongCredentials => (texts.signInWrong, null),
+      DomainErrorCode.temporaryPasswordExpired => (
+        texts.signInTemporaryExpired,
+        null,
+      ),
+      DomainErrorCode.loginLocked => (
+        texts.signInSuspended(lockedUntil(error)),
+        texts.signInSuspendedText,
+      ),
+      _ => (null, null),
+    };
+
+    return title == null
+        ? RefusalBlock(
+            code: error.code,
+            unavailableText: texts.serverUnavailableText,
+          )
+        : Semantics(
+            liveRegion: true,
+            child: WarningBlock(tone: Tone.bad, title: title, text: text),
+          );
+  }
+}
+
+/// The attempt was not refused, so the same one can be repeated.
+bool _canRepeat(DomainErrorCode code) =>
+    code == DomainErrorCode.serverUnavailable ||
+    code == DomainErrorCode.loginBusy;
+
+String _shownAddress(ServerUrl? serverUrl) =>
+    serverUrl == null ? '' : '${serverUrl.uri}'.replaceFirst('https://', '');
+
+/// The model of the phone would need one more package.
+String _deviceName(AppLocalizations texts) {
+  final device = switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.fuchsia => texts.deviceAndroid,
+    TargetPlatform.iOS => texts.deviceIos,
+    TargetPlatform.macOS => texts.deviceMac,
+    TargetPlatform.linux => texts.deviceLinux,
+    TargetPlatform.windows => texts.deviceWindows,
+  };
+
+  return kIsWeb ? texts.deviceWeb(device) : device;
+}

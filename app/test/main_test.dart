@@ -1,34 +1,26 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
-import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:vektor_app/main.dart' as app;
+import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/session_prefs.dart';
 import 'package:vektor_core/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import 'support/test_storage.dart';
 
 /// An error at the start is shown, and nothing of the user is deleted.
 void main() {
-  late Directory directory;
+  late TestStorage storage;
 
-  setUp(() {
-    directory = Directory.systemTemp.createTempSync('main_test');
-    PathProviderPlatform.instance = _SupportDirectory(directory.path);
-    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
-      {},
-    );
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
-  });
-  tearDown(() => directory.deleteSync(recursive: true));
+  setUp(() => storage = TestStorage());
+  tearDown(() => storage.delete());
 
   Future<void> start(WidgetTester tester) async {
     await tester.runAsync(app.main);
@@ -37,15 +29,16 @@ void main() {
 
   testWidgets('a database that cannot be opened', (tester) async {
     final file = await tester.runAsync(() async {
+      final serverUrl = ServerUrl.parse('https://vektor.example.org');
       final prefs = await SessionPrefs.open(SeededRandomSource(1));
       await prefs.saveSession(
-        serverUrl: ServerUrl.parse('https://vektor.example.org'),
+        serverUrl: serverUrl,
         login: 'anna',
         token: 'token',
       );
-      // Finds out the name of the file.
-      await app.main();
-      final file = directory.listSync().single as File;
+      final db = await LocalDb.open(serverUrl, 'anna', const SystemClock());
+      await db.close();
+      final file = storage.databases.single;
       file.writeAsStringSync('not a database at all ' * 100);
 
       return file;
@@ -73,7 +66,7 @@ void main() {
       debugPrint = print;
     }
 
-    expect(log, ['The start has failed: FormatException']);
+    expect(log, ['Error: FormatException']);
   });
 
   testWidgets('preferences that cannot be read, in Russian', (tester) async {
@@ -85,15 +78,6 @@ void main() {
 
     expect(find.text('Vektor не запускается'), findsOneWidget);
   });
-}
-
-class _SupportDirectory extends PathProviderPlatform {
-  _SupportDirectory(this._path);
-
-  final String _path;
-
-  @override
-  Future<String?> getApplicationSupportPath() async => _path;
 }
 
 base class _BrokenPreferences extends InMemorySharedPreferencesAsync {

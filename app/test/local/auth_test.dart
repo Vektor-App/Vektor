@@ -1,0 +1,615 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:test/test.dart';
+import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/local_db.dart';
+import 'package:vektor_app/src/local/server_url.dart';
+import 'package:vektor_app/src/local/session_prefs.dart';
+import 'package:vektor_app/src/local/sign_out.dart';
+import 'package:vektor_core/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
+
+import '../support/fake_server.dart';
+import '../support/test_storage.dart';
+
+const _password = 'correct horse';
+const _logout = 'POST /v1/auth/logout';
+const _sync = 'GET /v1/sync';
+const _command = 'POST /v1/commands';
+
+final _address = ServerUrl.parse('https://vektor.example.org');
+final _random = SeededRandomSource(7);
+
+Command _record() => UpdateSettings(CommandId.random(_random));
+
+void main() {
+  late TestStorage storage;
+  late FakeServer server;
+  late List<String> log;
+
+  setUp(() {
+    storage = TestStorage();
+    server = FakeServer()
+      ..users['anna'] = (password: _password, isTemporary: false)
+      ..users['boris'] = (password: _password, isTemporary: false);
+    log = [];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => log.add('$message');
+    addTearDown(() => debugPrint = print);
+  });
+  tearDown(() => storage.delete());
+
+  /// The app after a start.
+  Future<Auth> start() async {
+    final auth = Auth(
+      server.client,
+      FakeClock(DateTime.utc(2026, 12, 24)),
+      _random,
+    );
+    await auth.open();
+    addTearDown(() async {
+      if (auth.state case SignedIn(:final session)) {
+        await session.engine.stop();
+        await session.db.close();
+      }
+    });
+
+    return auth;
+  }
+
+  Future<void> signIn(
+    Auth auth, {
+    String login = 'anna',
+    String password = _password,
+  }) => auth.signIn(
+    serverUrl: _address,
+    login: login,
+    password: password,
+    deviceName: 'Phone',
+  );
+
+  Future<T> become<T extends AuthState>(Auth auth) async => auth.state is T
+      ? auth.state as T
+      : await auth.states
+                .firstWhere((state) => state is T)
+                .timeout(const Duration(seconds: 10))
+            as T;
+
+  Future<Session> signedIn(Auth auth) async {
+    await signIn(auth);
+
+    return (await become<SignedIn>(auth)).session;
+  }
+
+  /// Completes when the server has got [name] once more.
+  Future<void> request(String name) {
+    final got = Completer<void>();
+    server.before = (request) async {
+      if (request == name && !got.isCompleted) got.complete();
+    };
+
+    return got.future.timeout(const Duration(seconds: 10));
+  }
+
+  group('sign-in', () {
+    test('opens the data, syncs and is there after a restart', () async {
+      server.rows = [sessionRow(annaDevice, deviceId: annaDevice)];
+      final auth = await start();
+      expect(auth.state, isA<SignedOut>());
+
+      final session = await signedIn(auth);
+
+      final devices = await session.devices.firstWhere((d) => d.isNotEmpty);
+      expect(devices.single.name, 'Phone');
+      expect((await start()).state, isA<SignedIn>());
+    });
+
+    test('without a server keeps the address and the login', () async {
+      server.isOnline = false;
+      await expectLater(
+        signIn(await start()),
+        throwsA(isA<ServerUnavailable>()),
+      );
+
+      final SignedOut(:serverUrl, :login) = (await start()).state as SignedOut;
+      expect(serverUrl, _address);
+      expect(login, 'anna');
+      expect(storage.keyring, isEmpty);
+      expect(storage.databases, isEmpty);
+    });
+
+    test('without a keyring lasts until the app is closed', () async {
+      storage.removeKeyring();
+      final auth = await start();
+
+      final session = await signedIn(auth);
+      await session.engine.submit(_record());
+      server.isOnline = false;
+      await session.engine.record(_record());
+
+      expect(server.commands['anna'], hasLength(1));
+      final next = await start();
+      expect((next.state as SignedOut).login, 'anna');
+      // The record waits for the next sign-in.
+      expect(storage.databases, isNotEmpty);
+      server.isOnline = true;
+      await auth.signOut(confirmedUnsent: true);
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+    });
+
+    // A password may have been typed into the field of the login.
+    test('that is refused keeps no login', () async {
+      final auth = await start();
+      await expectLater(
+        signIn(auth, login: 'my secret'),
+        throwsA(isA<DomainError>()),
+      );
+
+      expect((await start()).state, isA<SignedOut>());
+      expect(((await start()).state as SignedOut).login, isNull);
+    });
+  });
+
+  group('a temporary password', () {
+    setUp(() {
+      server.users['anna'] = (password: 'temporary', isTemporary: true);
+    });
+
+    test('has to be replaced, then the sync goes on', () async {
+      final auth = await start();
+      await signIn(auth, password: 'temporary');
+      final state = auth.state as PasswordChangeNeeded;
+      expect(state.temporaryPassword, 'temporary');
+      auth
+        ..pause()
+        ..resume();
+      expect(server.requests, isNot(contains(_sync)));
+
+      final synced = request(_sync);
+      await auth.changePassword('temporary', _password);
+
+      expect(auth.state, isA<SignedIn>());
+      await synced;
+    });
+
+    test('is asked for after a restart', () async {
+      await signIn(await start(), password: 'temporary');
+
+      final auth = await start();
+
+      final state = await become<PasswordChangeNeeded>(auth);
+      expect(state.temporaryPassword, isNull);
+    });
+
+    test('whose session has ended leads to the sign-in', () async {
+      for (final reason in ['sessionTerminated', 'sessionExpired']) {
+        final auth = await start();
+        await signIn(auth, password: 'temporary');
+        server.end('anna', reason);
+
+        await expectLater(
+          auth.changePassword('temporary', _password),
+          throwsA(isA<DomainError>()),
+        );
+
+        expect(auth.state, isA<SignedOut>());
+        final isKept = reason == 'sessionExpired';
+        expect(storage.databases, isKept ? isNotEmpty : isEmpty);
+      }
+    });
+  });
+
+  test('a change of the password whose answer was lost can be repeated, also '
+      'with another password', () async {
+    final auth = await start();
+    await signedIn(auth);
+
+    server.losesAnswerTo = 'POST /v1/auth/password';
+    await expectLater(
+      auth.changePassword(_password, 'first new one'),
+      throwsA(isA<ServerUnavailable>()),
+    );
+    expect(server.users['anna']!.password, 'first new one');
+
+    await auth.changePassword(_password, 'second new one');
+    expect(server.users['anna']!.password, 'second new one');
+
+    // Nothing is unclear any more.
+    await expectLater(
+      auth.changePassword('first new one', 'third new one'),
+      throwsA(
+        isA<DomainError>().having(
+          (e) => e.code,
+          'code',
+          DomainErrorCode.wrongPassword,
+        ),
+      ),
+    );
+  });
+
+  group('an expired session', () {
+    /// Leaves one unsent record of anna and nobody signed in.
+    Future<(Auth, Command)> expire() async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      server.isOnline = false;
+      final record = _record();
+      await session.engine.record(record);
+      server
+        ..isOnline = true
+        ..end('anna', 'sessionExpired');
+      auth.pause();
+      await session.engine.stop();
+      if (auth.state is SignedIn) auth.resume();
+
+      final state = await become<SignedOut>(auth);
+      expect(state.serverUrl, _address);
+      expect(state.login, 'anna');
+      expect(storage.keyring, isEmpty);
+
+      return (auth, record);
+    }
+
+    test('keeps the records, they are sent after the sign-in', () async {
+      final (auth, record) = await expire();
+      expect(server.commands, isEmpty);
+
+      final sent = request(_command);
+      await signIn(auth);
+      await sent;
+
+      final SignedIn(:session) = auth.state as SignedIn;
+      await session.engine.stop();
+      expect(server.commands, {
+        'anna': [record.id.value],
+      });
+    });
+
+    test('shows and sends nothing to another user', () async {
+      final (auth, record) = await expire();
+
+      await signIn(auth, login: 'boris');
+
+      final SignedIn(:session) = auth.state as SignedIn;
+      expect(await session.db.countUnsent(), 0);
+      await session.engine.flush();
+      expect(server.commands, isEmpty);
+
+      await auth.signOut(confirmedUnsent: false);
+      final sent = request(_command);
+      await signIn(auth);
+      await sent;
+      await (auth.state as SignedIn).session.engine.stop();
+      expect(server.commands['anna'], [record.id.value]);
+    });
+  });
+
+  test('a session ended elsewhere deletes everything', () async {
+    final auth = await start();
+    final session = await signedIn(auth);
+    await request(_sync);
+    server.isOnline = false;
+    await session.engine.record(_record());
+    server
+      ..isOnline = true
+      ..end('anna', 'sessionTerminated');
+
+    final state = await become<SignedOut>(auth);
+
+    expect(state.login, 'anna');
+    expect(storage.databases, isEmpty);
+    expect(storage.keyring, isEmpty);
+    expect((await start()).state, isA<SignedOut>());
+  });
+
+  group('sign-out', () {
+    /// Signed in, with [count] records that the server has not got.
+    Future<(Auth, Session)> offline([int count = 3]) async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      server.isOnline = false;
+      for (var i = 0; i < count; i++) {
+        await session.engine.record(_record());
+      }
+
+      return (auth, session);
+    }
+
+    test('ends the session, then deletes the data, then the token', () async {
+      final auth = await start();
+      await signedIn(auth);
+      server.before = (request) async {
+        if (request != _logout) return;
+
+        expect(auth.state, isA<SigningOut>());
+        expect(storage.databases, isNotEmpty);
+        expect(storage.keyring, isNotEmpty);
+      };
+
+      await auth.signOut(confirmedUnsent: false);
+
+      expect(server.sessions, isEmpty);
+      expect(server.requests.last, _logout);
+      expect(auth.state, isA<SignedOut>());
+      expect((auth.state as SignedOut).login, 'anna');
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+    });
+
+    test('names every unsent record and loses none without a yes', () async {
+      final (auth, session) = await offline();
+      final db = session.db;
+      // One that this version cannot read, and one that the server has refused.
+      await db.customStatement(
+        "INSERT INTO outbox (command_id, command) VALUES ('new', '{}')",
+      );
+      final refused = _record();
+      await db.enqueue(refused);
+      await db.markFailed(refused.id, DomainError.invalidPayload(''));
+      final states = <AuthState>[];
+      final sub = auth.states.listen(states.add);
+      addTearDown(sub.cancel);
+
+      await expectLater(
+        auth.signOut(confirmedUnsent: false),
+        throwsA(isA<UnsentRecords>().having((e) => e.count, 'count', 5)),
+      );
+
+      expect(states, isEmpty);
+      expect(auth.state, isA<SignedIn>());
+      expect(server.requests, isNot(contains(_logout)));
+      server.isOnline = true;
+      auth.pause();
+      await session.engine.stop();
+      auth.resume();
+      await session.engine.flush();
+      expect(server.commands['anna'], hasLength(3));
+      expect(await db.countUnsent(), 2);
+    });
+
+    test('with a yes deletes them, also without a connection', () async {
+      final (auth, _) = await offline();
+
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+      server.isOnline = true;
+      expect((await start()).state, isA<SignedOut>());
+      expect(server.commands, isEmpty);
+    });
+
+    test('is not held up by a session that has already ended', () async {
+      for (final reason in ['sessionExpired', 'sessionTerminated']) {
+        final auth = await start();
+        await signedIn(auth);
+        server.before = (request) async {
+          if (request == _logout) server.end('anna', reason);
+        };
+
+        await auth.signOut(confirmedUnsent: false);
+
+        expect(auth.state, isA<SignedOut>());
+        expect(storage.databases, isEmpty);
+      }
+    });
+
+    test('keeps a record that was made at the same moment', () async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      server.isOnline = false;
+      // Stored after the records were counted.
+      final sub = auth.states.listen((state) {
+        if (state is SigningOut) unawaited(session.db.enqueue(_record()));
+      });
+      addTearDown(sub.cancel);
+
+      await expectLater(
+        auth.signOut(confirmedUnsent: false),
+        throwsA(isA<UnsentRecords>()),
+      );
+
+      expect(auth.state, isA<SignedIn>());
+      expect(await session.db.countUnsent(), 1);
+      final synced = request(_sync);
+      server.isOnline = true;
+      await synced;
+    });
+
+    test('starts no sync when the app comes back meanwhile', () async {
+      final auth = await start();
+      await signedIn(auth);
+      server.before = (request) async {
+        if (request != _logout) return;
+
+        auth
+          ..pause()
+          ..resume();
+        await pumpEventQueue();
+      };
+
+      await auth.signOut(confirmedUnsent: false);
+      auth.resume();
+      await pumpEventQueue();
+
+      expect(server.requests.last, _logout);
+    });
+
+    test('that cannot delete the data says so and can be repeated', () async {
+      final (auth, _) = await offline(1);
+      await storage.setWritable(isWritable: false);
+      addTearDown(() => storage.setWritable(isWritable: true));
+
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(auth.state, isA<WipeFailed>());
+      expect(storage.keyring, isNotEmpty);
+      await auth.signOut(confirmedUnsent: true);
+      expect(auth.state, isA<WipeFailed>());
+
+      await storage.setWritable(isWritable: true);
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+    });
+
+    test('during the end of the session leaves the next user alone', () async {
+      final auth = await start();
+      await signedIn(auth);
+      final passwordAnswer = Completer<void>();
+      final logoutAnswer = Completer<void>();
+      final isAsked = Completer<void>();
+      server.before = (request) async {
+        if (request.endsWith('/password')) await passwordAnswer.future;
+        if (request != _logout) return;
+
+        isAsked.complete();
+        await logoutAnswer.future;
+      };
+      final change = auth.changePassword(_password, 'another horse');
+      final signOut = auth.signOut(confirmedUnsent: false);
+      await isAsked.future;
+
+      // Another request finds out that the session has ended.
+      server.end('anna', 'sessionTerminated');
+      passwordAnswer.complete();
+      await expectLater(change, throwsA(isA<SessionTerminated>()));
+      expect(auth.state, isA<SignedOut>());
+      await signIn(auth, login: 'boris');
+      logoutAnswer.complete();
+      await signOut;
+
+      expect(auth.state, isA<SignedIn>());
+      expect(storage.keyring, isNotEmpty);
+      expect(storage.databases, isNotEmpty);
+    });
+  });
+
+  group('data that cannot be opened', () {
+    late Auth auth;
+    late File file;
+    late List<int> good;
+
+    setUp(() async {
+      final first = await start();
+      final session = await signedIn(first);
+      await session.engine.stop();
+      await session.db.close();
+      file = storage.databases.single;
+      good = file.readAsBytesSync();
+      file.writeAsStringSync('not a database at all ' * 100);
+
+      auth = await start();
+      expect(auth.state, isA<StartFailed>());
+    });
+
+    test('is opened when that works again', () async {
+      await auth.open();
+      expect(auth.state, isA<StartFailed>());
+
+      file.writeAsBytesSync(good);
+      await auth.open();
+
+      expect(auth.state, isA<SignedIn>());
+    });
+
+    test('is deleted only after a yes', () async {
+      expect((auth.state as StartFailed).canSignOut, isTrue);
+      await expectLater(
+        auth.signOut(confirmedUnsent: false),
+        throwsA(isA<UnsentRecords>().having((e) => e.count, 'count', isNull)),
+      );
+      expect(file.existsSync(), isTrue);
+      expect(auth.state, isA<StartFailed>());
+
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(auth.state, isA<SignedOut>());
+      expect(storage.databases, isEmpty);
+      expect(storage.keyring, isEmpty);
+      expect(server.sessions, isEmpty);
+    });
+  });
+
+  test('a database that breaks during the sync is not hidden', () async {
+    final auth = await start();
+    final session = await signedIn(auth);
+    await request(_sync);
+
+    await session.db.customStatement('DROP TABLE sync_state');
+    server.wake();
+
+    expect(await become<StartFailed>(auth), isNotNull);
+    expect(storage.databases, isNotEmpty);
+  });
+
+  test('test_password_and_token_stay_out_of_logs_and_data', () async {
+    server.users['anna'] = (password: 'temporary-secret', isTemporary: true);
+    final auth = await start();
+    final states = <String>[];
+    final sub = auth.states.listen((state) => states.add('$state'));
+    addTearDown(sub.cancel);
+    await signIn(auth, password: 'temporary-secret');
+    await auth.changePassword('temporary-secret', 'permanent-secret');
+    final session = (auth.state as SignedIn).session;
+    await session.engine.record(_record());
+    await session.engine.flush();
+    final [token] = [...server.sessions.keys];
+    await session.engine.stop();
+    final data = storage.databases
+        .map((file) => latin1.decode(file.readAsBytesSync()))
+        .join();
+    await session.db.customStatement('DROP TABLE sync_state');
+    auth.resume();
+    await become<StartFailed>(auth);
+
+    expect(log, isNotEmpty);
+    expect(log, everyElement(matches(r'^Error: \w+$')));
+    expect(states, isNotEmpty);
+    for (final secret in ['secret', token]) {
+      expect(log.join('\n'), isNot(contains(secret)));
+      expect(states.join('\n'), isNot(contains(secret)));
+      expect(data, isNot(contains(secret)));
+    }
+    expect(data, contains('outbox'));
+  });
+
+  test('SessionPrefs forgets the token of another address first', () async {
+    final prefs = await SessionPrefs.open(_random);
+    await prefs.saveSession(serverUrl: _address, login: 'anna', token: 'token');
+
+    await prefs.saveSignIn(
+      serverUrl: ServerUrl.parse('https://evil.example'),
+      login: 'anna',
+    );
+
+    expect(prefs.token, isNull);
+    expect((await SessionPrefs.open(_random)).token, isNull);
+  });
+
+  test('LocalDb.deleteUnopened removes the data of one user only', () async {
+    for (final login in ['anna', 'boris']) {
+      final db = await LocalDb.open(_address, login, const SystemClock());
+      await db.enqueue(_record());
+      await db.close();
+    }
+
+    await LocalDb.deleteUnopened(_address, 'anna');
+    // Nothing to delete is no error.
+    await LocalDb.deleteUnopened(_address, 'anna');
+
+    final [name] = [for (final file in storage.databases) file.path];
+    final db = await LocalDb.open(_address, 'boris', const SystemClock());
+    addTearDown(db.close);
+    expect(storage.databases.single.path, name);
+    expect(await db.countUnsent(), 1);
+  });
+}

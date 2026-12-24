@@ -91,6 +91,19 @@ class SessionPrefs {
     await _file.setString(_sessionIdKey, sessionId);
   }
 
+  /// Keeps what was typed for the next attempt. Nobody is signed in then.
+  Future<void> saveSignIn({
+    required ServerUrl serverUrl,
+    required String login,
+  }) async {
+    // First: a token never goes to another server.
+    await clearToken();
+    _serverUrl = serverUrl;
+    _login = login;
+    await _file.setString(_serverUrlKey, '${serverUrl.uri}');
+    await _file.setString(_loginKey, login);
+  }
+
   Future<void> clearToken() async {
     _token = null;
     await _forgetSavedToken();

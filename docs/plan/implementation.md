@@ -451,7 +451,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Steps:**
 1. Setup steps with `StepBar`: language, currency, time zone (device defaults); accounts with balances; threshold; income step is a "later" action until phase 28; notifications offer appears in phase 51. No module switch is shown before its module exists: each is added by its own module (phase 62, phase 64, phase 65, phase 69), which extends the `S-3` test. Each step saves through `SyncEngine.submit` with `setupStep`; sign-in resumes at it.
-2. Settings (language, time zone, thresholds) and accounts list, form, delete; entries in "More".
+2. Settings (language, time zone, thresholds, change of the password with the screen of phase 14) and accounts list, form, delete; entries in "More".
 3. The app locale follows the replicated account language.
 4. "Server connection needed" block, used by every online-only action, also the devices screen.
 5. Feed placeholder shows the empty state "add an account and the current balance".
@@ -538,11 +538,12 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Covers:** S-28, S-28a, S-28b, S-28d, S-28e, S-2j; AC-48, AC-135, AC-143, AC-144, AC-167.
 **Depends on:** 20.
 
-**Files / modules:** `server/test/e2e/`, `app/lib/src/ui/` (not-sent list with "discard", "N records sent")
+**Files / modules:** `server/lib/src/auth/`, `server/test/e2e/`, `app/lib/src/ui/` (not-sent list with "discard", "N records sent")
 
 **Steps:**
 1. `FlushReport.wasLongOffline` when `now − lastSyncAt > 30 d`; feed message "N records sent".
 2. Failed outbox entries: "not sent: <reason>" with discard.
+3. The server puts a device into the change log when its `last_seen_at` moves to another day, not on every request, so the device list shows the last day of use. Integration test: two requests of one day are one change.
 
 **Tests that must go green:**
 - E2E: `S-28` (dropped response, 5 transactions, B within 1 min), `S-28d`, `S-28e` (two clients, `MemoryReplicaStore`); `S-28b`, `S-2j` (desktop) — `app/integration_test/desktop/offline_test.dart`

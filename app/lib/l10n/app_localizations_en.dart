@@ -24,4 +24,327 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get startErrorNoStorage =>
       'This browser does not let Vektor keep data. In some browsers a private window does that. Open Vektor in a normal window or in another browser.';
+
+  @override
+  String get startErrorSignOut => 'Sign out and delete the data';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get signInSubtitle => 'The road from payout to payout';
+
+  @override
+  String get signInAddress => 'Server address';
+
+  @override
+  String get signInLogin => 'Login';
+
+  @override
+  String get signInPassword => 'Password';
+
+  @override
+  String get signInAction => 'Sign in';
+
+  @override
+  String get signInRunning => 'Signing in';
+
+  @override
+  String get signInNoSignUp =>
+      'There is no sign-up here: the account is created by the administrator of the server.';
+
+  @override
+  String get signInWrong => 'Wrong login or password';
+
+  @override
+  String signInSuspended(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Sign-in is suspended until $timeString';
+  }
+
+  @override
+  String get signInSuspendedText => 'There were 5 failed attempts in a row.';
+
+  @override
+  String get signInTemporaryExpired =>
+      'Temporary password expired, ask the administrator';
+
+  @override
+  String get addressInvalid => 'This is not a server address.';
+
+  @override
+  String get addressNotHttps => 'The address must start with https://';
+
+  @override
+  String get addressNotOnlyServer =>
+      'Only the server is needed, without a path or a login.';
+
+  @override
+  String get passwordEmpty => 'Enter the password.';
+
+  @override
+  String get serverUnavailable => 'Server unavailable';
+
+  @override
+  String get serverUnavailableText => 'Check the address and the connection.';
+
+  @override
+  String get serverUnavailableShort => 'Check the connection.';
+
+  @override
+  String get serverBusy => 'Server busy, try again later';
+
+  @override
+  String get serverBusyText => 'This attempt was not counted.';
+
+  @override
+  String get connectionNeeded => 'Server connection needed';
+
+  @override
+  String get requestRefused => 'The server has refused the request';
+
+  @override
+  String get newPasswordForcedTitle => 'Set your own password';
+
+  @override
+  String get newPasswordForcedSubtitle => 'You signed in with a temporary one';
+
+  @override
+  String get newPasswordTitle => 'Change the password';
+
+  @override
+  String get newPasswordTemporary => 'Temporary password';
+
+  @override
+  String get newPasswordCurrent => 'Current password';
+
+  @override
+  String get newPasswordNew => 'New password';
+
+  @override
+  String get newPasswordRepeat => 'Repeat it';
+
+  @override
+  String get newPasswordForcedHint =>
+      'At least 10 characters, not the login and not the temporary password.';
+
+  @override
+  String get newPasswordHint =>
+      'At least 10 characters, not the same as the login.';
+
+  @override
+  String get newPasswordFirst => 'Change the password first';
+
+  @override
+  String get newPasswordFirstText => 'Everything else opens after that.';
+
+  @override
+  String get newPasswordForcedAction => 'Save and continue';
+
+  @override
+  String get newPasswordRunning => 'Saving';
+
+  @override
+  String newPasswordTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return 'Too short: $_temp0, at least 10 are needed.';
+  }
+
+  @override
+  String get newPasswordTooLong => 'Too long: at most 1,000 characters.';
+
+  @override
+  String get newPasswordSameAsLogin =>
+      'The password cannot be the same as the login.';
+
+  @override
+  String get newPasswordSameAsTemporary =>
+      'This is the temporary password. Choose another one.';
+
+  @override
+  String get newPasswordNotRepeated => 'The passwords are not the same.';
+
+  @override
+  String get newPasswordWrong =>
+      'Wrong password. The password was not changed.';
+
+  @override
+  String newPasswordSuspended(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Not possible until $timeString';
+  }
+
+  @override
+  String get newPasswordSuspendedText =>
+      'There were 5 wrong passwords in a row.';
+
+  @override
+  String get feed => 'Feed';
+
+  @override
+  String get review => 'Review';
+
+  @override
+  String get plan => 'Plan';
+
+  @override
+  String get savings => 'Savings';
+
+  @override
+  String get more => 'More';
+
+  @override
+  String get devices => 'Devices';
+
+  @override
+  String devicesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices',
+      one: '1 device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesSubtitle => 'Where you are signed in';
+
+  @override
+  String get devicesThis => 'this device';
+
+  @override
+  String get devicesNow => 'now';
+
+  @override
+  String get devicesLoading => 'Loading your data';
+
+  @override
+  String devicesLastSeen(DateTime date, DateTime time) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$dateString, $timeString';
+  }
+
+  @override
+  String devicesLastSeenYear(DateTime date, DateTime time) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$dateString, $timeString';
+  }
+
+  @override
+  String get devicesEnd => 'End';
+
+  @override
+  String get endDeviceTitle => 'End the session?';
+
+  @override
+  String get endDeviceText =>
+      'This device will have to sign in again. Its unsent records will be deleted.';
+
+  @override
+  String get endDeviceAction => 'End the session';
+
+  @override
+  String get endDeviceRunning => 'Ending the session';
+
+  @override
+  String get endDeviceKeep => 'Keep';
+
+  @override
+  String get endDevicePartly => 'Not every session of this device has ended';
+
+  @override
+  String endDevicePartlyText(int ended, int count) {
+    return '$ended of $count have ended. The device may still be signed in.';
+  }
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get signOutText => 'the data will be deleted from this device';
+
+  @override
+  String get signOutTitle => 'Sign out?';
+
+  @override
+  String signOutUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unsent records will be lost',
+      one: '1 unsent record will be lost',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signOutUnsentText =>
+      'They were made without a connection. Connect to the server to send them first.';
+
+  @override
+  String get signOutUnknown => 'Unsent records will be lost';
+
+  @override
+  String get signOutUnknownText =>
+      'The data on this device could not be opened, so it is not known how many there are.';
+
+  @override
+  String get signOutAction => 'Sign out and lose them';
+
+  @override
+  String get signOutStay => 'Stay signed in';
+
+  @override
+  String get signOutRunning => 'Signing out';
+
+  @override
+  String get signOutRunningText => 'This can take up to a minute.';
+
+  @override
+  String get wipeErrorTitle => 'The data is still on this device';
+
+  @override
+  String get wipeErrorText =>
+      'It could not be deleted. Try again. If that does not help, start Vektor again.';
+
+  @override
+  String get deviceAndroid => 'Android phone';
+
+  @override
+  String get deviceIos => 'iPhone or iPad';
+
+  @override
+  String get deviceMac => 'Mac';
+
+  @override
+  String get deviceLinux => 'Linux computer';
+
+  @override
+  String get deviceWindows => 'Windows computer';
+
+  @override
+  String deviceWeb(String device) {
+    return '$device, web';
+  }
 }

@@ -1,4 +1,31 @@
+import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { expect, test } from './csp.ts';
+
+/** Like a user: a while after the click Flutter connects to the field and puts
+ * its own text there, and what was typed before is lost. */
+const type = async (page: Page, label: string, text: string) => {
+  const field = page.getByLabel(label);
+  await field.click();
+  await expect(field).toHaveAttribute('autocomplete', /username|password/);
+  await page.keyboard.type(text);
+  await expect(field).toHaveValue(text);
+};
+
+const signIn = async (page: Page) => {
+  // Flutter draws on a canvas and builds the DOM text only for this button.
+  await page
+    .getByRole('button', { name: 'Enable accessibility' })
+    .dispatchEvent('click');
+  await expect(page.getByLabel('Server address')).toHaveCount(0);
+  const button = page.getByRole('button', { name: 'Sign in' });
+
+  await type(page, 'Password', 'wrong password');
+  await type(page, 'Login', `nobody-${randomUUID()}`);
+  // Flutter has taken the login over from the field.
+  await expect(button).toBeEnabled();
+  await button.click();
+};
 
 for (const path of ['/', '/plan/2027']) {
   test(`${path} loads with no CSP violation`, async ({ page }) => {
@@ -7,13 +34,33 @@ for (const path of ['/', '/plan/2027']) {
       "default-src 'none'",
     );
 
-    // Flutter draws on a canvas and builds the DOM text only for this button.
-    await page
-      .getByRole('button', { name: 'Enable accessibility' })
-      .dispatchEvent('click');
-    await expect(page.getByText('server is up')).toBeVisible();
+    // Only the server of the page can tell that the login is wrong.
+    await signIn(page);
+    // The screen reader also announces it.
+    await expect(
+      page.getByText('Wrong login or password').first(),
+    ).toBeVisible();
   });
 }
+
+test('without lasting storage the password is not sent', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SharedWorker');
+    Reflect.deleteProperty(window, 'Worker');
+  });
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent.push(request.url());
+  });
+  await page.goto('/');
+
+  await signIn(page);
+
+  await expect(
+    page.getByText('This browser does not let Vektor keep data'),
+  ).toBeVisible();
+  expect(sent).toEqual([]);
+});
 
 test.describe('self-test', () => {
   const sources = ['page', 'dedicated', 'shared', 'service'];

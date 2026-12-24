@@ -1,0 +1,231 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../app_card.dart';
+import '../app_scope.dart';
+import '../labeled_field.dart';
+import '../more/sign_out_screen.dart';
+import '../refusal_block.dart';
+import '../screen_layout.dart';
+import '../single_action.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+
+/// Is opened from the settings, or shown instead of the app when the password is
+/// a temporary one.
+class NewPasswordScreen extends StatefulWidget {
+  const NewPasswordScreen({super.key})
+    : isForced = false,
+      temporaryPassword = null;
+
+  const NewPasswordScreen.forced({this.temporaryPassword, super.key})
+    : isForced = true;
+
+  final bool isForced;
+
+  /// The one just typed at the sign-in. Null: it is asked for.
+  final String? temporaryPassword;
+
+  @override
+  State<NewPasswordScreen> createState() => _NewPasswordScreenState();
+}
+
+class _NewPasswordScreenState extends State<NewPasswordScreen>
+    with SingleAction {
+  late final _current = TextEditingController(text: widget.temporaryPassword);
+  final _next = TextEditingController();
+  final _repeated = TextEditingController();
+  late var _asksCurrent = widget.temporaryPassword == null;
+
+  /// Found before anything was sent.
+  var _isCurrentMissing = false;
+  var _isNotRepeated = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _repeated.dispose();
+    super.dispose();
+  }
+
+  void _handleEdit(String _) {
+    _isCurrentMissing = false;
+    _isNotRepeated = false;
+    edited();
+  }
+
+  void _handleSubmit() {
+    final isCurrentMissing = _current.text.isEmpty;
+    final isNotRepeated = _next.text != _repeated.text;
+
+    if (isCurrentMissing || isNotRepeated) {
+      setState(() {
+        _isCurrentMissing = isCurrentMissing;
+        _isNotRepeated = isNotRepeated;
+      });
+      return;
+    }
+
+    final auth = AppScope.of(context).auth;
+
+    start(() async {
+      try {
+        await auth.changePassword(_current.text, _next.text);
+      } on DomainError catch (error) {
+        if (mounted) _handleRefusal(error.code);
+
+        rethrow;
+      }
+
+      TextInput.finishAutofillContext();
+
+      // Not when it was closed meanwhile: that would close the one below.
+      if (mounted &&
+          !widget.isForced &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  void _handleRefusal(DomainErrorCode code) {
+    // The one from the sign-in is not right any more.
+    if (code == DomainErrorCode.wrongPassword) {
+      setState(() => _asksCurrent = true);
+    }
+
+    if (code == DomainErrorCode.loginLocked && _asksCurrent) _current.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final isForced = widget.isForced;
+
+    return buildAction(({
+      required isRunning,
+      required isEdited,
+      required error,
+    }) {
+      final code = isEdited ? null : error?.code;
+      final isWeak = code == DomainErrorCode.weakPassword;
+      final isLocked = code == DomainErrorCode.loginLocked;
+      final canRepeat =
+          error?.code == DomainErrorCode.serverUnavailable ||
+          error?.code == DomainErrorCode.loginBusy;
+      final hint = isForced
+          ? texts.newPasswordForcedHint
+          : texts.newPasswordHint;
+
+      return ScreenLayout(
+        header: isForced
+            ? BackHeader(
+                title: texts.newPasswordForcedTitle,
+                subtitle: texts.newPasswordForcedSubtitle,
+                tooltip: texts.signOut,
+                onBack: () => signOut(context),
+              )
+            : BackHeader(title: texts.newPasswordTitle),
+        actions: [
+          MainButton(
+            label: isRunning
+                ? texts.newPasswordRunning
+                : canRepeat
+                ? texts.tryAgain
+                : isForced
+                ? texts.newPasswordForcedAction
+                : texts.newPasswordTitle,
+            onPressed: isRunning || isWeak || isLocked ? null : _handleSubmit,
+          ),
+        ],
+        children: [
+          if (error != null) ?_refusal(texts, error),
+          AppCard(
+            child: AutofillGroup(
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Column(
+                spacing: AppSpace.betweenCards,
+                children: [
+                  if (_asksCurrent)
+                    LabeledField(
+                      label: isForced
+                          ? texts.newPasswordTemporary
+                          : texts.newPasswordCurrent,
+                      controller: _current,
+                      error: _isCurrentMissing
+                          ? texts.passwordEmpty
+                          : code == DomainErrorCode.wrongPassword
+                          ? texts.newPasswordWrong
+                          : null,
+                      obscureText: true,
+                      isVerbatim: true,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.password],
+                      onChanged: _handleEdit,
+                    ),
+                  LabeledField(
+                    label: texts.newPasswordNew,
+                    controller: _next,
+                    hint: hint,
+                    error: isWeak ? _weakness(texts, error!) : null,
+                    obscureText: true,
+                    isVerbatim: true,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.newPassword],
+                    onChanged: _handleEdit,
+                  ),
+                  LabeledField(
+                    label: texts.newPasswordRepeat,
+                    controller: _repeated,
+                    error: _isNotRepeated ? texts.newPasswordNotRepeated : null,
+                    obscureText: true,
+                    isVerbatim: true,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
+                    onChanged: _handleEdit,
+                    onSubmitted: (_) => _handleSubmit(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (isForced && error == null)
+            WarningBlock(
+              tone: Tone.info,
+              icon: Icons.shield_outlined,
+              title: texts.newPasswordFirst,
+              text: texts.newPasswordFirstText,
+            ),
+        ],
+      );
+    });
+  }
+
+  /// Null when the error is shown under its field.
+  Widget? _refusal(AppLocalizations texts, DomainError error) =>
+      switch (error.code) {
+        DomainErrorCode.wrongPassword || DomainErrorCode.weakPassword => null,
+        DomainErrorCode.loginLocked => Semantics(
+          liveRegion: true,
+          child: WarningBlock(
+            tone: Tone.bad,
+            title: texts.newPasswordSuspended(lockedUntil(error)),
+            text: texts.newPasswordSuspendedText,
+          ),
+        ),
+        final code => RefusalBlock(code: code),
+      };
+
+  String _weakness(AppLocalizations texts, DomainError error) =>
+      switch (error.params['reason']) {
+        'tooShort' => texts.newPasswordTooShort(_next.text.runes.length),
+        'tooLong' => texts.newPasswordTooLong,
+        'sameAsLogin' => texts.newPasswordSameAsLogin,
+        'sameAsTemporary' => texts.newPasswordSameAsTemporary,
+        _ => texts.requestRefused,
+      };
+}

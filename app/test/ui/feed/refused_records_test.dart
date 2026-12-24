@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
@@ -139,6 +140,36 @@ void main() {
     await refuse(tester, app, '900', open: openBalance);
 
     expect(find.text('Balance 900.00, today 13:00, Card'), findsOneWidget);
+  });
+
+  testApp('AC-143: a record of the review queue that another device was faster '
+      'with is shown too', (tester, app) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server.commandRefusal = ('alreadyReviewed', const {});
+    final data = app.session.data;
+    await app.act(
+      () => data.record(
+        RecordTransaction(
+          data.newCommandId(),
+          accountId: card,
+          amount: Money(-3000, currencies['EUR']!),
+          occurredAt: data.now(),
+          intent: EntryIntent.everyday,
+          replacesReviewItemId: card,
+        ),
+      ),
+    );
+
+    await app.waitFor(
+      find.text('Not sent: it was reviewed on another device already'),
+    );
+    expect(
+      find.text(
+        '-30.00, today 13:00, Card\nYou do not need to enter it again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Discard'), findsOneWidget);
   });
 
   testApp('AC-143: a refused record is shown without numbers and accounts', (

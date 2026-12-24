@@ -771,6 +771,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedUnsentText => 'Then the numbers are calculated again.';
 
   @override
+  String feedSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records sent',
+      one: '1 record sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String feedRefused(String reason) {
     return 'Not sent: $reason';
   }
@@ -788,6 +799,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get feedRefusedFutureText =>
       'Check the clock of this device and enter the record again.';
+
+  @override
+  String get feedRefusedReviewed => 'it was reviewed on another device already';
+
+  @override
+  String get feedRefusedReviewedText => 'You do not need to enter it again.';
 
   @override
   String get feedRefusedOther => 'the server has not accepted it';

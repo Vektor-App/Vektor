@@ -314,7 +314,10 @@ class Auth {
   /// The app is not visible any more. A record that is being sent still gets its
   /// answer.
   void pause() {
-    if (_state case SignedIn(:final session)) unawaited(session.engine.stop());
+    if (_state case SignedIn(:final session)) {
+      session.data.sentAfterLongOffline.value = 0;
+      unawaited(session.engine.stop());
+    }
   }
 
   void resume() {
@@ -333,6 +336,7 @@ class Auth {
       clock: _clock,
       onWipe: () => _ended(session, _End.terminated),
       onError: _log,
+      onFlushed: (report) => session.data.addSent(report),
     );
 
     return session = Session._(

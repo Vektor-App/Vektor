@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show ComparableExpr;
+import 'package:flutter/foundation.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -62,6 +63,10 @@ class UserData {
   /// does not have yet.
   late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
 
+  /// How many records were sent after more than 30 days without a connection. 0
+  /// again when the user leaves the app.
+  final sentAfterLongOffline = ValueNotifier(0);
+
   /// The records that the server has refused, until [discard].
   late final Stream<List<OutboxEntry>> refused = _db.watchRefused();
 
@@ -78,6 +83,11 @@ class UserData {
   late final Stream<String?> lastAccount = _db.watchLastAccount();
 
   DateTime now() => _clock.now();
+
+  /// A flush can end before everything is sent, the next one goes on.
+  void addSent(FlushReport report) {
+    if (report.wasLongOffline) sentAfterLongOffline.value += report.sent;
+  }
 
   CommandId newCommandId() => CommandId.random(_random);
 

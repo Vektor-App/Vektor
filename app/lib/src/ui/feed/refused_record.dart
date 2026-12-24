@@ -70,6 +70,10 @@ class RefusedRecord extends StatelessWidget {
         texts.feedRefusedFuture,
         texts.feedRefusedFutureText,
       ),
+      DomainErrorCode.alreadyReviewed => (
+        texts.feedRefusedReviewed,
+        texts.feedRefusedReviewedText,
+      ),
       _ => (texts.feedRefusedOther, texts.feedRefusedOtherText),
     };
     final text = record == null

@@ -57,6 +57,7 @@ class SyncEngine {
     required this._clock,
     required this._onWipe,
     required this._onError,
+    this._onFlushed,
   });
 
   final ApiClient _api;
@@ -71,6 +72,9 @@ class SyncEngine {
   /// [flush] or [retryWipe] who has joined that work gets the same error too.
   /// After a failed wipe the data is still on the device.
   final void Function(Object error, StackTrace stack) _onError;
+
+  /// Gets the report of every flush, also of one started by [record].
+  final void Function(FlushReport report)? _onFlushed;
 
   Job<void>? _syncing;
   Job<FlushReport>? _flushing;
@@ -248,13 +252,16 @@ class SyncEngine {
       }
     }
 
-    return FlushReport(
+    final report = FlushReport(
       sent: sent,
       failed: failed,
       wasLongOffline:
           lastSyncAt != null &&
           _clock.now().difference(lastSyncAt) > longOfflineAfter,
     );
+    _onFlushed?.call(report);
+
+    return report;
   }
 
   Future<void> _send(Command command) async {

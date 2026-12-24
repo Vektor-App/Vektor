@@ -58,10 +58,18 @@ class FeedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: data.refused,
-    builder: (context, refused) => _buildFeed(context, refused.data ?? []),
+    builder: (_, refused) => ValueListenableBuilder(
+      valueListenable: data.sentAfterLongOffline,
+      builder: (context, sent, _) =>
+          _buildFeed(context, refused.data ?? [], sent),
+    ),
   );
 
-  Widget _buildFeed(BuildContext context, List<OutboxEntry> entries) {
+  Widget _buildFeed(
+    BuildContext context,
+    List<OutboxEntry> entries,
+    int sentCount,
+  ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
         Navigator.of(context)
@@ -83,6 +91,15 @@ class FeedSection extends StatelessWidget {
           :offlineSince,
         ) = shown;
         final offline = offlineSince == null ? null : OfflineMark(shown: shown);
+        final sent = sentCount == 0
+            ? null
+            : Semantics(
+                liveRegion: true,
+                child: WarningBlock(
+                  tone: Tone.ok,
+                  title: texts.feedSent(sentCount),
+                ),
+              );
         final refused = [
           for (final entry in entries)
             RefusedRecord(
@@ -100,6 +117,7 @@ class FeedSection extends StatelessWidget {
             child: _Blocks([
               ?offline,
               ...refused,
+              ?sent,
               EmptyState(
                 title: texts.feedNoAccounts,
                 text: texts.feedNoAccountsText,
@@ -119,6 +137,7 @@ class FeedSection extends StatelessWidget {
             child: _Blocks([
               ?offline,
               ...refused,
+              ?sent,
               if (hasUnsent && !isUnreadable)
                 WarningBlock(
                   tone: Tone.info,
@@ -159,6 +178,7 @@ class FeedSection extends StatelessWidget {
               EntryScreen(data: data, currency: currency, timeZone: timeZone),
             ),
           ),
+          ?sent,
           if (current.reviewCount > 0)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)

@@ -406,6 +406,14 @@
   "feedProvisional": "Provisional: not everything is sent yet",
   "feedUnsent": "What you entered is saved on this device, sent later",
   "feedUnsentText": "Then the numbers are calculated again.",
+  "feedSent": "{count, plural, =1{1 record sent} other{{count} records sent}}",
+  "@feedSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "feedRefused": "Not sent: {reason}",
   "@feedRefused": {
     "placeholders": {
@@ -418,6 +426,8 @@
   "feedRefusedAccountText": "Enter the record again with another account.",
   "feedRefusedFuture": "its time has not come yet",
   "feedRefusedFutureText": "Check the clock of this device and enter the record again.",
+  "feedRefusedReviewed": "it was reviewed on another device already",
+  "feedRefusedReviewedText": "You do not need to enter it again.",
   "feedRefusedOther": "the server has not accepted it",
   "feedRefusedOtherText": "Enter the record again.",
   "feedRefusedBalance": "Balance {amount}",

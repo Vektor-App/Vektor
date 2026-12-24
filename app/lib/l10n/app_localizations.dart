@@ -1335,6 +1335,12 @@ abstract class AppLocalizations {
   /// **'Then the numbers are calculated again.'**
   String get feedUnsentText;
 
+  /// No description provided for @feedSent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record sent} other{{count} records sent}}'**
+  String feedSent(int count);
+
   /// No description provided for @feedRefused.
   ///
   /// In en, this message translates to:
@@ -1364,6 +1370,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the clock of this device and enter the record again.'**
   String get feedRefusedFutureText;
+
+  /// No description provided for @feedRefusedReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'it was reviewed on another device already'**
+  String get feedRefusedReviewed;
+
+  /// No description provided for @feedRefusedReviewedText.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not need to enter it again.'**
+  String get feedRefusedReviewedText;
 
   /// No description provided for @feedRefusedOther.
   ///

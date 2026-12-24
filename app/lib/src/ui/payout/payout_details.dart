@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
+import '../plan/plan_item_name.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -18,7 +19,7 @@ class PayoutDetails extends StatelessWidget {
     required this.index,
     required this.today,
     required this.isDelayed,
-    required this.names,
+    required this.plan,
     super.key,
   });
 
@@ -33,8 +34,7 @@ class PayoutDetails extends StatelessWidget {
   /// It should have come already.
   final bool isDelayed;
 
-  /// Of the plan items by their ids.
-  final Map<String, String> names;
+  final List<PlanItem> plan;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +104,7 @@ class PayoutDetails extends StatelessWidget {
             AppCard(
               child: _Deductions(
                 deductions: deductions,
-                names: names,
+                plan: plan,
                 today: today,
               ),
             ),
@@ -157,12 +157,12 @@ class PayoutDetails extends StatelessWidget {
 class _Deductions extends StatelessWidget {
   const _Deductions({
     required this.deductions,
-    required this.names,
+    required this.plan,
     required this.today,
   });
 
   final List<PayoutDeduction> deductions;
-  final Map<String, String> names;
+  final List<PlanItem> plan;
   final LocalDate today;
 
   @override
@@ -210,7 +210,7 @@ class _Deductions extends StatelessWidget {
 
   String _itemText(BuildContext context, String id, LocalDate date) {
     final day = dayText(context, date, today: date);
-    final name = names[id];
+    final name = paymentOn(plan, id, date)?.name;
 
     return name == null
         ? AppLocalizations.of(context).breakdownPayment(day)

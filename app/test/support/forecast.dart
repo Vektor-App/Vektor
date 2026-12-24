@@ -124,3 +124,57 @@ FeedView withForecast(
     payouts: payouts,
   );
 }
+
+/// With the [payments] that can be marked now. As on the server, the unpaid ones
+/// before the next payout are subtracted from "can spend".
+FeedView withPayments(
+  FeedView feed,
+  List<PaymentView> payments, {
+  num? spent,
+  Hint everyday = const Hint(),
+  List<Suggestion> suggestions = const [],
+}) {
+  final CurrentPeriodView(:kind, :start, :balances, :everydayLeft) =
+      feed.current;
+  final CanSpendView(:terms, :nextExpectedPayout, :delayed) = feed.canSpend;
+  final items = [
+    for (final PaymentView(:itemId, :occurrence, :amount, :mark) in payments)
+      if (mark == PaymentMark.unpaid &&
+          (nextExpectedPayout == null ||
+              occurrence.compareTo(nextExpectedPayout) < 0))
+        CanSpendItem(
+          id: itemId,
+          amount: euros(0) - amount,
+          occurrence: occurrence,
+        ),
+  ];
+
+  return FeedView(
+    rev: feed.rev,
+    computedFor: feed.computedFor,
+    current: CurrentPeriodView(
+      kind: kind,
+      start: start,
+      balances: balances,
+      everydaySpent: spent == null ? null : euros(spent),
+      everydayLeft: everydayLeft,
+      payments: payments,
+    ),
+    canSpend: canSpendOf(
+      [
+        ...terms,
+        if (items.isNotEmpty)
+          CanSpendTerm(
+            kind: CanSpendTermKind.payments,
+            amount: euros(0),
+            items: items,
+          ),
+      ],
+      payout: nextExpectedPayout,
+      delayed: delayed,
+    ),
+    payouts: feed.payouts,
+    suggestions: suggestions,
+    hints: HintsView(everyday: everyday),
+  );
+}

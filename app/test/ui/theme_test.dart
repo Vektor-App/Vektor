@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:test/test.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 
+import '../support/contrast.dart';
+
 /// The theme repeats `docs/ui/tokens.json`: every value of it is here.
 void main() {
   final tokens = jsonDecode(
@@ -67,14 +69,8 @@ void main() {
         (scheme.error, scheme.errorContainer),
         (scheme.onSurface, scheme.errorContainer),
       ]) {
-        final [darker, lighter] = [
-          color.computeLuminance(),
-          background.computeLuminance(),
-        ]..sort();
-
-        // WCAG 2.
         expect(
-          (lighter + 0.05) / (darker + 0.05),
+          contrastOf(color, background),
           greaterThanOrEqualTo(4.5),
           reason: '$color on $background',
         );

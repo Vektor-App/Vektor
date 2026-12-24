@@ -8,7 +8,6 @@ import '../app_card.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
-import '../plan/plan_item_name.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -89,10 +88,7 @@ class PayoutScreen extends StatelessWidget {
                   isDelayed:
                       index == 0 &&
                       PayoutDay.of(feed.canSpend, today) == PayoutDay.delayed,
-                  names: {
-                    for (final item in planItems.data ?? const <PlanItem>[])
-                      item.id: ?planItemName(texts, item),
-                  },
+                  plan: planItems.data ?? const [],
                 ),
             ],
           );

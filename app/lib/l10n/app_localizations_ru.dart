@@ -1065,11 +1065,313 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get planSoon => 'Скоро здесь будет план';
+  String get paymentAdd => 'Добавить платёж';
 
   @override
-  String get planSoonText =>
-      'Обязательные платежи, повседневные траты и события года.';
+  String get paymentNew => 'Новый платёж';
+
+  @override
+  String get paymentKind => 'Обязательный платёж';
+
+  @override
+  String get paymentAddIt => 'Добавить платёж';
+
+  @override
+  String get paymentNoAccount =>
+      'Сначала добавьте счёт: платежи списываются с него.';
+
+  @override
+  String get paymentHowOften => 'Как часто';
+
+  @override
+  String get paymentEveryPeriod => 'Каждый период';
+
+  @override
+  String get paymentEveryPeriods => 'Раз в несколько периодов';
+
+  @override
+  String get paymentOnceAYear => 'Раз в год';
+
+  @override
+  String get paymentOnDates => 'По датам';
+
+  @override
+  String get paymentEvery => 'Раз в';
+
+  @override
+  String paymentPeriods(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count периода',
+      many: '$count периодов',
+      few: '$count периода',
+      one: '$count период',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentMonth => 'Месяц';
+
+  @override
+  String get paymentMonthMissing => 'Выберите месяц платежа.';
+
+  @override
+  String get paymentDay => 'День';
+
+  @override
+  String get paymentDayMissing => 'Выберите день платежа.';
+
+  @override
+  String get paymentStart => 'Начиная с';
+
+  @override
+  String paymentFirst(String date) {
+    return '$date — первый платёж.';
+  }
+
+  @override
+  String get paymentUntil => 'По какой день';
+
+  @override
+  String get paymentNoEnd => 'Без даты окончания';
+
+  @override
+  String get paymentNoEndSet => 'Убрать дату окончания';
+
+  @override
+  String paymentEndEarly(String date) {
+    return 'Выберите $date или более поздний день.';
+  }
+
+  @override
+  String get paymentDateAdd => 'Добавить дату';
+
+  @override
+  String paymentDateDelete(String date) {
+    return 'Удалить $date';
+  }
+
+  @override
+  String get paymentDatesMissing => 'Добавьте дату.';
+
+  @override
+  String paymentDateEarly(String date) {
+    return '$date раньше изменения. Выберите более ранний день в «С какого дня».';
+  }
+
+  @override
+  String get paymentFromHint => 'Платежи до этого дня останутся прежними.';
+
+  @override
+  String paymentEveryPeriodOn(String day) {
+    return 'каждый период, $day';
+  }
+
+  @override
+  String paymentEveryPeriodsOn(int count, String day) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'раз в $count периода',
+      many: 'раз в $count периодов',
+      few: 'раз в $count периода',
+      one: 'раз в $count период',
+    );
+    return '$_temp0, $day';
+  }
+
+  @override
+  String paymentOnceAYearOn(String date) {
+    return 'раз в год, $date';
+  }
+
+  @override
+  String paymentDatesOn(String dates) {
+    return '$dates';
+  }
+
+  @override
+  String paymentUntilOn(String date) {
+    return 'по $date';
+  }
+
+  @override
+  String get paymentsNow => 'Платежи этого периода';
+
+  @override
+  String get paymentsMonth => 'Платежи на месяц вперёд';
+
+  @override
+  String get paymentUnpaid => 'Ещё не оплачен';
+
+  @override
+  String get paymentUnpaidAhead => 'Следующий период, ещё не оплачен';
+
+  @override
+  String get paymentPaid => 'Оплачен';
+
+  @override
+  String get paymentPaidAhead => 'Оплачен заранее';
+
+  @override
+  String get paymentSkipped => 'Пропущен в этом периоде';
+
+  @override
+  String get paymentOutside => 'Оплачен другими деньгами';
+
+  @override
+  String paymentLine(String date, String state) {
+    return '$date · $state';
+  }
+
+  @override
+  String paymentOn(String date) {
+    return 'Обязательный платёж, $date';
+  }
+
+  @override
+  String get paymentWhich => 'Какой операцией он оплачен?';
+
+  @override
+  String paymentExpenseOn(String account) {
+    return 'Расход, $account';
+  }
+
+  @override
+  String paymentLooksRight(String amount, String date) {
+    return 'День близок к $date, сумма — к $amount.';
+  }
+
+  @override
+  String get paymentPaidWith => 'Оплачен этой операцией';
+
+  @override
+  String get paymentPaidWithout => 'Оплачен, без операции';
+
+  @override
+  String get paymentMarkPaid => 'Отметить оплаченным';
+
+  @override
+  String get paymentMarkUnpaid => 'Отметить неоплаченным';
+
+  @override
+  String get paymentSkip => 'Пропустить в этом периоде';
+
+  @override
+  String get paymentBringBack => 'Вернуть';
+
+  @override
+  String get paymentNotCounted => 'Не учитывается в этом периоде';
+
+  @override
+  String paymentNext(String date) {
+    return 'Следующий — $date, план не меняется.';
+  }
+
+  @override
+  String get paymentPlanSame => 'План не меняется.';
+
+  @override
+  String get paymentNextPeriod => 'Он относится к следующему периоду';
+
+  @override
+  String get paymentNextPeriodText =>
+      'Выплата задерживается. Если отметить его сейчас, в новом периоде он уже будет оплачен.';
+
+  @override
+  String get paymentSettled => 'Он не вычитается из «можно потратить»';
+
+  @override
+  String get paymentLinked => 'К нему привязана операция.';
+
+  @override
+  String get paymentGone => 'Этого платежа больше нет в текущем периоде';
+
+  @override
+  String get paymentChanged => 'Платёж изменился';
+
+  @override
+  String get paymentChangedText => 'Вернитесь и откройте его снова.';
+
+  @override
+  String paymentIsThis(String name) {
+    return 'Это платёж «$name»?';
+  }
+
+  @override
+  String paymentPlanHas(String amount, String date) {
+    return 'В плане $date: $amount.';
+  }
+
+  @override
+  String get paymentYes => 'Да, оплачен';
+
+  @override
+  String get paymentOpen => 'Открыть платёж';
+
+  @override
+  String get alreadyReviewed => 'Операция уже разобрана';
+
+  @override
+  String get alreadyReviewedText =>
+      'У неё другое назначение. Если платёж оплачен, отметьте его без операции.';
+
+  @override
+  String planWas(String amount) {
+    return 'было $amount';
+  }
+
+  @override
+  String get planFromHint => 'В закрытых периодах останется прежний план.';
+
+  @override
+  String get everydayNotSet => 'не задано';
+
+  @override
+  String get everydayEach => 'На каждый период';
+
+  @override
+  String get everydayEachText => 'на каждый период';
+
+  @override
+  String get everydayMissing => 'Введите сумму, можно 0.';
+
+  @override
+  String everydaySpentSince(String date) {
+    return 'Потрачено с $date';
+  }
+
+  @override
+  String get everydayBack => 'Вернулось больше, чем потрачено.';
+
+  @override
+  String everydayUsually(String amount) {
+    return 'Обычно вы тратите $amount';
+  }
+
+  @override
+  String everydayAverage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Среднее за $count закрытого периода.',
+      many: 'Среднее за $count закрытых периодов.',
+      few: 'Среднее за $count закрытых периода.',
+      one: 'Среднее за $count закрытый период.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get everydayUse => 'Взять как новую сумму';
+
+  @override
+  String get everydayNoData => 'Недостаточно данных';
+
+  @override
+  String get everydayNoDataText => 'Нужен хотя бы 1 закрытый период.';
 
   @override
   String get savingsSoon => 'Скоро здесь будут копилки';

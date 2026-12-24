@@ -40,6 +40,11 @@ class RefusalBlock extends StatelessWidget {
         texts.planClosed,
         texts.planClosedText,
       ),
+      DomainErrorCode.alreadyReviewed => (
+        Tone.bad,
+        texts.alreadyReviewed,
+        texts.alreadyReviewedText,
+      ),
       _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 

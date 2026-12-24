@@ -197,7 +197,8 @@ void main() {
         size: Size(width, 640),
         textScale: 2,
       );
-      await app.tap(find.byIcon(Icons.chevron_right_rounded).last);
+      // The income is under the payout day.
+      await app.tap(find.byIcon(Icons.chevron_right_rounded).at(1));
       await tester.pumpAndSettle();
       await app.tap(find.byIcon(Icons.chevron_right_rounded).last);
       await tester.pumpAndSettle();

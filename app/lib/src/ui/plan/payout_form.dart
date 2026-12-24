@@ -124,7 +124,7 @@ class _PayoutFormState extends State<PayoutForm> {
     );
     final (:schedule, :income) = _sending ?? saved;
     final later = isSetup
-        ? (label: texts.setupIncomeLater, command: _done)
+        ? (label: texts.setupIncomeLater, command: _done, isFilled: false)
         : null;
     final isDone = schedule != null && income != null;
 
@@ -187,7 +187,7 @@ class _PayoutFormState extends State<PayoutForm> {
       label: isSetup ? texts.continueAction : texts.save,
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
-      other: later,
+      others: [?later],
       onSubmit: () => _sending = saved,
       onFailed: ({required isUnconfirmed}) => setState(() => _sending = null),
       builder: (_, _) => [
@@ -231,7 +231,7 @@ class _NoAccount extends StatelessWidget {
   final Widget Function(bool isRunning) header;
 
   /// Null outside the setup.
-  final ({String label, Command Function(CommandId id) command})? later;
+  final OtherCommand? later;
   final Widget? above;
 
   @override
@@ -253,7 +253,7 @@ class _NoAccount extends StatelessWidget {
         actions: [MainButton(label: texts.addAccount, onPressed: handleAdd)],
         children: [note],
       ),
-      (:final label, :final command) => CommandForm(
+      (:final label, :final command, isFilled: _) => CommandForm(
         data: data,
         command: command,
         header: header,

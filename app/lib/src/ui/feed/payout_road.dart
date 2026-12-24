@@ -201,13 +201,16 @@ class _Stop extends StatelessWidget {
                                 style: style,
                                 isShort: short != null,
                               ),
+                              // A label is always whole.
                               if (isDelayed)
-                                Pill(
-                                  label: texts.payoutDelayed,
-                                  tone: Tone.warn,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Pill(
+                                    label: texts.payoutDelayed,
+                                    tone: Tone.warn,
+                                  ),
                                 ),
                               if (short case ShortBy(:final amount))
-                                // The amount is always whole.
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Pill(

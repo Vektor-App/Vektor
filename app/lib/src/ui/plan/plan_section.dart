@@ -6,19 +6,23 @@ import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
-import '../day_text.dart';
 import '../empty_state.dart';
 import '../entry.dart';
 import '../feed/feed_builder.dart';
 import '../money_text.dart';
+import '../payment/payment_screen.dart';
+import '../payment/period_payments.dart';
 import '../section.dart';
 import '../theme.dart';
+import 'everyday_card.dart';
 import 'income_screen.dart';
+import 'payments_card.dart';
 import 'payout_setup_screen.dart';
 import 'plan_item_name.dart';
 import 'schedule_screen.dart';
 
-/// The payouts. The rest of the plan comes with its phases.
+/// The payouts, the payments and the everyday spending. The rest of the plan
+/// comes with its phases.
 class PlanSection extends StatelessWidget {
   const PlanSection({
     required this.data,
@@ -48,6 +52,7 @@ class PlanSection extends StatelessWidget {
           final items = planItems.data;
           if (shown == null || items == null) return Section(title: texts.plan);
 
+          final feed = shown.feed;
           final today = dayOf(shown.now);
           final schedule = planItemOf<IncomeSchedule>(items, today);
           final income = planItemOf<ExpectedIncome>(items, today);
@@ -88,7 +93,34 @@ class PlanSection extends StatelessWidget {
                       ],
                     ),
                   ),
-                EmptyState(title: texts.planSoon, text: texts.planSoonText),
+                if (feed != null && feed.current.payments.isNotEmpty)
+                  PeriodPayments(
+                    feed: feed,
+                    items: items,
+                    today: today,
+                    onOpen: (payment) => _open(
+                      context,
+                      PaymentScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        itemId: payment.itemId,
+                        occurrence: payment.occurrence,
+                      ),
+                    ),
+                  ),
+                PaymentsCard(
+                  data: data,
+                  currency: currency,
+                  items: items,
+                  shown: shown,
+                ),
+                EverydayCard(
+                  data: data,
+                  currency: currency,
+                  item: planItemOf<EverydaySpending>(items, today),
+                  shown: shown,
+                ),
               ],
             ),
           );
@@ -110,17 +142,14 @@ class PlanSection extends StatelessWidget {
 
     return Entry(
       title: texts.payoutDay,
-      text: _lines(
+      text: planItemLines<IncomeSchedule>(
         context,
         item,
         today,
-        (data) => switch (data) {
-          IncomeSchedule(:final day, :final accountId) => [
-            texts.payoutDayOf('$day'),
-            ?_nameOf(accounts, accountId),
-          ].join(', '),
-          _ => '',
-        },
+        (data) => [
+          texts.payoutDayOf('${data.day}'),
+          ?_nameOf(accounts, data.accountId),
+        ].join(', '),
       ),
       onTap: accounts.isEmpty
           ? null
@@ -151,17 +180,14 @@ class PlanSection extends StatelessWidget {
 
     return Entry(
       title: texts.incomeExpected,
-      text: _lines(
+      text: planItemLines<ExpectedIncome>(
         context,
         item,
         today,
-        (data) => switch (data) {
-          ExpectedIncome(:final usual, :final cautious) => texts.planIncomeOf(
-            moneyText(context, usual.amount()),
-            moneyText(context, cautious.amount()),
-          ),
-          _ => '',
-        },
+        (data) => texts.planIncomeOf(
+          moneyText(context, data.usual.amount()),
+          moneyText(context, data.cautious.amount()),
+        ),
       ),
       onTap: () => _open(
         context,
@@ -175,26 +201,6 @@ class PlanSection extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// What is in force on [today], and a line for each change planned for later.
-  String _lines(
-    BuildContext context,
-    PlanItem item,
-    LocalDate today,
-    String Function(PlanItemData data) textOf,
-  ) {
-    final texts = AppLocalizations.of(context);
-
-    return [
-      if (item.at(today) case final data?) textOf(data),
-      for (final PlanVersion(:effectiveFrom, :data) in item.versions)
-        if (data != null && effectiveFrom.compareTo(today) > 0)
-          texts.planLater(
-            dayText(context, effectiveFrom, today: today),
-            textOf(data),
-          ),
-    ].join('\n');
   }
 }
 

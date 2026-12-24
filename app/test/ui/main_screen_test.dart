@@ -102,6 +102,9 @@ void main() {
 
         if (name == 'More') {
           expect(soon, findsNothing);
+        } else if (name == 'Plan') {
+          await app.waitFor(find.text('Mandatory payments'));
+          expect(soon, findsNothing);
         } else {
           await app.waitFor(soon);
         }

@@ -1055,11 +1055,302 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get planSoon => 'The plan will be here soon';
+  String get paymentAdd => 'Add a payment';
 
   @override
-  String get planSoonText =>
-      'Mandatory payments, everyday spending and events of the year.';
+  String get paymentNew => 'New payment';
+
+  @override
+  String get paymentKind => 'Mandatory payment';
+
+  @override
+  String get paymentAddIt => 'Add the payment';
+
+  @override
+  String get paymentNoAccount =>
+      'Add an account first: payments are taken from it.';
+
+  @override
+  String get paymentHowOften => 'How often';
+
+  @override
+  String get paymentEveryPeriod => 'Every period';
+
+  @override
+  String get paymentEveryPeriods => 'Once every few periods';
+
+  @override
+  String get paymentOnceAYear => 'Once a year';
+
+  @override
+  String get paymentOnDates => 'On certain dates';
+
+  @override
+  String get paymentEvery => 'Every';
+
+  @override
+  String paymentPeriods(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count periods',
+      one: '1 period',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentMonth => 'Month';
+
+  @override
+  String get paymentMonthMissing => 'Choose the month of the payment.';
+
+  @override
+  String get paymentDay => 'Day';
+
+  @override
+  String get paymentDayMissing => 'Choose the day of the payment.';
+
+  @override
+  String get paymentStart => 'Starting on';
+
+  @override
+  String paymentFirst(String date) {
+    return 'The first payment is on $date.';
+  }
+
+  @override
+  String get paymentUntil => 'Until';
+
+  @override
+  String get paymentNoEnd => 'No end date';
+
+  @override
+  String get paymentNoEndSet => 'Remove the end date';
+
+  @override
+  String paymentEndEarly(String date) {
+    return 'Choose $date or a later day.';
+  }
+
+  @override
+  String get paymentDateAdd => 'Add a date';
+
+  @override
+  String paymentDateDelete(String date) {
+    return 'Delete $date';
+  }
+
+  @override
+  String get paymentDatesMissing => 'Add a date.';
+
+  @override
+  String paymentDateEarly(String date) {
+    return '$date is before the change. Choose an earlier day in “From”.';
+  }
+
+  @override
+  String get paymentFromHint => 'Payments before this day stay as they are.';
+
+  @override
+  String paymentEveryPeriodOn(String day) {
+    return 'every period, on $day';
+  }
+
+  @override
+  String paymentEveryPeriodsOn(int count, String day) {
+    return 'once every $count periods, on $day';
+  }
+
+  @override
+  String paymentOnceAYearOn(String date) {
+    return 'once a year, on $date';
+  }
+
+  @override
+  String paymentDatesOn(String dates) {
+    return 'on $dates';
+  }
+
+  @override
+  String paymentUntilOn(String date) {
+    return 'until $date';
+  }
+
+  @override
+  String get paymentsNow => 'Payments of this period';
+
+  @override
+  String get paymentsMonth => 'Payments of the month ahead';
+
+  @override
+  String get paymentUnpaid => 'Not paid yet';
+
+  @override
+  String get paymentUnpaidAhead => 'Next period, not paid yet';
+
+  @override
+  String get paymentPaid => 'Paid';
+
+  @override
+  String get paymentPaidAhead => 'Paid in advance';
+
+  @override
+  String get paymentSkipped => 'Skipped in this period';
+
+  @override
+  String get paymentOutside => 'Paid with other money';
+
+  @override
+  String paymentLine(String date, String state) {
+    return '$date · $state';
+  }
+
+  @override
+  String paymentOn(String date) {
+    return 'Mandatory payment, $date';
+  }
+
+  @override
+  String get paymentWhich => 'Which transaction paid it?';
+
+  @override
+  String paymentExpenseOn(String account) {
+    return 'Expense on $account';
+  }
+
+  @override
+  String paymentLooksRight(String amount, String date) {
+    return 'Its amount is close to $amount, its day to $date.';
+  }
+
+  @override
+  String get paymentPaidWith => 'Paid with this transaction';
+
+  @override
+  String get paymentPaidWithout => 'Paid, without a transaction';
+
+  @override
+  String get paymentMarkPaid => 'Mark as paid';
+
+  @override
+  String get paymentMarkUnpaid => 'Mark as not paid';
+
+  @override
+  String get paymentSkip => 'Skip it in this period';
+
+  @override
+  String get paymentBringBack => 'Bring it back';
+
+  @override
+  String get paymentNotCounted => 'Not counted in this period';
+
+  @override
+  String paymentNext(String date) {
+    return 'The next one is on $date, the plan does not change.';
+  }
+
+  @override
+  String get paymentPlanSame => 'The plan does not change.';
+
+  @override
+  String get paymentNextPeriod => 'It belongs to the next period';
+
+  @override
+  String get paymentNextPeriodText =>
+      'The payout is delayed. If you mark it now, it is already paid when the period opens.';
+
+  @override
+  String get paymentSettled => 'It is not subtracted from “can spend”';
+
+  @override
+  String get paymentLinked => 'A transaction is linked to it.';
+
+  @override
+  String get paymentGone =>
+      'This payment is not in the current period any more';
+
+  @override
+  String get paymentChanged => 'This payment has changed';
+
+  @override
+  String get paymentChangedText => 'Go back and open it again.';
+
+  @override
+  String paymentIsThis(String name) {
+    return 'Is this the $name payment?';
+  }
+
+  @override
+  String paymentPlanHas(String amount, String date) {
+    return 'The plan has $amount on $date.';
+  }
+
+  @override
+  String get paymentYes => 'Yes, paid';
+
+  @override
+  String get paymentOpen => 'Open the payment';
+
+  @override
+  String get alreadyReviewed => 'This transaction is already sorted';
+
+  @override
+  String get alreadyReviewedText =>
+      'It has another purpose. If the payment is paid, mark it without a transaction.';
+
+  @override
+  String planWas(String amount) {
+    return 'was $amount';
+  }
+
+  @override
+  String get planFromHint => 'Closed periods keep the old plan.';
+
+  @override
+  String get everydayNotSet => 'not set';
+
+  @override
+  String get everydayEach => 'For each period';
+
+  @override
+  String get everydayEachText => 'for each period';
+
+  @override
+  String get everydayMissing => 'Enter an amount, 0 is fine.';
+
+  @override
+  String everydaySpentSince(String date) {
+    return 'Spent since $date';
+  }
+
+  @override
+  String get everydayBack => 'More came back than was spent.';
+
+  @override
+  String everydayUsually(String amount) {
+    return 'Usually you spend $amount';
+  }
+
+  @override
+  String everydayAverage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The average of $count closed periods.',
+      one: 'The average of 1 closed period.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get everydayUse => 'Use it as the new amount';
+
+  @override
+  String get everydayNoData => 'Not enough data';
+
+  @override
+  String get everydayNoDataText => 'At least 1 closed period needed.';
 
   @override
   String get savingsSoon => 'The savings will be here soon';

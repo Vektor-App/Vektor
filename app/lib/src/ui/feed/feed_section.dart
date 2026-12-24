@@ -12,9 +12,12 @@ import '../app_card.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
+import '../history/history_screen.dart';
+import '../payment/payment_screen.dart';
+import '../payment/suggested_payment.dart';
 import '../payout/payout_screen.dart';
 import '../plan/payout_setup_screen.dart';
-import '../history/history_screen.dart';
+import '../plan/plan_item_name.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -59,11 +62,14 @@ class FeedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: data.refused,
-    builder: (_, refused) => ValueListenableBuilder(
-      valueListenable: data.sentAfterLongOffline,
-      builder: (context, sent, _) =>
-          _buildFeed(context, refused.data ?? [], sent),
+    stream: data.planItems,
+    builder: (_, planItems) => StreamBuilder(
+      stream: data.refused,
+      builder: (_, refused) => ValueListenableBuilder(
+        valueListenable: data.sentAfterLongOffline,
+        builder: (context, sent, _) =>
+            _buildFeed(context, refused.data ?? [], sent, planItems.data ?? []),
+      ),
     ),
   );
 
@@ -71,6 +77,7 @@ class FeedSection extends StatelessWidget {
     BuildContext context,
     List<OutboxEntry> entries,
     int sentCount,
+    List<PlanItem> items,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -193,6 +200,8 @@ class FeedSection extends StatelessWidget {
           ),
           ?sent,
           ...reviewed,
+          for (final match in feed.suggestions.whereType<PaymentMatch>())
+            ?_suggestion(context, match, items, shown),
           if (current.reviewCount > 0)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)
@@ -281,9 +290,11 @@ class FeedSection extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: Section.width,
-                        child: _Blocks([...top, balances]),
+                        child: _ReadWhole(child: _Blocks([...top, balances])),
                       ),
-                      Expanded(child: _Blocks([forecast, ?road])),
+                      Expanded(
+                        child: _ReadWhole(child: _Blocks([forecast, ?road])),
+                      ),
                     ],
                   ),
                 ),
@@ -291,6 +302,61 @@ class FeedSection extends StatelessWidget {
       },
     );
   }
+
+  /// Null when the plan of this device does not have the payment.
+  Widget? _suggestion(
+    BuildContext context,
+    PaymentMatch match,
+    List<PlanItem> items,
+    FeedData shown,
+  ) {
+    final PaymentMatch(:itemId, :occurrence, :transactionId) = match;
+    final plan = paymentOn(items, itemId, occurrence);
+    final payment = shown.feed!.current.payments
+        .where(
+          (payment) =>
+              payment.itemId == itemId && payment.occurrence == occurrence,
+        )
+        .firstOrNull;
+    if (plan == null || payment == null) return null;
+
+    return SuggestedPayment(
+      key: ValueKey(transactionId),
+      data: data,
+      match: match,
+      name: plan.name,
+      amount: payment.amount,
+      account: shown.accounts
+          .where((account) => account.id == plan.accountId)
+          .firstOrNull
+          ?.name,
+      today: dayOf(shown.now),
+      onOpen: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            itemId: itemId,
+            occurrence: occurrence,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A column that the keyboard and a screen reader go through before the one
+/// beside it.
+class _ReadWhole extends StatelessWidget {
+  const _ReadWhole({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FocusTraversalGroup(
+    child: Semantics(container: true, explicitChildNodes: true, child: child),
+  );
 }
 
 class _Blocks extends StatelessWidget {

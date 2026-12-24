@@ -6,7 +6,10 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../entry.dart';
 import '../money_text.dart';
+import '../payment/payment_screen.dart';
+import '../plan/plan_item_name.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -37,99 +40,115 @@ class BreakdownScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return FeedDataBuilder(
-      data: data,
-      timeZone: timeZone,
-      builder: (context, shown) {
-        if (shown == null) {
-          return ScreenLayout(
-            header: BackHeader(title: texts.feedMadeOf),
-            children: [AppCard(child: Text(texts.devicesLoading))],
-          );
-        }
+    return StreamBuilder(
+      stream: data.planItems,
+      builder: (_, planItems) => FeedDataBuilder(
+        data: data,
+        timeZone: timeZone,
+        builder: (context, shown) {
+          if (shown == null) {
+            return ScreenLayout(
+              header: BackHeader(title: texts.feedMadeOf),
+              children: [AppCard(child: Text(texts.devicesLoading))],
+            );
+          }
 
-        final feed = shown.feed;
-        final offline = shown.offlineSince == null
-            ? null
-            : OfflineMark(shown: shown);
-        if (feed == null) {
+          final feed = shown.feed;
+          final offline = shown.offlineSince == null
+              ? null
+              : OfflineMark(shown: shown);
+          if (feed == null) {
+            return ScreenLayout(
+              header: BackHeader(title: texts.feedMadeOf),
+              children: [
+                ?offline,
+                NoFeedBlock(
+                  isUnreadable: shown.isUnreadable,
+                  data: data,
+                  currency: currency,
+                  timeZone: timeZone,
+                ),
+              ],
+            );
+          }
+
+          final today = dayOf(shown.now);
+          final canSpend = feed.canSpend;
+          final payout = canSpend.nextExpectedPayout;
+          final day = PayoutDay.of(canSpend, today);
+          final payoutText = payout == null
+              ? ''
+              : dayText(context, payout, today: today);
+
           return ScreenLayout(
-            header: BackHeader(title: texts.feedMadeOf),
+            header: BackHeader(
+              title: texts.feedMadeOf,
+              subtitle: switch (day) {
+                PayoutDay.none => null,
+                PayoutDay.ahead =>
+                  (feed.current.kind == PeriodKind.initial
+                      ? texts.breakdownPerDayInitial
+                      : texts.breakdownPerDay)(
+                    moneyText(context, canSpend.perDay(today)!),
+                    today.daysUntil(payout!),
+                  ),
+                PayoutDay.today => texts.feedPayoutToday,
+                PayoutDay.delayed => texts.breakdownDelayed(payoutText),
+              },
+            ),
             children: [
               ?offline,
-              NoFeedBlock(
-                isUnreadable: shown.isUnreadable,
-                data: data,
-                currency: currency,
-                timeZone: timeZone,
+              _Total(
+                canSpend: canSpend,
+                label: day == PayoutDay.none
+                    ? texts.feedCanSpend
+                    : texts.breakdownUntilPayout,
+                isProvisional: feed.provisional,
+                today: today,
+                balanceAsOf: shown.balanceAsOf,
               ),
+              AppCard(
+                hasRows: true,
+                child: _Terms(
+                  feed: feed,
+                  names: {
+                    for (final account in shown.accounts)
+                      account.id: account.name,
+                  },
+                  plan: planItems.data ?? const [],
+                  onPayment: (itemId, occurrence) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PaymentScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        itemId: itemId,
+                        occurrence: occurrence,
+                      ),
+                    ),
+                  ),
+                  today: today,
+                ),
+              ),
+              day == PayoutDay.delayed
+                  ? WarningBlock(
+                      tone: Tone.info,
+                      icon: Icons.flag_outlined,
+                      title: texts.breakdownNextPeriod(payoutText),
+                      text: texts.breakdownNextPeriodText,
+                    )
+                  : WarningBlock(
+                      tone: Tone.info,
+                      icon: Icons.shield_outlined,
+                      title: texts.breakdownNotCounted,
+                      text: day == PayoutDay.none
+                          ? texts.breakdownNotCountedNoIncome
+                          : texts.breakdownNotCountedText,
+                    ),
             ],
           );
-        }
-
-        final today = dayOf(shown.now);
-        final canSpend = feed.canSpend;
-        final payout = canSpend.nextExpectedPayout;
-        final day = PayoutDay.of(canSpend, today);
-        final payoutText = payout == null
-            ? ''
-            : dayText(context, payout, today: today);
-
-        return ScreenLayout(
-          header: BackHeader(
-            title: texts.feedMadeOf,
-            subtitle: switch (day) {
-              PayoutDay.none => null,
-              PayoutDay.ahead =>
-                (feed.current.kind == PeriodKind.initial
-                    ? texts.breakdownPerDayInitial
-                    : texts.breakdownPerDay)(
-                  moneyText(context, canSpend.perDay(today)!),
-                  today.daysUntil(payout!),
-                ),
-              PayoutDay.today => texts.feedPayoutToday,
-              PayoutDay.delayed => texts.breakdownDelayed(payoutText),
-            },
-          ),
-          children: [
-            ?offline,
-            _Total(
-              canSpend: canSpend,
-              label: day == PayoutDay.none
-                  ? texts.feedCanSpend
-                  : texts.breakdownUntilPayout,
-              isProvisional: feed.provisional,
-              today: today,
-              balanceAsOf: shown.balanceAsOf,
-            ),
-            AppCard(
-              child: _Terms(
-                terms: canSpend.terms,
-                names: {
-                  for (final account in shown.accounts)
-                    account.id: account.name,
-                },
-                today: today,
-              ),
-            ),
-            day == PayoutDay.delayed
-                ? WarningBlock(
-                    tone: Tone.info,
-                    icon: Icons.flag_outlined,
-                    title: texts.breakdownNextPeriod(payoutText),
-                    text: texts.breakdownNextPeriodText,
-                  )
-                : WarningBlock(
-                    tone: Tone.info,
-                    icon: Icons.shield_outlined,
-                    title: texts.breakdownNotCounted,
-                    text: day == PayoutDay.none
-                        ? texts.breakdownNotCountedNoIncome
-                        : texts.breakdownNotCountedText,
-                  ),
-          ],
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -177,13 +196,23 @@ class _Total extends StatelessWidget {
 }
 
 class _Terms extends StatelessWidget {
-  const _Terms({required this.terms, required this.names, required this.today});
+  const _Terms({
+    required this.feed,
+    required this.names,
+    required this.plan,
+    required this.today,
+    required this.onPayment,
+  });
 
-  final List<CanSpendTerm> terms;
+  final FeedView feed;
 
   /// Of the accounts by their ids.
   final Map<String, String> names;
+  final List<PlanItem> plan;
   final LocalDate today;
+
+  /// Opens a payment.
+  final void Function(String itemId, LocalDate occurrence) onPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -198,36 +227,63 @@ class _Terms extends StatelessWidget {
       spacing: AppSpace.inline,
       children: [
         for (final (index, CanSpendTerm(:kind, :amount, :items))
-            in terms.indexed) ...[
-          if (index > 0) const Divider(height: AppSpace.cardPadding),
-          AmountLine(
-            label: termText(texts, kind),
-            amount: amount,
-            style: textTheme.titleMedium!,
-            amountStyle: kind == CanSpendTermKind.balances && !amount.isNegative
-                ? textTheme.titleMedium?.copyWith(
-                    color: AppColors.of(context).ok,
-                  )
-                : null,
+            in feed.canSpend.terms.indexed) ...[
+          if (index > 0)
+            const _Row(child: Divider(height: AppSpace.cardPadding)),
+          _Row(
+            child: AmountLine(
+              label: termText(texts, kind),
+              amount: amount,
+              style: textTheme.titleMedium!,
+              amountStyle:
+                  kind == CanSpendTermKind.balances && !amount.isNegative
+                  ? textTheme.titleMedium?.copyWith(
+                      color: AppColors.of(context).ok,
+                    )
+                  : null,
+            ),
           ),
           for (final CanSpendItem(:id, :amount, :occurrence) in items)
             switch (kind) {
-              CanSpendTermKind.balances => AmountLine(
-                label: names[id] ?? '',
-                amount: amount,
-                style: itemStyle,
-              ),
-              // Its name is in the plan, which this device does not have yet.
-              CanSpendTermKind.payments => AmountLine(
-                label: texts.breakdownPayment(
-                  dayText(context, occurrence!, today: today),
+              CanSpendTermKind.balances => _Row(
+                child: AmountLine(
+                  label: names[id] ?? '',
+                  amount: amount,
+                  style: itemStyle,
                 ),
-                amount: Money(0, amount.currency) - amount,
-                style: itemStyle,
+              ),
+              CanSpendTermKind.payments => Entry(
+                title:
+                    paymentOn(plan, id, occurrence!)?.name ?? texts.paymentKind,
+                text: dayText(context, occurrence, today: today),
+                value: moneyText(context, Money(0, amount.currency) - amount),
+                onTap: _canMark(id, occurrence)
+                    ? () => onPayment(id, occurrence)
+                    : null,
               ),
             },
         ],
       ],
     );
   }
+
+  /// An older server does not say it.
+  bool _canMark(String itemId, LocalDate occurrence) =>
+      feed.current.payments.any(
+        (payment) =>
+            payment.itemId == itemId && payment.occurrence == occurrence,
+      );
+}
+
+/// In line with the payments, which can be pressed.
+class _Row extends StatelessWidget {
+  const _Row({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
+    child: child,
+  );
 }

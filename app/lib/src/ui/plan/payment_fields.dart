@@ -1,0 +1,265 @@
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../chip.dart';
+import '../chip_field.dart';
+import '../choice_screen.dart';
+import '../control.dart';
+import '../day_text.dart';
+import '../labeled_field.dart';
+import '../theme.dart';
+import 'date_field.dart';
+import 'payment_input.dart';
+
+/// How often a payment is due, and on which day.
+class FrequencyFields extends StatelessWidget {
+  const FrequencyFields({
+    required this.input,
+    required this.today,
+    required this.firstDay,
+    required this.onChanged,
+    this.first,
+    super.key,
+  });
+
+  final PaymentInput input;
+
+  /// Of the user.
+  final LocalDate today;
+
+  /// Of the current period: a date in a closed one has no effect.
+  final LocalDate? firstDay;
+
+  /// The first payment is on this day or later. Null: not to be shown.
+  final LocalDate? first;
+  final VoidCallback onChanged;
+
+  void _handleKind(PaymentKind kind) {
+    input.kind = kind;
+    onChanged();
+  }
+
+  void _handleMonth(int month) {
+    input.month = month;
+    // Another month may not have it.
+    if ((input.day ?? 0) > _lastDayOf(month)) input.day = null;
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final PaymentInput(:kind, :periods, :month, :day) = input;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final monthName = DateFormat('LLLL', locale);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        ChipField(
+          label: texts.paymentHowOften,
+          chips: [
+            for (final (value, label) in [
+              (PaymentKind.everyPeriod, texts.paymentEveryPeriod),
+              (PaymentKind.everyNPeriods, texts.paymentEveryPeriods),
+              (PaymentKind.onceAYear, texts.paymentOnceAYear),
+              (PaymentKind.specificDates, texts.paymentOnDates),
+            ])
+              Chip(
+                label: label,
+                isSelected: value == kind,
+                onTap: () => _handleKind(value),
+              ),
+          ],
+        ),
+        if (kind == PaymentKind.everyNPeriods)
+          _NumberField(
+            label: texts.paymentEvery,
+            from: 2,
+            to: maxFrequencyPeriods,
+            value: periods,
+            textOf: texts.paymentPeriods,
+            onChanged: (value) {
+              input.periods = value;
+              onChanged();
+            },
+          ),
+        if (kind == PaymentKind.onceAYear)
+          _NumberField(
+            label: texts.paymentMonth,
+            from: 1,
+            to: 12,
+            value: month,
+            textOf: (month) => monthName.format(DateTime.utc(2000, month)),
+            onChanged: _handleMonth,
+          ),
+        if (kind == PaymentKind.specificDates)
+          _Dates(
+            input: input,
+            today: today,
+            firstDay: firstDay,
+            onChanged: onChanged,
+          )
+        else
+          _NumberField(
+            label: texts.paymentDay,
+            from: 1,
+            to: kind == PaymentKind.onceAYear && month != null
+                ? _lastDayOf(month)
+                : 31,
+            value: day,
+            textOf: (day) => texts.payoutDayOf('$day'),
+            hint: day == null
+                ? null
+                : first != null && kind == PaymentKind.everyNPeriods
+                ? texts.paymentFirst(
+                    dayText(context, _firstOn(first!, day), today: today),
+                  )
+                : day > 28 && kind != PaymentKind.onceAYear
+                ? texts.payoutDayShort
+                : null,
+            onChanged: (day) {
+              input.day = day;
+              onChanged();
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// A number of a list with a search.
+class _NumberField extends StatelessWidget {
+  const _NumberField({
+    required this.label,
+    required this.from,
+    required this.to,
+    required this.value,
+    required this.textOf,
+    required this.onChanged,
+    this.hint,
+  });
+
+  final String label;
+  final int from;
+  final int to;
+  final int? value;
+  final String Function(int value) textOf;
+  final String? hint;
+  final ValueChanged<int> onChanged;
+
+  Future<void> _handleTap(BuildContext context) async {
+    final chosen = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => ChoiceScreen(
+          title: label,
+          values: [for (var value = from; value <= to; value++) '$value'],
+          selected: '$value',
+          labelOf: (value) => textOf(int.parse(value)),
+        ),
+      ),
+    );
+
+    if (chosen != null && context.mounted) onChanged(int.parse(chosen));
+  }
+
+  @override
+  Widget build(BuildContext context) => LabeledField.choice(
+    label: label,
+    value: switch (value) {
+      null => AppLocalizations.of(context).choose,
+      final value => textOf(value),
+    },
+    hint: hint,
+    onTap: () => _handleTap(context),
+  );
+}
+
+/// The dates of a payment that has no rhythm.
+class _Dates extends StatelessWidget {
+  const _Dates({
+    required this.input,
+    required this.today,
+    required this.firstDay,
+    required this.onChanged,
+  });
+
+  final PaymentInput input;
+  final LocalDate today;
+  final LocalDate? firstDay;
+  final VoidCallback onChanged;
+
+  Future<void> _handleAdd(BuildContext context) async {
+    final day = await pickDay(
+      context,
+      initial: today,
+      today: today,
+      first: firstDay,
+      taken: input.dates,
+    );
+    if (day == null || !context.mounted) return;
+
+    input.dates = [...input.dates, day]..sort();
+    onChanged();
+  }
+
+  void _handleDelete(LocalDate date) {
+    input.dates = [
+      for (final other in input.dates)
+        if (other != date) other,
+    ];
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final isLocked = Locked.of(context);
+    final style = Theme.of(context).textTheme.bodyLarge;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final date in input.dates)
+          if (dayText(context, date, today: today) case final text)
+            Row(
+              children: [
+                Expanded(child: Text(text, style: style)),
+                IconButton(
+                  onPressed: isLocked ? null : () => _handleDelete(date),
+                  tooltip: texts.paymentDateDelete(text),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: isLocked ? null : () => _handleAdd(context),
+            child: Text(texts.paymentDateAdd),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// February has 29 days in a leap year.
+int _lastDayOf(int month) => DateTime.utc(2000, month + 1, 0).day;
+
+/// The first [day] of a month on [from] or later, or the last one of a shorter
+/// month.
+LocalDate _firstOn(LocalDate from, int day) {
+  LocalDate inMonth(int month) {
+    final last = DateTime.utc(from.year, month + 1, 0);
+
+    return LocalDate(last.year, last.month, day < last.day ? day : last.day);
+  }
+
+  final date = inMonth(from.month);
+
+  return date.compareTo(from) < 0 ? inMonth(from.month + 1) : date;
+}

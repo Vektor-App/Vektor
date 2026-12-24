@@ -308,13 +308,13 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Files / modules:** `server/lib/src/store/` (`ReplicaCodec`, `ChangeLog.since`, `RevNotifier.wait`), `server/lib/src/http/`, `packages/vektor_core/lib/src/sync/` (`SyncBatch`, `Change`)
 
 **Steps:**
-1. `/v1/sync`: ≤ 1,000 changes per batch, `hasMore`, `since=0` full replica, wait ≤ 25 s, one long-poll per session.
+1. `/v1/sync`: ≤ 1,000 changes per batch, `hasMore`, `since=0` full replica, wait ≤ 25 s, one long-poll per session. `RevNotifier.wait` is called, and so listens, before `rev` is read from the database: a commit between the two is not missed.
 2. `ReplicaCodec` column whitelist (`users`: login and settings; `sessions` without `token_hash`).
 3. S-2l test builds its command list from the sealed `Command` type and fails for a type without a foreign-id fixture; each later command adds its fixture.
 
 **Tests that must go green:**
 - Security: `S-2l`
-- Integration: paging, compaction, empty answer after the wait
+- Integration: paging, compaction, empty answer after the wait; a command committed after `wait` is called and before `rev` is read is answered at once
 
 **Verify:** `(cd server && dart test -j 1 test/integration test/security)`.
 
@@ -330,13 +330,13 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Steps:**
 1. `submit` online only, throws `ConnectionNeeded` offline; `record` enqueues then `flush` in creation order, one at a time; network error → backoff 2 s ×2 up to 60 s; 401 → stop; 422 → `markFailed`.
-2. `run`: long-poll, pages while `hasMore`, restarts at once after any answer; `SessionTerminated` → `onWipe`. A 429 without a JSON body is treated as `loginBusy`.
+2. `run`: long-poll; collects pages until `hasMore` is false, then applies them with one `applyBatch` in one transaction, so half a command is never shown; restarts at once after any answer; `SessionTerminated` → `onWipe`. A 429 without a JSON body is treated as `loginBusy`.
 3. Contract suite for `ReplicaStore` run against `MemoryReplicaStore` (`LocalDb` joins in phase 13).
 
 **Tests that must go green:**
 - Integration: `S-28g` — `server/test/e2e/sync_test.dart`
-- Contract: `ReplicaStore` suite
-- Unit: backoff sequence and flush stop conditions
+- Contract: `ReplicaStore` suite, incl. `applyBatch` applies all or nothing
+- Unit: backoff sequence and flush stop conditions; pages with `hasMore` change nothing in the store before the last one, and a failed page leaves the old data and `rev`
 
 **Verify:** `(cd packages/vektor_sync && dart test)`; `(cd server && dart test -j 1 test/e2e/sync_test.dart)`; `scenarios.py tests app server packages --only S-28g`.
 
@@ -454,6 +454,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 3. The app locale follows the replicated account language.
 4. "Server connection needed" block, used by every online-only action, also the devices screen.
 5. Feed placeholder shows the empty state "add an account and the current balance".
+6. An old time zone name of the device (`Europe/Kiev`, `Asia/Calcutta`) is changed to its current name before `UpdateSettings`: the server knows only the current ones. Unit test.
 
 **Tests that must go green:**
 - E2E: `S-3` — `app/integration_test/desktop/setup_test.dart`

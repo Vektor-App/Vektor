@@ -4,11 +4,15 @@ import 'package:postgres/postgres.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../ids.dart';
+import '../limits.dart';
+import 'change_log.dart';
 import 'db.dart';
+import 'rev_notifier.dart';
 import 'user_lock.dart' as user_lock;
 
 enum EndReason {
   logout('logout'),
+  terminated('terminated'),
   passwordChanged('password_changed'),
   reset('reset'),
   idle('idle'),
@@ -36,27 +40,46 @@ typedef StoredSession = ({
   /// The session was started with a temporary password.
   bool isTemporary,
   DateTime? temporaryUntil,
+  DateTime lastSeenAt,
   bool isEnded,
   EndReason? endReason,
 });
 
-typedef EndedSession = ({SessionId id, DeviceId? deviceId});
+typedef EndedSession = ({
+  SessionId id,
+  DeviceId? deviceId,
+
+  /// [EndReason.idle] if the session was idle for too long, whatever ended it:
+  /// its device keeps its data (AC-150).
+  EndReason reason,
+});
 
 /// Users and sessions. They are found by login or token, before a user is
 /// known, so the queries are not scoped to one.
 class AuthStore {
-  AuthStore(this._db);
+  AuthStore(this._db, this._revs);
 
   final Db _db;
+  final RevNotifier _revs;
 
-  Future<T> transaction<T>(Future<T> Function(AuthTx tx) run) =>
-      _db.transaction((tx) => run(AuthTx._(tx)));
+  /// Reports the new revs after the commit.
+  Future<T> transaction<T>(Future<T> Function(AuthTx tx) run) async {
+    final revs = <UserId, int>{};
+    final result = await _db.transaction((tx) => run(AuthTx(tx, revs)));
+    revs.forEach(_revs.bump);
+
+    return result;
+  }
 }
 
+/// Every start or end of a session goes to the change log of its user.
 class AuthTx {
-  AuthTx._(this._tx);
+  AuthTx(this._tx, this._revs);
 
   final Tx _tx;
+
+  /// Gets the last rev of each user whose data was changed.
+  final Map<UserId, int> _revs;
 
   Future<void> lockUser(UserId id) => user_lock.lockUser(_tx, id);
 
@@ -107,8 +130,11 @@ class AuthTx {
       ''',
       parameters: [id.value, login, passwordHash, temporaryUntil],
     );
+    if (result.affectedRows == 0) return false;
 
-    return result.affectedRows == 1;
+    await _record(id, Entity.users, id.value, ChangeOp.upsert);
+
+    return true;
   }
 
   Future<void> setTemporaryPassword(
@@ -167,29 +193,32 @@ class AuthTx {
     required String deviceName,
     required bool isTemporary,
     required DateTime at,
-  }) => _tx.execute(
-    r'''
-    INSERT INTO sessions (id, token_hash, user_id, device_id, device_name,
-      temporary, created_at, last_seen_at)
-    VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $7)
-    ''',
-    parameters: [
-      id.value,
-      TypedValue(Type.byteArray, tokenHash),
-      userId.value,
-      deviceId.value,
-      deviceName,
-      isTemporary,
-      at,
-    ],
-  );
+  }) async {
+    await _tx.execute(
+      r'''
+      INSERT INTO sessions (id, token_hash, user_id, device_id, device_name,
+        temporary, created_at, last_seen_at)
+      VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $7)
+      ''',
+      parameters: [
+        id.value,
+        TypedValue(Type.byteArray, tokenHash),
+        userId.value,
+        deviceId.value,
+        deviceName,
+        isTemporary,
+        at,
+      ],
+    );
+    await _record(userId, Entity.sessions, id.value, ChangeOp.upsert);
+  }
 
   Future<StoredSession?> sessionByTokenHash(Uint8List tokenHash) async {
     final rows = await _tx.execute(
       r'''
       SELECT s.id::text, s.user_id::text, s.device_id::text,
         s.temporary, u.temp_password_expires_at,
-        s.ended_at IS NOT NULL, s.end_reason
+        s.ended_at IS NOT NULL, s.end_reason, s.last_seen_at
       FROM sessions s LEFT JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1
       ''',
@@ -208,11 +237,23 @@ class AuthTx {
       isTemporary: row[3]! as bool,
       temporaryUntil: row[4] as DateTime?,
       isEnded: row[5]! as bool,
-      endReason: EndReason.values
-          .where((reason) => reason.dbName == row[6])
-          .firstOrNull,
+      endReason: _endReason(row[6]),
+      lastSeenAt: row[7]! as DateTime,
     );
   }
+
+  /// Without a new rev: the other devices do not need it at once.
+  Future<void> setLastSeen(SessionId id, DateTime at) => _tx.execute(
+    r'UPDATE sessions SET last_seen_at = $2 WHERE id = $1::uuid',
+    parameters: [id.value, at],
+  );
+
+  /// Deletes the sessions that ended by [until]. Idle ones stay: their devices
+  /// must learn the reason at any time.
+  Future<void> purgeEndedSessions(DateTime until) => _tx.execute(
+    r"DELETE FROM sessions WHERE ended_at <= $1 AND end_reason <> 'idle'",
+    parameters: [until],
+  );
 
   /// The session stays after its temporary password was replaced. Returns false
   /// if it has already ended.
@@ -228,24 +269,34 @@ class AuthTx {
     return result.affectedRows == 1;
   }
 
-  /// Returns null if the session has already ended, or if its temporary password
-  /// should have expired but was replaced.
+  /// Returns null if the session has already ended, if its temporary password
+  /// should have expired but was replaced, or if it should be idle but was used.
   Future<EndedSession?> endSession(
+    UserId userId,
     SessionId id,
     EndReason reason, {
     required DateTime at,
   }) async {
     final rows = await _tx.execute(
       r'''
-      UPDATE sessions SET ended_at = $2, end_reason = $3
-      WHERE id = $1::uuid AND ended_at IS NULL
+      UPDATE sessions SET ended_at = $2, end_reason =
+        CASE WHEN last_seen_at <= $4 AND $3 <> 'temp_expired'
+          THEN 'idle' ELSE $3 END
+      WHERE id = $1::uuid AND user_id = $5::uuid AND ended_at IS NULL
         AND (temporary OR $3 <> 'temp_expired')
-      RETURNING id::text, device_id::text
+        AND (last_seen_at <= $4 OR $3 <> 'idle')
+      RETURNING id::text, device_id::text, end_reason
       ''',
-      parameters: [id.value, at, reason.dbName],
+      parameters: [
+        id.value,
+        at,
+        reason.dbName,
+        at.subtract(sessionIdleTtl),
+        userId.value,
+      ],
     );
 
-    return rows.map(_ended).firstOrNull;
+    return (await _recordEnd(userId, rows)).firstOrNull;
   }
 
   /// Ends the open sessions of the user except [except].
@@ -257,15 +308,22 @@ class AuthTx {
   }) async {
     final rows = await _tx.execute(
       r'''
-      UPDATE sessions SET ended_at = $2, end_reason = $3
+      UPDATE sessions SET ended_at = $2, end_reason =
+        CASE WHEN last_seen_at <= $5 THEN 'idle' ELSE $3 END
       WHERE user_id = $1::uuid AND ended_at IS NULL
         AND id IS DISTINCT FROM $4::uuid
-      RETURNING id::text, device_id::text
+      RETURNING id::text, device_id::text, end_reason
       ''',
-      parameters: [userId.value, at, reason.dbName, except?.value],
+      parameters: [
+        userId.value,
+        at,
+        reason.dbName,
+        except?.value,
+        at.subtract(sessionIdleTtl),
+      ],
     );
 
-    return rows.map(_ended).toList();
+    return _recordEnd(userId, rows);
   }
 
   Future<void> insertEvent({
@@ -305,8 +363,33 @@ class AuthTx {
     );
   }
 
-  EndedSession _ended(ResultRow row) =>
-      (id: SessionId(row[0]! as String), deviceId: _deviceId(row[1]));
+  Future<List<EndedSession>> _recordEnd(UserId userId, Result rows) async {
+    final sessions = [
+      for (final row in rows)
+        (
+          id: SessionId(row[0]! as String),
+          deviceId: _deviceId(row[1]),
+          reason: _endReason(row[2])!,
+        ),
+    ];
+
+    for (final session in sessions) {
+      await _record(userId, Entity.sessions, session.id.value, ChangeOp.delete);
+    }
+
+    return sessions;
+  }
+
+  Future<void> _record(
+    UserId userId,
+    Entity entity,
+    String id,
+    ChangeOp op,
+  ) async =>
+      _revs.addAll(await ChangeLog.record(_tx, [userId], entity, id, op));
+
+  EndReason? _endReason(Object? value) =>
+      EndReason.values.where((reason) => reason.dbName == value).firstOrNull;
 
   DeviceId? _deviceId(Object? value) =>
       value is String ? DeviceId.parse(value) : null;

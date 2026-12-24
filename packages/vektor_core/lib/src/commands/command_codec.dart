@@ -11,6 +11,7 @@ abstract final class CommandCodec {
         final read = switch (fields.required('type', readString)) {
           'updateSettings' => _updateSettings,
           'createAccount' => _createAccount,
+          'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
 
@@ -49,6 +50,10 @@ abstract final class CommandCodec {
           'balance': command.balance.toJson(),
         },
       ),
+      TerminateSession() => (
+        'terminateSession',
+        {'sessionId': command.sessionId},
+      ),
     };
 
     return {'id': command.id.value, 'type': type, 'payload': payload};
@@ -79,6 +84,9 @@ Command _createAccount(CommandId id, JsonFields payload) => CreateAccount(
   currencyRole: payload.required('currencyRole', readEnum(CurrencyRole.values)),
   balance: payload.required('balance', readMoney),
 );
+
+Command _terminateSession(CommandId id, JsonFields payload) =>
+    TerminateSession(id, sessionId: payload.required('sessionId', readUuid));
 
 Thresholds _readThresholds(Object? json, JsonPlace at) => readObject(
   json,

@@ -33,6 +33,7 @@ void main() {
     for (final json in [
       _account(),
       _account({'type': 'savings', 'currencyRole': 'second'}),
+      _command('terminateSession', {'sessionId': _id}),
       _settings({}),
       _settings({
         'language': 'ru',
@@ -121,6 +122,8 @@ void main() {
         }),
         'payload.balance.x',
       ),
+      (_command('terminateSession', {}), 'payload.sessionId'),
+      (_command('terminateSession', {'sessionId': 'x'}), 'payload.sessionId'),
       (_settings({'login': 'other'}), 'payload.login'),
       (_settings({'language': 'de'}), 'payload.language'),
       (_settings({'primaryCurrency': 'eur'}), 'payload.primaryCurrency'),

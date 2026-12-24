@@ -35,6 +35,9 @@ class Db {
       return await run();
     } on ServerException catch (e) {
       throw DbException(e.code);
+    } on PgException {
+      // For example, a connection that was lost.
+      throw DbException(null);
     }
   }
 

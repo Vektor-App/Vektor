@@ -58,13 +58,14 @@ void main() {
 
     output = StringBuffer();
     isDatabaseUp = true;
-    final auth = (await AuthHarness.start()).auth;
+    final server = await AuthHarness.start();
     final clock = FakeClock(DateTime.utc(2026, 12, 24));
     createApi = () => HttpApi(
       checkDatabase: () async {
         if (!isDatabaseUp) throw StateError('down');
       },
-      auth: auth,
+      auth: server.auth,
+      commands: testCommandService(server.db, clock),
       clock: clock,
       log: Log(clock, output),
       web: web.parent,

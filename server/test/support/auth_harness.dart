@@ -7,12 +7,15 @@ import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/auth/auth_service.dart';
 import 'package:vektor_server/src/auth/password_hasher.dart';
+import 'package:vektor_server/src/commands/command_service.dart';
 import 'package:vektor_server/src/http/http_api.dart';
 import 'package:vektor_server/src/limits.dart';
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/auth_store.dart';
+import 'package:vektor_server/src/store/command_store.dart';
 import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/migrator.dart';
+import 'package:vektor_server/src/store/rev_notifier.dart';
 
 import 'test_database.dart';
 
@@ -26,24 +29,29 @@ AuthService testAuthService(
   Clock clock, [
   RandomSource? random,
   Duration slotWait = hashSlotWait,
+  RevNotifier? revs,
 ]) {
   final source = random ?? SeededRandomSource(1);
 
   return AuthService(
-    AuthStore(db),
+    AuthStore(db, revs ?? RevNotifier()),
     PasswordHasher(source, slotWait: slotWait),
     clock,
     source,
   );
 }
 
+CommandService testCommandService(Db db, Clock clock, [RevNotifier? revs]) =>
+    CommandService(CommandStore(db, revs ?? RevNotifier()), clock);
+
 /// The HTTP interface of a server on an empty migrated database.
 class AuthHarness {
   AuthHarness._(this.db, this.random, Duration slotWait) {
-    auth = testAuthService(db, clock, random, slotWait);
+    auth = testAuthService(db, clock, random, slotWait, revs);
     handler = HttpApi(
       checkDatabase: db.ping,
       auth: auth,
+      commands: testCommandService(db, clock, revs),
       clock: clock,
       log: Log(clock, log),
     ).handler;
@@ -52,8 +60,9 @@ class AuthHarness {
   static Future<AuthHarness> start({
     RandomSource? random,
     Duration slotWait = hashSlotWait,
+    String? databaseUrl,
   }) async {
-    final db = Db(testDatabaseUrl());
+    final db = Db(databaseUrl ?? testDatabaseUrl());
     addTearDown(db.close);
     await resetDatabase(db);
     final harness = AuthHarness._(
@@ -72,6 +81,7 @@ class AuthHarness {
 
   final Db db;
   final RandomSource random;
+  final revs = RevNotifier();
   final clock = FakeClock(DateTime.utc(2026, 12, 24));
 
   /// The log of the server.
@@ -140,6 +150,29 @@ class AuthHarness {
   Future<Reply> logout(String token) =>
       request('POST', '/v1/auth/logout', token: token);
 
+  Future<Reply> command(
+    String token,
+    String type,
+    Map<String, Object?> payload, {
+    String? id,
+  }) => request(
+    'POST',
+    '/v1/commands',
+    token: token,
+    body: {'id': id ?? random.uuid(), 'type': type, 'payload': payload},
+  );
+
+  /// The id of the open session of [login] on [deviceId].
+  Future<String> sessionId(String login, String deviceId) async {
+    final found = await rows(
+      'SELECT s.id::text FROM sessions s JOIN users u ON u.id = s.user_id '
+      "WHERE u.login = '$login' AND s.device_id = '$deviceId' "
+      'AND s.ended_at IS NULL',
+    );
+
+    return found.single.single! as String;
+  }
+
   /// Creates a user who has already replaced the temporary password.
   Future<void> createUser(String login, String password) async {
     final temporary = await auth.createUser(login);
@@ -151,34 +184,42 @@ class AuthHarness {
     expect(reply.status, 204);
   }
 
-  /// Sends a request that waits for the lock of the only user, runs [change]
-  /// before it goes on, and returns its answer.
-  Future<Reply> overtake(
-    Future<Reply> Function() send,
-    List<String> change,
-  ) async {
-    late Future<Reply> reply;
+  /// Sends [requests] requests that wait for the lock of the only user, or for
+  /// the one taken by [hold], runs [change] before they go on, and returns the
+  /// answer. The lock is held in [blocker], by default the database of the
+  /// server.
+  Future<T> overtake<T>(
+    Future<T> Function() send,
+    List<String> change, {
+    String hold =
+        'SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) '
+        'FROM users',
+    int requests = 1,
+    Db? blocker,
+    void Function()? meanwhile,
+  }) async {
+    late Future<T> reply;
 
-    await db.transaction((tx) async {
-      await tx.execute(
-        'SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM users',
-      );
+    await (blocker ?? db).transaction((tx) async {
+      await tx.execute(hold);
       reply = send();
       final waited = Stopwatch()..start();
 
       while ((await rows(
-        "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
-        'AND database = (SELECT oid FROM pg_database '
-        'WHERE datname = current_database())',
-      )).isEmpty) {
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+            'AND datname = current_database()',
+          )).length <
+          requests) {
         if (waited.elapsed > const Duration(seconds: 10)) {
-          fail('The request does not take the lock of the user');
+          fail('The request does not wait for a lock');
         }
       }
 
       for (final sql in change) {
         await tx.execute(sql);
       }
+
+      meanwhile?.call();
     });
 
     return reply;

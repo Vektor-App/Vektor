@@ -791,6 +791,25 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String feedRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не отправлено: $count записи',
+      many: 'Не отправлено: $count записей',
+      few: 'Не отправлено: $count записи',
+      one: 'Не отправлено: $count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedRefusedShow => 'Показать записи';
+
+  @override
+  String get feedRefusedHide => 'Скрыть записи';
+
+  @override
   String get feedRefusedAccount => 'счёт удалён или в архиве';
 
   @override
@@ -804,10 +823,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Проверьте часы устройства и введите запись заново.';
 
   @override
-  String get feedRefusedReviewed => 'запись уже разобрана на другом устройстве';
+  String get feedReviewedElsewhere => 'Уже разобрана на другом устройстве';
 
   @override
-  String get feedRefusedReviewedText => 'Вводить её заново не нужно.';
+  String get feedReviewedElsewhereText => 'Вводить её заново не нужно.';
 
   @override
   String get feedRefusedOther => 'сервер не принял запись';

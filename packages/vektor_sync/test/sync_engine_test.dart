@@ -567,6 +567,23 @@ void main() {
       expect(h.reports.single.sent, 2);
     });
 
+    _test('the report of a stopped flush does not go to onFlushed', (h) {
+      h
+        ..enqueue(1)
+        ..onCommand = _after(_second, _applied);
+      late FlushReport stopped;
+      unawaited(h.engine.flush().then((value) => stopped = value));
+      h.async.flushMicrotasks();
+      unawaited(h.engine.stop());
+      h.async.elapse(_second);
+      expect(stopped.sent, 1);
+      expect(h.reports, isEmpty);
+
+      h.settle(h.engine.flush());
+
+      expect(h.reports, hasLength(1));
+    });
+
     _test('wasLongOffline counts from the sync before the flush', (h) {
       h.settle(
         h.store

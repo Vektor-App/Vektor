@@ -422,12 +422,22 @@
       }
     }
   },
+  "feedRefusedCount": "{count, plural, =1{Not sent: 1 record} other{Not sent: {count} records}}",
+  "@feedRefusedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedRefusedShow": "Show the records",
+  "feedRefusedHide": "Hide the records",
   "feedRefusedAccount": "the account was deleted or archived",
   "feedRefusedAccountText": "Enter the record again with another account.",
   "feedRefusedFuture": "its time has not come yet",
   "feedRefusedFutureText": "Check the clock of this device and enter the record again.",
-  "feedRefusedReviewed": "it was reviewed on another device already",
-  "feedRefusedReviewedText": "You do not need to enter it again.",
+  "feedReviewedElsewhere": "Already reviewed on another device",
+  "feedReviewedElsewhereText": "You do not need to enter it again.",
   "feedRefusedOther": "the server has not accepted it",
   "feedRefusedOtherText": "Enter the record again.",
   "feedRefusedBalance": "Balance {amount}",

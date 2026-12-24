@@ -11,6 +11,10 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'discard_record_screen.dart';
 
+/// Another device was faster with the item of the review queue.
+bool isReviewedElsewhere(OutboxEntry entry) =>
+    entry.failure?.code == DomainErrorCode.alreadyReviewed;
+
 /// An entry of this device that the server has refused: why, and what was in it,
 /// so it can be entered again (UC-26).
 class RefusedRecord extends StatelessWidget {
@@ -60,21 +64,25 @@ class RefusedRecord extends StatelessWidget {
     final account = accounts
         .where((account) => account.id == record?.accountId)
         .firstOrNull;
-    final (reason, advice) = switch (entry.failure?.code) {
+    final isReviewed = isReviewedElsewhere(entry);
+    final (title, advice) = switch (entry.failure?.code) {
+      _ when isReviewed => (
+        texts.feedReviewedElsewhere,
+        texts.feedReviewedElsewhereText,
+      ),
       DomainErrorCode.notFound => (
-        texts.feedRefusedAccount,
+        texts.feedRefused(texts.feedRefusedAccount),
         // A balance of another account says nothing about this one.
         entry.command is RecordBalance ? null : texts.feedRefusedAccountText,
       ),
       DomainErrorCode.futureDate => (
-        texts.feedRefusedFuture,
+        texts.feedRefused(texts.feedRefusedFuture),
         texts.feedRefusedFutureText,
       ),
-      DomainErrorCode.alreadyReviewed => (
-        texts.feedRefusedReviewed,
-        texts.feedRefusedReviewedText,
+      _ => (
+        texts.feedRefused(texts.feedRefusedOther),
+        texts.feedRefusedOtherText,
       ),
-      _ => (texts.feedRefusedOther, texts.feedRefusedOtherText),
     };
     final text = record == null
         ? null
@@ -84,24 +92,24 @@ class RefusedRecord extends StatelessWidget {
             ?account?.name,
           ].join(', ');
 
-    return Semantics(
-      liveRegion: true,
-      child: WarningBlock(
-        tone: Tone.bad,
-        title: texts.feedRefused(reason),
-        text: [?text, ?advice].join('\n'),
-        actions: [
-          TextButton(
-            onPressed: () => _handleDiscard(context, text),
-            child: Text(
-              texts.feedDiscard,
-              semanticsLabel: record == null
-                  ? null
-                  : texts.feedDiscardOf(record.what),
-            ),
+    return WarningBlock(
+      tone: isReviewed ? Tone.info : Tone.bad,
+      title: title,
+      text: [?text, ?advice].join('\n'),
+      actions: [
+        TextButton(
+          // The server has a decision on this one, so nothing is lost.
+          onPressed: isReviewed
+              ? onDiscard
+              : () => _handleDiscard(context, text),
+          child: Text(
+            texts.feedDiscard,
+            semanticsLabel: record == null
+                ? null
+                : texts.feedDiscardOf(record.what),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -64,7 +64,7 @@ class UserData {
   late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
 
   /// How many records were sent after more than 30 days without a connection. 0
-  /// again when the user leaves the app.
+  /// again when the user leaves the app or makes a new record.
   final sentAfterLongOffline = ValueNotifier(0);
 
   /// The records that the server has refused, until [discard].
@@ -98,6 +98,7 @@ class UserData {
     }
 
     await engine.record(command);
+    sentAfterLongOffline.value = 0;
   }
 
   Future<void> discard(CommandId id) => _db.discard(id);

@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/feed/can_spend.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
+import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -15,6 +18,26 @@ Future<void> discard(AppHarness app, {int index = 0}) async {
   await app.tap(find.text('Discard').last);
 }
 
+/// Another device was faster with the item of the review queue.
+Future<void> reviewElsewhere(AppHarness app, String account) async {
+  app.server.commandRefusal = ('alreadyReviewed', const {});
+  final data = app.session.data;
+  await app.act(
+    () => data.record(
+      RecordTransaction(
+        data.newCommandId(),
+        accountId: account,
+        amount: Money(-3000, currencies['EUR']!),
+        occurredAt: data.now(),
+        intent: EntryIntent.everyday,
+        replacesReviewItemId: account,
+      ),
+    ),
+  );
+  await app.waitFor(find.text('Already reviewed on another device'));
+  app.server.commandRefusal = null;
+}
+
 void main() {
   /// Saves [amount]; the server refuses it with [code].
   Future<void> refuse(
@@ -22,17 +45,37 @@ void main() {
     AppHarness app,
     String amount, {
     String code = 'notFound',
-    String reason = 'the account',
+    String shown = 'Not sent: the account',
     Future<void> Function(AppHarness app) open = openEntry,
   }) async {
     app.server.commandRefusal = (code, const {});
     await open(app);
     await type(tester, amount);
     await app.tap(find.text('Save'));
-    await app.waitFor(find.textContaining('Not sent: $reason'));
+    await app.waitFor(find.textContaining(shown));
     await tester.pumpAndSettle();
     app.server.commandRefusal = null;
   }
+
+  testApp('AC-143: a reviewed record is shown without numbers and accounts', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    await reviewElsewhere(app, card);
+    app.server
+      ..hasFeed = false
+      ..change();
+    await app.waitFor(find.text('The numbers cannot be calculated'));
+    expect(find.text('Already reviewed on another device'), findsOneWidget);
+
+    for (final row in app.server.accounts.values) {
+      row['status'] = 'archived';
+    }
+    app.server.change();
+    await app.waitFor(find.text('Add an account'));
+    expect(find.text('Already reviewed on another device'), findsOneWidget);
+  });
 
   testApp('AC-143: a refused record is shown until it is discarded', (
     tester,
@@ -90,7 +133,14 @@ void main() {
   ) async {
     await openFeed(app);
     await refuse(tester, app, '30');
-    await refuse(tester, app, '20', code: 'futureDate', reason: 'its time');
+    await refuse(
+      tester,
+      app,
+      '20',
+      code: 'futureDate',
+      shown: 'Not sent: 2 records',
+    );
+    await app.tap(find.text('Show the records'));
     expect(find.text('Discard'), findsNWidgets(2));
 
     await discard(app, index: 1);
@@ -99,19 +149,28 @@ void main() {
 
     expect(find.textContaining('-30.00, today 13:00'), findsOneWidget);
     expect(find.textContaining('-20.00, today 13:00'), findsNothing);
+    expect(find.textContaining('Not sent: 2'), findsNothing);
   });
 
   testApp('AC-143: each refused record has its reason', (tester, app) async {
     await openFeed(app);
-    await refuse(tester, app, '1', code: 'futureDate', reason: 'its time');
+    await refuse(
+      tester,
+      app,
+      '1',
+      code: 'futureDate',
+      shown: 'Not sent: its time',
+    );
     await refuse(
       tester,
       app,
       '965.8',
       code: 'invalidPayload',
-      reason: 'the server',
+      shown: 'Not sent: 2 records',
       open: openBalance,
     );
+    await app.tap(find.text('Show the records'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Not sent: its time has not come yet'), findsOneWidget);
     expect(
@@ -129,7 +188,7 @@ void main() {
       find.text('Balance 965.80, today 13:00, Card\nEnter the record again.'),
       findsOneWidget,
     );
-    expect(find.byType(WarningBlock), findsNWidgets(2));
+    expect(find.byType(WarningBlock), findsNWidgets(3));
   });
 
   testApp('AC-143: a balance of a deleted account is not entered again', (
@@ -142,34 +201,93 @@ void main() {
     expect(find.text('Balance 900.00, today 13:00, Card'), findsOneWidget);
   });
 
-  testApp('AC-143: a record of the review queue that another device was faster '
-      'with is shown too', (tester, app) async {
+  testApp('AC-143: a record that another device was faster with goes at once', (
+    tester,
+    app,
+  ) async {
     final (:card, cash: _, savings: _) = await openFeed(app);
-    app.server.commandRefusal = ('alreadyReviewed', const {});
-    final data = app.session.data;
-    await app.act(
-      () => data.record(
-        RecordTransaction(
-          data.newCommandId(),
-          accountId: card,
-          amount: Money(-3000, currencies['EUR']!),
-          occurredAt: data.now(),
-          intent: EntryIntent.everyday,
-          replacesReviewItemId: card,
-        ),
-      ),
-    );
+    await reviewElsewhere(app, card);
 
-    await app.waitFor(
-      find.text('Not sent: it was reviewed on another device already'),
-    );
     expect(
       find.text(
         '-30.00, today 13:00, Card\nYou do not need to enter it again.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Discard'), findsOneWidget);
+    final block = tester.widget<WarningBlock>(find.byType(WarningBlock));
+    expect(block.tone, Tone.info);
+    expect(find.textContaining('Not sent'), findsNothing);
+    // Nothing has to be done, so the main number comes first.
+    expect(
+      tester.getRect(find.byType(WarningBlock)).top,
+      greaterThan(tester.getRect(find.byType(CanSpendBlock)).bottom),
+    );
+
+    await app.tap(find.text('Discard'));
+    await app.waitUntil(() => find.text('Discard').evaluate().isEmpty);
+    expect(find.text('Discard the record?'), findsNothing);
+    expect(find.byType(CanSpendBlock), findsOneWidget);
+    expect(await tester.runAsync(app.session.db.countUnsent), 0);
+  });
+
+  testApp('AC-143: several refused records are one block that opens', (
+    tester,
+    app,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    await refuse(tester, app, '1');
+    await refuse(tester, app, '2', shown: 'Not sent: 2 records');
+    await refuse(tester, app, '3', shown: 'Not sent: 3 records');
+    await reviewElsewhere(app, card);
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+
+    // The one that was reviewed is not counted, and the number is seen.
+    expect(find.text('Not sent: 3 records'), findsOneWidget);
+    expect(find.textContaining('the account was deleted'), findsNothing);
+    final number = tester.getRect(find.byType(MainNumber));
+    expect(number.bottom, lessThan(tester.getRect(find.text('More')).top));
+
+    final show = find.widgetWithText(TextButton, 'Show the records');
+    expect(
+      tester.getSemantics(show),
+      isSemantics(
+        label: 'Show the records',
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: false,
+      ),
+    );
+    // By the keyboard alone.
+    bool hasFocus(Finder label) =>
+        Focus.of(tester.element(label)).hasPrimaryFocus;
+    for (var i = 0; i < 20 && !hasFocus(find.text('Show the records')); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('the account was deleted'), findsNWidgets(3));
+    final hide = find.widgetWithText(TextButton, 'Hide the records');
+    expect(
+      tester.getSemantics(hide),
+      isSemantics(
+        label: 'Hide the records',
+        hasExpandedState: true,
+        isExpanded: true,
+      ),
+    );
+    // The focus goes on to the first of them.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(hasFocus(find.text('Discard').first), isTrue);
+
+    await app.tap(hide);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('the account was deleted'), findsNothing);
+    semantics.dispose();
   });
 
   testApp('AC-143: a refused record is shown without numbers and accounts', (
@@ -190,6 +308,30 @@ void main() {
     app.server.change();
     await app.waitFor(find.text('Add an account'));
     expect(find.textContaining('Not sent: '), findsOneWidget);
+  });
+
+  testApp('several refused records in Russian, in a large font', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await refuse(tester, app, '1');
+    await refuse(tester, app, '2', shown: 'Not sent: 2 records');
+    await loadNunito(tester);
+    await app.show(
+      locale: const Locale('ru'),
+      size: const Size(320, 2400),
+      textScale: 2,
+    );
+    await app.waitFor(find.text('Не отправлено: 2 записи'));
+    await app.tap(find.text('Показать записи'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Скрыть записи'), findsOneWidget);
+    expect(find.text('Отбросить'), findsNWidgets(2));
+    expect(brokenWords(tester), isEmpty);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
   });
 
   testApp('a refused record in Russian, on a small phone, in a large font', (

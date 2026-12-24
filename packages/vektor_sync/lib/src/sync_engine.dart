@@ -73,7 +73,8 @@ class SyncEngine {
   /// After a failed wipe the data is still on the device.
   final void Function(Object error, StackTrace stack) _onError;
 
-  /// Gets the report of every flush, also of one started by [record].
+  /// Gets the report of every flush that was not ended by [stop], also of one
+  /// started by [record].
   final void Function(FlushReport report)? _onFlushed;
 
   Job<void>? _syncing;
@@ -162,10 +163,13 @@ class SyncEngine {
     _hasNewRecords = true;
     // Read now: a sync may be faster than the first command.
     final lastSyncAt = _store.lastSyncAt;
-    final job = _flushing = Job.start(
-      _flushing,
-      (job) => _sendAll(job, lastSyncAt),
-    );
+    final stops = _stops;
+    final job = _flushing = Job.start(_flushing, (job) async {
+      final report = await _sendAll(job, lastSyncAt);
+      if (stops == _stops) _onFlushed?.call(report);
+
+      return report;
+    });
 
     return job.done;
   }
@@ -252,16 +256,13 @@ class SyncEngine {
       }
     }
 
-    final report = FlushReport(
+    return FlushReport(
       sent: sent,
       failed: failed,
       wasLongOffline:
           lastSyncAt != null &&
           _clock.now().difference(lastSyncAt) > longOfflineAfter,
     );
-    _onFlushed?.call(report);
-
-    return report;
   }
 
   Future<void> _send(Command command) async {

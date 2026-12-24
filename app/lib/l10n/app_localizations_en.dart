@@ -787,6 +787,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String feedRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Not sent: $count records',
+      one: 'Not sent: 1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedRefusedShow => 'Show the records';
+
+  @override
+  String get feedRefusedHide => 'Hide the records';
+
+  @override
   String get feedRefusedAccount => 'the account was deleted or archived';
 
   @override
@@ -801,10 +818,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the clock of this device and enter the record again.';
 
   @override
-  String get feedRefusedReviewed => 'it was reviewed on another device already';
+  String get feedReviewedElsewhere => 'Already reviewed on another device';
 
   @override
-  String get feedRefusedReviewedText => 'You do not need to enter it again.';
+  String get feedReviewedElsewhereText => 'You do not need to enter it again.';
 
   @override
   String get feedRefusedOther => 'the server has not accepted it';

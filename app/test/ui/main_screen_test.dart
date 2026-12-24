@@ -14,6 +14,7 @@ import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../support/app_harness.dart';
+import '../support/broken_words.dart';
 import '../support/fake_server.dart';
 import '../support/forecast.dart';
 
@@ -201,8 +202,9 @@ void main() {
     expect(find.text('Old name'), findsNothing);
     expect(find.text('now'), findsOneWidget);
     expect(find.text('this device'), findsOneWidget);
-    expect(find.text('Mar 2, 21:40'), findsOneWidget);
-    expect(find.text('Nov 5, 2025, 08:05'), findsOneWidget);
+    // Another device tells its day, not its time.
+    expect(find.text('Mar 2'), findsOneWidget);
+    expect(find.text('Nov 5, 2025'), findsOneWidget);
     // Not for this device.
     expect(find.text('End'), findsNWidgets(2));
   });
@@ -346,6 +348,30 @@ void main() {
     expect(find.text('vektor.example.org'), findsOneWidget);
     expect(find.text('alex'), findsOneWidget);
   });
+
+  testApp(
+    'no word of the sign-out is broken on a small phone in a large font',
+    (tester, app) async {
+      await loadNunito(tester);
+      await app.show(
+        locale: const Locale('ru'),
+        size: const Size(320, 2400),
+        textScale: 2,
+      );
+      await app.signIn();
+      final context = tester.element(find.byType(MainScreen));
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SignOutScreen(count: 5),
+          ),
+        ),
+      );
+      await app.waitFor(find.text('Потеряются 5 неотправленных записей'));
+
+      expect(brokenWords(tester), isEmpty);
+    },
+  );
 
   testApp('sign-out with unsent records warns first', (tester, app) async {
     await openMore(app);

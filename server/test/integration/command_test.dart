@@ -555,6 +555,25 @@ void main() {
     expect(((changes! as List).single as Map)['id'], id);
   });
 
+  test('two requests at once on a new day are one change', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    final rev = (await value(server, 'SELECT rev FROM users'))! as int;
+    server.clock.advance(const Duration(days: 1));
+
+    await server.overtake(
+      () => Future.wait([
+        for (var i = 0; i < 2; i++)
+          server.request('GET', '/v1/unknown', token: token),
+      ]),
+      const [],
+      requests: 2,
+    );
+
+    expect(await value(server, 'SELECT rev FROM users'), rev + 1);
+  });
+
   test('a new day does not bring back a session that has ended', () async {
     final server = await AuthHarness.start();
     await server.createUser('anna', _password);

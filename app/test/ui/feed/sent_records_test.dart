@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -32,7 +34,10 @@ void main() {
     });
     app.clock.advance(offline);
     app.server.isOnline = true;
-    await app.waitUntil(() => app.server.applied.length == count);
+    // Each has its own time: on a busy machine all of them take long.
+    for (var i = 1; i <= count; i++) {
+      await app.waitUntil(() => app.server.applied.length >= i);
+    }
     await app.waitUntil(
       () => find.textContaining('Provisional').evaluate().isEmpty,
     );
@@ -52,6 +57,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('40 records sent'), findsNothing);
   });
+
+  testApp('the sent records are gone with a new one', (tester, app) async {
+    await record(tester, app, 1, const Duration(days: 31));
+    await app.waitFor(find.text('1 record sent'));
+
+    await app.goOffline();
+    await openEntry(app);
+    await type(tester, '5');
+    await app.tap(find.text('Save'));
+    await app.waitFor(find.textContaining('Provisional'));
+
+    expect(find.text('1 record sent'), findsNothing);
+  });
+
+  for (final isBackFirst in [false, true]) {
+    testApp('what was sent before the app was left is not counted: the app is '
+        'back ${isBackFirst ? 'before' : 'after'} the answer', (
+      tester,
+      app,
+    ) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      await app.goOffline();
+      final data = app.session.data;
+      await app.act(() async {
+        for (var i = 0; i < 2; i++) {
+          await data.record(
+            RecordTransaction(
+              data.newCommandId(),
+              accountId: card,
+              amount: Money(-100, currencies['EUR']!),
+              occurredAt: data.now(),
+              intent: EntryIntent.everyday,
+            ),
+          );
+        }
+      });
+      app.clock.advance(const Duration(days: 31));
+      final answer = Completer<void>();
+      final synced = Completer<void>();
+      app.server
+        ..syncHeld = synced.future
+        ..beforeAnswer = (request) async {
+          if (request == 'POST /v1/commands') await answer.future;
+        }
+        ..isOnline = true;
+      await app.waitUntil(() => app.server.applied.length == 1);
+
+      await app.act(() async {
+        app.auth.pause();
+        if (isBackFirst) app.auth.resume();
+        await pumpEventQueue();
+        answer.complete();
+      });
+      if (!isBackFirst) {
+        // Joins the stop: everything of the old visit is over after it.
+        await app.act(data.engine.stop);
+        expect(data.sentAfterLongOffline.value, 0);
+        await app.act(() async => app.auth.resume());
+      }
+
+      // The other one is of the new visit.
+      await app.waitUntil(() => app.server.applied.length == 2);
+      await app.act(data.engine.flush);
+      expect(data.sentAfterLongOffline.value, 1);
+      app.server.syncHeld = null;
+      synced.complete();
+    });
+  }
 
   for (final days in [30, 2]) {
     testApp('AC-167, AC-135: after $days days it says nothing', (

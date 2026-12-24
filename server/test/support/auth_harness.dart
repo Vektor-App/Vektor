@@ -42,8 +42,16 @@ AuthService testAuthService(
   );
 }
 
-CommandService testCommandService(Db db, Clock clock, [RevNotifier? revs]) =>
-    CommandService(CommandStore(db, revs ?? RevNotifier()), clock);
+CommandService testCommandService(
+  Db db,
+  Clock clock, [
+  RandomSource? random,
+  RevNotifier? revs,
+]) => CommandService(
+  CommandStore(db, revs ?? RevNotifier()),
+  clock,
+  random ?? SeededRandomSource(1),
+);
 
 /// The HTTP interface of a server on an empty migrated database.
 class AuthHarness {
@@ -52,7 +60,7 @@ class AuthHarness {
     handler = HttpApi(
       checkDatabase: db.ping,
       auth: auth,
-      commands: testCommandService(db, clock, revs),
+      commands: testCommandService(db, clock, random, revs),
       sync: SyncStore(db),
       revs: revs,
       clock: clock,

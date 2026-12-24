@@ -33,6 +33,7 @@ void main() {
     for (final json in [
       _account(),
       _account({'type': 'savings', 'currencyRole': 'second'}),
+      _command('deleteAccount', {'accountId': _id}),
       _command('terminateSession', {'sessionId': _id}),
       _settings({}),
       _settings({
@@ -122,6 +123,8 @@ void main() {
         }),
         'payload.balance.x',
       ),
+      (_command('deleteAccount', {}), 'payload.accountId'),
+      (_command('deleteAccount', {'accountId': 'x'}), 'payload.accountId'),
       (_command('terminateSession', {}), 'payload.sessionId'),
       (_command('terminateSession', {'sessionId': 'x'}), 'payload.sessionId'),
       (_settings({'login': 'other'}), 'payload.login'),

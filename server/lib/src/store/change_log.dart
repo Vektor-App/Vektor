@@ -9,18 +9,47 @@ import 'scoped_db.dart';
 export 'package:vektor_core/vektor_core.dart' show ChangeOp;
 
 enum Entity {
-  users(null),
-  sessions(r'''
+  users('users', null),
+  sessions('sessions', r'''
     UPDATE sessions SET rev = $3 WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  accounts('accounts', r'''
+    UPDATE accounts SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  balanceSnapshots('balance_snapshots', r'''
+    UPDATE balance_snapshots SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  transactions('transactions', r'''
+    UPDATE transactions SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  transactionHistory('transaction_history', r'''
+    UPDATE transaction_history SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  transfers('transfers', r'''
+    UPDATE transfers SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  reviewItems('review_items', r'''
+    UPDATE review_items SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
     ''');
 
-  const Entity(this._setRev);
+  const Entity(this.table, this._setRev);
+
+  /// Its name in the change log and on the wire.
+  final String table;
 
   /// Stores the rev in the row itself. In `users` it is already there.
   final String? _setRev;
 }
 
 abstract final class ChangeLog {
+  static final _byTable = {for (final e in Entity.values) e.table: e};
+
   /// Gives the change the next rev of each user and replaces the older entry of
   /// the same entity. Returns the new revs. Every change has its own rev, so a
   /// page of changes can end at any of them.
@@ -45,7 +74,7 @@ abstract final class ChangeLog {
           DO UPDATE SET rev = excluded.rev, op = excluded.op
         RETURNING rev
         ''',
-        parameters: [user.value, entity.name, id, op.name],
+        parameters: [user.value, entity.table, id, op.name],
       );
       final rev = rows.single.single! as int;
       revs[user] = rev;
@@ -71,7 +100,7 @@ abstract final class ChangeLog {
       for (final row in found.take(limit))
         (
           rev: row[0]! as int,
-          entity: Entity.values.byName(row[1]! as String),
+          entity: _byTable[row[1]]!,
           id: row[2]! as String,
           op: ChangeOp.values.byName(row[3]! as String),
         ),
@@ -90,7 +119,7 @@ abstract final class ChangeLog {
       changes: [
         for (final change in page)
           Change(
-            entity: change.entity.name,
+            entity: change.entity.table,
             id: change.id,
             op: change.op,
             row: rows[change.entity]![change.id],
@@ -116,6 +145,32 @@ abstract final class ChangeLog {
       ),
       Entity.sessions => db.query(
         r'SELECT * FROM sessions WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.accounts => db.query(
+        r'SELECT * FROM accounts WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.balanceSnapshots => db.query(
+        'SELECT * FROM balance_snapshots '
+        r'WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.transactions => db.query(
+        r'SELECT * FROM transactions WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.transactionHistory => db.query(
+        'SELECT * FROM transaction_history '
+        r'WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.transfers => db.query(
+        r'SELECT * FROM transfers WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.reviewItems => db.query(
+        r'SELECT * FROM review_items WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
     };

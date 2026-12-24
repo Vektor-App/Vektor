@@ -5,8 +5,8 @@ import '../store/command_store.dart';
 import 'handler_registry.dart';
 
 class CommandService {
-  CommandService(this._store, this._clock)
-    : _handlers = HandlerRegistry(_clock);
+  CommandService(this._store, this._clock, RandomSource random)
+    : _handlers = HandlerRegistry(_clock, random);
 
   final CommandStore _store;
   final Clock _clock;

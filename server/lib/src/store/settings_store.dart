@@ -20,11 +20,44 @@ Future<bool> isTimeZone(ScopedDb db, String name) async {
   return rows.isNotEmpty;
 }
 
+/// The settings that limit what a command may do. Currencies are ISO codes.
+typedef Settings = ({
+  String? primaryCurrency,
+  String? secondCurrency,
+  int? thresholdPrimary,
+  int? thresholdSecond,
+  bool hasSecondCurrency,
+});
+
+Future<Settings> loadSettings(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    SELECT primary_currency, second_currency, threshold_primary,
+      threshold_second, 'secondCurrency' = ANY(modules)
+    FROM users WHERE id = $1::uuid
+    ''',
+    [db.userId.value],
+  );
+  final row = rows.single;
+
+  return (
+    primaryCurrency: row[0] as String?,
+    secondCurrency: row[1] as String?,
+    thresholdPrimary: row[2] as int?,
+    thresholdSecond: row[3] as int?,
+    hasSecondCurrency: row[4]! as bool,
+  );
+}
+
 /// A null value does not change.
 Future<void> updateSettings(
   ScopedDb db, {
   String? language,
   String? timeZone,
+  String? primaryCurrency,
+  String? secondCurrency,
+  int? thresholdPrimary,
+  int? thresholdSecond,
   List<String>? modules,
   String? setupStep,
 }) async {
@@ -34,7 +67,11 @@ Future<void> updateSettings(
       language = coalesce($2, language),
       time_zone = coalesce($3, time_zone),
       modules = coalesce($4, modules),
-      setup_step = coalesce($5, setup_step)
+      setup_step = coalesce($5, setup_step),
+      primary_currency = coalesce($6, primary_currency),
+      second_currency = coalesce($7, second_currency),
+      threshold_primary = coalesce($8, threshold_primary),
+      threshold_second = coalesce($9, threshold_second)
     WHERE id = $1::uuid
     ''',
     [
@@ -43,6 +80,10 @@ Future<void> updateSettings(
       TypedValue(Type.text, timeZone),
       TypedValue(Type.textArray, modules),
       TypedValue(Type.text, setupStep),
+      TypedValue(Type.text, primaryCurrency),
+      TypedValue(Type.text, secondCurrency),
+      TypedValue(Type.bigInteger, thresholdPrimary),
+      TypedValue(Type.bigInteger, thresholdSecond),
     ],
   );
   await db.record(Entity.users, db.userId.value, ChangeOp.upsert);

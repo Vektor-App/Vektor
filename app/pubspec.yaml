@@ -18,3 +18,10 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  patrol: 4.12.0
+
+patrol:
+  app_name: vektor
+  test_directory: integration_test/android
+  android:
+    package_name: app.vektor

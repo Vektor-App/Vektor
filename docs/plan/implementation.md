@@ -140,7 +140,7 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 1. Install locally: Android SDK `platform-tools` (adb on PATH), emulator and a system image; `dart pub global activate patrol_cli` with the version matching the `patrol` dependency.
 2. `tool/e2e_android.sh`: `adb reverse` for the server port, then `patrol test` of the given file (run under `tool/with_server.sh`).
 3. `INTERNET` in the main manifest (the Flutter template has it only for debug and profile); `allowBackup="false"`, `dataExtractionRules` and `fullBackupContent` exclude everything, every component `exported="false"` except the launcher activity.
-4. `ci.yml`: `e2e-android` (`./gradlew lint`, then KVM udev rule and emulator); the merged-manifest check on the release APK (`apkanalyzer manifest print` against the T-I10 allowlist; `INTERNET`, `allowBackup="false"` and the extraction rules required; `QUERY_ALL_PACKAGES`, any allowed cleartext traffic and any patrol/test component fail).
+4. `ci.yml`: `e2e-android` (`./gradlew :app:lint`, then KVM udev rule and emulator); the merged-manifest check on the release APK (`apkanalyzer manifest print` against the T-I10 allowlist; `INTERNET`, `allowBackup="false"` and the extraction rules required; `QUERY_ALL_PACKAGES`, any allowed cleartext traffic and any patrol/test component fail).
 
 **Tests that must go green:**
 - E2E: app starts on the emulator and shows "server is up"
@@ -594,13 +594,13 @@ The e2e `S-15` comes in phase 43.
 ## Phase 24 — App release: signed APK and desktop builds
 
 **Goal:** a tag produces an installable signed APK, Linux and macOS builds with signed checksums.
-**Covers:** S-30; deploy §5 (`apps`, `sign`, `publish`), T-I11, T-S5.
+**Covers:** S-30; deploy §5 (`apps`, `sign`, `publish`), T-I11, T-I13, T-S5.
 **Depends on:** 5, 23.
 
 **Files / modules:** `.github/workflows/release.yml`, `ci.yml` (`static` checks that `ANDROID_*` appear only in `sign`), `README.md` (certificate fingerprint)
 
 **Steps:**
-1. `apps`: unsigned release APK, Linux and macOS builds, no secrets; the version name and an increasing `versionCode` come from the tag.
+1. `apps`: unsigned release APK, Linux and macOS builds, no secrets; the version name and an increasing `versionCode` come from the tag. Before the macOS build remove `patrol` from `app/pubspec.yaml` in a temporary copy and run `flutter pub get`; after it check that no binary of the app contains `Patrol` symbols (T-I13).
 2. `sign`: environment `release`, no checkout or build tools; the merged-manifest check written inline in `release.yml` (no script from the repository there; cleartext traffic rejected), `apksigner`.
 3. `publish`: files, `SHA256SUMS` signed by `cosign`, image digest.
 4. `👤 user` Create the signing key, keep it in the password manager, add the three `ANDROID_*` secrets to environment `release`.
@@ -1113,13 +1113,13 @@ The e2e `S-15` comes in phase 43.
 1. Service protected by `BIND_NOTIFICATION_LISTENER_SERVICE`, filters watched packages, drops hidden content before writing, writes `RawInbox` (rows deleted when drained, last caught time per package kept), starts or pings the `captureMain` engine.
 2. MethodChannel `vektor/notifications` with the methods of §4.6, including `listApps()` and `setSilenceConfig(SilenceConfig)`; `accessGranted` re-emitted on resume by the lifecycle listener.
 3. `LocalDb` through one drift isolate registered as `vektor_db`, shared by both engines.
-4. Manifest: `POST_NOTIFICATIONS`, `<queries>` with the launcher intent, no `QUERY_ALL_PACKAGES`; add the listener to the allowlist.
+4. Manifest: `POST_NOTIFICATIONS`, `<queries>` with the launcher intent, no `QUERY_ALL_PACKAGES`; add the listener to the allowlist of `tool/check_apk_manifest.sh` (tag, name and `BIND_NOTIFICATION_LISTENER_SERVICE`) and to that of `tool/check_android_sources.sh`; `tool/check_apk_manifest.sh` requires `POST_NOTIFICATIONS` from now on (design §12).
 
 **Tests that must go green:**
 - Contract: `NotificationChannel` suite (`FakeNotificationChannel` in `flutter test`; MethodChannel in Patrol)
 - Security: manifest checks with the new component
 
-**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `tool/e2e_android.sh integration_test/android/channel_test.dart`; `(cd app/android && ./gradlew lint)`; `tool/check_apk_manifest.sh`.
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `tool/e2e_android.sh integration_test/android/channel_test.dart`; `(cd app/android && ./gradlew :app:lint)`; `tool/check_apk_manifest.sh`.
 
 **Not in this phase:** parsing and recording (49), `SilenceWorker` (53).
 
@@ -1600,7 +1600,7 @@ The e2e `S-15` comes in phase 43.
 1. `👤 user` Release, deploy, install on the reference phone (2022 Android, 4 GB). On the released app: M-1.1 = `S-13a`, M-1.2 = `S-1n`, M-2.3 = `S-1o`.
 2. `👤 user` M-2.1 = `S-8d`, M-2.2 = `S-17m`: a profile build on the reference phone over `adb reverse` against a throwaway local server whose database is filled by `tool/generate_history.dart` (phase 42), never the real server (§9).
 3. `👤 user` Open the web version through the public address: no CSP violation; non-browser clients get no challenge.
-4. `👤 user` Build the iOS app from the tag in Xcode and run the manual entry and import flows.
+4. `👤 user` Build the iOS app from the tag in Xcode, in a temporary copy with `patrol` removed from `app/pubspec.yaml` and `flutter pub get` run; check that no binary of the app contains `Patrol` symbols (T-I13); then run the manual entry and import flows.
 
 **Tests that must go green:**
 - Manual: the five items above — system screens, vendor firmware and the reference phone cannot be driven in CI

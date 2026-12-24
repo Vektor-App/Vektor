@@ -35,15 +35,8 @@ jobs:
             echo "package:postgres is imported only in server/lib/src/store/"; exit 1
           fi
 
-      - name: Android manifest
-        run: |
-          manifest=app/android/app/src/main/AndroidManifest.xml
-          if ! grep -q 'android:allowBackup="false"' "$manifest"; then
-            echo "allowBackup must be false"; exit 1
-          fi
-          if [ "$(grep -c 'android:exported="true"' "$manifest")" -ne 1 ]; then
-            echo "Only the launcher activity may be exported"; exit 1
-          fi
+      - name: Android manifest and backup rules
+        run: tool/check_android_sources.sh
 
       - name: gitleaks
         uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
@@ -243,6 +236,85 @@ jobs:
       - name: Web check
         working-directory: tool/web_check
         run: npx playwright test
+
+  e2e-android:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    # An emulator that hangs must not hold the runner for six hours.
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vektor_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -d vektor_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/vektor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      # The default Java 17 lacks a method that lint calls.
+      - name: Java 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      # Creates local.properties, which Gradle needs, and the APK for the check.
+      - name: Release APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Merged release manifest
+        run: tool/check_apk_manifest.sh
+
+      # Not the whole project: lint of the patrol plugin fails on its own code.
+      - name: Lint
+        working-directory: app/android
+        run: ./gradlew :app:lint
+
+      # Matches the version of patrol in app/pubspec.yaml.
+      - name: patrol_cli
+        run: dart pub global activate patrol_cli 4.10.0
+
+      # Built before the emulator starts: together they need too much memory.
+      - name: Patrol build
+        working-directory: app
+        env:
+          PATROL_ANALYTICS_ENABLED: "false"
+        run: |
+          patrol build android --target integration_test/android
+          android/gradlew --project-dir android --stop
+
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Android e2e
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: tool/with_server.sh tool/e2e_android.sh integration_test/android
 
   audit:
     runs-on: ubuntu-24.04

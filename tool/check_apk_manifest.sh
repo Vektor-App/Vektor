@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Checks the merged manifest of a release APK (T-I9, T-I10).
+# Example: tool/check_apk_manifest.sh [path to the APK]
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+apk="${1:-$root/app/build/app/outputs/flutter-apk/app-release.apk}"
+manifest="$("${ANDROID_HOME:?is not set}/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk")"
+
+MANIFEST="$manifest" python3 -I - <<'PYTHON'
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
+EXPORTED = {("activity", "app.vektor.MainActivity")}
+TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
+
+manifest = ET.fromstring(os.environ["MANIFEST"])
+application = manifest.find("application")
+errors = []
+
+
+def attribute(element, name):
+    return element.get(ANDROID + name)
+
+
+if manifest.get("package") != "app.vektor":
+    errors.append(f"package {manifest.get('package')} is not app.vektor")
+if attribute(manifest, "sharedUserId") is not None:
+    errors.append("android:sharedUserId is not allowed")
+
+permissions = {
+    attribute(e, "name") for e in manifest if e.tag.startswith("uses-permission")
+}
+if not any(
+    attribute(e, "name") == "android.permission.INTERNET"
+    and attribute(e, "maxSdkVersion") is None
+    for e in manifest.iterfind("uses-permission")
+):
+    errors.append("android.permission.INTERNET is missing")
+if "android.permission.QUERY_ALL_PACKAGES" in permissions:
+    errors.append("android.permission.QUERY_ALL_PACKAGES is not allowed")
+
+for name in ("allowBackup", "fullBackupContent"):
+    if attribute(application, name) != "false":
+        errors.append(f"android:{name} must be false")
+if attribute(application, "dataExtractionRules") is None:
+    errors.append("android:dataExtractionRules is missing")
+
+for name in ("debuggable", "testOnly", "usesCleartextTraffic"):
+    if attribute(application, name) not in (None, "false"):
+        errors.append(f"android:{name} is not allowed")
+# The platform default is no cleartext; a network config could allow it again.
+if attribute(application, "networkSecurityConfig") is not None:
+    errors.append("android:networkSecurityConfig is not allowed")
+
+for element in manifest.iter():
+    name = attribute(element, "name") or ""
+    if element.tag == "instrumentation" or (
+        element.tag in COMPONENTS and TEST_CODE.search(name)
+    ):
+        errors.append(f"test component {name}")
+    if element.tag not in COMPONENTS:
+        continue
+
+    exported = attribute(element, "exported")
+    if exported is None:
+        exported = "false" if element.find("intent-filter") is None else "true"
+    if exported != "false" and (element.tag, name) not in EXPORTED:
+        errors.append(f"exported {element.tag} {name} is not in the allowlist")
+
+for error in errors:
+    print(error, file=sys.stderr)
+sys.exit(1 if errors else 0)
+PYTHON

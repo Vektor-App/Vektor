@@ -141,6 +141,8 @@
 | 2026-12-24 | Every change gets its own `rev`; the client applies the pages of one sync in one transaction | orchestrator, to be confirmed by the user | design.md §4.4, phases 11 and 12 |
 | 2026-12-24 | A database error that repeats always answers 503 too: the record stays on the device until the server is fixed, it is not lost | orchestrator, to be confirmed by the user | design.md §8 |
 | 2026-12-24 | A device unused for 90 days keeps its unsent records also after a password reset or a termination from the device list | orchestrator (AC-150) | design.md §4.5 |
+| 2026-12-24 | `http4k` of Patrol is forced to 6.49.0.0 because of a vulnerability: only in debug and profile, never in a release | orchestrator, to be confirmed by the user | app/android/build.gradle.kts |
+| 2026-12-24 | Release builds for macOS and iOS are made from a copy without Patrol: Flutter puts plugins of dev dependencies into them | orchestrator, to be confirmed by the user | design.md §12 T-I13, phases 24 and 71 |
 
 ## Open questions
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
@@ -201,6 +203,7 @@
 | 1 — Repository skeleton | ✅ | all local commands green, 2 review rounds | configs moved out of the root; `test` pinned to 1.32.0 by Flutter 3.50; `io.flutter:*` outside Gradle locking; lockfile updates by Renovate to be checked on its first Gradle PR | 2026-12-24 |
 | 2 — Server health and first e2e | ✅ | all local commands green on the merged code, 2 review rounds | `test-pg` on port 5434 locally; pool of 10 connections, stop within 8 s; Gradle constraints for guava and junit in debug and profile; `postgres` 3.7.2 (3.8.0 was 3 days old) | 2026-12-24 |
 | 3 — Web build and security headers | ✅ | all local commands green, 2 review rounds | `<base>` removed instead of a weaker CSP; own wait for a quiet network instead of `networkidle`; TypeScript and Biome added for the browser check | 2026-12-24 |
+| 4 — Android toolchain and manifest check | ✅ | all local commands green, 2 review rounds | `:app:lint` instead of the full lint (it fails on the code of Patrol); Gradle memory 3 GB; the source check is a script of its own | 2026-12-24 |
 | 7 — Core values, commands, plan data | ✅ | all local commands green, 2 review rounds | done before phase 3, it depends only on phase 1; JSON formats added to design §4.1 | 2026-12-24 |
 | 8 — Sign-in core and `vektor-admin` | ✅ | all local commands green, 2 review rounds; `vektor-admin` on the deployed container still to be checked by the user | user lock, dummy hash and the 1 MiB body limit taken from phases 9 and 10 | 2026-12-24 |
 | 10 — Command pipeline | ✅ | all local commands green, 2 review rounds | idle expiry, `last_seen_at` and the purge of ended sessions taken from phase 9; currencies and thresholds of `UpdateSettings` wait for phase 15 | 2026-12-24 |

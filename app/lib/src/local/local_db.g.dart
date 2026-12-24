@@ -570,6 +570,290 @@ class PlanVersionsCompanion extends UpdateCompanion<ReplicaRow> {
   }
 }
 
+class $TransactionsTable extends Transactions
+    with TableInfo<$TransactionsTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $TransactionsTable createAlias(String alias) {
+    return $TransactionsTable(attachedDatabase, alias);
+  }
+}
+
+class TransactionsCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const TransactionsCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransactionsCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransactionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return TransactionsCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionsCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TransactionHistoryTable extends TransactionHistory
+    with TableInfo<$TransactionHistoryTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionHistoryTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transaction_history';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $TransactionHistoryTable createAlias(String alias) {
+    return $TransactionHistoryTable(attachedDatabase, alias);
+  }
+}
+
+class TransactionHistoryCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const TransactionHistoryCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransactionHistoryCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransactionHistoryCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return TransactionHistoryCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionHistoryCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $FeedCacheTable extends FeedCache
     with TableInfo<$FeedCacheTable, FeedRow> {
   @override
@@ -1570,6 +1854,9 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $SessionsTable sessions = $SessionsTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $PlanVersionsTable planVersions = $PlanVersionsTable(this);
+  late final $TransactionsTable transactions = $TransactionsTable(this);
+  late final $TransactionHistoryTable transactionHistory =
+      $TransactionHistoryTable(this);
   late final $FeedCacheTable feedCache = $FeedCacheTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
@@ -1583,6 +1870,8 @@ abstract class _$LocalDb extends GeneratedDatabase {
     sessions,
     accounts,
     planVersions,
+    transactions,
+    transactionHistory,
     feedCache,
     syncState,
     outbox,
@@ -2125,6 +2414,297 @@ typedef $$PlanVersionsTableProcessedTableManager =
       $$PlanVersionsTableCreateCompanionBuilder,
       $$PlanVersionsTableUpdateCompanionBuilder,
       (ReplicaRow, BaseReferences<_$LocalDb, $PlanVersionsTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$TransactionsTableCreateCompanionBuilder =
+    TransactionsCompanion Function({
+      required String id,
+      required String json,
+      Value<int> rowid,
+    });
+typedef $$TransactionsTableUpdateCompanionBuilder =
+    TransactionsCompanion Function({
+      Value<String> id,
+      Value<String> json,
+      Value<int> rowid,
+    });
+
+class $$TransactionsTableFilterComposer
+    extends Composer<_$LocalDb, $TransactionsTable> {
+  $$TransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TransactionsTableOrderingComposer
+    extends Composer<_$LocalDb, $TransactionsTable> {
+  $$TransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TransactionsTableAnnotationComposer
+    extends Composer<_$LocalDb, $TransactionsTable> {
+  $$TransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$TransactionsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $TransactionsTable,
+          ReplicaRow,
+          $$TransactionsTableFilterComposer,
+          $$TransactionsTableOrderingComposer,
+          $$TransactionsTableAnnotationComposer,
+          $$TransactionsTableCreateCompanionBuilder,
+          $$TransactionsTableUpdateCompanionBuilder,
+          (
+            ReplicaRow,
+            BaseReferences<_$LocalDb, $TransactionsTable, ReplicaRow>,
+          ),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$TransactionsTableTableManager(_$LocalDb db, $TransactionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TransactionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TransactionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => TransactionsCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String json,
+            Value<int> rowid = const Value.absent(),
+          }) => TransactionsCompanion.insert(id: id, json: json, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TransactionsTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $TransactionsTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TransactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $TransactionsTable,
+      ReplicaRow,
+      $$TransactionsTableFilterComposer,
+      $$TransactionsTableOrderingComposer,
+      $$TransactionsTableAnnotationComposer,
+      $$TransactionsTableCreateCompanionBuilder,
+      $$TransactionsTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $TransactionsTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$TransactionHistoryTableCreateCompanionBuilder =
+    TransactionHistoryCompanion Function({
+      required String id,
+      required String json,
+      Value<int> rowid,
+    });
+typedef $$TransactionHistoryTableUpdateCompanionBuilder =
+    TransactionHistoryCompanion Function({
+      Value<String> id,
+      Value<String> json,
+      Value<int> rowid,
+    });
+
+class $$TransactionHistoryTableFilterComposer
+    extends Composer<_$LocalDb, $TransactionHistoryTable> {
+  $$TransactionHistoryTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TransactionHistoryTableOrderingComposer
+    extends Composer<_$LocalDb, $TransactionHistoryTable> {
+  $$TransactionHistoryTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TransactionHistoryTableAnnotationComposer
+    extends Composer<_$LocalDb, $TransactionHistoryTable> {
+  $$TransactionHistoryTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$TransactionHistoryTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $TransactionHistoryTable,
+          ReplicaRow,
+          $$TransactionHistoryTableFilterComposer,
+          $$TransactionHistoryTableOrderingComposer,
+          $$TransactionHistoryTableAnnotationComposer,
+          $$TransactionHistoryTableCreateCompanionBuilder,
+          $$TransactionHistoryTableUpdateCompanionBuilder,
+          (
+            ReplicaRow,
+            BaseReferences<_$LocalDb, $TransactionHistoryTable, ReplicaRow>,
+          ),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$TransactionHistoryTableTableManager(
+    _$LocalDb db,
+    $TransactionHistoryTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionHistoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TransactionHistoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TransactionHistoryTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => TransactionHistoryCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String json,
+                Value<int> rowid = const Value.absent(),
+              }) => TransactionHistoryCompanion.insert(
+                id: id,
+                json: json,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TransactionHistoryTable, ReplicaRow>(table),
+                  BaseReferences<
+                    _$LocalDb,
+                    $TransactionHistoryTable,
+                    ReplicaRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TransactionHistoryTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $TransactionHistoryTable,
+      ReplicaRow,
+      $$TransactionHistoryTableFilterComposer,
+      $$TransactionHistoryTableOrderingComposer,
+      $$TransactionHistoryTableAnnotationComposer,
+      $$TransactionHistoryTableCreateCompanionBuilder,
+      $$TransactionHistoryTableUpdateCompanionBuilder,
+      (
+        ReplicaRow,
+        BaseReferences<_$LocalDb, $TransactionHistoryTable, ReplicaRow>,
+      ),
       ReplicaRow,
       PrefetchHooks Function()
     >;
@@ -2752,6 +3332,10 @@ class $LocalDbManager {
       $$AccountsTableTableManager(_db, _db.accounts);
   $$PlanVersionsTableTableManager get planVersions =>
       $$PlanVersionsTableTableManager(_db, _db.planVersions);
+  $$TransactionsTableTableManager get transactions =>
+      $$TransactionsTableTableManager(_db, _db.transactions);
+  $$TransactionHistoryTableTableManager get transactionHistory =>
+      $$TransactionHistoryTableTableManager(_db, _db.transactionHistory);
   $$FeedCacheTableTableManager get feedCache =>
       $$FeedCacheTableTableManager(_db, _db.feedCache);
   $$SyncStateTableTableManager get syncState =>

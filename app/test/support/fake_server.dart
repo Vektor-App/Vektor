@@ -81,6 +81,10 @@ class FakeServer {
   /// The rows of the versions of the plan, in the order in which they were made.
   final planVersions = <Map<String, Object?>>[];
 
+  /// The rows of the transactions by id, and of what was corrected in them.
+  final transactions = <String, Map<String, Object?>>{};
+  final transactionHistory = <Map<String, Object?>>[];
+
   /// The bodies of the commands that were applied, each once.
   final applied = <Map<String, Object?>>[];
 
@@ -115,6 +119,53 @@ class FakeServer {
 
     return id;
   }
+
+  /// Entered by hand, with [columns] instead of the usual ones.
+  String addTransaction(
+    String accountId,
+    int minor, {
+    String at = '2026-12-24T10:00:00.000Z',
+    String on = '2026-12-24',
+    Map<String, Object?> columns = const {},
+  }) {
+    final id =
+        '00000000-0000-4000-b000-${'${transactions.length}'.padLeft(12, '0')}';
+    transactions[id] = {
+      'id': id,
+      'account_id': accountId,
+      'amount': minor,
+      'occurred_at': at,
+      'occurred_on': on,
+      'source': 'manual',
+      'status': 'posted',
+      'kind': 'everyday',
+      'assignment': null,
+      'transfer_id': null,
+      'merged_into': null,
+      'remaining': null,
+      'merchant': null,
+      'deleted_at': null,
+      ...columns,
+    };
+
+    return id;
+  }
+
+  /// Another device or this one has corrected the transaction [id].
+  void correct(
+    String id,
+    String field,
+    Object was,
+    Object became,
+  ) => transactionHistory.add({
+    'id':
+        '00000000-0000-4000-b001-${'${transactionHistory.length}'.padLeft(12, '0')}',
+    'transaction_id': id,
+    'at': '2026-12-24T11:30:00.000Z',
+    'field': field,
+    'was': was,
+    'became': became,
+  });
 
   /// Gives the id of the item, [itemId] for another version of it.
   String addPlanVersion(
@@ -262,6 +313,10 @@ class FakeServer {
           _upsert('accounts', id, row),
         for (final row in planVersions)
           _upsert('plan_versions', row['id']! as String, row),
+        for (final MapEntry(key: id, value: row) in transactions.entries)
+          _upsert('transactions', id, row),
+        for (final row in transactionHistory)
+          _upsert('transaction_history', row['id']! as String, row),
         for (final id in _deletedAccounts)
           {'entity': 'accounts', 'id': id, 'op': 'delete'},
       ],
@@ -380,6 +435,47 @@ class FakeServer {
         final id = payload['accountId']! as String;
         final amount = payload['amount']! as Map;
         balances[id] = balances[id]! + (amount['minor'] as int);
+        addTransaction(
+          id,
+          amount['minor'] as int,
+          at: payload['occurredAt']! as String,
+          columns: {if (payload['intent'] == 'review') 'kind': 'large'},
+        );
+        change();
+
+        return null;
+      // Only the amount and the account, as if the balances were older.
+      case 'editTransaction':
+        final id = payload['transactionId']! as String;
+        final row = transactions[id]!;
+        final accountId = row['account_id']! as String;
+        balances[accountId] = balances[accountId]! - (row['amount']! as int);
+
+        if (payload['amount'] case {'minor': final int minor}) {
+          correct(
+            id,
+            'amount',
+            {'minor': row['amount'], 'currency': 'EUR'},
+            {'minor': minor, 'currency': 'EUR'},
+          );
+          row['amount'] = minor;
+        }
+
+        if (payload['accountId'] case final String next) {
+          correct(id, 'accountId', accountId, next);
+          row['account_id'] = next;
+        }
+
+        final next = row['account_id']! as String;
+        balances[next] = balances[next]! + (row['amount']! as int);
+        change();
+
+        return null;
+      case 'deleteTransaction':
+        final row = transactions[payload['transactionId']]!;
+        final id = row['account_id']! as String;
+        balances[id] = balances[id]! - (row['amount']! as int);
+        row['deleted_at'] = '2026-12-24T12:00:00.000Z';
         change();
 
         return null;

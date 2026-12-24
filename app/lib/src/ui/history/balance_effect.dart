@@ -1,0 +1,120 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/time_zone.dart';
+import '../app_card.dart';
+import '../day_text.dart';
+import '../feed/can_spend.dart';
+import '../feed/feed_builder.dart';
+import '../money_text.dart';
+import '../theme.dart';
+import 'became_text.dart';
+
+/// Where a transaction counts, as it was or as it will be.
+typedef TransactionPlace = ({String accountId, Money amount, DateTime at});
+
+/// What an edit or a deletion does to the balances, and why it may do nothing: a
+/// balance that is later than the transaction has it already.
+class BalanceEffect extends StatelessWidget {
+  const BalanceEffect({
+    required this.shown,
+    required this.timeZone,
+    required this.was,
+    required this.becomes,
+    super.key,
+  });
+
+  final FeedData shown;
+
+  /// Of the user.
+  final String timeZone;
+  final TransactionPlace was;
+
+  /// Null: deleted.
+  final TransactionPlace? becomes;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final lines = <Widget>[];
+    final notes = <String>[];
+
+    for (final id in {was.accountId, ?becomes?.accountId}) {
+      final account = shown.accounts
+          .where((account) => account.id == id)
+          .firstOrNull;
+      final balance = shown.feed?.current.balances
+          .where((balance) => balance.accountId == id)
+          .firstOrNull;
+      if (account == null || balance == null) continue;
+
+      bool isIncluded(TransactionPlace? place) =>
+          place != null &&
+          place.accountId == id &&
+          !place.at.isAfter(balance.asOf);
+      Money counted(TransactionPlace? place) =>
+          place == null || place.accountId != id || isIncluded(place)
+          ? Money(0, balance.available.currency)
+          : place.amount;
+
+      final next = balance.available - counted(was) + counted(becomes);
+      final hasIncluded = isIncluded(was) || isIncluded(becomes);
+      final now = moneyText(context, balance.available);
+
+      if (next != balance.available) {
+        lines.add(
+          EndLine(
+            label: account.name,
+            style: textTheme.bodyLarge!,
+            end: BecameText(
+              was: now,
+              became: moneyText(context, next),
+              style: textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+      } else if (hasIncluded) {
+        lines.add(
+          Text(
+            texts.transactionStays(account.name, now),
+            style: textTheme.bodyLarge,
+          ),
+        );
+      }
+
+      if (hasIncluded) {
+        notes.add(
+          texts.transactionIncluded(
+            account.name,
+            momentText(context, inTimeZone(balance.asOf, timeZone), shown.now),
+          ),
+        );
+      }
+    }
+
+    if (lines.isEmpty) return const SizedBox.shrink();
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(texts.transactionEffect, style: textTheme.titleMedium),
+          ),
+          ...lines,
+          for (final note in notes)
+            Text(
+              note,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

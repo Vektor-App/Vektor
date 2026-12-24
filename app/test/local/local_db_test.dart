@@ -426,6 +426,44 @@ void main() {
       expect(await db.select(db.planVersions).get(), isEmpty);
     });
 
+    test('from the version without the transactions', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE IF EXISTS transactions')
+        ..execute('DROP TABLE IF EXISTS transaction_history')
+        ..execute('PRAGMA user_version = 4')
+        ..close();
+
+      final db = await openFile();
+
+      // At rev 0 the next sync brings every row, also one from long ago.
+      await expectUpgraded(db);
+      final [refused] = await db.watchRefused().first;
+      expect(refused.command.id, testCommand(1).id);
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'transactions',
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna},
+            ),
+            Change(
+              entity: 'transaction_history',
+              id: _boris,
+              op: ChangeOp.upsert,
+              row: {'id': _boris},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      expect(await db.select(db.transactions).get(), hasLength(1));
+      expect(await db.select(db.transactionHistory).get(), hasLength(1));
+    });
+
     test('gives a changed replica table its new columns', () async {
       await fill();
       // As if the old version had another table, and none for sessions.

@@ -41,6 +41,12 @@ class Accounts extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class PlanVersions extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Transactions extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
+class TransactionHistory extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -103,6 +109,8 @@ const _start = (rev: 0, lastSyncAt: null);
     Sessions,
     Accounts,
     PlanVersions,
+    Transactions,
+    TransactionHistory,
     FeedCache,
     SyncState,
     Outbox,
@@ -155,6 +163,8 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       sessions,
       accounts,
       planVersions,
+      transactions,
+      transactionHistory,
     ])
       table.actualTableName: table,
   };
@@ -167,7 +177,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

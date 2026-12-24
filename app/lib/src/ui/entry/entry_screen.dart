@@ -10,15 +10,15 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
-import '../labeled_field.dart';
-import '../picker_scale.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'balance_screen.dart';
+import 'closed_period.dart';
 import 'entry_builder.dart';
+import 'moment_field.dart';
 
 /// A transaction that is entered by hand (UC-15). It is saved on the device
 /// first, so it needs no connection.
@@ -27,6 +27,7 @@ class EntryScreen extends StatefulWidget {
     required this.data,
     required this.currency,
     required this.timeZone,
+    this.accountId,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class EntryScreen extends StatefulWidget {
   /// Of the user.
   final String timeZone;
 
+  /// By default that of the last transaction. Another one can be chosen.
+  final String? accountId;
+
   @override
   State<EntryScreen> createState() => _EntryScreenState();
 }
@@ -46,7 +50,7 @@ class _EntryScreenState extends State<EntryScreen> {
   final _amount = TextEditingController();
   var _isIncome = false;
   var _intent = EntryIntent.everyday;
-  String? _accountId;
+  late var _accountId = widget.accountId;
 
   /// On the clocks of the user. Null: the moment of saving.
   DateTime? _moment;
@@ -55,51 +59,6 @@ class _EntryScreenState extends State<EntryScreen> {
   void dispose() {
     _amount.dispose();
     super.dispose();
-  }
-
-  Future<void> _handleMomentTap(DateTime now) async {
-    final moment = _moment ?? now;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: DateTime(moment.year, moment.month, moment.day),
-      currentDate: DateTime(now.year, now.month, now.day),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      builder: (_, child) => PickerScale(child: child!),
-    );
-    if (day == null || !mounted) return;
-
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(moment),
-      // On a narrow clock face the chosen hour covers the ones beside it.
-      initialEntryMode: PickerScale.isNarrow(context)
-          ? TimePickerEntryMode.input
-          : TimePickerEntryMode.dial,
-      builder: (context, child) => MediaQuery(
-        // As every time in the app.
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: TimePickerTheme(
-          // With the usual one its left edge is cut.
-          data: TimePickerTheme.of(context).copyWith(
-            padding: PickerScale.isNarrow(context)
-                ? const EdgeInsets.all(AppSpace.cardPadding)
-                : null,
-          ),
-          child: PickerScale(child: child!),
-        ),
-      ),
-    );
-    if (time == null || !mounted) return;
-
-    setState(
-      () => _moment = atClock(
-        dayOf(day),
-        widget.timeZone,
-        hour: time.hour,
-        minute: time.minute,
-      ),
-    );
   }
 
   Future<void> _handleBalance(String accountId) async {
@@ -133,14 +92,8 @@ class _EntryScreenState extends State<EntryScreen> {
       builder: (context, shown, account) {
         final now = shown.now;
         final moment = _moment ?? now;
-        final day = dayOf(moment);
         final isFuture = moment.isAfter(now);
-        final period = shown.feed?.current;
-        final start = period?.start;
-        final isClosed =
-            period?.kind == PeriodKind.regular &&
-            start != null &&
-            day.compareTo(start) < 0;
+        final isClosed = isInClosedPeriod(shown.feed, dayOf(moment));
 
         final amount = AmountField.parse(_amount.text, currency);
         final hasAmount = amount != null && amount.minor > 0;
@@ -203,11 +156,12 @@ class _EntryScreenState extends State<EntryScreen> {
                     value: account,
                     onChanged: (id) => setState(() => _accountId = id),
                   ),
-                  LabeledField.choice(
-                    label: texts.entryWhen,
-                    value: _momentText(texts, moment, now),
-                    error: isFuture ? texts.entryFuture : null,
-                    onTap: () => _handleMomentTap(now),
+                  MomentField(
+                    moment: moment,
+                    now: now,
+                    timeZone: timeZone,
+                    isFuture: isFuture,
+                    onChanged: (moment) => setState(() => _moment = moment),
                   ),
                   ChipField(
                     label: texts.entryKind,
@@ -226,26 +180,13 @@ class _EntryScreenState extends State<EntryScreen> {
                 ],
               ),
             ),
-            if (isClosed)
-              WarningBlock(
-                tone: Tone.warn,
-                title: texts.entryClosed,
-                text: texts.entryClosedText,
-              ),
+            if (isClosed) const ClosedPeriodNote(),
             if (shown.offlineSince != null) const OfflineNote(),
           ],
         );
       },
     );
   }
-}
-
-String _momentText(AppLocalizations texts, DateTime moment, DateTime now) {
-  if (dayOf(moment) == dayOf(now)) return texts.entryToday(moment);
-
-  return moment.year == now.year
-      ? texts.devicesLastSeen(moment, moment)
-      : texts.devicesLastSeenYear(moment, moment);
 }
 
 /// The sign of the amount.

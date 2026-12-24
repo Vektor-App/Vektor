@@ -27,9 +27,6 @@ const maxDiscardedBytes = 16 * 1024 * 1024;
 const discardTimeout = Duration(seconds: 5);
 const maxSyncChanges = 1000;
 const feedCacheSize = 64;
-
-/// A balance older than this gets the mark "by the balance as of".
-const oldBalanceAfter = Duration(days: 3);
 const maxSyncWait = Duration(seconds: 25);
 
 /// How far the clock of a phone may be ahead of the server.

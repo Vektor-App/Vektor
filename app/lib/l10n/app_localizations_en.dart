@@ -471,8 +471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupIncomeNote => 'Payouts can wait';
 
   @override
-  String get setupIncomeNoteText =>
-      'There is no forecast without them, everything else works.';
+  String get setupIncomeNoteText => 'There is no forecast without them.';
 
   @override
   String get setupIncomeLater => 'Later';
@@ -741,7 +740,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get feedNoIncome => 'Set up payouts to see the forecast';
+  String get feedNoIncome => 'No forecast yet';
 
   @override
   String get feedNoIncomeText =>
@@ -752,10 +751,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedNotCountedText =>
-      'The total is too large. Check the amounts in your accounts: one of them may have extra digits.';
+      'The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.';
 
   @override
   String get feedOpenAccounts => 'Open the accounts';
+
+  @override
+  String get feedUnreadable => 'Update the app';
+
+  @override
+  String get feedUnreadableText =>
+      'The feed comes from a newer version, this one cannot read it.';
 
   @override
   String get breakdownUntilPayout => 'Until payout';
@@ -806,6 +812,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The next payout and money that others owe you.';
 
   @override
+  String get breakdownNotCountedNoIncome => 'Money that others owe you.';
+
+  @override
   String breakdownNextPeriod(String date) {
     return 'Payments from $date on belong to the next period';
   }
@@ -819,6 +828,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewSoonText =>
       'Large expenses and other transactions that need your decision.';
+
+  @override
+  String reviewSoonWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are saved and wait',
+      one: '1 entry is saved and waits',
+    );
+    return '$_temp0 for your decision. You will see them here.';
+  }
 
   @override
   String get planSoon => 'The plan will be here soon';

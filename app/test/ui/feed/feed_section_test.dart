@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
@@ -103,7 +106,7 @@ void main() {
       ..addAccount('Card', minor: 168420)
       ..addAccount('Pillow', type: 'savings', minor: 370000)
       ..change();
-    await app.waitFor(find.text('Set up payouts to see the forecast'));
+    await app.waitFor(find.text('No forecast yet'));
 
     // On the everyday accounts only: in "can spend" and at the account.
     expect(find.text('You can spend'), findsOneWidget);
@@ -112,6 +115,12 @@ void main() {
     expect(find.text('3,700.00'), findsOneWidget);
     expect(find.textContaining('per day'), findsNothing);
     expect(find.text('Add an account and the current balance'), findsNothing);
+
+    // Nor does the breakdown speak of a payout.
+    await app.tap(find.text('What it is made of'));
+    await app.waitFor(find.byType(BreakdownScreen));
+    expect(find.text('Money that others owe you.'), findsOneWidget);
+    expect(find.textContaining('payout'), findsNothing);
   });
 
   testApp('until the feed is read it says that it is loading', (
@@ -150,7 +159,7 @@ void main() {
       tester.getTopLeft(find.text('1,620.20 until payout')).dy,
       greaterThan(tester.getBottomLeft(find.text('73.64')).dy),
     );
-    expect(find.text('Set up payouts to see the forecast'), findsNothing);
+    expect(find.text('No forecast yet'), findsNothing);
   });
 
   testApp('the first period says so', (tester, app) async {
@@ -358,6 +367,102 @@ void main() {
     expect(find.text('By the balance as of Dec 24'), findsOneWidget);
   });
 
+  testApp('a balance that gets old without a connection marks the number', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Pillow', type: 'savings', minor: 370000);
+    await openFeed(
+      app,
+      edit: (feed) => _withPayout(
+        feed,
+        balances: [
+          for (final (index, BalanceView(:accountId, :available))
+              in feed.current.balances.indexed)
+            BalanceView(
+              accountId: accountId,
+              available: available,
+              source: BalanceSource.manual,
+              // The savings are older, but they are not in the number.
+              asOf: DateTime.utc(2026, 12, 23 + index, 13),
+              holds: Money(0, _eur),
+            ),
+        ],
+      ),
+    );
+    await app.goOffline();
+    await app.waitFor(find.text('offline'));
+
+    /// The next try to reach the server draws again.
+    Future<void> advance(Duration time, Finder shown) async {
+      app.clock.advance(time);
+      await app.act(() async {
+        app.auth
+          ..pause()
+          ..resume();
+      });
+      await app.waitFor(shown);
+    }
+
+    // 72 hours, but for the savings.
+    await advance(
+      const Duration(days: 3, hours: 1),
+      find.text('per day,\n19 days left'),
+    );
+    expect(find.textContaining('By the balance'), findsNothing);
+
+    await advance(
+      const Duration(minutes: 1),
+      find.text('By the balance as of Dec 24'),
+    );
+    expect(find.text('updated 3 days ago'), findsOneWidget);
+    expect(find.text('1,620.20 until payout'), findsOneWidget);
+    await app.tap(find.text('What it is made of'));
+    await app.waitFor(find.byType(BreakdownScreen));
+    expect(find.text('By the balance as of Dec 24'), findsOneWidget);
+  });
+
+  testApp('a payout that the server calls delayed is delayed on any day', (
+    tester,
+    app,
+  ) async {
+    // The device is behind the server.
+    await openFeed(
+      app,
+      edit: (feed) =>
+          _withPayout(feed, payout: LocalDate(2026, 12, 26), delayed: true),
+    );
+
+    expect(find.text('Payout delayed'), findsOneWidget);
+    expect(find.text('until payout'), findsOneWidget);
+    expect(find.textContaining('per day'), findsNothing);
+  });
+
+  testApp('a period of more than 62 days has no dots', (tester, app) async {
+    final dots = find.descendant(
+      of: find.byType(CanSpendBlock),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is ShapeDecoration &&
+            widget.constraints?.maxWidth == 9,
+      ),
+    );
+    // From December 15.
+    await openFeed(
+      app,
+      edit: (feed) => _withPayout(feed, payout: LocalDate(2027, 2, 15)),
+    );
+    expect(dots, findsNWidgets(62));
+
+    await change(
+      app,
+      (feed) => _withPayout(feed, payout: LocalDate(2027, 2, 16)),
+      find.text('per day,\n54 days left'),
+    );
+    expect(dots, findsNothing);
+  });
+
   testApp('without a feed no old number is shown, but why and a way on', (
     tester,
     app,
@@ -368,7 +473,14 @@ void main() {
 
     Future<void> check() async {
       await app.waitFor(find.text('The numbers cannot be calculated'));
-      expect(find.textContaining('Check the amounts'), findsOneWidget);
+      expect(
+        find.text(
+          'The total is too large: one of the accounts probably has extra '
+          'digits. For now the app cannot show or correct the amounts. Delete '
+          'the account with the mistake and add it again.',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining(RegExp(r'\d')), findsNothing);
       expect(find.byType(SunBlock), findsNothing);
       expect(find.text('Loading your data'), findsNothing);
@@ -408,6 +520,33 @@ void main() {
     await app.waitFor(find.text('700.00 until payout'));
   });
 
+  testApp('a feed that the app cannot read asks for an update', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await app.tap(find.text('What it is made of'));
+    await app.waitFor(find.byType(BreakdownScreen));
+    final db = app.session.db;
+    await app.act(
+      () => db
+          .into(db.feedCache)
+          .insertOnConflictUpdate(
+            FeedCacheCompanion.insert(id: const Value(1), json: '{"rev": "x"}'),
+          ),
+    );
+
+    for (final screen in [BreakdownScreen, MainScreen]) {
+      await app.waitFor(find.text('Update the app'));
+      expect(find.byType(screen), findsOneWidget);
+      expect(find.text('The numbers cannot be calculated'), findsNothing);
+      expect(find.text('Open the accounts'), findsNothing);
+      expect(find.textContaining(RegExp(r'\d')), findsNothing);
+      if (screen == BreakdownScreen) await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testApp('what waits for the review is counted and leads there', (
     tester,
     app,
@@ -429,6 +568,17 @@ void main() {
 
     expect(find.text('You can spend'), findsNothing);
     expect(find.text('Review'), findsNWidgets(2));
+    await app.waitFor(
+      find.text(
+        '4 entries are saved and wait for your decision. '
+        'You will see them here.',
+      ),
+    );
+    await change(
+      app,
+      _withPayout,
+      find.textContaining('Large expenses and other transactions'),
+    );
   });
 
   testApp('the breakdown has every term with its lines', (tester, app) async {
@@ -640,6 +790,42 @@ void main() {
       });
     });
   }
+
+  testApp('no word is broken on a small phone with a large font', (
+    tester,
+    app,
+  ) async {
+    // The real letters: those of the test font are wider.
+    await tester.runAsync<void>(
+      () => (FontLoader(
+        'Nunito',
+      )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
+    );
+    await app.show(
+      locale: const Locale('ru'),
+      size: const Size(320, 2400),
+      textScale: 2,
+    );
+
+    final broken = <String>{};
+    await walk(tester, app, (screen) async {
+      for (final RenderParagraph paragraph
+          in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+        final text = paragraph.text.toPlainText();
+
+        for (final word in RegExp('[А-яЁё]+').allMatches(text)) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          );
+          if ({for (final box in boxes) box.top}.length > 1) {
+            broken.add('$screen: ${word[0]}');
+          }
+        }
+      }
+    });
+
+    expect(broken, isEmpty);
+  });
 
   testApp('every control has a name and a size to touch', (tester, app) async {
     final semantics = tester.ensureSemantics();

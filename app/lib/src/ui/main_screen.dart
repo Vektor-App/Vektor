@@ -50,7 +50,18 @@ class _MainScreenState extends State<MainScreen> {
         timeZone: settings.timeZone!,
         onReview: () => _handleSelect(1),
       ),
-      1 => _soon(texts.review, texts.reviewSoon, texts.reviewSoonText),
+      1 => StreamBuilder(
+        stream: session.data.feed,
+        builder: (_, feed) {
+          final count = feed.data?.view?.current.reviewCount ?? 0;
+
+          return _soon(
+            texts.review,
+            texts.reviewSoon,
+            count > 0 ? texts.reviewSoonWaiting(count) : texts.reviewSoonText,
+          );
+        },
+      ),
       2 => _soon(texts.plan, texts.planSoon, texts.planSoonText),
       3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
       _ => MoreSection(session: session, settings: settings),

@@ -51,14 +51,16 @@ class OfflineMark extends StatelessWidget {
   }
 }
 
-/// Instead of every number of a feed that the server could not compute.
-class NotCountedBlock extends StatelessWidget {
-  const NotCountedBlock({
+/// Instead of every number when there is no feed: why, and what to do.
+class NoFeedBlock extends StatelessWidget {
+  const NoFeedBlock({
+    required this.isUnreadable,
     required this.data,
     required this.currency,
     super.key,
   });
 
+  final bool isUnreadable;
   final UserData data;
 
   /// The primary one.
@@ -67,6 +69,14 @@ class NotCountedBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+
+    if (isUnreadable) {
+      return WarningBlock(
+        tone: Tone.warn,
+        title: texts.feedUnreadable,
+        text: texts.feedUnreadableText,
+      );
+    }
 
     return WarningBlock(
       tone: Tone.bad,

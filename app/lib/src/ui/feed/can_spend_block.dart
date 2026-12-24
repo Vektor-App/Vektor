@@ -7,8 +7,12 @@ import '../day_text.dart';
 import '../money_text.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import '../whole_words.dart';
 import 'can_spend.dart';
 import 'feed_notes.dart';
+
+/// More of them do not fit on a phone.
+const _maxDots = 62;
 
 /// The main number of the feed: "per day", or "until payout" when there is no
 /// day to divide by or the number is negative (UC-8).
@@ -86,11 +90,11 @@ class CanSpendBlock extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(
+                        child: WholeWords(
                           day == PayoutDay.delayed
                               ? texts.feedDelayed
                               : texts.feedCanSpend,
-                          style: textTheme.titleMedium,
+                          style: textTheme.titleMedium!,
                         ),
                       ),
                       if (period != null)
@@ -121,9 +125,10 @@ class CanSpendBlock extends StatelessWidget {
                         ),
                       ),
                       if (!isNegative && day == PayoutDay.ahead)
-                        if (current.start case final start?)
+                        if (current.start case final start?
+                            when start.daysUntil(payout!) <= _maxDots)
                           _Days(
-                            count: start.daysUntil(payout!),
+                            count: start.daysUntil(payout),
                             left: today.daysUntil(payout),
                           ),
                     ],
@@ -151,7 +156,7 @@ class CanSpendBlock extends StatelessWidget {
                           AmountLine(
                             label: termText(texts, kind),
                             amount: amount,
-                            style: textTheme.bodyMedium,
+                            style: textTheme.bodyMedium!,
                             amountStyle: bold,
                           ),
                       ],

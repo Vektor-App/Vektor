@@ -189,6 +189,7 @@
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
+- [ ] Before the app is installed outside the browser (phase 24): when the server sends a feed that this app version cannot read, `ApiClient.sync` refuses the whole answer as `ServerUnavailable`; it should take the changes and mark the feed as unreadable ("Update the app") (to whom: orchestrator)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 

@@ -216,7 +216,7 @@
   "setupThresholdNoteText": "Everything smaller is counted as everyday spending.",
   "setupIncome": "When and how much?",
   "setupIncomeNote": "Payouts can wait",
-  "setupIncomeNoteText": "There is no forecast without them, everything else works.",
+  "setupIncomeNoteText": "There is no forecast without them.",
   "setupIncomeLater": "Later",
   "threshold": "Large expense from",
   "thresholdFrom": "From this amount",
@@ -397,11 +397,13 @@
       }
     }
   },
-  "feedNoIncome": "Set up payouts to see the forecast",
+  "feedNoIncome": "No forecast yet",
   "feedNoIncomeText": "You will enter the payout day and the income you expect in the Plan section. It is not ready yet.",
   "feedNotCounted": "The numbers cannot be calculated",
-  "feedNotCountedText": "The total is too large. Check the amounts in your accounts: one of them may have extra digits.",
+  "feedNotCountedText": "The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.",
   "feedOpenAccounts": "Open the accounts",
+  "feedUnreadable": "Update the app",
+  "feedUnreadableText": "The feed comes from a newer version, this one cannot read it.",
   "breakdownUntilPayout": "Until payout",
   "breakdownPerDay": "{amount} per day, {count, plural, =1{1 day left} other{{count} days left}}",
   "@breakdownPerDay": {
@@ -445,6 +447,7 @@
   },
   "breakdownNotCounted": "Not counted here",
   "breakdownNotCountedText": "The next payout and money that others owe you.",
+  "breakdownNotCountedNoIncome": "Money that others owe you.",
   "breakdownNextPeriod": "Payments from {date} on belong to the next period",
   "@breakdownNextPeriod": {
     "placeholders": {
@@ -456,6 +459,14 @@
   "breakdownNextPeriodText": "They are not subtracted here.",
   "reviewSoon": "The review will be here soon",
   "reviewSoonText": "Large expenses and other transactions that need your decision.",
+  "reviewSoonWaiting": "{count, plural, =1{1 entry is saved and waits} other{{count} entries are saved and wait}} for your decision. You will see them here.",
+  "@reviewSoonWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "planSoon": "The plan will be here soon",
   "planSoonText": "Income, mandatory payments, everyday spending and events of the year.",
   "savingsSoon": "The savings will be here soon",

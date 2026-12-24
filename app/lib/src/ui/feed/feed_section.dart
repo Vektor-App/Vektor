@@ -55,7 +55,14 @@ class FeedSection extends StatelessWidget {
       builder: (context, shown) {
         if (shown == null) return const Section(child: _Loading());
 
-        final (:accounts, :feed, :now, :offlineSince) = shown;
+        final (
+          :accounts,
+          :feed,
+          :isUnreadable,
+          :balanceAsOf,
+          :now,
+          :offlineSince,
+        ) = shown;
         final offline = offlineSince == null ? null : OfflineMark(shown: shown);
 
         if (accounts.isEmpty) {
@@ -81,7 +88,11 @@ class FeedSection extends StatelessWidget {
             title: texts.feed,
             child: _Blocks([
               ?offline,
-              NotCountedBlock(data: data, currency: currency),
+              NoFeedBlock(
+                isUnreadable: isUnreadable,
+                data: data,
+                currency: currency,
+              ),
             ]),
           );
         }
@@ -96,10 +107,7 @@ class FeedSection extends StatelessWidget {
             CanSpendBlock(
               feed: feed,
               today: today,
-              balanceAsOf: switch (canSpend.balanceAsOf) {
-                null => null,
-                final asOf => dayOf(inTimeZone(asOf, timeZone)),
-              },
+              balanceAsOf: balanceAsOf,
               onOpen: () => open(
                 BreakdownScreen(
                   data: data,

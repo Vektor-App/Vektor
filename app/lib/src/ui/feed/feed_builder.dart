@@ -5,13 +5,22 @@ import 'package:vektor_sync/vektor_sync.dart';
 import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
+import 'balance_text.dart';
 
 /// What the feed and its breakdown are drawn from.
 typedef FeedData = ({
   List<Account> accounts,
 
-  /// Null: the server could not compute it.
+  /// Null: there are no numbers to show, [isUnreadable] tells why.
   FeedView? feed,
+
+  /// The feed is of a newer version than the app. Else the server could not
+  /// compute it.
+  bool isUnreadable,
+
+  /// The day of the oldest everyday balance, only when it is too old. Without a
+  /// connection a balance gets old too, so it is not taken from the server.
+  LocalDate? balanceAsOf,
 
   /// On the clocks of the user.
   DateTime now,
@@ -45,25 +54,38 @@ class FeedDataBuilder extends StatelessWidget {
         stream: data.feed,
         builder: (context, feed) {
           final list = accounts.data;
-          // No feed is an answer too.
-          final isRead = feed.connectionState != ConnectionState.waiting;
+          final saved = feed.data;
+          if (list == null || saved == null) return builder(context, null);
+
+          final now = inTimeZone(data.now(), timeZone);
           final asOf = status.data?.dataAsOf;
 
-          return builder(
-            context,
-            list == null || !isRead
+          return builder(context, (
+            accounts: list,
+            feed: saved.view,
+            isUnreadable: saved.isUnreadable,
+            balanceAsOf: _oldBalance(list, saved.view, now),
+            now: now,
+            offlineSince: (status.data?.online ?? true) || asOf == null
                 ? null
-                : (
-                    accounts: list,
-                    feed: feed.data,
-                    now: inTimeZone(data.now(), timeZone),
-                    offlineSince: (status.data?.online ?? true) || asOf == null
-                        ? null
-                        : inTimeZone(asOf, timeZone),
-                  ),
-          );
+                : inTimeZone(asOf, timeZone),
+          ));
         },
       ),
     ),
   );
+
+  LocalDate? _oldBalance(List<Account> accounts, FeedView? feed, DateTime now) {
+    final everyday = {
+      for (final account in accounts)
+        if (account.type == AccountType.everyday) account.id,
+    };
+    final old = [
+      for (final balance in feed?.current.balances ?? const <BalanceView>[])
+        if (everyday.contains(balance.accountId) && isOldBalance(balance, now))
+          balance.asOf,
+    ]..sort();
+
+    return old.isEmpty ? null : dayOf(inTimeZone(old.first, timeZone));
+  }
 }

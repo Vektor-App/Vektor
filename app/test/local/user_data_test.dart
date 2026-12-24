@@ -124,8 +124,9 @@ void main() {
     expect(server.applied, hasLength(1));
   });
 
-  test('a feed that cannot be read gives no balances', () async {
+  test('a feed that cannot be read is not a feed that is missing', () async {
     final data = UserData(db, engine, clock, SeededRandomSource(1));
+    expect(await data.feed.first, (view: null, isUnreadable: false));
 
     await db
         .into(db.feedCache)
@@ -133,6 +134,10 @@ void main() {
           FeedCacheCompanion.insert(id: const Value(1), json: '{"rev": "x"}'),
         );
 
+    expect(await data.feed.firstWhere((feed) => feed.isUnreadable), (
+      view: null,
+      isUnreadable: true,
+    ));
     expect(await data.balances.first, isEmpty);
   });
 }

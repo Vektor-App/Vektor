@@ -126,6 +126,7 @@ void main() {
       },
       'setupStep': 'income',
     });
+    expect(find.text('There is no forecast without them.'), findsOneWidget);
     await app.tap(find.text('Later'));
 
     await app.waitFor(find.byType(MainScreen));

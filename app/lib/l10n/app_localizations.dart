@@ -870,7 +870,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupIncomeNoteText.
   ///
   /// In en, this message translates to:
-  /// **'There is no forecast without them, everything else works.'**
+  /// **'There is no forecast without them.'**
   String get setupIncomeNoteText;
 
   /// No description provided for @setupIncomeLater.
@@ -1284,7 +1284,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedNoIncome.
   ///
   /// In en, this message translates to:
-  /// **'Set up payouts to see the forecast'**
+  /// **'No forecast yet'**
   String get feedNoIncome;
 
   /// No description provided for @feedNoIncomeText.
@@ -1302,7 +1302,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedNotCountedText.
   ///
   /// In en, this message translates to:
-  /// **'The total is too large. Check the amounts in your accounts: one of them may have extra digits.'**
+  /// **'The total is too large: one of the accounts probably has extra digits. For now the app cannot show or correct the amounts. Delete the account with the mistake and add it again.'**
   String get feedNotCountedText;
 
   /// No description provided for @feedOpenAccounts.
@@ -1310,6 +1310,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the accounts'**
   String get feedOpenAccounts;
+
+  /// No description provided for @feedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app'**
+  String get feedUnreadable;
+
+  /// No description provided for @feedUnreadableText.
+  ///
+  /// In en, this message translates to:
+  /// **'The feed comes from a newer version, this one cannot read it.'**
+  String get feedUnreadableText;
 
   /// No description provided for @breakdownUntilPayout.
   ///
@@ -1365,6 +1377,12 @@ abstract class AppLocalizations {
   /// **'The next payout and money that others owe you.'**
   String get breakdownNotCountedText;
 
+  /// No description provided for @breakdownNotCountedNoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Money that others owe you.'**
+  String get breakdownNotCountedNoIncome;
+
   /// No description provided for @breakdownNextPeriod.
   ///
   /// In en, this message translates to:
@@ -1388,6 +1406,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Large expenses and other transactions that need your decision.'**
   String get reviewSoonText;
+
+  /// No description provided for @reviewSoonWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry is saved and waits} other{{count} entries are saved and wait}} for your decision. You will see them here.'**
+  String reviewSoonWaiting(int count);
 
   /// No description provided for @planSoon.
   ///

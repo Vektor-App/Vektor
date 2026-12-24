@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../money_text.dart';
 import '../theme.dart';
+import '../whole_words.dart';
 
 /// Where today is to the next payout.
 enum PayoutDay {
@@ -58,14 +59,14 @@ class AmountLine extends StatelessWidget {
   const AmountLine({
     required this.label,
     required this.amount,
-    this.style,
+    required this.style,
     this.amountStyle,
     super.key,
   });
 
   final String label;
   final Money amount;
-  final TextStyle? style;
+  final TextStyle style;
 
   /// The [style] by default.
   final TextStyle? amountStyle;
@@ -78,7 +79,7 @@ class AmountLine extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpace.inline,
       children: [
-        Text(label, style: style),
+        WholeWords(label, style: style),
         Text(moneyText(context, amount), style: amountStyle ?? style),
       ],
     ),

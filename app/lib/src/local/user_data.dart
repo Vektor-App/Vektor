@@ -8,6 +8,10 @@ import 'account.dart';
 import 'local_db.dart';
 import 'settings.dart';
 
+/// The feed on this device. Without a [view] the server could not compute it, or
+/// it [isUnreadable]: it is of a newer version than the app.
+typedef SavedFeed = ({FeedView? view, bool isUnreadable});
+
 /// What the screens read of the data of a user, and how they change it.
 class UserData {
   UserData(
@@ -47,14 +51,14 @@ class UserData {
       .watchRows(_db.accounts, Account.fromJson)
       .map((rows) => rows.isNotEmpty);
 
-  /// As the server has computed it last. Null when it could not, and when it
-  /// comes from a server that is too new.
-  late final Stream<FeedView?> feed = _db.watchFeed().map(_readFeed);
+  /// As the server has computed it last.
+  late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
 
   /// Of the [feed], by the id of the account.
   late final Stream<Map<String, BalanceView>> balances = feed.map(
     (feed) => {
-      for (final balance in feed?.current.balances ?? const <BalanceView>[])
+      for (final balance
+          in feed.view?.current.balances ?? const <BalanceView>[])
         balance.accountId: balance,
     },
   );
@@ -121,10 +125,13 @@ int _byName(Account a, Account b) {
   return byName == 0 ? a.id.compareTo(b.id) : byName;
 }
 
-FeedView? _readFeed(Map<String, Object?>? json) {
+SavedFeed _readFeed(Map<String, Object?>? json) {
   try {
-    return json == null ? null : FeedView.fromJson(json);
+    return (
+      view: json == null ? null : FeedView.fromJson(json),
+      isUnreadable: false,
+    );
   } on DomainError {
-    return null;
+    return (view: null, isUnreadable: true);
   }
 }

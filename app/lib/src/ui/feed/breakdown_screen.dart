@@ -57,7 +57,11 @@ class BreakdownScreen extends StatelessWidget {
             header: BackHeader(title: texts.feedMadeOf),
             children: [
               ?offline,
-              NotCountedBlock(data: data, currency: currency),
+              NoFeedBlock(
+                isUnreadable: shown.isUnreadable,
+                data: data,
+                currency: currency,
+              ),
             ],
           );
         }
@@ -94,10 +98,7 @@ class BreakdownScreen extends StatelessWidget {
                   ? texts.feedCanSpend
                   : texts.breakdownUntilPayout,
               today: today,
-              balanceAsOf: switch (canSpend.balanceAsOf) {
-                null => null,
-                final asOf => dayOf(inTimeZone(asOf, timeZone)),
-              },
+              balanceAsOf: shown.balanceAsOf,
             ),
             AppCard(
               child: _Terms(
@@ -120,7 +121,9 @@ class BreakdownScreen extends StatelessWidget {
                     tone: Tone.info,
                     icon: Icons.shield_outlined,
                     title: texts.breakdownNotCounted,
-                    text: texts.breakdownNotCountedText,
+                    text: day == PayoutDay.none
+                        ? texts.breakdownNotCountedNoIncome
+                        : texts.breakdownNotCountedText,
                   ),
           ],
         );
@@ -181,7 +184,7 @@ class _Terms extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final itemStyle = textTheme.bodyMedium?.copyWith(
+    final itemStyle = textTheme.bodyMedium!.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
 
@@ -195,7 +198,7 @@ class _Terms extends StatelessWidget {
           AmountLine(
             label: termText(texts, kind),
             amount: amount,
-            style: textTheme.titleMedium,
+            style: textTheme.titleMedium!,
             amountStyle: kind == CanSpendTermKind.balances && !amount.isNegative
                 ? textTheme.titleMedium?.copyWith(
                     color: AppColors.of(context).ok,

@@ -471,8 +471,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupIncomeNote => 'Выплаты могут подождать';
 
   @override
-  String get setupIncomeNoteText =>
-      'Без них нет прогноза, всё остальное работает.';
+  String get setupIncomeNoteText => 'Без них нет прогноза.';
 
   @override
   String get setupIncomeLater => 'Позже';
@@ -743,7 +742,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get feedNoIncome => 'Настройте выплаты, чтобы увидеть прогноз';
+  String get feedNoIncome => 'Прогноза пока нет';
 
   @override
   String get feedNoIncomeText =>
@@ -754,10 +753,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedNotCountedText =>
-      'Общая сумма слишком большая. Проверьте суммы на счетах: возможно, в одной из них лишние цифры.';
+      'Общая сумма слишком большая: скорее всего, на одном из счетов лишние цифры. Пока приложение не может показать или исправить суммы. Удалите счёт с ошибкой и добавьте его заново.';
 
   @override
   String get feedOpenAccounts => 'Открыть счета';
+
+  @override
+  String get feedUnreadable => 'Обновите приложение';
+
+  @override
+  String get feedUnreadableText =>
+      'Лента пришла от более новой версии, эта не может её прочитать.';
 
   @override
   String get breakdownUntilPayout => 'До выплаты';
@@ -812,6 +818,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Следующая выплата и деньги, которые вам должны.';
 
   @override
+  String get breakdownNotCountedNoIncome => 'Деньги, которые вам должны.';
+
+  @override
   String breakdownNextPeriod(String date) {
     return 'Платежи с $date относятся к следующему периоду';
   }
@@ -825,6 +834,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get reviewSoonText =>
       'Крупные траты и другие операции, которым нужно ваше решение.';
+
+  @override
+  String reviewSoonWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи сохранены и ждут',
+      many: '$count записей сохранены и ждут',
+      few: '$count записи сохранены и ждут',
+      one: '$count запись сохранена и ждёт',
+    );
+    return '$_temp0 вашего решения. Вы увидите их здесь.';
+  }
 
   @override
   String get planSoon => 'Скоро здесь будет план';

@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
 /// the whole screen scrolls. On a wide window it is a column of phone size.
@@ -23,32 +26,48 @@ class ScreenLayout extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
-          child: CustomScrollView(
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.screenEdge,
-                    vertical: AppSpace.cardPadding,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpace.betweenCards,
-                    children: [
-                      ?header,
-                      ...children,
-                      if (actions.isNotEmpty) const Spacer(),
-                      ...actions,
-                    ],
+          // Not `SliverFillRemaining`: it asks for the height before the layout,
+          // which the `LayoutBuilder` of a title cannot tell.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.screenEdge,
+                vertical: AppSpace.cardPadding,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: max(
+                    0,
+                    constraints.maxHeight - 2 * AppSpace.cardPadding,
                   ),
                 ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 2 * AppSpace.betweenCards,
+                  children: [
+                    _Blocks([?header, ...children]),
+                    if (actions.isNotEmpty) _Blocks(actions),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
     ),
+  );
+}
+
+class _Blocks extends StatelessWidget {
+  const _Blocks(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.betweenCards,
+    children: children,
   );
 }
 
@@ -94,7 +113,7 @@ class ScreenTitle extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: textTheme.titleLarge),
+          child: WholeWords(title, style: textTheme.titleLarge!),
         ),
         if (subtitle case final subtitle?)
           Text(

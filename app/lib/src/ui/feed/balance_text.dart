@@ -6,8 +6,8 @@ import '../../local/time_zone.dart';
 import '../day_text.dart';
 import '../money_text.dart';
 
-/// Older than this, a balance says so (design §8, "Staleness").
-const _oldAfter = Duration(days: 3);
+bool isOldBalance(BalanceView balance, DateTime now) =>
+    now.difference(balance.asOf) > oldBalanceAfter;
 
 /// `notification, today 14:20`, and under it the holds and the posted balance.
 /// [now] is on the clocks of [timeZone].
@@ -50,7 +50,7 @@ String? oldBalanceText(
   BalanceView balance,
   DateTime now,
   String timeZone,
-) => now.difference(balance.asOf) > _oldAfter
+) => isOldBalance(balance, now)
     ? AppLocalizations.of(context).balanceOld(
         dayOf(inTimeZone(balance.asOf, timeZone)).daysUntil(dayOf(now)),
       )

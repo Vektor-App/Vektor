@@ -316,6 +316,41 @@ void main() {
     });
   }
 
+  for (final (name, open) in [
+    ('a transaction', openEntry),
+    ('a balance', openBalance),
+  ]) {
+    testApp('$name without any account left says that there is none', (
+      tester,
+      app,
+    ) async {
+      final (:card, :cash, :savings) = await openFeed(app);
+      await open(app);
+      for (final id in [cash, savings, card]) {
+        await archive(app, id);
+      }
+
+      expect(find.text('No accounts yet'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+      expect(find.textContaining('Choose another'), findsNothing);
+    });
+
+    testApp('a deleted account of $name does not change by itself', (
+      tester,
+      app,
+    ) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      await open(app);
+      await type(tester, '24');
+      app.server.deleteAccount(card);
+      await app.waitFor(find.text('This account was deleted or archived.'));
+
+      expect(find.text('Card'), findsWidgets);
+      expect(find.text('Cash'), findsNothing);
+      expect(app.canSubmit, isFalse);
+    });
+  }
+
   testApp('the first period has no closed one before it', (tester, app) async {
     await openFeed(app);
     app.server.editFeed = (feed) => FeedView(
@@ -714,6 +749,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EntryScreen, skipOffstage: false), findsNothing);
     expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('two quick taps open one screen', (tester, app) async {
+    await openFeed(app);
+    final add = find.byTooltip('Add an expense or income');
+
+    await tester.tap(add);
+    await tester.tap(add);
+    await app.waitFor(find.byType(EntryScreen));
+    await app.settle();
+
+    expect(find.byType(EntryScreen, skipOffstage: false), findsOneWidget);
   });
 
   testApp('every control has a name and a size to touch', (tester, app) async {

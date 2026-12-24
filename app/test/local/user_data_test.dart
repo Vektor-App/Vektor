@@ -245,6 +245,46 @@ void main() {
     });
   });
 
+  test('a feed of a newer server stops neither the changes nor the outbox, and '
+      'is saved as it is', () async {
+    final card = server.addAccount('Card', minor: 100000);
+    final data = UserData(db, engine, clock, SeededRandomSource(1));
+    unawaited(engine.run());
+    addTearDown(engine.stop);
+    await data.feed.firstWhere((feed) => feed.view != null);
+
+    // Readable, but a newer app reads more.
+    server
+      ..newerFeed = {'news': 1}
+      ..change();
+    await db.watchFeed().firstWhere((saved) => saved.feed?['news'] == 1);
+    expect((await data.feed.first).view, isNotNull);
+
+    server.newerFeed = {'canSpend': 5};
+    await data.submit(
+      UpdateSettings(data.newCommandId(), language: Language.ru),
+    );
+    await data.record(
+      RecordTransaction(
+        data.newCommandId(),
+        accountId: card,
+        amount: Money(-3000, currencies['EUR']!),
+        occurredAt: clock.now(),
+        intent: EntryIntent.everyday,
+      ),
+    );
+
+    expect(await data.feed.firstWhere((feed) => !feed.hasUnsent), (
+      view: null,
+      isUnreadable: true,
+      hasUnsent: false,
+    ));
+    expect((await data.settings.first)!.language, Language.ru);
+    expect(server.applied, hasLength(2));
+    expect((await engine.status.first).online, isTrue);
+    expect((await db.watchFeed().first).feed?['canSpend'], 5);
+  });
+
   test('a feed that cannot be read is not a feed that is missing', () async {
     final data = UserData(db, engine, clock, SeededRandomSource(1));
     expect(await data.feed.first, (

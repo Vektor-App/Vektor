@@ -117,6 +117,9 @@ String readString(Object? json, JsonPlace at) =>
 int readInt(Object? json, JsonPlace at) =>
     json is int ? json : throw at.invalid();
 
+Map<String, Object?> readJsonObject(Object? json, JsonPlace at) =>
+    json is Map<String, Object?> ? json : throw at.invalid();
+
 bool readBool(Object? json, JsonPlace at) =>
     json is bool ? json : throw at.invalid();
 

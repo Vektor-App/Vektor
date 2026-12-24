@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
@@ -24,7 +25,7 @@ class BalanceScreen extends StatefulWidget {
     required this.data,
     required this.currency,
     required this.timeZone,
-    this.accountId,
+    required this.account,
     super.key,
   });
 
@@ -37,7 +38,7 @@ class BalanceScreen extends StatefulWidget {
   final String timeZone;
 
   /// Another one can be chosen.
-  final String? accountId;
+  final Account account;
 
   @override
   State<BalanceScreen> createState() => _BalanceScreenState();
@@ -45,7 +46,7 @@ class BalanceScreen extends StatefulWidget {
 
 class _BalanceScreenState extends State<BalanceScreen> {
   final _amount = TextEditingController();
-  late var _accountId = widget.accountId;
+  late var _account = widget.account;
   var _kind = BalanceKind.available;
 
   @override
@@ -79,7 +80,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
         data: data,
         timeZone: timeZone,
         title: texts.balanceTitle,
-        chosen: _accountId,
+        chosen: _account,
         builder: (context, shown, account, {required isGone}) {
           final counted = _counted(shown.feed, account.id);
           final amount = AmountField.parse(
@@ -143,7 +144,8 @@ class _BalanceScreenState extends State<BalanceScreen> {
                       accounts: shown.accounts,
                       value: account,
                       error: isGone ? texts.entryAccountGone : null,
-                      onChanged: (id) => setState(() => _accountId = id),
+                      onChanged: (account) =>
+                          setState(() => _account = account),
                     ),
                     ChipField(
                       label: texts.balanceKind,

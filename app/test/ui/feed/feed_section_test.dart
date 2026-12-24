@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
@@ -532,14 +530,9 @@ void main() {
     await openFeed(app);
     await app.tap(find.text('What it is made of'));
     await app.waitFor(find.byType(BreakdownScreen));
-    final db = app.session.db;
-    await app.act(
-      () => db
-          .into(db.feedCache)
-          .insertOnConflictUpdate(
-            FeedCacheCompanion.insert(id: const Value(1), json: '{"rev": "x"}'),
-          ),
-    );
+    app.server
+      ..newerFeed = {'canSpend': 5}
+      ..change();
 
     for (final screen in [BreakdownScreen, MainScreen]) {
       await app.waitFor(find.text('Update the app'));

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
@@ -27,7 +28,7 @@ class EntryScreen extends StatefulWidget {
     required this.data,
     required this.currency,
     required this.timeZone,
-    this.accountId,
+    required this.account,
     super.key,
   });
 
@@ -39,8 +40,8 @@ class EntryScreen extends StatefulWidget {
   /// Of the user.
   final String timeZone;
 
-  /// By default that of the last transaction. Another one can be chosen.
-  final String? accountId;
+  /// Another one can be chosen.
+  final Account account;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -50,7 +51,7 @@ class _EntryScreenState extends State<EntryScreen> {
   final _amount = TextEditingController();
   var _isIncome = false;
   var _intent = EntryIntent.everyday;
-  late var _accountId = widget.accountId;
+  late var _account = widget.account;
 
   /// On the clocks of the user. Null: the moment of saving.
   DateTime? _moment;
@@ -61,7 +62,7 @@ class _EntryScreenState extends State<EntryScreen> {
     super.dispose();
   }
 
-  Future<void> _handleBalance(String accountId) async {
+  Future<void> _handleBalance(Account account) async {
     final EntryScreen(:data, :currency, :timeZone) = widget;
     final navigator = Navigator.of(context);
     final isSaved = await navigator.push(
@@ -70,7 +71,7 @@ class _EntryScreenState extends State<EntryScreen> {
           data: data,
           currency: currency,
           timeZone: timeZone,
-          accountId: accountId,
+          account: account,
         ),
       ),
     );
@@ -88,7 +89,7 @@ class _EntryScreenState extends State<EntryScreen> {
       data: data,
       timeZone: timeZone,
       title: texts.entryTitle,
-      chosen: _accountId,
+      chosen: _account,
       builder: (context, shown, account, {required isGone}) {
         final now = shown.now;
         final moment = _moment ?? now;
@@ -128,7 +129,7 @@ class _EntryScreenState extends State<EntryScreen> {
           runningLabel: texts.saving,
           staysAboveKeyboard: true,
           secondary: ({required mayBeApplied}) => TextButton(
-            onPressed: mayBeApplied ? null : () => _handleBalance(account.id),
+            onPressed: mayBeApplied ? null : () => _handleBalance(account),
             child: Text(texts.entryBalanceInstead),
           ),
           builder: (_, submit) => [
@@ -157,7 +158,7 @@ class _EntryScreenState extends State<EntryScreen> {
                     accounts: shown.accounts,
                     value: account,
                     error: isGone ? texts.entryAccountGone : null,
-                    onChanged: (id) => setState(() => _accountId = id),
+                    onChanged: (account) => setState(() => _account = account),
                   ),
                   MomentField(
                     moment: moment,

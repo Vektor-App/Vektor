@@ -77,6 +77,21 @@ class NoFeedBlock extends StatelessWidget {
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
+    Future<void> handleBalance() async {
+      final account = await data.entryAccount();
+      if (account == null || !context.mounted) return;
+      // A second quick tap: the screen is open already.
+      if (ModalRoute.isCurrentOf(context) == false) return;
+
+      open(
+        BalanceScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account,
+        ),
+      );
+    }
 
     if (isUnreadable) {
       return WarningBlock(
@@ -91,12 +106,7 @@ class NoFeedBlock extends StatelessWidget {
       title: texts.feedNotCounted,
       text: texts.feedNotCountedText,
       actions: [
-        TextButton(
-          onPressed: () => open(
-            BalanceScreen(data: data, currency: currency, timeZone: timeZone),
-          ),
-          child: Text(texts.balanceTitle),
-        ),
+        TextButton(onPressed: handleBalance, child: Text(texts.balanceTitle)),
         TextButton(
           onPressed: () => open(
             AccountsScreen(data: data, currency: currency, timeZone: timeZone),

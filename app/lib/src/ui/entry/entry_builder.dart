@@ -10,18 +10,18 @@ import '../feed/feed_builder.dart';
 import '../labeled_field.dart';
 import '../screen_layout.dart';
 
-/// Gives an entry the feed and its account: the [chosen] one, by default that of
-/// the last transaction, else the first everyday one. An account that was shown
-/// is never replaced with another one, also when it is gone.
-class EntryBuilder extends StatefulWidget {
+/// Gives an entry the feed and its account: the [chosen] one, else [ownId]. It is
+/// never replaced with another one, also when it is gone.
+class EntryBuilder extends StatelessWidget {
   const EntryBuilder({
     required this.data,
     required this.timeZone,
     required this.title,
     required this.chosen,
     required this.builder,
+    this.ownId,
     super.key,
-  });
+  }) : assert(chosen != null || ownId != null, 'There is an account');
 
   final UserData data;
 
@@ -31,8 +31,12 @@ class EntryBuilder extends StatefulWidget {
   /// Of the screen, while there is no account.
   final String title;
 
-  /// An id.
-  final String? chosen;
+  /// As it was when it was chosen.
+  final Account? chosen;
+
+  /// The account of the transaction that is edited. It can stay, also in the
+  /// archive.
+  final String? ownId;
 
   /// With `isGone` the account was deleted or archived.
   final Widget Function(
@@ -44,52 +48,30 @@ class EntryBuilder extends StatefulWidget {
   builder;
 
   @override
-  State<EntryBuilder> createState() => _EntryBuilderState();
-}
-
-class _EntryBuilderState extends State<EntryBuilder> {
-  /// The last account that was given to the builder.
-  Account? _shown;
-
-  @override
-  Widget build(BuildContext context) {
-    final EntryBuilder(:data, :timeZone) = widget;
-
-    return StreamBuilder(
-      stream: data.lastAccount,
-      builder: (_, last) => StreamBuilder(
-        stream: data.allAccounts,
-        builder: (_, all) => FeedDataBuilder(
-          data: data,
-          timeZone: timeZone,
-          builder: (context, shown) {
-            final isRead =
-                last.connectionState != ConnectionState.waiting && all.hasData;
-
-            return _buildEntry(
-              context,
-              isRead ? shown : null,
-              all.data ?? const [],
-              last.data,
-            );
-          },
-        ),
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.allAccounts,
+    builder: (_, all) => FeedDataBuilder(
+      data: data,
+      timeZone: timeZone,
+      builder: (context, shown) => _buildEntry(
+        context,
+        all.hasData ? shown : null,
+        all.data ?? const [],
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _buildEntry(
-    BuildContext context,
-    FeedData? shown,
-    List<Account> all,
-    String? last,
-  ) {
+  Widget _buildEntry(BuildContext context, FeedData? shown, List<Account> all) {
     final texts = AppLocalizations.of(context);
-    final account = shown == null ? null : _find(shown.accounts, all, last);
+    final active = shown?.accounts ?? const [];
+    final id = chosen?.id ?? ownId;
+    final account =
+        all.where((account) => account.id == id).firstOrNull ?? chosen;
+    final isGone = id != ownId && active.every((account) => account.id != id);
 
-    if (shown == null || account == null) {
+    if (shown == null || account == null || isGone && active.isEmpty) {
       return ScreenLayout(
-        header: BackHeader(title: widget.title),
+        header: BackHeader(title: title),
         children: [
           AppCard(
             child: Text(
@@ -100,30 +82,7 @@ class _EntryBuilderState extends State<EntryBuilder> {
       );
     }
 
-    _shown = account;
-
-    return widget.builder(
-      context,
-      shown,
-      account,
-      isGone: shown.accounts.every((other) => other.id != account.id),
-    );
-  }
-
-  Account? _find(List<Account> active, List<Account> all, String? last) {
-    final id = widget.chosen ?? _shown?.id;
-    if (id != null) {
-      final account = all.where((account) => account.id == id).firstOrNull;
-      if (account != null) return account;
-      // Deleted.
-      if (_shown?.id == id) return _shown;
-    }
-
-    return active.where((account) => account.id == last).firstOrNull ??
-        active
-            .where((account) => account.type == AccountType.everyday)
-            .firstOrNull ??
-        active.firstOrNull;
+    return builder(context, shown, account, isGone: isGone);
   }
 }
 
@@ -140,7 +99,7 @@ class AccountField extends StatelessWidget {
 
   final List<Account> accounts;
   final Account value;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<Account> onChanged;
 
   /// "Account" by default.
   final String? label;
@@ -164,7 +123,7 @@ class AccountField extends StatelessWidget {
       ),
     );
 
-    if (chosen != null && context.mounted) onChanged(chosen);
+    if (chosen != null && context.mounted) onChanged(byId[chosen]!);
   }
 
   @override

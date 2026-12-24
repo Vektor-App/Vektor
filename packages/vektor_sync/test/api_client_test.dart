@@ -167,6 +167,11 @@ void main() {
       // Without its row.
       '{"rev": 1, "changes": [{"entity": "users", "id": "$_id", '
           '"op": "upsert"}], "hasMore": false}',
+      // It cannot be skipped: the change would be lost.
+      '{"rev": 1, "changes": [{"entity": "users", "id": "$_id", '
+          '"op": "merge", "row": {}}], "hasMore": false}',
+      '{"rev": 1, "changes": [], "hasMore": false, "feed": "x"}',
+      '{"rev": 1, "changes": [], "hasMore": false, "feed": {"rev": 1',
     ]) {
       expect(
         _answering(200, body).sync(0, LocalDate(2026, 12, 24), Duration.zero),

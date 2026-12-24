@@ -103,6 +103,19 @@ class UserData {
   /// The id of the account of the last transaction that was entered here.
   late final Stream<String?> lastAccount = _db.watchLastAccount();
 
+  /// The one that a new entry starts with: that of the last transaction, else the
+  /// first everyday one. Null while there is none.
+  Future<Account?> entryAccount() async {
+    final last = await lastAccount.first;
+    final active = await accounts.first;
+
+    return active.where((account) => account.id == last).firstOrNull ??
+        active
+            .where((account) => account.type == AccountType.everyday)
+            .firstOrNull ??
+        active.firstOrNull;
+  }
+
   DateTime now() => _clock.now();
 
   /// False after an app update until the next sync: what is new in this version

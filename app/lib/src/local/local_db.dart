@@ -245,7 +245,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           if (saved.rev == 0) _replica.values.forEach(statements.deleteAll);
 
           batch.changes.forEach(_applyTo(statements));
-          _saveFeed(statements, batch.feed);
+          _saveFeed(statements, batch.feedJson ?? batch.feed?.toJson());
           statements.deleteWhere(
             outbox,
             (row) => row.sentRev.isSmallerOrEqualValue(batch.rev),
@@ -437,7 +437,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
   /// Every batch has the feed of its `rev`. One without it means that the server
   /// has none now, and the numbers of the last one are old.
-  void _saveFeed(Batch statements, FeedView? feed) {
+  void _saveFeed(Batch statements, Map<String, Object?>? feed) {
     if (feed == null) {
       statements.deleteAll(feedCache);
       return;
@@ -445,10 +445,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
     statements.insert(
       feedCache,
-      FeedCacheCompanion.insert(
-        id: const Value(1),
-        json: jsonEncode(feed.toJson()),
-      ),
+      FeedCacheCompanion.insert(id: const Value(1), json: jsonEncode(feed)),
       mode: InsertMode.insertOrReplace,
     );
   }

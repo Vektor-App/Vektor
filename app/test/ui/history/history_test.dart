@@ -13,6 +13,7 @@ import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
 
 import '../../support/app_harness.dart';
 import '../entry/entry_support.dart';
@@ -40,7 +41,13 @@ double _leftOf(SemanticsNode node) {
 void main() {
   Future<void> openHistory(AppHarness app, [String name = 'Card']) async {
     await app.tap(find.text(name).last);
-    await app.waitFor(find.byType(HistoryScreen));
+    // The local database is read: until then the screen has only the name.
+    await app.waitFor(
+      find.descendant(
+        of: find.byType(HistoryScreen),
+        matching: find.byType(SecondaryButton),
+      ),
+    );
   }
 
   Future<void> openTransaction(AppHarness app, String amount) async {
@@ -413,6 +420,31 @@ void main() {
     },
   );
 
+  testApp('UC-25: a lost answer to another account: the same command goes again, also '
+      'when the transaction is there already', (tester, app) async {
+    final (:card, :cash, savings: _) = await openFeed(app);
+    final id = app.server.addTransaction(card, -3000);
+    app.server.change();
+    await openEdit(app, '-30.00');
+    final ids = <String>[];
+    app.server
+      ..onCommand = ids.add
+      ..losesAnswerTo = _command;
+
+    await choose(app, 'Card', 'Cash');
+    await app.tap(find.text('Save'));
+    await app.waitFor(find.textContaining('may have been saved already'));
+    app.server.change();
+    await app.settle();
+    expect(app.server.transactions[id]!['account_id'], cash);
+    expect(find.text('Nothing has changed yet.'), findsNothing);
+
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.byType(TransactionScreen));
+    expect({...ids}, hasLength(1));
+    expect(ids, hasLength(2));
+  });
+
   testApp('UC-25: another device has deleted it: the edit is not saved, the '
       'deletion is done', (tester, app) async {
     final (:card, cash: _, savings: _) = await openFeed(app);
@@ -607,6 +639,34 @@ void main() {
 
     expect(payload(app).keys, ['transactionId', 'amount']);
   });
+
+  testApp(
+    'UC-25: another device has moved it: its account now is shown, and the '
+    'old one can be chosen again',
+    (tester, app) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      final id = app.server.addTransaction(card, -3000);
+      app.server.change();
+      await openEdit(app, '-30.00');
+
+      app.server.transactions[id]!['account_id'] = cash;
+      app.server.change();
+      await app.waitFor(find.text('Cash'));
+      expect(find.text('Card'), findsNothing);
+      expect(find.text('Nothing has changed yet.'), findsOneWidget);
+
+      await choose(app, 'Cash', 'Pillow');
+      // The second one is in what will change.
+      await app.tap(find.text('Pillow').first);
+      await app.waitFor(find.text('Search'));
+      await app.tap(find.text('Card').last);
+      await app.tester.pumpAndSettle();
+      await app.tap(find.text('Save'));
+      await app.waitFor(find.byType(TransactionScreen));
+
+      expect(payload(app), {'transactionId': id, 'accountId': card});
+    },
+  );
 
   testApp('UC-25: a chosen account that is archived is not replaced silently', (
     tester,

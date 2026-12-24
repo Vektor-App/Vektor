@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
@@ -58,7 +59,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   );
 
   /// Null until another one is chosen.
-  String? _accountId;
+  Account? _account;
 
   /// On the clocks of the user.
   late var _moment = _wasAt;
@@ -99,7 +100,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       data: data,
       timeZone: timeZone,
       title: texts.transactionEdit,
-      chosen: _accountId ?? transaction.accountId,
+      chosen: _account,
+      ownId: current.accountId,
       builder: (context, shown, account, {required isGone}) {
         final typed = AmountField.parse(_amount.text, currency);
         final hasAmount = typed != null && typed.minor > 0;
@@ -114,17 +116,19 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         final isOtherTime = time != (hour: _wasAt.hour, minute: _wasAt.minute);
         final hasMoved = isOtherDay || isOtherTime;
         final isFuture = hasMoved && _moment.isAfter(shown.now);
+        // Also when the transaction is there already: after a lost answer the
+        // same command goes again.
         final isOtherAccount =
-            _accountId != null && _accountId != transaction.accountId;
-        // The one of the transaction can stay, also in the archive.
-        final isAccountGone = isGone && isOtherAccount;
+            _account != null &&
+            (account.id != current.accountId ||
+                account.id != transaction.accountId);
         final now = placeOf(current, currency);
         final nowAt = inTimeZone(now.at, timeZone);
         final isChanged = amount != _was || hasMoved || isOtherAccount;
 
         return CommandForm(
           data: data,
-          command: !hasAmount || isAccountGone || isFuture || !isChanged
+          command: !hasAmount || isGone || isFuture || !isChanged
               ? null
               : (id) => EditTransaction(
                   id,
@@ -136,7 +140,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 ),
           missing: !hasAmount
               ? texts.thresholdMissing
-              : isAccountGone
+              : isGone
               ? texts.entryAccountMissing
               : isFuture
               ? texts.entryFutureMissing
@@ -193,8 +197,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   AccountField(
                     accounts: shown.accounts,
                     value: account,
-                    error: isAccountGone ? texts.entryAccountGone : null,
-                    onChanged: (id) => setState(() => _accountId = id),
+                    error: isGone ? texts.entryAccountGone : null,
+                    onChanged: (account) => setState(() => _account = account),
                   ),
                   MomentField(
                     moment: _moment,
@@ -206,13 +210,13 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 ],
               ),
             ),
-            if (isChanged && !isFuture && !isAccountGone)
+            if (isChanged && !isFuture && !isGone)
               BalanceEffect(
                 shown: shown,
                 timeZone: timeZone,
                 was: now,
                 becomes: (
-                  accountId: isOtherAccount ? account.id : now.accountId,
+                  accountId: account.id,
                   amount: amount == _was ? now.amount : amount,
                   at: hasMoved
                       ? atClock(

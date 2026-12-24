@@ -19,11 +19,7 @@ class Change {
           entity: fields.required('entity', readString),
           id: fields.required('id', readUuid),
           op: fields.required('op', readEnum(ChangeOp.values)),
-          row: fields.optional(
-            'row',
-            (json, at) =>
-                json is Map<String, Object?> ? json : throw at.invalid(),
-          ),
+          row: fields.optional('row', readJsonObject),
         ),
       );
 

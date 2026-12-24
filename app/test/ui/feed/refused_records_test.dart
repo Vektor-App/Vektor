@@ -3,12 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/feed/can_spend.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
+import 'package:vektor_app/src/ui/feed/forecast_chart.dart';
+import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/forecast.dart';
 import '../entry/entry_support.dart';
 
 /// Presses "Discard" at the record [index] and in the question.
@@ -309,6 +313,53 @@ void main() {
     await app.waitFor(find.text('Add an account'));
     expect(find.textContaining('Not sent: '), findsOneWidget);
   });
+
+  testApp(
+    'AC-143: what was not sent, the number, what was sent and reviewed, in '
+    'one column and in two',
+    (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      app.server
+        ..editFeed = withForecast
+        ..change();
+      await app.waitFor(find.byType(PayoutRoad));
+      await refuse(tester, app, '30');
+      await reviewElsewhere(app, card);
+      app.session.data.addSent(
+        const FlushReport(sent: 40, failed: 0, wasLongOffline: true),
+      );
+      await app.waitFor(find.text('40 records sent'));
+
+      final left = [
+        find.textContaining('Not sent: the account'),
+        find.byType(CanSpendBlock),
+        find.text('40 records sent'),
+        find.text('Already reviewed on another device'),
+      ];
+      final forecast = [find.byType(ForecastChart), find.byType(PayoutRoad)];
+      void expectOrder(List<Finder> blocks) {
+        for (var i = 1; i < blocks.length; i++) {
+          expect(
+            tester.getRect(blocks[i]).top,
+            greaterThanOrEqualTo(tester.getRect(blocks[i - 1]).bottom),
+            reason: '${blocks[i]}',
+          );
+        }
+      }
+
+      expectOrder([...left, ...forecast]);
+
+      tester.view.physicalSize = const Size(1440, 900);
+      await tester.pumpAndSettle();
+      expectOrder(left);
+      expectOrder(forecast);
+      final chart = tester.getRect(forecast.first);
+      for (final block in left) {
+        expect(tester.getRect(block).right, lessThan(chart.left));
+      }
+      expect(chart.top, lessThan(tester.getRect(left[1]).top));
+    },
+  );
 
   testApp('several refused records in Russian, in a large font', (
     tester,

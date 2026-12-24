@@ -186,6 +186,10 @@
 | 2026-12-24 | The states of the components are in the code and in `docs/ui/components/`: one place sets them, a test checks colour, shape, outline and padding in both themes; the focus of a field with an error has the accent outline; the selected section of the bottom bar has a soft fill | user | docs/ui.md |
 | 2026-12-24 | Theme setting: as in the system (default), light, dark; chosen per device, not per account | user | docs/spec.md, docs/design.md §4.6, docs/ui.md |
 | 2026-12-24 | The app takes the time zone rules from the package `timezone` of the version of the server, with all names (`latest_all`): the smaller sets miss 107 of them; +190 KB gzip on the web | orchestrator, to be confirmed by the user | docs/design.md §4.6 |
+| 2026-12-24 | The income and everyday spending of a future period are those in force on the expected date of its payout; the current period has the everyday amount in force today, or on the day before the payout while that is not confirmed | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
+| 2026-12-24 | A payment marked in advance is not deducted again in the forecast | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
+| 2026-12-24 | The forecast is empty without a payout schedule or an expected income; when the schedule ends, there are fewer than 12 payouts and the last period takes a month | orchestrator, to be confirmed by the user | docs/design.md §4.1, §4.5 |
+| 2026-12-24 | "Short by N" is the shortfall of the cautious variant, on the first such payout only | orchestrator (UC-7, AC-7) | docs/design.md §4.1 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -264,3 +268,4 @@
 | 18 — Manual ledger on the server | ✅ | all local commands green, 1 review round, 1 major finding fixed | the commands are added to `vektor_core` too; a difference below the threshold is not stored as a transaction; the same balance sent with another command id adds a snapshot, no money | 2026-12-24 |
 | 19 — Feed and "can spend" breakdown | ✅ | all local commands green | the numbers cannot be corrected in the state "cannot be calculated" until phase 20; phase 28 replaces `feedNoIncomeText`; phase 30 puts the names of the payments into the breakdown | 2026-12-24 |
 | 26 — Plan items and versions (server) | ✅ | all local commands green, 2 review rounds, 2 major findings fixed | the four commands are added to `vektor_core` too; the primary currency cannot change once a plan item exists; only payments, events and goals can be several | 2026-12-24 |
+| 27 — Forecaster | ✅ | all local commands green | the forecast is too high until the events and the "people and unexpected" line (31), the savings (33) and the debts (62) are deducted | 2026-12-24 |

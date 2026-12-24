@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:vektor_core/vektor_core.dart';
 
 import 'user_state.dart';
@@ -32,15 +34,38 @@ abstract final class PeriodCalendar {
   }
 
   /// [count] expected payouts: [from], the next one, keeps its date, the later
-  /// ones follow [schedule], one in each month (UC-3.1).
+  /// ones follow the schedule of [items] that is in force on their dates, one
+  /// in each month (UC-3.1). Fewer when the schedule ends.
   static List<LocalDate> expectedDates(
-    IncomeSchedule schedule,
+    Iterable<PlanItem> items,
     LocalDate from,
     int count,
-  ) => [
-    for (var i = 0; i < count; i++)
-      i == 0 ? from : _inMonth(_monthOf(from) + i, schedule.day),
-  ];
+  ) {
+    final schedules = [
+      for (final item in items)
+        if (item.versions.firstOrNull?.data is IncomeSchedule) item,
+    ];
+    // Nothing changes after the last version.
+    final last = [
+      from,
+      for (final item in schedules) item.versions.last.effectiveFrom,
+    ].map(_monthOf).reduce(max);
+    final dates = [from];
+
+    for (
+      var month = _monthOf(from) + 1;
+      dates.length < count && month < last + count;
+      month++
+    ) {
+      final inMonth = [
+        for (final item in schedules) ..._occurrencesIn(item, month),
+      ]..sort();
+
+      if (inMonth.isNotEmpty) dates.add(inMonth.first);
+    }
+
+    return dates;
+  }
 
   /// The period that a transaction of [date] belongs to. Null before the first
   /// one.
@@ -86,9 +111,9 @@ abstract final class PeriodCalendar {
 /// The same day a month later, or the last day of that month.
 LocalDate monthAfter(LocalDate date) => _inMonth(_monthOf(date) + 1, date.day);
 
-/// Each version has its dates from its start until the next one. A payment that
-/// is due once a month stays so when its day changes: a date before the change
-/// is kept, and so is the old date when the new one is already in the past.
+/// Each version has its dates from its start until the next one. A payment or
+/// a payout that is once a month stays so when its day changes: a date before
+/// the change is kept, and so is the old date when the new one is already in the past.
 List<LocalDate> _occurrencesIn(PlanItem item, int month) {
   var dates = <LocalDate>[];
   PlanItemData? previous;
@@ -121,6 +146,7 @@ List<LocalDate> _occurrencesIn(PlanItem item, int month) {
 }
 
 bool _isOnceAMonth(PlanItemData? data) =>
+    data is IncomeSchedule ||
     data is MandatoryPayment && data.frequency is! SpecificDates;
 
 /// The month that the payments of every N periods are counted from: that of the
@@ -157,6 +183,7 @@ List<LocalDate> _datesIn(PlanItemData? data, int month, int? cycleStart) {
   bool isIn(LocalDate date) => _monthOf(date) == month;
 
   return switch (data) {
+    IncomeSchedule(:final day) => [_inMonth(month, day)],
     MandatoryPayment(:final frequency) => switch (frequency) {
       EveryPeriod(:final day) => [_inMonth(month, day)],
       // `from` is required for this frequency.

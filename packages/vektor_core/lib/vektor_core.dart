@@ -8,6 +8,7 @@ export 'src/errors/domain_error.dart';
 export 'src/feed_view/can_spend_view.dart';
 export 'src/feed_view/feed_view.dart';
 export 'src/feed_view/hints_view.dart';
+export 'src/feed_view/payout_view.dart';
 export 'src/feed_view/suggestion.dart';
 export 'src/feed_view/warning.dart';
 export 'src/limits.dart';

@@ -15,8 +15,8 @@ abstract final class CanSpendCalculator {
           if (BalanceCalculator.current(state, account.id) case final balance?)
             CanSpendItem(id: account.id, amount: balance.available),
       ]),
-      if (_payments(state, today) case final payments when payments.isNotEmpty)
-        _term(CanSpendTermKind.payments, state, payments),
+      if (_currentPayments(state, today) case final items when items.isNotEmpty)
+        _term(CanSpendTermKind.payments, state, items),
     ];
 
     return CanSpendView(
@@ -30,7 +30,7 @@ abstract final class CanSpendCalculator {
 
   /// The mandatory payments of the current period that are not settled. Without
   /// a payout schedule the period has no end: those of the month ahead.
-  static List<CanSpendItem> _payments(UserState state, LocalDate today) {
+  static List<CanSpendItem> _currentPayments(UserState state, LocalDate today) {
     final period = state.openPeriod;
     final opening = state.payouts
         .where((payout) => payout.id == period?.payoutId)
@@ -40,19 +40,27 @@ abstract final class CanSpendCalculator {
         : PeriodCalendar.firstItemDate(opening.dates);
     final to = period?.nextExpectedDate ?? monthAfter(today);
 
-    return [
-      for (final item in state.planItems)
-        if (!item.isArchived)
-          for (final date in PeriodCalendar.occurrences(item, from, to))
-            if (item.at(date) case final MandatoryPayment payment)
-              if (_left(state, item, payment, date) case final left?)
-                CanSpendItem(
-                  id: item.id,
-                  amount: Money(0, state.currency) - left,
-                  occurrence: date,
-                ),
-    ];
+    return payments(state, from, to);
   }
+
+  /// The mandatory payments from [from] up to [to], without [to], that are not
+  /// settled.
+  static List<CanSpendItem> payments(
+    UserState state,
+    LocalDate from,
+    LocalDate to,
+  ) => [
+    for (final item in state.planItems)
+      if (!item.isArchived)
+        for (final date in PeriodCalendar.occurrences(item, from, to))
+          if (item.at(date) case final MandatoryPayment payment)
+            if (_left(state, item, payment, date) case final left?)
+              CanSpendItem(
+                id: item.id,
+                amount: Money(0, state.currency) - left,
+                occurrence: date,
+              ),
+  ];
 
   /// What is still to pay of [payment] of [date]. Null when nothing is: a mark
   /// closes the payment, whatever was paid. A deviation of the open period

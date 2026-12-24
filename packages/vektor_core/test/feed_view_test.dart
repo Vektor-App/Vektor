@@ -56,6 +56,33 @@ Map<String, Object?> _full() => {
     'delayed': false,
     'balanceAsOf': '2026-12-20T22:59:59.000Z',
   },
+  'payouts': [
+    {
+      'expectedDate': '2027-01-15',
+      'income': {'usual': _eur(240000), 'cautious': _eur(180000)},
+      'deductions': [
+        {
+          'kind': 'payments',
+          'amount': _eur(-30000),
+          'items': [
+            {'id': _id, 'amount': _eur(-30000), 'occurrence': '2027-01-20'},
+          ],
+        },
+        {
+          'kind': 'everyday',
+          'amount': _eur(-90000),
+          'items': [
+            {'id': _id, 'amount': _eur(-90000)},
+          ],
+        },
+      ],
+      'freeBalance': {'usual': _eur(50000), 'cautious': _eur(-10000)},
+      'marks': [
+        {'type': 'delayed'},
+        {'type': 'shortBy', 'amount': _eur(10000)},
+      ],
+    },
+  ],
   'warnings': [
     {
       'type': 'silence',
@@ -118,6 +145,7 @@ void main() {
   test('a list or a block that is missing is empty', () {
     final feed = FeedView.fromJson(_first());
 
+    expect(feed.payouts, isEmpty);
     expect(feed.warnings, isEmpty);
     expect(feed.suggestions, isEmpty);
     expect(feed.hints.everyday.amount, isNull);
@@ -138,6 +166,15 @@ void main() {
     (json['suggestions']! as List<Object?>).insert(0, {'type': 'rocket'});
     ((json['canSpend']! as Map<String, Object?>)['terms']! as List<Object?>)
         .insert(0, {'kind': 'rockets', 'amount': _eur(1), 'items': <int>[]});
+    final payout =
+        (json['payouts']! as List<Object?>).single! as Map<String, Object?>;
+    payout['rockets'] = 1;
+    (payout['deductions']! as List<Object?>).insert(0, {
+      'kind': 'rockets',
+      'amount': _eur(1),
+      'items': <int>[],
+    });
+    (payout['marks']! as List<Object?>).insert(0, {'type': 'rocket'});
 
     expect(FeedView.fromJson(json).toJson(), _full());
   });

@@ -639,6 +639,20 @@ void main() {
       expect(await nextPayout(), '2027-01-15');
     });
 
+    test('a payment does not keep the payout of an undone one', () async {
+      await added(rent(300, _everyMonth(28)), '2026-12-24');
+      final first = await added(schedule(25), '2026-12-24');
+      await ok(revise(first, schedule(28), '2026-12-24'));
+      await finishSetup();
+      expect(await nextPayout(), '2026-12-28');
+
+      await ok(undo(first));
+      await ok(undo(first));
+      expect(await nextPayout(), isNull);
+      await added(schedule(5), '2026-12-24');
+      expect(await nextPayout(), '2027-01-05');
+    });
+
     test('of two planned ones only the first counts', () async {
       await finishSetup();
       final first = await added(schedule(10), '2027-01-05');

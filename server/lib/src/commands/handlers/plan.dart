@@ -208,7 +208,11 @@ class PlanHandler implements CommandHandler {
     final today = state.timeZone.dateOf(_clock.now());
     final next = period.nextExpectedDate;
     final was = _item(state, changed.id);
-    final others = state.planItems.where((item) => item.id != changed.id);
+    final others = state.planItems.where(
+      (item) =>
+          item.id != changed.id &&
+          item.made.firstOrNull?.data is IncomeSchedule,
+    );
     final isStarted =
         was != null && _hasStarted(was, today) && _hasStarted(changed, today);
     final isOwn = was != null && next != null && _pays(was, next);

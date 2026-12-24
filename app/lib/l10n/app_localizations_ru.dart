@@ -178,6 +178,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newPasswordWrong => 'Неверный пароль. Пароль не изменён.';
 
   @override
+  String get newPasswordDone => 'Пароль изменён';
+
+  @override
   String newPasswordSuspended(DateTime time) {
     final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
     final String timeString = timeDateFormat.format(time);
@@ -394,6 +397,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Уже есть счёт, поэтому основная валюта остаётся прежней.';
 
   @override
+  String get mainCurrencyLocked => 'Её не изменить: уже есть счёт.';
+
+  @override
+  String get mainCurrencyMissing => 'Выберите основную валюту.';
+
+  @override
   String get timeZone => 'Часовой пояс';
 
   @override
@@ -405,6 +414,12 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get timeZoneRefused =>
       'Сервер не знает этот часовой пояс. Выберите другой.';
+
+  @override
+  String get timeZoneMissing => 'Выберите часовой пояс.';
+
+  @override
+  String get timeZoneSearchHint => 'По-английски, например Europe/Warsaw.';
 
   @override
   String get setupResumed => 'В прошлый раз вы остановились здесь';
@@ -448,6 +463,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get thresholdFrom => 'От этой суммы';
 
   @override
+  String get thresholdMissing => 'Введите сумму больше нуля.';
+
+  @override
   String get amountRefused => 'Сервер не принял эту сумму.';
 
   @override
@@ -455,6 +473,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accounts => 'Счета';
+
+  @override
+  String get accountsNone => 'Пока нет счетов';
 
   @override
   String accountsCount(int count) {
@@ -473,16 +494,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addAccount => 'Добавить счёт';
 
   @override
+  String get addAccountLater => 'Добавить позже';
+
+  @override
   String get accountNew => 'Новый счёт';
 
   @override
   String get accountBalance => 'На нём сейчас';
 
   @override
+  String get accountBalanceMissing =>
+      'Введите, сколько на нём сейчас, можно 0.';
+
+  @override
   String get accountName => 'Название';
 
   @override
   String get accountNameRefused => 'В названии не больше 200 символов.';
+
+  @override
+  String get accountNameMissing => 'Введите название.';
 
   @override
   String get accountType => 'Тип';
@@ -565,4 +596,31 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get feedNoAccountsText =>
       'Лента начинается с того, что у вас есть сейчас.';
+
+  @override
+  String get feedSoon => 'Скоро здесь будет лента';
+
+  @override
+  String get feedSoonText =>
+      'Сколько можно тратить до выплаты и ваши операции. Счета сейчас здесь: Ещё › Счета.';
+
+  @override
+  String get reviewSoon => 'Скоро здесь будет разбор';
+
+  @override
+  String get reviewSoonText =>
+      'Крупные траты и другие операции, которым нужно ваше решение.';
+
+  @override
+  String get planSoon => 'Скоро здесь будет план';
+
+  @override
+  String get planSoonText =>
+      'Доход, обязательные платежи, повседневные траты и события года.';
+
+  @override
+  String get savingsSoon => 'Скоро здесь будут копилки';
+
+  @override
+  String get savingsSoonText => 'Цели, подушка безопасности и взносы в них.';
 }

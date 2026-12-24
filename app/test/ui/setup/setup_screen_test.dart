@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
+import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
@@ -77,7 +78,9 @@ void main() {
     expect(find.text('Same as on this device'), findsOneWidget);
     // The currency has no default.
     expect(app.canSubmit, isFalse);
+    expect(find.text('Choose the main currency.'), findsOneWidget);
     await chooseCurrency(tester, app);
+    expect(find.text('Choose the main currency.'), findsNothing);
     await app.submit();
 
     await app.waitFor(find.text('Your accounts'));
@@ -104,9 +107,11 @@ void main() {
     await app.waitFor(find.text('What is a large expense for you?'));
     expect(payload(app), {'setupStep': 'threshold'});
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter an amount above zero.'), findsOneWidget);
     await tester.enterText(app.field('From this amount'), '0');
     await tester.pump();
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter an amount above zero.'), findsOneWidget);
     await tester.enterText(app.field('From this amount'), '200');
     await tester.pump();
     // The Enter key.
@@ -136,6 +141,7 @@ void main() {
     await openSetup(app, deviceTimeZone: null);
     await chooseCurrency(tester, app);
     expect(app.canSubmit, isFalse);
+    expect(find.text('Choose the time zone.'), findsOneWidget);
 
     await choose(tester, app, 'Time zone', 'new y', 'America/New York');
     expect(find.text('Same as on this device'), findsNothing);
@@ -222,6 +228,7 @@ void main() {
     await app.waitFor(find.text('Try again'));
 
     await app.tap(find.text('Русский'));
+    expect(find.text('Продолжить'), findsOneWidget);
     await app.goOnline();
     await app.submit();
 
@@ -374,7 +381,8 @@ void main() {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
     });
-    await app.submit();
+    await app.waitFor(find.text('Добавить позже'));
+    await app.tap(find.text('Добавить позже'));
     await app.waitFor(find.text('Шаг 3 из 4'));
     // The accounts step has nothing to save.
     expect(app.server.applied, hasLength(1));
@@ -418,7 +426,8 @@ void main() {
   ) async {
     await openSetup(app, step: 'threshold');
     await goBack(app);
-    await app.submit();
+    await app.waitFor(find.text('Add later'));
+    await app.tap(find.text('Add later'));
     await app.waitFor(find.text('Step 3 of 4'));
     expect(find.text('You stopped here last time'), findsNothing);
     await tester.enterText(app.field('From this amount'), '200');
@@ -441,6 +450,7 @@ void main() {
 
     await choose(tester, app, 'Main currency', 'jpy', 'JPY ¥');
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter an amount above zero.'), findsOneWidget);
     await tester.enterText(app.field('Large expense from'), '30000');
     await tester.pump();
     await app.submit();
@@ -454,30 +464,28 @@ void main() {
       },
     });
 
-    // The server decides: with an account it is too late.
+    // With an account it is too late.
     app.server
       ..addAccount('Cash')
       ..change();
     await app.waitFor(find.text('Cash'));
     await goBack(app);
-    await choose(tester, app, 'Main currency', 'eur', 'EUR €');
-    await tester.enterText(app.field('Large expense from'), '200');
-    await tester.pump();
-    await app.submit();
     await app.waitFor(
-      find.text(
-        'There is already an account, so the main currency stays as it was.',
-      ),
+      find.text('It cannot be changed: there is already an account.'),
     );
-    expect(find.text('EUR €'), findsOneWidget);
-    expect(app.server.settings['primary_currency'], 'JPY');
-
-    // The way out: the saved one again.
-    await choose(tester, app, 'Main currency', 'jpy', 'JPY ¥');
-    expect(find.text('Large expense from'), findsNothing);
+    expect(
+      find.descendant(
+        of: choiceOf('Main currency'),
+        matching: find.byIcon(Icons.chevron_right_rounded),
+      ),
+      findsNothing,
+    );
+    await app.tap(choiceOf('Main currency'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search'), findsNothing);
     await app.submit();
     await app.waitFor(find.text('Step 2 of 4'));
-    expect(app.server.accounts, hasLength(1));
+    expect(app.server.settings['primary_currency'], 'JPY');
   });
 
   testApp('the back button of the system and Esc go one step back', (
@@ -498,6 +506,7 @@ void main() {
     expect(find.text('Step 2 of 4'), findsOneWidget);
 
     // Not two steps from a screen above.
+    await app.waitFor(find.text('Add an account'));
     await app.tap(find.text('Add an account'));
     await app.waitFor(find.byType(AccountFormScreen));
     expect(await tester.binding.handlePopRoute(), isTrue);
@@ -870,5 +879,137 @@ void main() {
       expect(button.right - text.right, greaterThanOrEqualTo(12));
       expect(text.left, tester.getTopLeft(find.text('Cash')).dx);
     }
+  });
+
+  testApp('an account of another device: only the saved currency is left', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, step: 'income');
+    await goBack(app);
+    await goBack(app);
+    await goBack(app);
+    await choose(tester, app, 'Main currency', 'jpy', 'JPY ¥');
+    await tester.enterText(app.field('Large expense from'), '30000');
+    await tester.pump();
+    app.server.addAccount('Cash');
+
+    await app.submit();
+    await app.waitFor(
+      find.text(
+        'There is already an account, so the main currency stays as it was.',
+      ),
+    );
+    app.server.change();
+    await choose(tester, app, 'Main currency', 'eur', 'EUR €');
+
+    await app.waitFor(
+      find.text('It cannot be changed: there is already an account.'),
+    );
+    expect(app.canSubmit, isTrue);
+  });
+
+  testApp('the accounts step without accounts: add one, or later', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, step: 'accounts');
+    await app.waitFor(find.text('No accounts yet'));
+    expect(find.text('Continue'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Add an account'), findsOneWidget);
+
+    await app.submit();
+    await app.waitFor(find.byType(AccountFormScreen));
+    await tester.enterText(app.field('On it right now'), '0');
+    await tester.enterText(app.field('Name'), 'Cash');
+    await tester.pump();
+    await app.submit();
+    await app.waitFor(find.widgetWithText(FilledButton, 'Continue'));
+    expect(find.text('Add later'), findsNothing);
+
+    // Added by mistake.
+    await app.tap(find.byTooltip('Delete Cash'));
+    await app.waitFor(find.byType(DeleteAccountScreen));
+    await app.submit();
+    await app.waitFor(find.text('No accounts yet'));
+    expect(app.server.accounts, isEmpty);
+
+    app.server.isOnline = false;
+    await app.tap(find.text('Add later'));
+    await app.waitFor(find.text('Try again'));
+    await app.goOnline();
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.text('Step 3 of 4'));
+    expect(payload(app), {'setupStep': 'threshold'});
+  });
+
+  testApp('the refusal for a missing connection goes when it is back', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, step: 'income');
+    await app.goOffline();
+    await app.submit();
+    await app.waitFor(find.text('Server connection needed'));
+
+    await app.goOnline();
+    await app.waitUntil(
+      () => find.text('Server connection needed').evaluate().isEmpty,
+    );
+
+    expect(find.text('Later'), findsOneWidget);
+    expect(app.server.applied, isEmpty);
+  });
+
+  testApp('a currency is found by its name in both languages', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, locale: const Locale('ru', 'PL'));
+    await app.tap(choiceOf('Основная валюта'));
+    await tester.pumpAndSettle();
+
+    // The one of the region, then the usual ones, then by name.
+    final codes = ['PLN zł', 'EUR €', r'USD $', 'AUD'];
+    final tops = [
+      for (final code in codes)
+        tester.getTopLeft(find.textContaining(code).first).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.text('польский злотый'), findsOneWidget);
+
+    for (final (text, value) in [
+      ('евро', 'EUR €'),
+      ('Euro', 'EUR €'),
+      ('российский рубль', 'RUB ₽'),
+      ('russian rub', 'RUB ₽'),
+      ('usd', r'USD $'),
+    ]) {
+      await tester.enterText(app.field('Поиск'), text);
+      await tester.pump();
+      expect(find.text(value), findsOneWidget, reason: text);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+    }
+    await tester.enterText(app.field('Поиск'), 'рубль');
+    await tester.pump();
+    expect(find.text('RUB ₽'), findsOneWidget);
+    expect(find.text('белорусский рубль'), findsOneWidget);
+  });
+
+  testApp('the chosen time zone and the one of the device come first', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app);
+    await choose(tester, app, 'Time zone', 'kyiv', 'Europe/Kyiv');
+    await app.tap(choiceOf('Time zone'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('In English, for example Europe/Warsaw.'), findsOneWidget);
+    final tops = [
+      for (final zone in ['Europe/Kyiv', 'Europe/Berlin', 'Africa/Abidjan'])
+        tester.getTopLeft(find.text(zone)).dy,
+    ];
+    expect(tops, [...tops]..sort());
   });
 }

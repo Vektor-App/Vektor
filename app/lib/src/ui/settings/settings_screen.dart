@@ -9,6 +9,8 @@ import '../entry.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 import 'currency_screen.dart';
 import 'language_field.dart';
 import 'language_screen.dart';
@@ -17,17 +19,37 @@ import 'threshold_form.dart';
 import 'time_zone_field.dart';
 import 'time_zone_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.data, super.key});
 
   final UserData data;
 
   @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  /// Is said until the next action.
+  var _isPasswordChanged = false;
+
+  Future<void> _handlePassword() async {
+    setState(() => _isPasswordChanged = false);
+    final isChanged = await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<bool>(builder: (_) => const NewPasswordScreen()));
+
+    if (mounted) setState(() => _isPasswordChanged = isChanged ?? false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    void open(Widget screen) =>
-        Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    final data = widget.data;
+    void open(Widget screen) {
+      setState(() => _isPasswordChanged = false);
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => screen));
+    }
 
     return StreamBuilder(
       stream: data.settings,
@@ -97,11 +119,20 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            // Where the user has just tapped.
+            if (_isPasswordChanged)
+              Semantics(
+                liveRegion: true,
+                child: WarningBlock(
+                  tone: Tone.ok,
+                  title: texts.newPasswordDone,
+                ),
+              ),
             AppCard(
               hasRows: true,
               child: Entry(
                 title: texts.newPasswordTitle,
-                onTap: () => open(const NewPasswordScreen()),
+                onTap: _handlePassword,
               ),
             ),
           ],

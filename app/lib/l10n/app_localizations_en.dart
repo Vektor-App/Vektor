@@ -179,6 +179,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wrong password. The password was not changed.';
 
   @override
+  String get newPasswordDone => 'The password is changed';
+
+  @override
   String newPasswordSuspended(DateTime time) {
     final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
     final String timeString = timeDateFormat.format(time);
@@ -392,6 +395,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'There is already an account, so the main currency stays as it was.';
 
   @override
+  String get mainCurrencyLocked =>
+      'It cannot be changed: there is already an account.';
+
+  @override
+  String get mainCurrencyMissing => 'Choose the main currency.';
+
+  @override
   String get timeZone => 'Time zone';
 
   @override
@@ -403,6 +413,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get timeZoneRefused =>
       'The server does not know this time zone. Choose another one.';
+
+  @override
+  String get timeZoneMissing => 'Choose the time zone.';
+
+  @override
+  String get timeZoneSearchHint => 'In English, for example Europe/Warsaw.';
 
   @override
   String get setupResumed => 'You stopped here last time';
@@ -447,6 +463,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thresholdFrom => 'From this amount';
 
   @override
+  String get thresholdMissing => 'Enter an amount above zero.';
+
+  @override
   String get amountRefused => 'The server has not accepted this amount.';
 
   @override
@@ -454,6 +473,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accounts => 'Accounts';
+
+  @override
+  String get accountsNone => 'No accounts yet';
 
   @override
   String accountsCount(int count) {
@@ -470,16 +492,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccount => 'Add an account';
 
   @override
+  String get addAccountLater => 'Add later';
+
+  @override
   String get accountNew => 'New account';
 
   @override
   String get accountBalance => 'On it right now';
 
   @override
+  String get accountBalanceMissing => 'Enter what is on it, 0 is fine.';
+
+  @override
   String get accountName => 'Name';
 
   @override
   String get accountNameRefused => 'A name has at most 200 characters.';
+
+  @override
+  String get accountNameMissing => 'Enter a name.';
 
   @override
   String get accountType => 'Type';
@@ -561,4 +592,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedNoAccountsText => 'The feed starts from what you have now.';
+
+  @override
+  String get feedSoon => 'The feed will be here soon';
+
+  @override
+  String get feedSoonText =>
+      'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.';
+
+  @override
+  String get reviewSoon => 'The review will be here soon';
+
+  @override
+  String get reviewSoonText =>
+      'Large expenses and other transactions that need your decision.';
+
+  @override
+  String get planSoon => 'The plan will be here soon';
+
+  @override
+  String get planSoonText =>
+      'Income, mandatory payments, everyday spending and events of the year.';
+
+  @override
+  String get savingsSoon => 'The savings will be here soon';
+
+  @override
+  String get savingsSoonText =>
+      'Goals, the emergency cushion and what goes into them.';
 }

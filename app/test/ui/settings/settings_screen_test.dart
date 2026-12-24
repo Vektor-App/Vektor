@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,8 @@ import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 import 'package:vektor_app/src/ui/settings/time_zone_screen.dart';
 
 import '../../support/app_harness.dart';
+
+const _command = 'POST /v1/commands';
 
 void main() {
   Future<void> openSettings(
@@ -40,9 +44,9 @@ void main() {
     await app.tap(find.text('Язык'));
     await tester.pumpAndSettle();
     await app.tap(find.text('English'));
-    await app.submit();
+    await app.waitUntil(() => app.server.settings['language'] == 'en');
+    await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('1,200.50'));
-    expect(app.server.settings['language'], 'en');
   });
 
   testApp('the language of the account counts, not the one of the device', (
@@ -97,26 +101,6 @@ void main() {
     );
   });
 
-  testApp('without a connection a setting stays as it was', (
-    tester,
-    app,
-  ) async {
-    await openSettings(app);
-    await app.tap(find.text('Language'));
-    await tester.pumpAndSettle();
-    await app.tap(find.text('Русский'));
-    await app.goOffline();
-
-    await app.submit();
-
-    await app.waitFor(find.text('Нужно соединение с сервером'));
-    expect(app.server.requests, isNot(contains('POST /v1/commands')));
-    expect(await tester.runAsync(app.session.db.countUnsent), 0);
-    await app.tap(find.byTooltip('Назад'));
-    await tester.pumpAndSettle();
-    expect(find.text('Language'), findsOneWidget);
-  });
-
   testApp('the password is changed from here', (tester, app) async {
     await openSettings(app);
 
@@ -124,7 +108,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NewPasswordScreen), findsOneWidget);
-    expect(find.text('Current password'), findsOneWidget);
+    await tester.enterText(app.field('Current password'), password);
+    await tester.enterText(app.field('New password'), 'another horse');
+    await tester.enterText(app.field('Repeat it'), 'another horse');
+    await tester.pump();
+    await app.submit();
+    await app.waitFor(find.text('The password is changed').hitTestable());
+    expect(find.byType(NewPasswordScreen), findsNothing);
+
+    // Only until the next action.
+    await app.tap(find.text('Change the password'));
+    await tester.pumpAndSettle();
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('The password is changed'), findsNothing);
   });
 
   testApp('the main currency can be changed until there is an account', (
@@ -143,6 +140,7 @@ void main() {
     await app.tap(find.text('JPY ¥'));
     await tester.pumpAndSettle();
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter an amount above zero.'), findsOneWidget);
     await tester.enterText(app.field('Large expense from'), '30000');
     await tester.pump();
     await app.submit();
@@ -194,24 +192,108 @@ void main() {
     expect(find.text('30000'), findsOneWidget);
   });
 
-  testApp('a chosen language is shown at once and forgotten without saving', (
-    tester,
-    app,
-  ) async {
+  Future<void> openLanguage(WidgetTester tester, AppHarness app) async {
     await openSettings(app);
     await app.tap(find.text('Language'));
     await tester.pumpAndSettle();
-    final state = tester.state(find.byType(LanguageScreen));
+    expect(find.byType(LanguageScreen), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+  }
+
+  testApp('a language is saved by the tap', (tester, app) async {
+    await openLanguage(tester, app);
+    final ids = <String>[];
+    final answer = Completer<void>();
+    app.server
+      ..onCommand = ids.add
+      ..before = (request) async {
+        if (request == _command) await answer.future;
+      };
+
+    // The one that is already used.
+    await app.tap(find.text('English'));
+    expect(ids, isEmpty);
 
     await app.tap(find.text('Русский'));
-    expect(find.text('Сохранить'), findsOneWidget);
     expect(find.text('Язык'), findsNWidgets(2));
-    expect(tester.state(find.byType(LanguageScreen)), same(state));
+    expect(find.text('Сохраняем'), findsOneWidget);
+    answer.complete();
+    await app.waitUntil(() => find.text('Сохраняем').evaluate().isEmpty);
+    expect(find.text('Язык'), findsNWidgets(2));
+    expect(app.server.applied.single['payload'], {'language': 'ru'});
 
+    // The same one again later is a new command.
+    await app.tap(find.text('English'));
+    await app.waitUntil(() => app.server.settings['language'] == 'en');
+    await app.waitFor(find.text('Language').first);
+    await app.waitUntil(() => find.text('Saving').evaluate().isEmpty);
+    await app.tap(find.text('Русский'));
+    await app.waitUntil(() => app.server.settings['language'] == 'ru');
+    expect(ids.toSet(), hasLength(3));
+    await app.waitUntil(() => find.text('Сохраняем').evaluate().isEmpty);
     await app.tap(find.byTooltip('Назад'));
-    await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('1,200.50'), findsOneWidget);
-    expect(app.server.applied, isEmpty);
+    await app.waitFor(find.text('Настройки'));
+  });
+
+  testApp('without a connection the language stays as it was', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    await app.goOffline();
+
+    await app.tap(find.text('Русский'));
+
+    await app.waitFor(find.text('Server connection needed'));
+    expect(find.text('Language'), findsNWidgets(2));
+    expect(app.server.requests, isNot(contains(_command)));
+    expect(await tester.runAsync(app.session.db.countUnsent), 0);
+
+    await app.goOnline();
+    await app.waitUntil(
+      () => find.text('Server connection needed').evaluate().isEmpty,
+    );
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testApp('a server that is away: the language goes back until it is saved', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    app.server.isOnline = false;
+
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('Server unavailable'));
+    expect(find.text('Language'), findsNWidgets(2));
+
+    await app.goOnline();
+    await app.tap(find.text('Try again'));
+    await app.waitUntil(() => app.server.settings['language'] == 'ru');
+    await app.waitUntil(() => find.text('Язык').evaluate().length == 2);
+    expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('a lost answer to a saved language: the same command again', (
+    tester,
+    app,
+  ) async {
+    await openLanguage(tester, app);
+    final ids = <String>[];
+    final sync = Completer<void>();
+    app.server
+      ..onCommand = ids.add
+      ..losesAnswerTo = _command
+      ..syncHeld = sync.future;
+    await app.tap(find.text('Русский'));
+    await app.waitFor(find.text('Server unavailable'));
+
+    await app.tap(find.text('Try again'));
+    await app.waitUntil(() => ids.length == 2);
+    expect(ids.toSet(), hasLength(1));
+    sync.complete();
+
+    await app.waitUntil(() => find.text('Язык').evaluate().length == 2);
+    expect(app.server.applied, hasLength(1));
   });
 }

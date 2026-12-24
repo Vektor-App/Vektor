@@ -5,6 +5,7 @@ import 'package:vektor_app/src/ui/amount_field.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/empty_state.dart';
+import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/labeled_field.dart';
 import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/sun_block.dart';
@@ -61,6 +62,60 @@ void main() {
     expect(button.right - action.right, 12);
     expect(action.left, tester.getTopLeft(find.text('Title')).dx);
     expect(action.left, tester.getTopLeft(find.text('Text')).dx);
+  });
+
+  testWidgets('a long value of an Entry goes under its name', (tester) async {
+    Future<(Rect, Rect)> show(double width) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: Entry(
+                  title: 'Часовой пояс',
+                  text: 'даты закрытых периодов не меняются',
+                  value: 'Europe/Berlin',
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return (
+        tester.getRect(find.text('Часовой пояс')),
+        tester.getRect(find.text('Europe/Berlin')),
+      );
+    }
+
+    final (name, value) = await show(600);
+    expect(value.left, greaterThan(name.right));
+    expect(value.top, lessThan(name.bottom));
+
+    final (large, under) = await show(300);
+    expect(under.top, greaterThanOrEqualTo(large.bottom));
+    expect(under.left, large.left);
+    expect(large.height, name.height);
+  });
+
+  testWidgets('the values of Entries end in one column', (tester) async {
+    await show(
+      tester,
+      Column(
+        children: [
+          Entry(title: 'A', value: 'one', onTap: () {}),
+          const Entry(title: 'B', value: 'two', onTap: null),
+        ],
+      ),
+    );
+
+    expect(
+      tester.getTopRight(find.text('two')).dx,
+      tester.getTopRight(find.text('one')).dx,
+    );
   });
 
   testWidgets('a field with a list shows that it has the focus', (

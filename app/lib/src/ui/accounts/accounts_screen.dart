@@ -39,6 +39,8 @@ class AccountsScreen extends StatelessWidget {
         ],
         children: [
           if (accounts == null) AppCard(child: Text(texts.devicesLoading)),
+          if (accounts?.isEmpty ?? false)
+            AppCard(child: Text(texts.accountsNone)),
           for (final (type, title) in [
             (AccountType.everyday, texts.accountsEveryday),
             (AccountType.savings, texts.accountsSavings),

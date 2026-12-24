@@ -57,7 +57,6 @@ class BackHeader extends StatelessWidget {
   const BackHeader({
     required this.title,
     this.subtitle,
-    this.tooltip,
     this.onBack,
     super.key,
   });
@@ -65,59 +64,60 @@ class BackHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  /// "Back" by default.
-  final String? tooltip;
-
   /// Closes the screen by default.
   final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 6,
+    children: [
+      BackArrow(onPressed: onBack ?? () => Navigator.of(context).pop()),
+      Expanded(
+        child: ScreenTitle(title: title, subtitle: subtitle),
+      ),
+    ],
+  );
+}
+
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle({required this.title, this.subtitle, super.key});
+
+  final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
 
-    return Row(
-      spacing: 6,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        BackArrow(
-          onPressed: onBack ?? () => Navigator.of(context).pop(),
-          tooltip: tooltip,
+        Semantics(
+          header: true,
+          child: Text(title, style: textTheme.titleLarge),
         ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(title, style: textTheme.titleLarge),
-              ),
-              if (subtitle case final subtitle?)
-                Text(
-                  subtitle,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
+        if (subtitle case final subtitle?)
+          Text(
+            subtitle,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
       ],
     );
   }
 }
 
 class BackArrow extends StatelessWidget {
-  const BackArrow({required this.onPressed, this.tooltip, super.key});
+  const BackArrow({required this.onPressed, super.key});
 
   /// Null: disabled.
   final VoidCallback? onPressed;
 
-  /// "Back" by default.
-  final String? tooltip;
-
   @override
   Widget build(BuildContext context) => IconButton(
     onPressed: onPressed,
-    tooltip: tooltip ?? AppLocalizations.of(context).back,
+    tooltip: AppLocalizations.of(context).back,
     icon: const Icon(Icons.chevron_left_rounded, size: 32),
   );
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
+import 'empty_state.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
 import 'section.dart';
@@ -13,7 +14,7 @@ const _wideFrom = 840.0;
 
 typedef SectionItem = ({IconData icon, String label});
 
-/// The main sections. "Review", "Plan" and "Savings" are still empty.
+/// The main sections. "Review", "Plan" and "Savings" only say what will be there.
 class MainScreen extends StatefulWidget {
   const MainScreen({required this.session, required this.settings, super.key});
 
@@ -43,8 +44,10 @@ class _MainScreenState extends State<MainScreen> {
     final MainScreen(:session, :settings) = widget;
     final section = switch (_selected) {
       0 => FeedSection(data: session.data, currency: settings.primaryCurrency!),
-      4 => MoreSection(session: session, settings: settings),
-      final index => Section(title: items[index].label),
+      1 => _soon(texts.review, texts.reviewSoon, texts.reviewSoonText),
+      2 => _soon(texts.plan, texts.planSoon, texts.planSoonText),
+      3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
+      _ => MoreSection(session: session, settings: settings),
     };
 
     return Scaffold(
@@ -73,6 +76,12 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 }
+
+/// What will be in a section that is not made yet.
+Widget _soon(String section, String title, String text) => Section(
+  title: section,
+  child: EmptyState(title: title, text: text),
+);
 
 /// The sections on a phone.
 class BottomBar extends StatelessWidget {
@@ -111,11 +120,16 @@ class BottomBar extends StatelessWidget {
                       children: [
                         Icon(icon, size: 22, color: color),
                         // Long words and large fonts keep one line.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            style: textTheme.labelSmall?.copyWith(color: color),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: color,
+                              ),
+                            ),
                           ),
                         ),
                       ],

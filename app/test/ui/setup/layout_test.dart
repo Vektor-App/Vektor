@@ -41,14 +41,18 @@ void main() {
     await check('currencies');
     await open(find.byIcon(Icons.chevron_left_rounded));
 
+    server.settings.addAll({
+      'primary_currency': 'EUR',
+      'time_zone': 'America/Argentina/Buenos_Aires',
+    });
+    goTo('accounts');
+    await app.waitFor(find.byType(TextButton));
+    await check('no accounts');
+
     server
       ..addAccount('Повседневная карта с длинным названием', minor: -123456789)
       ..addAccount('Подушка', type: 'savings', minor: 99999999999999)
-      ..settings.addAll({
-        'primary_currency': 'EUR',
-        'time_zone': 'America/Argentina/Buenos_Aires',
-      });
-    goTo('accounts');
+      ..change();
     await app.waitFor(find.textContaining('Подушка'));
     await check('accounts step');
 

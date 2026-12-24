@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/currency_names.dart';
 import '../../local/settings.dart';
+import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../choice_screen.dart';
 import '../in_language.dart';
@@ -36,8 +38,12 @@ class MainCurrencyChoice {
         : Thresholds(primary: amount);
   }
 
-  bool get isReady =>
-      _currency != null && (!needsThreshold || thresholds != null);
+  /// What to fill in, null when nothing.
+  String? missing(AppLocalizations texts) => _currency == null
+      ? texts.mainCurrencyMissing
+      : needsThreshold && thresholds == null
+      ? texts.thresholdMissing
+      : null;
 
   final _threshold = TextEditingController();
 
@@ -47,6 +53,7 @@ class MainCurrencyChoice {
 /// The main currency, and the threshold when another one needs it.
 class MainCurrencyField extends StatelessWidget {
   const MainCurrencyField({
+    required this.data,
     required this.choice,
     required this.onChanged,
     required this.errorOf,
@@ -60,6 +67,7 @@ class MainCurrencyField extends StatelessWidget {
     'thresholds': texts.amountRefused,
   };
 
+  final UserData data;
   final MainCurrencyChoice choice;
 
   /// [choice] has changed.
@@ -72,9 +80,15 @@ class MainCurrencyField extends StatelessWidget {
       context,
       ChoiceScreen(
         title: AppLocalizations.of(context).mainCurrency,
-        values: [...currencies.keys],
+        values: _currencyCodes(context),
         selected: choice.currency?.code,
         labelOf: currencyName,
+        noteOf: _titleOf,
+        searchOf: (code) {
+          final (:en, :ru) = currencyNames[code]!;
+
+          return '${currencyName(code)} $en $ru';
+        },
       ),
     );
 
@@ -97,12 +111,26 @@ class MainCurrencyField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.betweenCards,
       children: [
-        LabeledField.choice(
-          label: texts.mainCurrency,
-          value: currency == null ? texts.choose : currencyName(currency.code),
-          hint: texts.mainCurrencyHint,
-          error: errorOf('primaryCurrency'),
-          onTap: () => _handleTap(context),
+        StreamBuilder(
+          stream: data.hasAccounts,
+          builder: (context, snapshot) {
+            // Another one, chosen before the account came, can be changed back.
+            final isLocked =
+                snapshot.data == true &&
+                currency == choice._saved.primaryCurrency;
+
+            return LabeledField.choice(
+              label: texts.mainCurrency,
+              value: currency == null
+                  ? texts.choose
+                  : currencyName(currency.code),
+              hint: isLocked
+                  ? texts.mainCurrencyLocked
+                  : texts.mainCurrencyHint,
+              error: isLocked ? null : errorOf('primaryCurrency'),
+              onTap: isLocked ? null : () => _handleTap(context),
+            );
+          },
         ),
         if (choice.needsThreshold)
           AmountField(
@@ -117,6 +145,33 @@ class MainCurrencyField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The one of the region of the device, the euro and the dollar, then by name.
+List<String> _currencyCodes(BuildContext context) {
+  final region = View.of(context)
+      .platformDispatcher
+      .locales
+      .firstOrNull
+      ?.countryCode;
+  // By ISO 4217 a code starts with the one of its country.
+  final ofRegion = region == null
+      ? null
+      : currencies.keys.where((code) => code.startsWith(region)).lastOrNull;
+  String nameOf(String code) => _titleOf(context, code).toLowerCase();
+
+  return {
+    ?ofRegion,
+    'EUR',
+    'USD',
+    ...currencies.keys.toList()..sort((a, b) => nameOf(a).compareTo(nameOf(b))),
+  }.toList();
+}
+
+String _titleOf(BuildContext context, String code) {
+  final (:en, :ru) = currencyNames[code]!;
+
+  return Localizations.localeOf(context).languageCode == 'ru' ? ru : en;
 }
 
 /// `EUR €`, or only the code of a currency without a sign.

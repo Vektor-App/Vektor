@@ -63,6 +63,11 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
               currencyRole: CurrencyRole.primary,
               balance: balance,
             ),
+      missing: balance == null
+          ? texts.accountBalanceMissing
+          : name.isEmpty
+          ? texts.accountNameMissing
+          : null,
       header: (_) => BackHeader(
         title: texts.accountNew,
         onBack: () => Navigator.of(context).maybePop(),

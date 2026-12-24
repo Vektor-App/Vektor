@@ -25,11 +25,12 @@ class LabeledField extends StatelessWidget {
   }) : value = null,
        onTap = null;
 
-  /// The [value] is chosen from a list that [onTap] opens.
+  /// The [value] is chosen from a list that [onTap] opens. Null: it cannot be
+  /// changed.
   const LabeledField.choice({
     required this.label,
     required String this.value,
-    required VoidCallback this.onTap,
+    required this.onTap,
     this.hint,
     this.error,
     super.key,
@@ -107,7 +108,7 @@ class LabeledField extends StatelessWidget {
             )
           else
             Semantics(
-              button: true,
+              button: onTap != null,
               child: Material(
                 color: Theme.of(context).inputDecorationTheme.fillColor,
                 borderRadius: const BorderRadius.all(AppRadius.inner),
@@ -122,7 +123,8 @@ class LabeledField extends StatelessWidget {
                         Expanded(
                           child: Text(value, style: textTheme.bodyLarge),
                         ),
-                        const Icon(Icons.chevron_right_rounded),
+                        if (onTap != null)
+                          const Icon(Icons.chevron_right_rounded),
                       ],
                     ),
                   ),

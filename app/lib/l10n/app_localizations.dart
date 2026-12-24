@@ -387,6 +387,12 @@ abstract class AppLocalizations {
   /// **'Wrong password. The password was not changed.'**
   String get newPasswordWrong;
 
+  /// No description provided for @newPasswordDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is changed'**
+  String get newPasswordDone;
+
   /// No description provided for @newPasswordSuspended.
   ///
   /// In en, this message translates to:
@@ -717,6 +723,18 @@ abstract class AppLocalizations {
   /// **'There is already an account, so the main currency stays as it was.'**
   String get mainCurrencyRefused;
 
+  /// No description provided for @mainCurrencyLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be changed: there is already an account.'**
+  String get mainCurrencyLocked;
+
+  /// No description provided for @mainCurrencyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the main currency.'**
+  String get mainCurrencyMissing;
+
   /// No description provided for @timeZone.
   ///
   /// In en, this message translates to:
@@ -740,6 +758,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server does not know this time zone. Choose another one.'**
   String get timeZoneRefused;
+
+  /// No description provided for @timeZoneMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the time zone.'**
+  String get timeZoneMissing;
+
+  /// No description provided for @timeZoneSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In English, for example Europe/Warsaw.'**
+  String get timeZoneSearchHint;
 
   /// No description provided for @setupResumed.
   ///
@@ -819,6 +849,12 @@ abstract class AppLocalizations {
   /// **'From this amount'**
   String get thresholdFrom;
 
+  /// No description provided for @thresholdMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount above zero.'**
+  String get thresholdMissing;
+
   /// No description provided for @amountRefused.
   ///
   /// In en, this message translates to:
@@ -837,6 +873,12 @@ abstract class AppLocalizations {
   /// **'Accounts'**
   String get accounts;
 
+  /// No description provided for @accountsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No accounts yet'**
+  String get accountsNone;
+
   /// No description provided for @accountsCount.
   ///
   /// In en, this message translates to:
@@ -848,6 +890,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add an account'**
   String get addAccount;
+
+  /// No description provided for @addAccountLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Add later'**
+  String get addAccountLater;
 
   /// No description provided for @accountNew.
   ///
@@ -861,6 +909,12 @@ abstract class AppLocalizations {
   /// **'On it right now'**
   String get accountBalance;
 
+  /// No description provided for @accountBalanceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter what is on it, 0 is fine.'**
+  String get accountBalanceMissing;
+
   /// No description provided for @accountName.
   ///
   /// In en, this message translates to:
@@ -872,6 +926,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A name has at most 200 characters.'**
   String get accountNameRefused;
+
+  /// No description provided for @accountNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get accountNameMissing;
 
   /// No description provided for @accountType.
   ///
@@ -1022,6 +1082,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The feed starts from what you have now.'**
   String get feedNoAccountsText;
+
+  /// No description provided for @feedSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The feed will be here soon'**
+  String get feedSoon;
+
+  /// No description provided for @feedSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.'**
+  String get feedSoonText;
+
+  /// No description provided for @reviewSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The review will be here soon'**
+  String get reviewSoon;
+
+  /// No description provided for @reviewSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Large expenses and other transactions that need your decision.'**
+  String get reviewSoonText;
+
+  /// No description provided for @planSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan will be here soon'**
+  String get planSoon;
+
+  /// No description provided for @planSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Income, mandatory payments, everyday spending and events of the year.'**
+  String get planSoonText;
+
+  /// No description provided for @savingsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings will be here soon'**
+  String get savingsSoon;
+
+  /// No description provided for @savingsSoonText.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals, the emergency cushion and what goes into them.'**
+  String get savingsSoonText;
 }
 
 class _AppLocalizationsDelegate

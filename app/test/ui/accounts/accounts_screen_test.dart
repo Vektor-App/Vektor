@@ -92,10 +92,13 @@ void main() {
   ) async {
     await openForm(app);
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter what is on it, 0 is fine.'), findsOneWidget);
     await fill(tester, app, balance: '-', name: 'Loan');
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter what is on it, 0 is fine.'), findsOneWidget);
     await fill(tester, app, balance: '-1 200.5', name: '  ');
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter a name.'), findsOneWidget);
     await fill(tester, app, balance: '-1 200.5', name: 'Loan');
     await app.tap(find.text('Savings').last);
     await app.tap(find.byType(TextField).last);
@@ -166,6 +169,11 @@ void main() {
     expect(find.textContaining('will not be added twice'), findsOneWidget);
 
     await app.goOnline();
+    await app.waitUntil(
+      () => find.text('Server connection needed').evaluate().isEmpty,
+    );
+    expect(find.textContaining('will not be added twice'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     await app.submit();
     await app.waitFor(find.byType(AccountsScreen));
     expect(find.byType(AccountFormScreen), findsNothing);
@@ -406,7 +414,9 @@ void main() {
     );
     answer.complete();
     await app.waitUntil(() => app.server.accounts.isNotEmpty);
-    await app.act(() async {});
+    await app.waitUntil(
+      () => find.text('Adding', skipOffstage: false).evaluate().isEmpty,
+    );
     await tester.pumpAndSettle();
     // Added meanwhile, so there is no form to stay in.
     await app.tap(find.text('Stay'));
@@ -458,5 +468,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountsScreen), findsOneWidget);
+  });
+
+  testApp('without accounts the list says so', (tester, app) async {
+    await openAccounts(app);
+
+    await app.waitFor(find.text('No accounts yet'));
+    app.server
+      ..addAccount('Cash')
+      ..change();
+    await app.waitFor(find.text('Cash'));
+    expect(find.text('No accounts yet'), findsNothing);
   });
 }

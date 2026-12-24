@@ -7,7 +7,7 @@ import '../accounts/account_form_screen.dart';
 import '../empty_state.dart';
 import '../section.dart';
 
-/// Only the state without accounts so far.
+/// Only the state without accounts so far, else what will be here.
 class FeedSection extends StatelessWidget {
   const FeedSection({required this.data, required this.currency, super.key});
 
@@ -23,8 +23,14 @@ class FeedSection extends StatelessWidget {
     return StreamBuilder(
       stream: data.accounts,
       builder: (context, snapshot) {
-        if (snapshot.data?.isNotEmpty ?? true) {
-          return Section(title: texts.feed);
+        final accounts = snapshot.data;
+        if (accounts == null) return Section(title: texts.feed);
+
+        if (accounts.isNotEmpty) {
+          return Section(
+            title: texts.feed,
+            child: EmptyState(title: texts.feedSoon, text: texts.feedSoonText),
+          );
         }
 
         return Section(

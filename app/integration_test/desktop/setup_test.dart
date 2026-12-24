@@ -153,7 +153,7 @@ void main() {
       await waitFor(tester, find.text('Начнём с основного'));
       await tester.tap(find.text('English'));
       await waitFor(tester, find.text('Start with the basics'));
-      await choose(tester, 'Main currency', 'eur', 'EUR €');
+      await choose(tester, 'Main currency', 'euro', 'EUR €');
       // Not the one of the computer that runs the test.
       await choose(tester, 'Time zone', 'kyiv', 'Europe/Kyiv');
       await submit(tester);
@@ -173,6 +173,21 @@ void main() {
         type: 'Savings',
         shown: '-45.50',
       );
+      // Added by mistake.
+      await addAccount(
+        tester,
+        name: 'Extra',
+        balance: '7',
+        type: 'Everyday',
+        shown: '7.00',
+      );
+      await tester.tap(find.byTooltip('Delete Extra'));
+      await waitFor(tester, find.text('Delete the account?'));
+      await submit(tester);
+      await waitFor(tester, find.text('Your accounts'));
+      while (find.text('Extra').evaluate().isNotEmpty) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       await submit(tester);
       await waitFor(tester, find.text('What is a large expense for you?'));
 
@@ -186,16 +201,10 @@ void main() {
       await waitFor(tester, find.text('Your accounts'));
       await tester.tap(find.byTooltip('Back'));
       await waitFor(tester, find.text('Start with the basics'));
-      await choose(tester, 'Main currency', 'usd', r'USD $');
-      await submit(tester);
       await waitFor(
         tester,
-        find.text(
-          'There is already an account, '
-          'so the main currency stays as it was.',
-        ),
+        find.text('It cannot be changed: there is already an account.'),
       );
-      await choose(tester, 'Main currency', 'eur', 'EUR €');
       await submit(tester);
       await waitFor(tester, find.text('Your accounts'));
       await submit(tester);

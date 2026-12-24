@@ -68,8 +68,10 @@ void main() {
     tester,
     app,
   ) async {
+    app.server.addAccount('Cash');
     await app.show();
     await app.signIn();
+    await app.waitFor(find.textContaining('More › Accounts'));
 
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
       tester.view.physicalSize = size;
@@ -87,6 +89,13 @@ void main() {
         await tester.pump();
         // The title and the tab.
         expect(find.text(name), findsNWidgets(2));
+        final soon = find.textContaining('will be here soon');
+
+        if (name == 'More') {
+          expect(soon, findsNothing);
+        } else {
+          await app.waitFor(soon);
+        }
       }
     }
   });
@@ -120,6 +129,31 @@ void main() {
         tester.getRect(tabs.last).right,
         lessThanOrEqualTo(area.right - 8),
       );
+    }
+  });
+
+  testApp('the names of the tabs do not touch in a large font', (
+    tester,
+    app,
+  ) async {
+    await app.show(
+      locale: const Locale('ru'),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await app.signIn();
+
+    final names = [
+      for (final name in ['Лента', 'Разбор', 'План', 'Копилки', 'Ещё'])
+        tester.getRect(
+          find.descendant(
+            of: find.byType(BottomBar),
+            matching: find.text(name),
+          ),
+        ),
+    ];
+    for (final (index, name) in names.skip(1).indexed) {
+      expect(name.left - names[index].right, greaterThan(5));
     }
   });
 

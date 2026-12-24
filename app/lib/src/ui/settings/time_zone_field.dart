@@ -22,13 +22,16 @@ class TimeZoneField extends StatelessWidget {
   final String? error;
 
   Future<void> _handleTap(BuildContext context) async {
+    final texts = AppLocalizations.of(context);
+    final ofDevice = AppScope.of(context).deviceTimeZone;
     final chosen = await openInLanguage<String>(
       context,
       ChoiceScreen(
-        title: AppLocalizations.of(context).timeZone,
-        values: timeZones,
+        title: texts.timeZone,
+        values: {?value, ?ofDevice, ...timeZones}.toList(),
         selected: value,
         labelOf: timeZoneName,
+        searchHint: texts.timeZoneSearchHint,
       ),
     );
 

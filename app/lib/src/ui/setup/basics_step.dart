@@ -61,10 +61,13 @@ class _BasicsStepState extends State<BasicsStep> {
   Widget _buildForm(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final (language, timeZone) = (_language, _timeZone);
+    final missing =
+        _currency.missing(texts) ??
+        (timeZone == null ? texts.timeZoneMissing : null);
 
     return CommandForm(
       data: widget.data,
-      command: timeZone == null || !_currency.isReady
+      command: missing != null
           ? null
           : (id) => UpdateSettings(
               id,
@@ -74,6 +77,7 @@ class _BasicsStepState extends State<BasicsStep> {
               thresholds: _currency.thresholds,
               setupStep: widget.nextStep,
             ),
+      missing: missing,
       header: widget.header(texts.setupBasics),
       label: texts.continueAction,
       runningLabel: texts.saving,
@@ -97,6 +101,7 @@ class _BasicsStepState extends State<BasicsStep> {
                 onChanged: (language) => setState(() => _language = language),
               ),
               MainCurrencyField(
+                data: widget.data,
                 choice: _currency,
                 onChanged: () => setState(() {}),
                 errorOf: errorOf,

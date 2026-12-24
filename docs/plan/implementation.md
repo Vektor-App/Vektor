@@ -454,7 +454,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 2. Settings (language, time zone, thresholds, change of the password with the screen of phase 14) and accounts list, form, delete; entries in "More".
 3. The app locale follows the replicated account language.
 4. "Server connection needed" block, used by every online-only action, also the devices screen.
-5. Feed placeholder shows the empty state "add an account and the current balance".
+5. Feed placeholder shows the empty state "add an account and the current balance"; with accounts, and in "Review", "Plan" and "Savings", a line says what will be there, until phases 19, 23, 30 and 35.
 6. An old time zone name of the device (`Europe/Kiev`, `Asia/Calcutta`) is changed to its current name before `UpdateSettings`: the server knows only the current ones. Unit test.
 7. "Back" between the steps (arrow, back button of the system, Esc) and "Sign out" on the first one, the same as in "More". Going back sends nothing; an earlier step is saved without `setupStep`, so an interrupted setup goes on at the last step that was reached. The server decides what can still be changed.
 
@@ -501,6 +501,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 3. Empty states of UC-2: no accounts; no income ("set up payouts"). `AccountRow` of phase 17 gets the source and the time of the balance (`BalanceView.source`, `asOf`), also in the setup: "everyday, today 09:10" as in the mock-up `UC-2_Setup_accounts`. Day and time are those of the time zone of the account (`Settings.timeZone`), not of the device; the app has no zone rules yet, so this phase chooses where they come from.
 4. `applyBatch` keeps `feed_cache` as in §4.5: the feed of the batch replaces the row, a batch without `feed` deletes it. Then the feed screen shows no number of the old feed: neither "can spend" nor balances, also not after a restart. When a sync has ended without a feed and the replica has accounts, it says that the numbers cannot be calculated and the amounts must be checked, not "loading" and not "add an account"; the accounts stay reachable.
 5. Breakdown screen from `CanSpendView.terms`. Its end-to-end test `S-9` is in phase 42: it needs savings, payments and the line (from phase 30 to phase 35).
+6. The placeholder "The feed will be here soon" of phase 17 is removed (`feedSoon`, `feedSoonText`).
 
 **Tests that must go green:**
 - Unit (widget + engine): `S-3b`
@@ -586,6 +587,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Steps:**
 1. "Keep as large" sends `Assign(txId, LargeOther, expectStatus: waiting)` for an expense and `OtherIncome` for an inflow; second tap → `alreadyReviewed`, treated as success.
 2. Review screen with `watchReview()`, badge in navigation, the refusal block offline; the card opens the edit screen to correct amount, date or account (UC-14.4). A discrepancy card offers no edit.
+3. The placeholder "The review will be here soon" of phase 17 is removed (`reviewSoon`, `reviewSoonText`).
 
 **Tests that must go green:**
 - Integration: `S-15b`, `S-15e`; "keep as large" on an inflow makes it other income, not a large expense
@@ -734,6 +736,7 @@ The e2e `S-15` comes in phase 43.
 1. `MarkPayment(paid/skipped/outside/unpaid)` keyed by (item, occurrence) (D-14); `unpaid` only in the current period. The mark is found with `PeriodCalendar.isSameOccurrence`, not by an equal date (D-20): a mark of the same occurrence is changed or deleted, never joined by a second one.
 2. Everyday hint = average of up to 6 closed regular periods, half-even, "not enough data".
 3. Plan screen with the payment and everyday-spending forms (the other item kinds come in phase 32); payment screen with the suggested transaction, confirmed with one tap.
+4. The placeholder "The plan will be here soon" of phase 17 is removed (`planSoon`, `planSoonText`).
 
 **Tests that must go green:**
 - E2E: `S-5` — `app/integration_test/desktop/payments_test.dart`
@@ -844,6 +847,7 @@ The e2e `S-15` comes in phase 43.
 1. States of rows 20–22 and 24; withdrawal, spend, archive and delete states come with phase 37 and phase 60.
 2. Quick entry gets transfer and savings assignments (online only).
 3. Feed: undeposited and "not on track" warnings. Plan history shows a goal's date before → after.
+4. The placeholder "The savings will be here soon" of phase 17 is removed (`savingsSoon`, `savingsSoonText`), with `_soon` in `main_screen.dart`.
 
 **Tests that must go green:**
 - E2E: `S-7` — `app/integration_test/desktop/savings_test.dart` (seeds a regular period with its allocation: the initial period has no contribution)

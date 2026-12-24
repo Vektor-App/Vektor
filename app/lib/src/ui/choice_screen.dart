@@ -13,6 +13,9 @@ class ChoiceScreen extends StatefulWidget {
     required this.values,
     required this.selected,
     required this.labelOf,
+    this.noteOf,
+    this.searchOf,
+    this.searchHint,
     super.key,
   });
 
@@ -20,6 +23,13 @@ class ChoiceScreen extends StatefulWidget {
   final List<String> values;
   final String? selected;
   final String Function(String value) labelOf;
+
+  /// Under the label.
+  final String Function(BuildContext context, String value)? noteOf;
+
+  /// Where the search looks, the label by default.
+  final String Function(String value)? searchOf;
+  final String? searchHint;
 
   @override
   State<ChoiceScreen> createState() => _ChoiceScreenState();
@@ -36,10 +46,11 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
 
   List<String> get _found {
     final text = _search.text.trim().toLowerCase();
+    final searchOf = widget.searchOf ?? widget.labelOf;
 
     return [
       for (final value in widget.values)
-        if (widget.labelOf(value).toLowerCase().contains(text)) value,
+        if (searchOf(value).toLowerCase().contains(text)) value,
     ];
   }
 
@@ -73,6 +84,7 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
                           child: LabeledField(
                             label: texts.search,
                             controller: _search,
+                            hint: widget.searchHint,
                             isVerbatim: true,
                             textInputAction: TextInputAction.done,
                             onChanged: (_) => setState(() {}),
@@ -92,6 +104,7 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
                     itemCount: found.length,
                     itemBuilder: (context, index) => _Option(
                       label: widget.labelOf(found[index]),
+                      note: widget.noteOf?.call(context, found[index]),
                       isSelected: found[index] == widget.selected,
                       onTap: () => Navigator.of(context).pop(found[index]),
                     ),
@@ -109,11 +122,13 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
 class _Option extends StatelessWidget {
   const _Option({
     required this.label,
+    required this.note,
     required this.isSelected,
     required this.onTap,
   });
 
   final String label;
+  final String? note;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -136,9 +151,21 @@ class _Option extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: Theme.of(context).textTheme.bodyLarge),
+                      if (note case final note?)
+                        Text(
+                          note,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                    ],
                   ),
                 ),
                 if (isSelected) const Icon(Icons.check_rounded),

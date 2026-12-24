@@ -8,6 +8,7 @@ import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_list.dart';
+import '../accounts/delete_account_screen.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../screen_layout.dart';
@@ -89,28 +90,14 @@ class _SetupScreenState extends State<SetupScreen> {
 
     return _EscapeGoesBack(
       child: switch (step) {
-        SetupStep.accounts when earlier != null => ScreenLayout(
-          key: ValueKey(step),
-          header: header(texts.setupAccounts, texts.setupAccountsText)(false),
-          actions: [
-            MainButton(label: texts.continueAction, onPressed: handleDone),
-          ],
-          children: [
-            _Accounts(data: data, currency: settings.primaryCurrency!),
-          ],
-        ),
-        SetupStep.accounts => CommandForm(
+        SetupStep.accounts => _AccountsStep(
           key: ValueKey(step),
           data: data,
-          command: (id) => UpdateSettings(id, setupStep: nextStep),
+          currency: settings.primaryCurrency!,
           header: header(texts.setupAccounts, texts.setupAccountsText),
-          label: texts.continueAction,
-          runningLabel: texts.saving,
+          nextStep: nextStep,
           onDone: handleDone,
-          builder: (_, _) => [
-            ?resumed,
-            _Accounts(data: data, currency: settings.primaryCurrency!),
-          ],
+          above: resumed,
         ),
         SetupStep.threshold => ThresholdForm(
           key: ValueKey(step),
@@ -215,11 +202,96 @@ class _EscapeGoesBack extends StatelessWidget {
   );
 }
 
-class _Accounts extends StatelessWidget {
-  const _Accounts({required this.data, required this.currency});
+/// Without accounts the main button adds one.
+class _AccountsStep extends StatelessWidget {
+  const _AccountsStep({
+    required this.data,
+    required this.currency,
+    required this.header,
+    required this.nextStep,
+    required this.onDone,
+    required this.above,
+    super.key,
+  });
 
   final UserData data;
   final Currency currency;
+  final Widget Function(bool isRunning) header;
+
+  /// Null after "back": there is nothing to save.
+  final SetupStep? nextStep;
+  final VoidCallback onDone;
+  final Widget? above;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    void handleAdd() => open(AccountFormScreen(data: data, currency: currency));
+
+    return AccountsBuilder(
+      data: data,
+      builder: (context, accounts, balances) {
+        if (accounts == null) {
+          return ScreenLayout(header: header(false), children: [?above]);
+        }
+
+        final isEmpty = accounts.isEmpty;
+        final label = isEmpty ? texts.addAccountLater : texts.continueAction;
+        final list = isEmpty
+            ? AppCard(child: Text(texts.accountsNone))
+            : _Accounts(
+                accounts: accounts,
+                balances: balances,
+                onAdd: handleAdd,
+                onDelete: (account) =>
+                    open(DeleteAccountScreen(data: data, account: account)),
+              );
+
+        if (nextStep == null) {
+          return ScreenLayout(
+            header: header(false),
+            actions: isEmpty
+                ? [
+                    MainButton(label: texts.addAccount, onPressed: handleAdd),
+                    TextButton(onPressed: onDone, child: Text(label)),
+                  ]
+                : [MainButton(label: label, onPressed: onDone)],
+            children: [list],
+          );
+        }
+
+        return CommandForm(
+          data: data,
+          command: (id) => UpdateSettings(id, setupStep: nextStep),
+          header: header,
+          label: label,
+          runningLabel: texts.saving,
+          mainAction: isEmpty
+              ? (label: texts.addAccount, onPressed: handleAdd)
+              : null,
+          onDone: onDone,
+          builder: (_, _) => [?above, list],
+        );
+      },
+    );
+  }
+}
+
+class _Accounts extends StatelessWidget {
+  const _Accounts({
+    required this.accounts,
+    required this.balances,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  final List<Account> accounts;
+  final Map<String, BalanceView> balances;
+  final VoidCallback onAdd;
+  final ValueChanged<Account> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -227,45 +299,40 @@ class _Accounts extends StatelessWidget {
 
     return AppCard(
       hasRows: true,
-      child: AccountsBuilder(
-        data: data,
-        builder: (context, accounts, balances) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.inline,
-          children: [
-            for (final account in accounts ?? const <Account>[])
-              Padding(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.inline,
+        children: [
+          for (final account in accounts)
+            Padding(
+              padding: const EdgeInsets.only(left: AppCard.rowPadding),
+              child: AccountRow(
+                account: account,
+                balance: balances[account.id]?.available,
+                text: switch (account.type) {
+                  AccountType.everyday => texts.accountEverydayNote,
+                  AccountType.savings => texts.accountSavingsNote,
+                },
+                trailing: IconButton(
+                  tooltip: texts.deleteAccountNamed(account.name),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: () => onDelete(account),
+                ),
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppCard.rowPadding,
                 ),
-                child: AccountRow(
-                  account: account,
-                  balance: balances[account.id]?.available,
-                  text: switch (account.type) {
-                    AccountType.everyday => texts.accountEverydayNote,
-                    AccountType.savings => texts.accountSavingsNote,
-                  },
-                ),
               ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppCard.rowPadding,
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        AccountFormScreen(data: data, currency: currency),
-                  ),
-                ),
-                child: Text(texts.addAccount),
-              ),
+              onPressed: onAdd,
+              child: Text(texts.addAccount),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

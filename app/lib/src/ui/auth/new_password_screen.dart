@@ -14,8 +14,8 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
-/// Is opened from the settings, or shown instead of the app when the password is
-/// a temporary one.
+/// Is opened from the settings and closes with true after the change, or shown
+/// instead of the app when the password is a temporary one.
 class NewPasswordScreen extends StatefulWidget {
   const NewPasswordScreen({super.key})
     : isForced = false,
@@ -87,7 +87,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
       if (mounted &&
           !widget.isForced &&
           ModalRoute.isCurrentOf(context) == true) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
       }
     });
   }
@@ -124,11 +124,12 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
 
       return ScreenLayout(
         header: isForced
-            ? BackHeader(
-                title: texts.newPasswordForcedTitle,
-                subtitle: texts.newPasswordForcedSubtitle,
-                tooltip: texts.signOut,
-                onBack: () => signOut(context),
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: ScreenTitle(
+                  title: texts.newPasswordForcedTitle,
+                  subtitle: texts.newPasswordForcedSubtitle,
+                ),
               )
             : BackHeader(title: texts.newPasswordTitle),
         actions: [
@@ -142,6 +143,11 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
                 : texts.newPasswordTitle,
             onPressed: onSubmit,
           ),
+          if (isForced)
+            TextButton(
+              onPressed: () => signOut(context),
+              child: Text(texts.signOut),
+            ),
         ],
         children: [
           if (error != null) ?_refusal(texts, error),

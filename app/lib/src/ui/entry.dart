@@ -39,9 +39,24 @@ class Entry extends StatelessWidget {
               children: [
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(title, style: textTheme.bodyLarge),
+                      // With a long value or a large font it goes to the next
+                      // line.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: AppSpace.inline,
+                        children: [
+                          Text(title, style: textTheme.bodyLarge),
+                          if (value case final value?)
+                            Text(
+                              value,
+                              style: textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
                       if (text case final text?)
                         Text(
                           text,
@@ -52,18 +67,10 @@ class Entry extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (value case final value?)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 150),
-                    child: Text(
-                      value,
-                      textAlign: TextAlign.end,
-                      style: textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                if (onTap != null) const Icon(Icons.chevron_right_rounded),
+                // The values of a card end in one column.
+                onTap == null
+                    ? const SizedBox(width: 24)
+                    : const Icon(Icons.chevron_right_rounded, size: 24),
               ],
             ),
           ),

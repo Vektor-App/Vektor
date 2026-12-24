@@ -75,6 +75,51 @@ void main() {
     expect(server.applied, hasLength(1));
   });
 
+  test('the end of the session ends the wait for a saved change', () async {
+    final data = UserData(
+      db,
+      engine,
+      SeededRandomSource(1),
+      syncTimeout: const Duration(hours: 1),
+    );
+
+    final submitted = expectLater(
+      data.submit(UpdateSettings(data.newCommandId(), language: Language.ru)),
+      throwsA(isA<ServerUnavailable>()),
+    );
+    await pumpEventQueue();
+    expect(server.applied, hasLength(1));
+    await db.close();
+
+    await submitted;
+  }, timeout: const Timeout(Duration(seconds: 10)));
+
+  test('a change that came before its answer needs no connection', () async {
+    final data = UserData(db, engine, SeededRandomSource(1));
+    unawaited(engine.run());
+    addTearDown(engine.stop);
+    await data.settings.firstWhere((settings) => settings != null);
+    server.beforeAnswer = (request) async {
+      if (request != 'POST /v1/commands') return;
+
+      await data.settings.firstWhere(
+        (settings) => settings?.language == Language.ru,
+      );
+      server.losesSync = true;
+      // The next sync request may not wait yet.
+      while ((await engine.status.first).online) {
+        server.wake();
+        await pumpEventQueue();
+      }
+    };
+
+    await data.submit(
+      UpdateSettings(data.newCommandId(), language: Language.ru),
+    );
+
+    expect(server.applied, hasLength(1));
+  });
+
   test('a feed that cannot be read gives no balances', () async {
     final data = UserData(db, engine, SeededRandomSource(1));
 

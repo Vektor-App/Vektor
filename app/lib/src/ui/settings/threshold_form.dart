@@ -62,16 +62,18 @@ class _ThresholdFormState extends State<ThresholdForm> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final amount = AmountField.parse(_amount.text, widget.currency);
+    final isMissing = amount == null || amount.minor == 0;
 
     return CommandForm(
       data: widget.data,
-      command: amount == null || amount.minor == 0
+      command: isMissing
           ? null
           : (id) => UpdateSettings(
               id,
               thresholds: Thresholds(primary: amount),
               setupStep: widget.nextStep,
             ),
+      missing: isMissing ? texts.thresholdMissing : null,
       header: widget.header,
       label: widget.label,
       runningLabel: texts.saving,

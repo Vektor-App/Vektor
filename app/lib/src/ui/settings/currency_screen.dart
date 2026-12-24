@@ -32,16 +32,18 @@ class _CurrencyScreenState extends State<CurrencyScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    final missing = _choice.missing(texts);
 
     return CommandForm(
       data: widget.data,
-      command: _choice.isReady
+      command: missing == null
           ? (id) => UpdateSettings(
               id,
               primaryCurrency: _choice.currency,
               thresholds: _choice.thresholds,
             )
           : null,
+      missing: missing,
       header: (_) => BackHeader(title: texts.mainCurrency),
       label: texts.save,
       runningLabel: texts.saving,
@@ -49,6 +51,7 @@ class _CurrencyScreenState extends State<CurrencyScreen> {
       builder: (errorOf, submit) => [
         AppCard(
           child: MainCurrencyField(
+            data: widget.data,
             choice: _choice,
             onChanged: () => setState(() {}),
             errorOf: errorOf,

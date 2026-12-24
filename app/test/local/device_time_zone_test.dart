@@ -69,7 +69,11 @@ void main() {
       }
     }
 
+    // A browser tells what it knows.
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    answer(() async => 'UTC');
+    expect(await readDeviceTimeZone(isWeb: true), 'UTC');
+
     answer(() async => 'Europe/Berlin');
     expect(await readDeviceTimeZone(), 'Europe/Berlin');
   });

@@ -10,6 +10,8 @@ import 'refusal_block.dart';
 import 'screen_layout.dart';
 import 'single_action.dart';
 import 'theme.dart';
+import 'tone.dart';
+import 'warning_block.dart';
 
 /// A screen whose main button sends one command. The fields and their values are
 /// in the widget around it.
@@ -21,26 +23,37 @@ class CommandForm extends StatefulWidget {
     required this.label,
     required this.runningLabel,
     required this.builder,
+    this.missing,
     this.fieldErrors = const {},
     this.finalRefusal,
     this.unconfirmedText,
     this.unconfirmedLeave,
+    this.onSubmit,
     this.onDone,
+    this.onFailed,
     this.isDestructive = false,
+    this.mainAction,
     this.secondary,
     super.key,
-  });
+  }) : assert(
+         (command == null) == (missing != null),
+         'A button that cannot be pressed says why',
+       );
 
   final UserData data;
 
   /// Of what the fields hold now. Null while they are not filled in.
   final Command Function(CommandId id)? command;
 
+  /// What to fill in before there is a [command], shown at the button.
+  final String? missing;
+
   /// Also shows what cannot be used while the command runs.
   final Widget Function(bool isRunning) header;
 
-  /// Of the button.
-  final String label;
+  /// Of the button. Null: the content submits by itself, and the button only
+  /// repeats.
+  final String? label;
   final String runningLabel;
 
   /// The content. `errorOf` gives the text of [fieldErrors] when the server has
@@ -66,9 +79,18 @@ class CommandForm extends StatefulWidget {
   /// Closes with true to leave.
   final WidgetBuilder? unconfirmedLeave;
 
+  /// A try starts.
+  final VoidCallback? onSubmit;
+
   /// Closes the screen by default.
   final VoidCallback? onDone;
+
+  /// The last try was refused, or its answer was lost.
+  final VoidCallback? onFailed;
   final bool isDestructive;
+
+  /// Takes the place of the main button, the one of the command is under it.
+  final ({String label, VoidCallback onPressed})? mainAction;
 
   /// A button under the main one.
   final Widget? secondary;
@@ -114,15 +136,18 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
     start(() async {
       _last = command;
+      widget.onSubmit?.call();
 
       try {
         await widget.data.submit(command);
         _isUnconfirmed = false;
       } on ServerUnavailable {
         _isUnconfirmed = true;
+        widget.onFailed?.call();
         rethrow;
       } on DomainError catch (error) {
         if (!_isUndecided.contains(error.code)) _isUnconfirmed = false;
+        widget.onFailed?.call();
         rethrow;
       }
 
@@ -147,7 +172,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: widget.data.engine.status,
+      builder: (context, snapshot) =>
+          _buildForm(context, isOnline: snapshot.data?.online ?? false),
+    );
+  }
+
+  Widget _buildForm(BuildContext context, {required bool isOnline}) {
     final texts = AppLocalizations.of(context);
+    final CommandForm(:label, :missing, :mainAction) = widget;
 
     return buildAction(({
       required isRunning,
@@ -156,7 +190,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     }) {
       final unconfirmedText = _isUnconfirmed ? widget.unconfirmedText : null;
       final isLocked = isRunning || unconfirmedText != null;
-      final code = error?.code;
+      final isReconnected =
+          isOnline && error?.code == DomainErrorCode.connectionNeeded;
+      final code = isReconnected ? null : error?.code;
       final field = _isSame ? _refusedField(error) : null;
       final finalRefusal = code == null
           ? null
@@ -165,33 +201,51 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           ? widget.unconfirmedLeave
           : null;
       final canRepeat =
-          _isUnconfirmed ||
-          code == DomainErrorCode.serverUnavailable ||
+          (_isUnconfirmed && _isSame) ||
           code == DomainErrorCode.connectionNeeded ||
           code == DomainErrorCode.loginBusy;
+
+      final submitLabel = isRunning
+          ? widget.runningLabel
+          : canRepeat
+          ? texts.tryAgain
+          : label;
+      final onSubmit =
+          isRunning || finalRefusal != null || widget.command == null
+          ? null
+          : _handleSubmit;
 
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
-          MainButton(
-            label: isRunning
-                ? widget.runningLabel
-                : canRepeat
-                ? texts.tryAgain
-                : widget.label,
-            onPressed:
-                isRunning || finalRefusal != null || widget.command == null
-                ? null
-                : _handleSubmit,
-            isDestructive: widget.isDestructive,
-          ),
+          if (missing != null)
+            Text(
+              missing,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          if (mainAction case (:final label, :final onPressed))
+            MainButton(label: label, onPressed: isRunning ? null : onPressed),
+          if (submitLabel != null)
+            mainAction == null
+                ? MainButton(
+                    label: submitLabel,
+                    onPressed: onSubmit,
+                    isDestructive: widget.isDestructive,
+                  )
+                : TextButton(onPressed: onSubmit, child: Text(submitLabel)),
           ?widget.secondary,
         ],
         children: [
           if (finalRefusal != null)
             finalRefusal
           else if (code != null && _refusedField(error) == null)
-            RefusalBlock(code: code, unavailableText: unconfirmedText),
+            RefusalBlock(code: code, unavailableText: unconfirmedText)
+          // Why the fields are still locked.
+          else if (isReconnected && unconfirmedText != null)
+            WarningBlock(tone: Tone.warn, title: unconfirmedText),
           ExcludeFocus(
             excluding: isLocked,
             child: IgnorePointer(

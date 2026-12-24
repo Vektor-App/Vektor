@@ -74,10 +74,19 @@ void main() {
     expect(enabled(), [true, true, true]);
   });
 
-  for (final withEnter in [true, false]) {
-    testApp('after a refusal the password can be typed at once, '
+  for (final (withEnter, code, message) in [
+    (true, 'wrongCredentials', 'Wrong login or password'),
+    (false, 'wrongCredentials', 'Wrong login or password'),
+    (
+      true,
+      'temporaryPasswordExpired',
+      'Temporary password expired, ask the administrator',
+    ),
+  ]) {
+    testApp('after $code the password can be typed at once, '
         '${withEnter ? 'Enter' : 'the button'}', (tester, app) async {
       await fill(tester, app, withPassword: 'wrong horse');
+      app.server.refusal = (401, code, const {});
       if (withEnter) {
         await tester.showKeyboard(app.field('Password'));
         await app.act(
@@ -88,7 +97,7 @@ void main() {
         await tester.pump();
         await app.submit();
       }
-      await app.waitFor(find.text('Wrong login or password'));
+      await app.waitFor(find.text(message));
 
       await app.waitUntil(() => app.isTypingIn('Password'));
       expect(typedPassword(tester, app), isEmpty);

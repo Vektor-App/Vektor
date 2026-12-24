@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import 'seen_whole.dart';
+
 /// The main action of a screen, one at a time.
 mixin SingleAction<T extends StatefulWidget> on State<T> {
   Future<DomainError?>? _result;
@@ -11,7 +13,7 @@ mixin SingleAction<T extends StatefulWidget> on State<T> {
 
   /// For the handler of a button. A second press does nothing until [action] has
   /// ended. [refusedField] is the field to correct after a refusal, if there is
-  /// one: the user types in it at once.
+  /// one: the user types in it at once. The message of the refusal is seen whole.
   void start(
     Future<void> Function() action, {
     FocusNode? Function(DomainErrorCode code)? refusedField,
@@ -24,11 +26,11 @@ mixin SingleAction<T extends StatefulWidget> on State<T> {
       _result = _run(action);
     });
 
-    if (refusedField != null) unawaited(_focus(refusedField));
+    unawaited(_showRefusal(refusedField));
   }
 
-  Future<void> _focus(
-    FocusNode? Function(DomainErrorCode code) refusedField,
+  Future<void> _showRefusal(
+    FocusNode? Function(DomainErrorCode code)? refusedField,
   ) async {
     final frames = WidgetsBinding.instance;
     // The one that shows the action as running, and then the one with its result:
@@ -41,7 +43,16 @@ mixin SingleAction<T extends StatefulWidget> on State<T> {
     await frames.endOfFrame;
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
 
-    refusedField(error.code)?.requestFocus();
+    await showMessage(refusedField?.call(error.code));
+  }
+
+  /// Scrolls to the message that the next frame draws, and lets the user type in
+  /// the [field] it is about.
+  Future<void> showMessage(FocusNode? field) async {
+    field?.requestFocus();
+    await WidgetsBinding.instance.endOfFrame;
+
+    if (mounted) SeenWhole.showMessage(context.findRenderObject()!);
   }
 
   /// The user has changed something since the last try.

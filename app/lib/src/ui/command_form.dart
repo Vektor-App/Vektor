@@ -9,6 +9,7 @@ import '../local/user_data.dart';
 import 'control.dart';
 import 'refusal_block.dart';
 import 'screen_layout.dart';
+import 'seen_whole.dart';
 import 'single_action.dart';
 import 'theme.dart';
 import 'tone.dart';
@@ -239,7 +240,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         ],
         children: [
           if (finalRefusal != null)
-            finalRefusal
+            SeenWhole(child: finalRefusal)
           else if (code != null && _refusedField(error) == null)
             RefusalBlock(code: code, unavailableText: unconfirmedText)
           // Why the fields are still locked.

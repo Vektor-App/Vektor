@@ -680,17 +680,15 @@ void main() {
     semantics.dispose();
   });
 
-  /// Every state of the feed and of its breakdown.
+  /// Every state of the feed and of its breakdown, with an account of [minor].
   Future<void> walk(
     WidgetTester tester,
     AppHarness app,
-    Future<void> Function(String screen) check,
-  ) async {
+    Future<void> Function(String screen) check, {
+    int minor = 99999999999999,
+  }) async {
     final server = app.server
-      ..addAccount(
-        'Повседневная карта с длинным названием',
-        minor: 99999999999999,
-      )
+      ..addAccount('Повседневная карта с длинным названием', minor: minor)
       ..addAccount('Подушка', type: 'savings', minor: 370000);
     await app.signIn();
     await app.waitFor(find.byType(AccountRow));
@@ -720,7 +718,7 @@ void main() {
 
     for (final (name, edit) in <(String, FeedView Function(FeedView))>[
       ('normal', full),
-      ('negative', (feed) => full(feed, paid: 199999999999999)),
+      ('negative', (feed) => full(feed, paid: 2 * minor + 1)),
       ('today', (feed) => full(feed, payout: LocalDate(2026, 12, 24))),
       ('delayed', (feed) => full(feed, payout: LocalDate(2026, 12, 22))),
     ]) {
@@ -750,6 +748,9 @@ void main() {
   }
 
   // High enough for the whole feed: the contrast is checked of what is seen.
+  // It is measured on the drawn letters, so not on those of the longest amounts:
+  // in the wide test font they are too small to have a pixel of their colour.
+  // The colours themselves are checked for small letters in theme_test.dart.
   for (final (name, language, size, textScale, brightness) in [
     ('a small phone', 'ru', const Size(320, 2400), 1.0, Brightness.light),
     ('a phone, dark', 'ru', const Size(390, 2400), 1.0, Brightness.dark),
@@ -791,7 +792,18 @@ void main() {
           expect(left, greaterThan(block.left), reason: screen);
           expect(right, lessThan(block.right), reason: screen);
         }
+      });
+    });
 
+    testApp('the texts have contrast: $name', (tester, app) async {
+      await app.show(
+        locale: Locale(language),
+        size: size,
+        textScale: textScale,
+        brightness: brightness,
+      );
+
+      await walk(tester, app, minor: 168420, (screen) async {
         await expectLater(
           tester,
           meetsGuideline(textContrastGuideline),

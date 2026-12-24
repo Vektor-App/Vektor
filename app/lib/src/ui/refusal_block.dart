@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'seen_whole.dart';
 import 'tone.dart';
 import 'warning_block.dart';
 
@@ -37,9 +38,11 @@ class RefusalBlock extends StatelessWidget {
       _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 
-    return Semantics(
-      liveRegion: true,
-      child: WarningBlock(tone: tone, title: title, text: text),
+    return SeenWhole(
+      child: Semantics(
+        liveRegion: true,
+        child: WarningBlock(tone: tone, title: title, text: text),
+      ),
     );
   }
 }

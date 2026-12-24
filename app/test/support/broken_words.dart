@@ -10,7 +10,8 @@ Future<void> loadNunito(WidgetTester tester) => tester.runAsync<void>(
   )..addFont(rootBundle.load('assets/fonts/Nunito.ttf'))).load(),
 );
 
-/// The words and amounts on the screen that do not stand in one line.
+/// The words and amounts on the screen that do not stand in one line, or are cut
+/// off at the sides.
 Set<String> brokenWords(WidgetTester tester) {
   final broken = <String>{};
 
@@ -25,6 +26,20 @@ Set<String> brokenWords(WidgetTester tester) {
         TextSelection(baseOffset: word.start, extentOffset: word.end),
       );
       if ({for (final box in boxes) box.top}.length > 1) broken.add(word[0]!);
+    }
+  }
+
+  for (final box in find.byType(FittedBox).evaluate()) {
+    final text = find.descendant(
+      of: find.byElementPredicate((element) => element == box),
+      matching: find.byType(Text),
+    );
+    final Rect(:left, :right) = tester.getRect(text);
+    final area = tester.getRect(
+      find.byElementPredicate((element) => element == box),
+    );
+    if (left < area.left - 0.1 || right > area.right + 0.1) {
+      broken.add(tester.widget<Text>(text).data!);
     }
   }
 

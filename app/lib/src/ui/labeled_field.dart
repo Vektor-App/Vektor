@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'control.dart';
+import 'seen_whole.dart';
 import 'theme.dart';
 
 /// A label, a field, and a hint or an error under it.
@@ -84,60 +85,66 @@ class LabeledField extends StatelessWidget {
     final isLocked = Locked.of(context);
 
     // One node for a screen reader, so the field has its name.
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Text(label, style: muted),
-          if (value == null)
-            TextField(
-              controller: controller,
-              focusNode: focusNode,
-              enabled: !isLocked,
-              // The border shows the error, the text is drawn below like the
-              // hint.
-              decoration: InputDecoration(
-                hintText: placeholder,
-                error: error == null ? null : const SizedBox.shrink(),
+    return SeenWhole(
+      hasMessage: error != null,
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            Text(label, style: muted),
+            if (value == null)
+              TextField(
+                controller: controller,
+                focusNode: focusNode,
+                enabled: !isLocked,
+                // The border shows the error, the text is drawn below like the
+                // hint.
+                decoration: InputDecoration(
+                  hintText: placeholder,
+                  error: error == null ? null : const SizedBox.shrink(),
+                ),
+                style: textTheme.bodyLarge?.copyWith(
+                  color: isLocked ? colorScheme.onSurfaceVariant : null,
+                ),
+                obscureText: obscureText,
+                maxLines: maxLines,
+                keyboardType: keyboardType,
+                inputFormatters: inputFormatters,
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
+                textInputAction: textInputAction,
+                autofillHints: autofillHints,
+                autocorrect: !isVerbatim,
+                enableSuggestions: !isVerbatim,
+              )
+            else
+              Control(
+                onTap: onTap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                style: fieldStyle(Theme.of(context), hasError: error != null),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(value)),
+                    if (onTap != null) const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
               ),
-              style: textTheme.bodyLarge?.copyWith(
-                color: isLocked ? colorScheme.onSurfaceVariant : null,
-              ),
-              obscureText: obscureText,
-              maxLines: maxLines,
-              keyboardType: keyboardType,
-              inputFormatters: inputFormatters,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              textInputAction: textInputAction,
-              autofillHints: autofillHints,
-              autocorrect: !isVerbatim,
-              enableSuggestions: !isVerbatim,
-            )
-          else
-            Control(
-              onTap: onTap,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              style: fieldStyle(Theme.of(context), hasError: error != null),
-              child: Row(
-                children: [
-                  Expanded(child: Text(value)),
-                  if (onTap != null) const Icon(Icons.chevron_right_rounded),
-                ],
-              ),
-            ),
-          if (error case final error?)
-            Text(
-              error,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.error,
-                fontWeight: FontWeight.w700,
-              ),
-            )
-          else if (hint case final hint?)
-            Text(hint, style: muted),
-        ],
+            if (error case final error?)
+              Text(
+                error,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            else if (hint case final hint?)
+              Text(hint, style: muted),
+          ],
+        ),
       ),
     );
   }

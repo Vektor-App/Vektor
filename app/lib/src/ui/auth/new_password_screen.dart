@@ -10,6 +10,7 @@ import '../labeled_field.dart';
 import '../more/sign_out_screen.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -74,7 +75,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
         _isCurrentMissing = isCurrentMissing;
         _isNotRepeated = isNotRepeated;
       });
-      (isCurrentMissing ? _currentFocus : _repeatedFocus).requestFocus();
+      showMessage(isCurrentMissing ? _currentFocus : _repeatedFocus);
       return;
     }
 
@@ -238,12 +239,14 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
   Widget? _refusal(AppLocalizations texts, DomainError error) =>
       switch (error.code) {
         DomainErrorCode.wrongPassword || DomainErrorCode.weakPassword => null,
-        DomainErrorCode.loginLocked => Semantics(
-          liveRegion: true,
-          child: WarningBlock(
-            tone: Tone.bad,
-            title: texts.newPasswordSuspended(lockedUntil(error)),
-            text: texts.newPasswordSuspendedText,
+        DomainErrorCode.loginLocked => SeenWhole(
+          child: Semantics(
+            liveRegion: true,
+            child: WarningBlock(
+              tone: Tone.bad,
+              title: texts.newPasswordSuspended(lockedUntil(error)),
+              text: texts.newPasswordSuspendedText,
+            ),
           ),
         ),
         final code => RefusalBlock(code: code),

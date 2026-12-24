@@ -7,6 +7,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import 'control.dart';
 import 'labeled_field.dart';
+import 'seen_whole.dart';
 
 /// Up to 12 digits, then a point or a comma and the minor units.
 const _maxWholeDigits = 12;
@@ -101,45 +102,50 @@ class AmountField extends StatelessWidget {
     final isLocked = Locked.of(context);
     final pale = colorScheme.onSurface.withValues(alpha: 0.55);
 
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: textTheme.bodyLarge),
-          _WholeNumber(
-            controller: controller,
-            placeholder: zero,
-            builder: (style, padding) => TextField(
+    return SeenWhole(
+      hasMessage: error != null,
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: textTheme.bodyLarge),
+            _WholeNumber(
               controller: controller,
-              enabled: !isLocked,
-              style: isLocked ? style.copyWith(color: pale) : style,
-              keyboardType: keyboardType,
-              inputFormatters: [formatter],
-              onChanged: handleChanged,
-              onSubmitted: handleSubmitted,
-              textInputAction: textInputAction,
-              // The theme gives every field a fill and a frame.
-              decoration: InputDecoration(
-                isCollapsed: true,
-                contentPadding: padding,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                hintText: zero,
-                hintStyle: style.copyWith(color: pale),
+              placeholder: zero,
+              builder: (style, padding) => TextField(
+                controller: controller,
+                enabled: !isLocked,
+                style: isLocked ? style.copyWith(color: pale) : style,
+                keyboardType: keyboardType,
+                inputFormatters: [formatter],
+                onChanged: handleChanged,
+                onSubmitted: handleSubmitted,
+                textInputAction: textInputAction,
+                // The theme gives every field a fill and a frame.
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  contentPadding: padding,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  hintText: zero,
+                  hintStyle: style.copyWith(color: pale),
+                ),
               ),
             ),
-          ),
-          if (note != null)
-            Text(
-              note,
-              style: error == null
-                  ? textTheme.bodyMedium
-                  : textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-        ],
+            if (note != null)
+              Text(
+                note,
+                style: error == null
+                    ? textTheme.bodyMedium
+                    : textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+              ),
+          ],
+        ),
       ),
     );
   }

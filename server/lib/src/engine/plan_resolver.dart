@@ -11,6 +11,9 @@ class Plan {
 
   IncomeSchedule? get schedule =>
       items.values.whereType<IncomeSchedule>().firstOrNull;
+
+  ExpectedIncome? get income =>
+      items.values.whereType<ExpectedIncome>().firstOrNull;
 }
 
 abstract final class PlanResolver {

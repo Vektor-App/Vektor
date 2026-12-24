@@ -6,6 +6,7 @@ import '../store/scoped_db.dart';
 import '../store/state_store.dart';
 import 'balance_calculator.dart';
 import 'can_spend_calculator.dart';
+import 'forecaster.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
@@ -50,10 +51,13 @@ class FeedBuilder {
 
   static FeedView build(UserState state, DateTime now) {
     final period = state.openPeriod;
+    final today = state.timeZone.dateOf(now);
+    final canSpend = CanSpendCalculator.compute(state, now);
+    final everydayLeft = Forecaster.everydayLeft(state, today);
 
     return FeedView(
       rev: state.rev,
-      computedFor: state.timeZone.dateOf(now),
+      computedFor: today,
       current: CurrentPeriodView(
         kind: period?.kind,
         start: period?.start,
@@ -71,8 +75,10 @@ class FeedBuilder {
               ),
         ],
         reviewCount: state.reviewItems.length,
+        everydayLeft: everydayLeft,
       ),
-      canSpend: CanSpendCalculator.compute(state, now),
+      canSpend: canSpend,
+      payouts: Forecaster.forecast(state, canSpend, everydayLeft, today),
     );
   }
 

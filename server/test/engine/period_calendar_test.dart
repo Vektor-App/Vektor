@@ -7,6 +7,9 @@ import '../support/user_state.dart';
 
 IncomeSchedule _on(int day) => IncomeSchedule(day: day, accountId: card);
 
+/// With the payout on [day] of each month.
+List<PlanItem> _schedule(int day) => [item('schedule', _on(day))];
+
 List<String> _occurrences(PlanItem item, String from, String to) => [
   for (final date in PeriodCalendar.occurrences(item, day(from), day(to)))
     '$date',
@@ -15,7 +18,11 @@ List<String> _occurrences(PlanItem item, String from, String to) => [
 void main() {
   test('S-4e: payout day 31 or an item on the payout date', () {
     List<String> from(String first) => [
-      for (final date in PeriodCalendar.expectedDates(_on(31), day(first), 4))
+      for (final date in PeriodCalendar.expectedDates(
+        _schedule(31),
+        day(first),
+        4,
+      ))
         '$date',
     ];
     expect(from('2027-01-31'), [
@@ -49,7 +56,7 @@ void main() {
   test('a new payout day applies after the next payout (AC-156)', () {
     List<String> dates(int dayOfMonth, String next) => [
       for (final date in PeriodCalendar.expectedDates(
-        _on(dayOfMonth),
+        _schedule(dayOfMonth),
         day(next),
         3,
       ))
@@ -64,6 +71,62 @@ void main() {
     expect(dates(20, '12-08'), ['2026-12-08', '2027-01-20', '2027-02-20']);
     expect(dates(31, '12-01'), ['2026-12-01', '2027-01-31', '2027-02-28']);
   });
+
+  test(
+    'there is one payout a month when a schedule is changed or replaced',
+    () {
+      List<String> dates(List<PlanItem> items) => [
+        for (final date in PeriodCalendar.expectedDates(items, day('01-15'), 4))
+          '$date',
+      ];
+      PlanItem until(String date, {required int onDay}) => PlanItem(
+        id: 'old',
+        versions: [
+          added(_on(onDay), from: '2025-01-01'),
+          PlanVersion(
+            id: 'end',
+            kind: PlanVersionKind.deleted,
+            effectiveFrom: day(date),
+          ),
+        ],
+      );
+      PlanItem changedFrom(String date, int was, int became) => PlanItem(
+        id: 'schedule',
+        versions: [
+          added(_on(was), from: '2025-01-01'),
+          changed(_on(became), from: date),
+        ],
+      );
+
+      expect(dates([changedFrom('03-10', 15, 20)]), [
+        '2026-01-15',
+        '2026-02-15',
+        '2026-03-20',
+        '2026-04-20',
+      ]);
+      // March already had its payout, or the new day is already over.
+      expect(dates([changedFrom('03-16', 15, 20)])[2], '2026-03-15');
+      expect(dates([changedFrom('03-10', 25, 5)]).skip(2), [
+        '2026-03-25',
+        '2026-04-05',
+      ]);
+
+      // Another schedule instead of a deleted one.
+      expect(
+        dates([until('03-16', onDay: 15), item('new', _on(20), from: '03-16')]),
+        ['2026-01-15', '2026-02-15', '2026-03-15', '2026-04-20'],
+      );
+      // Some months without a schedule.
+      expect(
+        dates([
+          until('02-01', onDay: 15),
+          item('new', _on(20), from: '2027-06-01'),
+        ]),
+        ['2026-01-15', '2027-06-20', '2027-07-20', '2027-08-20'],
+      );
+      expect(dates([until('03-01', onDay: 15)]), ['2026-01-15', '2026-02-15']);
+    },
+  );
 
   test('the first payout is the next such day, today included', () {
     String first(int dayOfMonth, String from) =>

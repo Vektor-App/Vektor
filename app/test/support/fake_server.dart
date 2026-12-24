@@ -36,6 +36,9 @@ class FakeServer {
   /// Runs before each request is handled.
   Future<void> Function(String request)? before;
 
+  /// Runs after each request is handled, before its answer is sent.
+  Future<void> Function(String request)? beforeAnswer;
+
   /// The answer to sign-in and to a change of the password instead of the usual.
   (int, String, Map<String, Object?>)? refusal;
 
@@ -71,6 +74,7 @@ class FakeServer {
     if (!isOnline) throw http.ClientException('Connection refused');
 
     final response = await _handle(name, request);
+    await beforeAnswer?.call(name);
     if (losesAnswerTo == name) {
       losesAnswerTo = null;
       throw http.ClientException('Connection reset');

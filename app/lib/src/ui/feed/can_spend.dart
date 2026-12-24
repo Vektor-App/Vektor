@@ -72,18 +72,39 @@ class AmountLine extends StatelessWidget {
   final TextStyle? amountStyle;
 
   @override
+  Widget build(BuildContext context) => EndLine(
+    label: label,
+    style: style,
+    end: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(moneyText(context, amount), style: amountStyle ?? style),
+    ),
+  );
+}
+
+/// The same with anything at the end.
+class EndLine extends StatelessWidget {
+  const EndLine({
+    required this.label,
+    required this.style,
+    required this.end,
+    super.key,
+  });
+
+  final String label;
+  final TextStyle style;
+  final Widget end;
+
+  @override
   Widget build(BuildContext context) => MergeSemantics(
-    // With a large font the amount goes to the next line.
+    // With a large font the end goes to the next line.
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpace.inline,
       children: [
         WholeWords(label, style: style),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(moneyText(context, amount), style: amountStyle ?? style),
-        ),
+        end,
       ],
     ),
   );

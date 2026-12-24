@@ -12,6 +12,8 @@ import '../app_card.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
+import '../payout/payout_screen.dart';
+import '../plan/payout_setup_screen.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -23,9 +25,16 @@ import 'can_spend.dart';
 import 'can_spend_block.dart';
 import 'feed_builder.dart';
 import 'feed_notes.dart';
+import 'forecast_chart.dart';
+import 'payout_road.dart';
 import 'refused_record.dart';
 
-/// The current period: "can spend", the balances and what waits for the user.
+/// Two columns: the second one is at least as wide as a phone.
+const _twoColumnsFrom =
+    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
+
+/// The current period: "can spend", the balances and what waits for the user,
+/// and the payouts ahead.
 class FeedSection extends StatelessWidget {
   const FeedSection({
     required this.data,
@@ -127,68 +136,115 @@ class FeedSection extends StatelessWidget {
           );
         }
 
-        final FeedView(:canSpend, :current) = feed;
+        final FeedView(:canSpend, :current, :payouts, :provisional) = feed;
         final today = dayOf(now);
         final day = PayoutDay.of(canSpend, today);
 
-        return Section(
-          child: _Blocks([
-            ?offline,
-            // What was entered is not in the numbers.
-            ...refused,
-            CanSpendBlock(
-              feed: feed,
-              today: today,
-              balanceAsOf: balanceAsOf,
-              onOpen: () => open(
-                BreakdownScreen(
-                  data: data,
-                  currency: currency,
-                  timeZone: timeZone,
-                ),
-              ),
-              onAdd: () => open(
-                EntryScreen(data: data, currency: currency, timeZone: timeZone),
+        final top = [
+          ?offline,
+          // What was entered is not in the numbers.
+          ...refused,
+          CanSpendBlock(
+            feed: feed,
+            today: today,
+            balanceAsOf: balanceAsOf,
+            onOpen: () => open(
+              BreakdownScreen(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
               ),
             ),
-            if (current.reviewCount > 0)
-              _ReviewButton(count: current.reviewCount, onPressed: onReview),
-            if (day == PayoutDay.today)
-              WarningBlock(
-                tone: Tone.info,
-                icon: Icons.flag_outlined,
-                title: texts.feedPayoutToday,
-              ),
-            if (day == PayoutDay.ahead && current.kind == PeriodKind.initial)
-              WarningBlock(
-                tone: Tone.info,
-                icon: Icons.flag_outlined,
-                title: texts.feedInitialNote,
-                text: texts.feedInitialNoteText,
-              ),
-            if (day == PayoutDay.none)
-              EmptyState(
+            onAdd: () => open(
+              EntryScreen(data: data, currency: currency, timeZone: timeZone),
+            ),
+          ),
+          if (current.reviewCount > 0)
+            _ReviewButton(count: current.reviewCount, onPressed: onReview),
+          if (day == PayoutDay.today)
+            WarningBlock(
+              tone: Tone.info,
+              icon: Icons.flag_outlined,
+              title: texts.feedPayoutToday,
+            ),
+          if (day == PayoutDay.ahead && current.kind == PeriodKind.initial)
+            WarningBlock(
+              tone: Tone.info,
+              icon: Icons.flag_outlined,
+              title: texts.feedInitialNote,
+              text: texts.feedInitialNoteText,
+            ),
+        ];
+        final forecast = payouts.isEmpty
+            ? EmptyState(
                 title: texts.feedNoIncome,
                 text: texts.feedNoIncomeText,
-              ),
-            _Balances(
-              accounts: accounts,
-              balances: {
-                for (final balance in current.balances)
-                  balance.accountId: balance,
-              },
-              now: now,
-              timeZone: timeZone,
-              onEnter: (account) => open(
-                BalanceScreen(
-                  data: data,
-                  currency: currency,
-                  timeZone: timeZone,
-                  accountId: account.id,
+                action: (
+                  label: texts.payoutsSetUp,
+                  onPressed: () => open(
+                    PayoutSetupScreen(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                    ),
+                  ),
                 ),
-              ),
+              )
+            : ForecastChart(
+                payouts: payouts,
+                today: today,
+                isProvisional: provisional,
+              );
+        final balances = _Balances(
+          accounts: accounts,
+          balances: {
+            for (final balance in current.balances) balance.accountId: balance,
+          },
+          now: now,
+          timeZone: timeZone,
+          onEnter: (account) => open(
+            BalanceScreen(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              accountId: account.id,
             ),
-          ]),
+          ),
+        );
+        final road = payouts.isEmpty
+            ? null
+            : PayoutRoad(
+                payouts: payouts,
+                today: today,
+                isDelayed: day == PayoutDay.delayed,
+                onOpen: (payout) => open(
+                  PayoutScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    date: payout.expectedDate,
+                  ),
+                ),
+              );
+
+        return LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth < _twoColumnsFrom
+              ? Section(child: _Blocks([...top, forecast, balances, ?road]))
+              : Section(
+                  maxWidth: 3 * Section.width,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpace.cardPadding,
+                    children: [
+                      SizedBox(
+                        width: Section.width,
+                        child: _Blocks([...top, balances]),
+                      ),
+                      Expanded(child: _Blocks([forecast, ?road])),
+                    ],
+                  ),
+                ),
         );
       },
     );

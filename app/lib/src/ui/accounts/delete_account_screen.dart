@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../plan/plan_item_name.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -25,36 +26,70 @@ class DeleteAccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return CommandForm(
-      data: data,
-      command: (id) => DeleteAccount(id, accountId: account.id),
-      header: (_) =>
-          BackHeader(title: texts.deleteAccountTitle, subtitle: account.name),
-      label: texts.deleteAction,
-      runningLabel: texts.deleteRunning,
-      finalRefusal: (code) => code == DomainErrorCode.accountHasTransactions
-          ? Semantics(
-              liveRegion: true,
-              child: WarningBlock(
-                tone: Tone.bad,
-                title: texts.accountHasTransactions,
-                text: texts.accountHasTransactionsText,
-              ),
-            )
-          : null,
-      isDestructive: true,
-      secondary: ({required mayBeApplied}) => TextButton(
-        onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
-        child: Text(texts.endDeviceKeep),
-      ),
-      builder: (_, _) => [
-        AppCard(
-          child: Text(
-            texts.deleteAccountText,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
+    return StreamBuilder(
+      stream: data.planItems,
+      builder: (context, planItems) => CommandForm(
+        data: data,
+        command: (id) => DeleteAccount(id, accountId: account.id),
+        header: (_) =>
+            BackHeader(title: texts.deleteAccountTitle, subtitle: account.name),
+        label: texts.deleteAction,
+        runningLabel: texts.deleteRunning,
+        finalRefusal: (error) =>
+            _refusal(texts, error, planItems.data ?? const []),
+        isDestructive: true,
+        secondary: ({required mayBeApplied}) => TextButton(
+          onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
+          child: Text(texts.endDeviceKeep),
         ),
-      ],
+        builder: (_, _) => [
+          AppCard(
+            child: Text(
+              texts.deleteAccountText,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget? _refusal(
+    AppLocalizations texts,
+    DomainError error,
+    List<PlanItem> planItems,
+  ) {
+    final (title, text) = switch (error.code) {
+      DomainErrorCode.accountHasTransactions => (
+        texts.accountHasTransactions,
+        texts.accountHasTransactionsText,
+      ),
+      DomainErrorCode.accountInUse || DomainErrorCode.accountHasSavings => (
+        texts.accountInUse,
+        _inUseText(texts, error.params['list'], planItems),
+      ),
+      _ => (null, null),
+    };
+    if (title == null) return null;
+
+    return Semantics(
+      liveRegion: true,
+      child: WarningBlock(tone: Tone.bad, title: title, text: text),
+    );
+  }
+
+  /// Null while this device does not have the items yet.
+  String? _inUseText(
+    AppLocalizations texts,
+    Object? ids,
+    List<PlanItem> planItems,
+  ) {
+    final names = [
+      if (ids is List)
+        for (final item in planItems)
+          if (ids.contains(item.id)) ?planItemName(texts, item),
+    ];
+
+    return names.isEmpty ? null : texts.accountInUseText(names.join(', '));
   }
 }

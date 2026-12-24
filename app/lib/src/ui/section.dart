@@ -2,12 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// One of the main sections: its title, if any, and content, in a column of phone width.
+/// One of the main sections: its title, if any, and content, in a column
+/// of phone width by default.
 class Section extends StatelessWidget {
-  const Section({this.title, this.child, super.key});
+  const Section({this.title, this.child, this.maxWidth = width, super.key});
+
+  /// Of a phone.
+  static const width = 390.0;
 
   final String? title;
   final Widget? child;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -15,7 +20,7 @@ class Section extends StatelessWidget {
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.screenEdge),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 390),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpace.betweenCards,

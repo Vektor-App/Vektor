@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/plan_resolver.dart';
-import 'package:vektor_server/src/engine/user_state.dart';
 
 import '../support/user_state.dart';
 

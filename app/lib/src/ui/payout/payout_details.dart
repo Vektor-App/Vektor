@@ -1,0 +1,219 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../app_card.dart';
+import '../day_text.dart';
+import '../feed/can_spend.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import 'corridor_line.dart';
+import 'payout_text.dart';
+
+/// The numbers of one payout. They always add up to what is free after it.
+class PayoutDetails extends StatelessWidget {
+  const PayoutDetails({
+    required this.feed,
+    required this.index,
+    required this.today,
+    required this.isDelayed,
+    required this.names,
+    super.key,
+  });
+
+  final FeedView feed;
+
+  /// Of the payout in the [feed].
+  final int index;
+
+  /// Of the user.
+  final LocalDate today;
+
+  /// It should have come already.
+  final bool isDelayed;
+
+  /// Of the plan items by their ids.
+  final Map<String, String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:textTheme) = Theme.of(context);
+    final PayoutView(:expectedDate, :income, :deductions, :freeBalance) =
+        feed.payouts[index];
+    final Corridor(:usual, :cautious) = freeBalance;
+    final style = textTheme.bodyLarge!;
+    final start = _start(texts);
+    final rows = [...start, (texts.incomeExpected, income)];
+    final after = (texts.payoutFreeAfter, freeBalance);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final column = corridorColumn(
+          context,
+          width: constraints.maxWidth - 2 * AppSpace.cardPadding,
+          labels: [
+            for (final (label, _) in [...rows, after]) label,
+          ],
+          corridors: [
+            for (final (_, corridor) in [...rows, after]) corridor,
+          ],
+          style: textTheme.titleMedium!,
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.betweenCards,
+          children: [
+            if (cautious.isNegative)
+              WarningBlock(
+                tone: Tone.bad,
+                title: usual.isNegative
+                    ? texts.payoutShortUsual(missingText(context, usual))
+                    : texts.payoutShortCautious(missingText(context, cautious)),
+              ),
+            if (isDelayed)
+              WarningBlock(
+                tone: Tone.warn,
+                title: texts.payoutDelayedTitle,
+                text: texts.payoutDelayedText(
+                  payoutDayText(context, expectedDate, today: today),
+                ),
+              ),
+            if (feed.provisional)
+              WarningBlock(tone: Tone.info, title: texts.roadUnsent),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.betweenCards,
+                children: [
+                  if (column != null) CorridorHeader(column: column),
+                  for (final (label, corridor) in rows)
+                    MergeSemantics(
+                      child: CorridorLine(
+                        label: label,
+                        corridor: corridor,
+                        column: column,
+                        style: style,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            AppCard(
+              child: _Deductions(
+                deductions: deductions,
+                names: names,
+                today: today,
+              ),
+            ),
+            AppCard(
+              child: MergeSemantics(
+                child: CorridorLine(
+                  label: texts.payoutFreeAfter,
+                  corridor: freeBalance,
+                  column: column,
+                  style: textTheme.titleMedium!,
+                  isShort: cautious.isNegative,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// What there is before the payout. For the first one it is "can spend"
+  /// without the everyday spending that is still ahead, unless "can spend" has
+  /// records that the forecast does not have yet.
+  List<(String, Corridor)> _start(AppLocalizations texts) {
+    if (index > 0) {
+      return [(texts.payoutFreeBefore, feed.payouts[index - 1].freeBalance)];
+    }
+
+    final PayoutView(:income, :deductions, :freeBalance) = feed.payouts.first;
+    final canSpend = feed.canSpend.untilPayout;
+    final zero = Money(0, canSpend.currency);
+    final left = feed.current.everydayLeft ?? zero;
+    var before = freeBalance.usual - income.usual;
+
+    for (final PayoutDeduction(:amount) in deductions) {
+      before -= amount;
+    }
+
+    Corridor both(Money amount) => Corridor(usual: amount, cautious: amount);
+
+    return canSpend - left == before
+        ? [
+            (texts.payoutCanSpend, both(canSpend)),
+            if (left.minor > 0) (texts.payoutEverydayLeft, both(zero - left)),
+          ]
+        : [(texts.payoutFreeBefore, both(before))];
+  }
+}
+
+class _Deductions extends StatelessWidget {
+  const _Deductions({
+    required this.deductions,
+    required this.names,
+    required this.today,
+  });
+
+  final List<PayoutDeduction> deductions;
+  final Map<String, String> names;
+  final LocalDate today;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final muted = textTheme.bodySmall!.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(texts.payoutGoesOut, style: textTheme.titleMedium),
+        ),
+        if (deductions.isEmpty) Text(texts.payoutNothingOut, style: muted),
+        for (final PayoutDeduction(:kind, :amount, :items) in deductions)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              AmountLine(
+                label: deductionText(texts, kind),
+                amount: amount,
+                style: textTheme.bodyLarge!,
+                amountStyle: textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (kind == PayoutDeductionKind.payments)
+                for (final CanSpendItem(:id, :amount, :occurrence) in items)
+                  AmountLine(
+                    label: _itemText(context, id, occurrence!),
+                    amount: Money(0, amount.currency) - amount,
+                    style: muted,
+                  ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  String _itemText(BuildContext context, String id, LocalDate date) {
+    final day = dayText(context, date, today: date);
+    final name = names[id];
+
+    return name == null
+        ? AppLocalizations.of(context).breakdownPayment(day)
+        : '$name, $day';
+  }
+}

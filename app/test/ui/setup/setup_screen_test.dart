@@ -64,6 +64,11 @@ void main() {
   Future<void> chooseCurrency(WidgetTester tester, AppHarness app) =>
       choose(tester, app, 'Main currency', 'eur', 'EUR €');
 
+  Future<void> later(AppHarness app) async {
+    await app.waitFor(find.text('Later'));
+    await app.tap(find.text('Later'));
+  }
+
   Map<String, Object?> payload(AppHarness app, [int? index]) =>
       app.server.applied[index ?? app.server.applied.length - 1]['payload']!
           as Map<String, Object?>;
@@ -126,8 +131,9 @@ void main() {
       },
       'setupStep': 'income',
     });
-    expect(find.text('There is no forecast without them.'), findsOneWidget);
-    await app.tap(find.text('Later'));
+    // Payouts need an account, and there is one.
+    await app.waitFor(find.text('Payout day'));
+    await later(app);
 
     await app.waitFor(find.byType(MainScreen));
     expect(payload(app), {'setupStep': 'done'});
@@ -198,7 +204,9 @@ void main() {
   });
 
   testApp('a lost answer: the same command is sent again', (tester, app) async {
-    await openSetup(app, step: 'income');
+    await openSetup(app, step: 'threshold');
+    await tester.enterText(app.field('From this amount'), '200');
+    await tester.pump();
     final ids = <String>[];
     app.server
       ..losesAnswerTo = _command
@@ -209,7 +217,7 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     await app.submit();
 
-    await app.waitFor(find.byType(MainScreen));
+    await app.waitFor(find.text('Step 4 of 4'));
     expect(ids, hasLength(2));
     expect(ids.toSet(), hasLength(1));
     expect(app.server.applied, hasLength(1));
@@ -239,7 +247,9 @@ void main() {
   });
 
   testApp('two presses send one command', (tester, app) async {
-    await openSetup(app, step: 'income');
+    await openSetup(app, step: 'threshold');
+    await tester.enterText(app.field('From this amount'), '200');
+    await tester.pump();
     final answer = Completer<void>();
     final ids = <String>[];
     app.server
@@ -256,7 +266,7 @@ void main() {
     expect(app.canSubmit, isFalse);
     answer.complete();
 
-    await app.waitFor(find.byType(MainScreen));
+    await app.waitFor(find.text('Step 4 of 4'));
     expect(ids, hasLength(1));
   });
 
@@ -319,7 +329,9 @@ void main() {
     tester,
     app,
   ) async {
-    await openSetup(app, step: 'income');
+    await openSetup(app, step: 'threshold');
+    await tester.enterText(app.field('From this amount'), '200');
+    await tester.pump();
     await app.goOffline();
 
     await app.submit();
@@ -397,7 +409,8 @@ void main() {
       },
     });
     expect(app.server.settings['setup_step'], 'income');
-    await app.submit();
+    await app.waitFor(find.text('Позже'));
+    await app.tap(find.text('Позже'));
     await app.waitFor(find.byType(MainScreen));
   });
 
@@ -541,7 +554,7 @@ void main() {
         };
       final title = step == 'income' ? 'Step 4 of 4' : 'Step 1 of 4';
 
-      await app.submit();
+      step == 'income' ? await later(app) : await app.submit();
       expect(find.text('Saving'), findsOneWidget);
       expect(await tester.binding.handlePopRoute(), isTrue, reason: step);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -652,7 +665,7 @@ void main() {
     app.server.onCommand = ids.add;
     app.server.losesSync = true;
 
-    await app.submit();
+    await later(app);
     await app.waitFor(find.text('Server unavailable'));
     expect(app.server.applied, hasLength(1));
     expect(find.text('Saving'), findsNothing);
@@ -957,7 +970,7 @@ void main() {
   ) async {
     await openSetup(app, step: 'income');
     await app.goOffline();
-    await app.submit();
+    await later(app);
     await app.waitFor(find.text('Server connection needed'));
 
     await app.goOnline();
@@ -1009,7 +1022,9 @@ void main() {
     tester,
     app,
   ) async {
-    await openSetup(app, step: 'income');
+    await openSetup(app, step: 'threshold');
+    await tester.enterText(app.field('From this amount'), '200');
+    await tester.pump();
     app.server.isOnline = false;
     await app.submit();
     await app.waitFor(find.text('Server unavailable'));
@@ -1025,7 +1040,7 @@ void main() {
       () => find.text('Server connection needed').evaluate().isEmpty,
     );
     expect(find.text('Try again'), findsNothing);
-    expect(find.text('Later'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testApp('a currency is found by its name in both languages', (

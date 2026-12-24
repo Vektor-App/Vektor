@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/forecast.dart';
 
 const _command = 'POST /v1/commands';
 
@@ -275,6 +277,86 @@ void main() {
     expect(app.canSubmit, isFalse);
     await app.tap(find.text('Keep'));
     await app.waitFor(find.text('Cash'));
+  });
+
+  for (final code in ['accountInUse', 'accountHasSavings']) {
+    testApp('$code: the refusal names what holds the account', (
+      tester,
+      app,
+    ) async {
+      final card = app.server.addAccount('Card');
+      final items = [
+        for (final data in [
+          IncomeSchedule(day: 15, accountId: card),
+          MandatoryPayment(
+            name: 'Rent',
+            amount: euros(780),
+            frequency: const EveryPeriod(5),
+            accountId: card,
+          ),
+          Goal(
+            name: 'Summer trip',
+            accountId: card,
+            kind: GoalKind.asap,
+            target: euros(1200),
+            contribution: euros(100),
+          ),
+          Cushion(accountId: card, size: euros(3000), contribution: euros(100)),
+          ReserveAccount(card),
+        ])
+          app.server.addPlanVersion(data),
+      ];
+      final names = [
+        'payout schedule',
+        'Rent',
+        'Summer trip',
+        'emergency cushion',
+        'contingency reserve',
+      ];
+      await openDelete(app, 'Card');
+
+      // Only those that the server has named.
+      app.server.commandRefusal = (code, {'list': items.sublist(1)});
+      await app.submit();
+      await app.waitFor(find.text('This account is used in the plan'));
+      expect(
+        find.text(
+          'First choose another account for: ${names.sublist(1).join(', ')}.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.canSubmit, isFalse);
+
+      await app.tap(find.text('Keep'));
+      await app.waitFor(find.byTooltip('Delete Card'));
+      app.server.commandRefusal = (code, {'list': items.sublist(0, 1)});
+      await app.tap(find.byTooltip('Delete Card'));
+      await app.waitFor(find.byType(DeleteAccountScreen));
+      await app.submit();
+      await app.waitFor(
+        find.text('First choose another account for: payout schedule.'),
+      );
+    });
+  }
+
+  testApp('an item that this device does not have yet has no name', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..commandRefusal = (
+        'accountInUse',
+        const {
+          'list': ['00000000-0000-4000-a000-000000000009'],
+        },
+      );
+    await openDelete(app, 'Card');
+
+    await app.submit();
+
+    await app.waitFor(find.text('This account is used in the plan'));
+    expect(find.textContaining('First choose'), findsNothing);
   });
 
   testApp('an account that another device has deleted is no error', (

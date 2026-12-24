@@ -73,14 +73,14 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 |---|---|---|---|
 | `SunBlock` | feed, amounts, balances, import preview | `CanSpendView`, main amount of the screen | At most one per screen: the main number; below zero it is `badSoft` with the number in `bad` |
 | `AppCard` ("Card" in the prompt) | everywhere | — | Radius 28, no shadow; renamed so as not to clash with Material `Card` |
-| `PayoutRoad` | feed, payout | `FeedView.payouts`, `PayoutView` | Vertical line with nodes; ok = green flag, first shortfall = red sign |
+| `PayoutRoad` | feed, payout | `FeedView.payouts`, `PayoutView` | Vertical line with nodes; first shortfall = red sign, delayed = yellow sign, others = dots |
 | `HistoryRoad` | plan history, transaction history, debts, shared ledger, reserve | `planVersions`, `transactionHistory`, `debtRecords`, `sharedHistory`, `reserveEntries` | The same line with small nodes |
 | `ForecastChart` | feed | `FeedView`, `ScenarioLayer` | Usual and cautious lines of 12 payouts, zero line, first shortfall |
 | `AccountRow` | feed, accounts, setup | `accounts`, `BalanceView` | Name, amount; in the feed the source and time, the holds, the posted balance and "updated N days ago" after 72 hours; in the setup the type and time. An amount is never broken: in a large font its letters get smaller, also in the breakdown |
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
 | `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
-| `WholeWords` | titles of screens, steps and groups, "can spend", lines of its terms, the name and the notes of an `AccountRow`, the chosen value of a field | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
+| `WholeWords` | titles of screens, steps, groups and `WarningBlock`s, "can spend", lines of its terms, the name and the notes of an `AccountRow`, the chosen value of a field | — | With a large font of the system the letters get smaller until the longest word fits, but not smaller than with the usual font |
 | `LabeledField` | all forms | — | Label, value, hint or error under the field; arrow = choice from a list |
 | `Chip` | filters, choices of 2–4 options | — | Selected = accent fill; one line, its letters get smaller when it does not fit |
 | `Pill` | states in lists | — | One line, never wraps |
@@ -156,7 +156,15 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (23, 30, 35). While something waits for the review, "Review" says that it is saved: "3 entries are saved and wait for your decision. You will see them here."
 - `UC-7_Feed_*`: the numbers cannot be calculated (no mock-up). Instead of every number a red block "The numbers cannot be calculated", "The total is too large: one of the accounts probably has extra digits. Enter the right balance of that account.", with "Enter a balance" and "Open the accounts". The breakdown shows the same.
 - `UC-7_Feed_*`: the saved feed is of a newer version (no mock-up). Instead of every number a yellow block "Update the app", "The feed comes from a newer version, this one cannot read it.", also in the breakdown.
-- `UC-7_Feed_no_income`: the title is "No forecast yet": the payouts cannot be set up yet. No button "Set up payouts", the text names the Plan section and says that it is not ready yet; the button comes with the payout form (phase 28).
+- `UC-7_Feed_no_income`: the title is "Set up payouts to see the forecast" with one button "Set up payouts", also in the Plan section ("Start with your income"). It opens the form of the setup.
+- `UC-2_Setup_income`: the payout day, its account and both incomes on one screen, "Later" is the second button. Without an account it asks for one first. What is saved already is not asked again. The form and both buttons take the height of 844, so "You stopped here last time" is not above it.
+- `UC-10_Plan_item_income`, `UC-10_Plan_item_payout_day`: the forms of a change always have a reason. "Save the change" of the income stays above the keyboard, like "Save" of an entry; so does the button of the setup. "From" is the next payout at first and cannot be before the current period. Another payout day says which date stays and which one is the next.
+- The Plan section has only the payout day and the income, with the changes planned for later, until phase 30.
+- `ForecastChart`: the usual line is solid, the cautious one dashed, each has its name and last amount in words; the first shortfall is a dot, a red month and a red block under the chart. A screen reader gets one sentence with both corridors. A single payout has no lines.
+- `PayoutRoad`: two columns, cautious and usual; when they do not fit, the amounts stand under the date with their names. The first payout is open, any other opens on a tap. Red marks only the first shortfall, a small dot is a payout without remarks, instead of green flags.
+- `UC-7_Feed_*`: until the contingency reserve can be planned (phase 31) the chart always says "Forecast without a contingency reserve, most likely overstated", and under it "Yearly events, savings and debts are not subtracted yet." The parts of this line go when the forecast subtracts them: events in phase 31, savings in 33, debts in 62.
+- `UC-7_Payout_*`: the lines go from what is free before the payout to what is free after it and always add up. The first payout starts from "You can spend before it" less the everyday spending that is still ahead. While some records are not sent, "can spend" has them and the forecast does not: then the line is "Free before", and a block says so, also at the chart.
+- `UC-7_Payout_delayed`: no button until the payout can be confirmed (phase 41).
 - `UC-7_Feed_no_income`: with payments in the plan the line under the number is "In everyday accounts, less the payments of the month ahead".
 - `UC-8_Breakdown_*`: without income "Not counted here" names only the money that others owe.
 - `UC-7_Feed_*`: a period of more than 62 days has no dots of the days, they do not fit.
@@ -164,7 +172,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-7_Feed_payout_today`, `UC-7_Feed_payout_delayed`: until the payout can be confirmed (phase 41) there are no buttons; on the day itself a line says "The payout is expected today".
 - `UC-7_Feed_*`: the holds and the posted balance have a line each under the source and time. "What it is made of" is under "until payout", not beside it: together they do not fit on a phone in Russian or with a larger amount. A statement has only a day. The accounts are in the order everyday, savings, then by name.
 - `UC-7_Feed_loading`: the yellow block with "Loading your data", without grey bars: the feed is read from the device in a moment. The first sync has its own screen.
-- `UC-7_Feed_desktop`: one column of phone width until the forecast chart comes (phase 28).
+- `UC-7_Feed_desktop`: two columns when the section is at least 828 wide: "can spend", notes and accounts on the left, the chart and the payouts on the right.
 - `UC-7_Feed_offline`: under the period a line "Provisional: not everything is sent yet" while the numbers have records that the server does not have, with or without a connection; also in the breakdown. The records themselves come with the list of unsent ones (phases 21, 57).
 - `UC-7_Feed_reconnected`: a refused record has the amount, the time and the account while it is in the list, but no name: an entry by hand has none. A refused balance starts with "Balance". It is shown also when there are no numbers or accounts, until "Discard", and it lies above "can spend", not under it: on a small phone in a large font it would be below the edge. The reason is that the account was deleted or archived, that the time has not come yet, or that the server has not accepted it; under the record it says what to do: enter it again, for the time also check the clock of the device. "Discard" asks first, because this device has the only copy.
 - The numbers cannot be counted (no mock-up): while a record is not sent, a block above says that it is saved on this device, because no number changes.

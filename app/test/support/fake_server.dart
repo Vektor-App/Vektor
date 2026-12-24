@@ -78,6 +78,9 @@ class FakeServer {
   /// By the id of the account, in minor units.
   final balances = <String, int>{};
 
+  /// The rows of the versions of the plan, in the order in which they were made.
+  final planVersions = <Map<String, Object?>>[];
+
   /// The bodies of the commands that were applied, each once.
   final applied = <Map<String, Object?>>[];
 
@@ -111,6 +114,31 @@ class FakeServer {
     balances[id] = minor;
 
     return id;
+  }
+
+  /// Gives the id of the item, [itemId] for another version of it.
+  String addPlanVersion(
+    PlanItemData data, {
+    String from = '2026-12-01',
+    String? itemId,
+  }) {
+    String id(String group) =>
+        '00000000-0000-4000-$group-${'${planVersions.length}'.padLeft(12, '0')}';
+    final item = itemId ?? id('a000');
+    planVersions.add({
+      'id': id('a001'),
+      'item_id': item,
+      'seq': planVersions.where((row) => row['item_id'] == item).length + 1,
+      'kind': itemId == null ? 'added' : 'changed',
+      'effective_from': from,
+      'reason': null,
+      'data': data.toJson(),
+      'was': null,
+      'goal_dates': null,
+      'created_at': '2026-12-24T09:00:00.000Z',
+    });
+
+    return item;
   }
 
   Completer<void> _change = Completer();
@@ -232,6 +260,8 @@ class FakeServer {
         for (final row in rows) _upsert('sessions', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in accounts.entries)
           _upsert('accounts', id, row),
+        for (final row in planVersions)
+          _upsert('plan_versions', row['id']! as String, row),
         for (final id in _deletedAccounts)
           {'entity': 'accounts', 'id': id, 'op': 'delete'},
       ],
@@ -336,6 +366,15 @@ class FakeServer {
         change();
 
         return null;
+      case 'addPlanItem' || 'revisePlanItem':
+        final itemId = addPlanVersion(
+          PlanItemData.fromJson(payload['data']),
+          from: payload['effectiveFrom']! as String,
+          itemId: payload['itemId'] as String?,
+        );
+        change();
+
+        return type == 'addPlanItem' ? {'itemId': itemId} : null;
       // The balances of the feed were entered before it.
       case 'recordTransaction':
         final id = payload['accountId']! as String;

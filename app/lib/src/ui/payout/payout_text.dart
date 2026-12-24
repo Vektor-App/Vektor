@@ -1,0 +1,23 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../day_text.dart';
+import '../money_text.dart';
+
+/// `Apr 15`, more than a year ahead with the year: there is one payout a month.
+String payoutDayText(
+  BuildContext context,
+  LocalDate day, {
+  required LocalDate today,
+}) => dayText(context, day, today: today.daysUntil(day) < 365 ? day : today);
+
+String deductionText(AppLocalizations texts, PayoutDeductionKind kind) =>
+    switch (kind) {
+      PayoutDeductionKind.payments => texts.payoutPayments,
+      PayoutDeductionKind.everyday => texts.payoutEveryday,
+    };
+
+/// How much is missing in a [freeBalance] below zero.
+String missingText(BuildContext context, Money freeBalance) =>
+    moneyText(context, Money(freeBalance.minor.abs(), freeBalance.currency));

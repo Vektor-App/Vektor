@@ -861,18 +861,6 @@ abstract class AppLocalizations {
   /// **'When and how much?'**
   String get setupIncome;
 
-  /// No description provided for @setupIncomeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Payouts can wait'**
-  String get setupIncomeNote;
-
-  /// No description provided for @setupIncomeNoteText.
-  ///
-  /// In en, this message translates to:
-  /// **'There is no forecast without them.'**
-  String get setupIncomeNoteText;
-
   /// No description provided for @setupIncomeLater.
   ///
   /// In en, this message translates to:
@@ -1284,13 +1272,13 @@ abstract class AppLocalizations {
   /// No description provided for @feedNoIncome.
   ///
   /// In en, this message translates to:
-  /// **'No forecast yet'**
+  /// **'Set up payouts to see the forecast'**
   String get feedNoIncome;
 
   /// No description provided for @feedNoIncomeText.
   ///
   /// In en, this message translates to:
-  /// **'You will enter the payout day and the income you expect in the Plan section. It is not ready yet.'**
+  /// **'A payout day and the income you expect: usual and cautious.'**
   String get feedNoIncomeText;
 
   /// No description provided for @feedNotCounted.
@@ -1728,7 +1716,7 @@ abstract class AppLocalizations {
   /// No description provided for @planSoonText.
   ///
   /// In en, this message translates to:
-  /// **'Income, mandatory payments, everyday spending and events of the year.'**
+  /// **'Mandatory payments, everyday spending and events of the year.'**
   String get planSoonText;
 
   /// No description provided for @savingsSoon.
@@ -1742,6 +1730,499 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goals, the emergency cushion and what goes into them.'**
   String get savingsSoonText;
+
+  /// No description provided for @incomeExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected income'**
+  String get incomeExpected;
+
+  /// No description provided for @incomeRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate × hours'**
+  String get incomeRate;
+
+  /// No description provided for @incomeUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual income'**
+  String get incomeUsual;
+
+  /// No description provided for @incomeCautious.
+  ///
+  /// In en, this message translates to:
+  /// **'Cautious income'**
+  String get incomeCautious;
+
+  /// No description provided for @incomeCautiousHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What comes even in a bad month.'**
+  String get incomeCautiousHint;
+
+  /// No description provided for @incomeUsualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual'**
+  String get incomeUsualTitle;
+
+  /// No description provided for @incomeCautiousTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cautious'**
+  String get incomeCautiousTitle;
+
+  /// No description provided for @incomeRateOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get incomeRateOne;
+
+  /// No description provided for @incomeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get incomeHours;
+
+  /// No description provided for @incomeEach.
+  ///
+  /// In en, this message translates to:
+  /// **'Each payout'**
+  String get incomeEach;
+
+  /// No description provided for @incomeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the usual and the cautious income.'**
+  String get incomeMissing;
+
+  /// No description provided for @incomeRateMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the rates and the hours.'**
+  String get incomeRateMissing;
+
+  /// No description provided for @incomeCautiousAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Cautious income cannot be greater than usual.'**
+  String get incomeCautiousAbove;
+
+  /// No description provided for @incomeCautiousAboveMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower the cautious income.'**
+  String get incomeCautiousAboveMissing;
+
+  /// No description provided for @incomeTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This amount is too large.'**
+  String get incomeTooLarge;
+
+  /// No description provided for @incomeTooLargeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a smaller income.'**
+  String get incomeTooLargeMissing;
+
+  /// No description provided for @payoutsSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up payouts'**
+  String get payoutsSetUp;
+
+  /// No description provided for @payoutsAreSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The payouts are set up already. Change them in the plan.'**
+  String get payoutsAreSetUp;
+
+  /// No description provided for @payoutsNeedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account first'**
+  String get payoutsNeedAccount;
+
+  /// No description provided for @payoutsNeedAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'Payouts come to one of your accounts.'**
+  String get payoutsNeedAccountText;
+
+  /// No description provided for @payoutDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout day'**
+  String get payoutDay;
+
+  /// No description provided for @payoutDayOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, 1{the 1st} 2{the 2nd} 3{the 3rd} 21{the 21st} 22{the 22nd} 23{the 23rd} 31{the 31st} other{the {day}th}}'**
+  String payoutDayOf(String day);
+
+  /// No description provided for @payoutDayMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the payout day.'**
+  String get payoutDayMissing;
+
+  /// No description provided for @payoutDayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'In a shorter month, its last day.'**
+  String get payoutDayShort;
+
+  /// No description provided for @payoutAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes to the account'**
+  String get payoutAccount;
+
+  /// No description provided for @payoutDayStays.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} stays'**
+  String payoutDayStays(String date);
+
+  /// No description provided for @payoutDayStaysThen.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} stays, then {next}'**
+  String payoutDayStaysThen(String date, String next);
+
+  /// No description provided for @payoutDayStaysText.
+  ///
+  /// In en, this message translates to:
+  /// **'The new day works from the payout after the next one.'**
+  String get payoutDayStaysText;
+
+  /// No description provided for @planChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change of the plan'**
+  String get planChange;
+
+  /// No description provided for @planChangeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the change'**
+  String get planChangeSave;
+
+  /// No description provided for @planFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get planFrom;
+
+  /// No description provided for @planReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get planReason;
+
+  /// No description provided for @planReasonMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason.'**
+  String get planReasonMissing;
+
+  /// No description provided for @planReasonRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason has at most 1,000 characters.'**
+  String get planReasonRefused;
+
+  /// No description provided for @planUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed yet.'**
+  String get planUnchanged;
+
+  /// No description provided for @planClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed periods are not rewritten'**
+  String get planClosed;
+
+  /// No description provided for @planClosedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a day of the current period or a later one.'**
+  String get planClosedText;
+
+  /// No description provided for @planIncomeOf.
+  ///
+  /// In en, this message translates to:
+  /// **'usual {usual}, cautious {cautious}'**
+  String planIncomeOf(String usual, String cautious);
+
+  /// No description provided for @planLater.
+  ///
+  /// In en, this message translates to:
+  /// **'from {date}: {content}'**
+  String planLater(String date, String content);
+
+  /// No description provided for @planStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with your income'**
+  String get planStart;
+
+  /// No description provided for @planSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'payout schedule'**
+  String get planSchedule;
+
+  /// No description provided for @planReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'contingency reserve'**
+  String get planReserve;
+
+  /// No description provided for @planCushion.
+  ///
+  /// In en, this message translates to:
+  /// **'emergency cushion'**
+  String get planCushion;
+
+  /// No description provided for @roadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The road ahead'**
+  String get roadTitle;
+
+  /// No description provided for @roadText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Free money after the next payout} other{Free money after each of {count} payouts}}'**
+  String roadText(int count);
+
+  /// No description provided for @roadUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'usual'**
+  String get roadUsual;
+
+  /// No description provided for @roadCautious.
+  ///
+  /// In en, this message translates to:
+  /// **'cautious'**
+  String get roadCautious;
+
+  /// No description provided for @roadUsualOf.
+  ///
+  /// In en, this message translates to:
+  /// **'usual {amount}'**
+  String roadUsualOf(String amount);
+
+  /// No description provided for @roadCautiousOf.
+  ///
+  /// In en, this message translates to:
+  /// **'cautious {amount}'**
+  String roadCautiousOf(String amount);
+
+  /// No description provided for @roadChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart. With usual income from {usualFrom} on {from} to {usualTo} on {to}. With cautious income from {cautiousFrom} to {cautiousTo}.'**
+  String roadChart(
+    String usualFrom,
+    String from,
+    String usualTo,
+    String to,
+    String cautiousFrom,
+    String cautiousTo,
+  );
+
+  /// No description provided for @roadShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount} on {date} if income is cautious'**
+  String roadShort(String amount, String date);
+
+  /// No description provided for @roadShortUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount} on {date} even with usual income'**
+  String roadShortUsual(String amount, String date);
+
+  /// No description provided for @roadRunsOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The money runs out on {date}'**
+  String roadRunsOut(String date);
+
+  /// No description provided for @roadIncomeZeroFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Income is 0 from {date}.'**
+  String roadIncomeZeroFrom(String date);
+
+  /// No description provided for @roadFirstShort.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious, the first shortfall is on {date}.'**
+  String roadFirstShort(String date);
+
+  /// No description provided for @roadOverstated.
+  ///
+  /// In en, this message translates to:
+  /// **'Forecast without a contingency reserve, most likely overstated'**
+  String get roadOverstated;
+
+  /// No description provided for @roadOverstatedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly events, savings and debts are not subtracted yet.'**
+  String get roadOverstatedText;
+
+  /// No description provided for @roadUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'The forecast does not have the records that are not sent yet.'**
+  String get roadUnsent;
+
+  /// No description provided for @payouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Payouts'**
+  String get payouts;
+
+  /// No description provided for @payoutDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'delayed'**
+  String get payoutDelayed;
+
+  /// No description provided for @payoutShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount}'**
+  String payoutShort(String amount);
+
+  /// No description provided for @payoutIncomeZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Income 0'**
+  String get payoutIncomeZero;
+
+  /// No description provided for @payoutCorridor.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String payoutCorridor(String from, String to);
+
+  /// No description provided for @payoutPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandatory payments'**
+  String get payoutPayments;
+
+  /// No description provided for @payoutEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday spending'**
+  String get payoutEveryday;
+
+  /// No description provided for @payoutOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout on {date}'**
+  String payoutOn(String date);
+
+  /// No description provided for @payoutUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {date}'**
+  String payoutUntil(String date);
+
+  /// No description provided for @payoutShortCautious.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount} if income is cautious'**
+  String payoutShortCautious(String amount);
+
+  /// No description provided for @payoutShortUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount} even with usual income'**
+  String payoutShortUsual(String amount);
+
+  /// No description provided for @payoutDelayedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delayed'**
+  String get payoutDelayedTitle;
+
+  /// No description provided for @payoutDelayedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected on {date}, not confirmed yet.'**
+  String payoutDelayedText(String date);
+
+  /// No description provided for @payoutFreeBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Free before'**
+  String get payoutFreeBefore;
+
+  /// No description provided for @payoutFreeAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Free after'**
+  String get payoutFreeAfter;
+
+  /// No description provided for @payoutCanSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'You can spend before it'**
+  String get payoutCanSpend;
+
+  /// No description provided for @payoutEverydayLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday spending before it'**
+  String get payoutEverydayLeft;
+
+  /// No description provided for @payoutGoesOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes out'**
+  String get payoutGoesOut;
+
+  /// No description provided for @payoutNothingOut.
+  ///
+  /// In en, this message translates to:
+  /// **'No payments or everyday spending are planned yet.'**
+  String get payoutNothingOut;
+
+  /// No description provided for @payoutGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This payout is not in the forecast any more'**
+  String get payoutGone;
+
+  /// No description provided for @accountInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is used in the plan'**
+  String get accountInUse;
+
+  /// No description provided for @accountInUseText.
+  ///
+  /// In en, this message translates to:
+  /// **'First choose another account for: {items}.'**
+  String accountInUseText(String items);
+
+  /// No description provided for @planStartText.
+  ///
+  /// In en, this message translates to:
+  /// **'A payout day, the usual and the cautious amount.'**
+  String get planStartText;
 }
 
 class _AppLocalizationsDelegate

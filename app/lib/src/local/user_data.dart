@@ -6,6 +6,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import 'account.dart';
 import 'local_db.dart';
+import 'plan_row.dart';
 import 'settings.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
@@ -51,6 +52,11 @@ class UserData {
   late final Stream<bool> hasAccounts = _db
       .watchRows(_db.accounts, Account.fromJson)
       .map((rows) => rows.isNotEmpty);
+
+  /// With all their versions, also the deleted ones.
+  late final Stream<List<PlanItem>> planItems = _db
+      .watchRows(_db.planVersions, readPlanVersion)
+      .map(planItemsOf);
 
   /// As the server has computed it last, with the records of this device that it
   /// does not have yet.

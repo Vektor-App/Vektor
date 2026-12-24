@@ -35,6 +35,11 @@ class RefusalBlock extends StatelessWidget {
         texts.connectionNeeded,
         unavailableText,
       ),
+      DomainErrorCode.closedPeriodsNotRewritten => (
+        Tone.bad,
+        texts.planClosed,
+        texts.planClosedText,
+      ),
       _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 

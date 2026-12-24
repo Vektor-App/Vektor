@@ -468,12 +468,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupIncome => 'Когда и сколько?';
 
   @override
-  String get setupIncomeNote => 'Выплаты могут подождать';
-
-  @override
-  String get setupIncomeNoteText => 'Без них нет прогноза.';
-
-  @override
   String get setupIncomeLater => 'Позже';
 
   @override
@@ -742,11 +736,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get feedNoIncome => 'Прогноза пока нет';
+  String get feedNoIncome => 'Настройте выплаты, чтобы увидеть прогноз';
 
   @override
   String get feedNoIncomeText =>
-      'День выплаты и ожидаемый доход вводятся в разделе «План». Он ещё не готов.';
+      'День выплаты и доход, который вы ждёте: обычный и осторожный.';
 
   @override
   String get feedNotCounted => 'Не получается посчитать числа';
@@ -1037,11 +1031,318 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get planSoonText =>
-      'Доход, обязательные платежи, повседневные траты и события года.';
+      'Обязательные платежи, повседневные траты и события года.';
 
   @override
   String get savingsSoon => 'Скоро здесь будут копилки';
 
   @override
   String get savingsSoonText => 'Цели, подушка безопасности и взносы в них.';
+
+  @override
+  String get incomeExpected => 'Ожидаемый доход';
+
+  @override
+  String get incomeRate => 'Ставка × часы';
+
+  @override
+  String get incomeUsual => 'Обычный доход';
+
+  @override
+  String get incomeCautious => 'Осторожный доход';
+
+  @override
+  String get incomeCautiousHint => 'Сколько придёт даже в плохой месяц.';
+
+  @override
+  String get incomeUsualTitle => 'Обычный';
+
+  @override
+  String get incomeCautiousTitle => 'Осторожный';
+
+  @override
+  String get incomeRateOne => 'Ставка';
+
+  @override
+  String get incomeHours => 'Часы';
+
+  @override
+  String get incomeEach => 'Каждая выплата';
+
+  @override
+  String get incomeMissing => 'Введите обычный и осторожный доход.';
+
+  @override
+  String get incomeRateMissing => 'Введите ставки и часы.';
+
+  @override
+  String get incomeCautiousAbove =>
+      'Осторожный доход не может быть больше обычного.';
+
+  @override
+  String get incomeCautiousAboveMissing => 'Уменьшите осторожный доход.';
+
+  @override
+  String get incomeTooLarge => 'Эта сумма слишком большая.';
+
+  @override
+  String get incomeTooLargeMissing => 'Введите доход поменьше.';
+
+  @override
+  String get payoutsSetUp => 'Настроить выплаты';
+
+  @override
+  String get payoutsAreSetUp =>
+      'Выплаты уже настроены. Изменить их можно в плане.';
+
+  @override
+  String get payoutsNeedAccount => 'Сначала добавьте счёт';
+
+  @override
+  String get payoutsNeedAccountText =>
+      'Выплаты приходят на один из ваших счетов.';
+
+  @override
+  String get payoutDay => 'День выплаты';
+
+  @override
+  String payoutDayOf(String day) {
+    return '$day-е число';
+  }
+
+  @override
+  String get payoutDayMissing => 'Выберите день выплаты.';
+
+  @override
+  String get payoutDayShort => 'В коротком месяце — его последний день.';
+
+  @override
+  String get payoutAccount => 'Приходит на счёт';
+
+  @override
+  String payoutDayStays(String date) {
+    return 'Выплата $date остаётся';
+  }
+
+  @override
+  String payoutDayStaysThen(String date, String next) {
+    return 'Выплата $date остаётся, следующая $next';
+  }
+
+  @override
+  String get payoutDayStaysText =>
+      'Новый день действует с выплаты после ближайшей.';
+
+  @override
+  String get planChange => 'Изменение плана';
+
+  @override
+  String get planChangeSave => 'Сохранить изменение';
+
+  @override
+  String get planFrom => 'С какого дня';
+
+  @override
+  String get planReason => 'Причина';
+
+  @override
+  String get planReasonMissing => 'Напишите причину.';
+
+  @override
+  String get planReasonRefused => 'В причине не больше 1000 символов.';
+
+  @override
+  String get planUnchanged => 'Пока ничего не изменилось.';
+
+  @override
+  String get planClosed => 'Закрытые периоды не переписываются';
+
+  @override
+  String get planClosedText => 'Выберите день текущего периода или позже.';
+
+  @override
+  String planIncomeOf(String usual, String cautious) {
+    return 'обычный $usual, осторожный $cautious';
+  }
+
+  @override
+  String planLater(String date, String content) {
+    return 'с $date: $content';
+  }
+
+  @override
+  String get planStart => 'Начните с дохода';
+
+  @override
+  String get planSchedule => 'график выплат';
+
+  @override
+  String get planReserve => 'резерв на непредвиденное';
+
+  @override
+  String get planCushion => 'подушка безопасности';
+
+  @override
+  String get roadTitle => 'Дорога впереди';
+
+  @override
+  String roadText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Свободные деньги после каждой из $count выплат',
+      one: 'Свободные деньги после ближайшей выплаты',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get roadUsual => 'обычный';
+
+  @override
+  String get roadCautious => 'осторожный';
+
+  @override
+  String roadUsualOf(String amount) {
+    return 'обычный $amount';
+  }
+
+  @override
+  String roadCautiousOf(String amount) {
+    return 'осторожный $amount';
+  }
+
+  @override
+  String roadChart(
+    String usualFrom,
+    String from,
+    String usualTo,
+    String to,
+    String cautiousFrom,
+    String cautiousTo,
+  ) {
+    return 'График. При обычном доходе от $usualFrom $from до $usualTo $to. При осторожном доходе от $cautiousFrom до $cautiousTo.';
+  }
+
+  @override
+  String roadShort(String amount, String date) {
+    return '$date не хватит $amount, если доход осторожный';
+  }
+
+  @override
+  String roadShortUsual(String amount, String date) {
+    return '$date не хватит $amount даже при обычном доходе';
+  }
+
+  @override
+  String roadRunsOut(String date) {
+    return 'Деньги закончатся $date';
+  }
+
+  @override
+  String roadIncomeZeroFrom(String date) {
+    return 'С $date доход 0.';
+  }
+
+  @override
+  String roadFirstShort(String date) {
+    return 'При осторожном доходе $date будет первая нехватка.';
+  }
+
+  @override
+  String get roadOverstated =>
+      'Прогноз без резерва на непредвиденное, скорее всего завышен';
+
+  @override
+  String get roadOverstatedText =>
+      'События года, копилки и долги пока не вычитаются.';
+
+  @override
+  String get roadUnsent => 'В прогнозе нет записей, которые ещё не отправлены.';
+
+  @override
+  String get payouts => 'Выплаты';
+
+  @override
+  String get payoutDelayed => 'задерживается';
+
+  @override
+  String payoutShort(String amount) {
+    return 'Не хватит $amount';
+  }
+
+  @override
+  String get payoutIncomeZero => 'Доход 0';
+
+  @override
+  String payoutCorridor(String from, String to) {
+    return 'от $from до $to';
+  }
+
+  @override
+  String get payoutPayments => 'Обязательные платежи';
+
+  @override
+  String get payoutEveryday => 'Повседневные траты';
+
+  @override
+  String payoutOn(String date) {
+    return 'Выплата $date';
+  }
+
+  @override
+  String payoutUntil(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String payoutShortCautious(String amount) {
+    return 'Не хватит $amount, если доход осторожный';
+  }
+
+  @override
+  String payoutShortUsual(String amount) {
+    return 'Не хватит $amount даже при обычном доходе';
+  }
+
+  @override
+  String get payoutDelayedTitle => 'Задерживается';
+
+  @override
+  String payoutDelayedText(String date) {
+    return 'Ожидалась $date, ещё не подтверждена.';
+  }
+
+  @override
+  String get payoutFreeBefore => 'Свободно до выплаты';
+
+  @override
+  String get payoutFreeAfter => 'Свободно после';
+
+  @override
+  String get payoutCanSpend => 'Можно потратить до неё';
+
+  @override
+  String get payoutEverydayLeft => 'Повседневные траты до неё';
+
+  @override
+  String get payoutGoesOut => 'Уходит';
+
+  @override
+  String get payoutNothingOut =>
+      'Платежи и повседневные траты ещё не запланированы.';
+
+  @override
+  String get payoutGone => 'Этой выплаты больше нет в прогнозе';
+
+  @override
+  String get accountInUse => 'Счёт используется в плане';
+
+  @override
+  String accountInUseText(String items) {
+    return 'Сначала выберите другой счёт для: $items.';
+  }
+
+  @override
+  String get planStartText => 'День выплаты, обычная и осторожная сумма.';
 }

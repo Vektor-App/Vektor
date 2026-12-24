@@ -537,7 +537,7 @@ sequenceDiagram
 | Sign-out | With unsent outbox: confirmation "N unsent records will be lost"; then LocalDb wiped (U3) | — |
 | Sync paging | Changes per page; client collects pages while `hasMore`, then applies all of them in one transaction | 1,000 |
 | Payload | `CommandCodec` limits → 422 `invalidPayload` | names/merchant 200, reason 1,000, statement line 1,000, template 20 KiB, \|minor\| ≤ 10¹⁵, 10,000 lines, 20 splits, every 120 periods |
-| Request body | 413 above limit (S-16f); the largest legal preview passes (S-16h) | 16 MiB import routes, 1 MiB others |
+| Request body | 413 above limit (S-16f); the largest legal preview passes (S-16h). Before the 413 the server reads and drops the rest of the body, else the client gets a connection reset instead of the answer; past the bounds the connection is closed | 16 MiB import routes, 1 MiB others; the rest: 16 MiB, 5 s |
 | Import file | `fileTooLarge` on the client before parsing; decompressed container output capped | 20,000,000 bytes (spec "20 MB"), 10,000 lines; 100 MiB |
 | Throttle rows | `login_throttle` rows purged daily: with `locked_until` older than 1 day; without a lock, when `last_failed_at` is older than 90 days, so the count starts again | 1 day; 90 days |
 | Daily purge on the server | `AuthService` rows (`auth_events`, `login_throttle`, ended sessions) are purged at server start and then by a timer in `bin/server.dart` | 24 h |

@@ -7,6 +7,7 @@ import 'everyday_spending.dart';
 import 'period_calendar.dart';
 import 'plan_resolver.dart';
 import 'user_state.dart';
+import 'yearly_events.dart';
 
 /// The payouts ahead and what is left after each of them (UC-7).
 abstract final class Forecaster {
@@ -56,6 +57,12 @@ abstract final class Forecaster {
           zero,
         ),
         ?_deduction(PayoutDeductionKind.everyday, _everyday(plan, zero), zero),
+        ?_deduction(
+          PayoutDeductionKind.events,
+          YearlyEvents.between(state, date, end),
+          zero,
+        ),
+        ?_deduction(PayoutDeductionKind.line, _line(plan, zero), zero),
       ];
       final deducted = deductions.fold(zero, (sum, d) => sum + d.amount);
 
@@ -90,15 +97,9 @@ abstract final class Forecaster {
     final period = state.openPeriod;
     if (period == null) return null;
 
-    final next = period.nextExpectedDate;
-    var date = next == null || today.compareTo(next) < 0
-        ? today
-        : _dayBefore(next);
-    if (date.compareTo(period.start) < 0) date = period.start;
-
-    final planned = PlanResolver.planAt(
+    final planned = PlanResolver.current(
       state,
-      date,
+      today,
     ).items.values.whereType<plan.EverydaySpending>().firstOrNull;
     if (planned == null) return null;
 
@@ -113,6 +114,13 @@ abstract final class Forecaster {
         CanSpendItem(id: key, amount: zero - amount),
   ];
 
+  /// The whole line: only the initial period, which is the open one, has none.
+  static List<CanSpendItem> _line(Plan current, Money zero) => [
+    for (final MapEntry(:key, :value) in current.items.entries)
+      if (value case PeopleLine(:final amount))
+        CanSpendItem(id: key, amount: zero - amount),
+  ];
+
   static PayoutDeduction? _deduction(
     PayoutDeductionKind kind,
     List<CanSpendItem> items,
@@ -124,10 +132,4 @@ abstract final class Forecaster {
           amount: items.fold(zero, (sum, item) => sum + item.amount),
           items: items,
         );
-
-  static LocalDate _dayBefore(LocalDate date) {
-    final before = DateTime.utc(date.year, date.month, date.day - 1);
-
-    return LocalDate(before.year, before.month, before.day);
-  }
 }

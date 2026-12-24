@@ -244,15 +244,16 @@ class _Terms extends StatelessWidget {
             ),
           ),
           for (final CanSpendItem(:id, :amount, :occurrence) in items)
-            switch (kind) {
-              CanSpendTermKind.balances => _Row(
+            if (kind == CanSpendTermKind.balances)
+              _Row(
                 child: AmountLine(
                   label: names[id] ?? '',
                   amount: amount,
                   style: itemStyle,
                 ),
-              ),
-              CanSpendTermKind.payments => Entry(
+              )
+            else if (kind == CanSpendTermKind.payments)
+              Entry(
                 title:
                     paymentOn(plan, id, occurrence!)?.name ?? texts.paymentKind,
                 text: dayText(context, occurrence, today: today),
@@ -261,7 +262,6 @@ class _Terms extends StatelessWidget {
                     ? () => onPayment(id, occurrence)
                     : null,
               ),
-            },
         ],
       ],
     );

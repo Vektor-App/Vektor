@@ -4,9 +4,10 @@ import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
 
 import '../limits.dart';
 import 'everyday_spending.dart';
+import 'savings_ledger.dart';
 import 'user_state.dart';
 
-/// Amounts for the plan from the closed periods (UC-4.5).
+/// Amounts for the plan from the closed periods (UC-4.5, UC-5.4).
 abstract final class Hints {
   static HintsView compute(UserState state) {
     // The periods are in the order of their dates.
@@ -17,10 +18,25 @@ abstract final class Hints {
         .toList();
     final last = closed.skip(max(0, closed.length - hintPeriods)).toList();
 
+    final people = [
+      for (final period in last)
+        [
+          for (final expense in SavingsLedger.peopleExpenses(state, period))
+            expense.amount,
+        ],
+    ];
+    final zero = Money(0, state.currency);
+
     return HintsView(
       everyday: _average([
         for (final period in last) EverydaySpending.actual(state, period),
       ]),
+      line: people.every((amounts) => amounts.isEmpty)
+          ? const Hint()
+          : _average([
+              for (final amounts in people)
+                amounts.fold(zero, (sum, amount) => sum - amount),
+            ]),
     );
   }
 

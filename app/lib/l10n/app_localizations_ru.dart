@@ -1019,6 +1019,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get breakdownAccounts => 'Повседневные счета';
 
   @override
+  String get breakdownReserve => 'Резерв на непредвиденное';
+
+  @override
   String get breakdownPayments => 'Неоплаченные платежи';
 
   @override
@@ -1671,6 +1674,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get payoutEveryday => 'Повседневные траты';
+
+  @override
+  String get payoutEvents => 'События года';
+
+  @override
+  String get payoutLine => 'Для людей и на непредвиденное';
 
   @override
   String payoutOn(String date) {

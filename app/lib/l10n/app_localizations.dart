@@ -1683,6 +1683,12 @@ abstract class AppLocalizations {
   /// **'Everyday accounts'**
   String get breakdownAccounts;
 
+  /// No description provided for @breakdownReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Contingency reserve'**
+  String get breakdownReserve;
+
   /// No description provided for @breakdownPayments.
   ///
   /// In en, this message translates to:
@@ -2709,6 +2715,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everyday spending'**
   String get payoutEveryday;
+
+  /// No description provided for @payoutEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly events'**
+  String get payoutEvents;
+
+  /// No description provided for @payoutLine.
+  ///
+  /// In en, this message translates to:
+  /// **'For people and the unexpected'**
+  String get payoutLine;
 
   /// No description provided for @payoutOn.
   ///

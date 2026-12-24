@@ -5,6 +5,7 @@ import 'package:vektor_server/src/engine/feed_builder.dart';
 import 'package:vektor_server/src/engine/state_loader.dart';
 import 'package:vektor_server/src/engine/user_state.dart';
 import 'package:vektor_server/src/ids.dart';
+import 'package:vektor_server/src/store/db.dart';
 import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
@@ -289,5 +290,44 @@ void main() {
     expect(feed.canSpend.untilPayout.toJson(), _eur(100000 - 4000));
     final payment = feed.canSpend.terms.last.items.single;
     expect((payment.id, '${payment.occurrence}'), (_id(41), '2026-12-28'));
+  });
+
+  test('the reserve is the sum of its entries', () async {
+    await addAccounts();
+    await openPeriod();
+    await addSnapshots([
+      "'${_id(11)}', '$_card', 100000, 'available', 'manual', "
+          "'2026-12-20 10:00Z', 1, '2026-12-20 10:00Z', NULL",
+    ]);
+    await insert('plan_items', 'id, kind, status', [
+      "'${_id(41)}', 'reserveAccount', 'active'",
+    ]);
+    await insert(
+      'plan_versions',
+      'id, item_id, seq, kind, effective_from, data, created_at',
+      [
+        "'${_id(51)}', '${_id(41)}', 1, 'added', '2026-12-01', "
+            '\'{"type": "reserveAccount", "accountId": "$_card"}\', now()',
+      ],
+    );
+    await insert('reserve_entries', 'id, kind, amount, was, became, at', [
+      "'${_id(81)}', 'replenish', 9000, 0, 9000, now()",
+      "'${_id(82)}', 'consume', -5000, 9000, 4000, now()",
+      "'${_id(83)}', 'correction', 2000, 4000, 6000, now()",
+    ]);
+
+    final (feed, _) = await compute();
+
+    expect(feed.current.reserve!.amount.toJson(), _eur(6000));
+    expect(feed.canSpend.untilPayout.toJson(), _eur(94000));
+  });
+
+  test('the reserve is never below 0', () async {
+    await expectLater(
+      insert('reserve_entries', 'id, kind, amount, was, became, at', [
+        "'${_id(81)}', 'consume', -5000, 4000, -1000, now()",
+      ]),
+      throwsA(isA<DbException>().having((e) => e.code, 'code', '23514')),
+    );
   });
 }

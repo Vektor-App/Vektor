@@ -154,6 +154,15 @@ abstract final class ReplicaCodec {
       'change',
       'reason',
     ],
+    Entity.reserveEntries => const [
+      'id',
+      'kind',
+      'amount',
+      'period_id',
+      'was',
+      'became',
+      'at',
+    ],
   };
 
   static const _dates = {

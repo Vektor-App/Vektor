@@ -63,7 +63,7 @@ class CanSpendView {
   };
 }
 
-enum CanSpendTermKind { balances, payments }
+enum CanSpendTermKind { balances, reserve, payments, events, line }
 
 /// A line of the breakdown. What reduces the number is negative.
 class CanSpendTerm {
@@ -100,7 +100,13 @@ class CanSpendTerm {
 }
 
 class CanSpendItem {
-  const CanSpendItem({required this.id, required this.amount, this.occurrence});
+  const CanSpendItem({
+    required this.id,
+    required this.amount,
+    this.occurrence,
+    this.planned,
+    this.spent,
+  });
 
   factory CanSpendItem.fromJson(
     Object? json, [
@@ -112,19 +118,29 @@ class CanSpendItem {
       id: fields.required('id', readUuid),
       amount: fields.required('amount', readTotal),
       occurrence: fields.optional('occurrence', readDate),
+      planned: fields.optional('planned', readTotal),
+      spent: fields.optional('spent', readTotal),
     ),
   );
 
-  /// The account of a balance, else the plan item. The name is in the replica.
+  /// The account of a balance or of the reserve, else the plan item. The name is
+  /// in the replica.
   final String id;
   final Money amount;
 
-  /// The date of a payment.
+  /// The date of a payment or an event.
   final LocalDate? occurrence;
+
+  /// Of an event and of the line in the current period. [amount] is what is left
+  /// of it after [spent], not below 0.
+  final Money? planned;
+  final Money? spent;
 
   Map<String, Object?> toJson() => {
     'id': id,
     'amount': amount.toJson(),
     'occurrence': ?occurrence?.toString(),
+    'planned': ?planned?.toJson(),
+    'spent': ?spent?.toJson(),
   };
 }

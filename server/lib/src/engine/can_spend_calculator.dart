@@ -2,7 +2,10 @@ import 'package:vektor_core/vektor_core.dart';
 
 import 'balance_calculator.dart';
 import 'period_calendar.dart';
+import 'plan_resolver.dart';
+import 'savings_ledger.dart';
 import 'user_state.dart';
+import 'yearly_events.dart';
 
 /// "Can spend" until the next payout (UC-8).
 abstract final class CanSpendCalculator {
@@ -10,14 +13,25 @@ abstract final class CanSpendCalculator {
     final today = state.timeZone.dateOf(now);
     final payout = state.openPeriod?.nextExpectedDate;
     final (from, to) = paymentDates(state, today);
+    final reserve = SavingsLedger.reserve(state, today);
+    final zero = Money(0, state.currency);
     final terms = [
       _term(CanSpendTermKind.balances, state, [
         for (final account in state.everydayAccounts)
           if (BalanceCalculator.current(state, account.id) case final balance?)
             CanSpendItem(id: account.id, amount: balance.available),
       ]),
+      if (reserve != null && reserve.amount.minor > 0)
+        _term(CanSpendTermKind.reserve, state, [
+          CanSpendItem(id: reserve.accountId, amount: zero - reserve.amount),
+        ]),
       if (payments(state, from, to) case final items when items.isNotEmpty)
         _term(CanSpendTermKind.payments, state, items),
+      if (YearlyEvents.between(state, from, to) case final items
+          when items.isNotEmpty)
+        _term(CanSpendTermKind.events, state, items),
+      if (_line(state, reserve, today) case final item?)
+        _term(CanSpendTermKind.line, state, [item]),
     ];
 
     return CanSpendView(
@@ -26,6 +40,32 @@ abstract final class CanSpendCalculator {
       nextExpectedPayout: payout,
       delayed: payout != null && today.compareTo(payout) > 0,
       balanceAsOf: _oldBalance(state, now),
+    );
+  }
+
+  /// What is left of the "for people and the unexpected" line of the current
+  /// period, which can be nothing. Null when it has no line.
+  static CanSpendItem? _line(
+    UserState state,
+    ReserveView? reserve,
+    LocalDate today,
+  ) {
+    final line = reserve?.line;
+    if (line == null) return null;
+
+    final zero = Money(0, state.currency);
+
+    return CanSpendItem(
+      id: PlanResolver.current(
+        state,
+        today,
+      ).items.entries.firstWhere((entry) => entry.value is PeopleLine).key,
+      amount: zero - reserve!.lineLeft,
+      planned: line,
+      spent: SavingsLedger.peopleExpenses(
+        state,
+        state.openPeriod!,
+      ).fold<Money>(zero, (sum, expense) => sum - expense.amount),
     );
   }
 
@@ -111,14 +151,7 @@ abstract final class CanSpendCalculator {
     LocalDate date,
   ) {
     final mark = PeriodCalendar.markOf(state, item, date);
-    final change = state.deviations
-        .where(
-          (deviation) =>
-              deviation.periodId == state.openPeriod?.id &&
-              PeriodCalendar.isOf(item, date, deviation.item),
-        )
-        .lastOrNull
-        ?.change;
+    final change = PeriodCalendar.deviationOf(state, item, date);
 
     return PaymentView(
       itemId: item.id,

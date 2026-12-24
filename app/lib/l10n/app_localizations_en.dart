@@ -1011,6 +1011,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get breakdownAccounts => 'Everyday accounts';
 
   @override
+  String get breakdownReserve => 'Contingency reserve';
+
+  @override
   String get breakdownPayments => 'Unpaid payments';
 
   @override
@@ -1662,6 +1665,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payoutEveryday => 'Everyday spending';
+
+  @override
+  String get payoutEvents => 'Yearly events';
+
+  @override
+  String get payoutLine => 'For people and the unexpected';
 
   @override
   String payoutOn(String date) {

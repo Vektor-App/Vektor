@@ -53,8 +53,12 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
     super.dispose();
   }
 
-  bool get _isFilled =>
-      _address.text.trim().isNotEmpty && _login.text.trim().isNotEmpty;
+  /// What to fill in before the button can be pressed.
+  String? _missing(AppLocalizations texts) => _address.text.trim().isEmpty
+      ? texts.addressMissing
+      : _login.text.trim().isEmpty
+      ? texts.loginMissing
+      : null;
 
   void _handleEdit(String _) {
     _addressError = null;
@@ -110,6 +114,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       ServerUrlError.notOnlyServer => texts.addressNotOnlyServer,
     };
     final isWeb = widget.webOrigin != null;
+    final missing = _missing(texts);
 
     return buildAction(({
       required isRunning,
@@ -117,7 +122,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
       required error,
     }) {
       final isLocked = error?.code == DomainErrorCode.loginLocked && !isEdited;
-      final onSubmit = isRunning || isLocked || !_isFilled
+      final onSubmit = isRunning || isLocked || missing != null
           ? null
           : _handleSubmit;
 
@@ -139,6 +144,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
           ),
         ),
         actions: [
+          if (missing != null) ButtonNote(missing),
           MainButton(
             label: isRunning
                 ? texts.signInRunning
@@ -147,11 +153,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                 : texts.signInAction,
             onPressed: onSubmit,
           ),
-          Text(
-            texts.signInNoSignUp,
-            textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(color: muted),
-          ),
+          ButtonNote(texts.signInNoSignUp),
         ],
         children: [
           if (error != null) _Refusal(error),

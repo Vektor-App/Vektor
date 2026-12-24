@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
+import 'control.dart';
 import 'empty_state.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
@@ -114,6 +115,7 @@ class BottomBar extends StatelessWidget {
                 Expanded(
                   child: _Tab(
                     isSelected: index == selected,
+                    selectedFill: colorScheme.primaryContainer,
                     onTap: () => onSelect(index),
                     content: (color) => Column(
                       mainAxisSize: MainAxisSize.min,
@@ -177,33 +179,25 @@ class SideBar extends StatelessWidget {
               ),
             ),
             for (final (index, (:icon, :label)) in items.indexed)
-              Material(
-                color: index == selected
-                    ? colorScheme.surface
-                    : Colors.transparent,
-                borderRadius: const BorderRadius.all(AppRadius.chip),
-                clipBehavior: Clip.antiAlias,
-                child: _Tab(
-                  isSelected: index == selected,
-                  onTap: () => onSelect(index),
-                  content: (color) => Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+              _Tab(
+                isSelected: index == selected,
+                selectedFill: colorScheme.surface,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                onTap: () => onSelect(index),
+                content: (color) => Row(
+                  spacing: 14,
+                  children: [
+                    Icon(icon, size: 20, color: color),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: textTheme.bodyLarge?.copyWith(color: color),
+                      ),
                     ),
-                    child: Row(
-                      spacing: 14,
-                      children: [
-                        Icon(icon, size: 20, color: color),
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: textTheme.bodyLarge?.copyWith(color: color),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
           ],
@@ -216,32 +210,34 @@ class SideBar extends StatelessWidget {
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.isSelected,
+    required this.selectedFill,
     required this.onTap,
     required this.content,
+    this.padding = EdgeInsets.zero,
   });
 
   final bool isSelected;
+  final Color selectedFill;
+  final EdgeInsets padding;
   final VoidCallback onTap;
   final Widget Function(Color color) content;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme(:primary, :onSurfaceVariant) = Theme.of(context)
-        .colorScheme;
+    final scheme = Theme.of(context).colorScheme;
 
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: isSelected,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: const BorderRadius.all(AppRadius.chip),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
-            child: content(isSelected ? primary : onSurfaceVariant),
-          ),
-        ),
+    return Control(
+      onTap: onTap,
+      isSelected: isSelected,
+      radius: AppRadius.chip,
+      padding: padding,
+      style: controlStyle(
+        scheme,
+        content: scheme.primary,
+        fill: isSelected ? selectedFill : Colors.transparent,
+        isRingInside: true,
       ),
+      child: content(isSelected ? scheme.primary : scheme.onSurfaceVariant),
     );
   }
 }

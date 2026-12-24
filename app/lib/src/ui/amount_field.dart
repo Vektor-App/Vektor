@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import 'control.dart';
 import 'labeled_field.dart';
 
 /// Up to 12 digits, then a point or a comma and the minor units.
@@ -95,6 +96,10 @@ class AmountField extends StatelessWidget {
 
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
     final note = error ?? hint;
+    final isLocked = Locked.of(context);
+    final pale = textTheme.displayLarge?.copyWith(
+      color: colorScheme.onSurface.withValues(alpha: 0.55),
+    );
 
     return MergeSemantics(
       child: Column(
@@ -103,7 +108,8 @@ class AmountField extends StatelessWidget {
           Text(label, style: textTheme.bodyLarge),
           TextField(
             controller: controller,
-            style: textTheme.displayLarge,
+            enabled: !isLocked,
+            style: isLocked ? pale : textTheme.displayLarge,
             keyboardType: keyboardType,
             inputFormatters: [formatter],
             onChanged: handleChanged,
@@ -117,10 +123,9 @@ class AmountField extends StatelessWidget {
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               hintText: zero,
-              hintStyle: textTheme.displayLarge?.copyWith(
-                color: colorScheme.onSurface.withValues(alpha: 0.55),
-              ),
+              hintStyle: pale,
             ),
           ),
           if (note != null)

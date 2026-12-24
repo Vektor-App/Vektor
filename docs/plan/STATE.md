@@ -157,16 +157,16 @@
 | 2026-12-24 | While a currency has no threshold, every transaction in it is everyday and the screen asks for the threshold | orchestrator, to be confirmed by the user | plan/implementation.md phase 18 |
 | 2026-12-24 | Generated code (texts, database) is committed, CI fails when it is out of date | orchestrator, to be confirmed by the user | plan/implementation.md phase 13 |
 | 2026-12-24 | The macOS app keeps the token in the login Keychain: the data protection Keychain needs a paid signature | orchestrator, to be confirmed by the user | design.md §4.6 |
-| 2026-12-24 | "Can spend" without a payout schedule subtracts the payments of the next month: balance 1000, rent 300 in a week → 700 | orchestrator, to be confirmed by the user | design.md §4.5 |
-| 2026-12-24 | A setup finished on the payout day itself starts with that payout: payments after it are not subtracted yet, and the payout can be confirmed today | orchestrator, to be confirmed by the user | design.md §4.5 |
-| 2026-12-24 | When the day of a payment changes, it stays one payment a month: 20 → 8 from 10 December keeps 20 December, then the 8th; a payment already marked as paid stays paid | orchestrator, to be confirmed by the user before phase 26 | design.md D-20 |
+| 2026-12-24 | "Can spend" without a payout schedule subtracts the payments of the next month: balance 1000, rent 300 in a week → 700 | orchestrator, confirmed by the user | design.md §4.5 |
+| 2026-12-24 | A setup finished on the payout day itself starts with that payout: payments after it are not subtracted yet, and the payout can be confirmed today | orchestrator, confirmed by the user | design.md §4.5 |
+| 2026-12-24 | When the day of a payment changes, it stays one payment a month: 20 → 8 from 10 December keeps 20 December, then the 8th; a payment already marked as paid stays paid | orchestrator, confirmed by the user | design.md D-20 |
 | 2026-12-24 | When a sum is beyond the range of money, sync answers without the feed, so the changes still arrive | orchestrator | design.md §4.3 |
 | 2026-12-24 | A payment every N periods keeps its cycle when only its day changes; another N or start begins a new cycle | orchestrator, to be confirmed by the user before phase 26 | design.md D-20 |
 | 2026-12-24 | After a sync without the feed the app shows no old numbers and says that they cannot be calculated; docs/ui.md has no such state yet, phase 19 adds it | orchestrator, to be confirmed by the user | plan/implementation.md phase 19 |
 | 2026-12-24 | After a session has expired, the data of the former user stays on the device in its own file; another user neither sees nor sends it | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-24 | The server sends a new "last used" date of a device at most once a day; done in phase 21 | orchestrator, to be confirmed by the user | plan/implementation.md phase 21 |
 | 2026-12-24 | Two browser tabs with different users: a sign-out in the old tab can make the new one sign in again; no data is lost, accepted | orchestrator, to be confirmed by the user | — |
-| 2026-12-24 | A sign-out without a connection wipes the device, but its session on the server stays until it is ended in the device list or expires | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-24 | A sign-out without a connection wipes the device, but its session on the server stays until it is ended in the device list or expires | orchestrator, confirmed by the user | design.md §4.6 |
 | 2026-12-24 | When the answer to a password change is lost, the app does not try old passwords by itself: the user enters the new one as the current one | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-24 | "Review later" puts a manual entry into the queue whatever its amount, also without a threshold; "everyday" stays everyday at any amount (AC-138) | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-24 | An entry later than the clock of the server gets the current time; one of tomorrow is refused, a balance too, except within 5 minutes over midnight | orchestrator, to be confirmed by the user | design.md §4.5 |
@@ -181,8 +181,9 @@
 | 2026-12-24 | In the settings the language is saved at a tap; an empty section says what will be there; an account can be deleted on the accounts step of the setup; without accounts "Add an account" is the main button of that step and "Add later" the second one | user | docs/ui.md |
 | 2026-12-24 | A main button that is not active always has the reason next to it; the currency is found by its name in both languages | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | "Undo" of a plan change names the version the user sees, so two devices never undo two changes at once | orchestrator, to be confirmed by the user | design.md §4.3 |
-| 2026-12-24 | After a payout schedule that has started is changed or deleted, the date of the next payout stays until that payout; one that has not started never holds the date | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | After a payout schedule that has started is changed or deleted, the date of the next payout stays until that payout; one that has not started never holds the date | orchestrator, confirmed by the user | design.md §4.3 |
 | 2026-12-24 | An account that the plan uses now or later cannot be deleted, already from phase 26 on (planned in phase 60); what an undo would bring back does not hold it, that undo is refused instead | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-24 | The states of the components are in the code and in `docs/ui/components/`: one place sets them, a test checks colour, shape, outline and padding in both themes; the focus of a field with an error has the accent outline; the selected section of the bottom bar has a soft fill | user | docs/ui.md |
 
 ## Open questions
 - [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)

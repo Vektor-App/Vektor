@@ -47,6 +47,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInPassword => 'Пароль';
 
   @override
+  String get addressMissing => 'Введите адрес сервера.';
+
+  @override
+  String get loginMissing => 'Введите логин.';
+
+  @override
   String get signInAction => 'Войти';
 
   @override

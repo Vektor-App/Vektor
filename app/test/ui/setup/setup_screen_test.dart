@@ -901,6 +901,11 @@ void main() {
       ),
     );
     app.server.change();
+    final data = (app.auth.state as SignedIn).session.data;
+    var hasAccounts = false;
+    final replica = data.hasAccounts.listen((has) => hasAccounts = has);
+    await app.waitUntil(() => hasAccounts);
+    unawaited(replica.cancel());
     await choose(tester, app, 'Main currency', 'eur', 'EUR €');
 
     await app.waitFor(
@@ -936,9 +941,11 @@ void main() {
 
     app.server.isOnline = false;
     await app.tap(find.text('Add later'));
-    await app.waitFor(find.text('Try again'));
+    await app.waitFor(find.text('Server unavailable'));
+    // Beside "Add an account" it would not say what is tried.
+    expect(find.text('Try again'), findsNothing);
     await app.goOnline();
-    await app.tap(find.text('Try again'));
+    await app.tap(find.text('Add later'));
     await app.waitFor(find.text('Step 3 of 4'));
     expect(payload(app), {'setupStep': 'threshold'});
   });
@@ -959,6 +966,65 @@ void main() {
 
     expect(find.text('Later'), findsOneWidget);
     expect(app.server.applied, isEmpty);
+  });
+
+  testApp('the buttons in the list of accounts are disabled while it saves', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Cash');
+    await openSetup(app, step: 'accounts');
+    await app.waitFor(find.byTooltip('Delete Cash'));
+    bool isEnabled(Finder label) => tester
+        .widget<ButtonStyleButton>(
+          find.ancestor(
+            of: label,
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )
+        .enabled;
+    List<bool> enabled() => [
+      isEnabled(find.text('Add an account')),
+      isEnabled(find.byIcon(Icons.delete_outline_rounded)),
+    ];
+    expect(enabled(), [true, true]);
+
+    final answer = Completer<void>();
+    app.server
+      ..commandRefusal = ('moduleDisabled', const {})
+      ..before = (request) async {
+        if (request == _command) await answer.future;
+      };
+    await app.submit();
+    expect(find.text('Saving'), findsOneWidget);
+    expect(enabled(), [false, false]);
+
+    answer.complete();
+    await app.waitFor(find.text('The server has refused the request'));
+    expect(enabled(), [true, true]);
+  });
+
+  testApp('"Try again" goes together with the refusal it is about', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, step: 'income');
+    app.server.isOnline = false;
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+    expect(find.text('Try again'), findsOneWidget);
+
+    await app.goOffline();
+    await app.submit();
+    await app.waitFor(find.text('Server connection needed'));
+    expect(find.text('Try again'), findsOneWidget);
+
+    await app.goOnline();
+    await app.waitUntil(
+      () => find.text('Server connection needed').evaluate().isEmpty,
+    );
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Later'), findsOneWidget);
   });
 
   testApp('a currency is found by its name in both languages', (

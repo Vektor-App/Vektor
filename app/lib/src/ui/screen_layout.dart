@@ -139,17 +139,67 @@ class MainButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme(:error, :onError) = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
 
     return FilledButton(
       onPressed: onPressed,
       style: isDestructive
-          ? FilledButton.styleFrom(
-              backgroundColor: error,
-              foregroundColor: onError,
-            )
+          ? controlStyle(scheme, content: scheme.onError, fill: scheme.error)
           : null,
       child: Text(label, textAlign: TextAlign.center),
+    );
+  }
+}
+
+/// An action in the middle of a screen that needs more weight than a text
+/// button.
+class SecondaryButton extends StatelessWidget {
+  const SecondaryButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+
+  /// Null: disabled.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return TextButton(
+      onPressed: onPressed,
+      style:
+          controlStyle(
+            scheme,
+            content: scheme.onPrimaryContainer,
+            fill: scheme.primaryContainer,
+          ).merge(
+            TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            ),
+          ),
+      child: Text(label),
+    );
+  }
+}
+
+/// Why the main button cannot be pressed, or a remark at it.
+class ButtonNote extends StatelessWidget {
+  const ButtonNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
     );
   }
 }

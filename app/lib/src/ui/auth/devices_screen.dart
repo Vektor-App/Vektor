@@ -95,15 +95,7 @@ class _DeviceRow extends StatelessWidget {
         if (isThis)
           Pill(label: texts.devicesThis, tone: Tone.ok)
         else
-          TextButton(
-            onPressed: onEnd,
-            style: TextButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer,
-              foregroundColor: colorScheme.onPrimaryContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            ),
-            child: Text(texts.devicesEnd),
-          ),
+          SecondaryButton(label: texts.devicesEnd, onPressed: onEnd),
       ],
     );
   }

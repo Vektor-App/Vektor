@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
@@ -158,6 +159,16 @@ void main() {
     );
 
     // Another name would be another account.
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
+      expect(field.enabled, isFalse);
+    }
+    for (final chip in ['Everyday', 'Savings']) {
+      final button = find.ancestor(
+        of: find.text(chip),
+        matching: find.byType(TextButton),
+      );
+      expect(tester.widget<TextButton>(button).enabled, isFalse);
+    }
     await tester.tap(find.text('Card'), warnIfMissed: false);
     await tester.pump();
     expect(tester.testTextInput.hasAnyClients, isFalse);
@@ -373,6 +384,7 @@ void main() {
     for (final leave in [
       () => app.tap(find.byTooltip('Back')),
       () => app.act(tester.binding.handlePopRoute),
+      () => app.act(() => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
     ]) {
       await leave();
       await tester.pumpAndSettle();

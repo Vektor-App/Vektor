@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_card.dart';
 import 'theme.dart';
 import 'tone.dart';
-
-/// At the sides of an action. The texts above are in line with its label.
-const _actionPadding = 12.0;
 
 /// A warning, an error, a refusal or a note.
 class WarningBlock extends StatelessWidget {
@@ -29,7 +27,10 @@ class WarningBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme(:bodyMedium, :bodySmall) = Theme.of(context).textTheme;
+    final ThemeData(:colorScheme, :textTheme, :textButtonTheme) = Theme.of(
+      context,
+    );
+    final TextTheme(:bodyMedium, :bodySmall) = textTheme;
     final (:background, :foreground) = tone.colors(context);
     final bold = bodyMedium?.copyWith(
       color: foreground,
@@ -45,15 +46,16 @@ class WarningBlock extends StatelessWidget {
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 14 - _actionPadding,
+        spacing: 14 - AppCard.rowPadding,
         children: [
           Icon(icon ?? _toneIcon, size: 20, color: foreground),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // In line with the labels of the actions.
                 Padding(
-                  padding: const EdgeInsets.only(left: _actionPadding),
+                  padding: const EdgeInsets.only(left: AppCard.rowPadding),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -65,17 +67,9 @@ class WarningBlock extends StatelessWidget {
                 if (actions.isNotEmpty)
                   TextButtonTheme(
                     data: TextButtonThemeData(
-                      style: TextButton.styleFrom(
-                        foregroundColor: foreground,
-                        textStyle: bold,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: _actionPadding,
-                        ),
-                        minimumSize: const Size(
-                          AppSize.touchTarget,
-                          AppSize.touchTarget,
-                        ),
-                      ),
+                      style: controlStyle(colorScheme, content: foreground)
+                          .copyWith(textStyle: WidgetStatePropertyAll(bold))
+                          .merge(textButtonTheme.style),
                     ),
                     child: Wrap(children: actions),
                   ),

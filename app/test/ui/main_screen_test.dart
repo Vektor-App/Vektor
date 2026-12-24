@@ -120,7 +120,14 @@ void main() {
       expect(tabs, findsNWidgets(5));
 
       for (final tab in tester.widgetList<InkWell>(tabs)) {
-        expect(tab.borderRadius, const BorderRadius.all(AppRadius.chip));
+        expect(
+          tab.customBorder,
+          isA<RoundedRectangleBorder>().having(
+            (shape) => shape.borderRadius,
+            'radius',
+            const BorderRadius.all(AppRadius.chip),
+          ),
+        );
       }
 
       final area = tester.getRect(find.byType(bar));
@@ -472,15 +479,17 @@ void main() {
     await check('sign-out');
   }
 
-  for (final (name, size, textScale) in [
-    ('a small phone', const Size(320, 568), 1.0),
-    ('a large font', const Size(390, 844), 2.0),
-    ('a wide window', const Size(1440, 900), 1.0),
-    ('a low window', const Size(900, 360), 1.3),
+  for (final (name, language, size, textScale) in [
+    ('a small phone', 'ru', const Size(320, 568), 1.0),
+    ('a large font', 'ru', const Size(390, 844), 2.0),
+    ('a wide window', 'ru', const Size(1440, 900), 1.0),
+    ('a low window', 'ru', const Size(900, 360), 1.3),
+    ('a small phone, a large font', 'ru', const Size(320, 568), 2.0),
+    ('a small phone, English', 'en', const Size(320, 568), 2.0),
   ]) {
-    testApp('Russian texts fit: $name', (tester, app) async {
+    testApp('the texts fit: $name', (tester, app) async {
       await app.show(
-        locale: const Locale('ru'),
+        locale: Locale(language),
         size: size,
         textScale: textScale,
       );
@@ -488,7 +497,9 @@ void main() {
       // An overflow fails the test by itself.
       await walk(tester, app, (screen) async {
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        if (language == 'ru') {
+          expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
+        }
       });
     });
   }

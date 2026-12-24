@@ -6,6 +6,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../local/user_data.dart';
+import 'control.dart';
 import 'refusal_block.dart';
 import 'screen_layout.dart';
 import 'single_action.dart';
@@ -200,14 +201,17 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
           : null;
+      // Only together with the block that says why.
       final canRepeat =
-          (_isUnconfirmed && _isSame) ||
+          unconfirmedText != null ||
+          code == DomainErrorCode.serverUnavailable && _isSame ||
           code == DomainErrorCode.connectionNeeded ||
           code == DomainErrorCode.loginBusy;
 
       final submitLabel = isRunning
           ? widget.runningLabel
-          : canRepeat
+          // Under another main button it would not say what is tried.
+          : canRepeat && mainAction == null
           ? texts.tryAgain
           : label;
       final onSubmit =
@@ -218,14 +222,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
-          if (missing != null)
-            Text(
-              missing,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+          if (missing != null) ButtonNote(missing),
           if (mainAction case (:final label, :final onPressed))
             MainButton(label: label, onPressed: isRunning ? null : onPressed),
           if (submitLabel != null)
@@ -250,12 +247,15 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             excluding: isLocked,
             child: IgnorePointer(
               ignoring: isLocked,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
-                children: widget.builder(
-                  (name) => name == field ? widget.fieldErrors[name] : null,
-                  _handleSubmit,
+              child: Locked(
+                isLocked: isLocked,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: widget.builder(
+                    (name) => name == field ? widget.fieldErrors[name] : null,
+                    _handleSubmit,
+                  ),
                 ),
               ),
             ),

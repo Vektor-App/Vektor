@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'control.dart';
 import 'theme.dart';
 
 /// A label, a field, and a hint or an error under it.
@@ -76,12 +77,8 @@ class LabeledField extends StatelessWidget {
     final muted = textTheme.bodySmall?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
-    // The border shows the error, the text is drawn below like the hint.
-    final decoration = InputDecoration(
-      hintText: placeholder,
-      error: error == null ? null : const SizedBox.shrink(),
-    );
     final value = this.value;
+    final isLocked = Locked.of(context);
 
     // One node for a screen reader, so the field has its name.
     return MergeSemantics(
@@ -93,8 +90,16 @@ class LabeledField extends StatelessWidget {
           if (value == null)
             TextField(
               controller: controller,
-              decoration: decoration,
-              style: textTheme.bodyLarge,
+              enabled: !isLocked,
+              // The border shows the error, the text is drawn below like the
+              // hint.
+              decoration: InputDecoration(
+                hintText: placeholder,
+                error: error == null ? null : const SizedBox.shrink(),
+              ),
+              style: textTheme.bodyLarge?.copyWith(
+                color: isLocked ? colorScheme.onSurfaceVariant : null,
+              ),
               obscureText: obscureText,
               maxLines: maxLines,
               keyboardType: keyboardType,
@@ -107,28 +112,15 @@ class LabeledField extends StatelessWidget {
               enableSuggestions: !isVerbatim,
             )
           else
-            Semantics(
-              button: onTap != null,
-              child: Material(
-                color: Theme.of(context).inputDecorationTheme.fillColor,
-                borderRadius: const BorderRadius.all(AppRadius.inner),
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: const BorderRadius.all(AppRadius.inner),
-                  child: InputDecorator(
-                    // Its own fill would cover the highlight.
-                    decoration: decoration.copyWith(filled: false),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(value, style: textTheme.bodyLarge),
-                        ),
-                        if (onTap != null)
-                          const Icon(Icons.chevron_right_rounded),
-                      ],
-                    ),
-                  ),
-                ),
+            Control(
+              onTap: onTap,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              style: fieldStyle(Theme.of(context), hasError: error != null),
+              child: Row(
+                children: [
+                  Expanded(child: Text(value)),
+                  if (onTap != null) const Icon(Icons.chevron_right_rounded),
+                ],
               ),
             ),
           if (error case final error?)

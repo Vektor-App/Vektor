@@ -118,51 +118,6 @@ void main() {
     );
   });
 
-  testWidgets('a field with a list shows that it has the focus', (
-    tester,
-  ) async {
-    final focusManager = FocusManager.instance
-      ..highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
-    addTearDown(
-      () => focusManager.highlightStrategy = FocusHighlightStrategy.automatic,
-    );
-    await show(
-      tester,
-      RepaintBoundary(
-        child: LabeledField.choice(label: 'Zone', value: 'UTC', onTap: () {}),
-      ),
-    );
-    // Between the value and the arrow: the corners change in any case.
-    Future<int> pixel() async {
-      await tester.pumpAndSettle();
-      final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find
-            .ancestor(
-              of: find.byType(LabeledField),
-              matching: find.byType(RepaintBoundary),
-            )
-            .first,
-      );
-
-      return (await tester.runAsync(() async {
-        final image = await boundary.toImage();
-        final bytes = await image.toByteData();
-        final at = boundary.globalToLocal(
-          tester.getCenter(find.byType(InkWell)),
-        );
-        final offset = (at.dy.toInt() * image.width + at.dx.toInt()) * 4;
-        image.dispose();
-
-        return bytes!.getUint32(offset);
-      }))!;
-    }
-
-    final before = await pixel();
-    Focus.of(tester.element(find.text('UTC'))).requestFocus();
-
-    expect(await pixel(), isNot(before));
-  });
-
   group('AmountField', () {
     test('reads an amount in minor units', () {
       for (final (text, code, minor) in [

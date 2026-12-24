@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'app_card.dart';
+import 'control.dart';
 import 'labeled_field.dart';
 import 'screen_layout.dart';
 import 'theme.dart';
@@ -102,7 +103,7 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
                   ),
                   sliver: SliverList.builder(
                     itemCount: found.length,
-                    itemBuilder: (context, index) => _Option(
+                    itemBuilder: (context, index) => ChoiceOption(
                       label: widget.labelOf(found[index]),
                       note: widget.noteOf?.call(context, found[index]),
                       isSelected: found[index] == widget.selected,
@@ -119,12 +120,14 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
   }
 }
 
-class _Option extends StatelessWidget {
-  const _Option({
+/// A line of the list.
+class ChoiceOption extends StatelessWidget {
+  const ChoiceOption({
     required this.label,
     required this.note,
     required this.isSelected,
     required this.onTap,
+    super.key,
   });
 
   final String label;
@@ -133,47 +136,32 @@ class _Option extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      button: true,
-      selected: isSelected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: const BorderRadius.all(AppRadius.inner),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.cardPadding,
-              vertical: AppSpace.inline,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: Theme.of(context).textTheme.bodyLarge),
-                      if (note case final note?)
-                        Text(
-                          note,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                    ],
+  Widget build(BuildContext context) => Control(
+    onTap: onTap,
+    isSelected: isSelected,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.cardPadding,
+      vertical: AppSpace.inline,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              if (note case final note?)
+                Text(
+                  note,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                if (isSelected) const Icon(Icons.check_rounded),
-              ],
-            ),
+            ],
           ),
         ),
-      ),
+        if (isSelected) const Icon(Icons.check_rounded),
+      ],
     ),
   );
 }

@@ -31,10 +31,16 @@ void main() {
   testApp('needs an address and a login', (tester, app) async {
     await app.show();
     expect(app.canSubmit, isFalse);
+    expect(find.text('Enter the server address.'), findsOneWidget);
 
     await tester.enterText(app.field('Server address'), 'vektor.example.org');
+    await tester.pump();
+    expect(app.canSubmit, isFalse);
+    expect(find.text('Enter the login.'), findsOneWidget);
+
     await tester.enterText(app.field('Login'), 'alex');
     await tester.pump();
+    expect(find.text('Enter the login.'), findsNothing);
 
     expect(app.canSubmit, isTrue);
     await app.submit();

@@ -773,9 +773,41 @@ class AppLocalizationsRu extends AppLocalizations {
   String get feedUnsentText => 'После этого числа посчитаются заново.';
 
   @override
+  String feedSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Отправлено $count записи',
+      many: 'Отправлено $count записей',
+      few: 'Отправлены $count записи',
+      one: 'Отправлена $count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String feedRefused(String reason) {
     return 'Не отправлено: $reason';
   }
+
+  @override
+  String feedRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не отправлено: $count записи',
+      many: 'Не отправлено: $count записей',
+      few: 'Не отправлено: $count записи',
+      one: 'Не отправлено: $count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedRefusedShow => 'Показать записи';
+
+  @override
+  String get feedRefusedHide => 'Скрыть записи';
 
   @override
   String get feedRefusedAccount => 'счёт удалён или в архиве';
@@ -789,6 +821,12 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get feedRefusedFutureText =>
       'Проверьте часы устройства и введите запись заново.';
+
+  @override
+  String get feedReviewedElsewhere => 'Уже разобрана на другом устройстве';
+
+  @override
+  String get feedReviewedElsewhereText => 'Вводить её заново не нужно.';
 
   @override
   String get feedRefusedOther => 'сервер не принял запись';

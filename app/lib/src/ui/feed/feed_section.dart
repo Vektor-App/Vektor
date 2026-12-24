@@ -28,6 +28,7 @@ import 'feed_notes.dart';
 import 'forecast_chart.dart';
 import 'payout_road.dart';
 import 'refused_record.dart';
+import 'refused_records.dart';
 
 /// Two columns: the second one is at least as wide as a phone.
 const _twoColumnsFrom =
@@ -58,10 +59,18 @@ class FeedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: data.refused,
-    builder: (context, refused) => _buildFeed(context, refused.data ?? []),
+    builder: (_, refused) => ValueListenableBuilder(
+      valueListenable: data.sentAfterLongOffline,
+      builder: (context, sent, _) =>
+          _buildFeed(context, refused.data ?? [], sent),
+    ),
   );
 
-  Widget _buildFeed(BuildContext context, List<OutboxEntry> entries) {
+  Widget _buildFeed(
+    BuildContext context,
+    List<OutboxEntry> entries,
+    int sentCount,
+  ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
         Navigator.of(context)
@@ -83,15 +92,33 @@ class FeedSection extends StatelessWidget {
           :offlineSince,
         ) = shown;
         final offline = offlineSince == null ? null : OfflineMark(shown: shown);
-        final refused = [
+        final sent = sentCount == 0
+            ? null
+            : Semantics(
+                liveRegion: true,
+                child: WarningBlock(
+                  tone: Tone.ok,
+                  title: texts.feedSent(sentCount),
+                ),
+              );
+        RefusedRecord buildRecord(OutboxEntry entry) => RefusedRecord(
+          entry: entry,
+          accounts: accounts,
+          now: now,
+          timeZone: timeZone,
+          onDiscard: () => data.discard(entry.command.id),
+        );
+        final toEnterAgain = [
           for (final entry in entries)
-            RefusedRecord(
-              entry: entry,
-              accounts: accounts,
-              now: now,
-              timeZone: timeZone,
-              onDiscard: () => data.discard(entry.command.id),
-            ),
+            if (!isReviewedElsewhere(entry)) entry,
+        ];
+        final refused = toEnterAgain.isEmpty
+            ? null
+            : RefusedRecords(entries: toEnterAgain, buildRecord: buildRecord);
+        final reviewed = [
+          for (final entry in entries)
+            if (isReviewedElsewhere(entry))
+              Semantics(liveRegion: true, child: buildRecord(entry)),
         ];
 
         if (accounts.isEmpty) {
@@ -99,7 +126,9 @@ class FeedSection extends StatelessWidget {
             title: texts.feedEmpty,
             child: _Blocks([
               ?offline,
-              ...refused,
+              ?refused,
+              ?sent,
+              ...reviewed,
               EmptyState(
                 title: texts.feedNoAccounts,
                 text: texts.feedNoAccountsText,
@@ -118,7 +147,9 @@ class FeedSection extends StatelessWidget {
             title: texts.feed,
             child: _Blocks([
               ?offline,
-              ...refused,
+              ?refused,
+              ?sent,
+              ...reviewed,
               if (hasUnsent && !isUnreadable)
                 WarningBlock(
                   tone: Tone.info,
@@ -143,7 +174,7 @@ class FeedSection extends StatelessWidget {
         final top = [
           ?offline,
           // What was entered is not in the numbers.
-          ...refused,
+          ?refused,
           CanSpendBlock(
             feed: feed,
             today: today,
@@ -159,6 +190,8 @@ class FeedSection extends StatelessWidget {
               EntryScreen(data: data, currency: currency, timeZone: timeZone),
             ),
           ),
+          ?sent,
+          ...reviewed,
           if (current.reviewCount > 0)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)

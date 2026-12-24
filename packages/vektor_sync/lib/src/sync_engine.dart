@@ -57,6 +57,7 @@ class SyncEngine {
     required this._clock,
     required this._onWipe,
     required this._onError,
+    this._onFlushed,
   });
 
   final ApiClient _api;
@@ -71,6 +72,10 @@ class SyncEngine {
   /// [flush] or [retryWipe] who has joined that work gets the same error too.
   /// After a failed wipe the data is still on the device.
   final void Function(Object error, StackTrace stack) _onError;
+
+  /// Gets the report of every flush that was not ended by [stop], also of one
+  /// started by [record].
+  final void Function(FlushReport report)? _onFlushed;
 
   Job<void>? _syncing;
   Job<FlushReport>? _flushing;
@@ -158,10 +163,13 @@ class SyncEngine {
     _hasNewRecords = true;
     // Read now: a sync may be faster than the first command.
     final lastSyncAt = _store.lastSyncAt;
-    final job = _flushing = Job.start(
-      _flushing,
-      (job) => _sendAll(job, lastSyncAt),
-    );
+    final stops = _stops;
+    final job = _flushing = Job.start(_flushing, (job) async {
+      final report = await _sendAll(job, lastSyncAt);
+      if (stops == _stops) _onFlushed?.call(report);
+
+      return report;
+    });
 
     return job.done;
   }

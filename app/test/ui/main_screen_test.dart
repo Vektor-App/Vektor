@@ -201,8 +201,9 @@ void main() {
     expect(find.text('Old name'), findsNothing);
     expect(find.text('now'), findsOneWidget);
     expect(find.text('this device'), findsOneWidget);
-    expect(find.text('Mar 2, 21:40'), findsOneWidget);
-    expect(find.text('Nov 5, 2025, 08:05'), findsOneWidget);
+    // Another device tells its day, not its time.
+    expect(find.text('Mar 2'), findsOneWidget);
+    expect(find.text('Nov 5, 2025'), findsOneWidget);
     // Not for this device.
     expect(find.text('End'), findsNWidgets(2));
   });

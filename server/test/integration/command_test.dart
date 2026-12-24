@@ -520,4 +520,72 @@ void main() {
     expect(await lastSeen(), start.add(const Duration(minutes: 10)));
     expect(await value(server, 'SELECT rev FROM users'), before);
   });
+
+  test('last_seen_at on another day of the user is one change', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password, deviceId: deviceB);
+    await server.command(token, 'updateSettings', {
+      'timeZone': 'Europe/Berlin',
+    });
+    final id = await server.sessionId('anna', deviceB);
+    Future<Object?> rev() => value(server, 'SELECT rev FROM users');
+    final before = (await rev())! as int;
+    Future<void> use() async {
+      for (var i = 0; i < 2; i++) {
+        await server.request('GET', '/v1/unknown', token: token);
+      }
+    }
+
+    // In UTC it is another day only an hour later.
+    server.clock.advance(const Duration(hours: 22, minutes: 59));
+    await use();
+    expect(await rev(), before);
+    server.clock.advance(const Duration(minutes: 10));
+    await use();
+    expect(await rev(), before + 1);
+    server.clock.advance(const Duration(hours: 1));
+    await use();
+    expect(await rev(), before + 1);
+
+    final changes = (await server.sync(token, since: before)).json!['changes'];
+    expect(changes, [
+      containsPair('row', containsPair('last_seen_at', anything)),
+    ]);
+    expect(((changes! as List).single as Map)['id'], id);
+  });
+
+  test('two requests at once on a new day are one change', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    final rev = (await value(server, 'SELECT rev FROM users'))! as int;
+    server.clock.advance(const Duration(days: 1));
+
+    await server.overtake(
+      () => Future.wait([
+        for (var i = 0; i < 2; i++)
+          server.request('GET', '/v1/unknown', token: token),
+      ]),
+      const [],
+      requests: 2,
+    );
+
+    expect(await value(server, 'SELECT rev FROM users'), rev + 1);
+  });
+
+  test('a new day does not bring back a session that has ended', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    final rev = await value(server, 'SELECT rev FROM users');
+    server.clock.advance(const Duration(days: 1));
+
+    await server.overtake(
+      () => server.request('GET', '/v1/unknown', token: token),
+      ["UPDATE sessions SET ended_at = now(), end_reason = 'logout'"],
+    );
+
+    expect(await value(server, 'SELECT rev FROM users'), rev);
+  });
 }

@@ -41,6 +41,9 @@ typedef StoredSession = ({
   bool isTemporary,
   DateTime? temporaryUntil,
   DateTime lastSeenAt,
+
+  /// Of the user, null until the setup.
+  String? timeZone,
   bool isEnded,
   EndReason? endReason,
 });
@@ -218,7 +221,7 @@ class AuthTx {
       r'''
       SELECT s.id::text, s.user_id::text, s.device_id::text,
         s.temporary, u.temp_password_expires_at,
-        s.ended_at IS NOT NULL, s.end_reason, s.last_seen_at
+        s.ended_at IS NOT NULL, s.end_reason, s.last_seen_at, u.time_zone
       FROM sessions s LEFT JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1
       ''',
@@ -239,6 +242,7 @@ class AuthTx {
       isEnded: row[5]! as bool,
       endReason: _endReason(row[6]),
       lastSeenAt: row[7]! as DateTime,
+      timeZone: row[8] as String?,
     );
   }
 
@@ -252,6 +256,27 @@ class AuthTx {
     );
 
     return rows.isNotEmpty;
+  }
+
+  /// Another day of use, for the list of devices. Does nothing if another request
+  /// has moved it from [before], or if the session has ended.
+  Future<void> setLastSeenDay(
+    UserId userId,
+    SessionId id,
+    DateTime at, {
+    required DateTime before,
+  }) async {
+    final result = await _tx.execute(
+      r'''
+      UPDATE sessions SET last_seen_at = $2
+      WHERE id = $1::uuid AND last_seen_at = $3 AND ended_at IS NULL
+      ''',
+      parameters: [id.value, at, before],
+    );
+
+    if (result.affectedRows == 1) {
+      await _record(userId, Entity.sessions, id.value, ChangeOp.upsert);
+    }
   }
 
   /// Without a new rev: the other devices do not need it at once.

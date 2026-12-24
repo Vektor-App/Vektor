@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../engine/time_zone.dart';
 import '../ids.dart';
 import '../limits.dart';
 import '../store/auth_store.dart';
@@ -164,7 +165,16 @@ class AuthService {
     }
 
     if (idle >= lastSeenInterval) {
-      await _store.transaction((tx) => tx.setLastSeen(session.id, now));
+      final zone = TimeZone(session.timeZone ?? 'UTC');
+      final before = session.lastSeenAt;
+      final isSameDay = zone.dateOf(now) == zone.dateOf(before);
+
+      await _store.transaction((tx) async {
+        if (isSameDay) return tx.setLastSeen(session.id, now);
+
+        await tx.lockUser(userId);
+        await tx.setLastSeenDay(userId, session.id, now, before: before);
+      });
     }
 
     return AuthContext(

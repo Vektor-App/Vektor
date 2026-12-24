@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
 import '../../local/device.dart';
+import '../../local/time_zone.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../pill.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
@@ -85,7 +87,7 @@ class _DeviceRow extends StatelessWidget {
           children: [
             Text(device.name, style: textTheme.bodyLarge),
             Text(
-              isThis ? texts.devicesNow : _lastSeen(texts),
+              isThis ? texts.devicesNow : _lastSeen(context),
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -100,11 +102,10 @@ class _DeviceRow extends StatelessWidget {
     );
   }
 
-  String _lastSeen(AppLocalizations texts) {
-    final at = device.lastSeenAt.toLocal();
-
-    return at.year == now.year
-        ? texts.devicesLastSeen(at, at)
-        : texts.devicesLastSeenYear(at, at);
-  }
+  /// Without the time: the server tells the other devices only the day.
+  String _lastSeen(BuildContext context) => dayText(
+    context,
+    dayOf(device.lastSeenAt.toLocal()),
+    today: dayOf(now.toLocal()),
+  );
 }

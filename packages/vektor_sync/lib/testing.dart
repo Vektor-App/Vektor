@@ -21,6 +21,11 @@ class MemoryReplicaStore implements ReplicaStore {
 
   Map<String, Object?>? row(String entity, String id) => _rows[(entity, id)];
 
+  List<Map<String, Object?>> rowsOf(String entity) => [
+    for (final MapEntry(:key, :value) in _rows.entries)
+      if (key.$1 == entity) value,
+  ];
+
   @override
   Future<void> applyBatch(SyncBatch batch) async {
     final rows = {..._rows};

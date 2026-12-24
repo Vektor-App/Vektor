@@ -126,6 +126,9 @@ class _Harness {
   static Future<http.Response> _never() => Completer<http.Response>().future;
 
   final errors = <Object>[];
+
+  /// Given to `onFlushed`.
+  final reports = <FlushReport>[];
   Future<void> Function() onWipe = () async {};
 
   late final store = _DiskStore(_AsyncClock(async));
@@ -157,6 +160,7 @@ class _Harness {
       return onWipe();
     },
     onError: (error, _) => errors.add(error),
+    onFlushed: reports.add,
   );
 
   List<int> get commandTimes => [for (final (seconds, _) in commands) seconds];
@@ -548,6 +552,36 @@ void main() {
       expect(hasStopped, isTrue);
       expect(h.commands, [(0, ids[0]), (1, ids[1])]);
       expect(h.store.outbox, isEmpty);
+    });
+
+    _test('the report of a flush of record goes to onFlushed', (h) {
+      h
+        ..enqueue(1)
+        ..onCommand = _after(_second, _applied);
+      unawaited(h.engine.record(testCommand(1)));
+      h.async.elapse(_second);
+      expect(h.reports, isEmpty);
+
+      h.async.elapse(_second);
+
+      expect(h.reports.single.sent, 2);
+    });
+
+    _test('the report of a stopped flush does not go to onFlushed', (h) {
+      h
+        ..enqueue(1)
+        ..onCommand = _after(_second, _applied);
+      late FlushReport stopped;
+      unawaited(h.engine.flush().then((value) => stopped = value));
+      h.async.flushMicrotasks();
+      unawaited(h.engine.stop());
+      h.async.elapse(_second);
+      expect(stopped.sent, 1);
+      expect(h.reports, isEmpty);
+
+      h.settle(h.engine.flush());
+
+      expect(h.reports, hasLength(1));
     });
 
     _test('wasLongOffline counts from the sync before the flush', (h) {

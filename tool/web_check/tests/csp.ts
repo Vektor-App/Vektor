@@ -3,11 +3,19 @@ import { test as base, expect } from '@playwright/test';
 export { expect };
 
 const quietMs = 500;
+const busyMs = 100;
+
+type Fixtures = {
+  /** Names of `https://<name>.invalid/` addresses that a self-test requests. */
+  selfTestSources: string[];
+  cspViolations: string[];
+};
 
 /** Fails a test that ends with a CSP violation in its page or any worker. */
-export const test = base.extend<{ cspViolations: string[] }>({
+export const test = base.extend<Fixtures>({
+  selfTestSources: [[], { option: true }],
   cspViolations: [
-    async ({ browser, context }, use) => {
+    async ({ browser, context, selfTestSources }, use) => {
       const violations: string[] = [];
       // Playwright reports no violations of workers, and the session of a page
       // does not see shared and service workers, so the browser is asked.
@@ -42,12 +50,31 @@ export const test = base.extend<{ cspViolations: string[] }>({
 
       await use(violations);
 
-      // Late loading is checked too. Not `networkidle`: for Playwright the
+      // Late loading is checked too: the end is `quietMs` without a request and
+      // with a page that answers at once. A page busy with its first frame has
+      // not run its next requests yet. Not `networkidle`: for Playwright the
       // script of a shared worker never finishes loading.
       await expect
-        .poll(() => Date.now() - lastActivity)
+        .poll(
+          async () => {
+            const asked = Date.now();
+            await Promise.all(context.pages().map((p) => p.evaluate(() => 0)));
+            if (Date.now() - asked > busyMs) touch();
+
+            return Date.now() - lastActivity;
+          },
+          { intervals: [busyMs], timeout: 20_000 },
+        )
         .toBeGreaterThan(quietMs);
-      expect(violations).toEqual([]);
+      // One violation comes several times, from the page and from its worker,
+      // at any moment.
+      const unexpected = violations.filter(
+        (text) =>
+          !selfTestSources.some((name) =>
+            text.includes(`https://${name}.invalid/`),
+          ),
+      );
+      expect(unexpected).toEqual([]);
       await session.detach();
     },
     { auto: true },

@@ -48,7 +48,7 @@ No public address leads to the Proxmox API, GitLab or PostgreSQL. From outside t
 - The server binary and the web build are compiled in the CI job with the Flutter SDK (the pub workspace contains the Flutter app, so a plain Dart image cannot resolve it). The Dockerfile only copies the results.
 - Base `debian:trixie-slim`, pinned by digest; packages: CA certificates only. Non-root `USER`, `STOPSIGNAL SIGTERM`.
 - Contents: `/app/bin/server` next to `/app/migrations/` (the server looks for `../migrations` from its own file), `vektor-admin`, `web/`, `entrypoint.sh`, Infisical CLI.
-- The CLI is pinned to **0.43.98** with a checksum: newer versions need a newer Infisical server than the homelab has.
+- The CLI is pinned to **0.46.1** with a checksum. It needs an Infisical server from v0.150.0.
 
 ### Entrypoint
 
@@ -149,18 +149,18 @@ Repository rules: `master` accepts changes only with green CI and no force push;
 
 ## 6. Deploy (private GitLab project `vektor-deploy`)
 
-The project holds `.gitlab-ci.yml`, the deploy script and the real addresses. The maintainer is its only member. One manual job on protected `master`, tag `docker`, `resource_group: deploy`, `interruptible: false`; the job image is pinned by digest. Protected environments are a paid GitLab feature, so the gate is the protected branch, the manual start and the identity bound to that branch (§7). Input: `IMAGE_DIGEST` from the release page.
+The project holds `.gitlab-ci.yml`, the deploy script and the real addresses. The maintainer is its only member. One manual job on protected `master`, tag `docker`, `resource_group: deploy`, `interruptible: false`; the job image is pinned by digest. Protected environments are a paid GitLab feature, so the gate is the protected branch, the manual start and the identity bound to that branch (§7). Input: `image_digest` from the release page. Variables cannot be set when a pipeline is started ("No one allowed"), and the script takes the addresses only from its own file: else a prepared link could send the secrets to another server.
 
 1. The whole input must be `sha256:` and 64 hex characters.
 2. `cosign verify`: the image was signed by `release.yml` of this repository on a `v*` tag. Anything else stops the job. The digest alone says what the image is, not who built it.
 3. Get the deploy secrets from Infisical by OIDC. The script never prints them, nor request bodies of the Proxmox API.
 4. `skopeo` copies the image to a tar and uploads it to the node. The certificate of the Proxmox API is verified against the cluster CA stored in the project.
-5. Read `last_good` from the container description, print it to the job log and check that its tar is on the node; if not, fetch it. **Nothing is destroyed before both tars are there.**
+5. Read `last_good` from the container description, print it to the job log, check its signature and copy it to the node again, also when its tar is there: another project can overwrite the tar. A container without `last_good` and without a candidate stops the job. **Nothing is destroyed before both tars are there.**
 6. Destroy the container and create it again with the same id, address and pool; write `last_good` and the candidate digest to the description at once; set the environment by a separate `PUT` (Proxmox ignores it on create for OCI images); start.
 7. Poll `https://<domain>/health` for up to 100 s.
 8. Success: the candidate becomes `last_good`. Any error after the destroy, not only a failed health check: the same steps with `last_good`, and the job fails in any case.
 
-If the job itself is killed after the destroy, the next run takes `last_good` from the description, or from the optional input `PREVIOUS_DIGEST` with the value printed in the log. The first deploy has no `last_good`: on failure the container stays for inspection. A manual rollback is the same job with the digest of the previous release.
+If the job itself is killed after the destroy, the next run takes `last_good` from the description, or from the optional input `previous_digest` with the value printed in the log. The first deploy has no `last_good`: on failure the container stays for inspection. A manual rollback is the same job with the digest of the previous release.
 
 Old tars are removed by the maintainer: the existing CI role may not delete them, and that right would cover the images of other applications too.
 
@@ -266,7 +266,7 @@ Commands with real values are kept with the private deploy repository.
 1. Proxmox: check that `<ctid>` and `<app-ip>` are free; create the pool, user, token and access rights.
 2. PostgreSQL: role and database `vektor`, `CONNECT` revoked from `PUBLIC`, the `pg_hba.conf` lines of §7 above the general ones, reload.
 3. Infisical: projects `vektor` and `vektor-deploy`, the two identities, the secrets of §7.
-4. GitLab: private project `vektor-deploy` with protected `master`; CI variables with the Infisical URL, project id and identity id, and the cluster CA. None of them is secret.
+4. GitLab: private project `vektor-deploy` with protected `master`; the Infisical URL, the ids and the cluster CA are in its files, none of them is secret; "Minimum role to use pipeline variables" is "No one allowed".
 5. GitHub: environment `release` with approval, rules for `master` and `v*` tags, approval for outside contributors, the signing secrets; after the first push make the GHCR package public.
 6. Router: check that the rules nginx → `<app-ip>`:3000, `<app-ip>` → PostgreSQL :5432, `<app-ip>` → nginx :443 and node → Uptime Kuma :3001 exist. Add a missing one **before** the general drop between VLANs and check its packet counter.
 7. nginx: certificate with the reload hook, the virtual host of §4, reload; then check every other site through Cloudflare.

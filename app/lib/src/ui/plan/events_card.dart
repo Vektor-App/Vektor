@@ -46,6 +46,7 @@ class EventsCard extends StatelessWidget {
           currency: currency,
           today: today,
           firstDay: shown.feed?.current.start,
+          payouts: shown.feed?.payouts ?? const [],
           item: item,
         ),
       ),

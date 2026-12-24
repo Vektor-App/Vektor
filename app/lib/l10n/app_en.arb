@@ -1251,6 +1251,7 @@
   },
   "planNote": "Changes here do not rewrite closed periods.",
   "planSaved": "The plan is saved",
+  "planUnconfirmed": "It may have been added already. Try again to find out: it will not be added twice.",
   "planCover": "Each payout has to cover",
   "planCoverNoEvents": "Without yearly events.",
   "planCoverNoPayments": "Without payments that do not come every period.",
@@ -1359,7 +1360,27 @@
   },
   "planUndoTitle": "Undo the change?",
   "planUndoText": "The change and its undo stay in the history.",
-  "planUndoAdded": "It will not be in the plan any more.",
+  "planUndoAdded": "Added from {date} on. Undo takes it out of the plan.",
+  "@planUndoAdded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planUndoReserve": "The reserve stays: it will be on {isPayouts, select, true{the payout account} other{the account}} {account}.",
+  "@planUndoReserve": {
+    "placeholders": {
+      "isPayouts": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "planUndoIncome": "Without it the payouts and the forecast are not counted",
+  "planUndoIncomeText": "You can set it again in the Plan section.",
   "planUndoDeleted": "It will be in the plan again.",
   "planUndoRunning": "Undoing",
   "planUndone": "The change is undone",
@@ -1421,7 +1442,6 @@
   "lineWhat": "medicine, repairs, help to others",
   "lineEachText": "for each period, the rest goes to the reserve",
   "lineOverstatedText": "Set an amount for people and the unexpected.",
-  "lineOverstatedInPlan": "Set an amount for people and the unexpected in the Plan section.",
   "lineSetAmount": "Set the amount",
   "lineAccount": "Keep the reserve on",
   "lineAccountText": "What is left of the line at the end of a period stays there as a reserve.",
@@ -1439,6 +1459,15 @@
   "eventDateMissing": "Choose the date of the event.",
   "eventMonthMissing": "Choose the month of the event.",
   "eventMonthHint": "It is counted in the period that has the 1st of that month.",
+  "eventThisPeriod": "It is subtracted in this period, before the next payout.",
+  "eventFromPayout": "It is subtracted from the payout on {date}.",
+  "@eventFromPayout": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "eventRepeat": "Repeat",
   "eventEveryYear": "Every year",
   "eventOnce": "Only once",

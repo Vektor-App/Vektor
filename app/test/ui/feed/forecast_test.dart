@@ -254,7 +254,7 @@ void main() {
               payouts: payouts,
               today: LocalDate(2026, 12, 24),
               isProvisional: isProvisional,
-              isLineNotSet: false,
+              onSetLine: null,
             ),
           ),
         ),

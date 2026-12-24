@@ -3124,6 +3124,12 @@ abstract class AppLocalizations {
   /// **'The plan is saved'**
   String get planSaved;
 
+  /// No description provided for @planUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been added already. Try again to find out: it will not be added twice.'**
+  String get planUnconfirmed;
+
   /// No description provided for @planCover.
   ///
   /// In en, this message translates to:
@@ -3277,8 +3283,26 @@ abstract class AppLocalizations {
   /// No description provided for @planUndoAdded.
   ///
   /// In en, this message translates to:
-  /// **'It will not be in the plan any more.'**
-  String get planUndoAdded;
+  /// **'Added from {date} on. Undo takes it out of the plan.'**
+  String planUndoAdded(String date);
+
+  /// No description provided for @planUndoReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'The reserve stays: it will be on {isPayouts, select, true{the payout account} other{the account}} {account}.'**
+  String planUndoReserve(String isPayouts, String account);
+
+  /// No description provided for @planUndoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it the payouts and the forecast are not counted'**
+  String get planUndoIncome;
+
+  /// No description provided for @planUndoIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'You can set it again in the Plan section.'**
+  String get planUndoIncomeText;
 
   /// No description provided for @planUndoDeleted.
   ///
@@ -3363,12 +3387,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set an amount for people and the unexpected.'**
   String get lineOverstatedText;
-
-  /// No description provided for @lineOverstatedInPlan.
-  ///
-  /// In en, this message translates to:
-  /// **'Set an amount for people and the unexpected in the Plan section.'**
-  String get lineOverstatedInPlan;
 
   /// No description provided for @lineSetAmount.
   ///
@@ -3471,6 +3489,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It is counted in the period that has the 1st of that month.'**
   String get eventMonthHint;
+
+  /// No description provided for @eventThisPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'It is subtracted in this period, before the next payout.'**
+  String get eventThisPeriod;
+
+  /// No description provided for @eventFromPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'It is subtracted from the payout on {date}.'**
+  String eventFromPayout(String date);
 
   /// No description provided for @eventRepeat.
   ///

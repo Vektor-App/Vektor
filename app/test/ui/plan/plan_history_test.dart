@@ -1,5 +1,7 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -125,11 +127,93 @@ void main() {
     );
     await openHistory(app);
 
-    expect(find.text('Undo'), findsNothing);
-    expect(
+    await app.waitFor(
       find.text('Undo is available until the next period begins.'),
+    );
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testApp('S-11b after an app update there is no undo until it is loaded', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app, plan: (_) => change(app));
+    await app.goOffline();
+    final db = app.session.db;
+    await app.act(() async {
+      await db
+          .update(db.syncState)
+          .write(const SyncStateCompanion(rev: Value(0)));
+      await db.load();
+    });
+    await openHistory(app);
+
+    // The closed periods are not here yet.
+    expect(find.text('“Cooking at home more often”'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.textContaining('Undo is available until'), findsNothing);
+
+    await app.goOnline();
+    await app.waitUntil(() => find.text('Undo').evaluate().length == 3);
+  });
+
+  Future<void> openUndo(AppHarness app, String name) async {
+    await openHistory(app);
+    await app.waitFor(undoOf(name));
+    await app.tap(undoOf(name));
+    await app.waitFor(find.text('Undo the change?'));
+  }
+
+  for (final name in ['Payout day', 'Expected income']) {
+    testApp('S-11b without what was added there is no forecast: $name', (
+      tester,
+      app,
+    ) async {
+      await openPlan(app);
+      await openUndo(app, name);
+
+      expect(
+        find.text('Without it the payouts and the forecast are not counted'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('You can set it again in the Plan section.'),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testApp('S-11b what was added goes from its day on', (tester, app) async {
+    await openPlan(
+      app,
+      plan: (_) => app.server.addPlanVersion(EverydaySpending(euros(900))),
+    );
+    await openUndo(app, 'Everyday spending');
+
+    expect(
+      find.text('Added from Dec 1 on. Undo takes it out of the plan.'),
       findsOneWidget,
     );
+    expect(find.textContaining('are not counted'), findsNothing);
+  });
+
+  testApp('S-11b the reserve goes to the account of the payouts', (
+    tester,
+    app,
+  ) async {
+    await openPlan(
+      app,
+      plan: (_) => app.server.addPlanVersion(
+        ReserveAccount(app.server.addAccount('Cash')),
+      ),
+    );
+    await openUndo(app, 'Contingency reserve');
+
+    expect(
+      find.text('The reserve stays: it will be on the payout account Card.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('out of the plan'), findsNothing);
   });
 
   testApp('S-11b another device was faster', (tester, app) async {

@@ -110,12 +110,17 @@ Future<void> choose(AppHarness app, String label, String value) async {
 }
 
 /// A day of the month that the calendar shows first.
-Future<void> pickDay(AppHarness app, String label, String day) async {
+Future<void> pickDay(
+  AppHarness app,
+  String label,
+  String day, {
+  String ok = 'OK',
+}) async {
   await app.tap(choiceOf(label));
   await app.tester.pumpAndSettle();
   await app.tester.tap(find.text(day).last);
   await app.tester.pump();
-  await app.tester.tap(find.text('OK'));
+  await app.tester.tap(find.text(ok));
   await app.tester.pumpAndSettle();
   await app.settle();
 }

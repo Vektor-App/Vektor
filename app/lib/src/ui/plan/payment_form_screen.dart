@@ -182,6 +182,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
       runningLabel: item == null ? texts.accountAdding : texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      unconfirmedText: item == null ? texts.planUnconfirmed : null,
       finalRefusal: item == null ? null : (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.planSaved),
       secondary: item == null || deletedFrom != null
@@ -220,7 +221,8 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
         if (item != null && was != null && payment != null)
           if (_isOfEachPayout(was, payment))
             PlanEffect(
-              feed: feed,
+              // Only the server knows the dates of another day.
+              feed: _hasSameDates(was, payment) ? feed : null,
               item: item,
               from: _from,
               was: was.amount,
@@ -298,6 +300,10 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
       payment.frequency is EveryPeriod &&
       was.to == null &&
       payment.to == null;
+
+  bool _hasSameDates(MandatoryPayment was, MandatoryPayment payment) =>
+      '${was.frequency.toJson()}' == '${payment.frequency.toJson()}' &&
+      was.from == payment.from;
 
   bool get _isNameLong => _input.name.text.trim().length > maxNameLength;
 

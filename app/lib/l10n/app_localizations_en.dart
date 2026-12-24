@@ -1905,6 +1905,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planSaved => 'The plan is saved';
 
   @override
+  String get planUnconfirmed =>
+      'It may have been added already. Try again to find out: it will not be added twice.';
+
+  @override
   String get planCover => 'Each payout has to cover';
 
   @override
@@ -2003,7 +2007,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planUndoText => 'The change and its undo stay in the history.';
 
   @override
-  String get planUndoAdded => 'It will not be in the plan any more.';
+  String planUndoAdded(String date) {
+    return 'Added from $date on. Undo takes it out of the plan.';
+  }
+
+  @override
+  String planUndoReserve(String isPayouts, String account) {
+    String _temp0 = intl.Intl.selectLogic(isPayouts, {
+      'true': 'the payout account',
+      'other': 'the account',
+    });
+    return 'The reserve stays: it will be on $_temp0 $account.';
+  }
+
+  @override
+  String get planUndoIncome =>
+      'Without it the payouts and the forecast are not counted';
+
+  @override
+  String get planUndoIncomeText => 'You can set it again in the Plan section.';
 
   @override
   String get planUndoDeleted => 'It will be in the plan again.';
@@ -2061,10 +2083,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set an amount for people and the unexpected.';
 
   @override
-  String get lineOverstatedInPlan =>
-      'Set an amount for people and the unexpected in the Plan section.';
-
-  @override
   String get lineSetAmount => 'Set the amount';
 
   @override
@@ -2119,6 +2137,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventMonthHint =>
       'It is counted in the period that has the 1st of that month.';
+
+  @override
+  String get eventThisPeriod =>
+      'It is subtracted in this period, before the next payout.';
+
+  @override
+  String eventFromPayout(String date) {
+    return 'It is subtracted from the payout on $date.';
+  }
 
   @override
   String get eventRepeat => 'Repeat';

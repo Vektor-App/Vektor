@@ -1911,6 +1911,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get planSaved => 'План сохранён';
 
   @override
+  String get planUnconfirmed =>
+      'Возможно, уже добавлено. Повторите, чтобы узнать: второй раз не добавится.';
+
+  @override
   String get planCover => 'Каждая выплата должна покрыть';
 
   @override
@@ -1953,7 +1957,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String planDeletedMissing(String date) {
-    return 'Выберите в поле «С какого дня» день до $date.';
+    return 'Выберите день до $date в поле «С какого дня».';
   }
 
   @override
@@ -2010,7 +2014,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get planUndoText => 'Изменение и его отмена останутся в истории.';
 
   @override
-  String get planUndoAdded => 'Этого больше не будет в плане.';
+  String planUndoAdded(String date) {
+    return 'То, что добавлено с $date, отмена уберёт из плана.';
+  }
+
+  @override
+  String planUndoReserve(String isPayouts, String account) {
+    String _temp0 = intl.Intl.selectLogic(isPayouts, {
+      'true': 'счёте выплат',
+      'other': 'счёте',
+    });
+    return 'Резерв останется: он будет на $_temp0 «$account».';
+  }
+
+  @override
+  String get planUndoIncome => 'Без этого выплаты и прогноз не считаются';
+
+  @override
+  String get planUndoIncomeText => 'Задать это заново можно в разделе «План».';
 
   @override
   String get planUndoDeleted => 'Это снова будет в плане.';
@@ -2045,7 +2066,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String planEffectMoves(String from, String to) {
-    return 'При осторожном доходе первая нехватка будет не $from, а $to.';
+    return 'Первая нехватка будет $to, а не $from, если доход осторожный.';
   }
 
   @override
@@ -2066,10 +2087,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get lineOverstatedText =>
       'Задайте сумму для людей и на непредвиденное.';
-
-  @override
-  String get lineOverstatedInPlan =>
-      'Задайте сумму для людей и на непредвиденное в разделе «План».';
 
   @override
   String get lineSetAmount => 'Задать сумму';
@@ -2128,6 +2145,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Оно попадёт в период, где есть 1-е число этого месяца.';
 
   @override
+  String get eventThisPeriod =>
+      'Вычтется в этом периоде, до следующей выплаты.';
+
+  @override
+  String eventFromPayout(String date) {
+    return 'Из выплаты $date вычтется эта сумма.';
+  }
+
+  @override
   String get eventRepeat => 'Повторять';
 
   @override
@@ -2143,7 +2169,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String eventCountsFrom(String date) {
-    return 'Считается начиная с события $date.';
+    return 'С события $date действует это изменение.';
   }
 
   @override

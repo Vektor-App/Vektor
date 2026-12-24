@@ -71,6 +71,11 @@ void main() {
       await app.tap(find.text('Delete from the plan'));
       await app.waitFor(find.text('Delete from the plan?'));
       await check();
+      await type(app, {'Reason': 'x'});
+      await app.submit();
+      await app.waitFor(find.text('It is deleted from the plan'));
+      await tester.pump(const Duration(seconds: 1));
+      await check();
     });
   }
 }

@@ -71,8 +71,12 @@ class PlanEffect extends StatelessWidget {
     (LocalDate, Money)? before;
     (LocalDate, Money)? after;
 
-    for (final PayoutView(:expectedDate, :freeBalance) in payouts) {
-      if (_changesOn(expectedDate)) added += more;
+    for (final payout in payouts) {
+      final PayoutView(:expectedDate, :freeBalance) = payout;
+
+      for (final date in _datesIn(payout)) {
+        if (_changesOn(date)) added += more;
+      }
 
       final left = freeBalance.cautious;
       final then = left + added;
@@ -103,12 +107,23 @@ class PlanEffect extends StatelessWidget {
     };
   }
 
-  /// Not when another change is planned between [from] and [payout].
-  bool _changesOn(LocalDate payout) =>
-      payout.compareTo(from) >= 0 &&
+  /// The days whose plan the server takes for the [item]: a payment counts as it
+  /// is on its own day.
+  Iterable<LocalDate> _datesIn(PayoutView payout) =>
+      item.at(from) is MandatoryPayment
+      ? [
+          for (final PayoutDeduction(:items) in payout.deductions)
+            for (final CanSpendItem(:id, :occurrence) in items)
+              if (id == item.id) ?occurrence,
+        ]
+      : [payout.expectedDate];
+
+  /// Not when another change is planned between [from] and [date].
+  bool _changesOn(LocalDate date) =>
+      date.compareTo(from) >= 0 &&
       item.versions.every(
         (version) =>
             version.effectiveFrom.compareTo(from) <= 0 ||
-            version.effectiveFrom.compareTo(payout) > 0,
+            version.effectiveFrom.compareTo(date) > 0,
       );
 }

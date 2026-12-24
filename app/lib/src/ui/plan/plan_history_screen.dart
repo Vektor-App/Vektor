@@ -75,7 +75,9 @@ class PlanHistoryScreen extends StatelessWidget {
     FeedData shown,
   ) {
     final texts = AppLocalizations.of(context);
-    final undoable = _undoable(rows, periods);
+    final isLoaded = data.isLoaded;
+    // Until then the closed periods are not known.
+    final undoable = isLoaded ? _undoable(rows, periods) : const <String>{};
     final known = [
       for (final row in rows)
         if (planDataName(texts, row.version.data ?? row.was) case final name?)
@@ -106,7 +108,7 @@ class PlanHistoryScreen extends StatelessWidget {
                     semanticsLabel: texts.planUndoOf(name),
                   ),
                 )
-              : index == 0 && undoable.isEmpty
+              : index == 0 && isLoaded && undoable.isEmpty
               ? Padding(
                   padding: const EdgeInsets.only(left: AppCard.rowPadding),
                   child: ButtonNote(texts.planUndoNote),

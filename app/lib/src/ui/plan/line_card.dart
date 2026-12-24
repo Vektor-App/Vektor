@@ -52,22 +52,13 @@ class LineCard extends StatelessWidget {
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
-    void openForm({Money? amount}) => open(
-      PeriodAmountScreen(
-        kind: PeriodAmount.line,
-        data: data,
-        currency: currency,
-        today: today,
-        feed: feed,
-        from: item == null
-            ? today
-            : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
-        item: item,
-        amount: amount,
-        reserve: item == null
-            ? _reserveChoice(items, shown.accounts, today)
-            : null,
-      ),
+    void openForm({Money? amount}) => openLineForm(
+      context,
+      data: data,
+      currency: currency,
+      items: items,
+      shown: shown,
+      amount: amount,
     );
 
     return AppCard(
@@ -137,6 +128,40 @@ class LineCard extends StatelessWidget {
   Widget _padded(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
     child: child,
+  );
+}
+
+/// The form of the line, with [amount] instead of the one in the plan.
+void openLineForm(
+  BuildContext context, {
+  required UserData data,
+  required Currency currency,
+  required List<PlanItem> items,
+  required FeedData shown,
+  Money? amount,
+}) {
+  final today = dayOf(shown.now);
+  final feed = shown.feed;
+  final item = planItemOf<PeopleLine>(items, today);
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PeriodAmountScreen(
+        kind: PeriodAmount.line,
+        data: data,
+        currency: currency,
+        today: today,
+        feed: feed,
+        from: item == null
+            ? today
+            : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
+        item: item,
+        amount: amount,
+        reserve: item == null
+            ? _reserveChoice(items, shown.accounts, today)
+            : null,
+      ),
+    ),
   );
 }
 

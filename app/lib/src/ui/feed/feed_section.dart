@@ -18,6 +18,7 @@ import '../payment/payment_expense.dart';
 import '../payment/payment_screen.dart';
 import '../payment/suggested_payment.dart';
 import '../payout/payout_screen.dart';
+import '../plan/line_card.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../read_whole.dart';
@@ -265,9 +266,15 @@ class FeedSection extends StatelessWidget {
                 payouts: payouts,
                 today: today,
                 isProvisional: provisional,
-                isLineNotSet: feed.warnings.any(
-                  (warning) => warning is LineNotSet,
-                ),
+                onSetLine: feed.warnings.any((warning) => warning is LineNotSet)
+                    ? () => openLineForm(
+                        context,
+                        data: data,
+                        currency: currency,
+                        items: items,
+                        shown: shown,
+                      )
+                    : null,
               );
         final balances = _Balances(
           accounts: accounts,

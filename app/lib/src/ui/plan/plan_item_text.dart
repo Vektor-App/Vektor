@@ -175,3 +175,10 @@ LocalDate? nextEvent(YearlyEvent event, LocalDate from) {
 
   return date.compareTo(from) >= 0 ? date : of(from.year + 1);
 }
+
+/// [day] of the month after [date], or the last one of a shorter month.
+LocalDate inNextMonth(LocalDate date, int day) {
+  final last = DateTime.utc(date.year, date.month + 2, 0);
+
+  return LocalDate(last.year, last.month, day < last.day ? day : last.day);
+}

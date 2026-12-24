@@ -165,11 +165,20 @@ void main() {
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
-  testWidgets('S-11 the history shows the date, the reason, was and became', (
+  testWidgets('S-11, S-11b the history shows a change, an undo, a deletion', (
     tester,
   ) async {
     final device = await seedPlan();
     await addToPlan(device, EverydaySpending(_euros(900)));
+    await addToPlan(
+      device,
+      YearlyEvent(
+        name: 'Gift',
+        amount: _euros(150),
+        month: LocalDate(_today().year + 1, 3, 1),
+        repeats: true,
+      ),
+    );
 
     await openApp(tester, login);
     await waitFor(tester, find.text('Plan'));
@@ -199,6 +208,36 @@ void main() {
     );
     // Of the change, and the day from which it counts.
     expect(find.textContaining(RegExp(r'^\w+ \d+, from ')), findsOneWidget);
+
+    await tap(
+      tester,
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.semanticsLabel == 'Undo: Everyday spending',
+      ),
+    );
+    await waitFor(tester, find.text('Undo the change?'));
+    await tap(tester, find.byType(FilledButton));
+    // AC-96: the change stays, its undo is a line of its own.
+    await waitFor(tester, find.text('Everyday spending, undone'));
+    expect(find.text('“Cooking at home”'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back'));
+    await waitFor(tester, find.text('900.00'));
+    expect(find.textContaining('870.00'), findsNothing);
+
+    await tap(tester, find.text('Gift'));
+    await waitFor(tester, find.text('Delete from the plan'));
+    await tap(tester, find.text('Delete from the plan'));
+    await waitFor(tester, find.text('Delete from the plan?'));
+    await tester.enterText(field('Reason'), 'Not this year');
+    await tester.pump();
+    await tap(tester, find.byType(FilledButton));
+    await waitFor(tester, find.text('It is deleted from the plan'));
+    expect(find.text('Gift'), findsNothing);
+    await tap(tester, find.text('Plan history'));
+    await waitFor(tester, find.text('Gift deleted'));
+    expect(find.text('“Not this year”'), findsOneWidget);
 
     await closeApp(tester);
   }, timeout: const Timeout(Duration(minutes: 5)));

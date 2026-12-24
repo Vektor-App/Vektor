@@ -77,6 +77,102 @@ void main() {
     expect(find.text('The plan is saved'), findsNothing);
   });
 
+  testApp('S-6 the payout that an event with a date is subtracted from', (
+    tester,
+    app,
+  ) async {
+    await openPlan(
+      app,
+      plan: (_) => app.server
+        ..addPlanVersion(_event('Tax', 150, date: LocalDate(2027, 3, 9)))
+        ..addPlanVersion(_event('Trip', 150, date: LocalDate(2027, 3, 15)))
+        ..addPlanVersion(_event('Party', 150, date: LocalDate(2029, 3, 9))),
+    );
+    Future<void> open(String name) async {
+      await app.tap(find.text(name));
+      await app.waitFor(find.text('Change of the plan'));
+    }
+
+    Future<void> close() async {
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+    }
+
+    await openNew(app);
+    await pickDay(app, 'Date', '30');
+    expect(
+      find.text('It is subtracted in this period, before the next payout.'),
+      findsOneWidget,
+    );
+    await close();
+
+    await open('Tax');
+    expect(
+      find.text('It is subtracted from the payout on Feb 15.'),
+      findsOneWidget,
+    );
+    await close();
+    await open('Trip');
+    expect(
+      find.text('It is subtracted from the payout on Mar 15.'),
+      findsOneWidget,
+    );
+    await close();
+    // After the forecast.
+    await open('Party');
+    expect(find.textContaining('It is subtracted'), findsNothing);
+  });
+
+  testApp('a Russian date does not end a sentence: it has a dot already', (
+    tester,
+    app,
+  ) async {
+    await openPlan(
+      app,
+      locale: const Locale('ru'),
+      plan: (_) {
+        final gift = app.server.addPlanVersion(
+          _event('Gift', 150, date: LocalDate(2027, 3, 9)),
+        );
+        app.server
+          ..addPlanVersion(null, itemId: gift, from: '2026-12-31')
+          ..addPlanVersion(_event('Trip', 150, date: LocalDate(2026, 12, 30)))
+          ..addPlanVersion(EverydaySpending(euros(900)));
+      },
+      edit: (feed) => withForecast(feed, rent: 880, everyday: 1900),
+    );
+    Future<void> open(String name) async {
+      await app.tap(find.text(name));
+      await app.waitFor(find.text('Изменение плана'));
+    }
+
+    await open('Trip');
+    expect(
+      find.text('С события 30 дек. действует это изменение.'),
+      findsOneWidget,
+    );
+    await app.tap(find.byTooltip('Назад'));
+    await tester.pumpAndSettle();
+
+    await open('Gift');
+    await pickDay(app, 'С какого дня', '31', ok: 'ОК');
+    expect(
+      find.text('Выберите день до 31 дек. в поле «С какого дня».'),
+      findsOneWidget,
+    );
+    await app.tap(find.byTooltip('Назад'));
+    await tester.pumpAndSettle();
+
+    await open('Повседневные траты');
+    await type(app, {'На каждый период': '760'});
+    expect(
+      find.text(
+        'Первая нехватка будет 15 мар., а не 15 февр., если доход осторожный.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testApp('S-6a an event of a month, only once', (tester, app) async {
     await openPlan(app);
     await openNew(app);
@@ -385,6 +481,31 @@ void main() {
     expect(app.server.applied, isEmpty);
   });
 
+  testApp('after a lost answer the event is not added twice', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app);
+    await openNew(app);
+    await type(app, {'Expected amount': '50', 'Name': 'Gift'});
+    await pickDay(app, 'Date', '30');
+    loseAnswer(app);
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+    expect(find.textContaining('it will not be added twice'), findsOneWidget);
+    // Another amount would be another event.
+    expect(
+      tester.widget<TextField>(app.field('Expected amount')).enabled,
+      isFalse,
+    );
+
+    app.server.losesSync = false;
+    await app.goOnline();
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.text('Dec 30, every year'));
+    expect(app.server.applied, hasLength(1));
+  });
+
   group('the “people and the unexpected” line', () {
     FeedView notSet(FeedView feed) =>
         withPlan(withForecast(feed), warnings: const [LineNotSet()]);
@@ -476,6 +597,40 @@ void main() {
         ['addPlanItem', 'addPlanItem'],
       );
       expect(app.server.planVersions, hasLength(4));
+    });
+
+    testApp('S-6 the reserve that another device has added is kept', (
+      tester,
+      app,
+    ) async {
+      late String cash;
+      await openPlan(
+        app,
+        edit: notSet,
+        plan: (_) => cash = app.server.addAccount('Cash'),
+      );
+      await app.tap(find.text('Set the amount'));
+      await app.waitFor(find.text('Keep the reserve on'));
+      await type(app, {'For each period': '300'});
+      app.server
+        ..addPlanVersion(ReserveAccount(cash))
+        ..change();
+      // It cannot be chosen any more.
+      await app.waitUntil(
+        () => find
+            .descendant(
+              of: choiceOf('Keep the reserve on'),
+              matching: find.text('Card'),
+            )
+            .evaluate()
+            .isEmpty,
+      );
+      expect(find.text('Cash'), findsOneWidget);
+      await app.submit();
+
+      await app.waitFor(find.textContaining('the rest goes to the reserve'));
+      expect(app.server.applied, hasLength(1));
+      expect(payloadOf(app)['kind'], 'peopleLine');
     });
 
     testApp('S-6b the hint is taken as a new version', (tester, app) async {

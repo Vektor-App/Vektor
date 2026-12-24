@@ -13,6 +13,7 @@ import '../day_text.dart';
 import '../done_message.dart';
 import '../labeled_field.dart';
 import '../money_text.dart';
+import '../payout/payout_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -29,6 +30,7 @@ class EventFormScreen extends StatefulWidget {
     required this.currency,
     required this.today,
     required this.firstDay,
+    required this.payouts,
     this.item,
     super.key,
   });
@@ -43,6 +45,9 @@ class EventFormScreen extends StatefulWidget {
 
   /// Of the current period: closed ones are not rewritten. Null without one.
   final LocalDate? firstDay;
+
+  /// The ones ahead. Empty without a forecast.
+  final List<PayoutView> payouts;
 
   /// The event to change, with all its versions. Null: a new one.
   final PlanItem? item;
@@ -91,6 +96,26 @@ class _EventFormScreenState extends State<EventFormScreen> {
     final from = date != null && date.compareTo(today) < 0 ? date : today;
 
     return start.compareTo(from) > 0 ? start : from;
+  }
+
+  /// Which payout an event on [day] is subtracted from. Null when the forecast
+  /// does not reach it.
+  String? _payoutHint(AppLocalizations texts, LocalDate? day) {
+    final EventFormScreen(:payouts, :today) = widget;
+    if (day == null || payouts.isEmpty) return null;
+
+    final last = payouts.last.expectedDate;
+    if (day.compareTo(inNextMonth(last, last.day)) >= 0) return null;
+
+    final payout = payouts
+        .where((payout) => payout.expectedDate.compareTo(day) <= 0)
+        .lastOrNull;
+
+    return payout == null
+        ? texts.eventThisPeriod
+        : texts.eventFromPayout(
+            payoutDayText(context, payout.expectedDate, today: today),
+          );
   }
 
   void _handleChange() => setState(() {});
@@ -169,6 +194,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       runningLabel: item == null ? texts.accountAdding : texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      unconfirmedText: item == null ? texts.planUnconfirmed : null,
       finalRefusal: item == null ? null : (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.planSaved),
       secondary: item == null || deletedFrom != null
@@ -236,6 +262,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   value: _date,
                   today: today,
                   first: firstDay,
+                  hint: _payoutHint(texts, item == null ? date : next),
                   onChanged: (day) => setState(() => _date = day),
                 )
               else

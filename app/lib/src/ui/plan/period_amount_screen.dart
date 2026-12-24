@@ -16,6 +16,7 @@ import '../sun_block.dart';
 import '../theme.dart';
 import 'date_field.dart';
 import 'plan_effect.dart';
+import 'plan_item_name.dart';
 import 'reason_field.dart';
 
 /// An amount that every period has once.
@@ -90,7 +91,6 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
 
   /// The last one that was sent: the same one is sent again after a lost answer.
   AddPlanItem? _accountCommand;
-  late var _isAccountSet = widget.reserve?.isSet ?? true;
 
   @override
   void dispose() {
@@ -110,7 +110,8 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
   Future<void> _send(Command command) async {
     final PeriodAmountScreen(:data, :today) = widget;
 
-    if (!_isAccountSet) {
+    // Another device or a try whose answer was lost may have added it.
+    if (_reserveOf(await data.planItems.first) == null) {
       final account = ReserveAccount(_accountId!);
       final last = _accountCommand;
       final next =
@@ -123,11 +124,18 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
           : last;
       _accountCommand = next;
       await data.submit(next);
-      if (mounted) setState(() => _isAccountSet = true);
     }
 
     await data.submit(command);
   }
+
+  /// The one in the plan now.
+  ReserveAccount? _reserveOf(List<PlanItem> items) =>
+      planItemOf<ReserveAccount>(
+            items,
+            widget.today,
+          )?.contentFrom(widget.today).firstOrNull
+          as ReserveAccount?;
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +182,11 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
                   ),
       missing: missing,
       send: reserve == null ? null : _send,
-      unconfirmedText: reserve == null ? null : texts.transactionUnconfirmed,
+      unconfirmedText: reserve != null
+          ? texts.transactionUnconfirmed
+          : item == null
+          ? texts.planUnconfirmed
+          : null,
       header: (_) => BackHeader(
         title: isLine ? texts.payoutLine : texts.payoutEveryday,
         subtitle: item != null
@@ -254,23 +266,29 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
     );
   }
 
-  Widget _accountField(AppLocalizations texts, ReserveChoice reserve) {
-    final account = reserve.accounts.firstWhere(
-      (account) => account.id == _accountId,
-      orElse: () => reserve.account!,
-    );
-
-    return _isAccountSet
-        ? LabeledField.choice(
-            label: texts.lineAccount,
-            value: account.name,
-            onTap: null,
-          )
-        : AccountField(
-            label: texts.lineAccount,
-            accounts: reserve.accounts,
-            value: account,
-            onChanged: (account) => setState(() => _accountId = account.id),
+  Widget _accountField(AppLocalizations texts, ReserveChoice reserve) =>
+      StreamBuilder(
+        stream: widget.data.planItems,
+        builder: (_, items) {
+          final kept = _reserveOf(items.data ?? const []);
+          final account = reserve.accounts.firstWhere(
+            (account) => account.id == (kept?.accountId ?? _accountId),
+            orElse: () => reserve.account!,
           );
-  }
+
+          return kept != null || !items.hasData && reserve.isSet
+              ? LabeledField.choice(
+                  label: texts.lineAccount,
+                  value: account.name,
+                  onTap: null,
+                )
+              : AccountField(
+                  label: texts.lineAccount,
+                  accounts: reserve.accounts,
+                  value: account,
+                  onChanged: (account) =>
+                      setState(() => _accountId = account.id),
+                );
+        },
+      );
 }

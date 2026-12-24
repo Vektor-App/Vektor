@@ -167,7 +167,7 @@ void main() {
     expect(find.text(overstated), findsOneWidget);
     expect(
       find.text(
-        'Set an amount for people and the unexpected in the Plan section.\n'
+        'Set an amount for people and the unexpected.\n'
         '$rest',
       ),
       findsOneWidget,
@@ -190,5 +190,22 @@ void main() {
       ..change();
     await app.waitFor(find.text(rest));
     expect(find.text(overstated), findsNothing);
+  });
+
+  testApp('S-6c the line is set from the feed', (tester, app) async {
+    await openPlan(
+      app,
+      edit: (feed) =>
+          withPlan(withForecast(feed), warnings: const [LineNotSet()]),
+    );
+    await app.tap(find.text('Feed'));
+    await app.waitFor(find.text('Set the amount'));
+    await app.tap(find.text('Set the amount'));
+    await app.waitFor(find.text('Keep the reserve on'));
+    await type(app, {'For each period': '300'});
+    await app.submit();
+
+    await app.waitUntil(() => app.server.applied.length == 2);
+    expect(payloadOf(app)['kind'], 'peopleLine');
   });
 }

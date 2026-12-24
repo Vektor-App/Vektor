@@ -15,6 +15,7 @@ import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'plan_item_name.dart';
 import 'plan_item_text.dart';
 import 'plan_note.dart';
 
@@ -57,8 +58,9 @@ class _UndoScreenState extends State<UndoScreen> {
         data: data,
         timeZone: timeZone,
         builder: (context, shown) {
+          final all = history.data ?? const <PlanRow>[];
           final rows = [
-            for (final row in history.data ?? const <PlanRow>[])
+            for (final row in all)
               if (row.itemId == itemId) row,
           ];
           final row = rows
@@ -81,6 +83,12 @@ class _UndoScreenState extends State<UndoScreen> {
               text: texts.planUndone,
             );
           }
+
+          final now = row.version.data;
+          final before = PlanItem(
+            id: itemId,
+            versions: index < 0 ? made : made.sublist(0, index),
+          ).at(row.version.effectiveFrom);
 
           return CommandForm(
             data: data,
@@ -116,12 +124,17 @@ class _UndoScreenState extends State<UndoScreen> {
               _Effect(
                 version: row.version,
                 was: row.was,
-                before: PlanItem(
-                  id: itemId,
-                  versions: index < 0 ? made : made.sublist(0, index),
-                ).at(row.version.effectiveFrom),
+                before: before,
+                items: planItemsOf(all),
                 shown: shown,
               ),
+              if (before == null &&
+                  (now is IncomeSchedule || now is ExpectedIncome))
+                WarningBlock(
+                  tone: Tone.warn,
+                  title: texts.planUndoIncome,
+                  text: texts.planUndoIncomeText,
+                ),
               WarningBlock(tone: Tone.info, title: texts.planUndoText),
             ],
           );
@@ -137,6 +150,7 @@ class _Effect extends StatelessWidget {
     required this.version,
     required this.was,
     required this.before,
+    required this.items,
     required this.shown,
   });
 
@@ -147,6 +161,9 @@ class _Effect extends StatelessWidget {
 
   /// What comes back. Null: nothing.
   final PlanItemData? before;
+
+  /// Of every kind.
+  final List<PlanItem> items;
   final FeedData shown;
 
   @override
@@ -158,6 +175,7 @@ class _Effect extends StatelessWidget {
     final now = version.data;
     final change = planDataChange(context, now, before, accounts, today);
     final only = now ?? before;
+    final from = dayText(context, version.effectiveFrom, today: today);
 
     return AppCard(
       child: Column(
@@ -181,10 +199,10 @@ class _Effect extends StatelessWidget {
             ),
           Text(
             [
-              texts.planUndoFrom(
-                dayText(context, version.effectiveFrom, today: today),
-              ),
-              if (before == null) texts.planUndoAdded,
+              if (before == null)
+                _reserveText(texts) ?? texts.planUndoAdded(from)
+              else
+                texts.planUndoFrom(from),
               if (now == null) texts.planUndoDeleted,
             ].join('\n'),
             style: textTheme.bodySmall?.copyWith(
@@ -194,5 +212,28 @@ class _Effect extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Without an account of its own the reserve is on that of the payouts, else
+  /// on the first everyday one. Null for anything else, and without an account.
+  String? _reserveText(AppLocalizations texts) {
+    if (version.data is! ReserveAccount) return null;
+
+    final FeedData(:accounts, now: moment) = shown;
+    final today = dayOf(moment);
+    final schedule =
+        planItemOf<IncomeSchedule>(items, today)?.at(today) as IncomeSchedule?;
+    final ofPayouts = accounts
+        .where((account) => account.id == schedule?.accountId)
+        .firstOrNull;
+    final account =
+        ofPayouts ??
+        accounts
+            .where((account) => account.type == AccountType.everyday)
+            .firstOrNull;
+
+    return account == null
+        ? null
+        : texts.planUndoReserve('${ofPayouts != null}', account.name);
   }
 }

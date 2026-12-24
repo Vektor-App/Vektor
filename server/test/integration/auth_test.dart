@@ -5,6 +5,7 @@ import 'package:vektor_server/src/auth/auth_context.dart';
 import '../support/auth_harness.dart';
 
 const _password = 'correct horse';
+const _locked = {'until': '2026-12-24T00:15:00.000Z'};
 
 void main() {
   late AuthHarness server;
@@ -290,34 +291,37 @@ void main() {
     expect(open.single.single, 1);
   });
 
-  test('a temporary password and its session end after 72 hours', () async {
-    final temporary = await server.auth.createUser('anna');
-    server.clock.advance(const Duration(hours: 71, minutes: 59));
-    final token = await server.token('anna', temporary);
+  test(
+    'S-2i: a temporary password and its session end after 72 hours',
+    () async {
+      final temporary = await server.auth.createUser('anna');
+      server.clock.advance(const Duration(hours: 71, minutes: 59));
+      final token = await server.token('anna', temporary);
 
-    server.clock.advance(const Duration(seconds: 59));
-    expect(
-      await server.request('GET', '/v1/sync', token: token),
-      isError(403, 'passwordChangeRequired'),
-    );
+      server.clock.advance(const Duration(seconds: 59));
+      expect(
+        await server.request('GET', '/v1/sync', token: token),
+        isError(403, 'passwordChangeRequired'),
+      );
 
-    server.clock.advance(const Duration(seconds: 1));
-    expect(
-      await server.request('GET', '/v1/sync', token: token),
-      isError(401, 'sessionTerminated'),
-    );
-    expect(
-      await server.login('anna', temporary),
-      isError(401, 'temporaryPasswordExpired'),
-    );
-    expect(
-      await server.login('anna', 'wrong horse'),
-      isError(401, 'wrongCredentials'),
-    );
+      server.clock.advance(const Duration(seconds: 1));
+      expect(
+        await server.request('GET', '/v1/sync', token: token),
+        isError(401, 'sessionTerminated'),
+      );
+      expect(
+        await server.login('anna', temporary),
+        isError(401, 'temporaryPasswordExpired'),
+      );
+      expect(
+        await server.login('anna', 'wrong horse'),
+        isError(401, 'wrongCredentials'),
+      );
 
-    final ended = await server.rows('SELECT end_reason FROM sessions');
-    expect(ended.single.single, 'temp_expired');
-  });
+      final ended = await server.rows('SELECT end_reason FROM sessions');
+      expect(ended.single.single, 'temp_expired');
+    },
+  );
 
   test('a session goes on after its temporary password would expire', () async {
     await server.createUser('anna', _password);
@@ -392,5 +396,333 @@ void main() {
         reason: '$body',
       );
     }
+  });
+
+  test('S-2a: wrong password 5 times', () async {
+    await server.createUser('anna', _password);
+    await server.createUser('boris', _password);
+
+    for (final login in ['anna', 'nobody']) {
+      await server.failLogin(login, 5);
+      expect(
+        await server.login(login, _password),
+        isError(429, 'loginLocked', _locked),
+      );
+    }
+
+    // An attempt during the lock does not make it longer.
+    server.clock.advance(const Duration(minutes: 10));
+    for (final password in ['wrong horse', _password]) {
+      expect(
+        await server.login('anna', password),
+        isError(429, 'loginLocked', _locked),
+      );
+    }
+
+    expect((await server.login('boris', _password)).status, 200);
+
+    // The next lock.
+    server.clock.advance(const Duration(minutes: 5));
+    await server.failLogin('anna', 5);
+    for (var i = 0; i < 2; i++) {
+      expect(
+        await server.login('anna', _password),
+        isError(429, 'loginLocked', {'until': '2026-12-24T00:30:00.000Z'}),
+      );
+    }
+
+    // Each lock is logged once, at the first refusal.
+    final events = await server.rows(
+      "SELECT kind, count(*) FROM auth_events WHERE login = 'anna' "
+      "AND kind LIKE 'login_%' AND kind <> 'login_ok' "
+      'GROUP BY kind ORDER BY kind',
+    );
+    expect(events, [
+      ['login_failed', 10],
+      ['login_locked', 2],
+    ]);
+  });
+
+  test('S-2c: server busy hashing other passwords', () async {
+    server = await AuthHarness.start(slotWait: Duration.zero);
+    await server.createUser('anna', _password);
+
+    // 4 wrong passwords and 2 that were not checked.
+    for (var round = 0; round < 2; round++) {
+      final replies = await Future.wait([
+        for (var i = 0; i < 3; i++) server.login('anna', 'wrong horse'),
+      ]);
+      expect(
+        replies,
+        unorderedEquals([
+          isError(401, 'wrongCredentials'),
+          isError(401, 'wrongCredentials'),
+          isError(429, 'loginBusy', isEmpty),
+        ]),
+      );
+    }
+
+    expect((await server.login('anna', _password)).status, 200);
+  });
+
+  test('S-2f: temporary password older than 72 h', () async {
+    final temporary = await server.auth.createUser('anna');
+    server.clock.advance(const Duration(hours: 73));
+
+    // It is not a wrong password, so it is not counted.
+    for (var i = 0; i < 6; i++) {
+      expect(
+        await server.login('anna', temporary),
+        isError(401, 'temporaryPasswordExpired'),
+      );
+    }
+
+    final next = await server.auth.resetPassword('anna');
+    expect((await server.login('anna', next)).status, 200);
+  });
+
+  test('S-2i: a lock ends after 15 minutes', () async {
+    await server.createUser('anna', _password);
+    await server.failLogin('anna', 5);
+
+    server.clock.advance(const Duration(minutes: 14, seconds: 59));
+    expect(
+      await server.login('anna', _password),
+      isError(429, 'loginLocked', _locked),
+    );
+
+    server.clock.advance(const Duration(seconds: 1));
+    expect((await server.login('anna', _password)).status, 200);
+  });
+
+  test('S-2i: a session ends after 90 days without requests', () async {
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    Future<Reply> send() => server.request('GET', '/v1/unknown', token: token);
+
+    // The second time counts from the first request.
+    for (var i = 0; i < 2; i++) {
+      server.clock.advance(const Duration(days: 89, hours: 23));
+      expect((await send()).status, 404);
+    }
+
+    server.clock.advance(const Duration(days: 90));
+    expect(await send(), isError(401, 'sessionExpired'));
+    expect(await send(), isError(401, 'sessionExpired'));
+    expect((await server.login('anna', _password)).status, 200);
+
+    final logged = await server.rows(
+      "SELECT end_reason FROM auth_events WHERE kind = 'session_ended'",
+    );
+    expect(logged, [
+      ['idle'],
+    ]);
+  });
+
+  test('S-2i: a sign-in log entry is deleted after 90 days', () async {
+    await server.failLogin('anna', 1);
+    Future<Object?> count() async =>
+        (await server.rows('SELECT count(*) FROM auth_events')).single.single;
+
+    server.clock.advance(const Duration(days: 89));
+    await server.auth.purge();
+    expect(await count(), 1);
+
+    server.clock.advance(const Duration(days: 1, seconds: 1));
+    await server.auth.purge();
+    expect(await count(), 0);
+  });
+
+  test('S-2i: a lock is deleted 1 day after its end', () async {
+    await server.failLogin('anna', 5);
+    await server.failLogin('boris', 4);
+    Future<Object?> counts() async => (await server.rows(
+      "SELECT string_agg(failed_count::text, ' ' ORDER BY failed_count) "
+      'FROM login_throttle',
+    )).single.single;
+
+    server.clock.advance(const Duration(days: 1, minutes: 15));
+    await server.auth.purge();
+    expect(await counts(), '4 5');
+
+    server.clock.advance(const Duration(seconds: 1));
+    await server.auth.purge();
+    expect(await counts(), '4');
+  });
+
+  test(
+    'a count without a lock is deleted 90 days after its last failure',
+    () async {
+      await server.failLogin('anna', 1);
+      server.clock.advance(const Duration(days: 1));
+      await server.failLogin('anna', 1);
+      Future<Object?> count() async => (await server.rows(
+        'SELECT sum(failed_count)::int FROM login_throttle',
+      )).single.single;
+
+      server.clock.advance(const Duration(days: 90));
+      await server.auth.purge();
+      expect(await count(), 2);
+
+      server.clock.advance(const Duration(seconds: 1));
+      await server.auth.purge();
+      expect(await count(), isNull);
+    },
+  );
+
+  test('test_wrong_current_password_locks_sign_in', () async {
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    Future<Reply> change(String current) =>
+        server.changePassword(token, current, 'another horse');
+
+    // Both count toward the same limit.
+    await server.failLogin('anna', 2);
+    for (var i = 0; i < 3; i++) {
+      expect(await change('wrong horse'), isError(422, 'wrongPassword'));
+    }
+
+    expect(await change(_password), isError(429, 'loginLocked', _locked));
+    expect(
+      await server.login('anna', _password),
+      isError(429, 'loginLocked', _locked),
+    );
+
+    // The first refusal is the one of the password change.
+    final locks = await server.rows(
+      'SELECT login, session_id IS NOT NULL, device_id::text '
+      "FROM auth_events WHERE kind = 'login_locked'",
+    );
+    expect(locks, [
+      ['anna', true, null],
+    ]);
+
+    // The lock does not end the session.
+    final reply = await server.request('GET', '/v1/unknown', token: token);
+    expect(reply.status, 404);
+
+    server.clock.advance(const Duration(minutes: 15));
+    expect((await change(_password)).status, 204);
+  });
+
+  test('test_reset_password_lifts_lock', () async {
+    await server.createUser('anna', _password);
+    await server.failLogin('anna', 5);
+
+    final temporary = await server.auth.resetPassword('anna');
+
+    expect((await server.login('anna', temporary)).status, 200);
+  });
+
+  test('a lock from before its user was created does not hold', () async {
+    await server.failLogin('anna', 5);
+
+    final temporary = await server.auth.createUser('anna');
+
+    expect((await server.login('anna', temporary)).status, 200);
+  });
+
+  test('test_failed_count_resets', () async {
+    await server.createUser('anna', _password);
+
+    await server.failLogin('anna', 4);
+    final token = await server.token('anna', _password);
+
+    // The current password is correct, even if the new one is refused.
+    await server.failLogin('anna', 4);
+    expect(
+      await server.changePassword(token, _password, 'short'),
+      isError(422, 'weakPassword'),
+    );
+
+    await server.failLogin('anna', 5);
+    server.clock.advance(const Duration(minutes: 15));
+    await server.failLogin('anna', 4);
+    expect((await server.login('anna', _password)).status, 200);
+  });
+
+  test('parallel wrong passwords do not pass the limit', () async {
+    server = await AuthHarness.start(slotWait: const Duration(minutes: 1));
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+
+    for (final (send, wrong) in [
+      (
+        () => server.login('anna', 'wrong horse'),
+        isError(401, 'wrongCredentials'),
+      ),
+      (
+        () => server.changePassword(token, 'wrong horse', 'another horse'),
+        isError(422, 'wrongPassword'),
+      ),
+    ]) {
+      expect(
+        await Future.wait([for (var i = 0; i < 8; i++) send()]),
+        unorderedEquals([
+          for (var i = 0; i < 5; i++) wrong,
+          for (var i = 0; i < 3; i++) isError(429, 'loginLocked'),
+        ]),
+      );
+      server.clock.advance(const Duration(minutes: 15));
+    }
+  });
+
+  test('a lock hides that a password checked meanwhile is correct', () async {
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+
+    for (final send in [
+      () => server.login('anna', _password),
+      () => server.changePassword(token, _password, 'another horse'),
+    ]) {
+      await server.rows('DELETE FROM login_throttle');
+      await server.failLogin('anna', 4);
+
+      final reply = await server.overtake(
+        send,
+        const [],
+        hold:
+            'UPDATE login_throttle SET failed_count = 5, '
+            "locked_until = '2026-12-24T00:15:00Z'",
+      );
+
+      expect(reply, isError(429, 'loginLocked', _locked));
+    }
+  });
+
+  test('a lock hides that an expired temporary password is correct', () async {
+    final temporary = await server.auth.createUser('anna');
+    server.clock.advance(const Duration(hours: 73));
+    await server.failLogin('anna', 4);
+
+    final reply = await server.overtake(() => server.login('anna', temporary), [
+      'UPDATE login_throttle SET failed_count = 5, '
+          "locked_until = '2026-12-27T01:15:00Z'",
+    ]);
+
+    expect(
+      reply,
+      isError(429, 'loginLocked', {'until': '2026-12-27T01:15:00.000Z'}),
+    );
+  });
+
+  test('a session ended before its password check counts no failure', () async {
+    await server.createUser('anna', _password);
+    final a = await server.token('anna', _password);
+    final b = await server.token('anna', _password, deviceId: deviceB);
+
+    // The request of B is past the check of its token when A is done.
+    final auth = await server.auth.authenticate(b, ip: null);
+    final reply = await server.changePassword(a, _password, 'another horse');
+    expect(reply.status, 204);
+
+    await expectLater(
+      server.auth.changePassword(auth, _password, 'third password'),
+      throwsA(isA<SessionTerminated>()),
+    );
+    expect(
+      await server.rows('SELECT failed_count FROM login_throttle'),
+      isEmpty,
+    );
   });
 }

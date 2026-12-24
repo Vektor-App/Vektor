@@ -11,9 +11,16 @@ import 'secrets.dart';
 
 final _login = RegExp(r'^[^\s\p{C}]+$', unicode: true);
 
+/// Writes an event of the current request.
+typedef _Write = Future<void> Function(AuthTx tx, AuthEvent event);
+
 /// Every start or end of a session runs under the lock of its user. Passwords
 /// are hashed outside of transactions, so a change of the password checks that
 /// the hash is still the one that was verified.
+///
+/// Wrong passwords are counted per login, whether it exists or not. A lock is
+/// checked before a password is verified and again with its result: of parallel
+/// attempts, those over the limit do not learn whether they were right.
 class AuthService {
   AuthService(this._store, this._hasher, this._clock, this._random)
     : _log = AuthLog(_clock);
@@ -29,40 +36,37 @@ class AuthService {
     String login,
     String password,
     DeviceId deviceId,
-    String deviceName,
-  ) async {
+    String deviceName, {
+    required String? ip,
+  }) async {
     final user = await _store.transaction((tx) => tx.userByLogin(login));
 
-    Future<void> log(AuthEvent event) => _store.transaction(
-      (tx) => _log.write(
-        tx,
-        event,
-        login: login,
-        userId: user?.id,
-        deviceId: deviceId,
-      ),
+    Future<void> log(AuthTx tx, AuthEvent event) => _log.write(
+      tx,
+      event,
+      login: user?.login,
+      userId: user?.id,
+      deviceId: deviceId,
+      ip: ip,
+    );
+    Future<DomainError> countFailure(AuthTx tx) => _countFailure(
+      tx,
+      login,
+      const DomainError(DomainErrorCode.wrongCredentials),
+      AuthEvent.loginFailed,
+      log,
     );
 
-    final bool isCorrect;
+    final lock = await _store.transaction((tx) => _lockError(tx, login, log));
+    if (lock != null) throw lock;
 
-    try {
-      isCorrect = await _verify(
-        password,
-        user?.passwordHash ?? PasswordHasher.dummyHash,
-      );
-    } on DomainError {
-      await log(AuthEvent.loginBusy);
-      rethrow;
-    }
+    final isCorrect = await _verify(
+      password,
+      user?.passwordHash ?? PasswordHasher.dummyHash,
+    );
 
     if (user == null || !isCorrect) {
-      await log(AuthEvent.loginFailed);
-      throw const DomainError(DomainErrorCode.wrongCredentials);
-    }
-
-    if (_hasExpired(user.temporaryUntil)) {
-      await log(AuthEvent.loginFailed);
-      throw const DomainError(DomainErrorCode.temporaryPasswordExpired);
+      throw await _store.transaction(countFailure);
     }
 
     final token = generateToken(_random);
@@ -73,15 +77,28 @@ class AuthService {
       mustChangePassword: user.temporaryUntil != null,
     );
 
-    final hasStarted = await _store.transaction((tx) async {
+    final error = await _store.transaction((tx) async {
       await tx.lockUser(user.id);
+
+      if (_hasExpired(user.temporaryUntil)) {
+        final lock = await _lockError(tx, login, log);
+        if (lock != null) return lock;
+
+        await log(tx, AuthEvent.loginFailed);
+
+        return const DomainError(DomainErrorCode.temporaryPasswordExpired);
+      }
+
+      final lock = await _clearFailures(tx, login, log);
+      if (lock != null) return lock;
+
       final now = _clock.now();
       final isCurrent = await tx.setLastSignIn(
         user.id,
         checkedHash: user.passwordHash,
         at: now,
       );
-      if (!isCurrent) return false;
+      if (!isCurrent) return countFailure(tx);
 
       await tx.insertSession(
         id: session.id,
@@ -99,21 +116,19 @@ class AuthService {
         userId: user.id,
         sessionId: session.id,
         deviceId: deviceId,
+        ip: ip,
       );
 
-      return true;
+      return null;
     });
 
-    if (!hasStarted) {
-      await log(AuthEvent.loginFailed);
-      throw const DomainError(DomainErrorCode.wrongCredentials);
-    }
+    if (error != null) throw error;
 
     return (session, token);
   }
 
   /// Throws [SessionExpired] or [SessionTerminated].
-  Future<AuthContext> authenticate(String token) async {
+  Future<AuthContext> authenticate(String token, {required String? ip}) async {
     final session = await _store.transaction(
       (tx) => tx.sessionByTokenHash(hashToken(token)),
     );
@@ -125,22 +140,27 @@ class AuthService {
     }
 
     if (session.isTemporary && _hasExpired(session.temporaryUntil)) {
-      final hasEnded = await _end(userId, session.id, EndReason.tempExpired);
+      final hasEnded = await _end(
+        userId,
+        session.id,
+        EndReason.tempExpired,
+        ip,
+      );
       if (hasEnded) throw const SessionTerminated();
 
       // Another request has just ended the session or replaced the password.
-      return authenticate(token);
+      return authenticate(token, ip: ip);
     }
 
     final now = _clock.now();
     final idle = now.difference(session.lastSeenAt);
 
     if (idle >= sessionIdleTtl) {
-      final hasEnded = await _end(userId, session.id, EndReason.idle);
+      final hasEnded = await _end(userId, session.id, EndReason.idle, ip);
       if (hasEnded) throw const SessionExpired();
 
       // Another request has just ended or used the session.
-      return authenticate(token);
+      return authenticate(token, ip: ip);
     }
 
     if (idle >= lastSeenInterval) {
@@ -151,6 +171,7 @@ class AuthService {
       userId: userId,
       sessionId: session.id,
       mustChangePassword: session.isTemporary,
+      ip: ip,
     );
   }
 
@@ -161,9 +182,41 @@ class AuthService {
   ) async {
     const wrongPassword = DomainError(DomainErrorCode.wrongPassword);
     final user = await _store.transaction((tx) => tx.userById(ctx.userId));
-
     if (user == null) throw const SessionTerminated();
-    if (!await _verify(current, user.passwordHash)) throw wrongPassword;
+
+    Future<void> log(AuthTx tx, AuthEvent event) => _log.write(
+      tx,
+      event,
+      login: user.login,
+      userId: user.id,
+      sessionId: ctx.sessionId,
+      ip: ctx.ip,
+    );
+
+    final lock = await _store.transaction(
+      (tx) => _lockError(tx, user.login, log),
+    );
+    if (lock != null) throw lock;
+
+    final isCorrect = await _verify(current, user.passwordHash);
+    final error = await _store.transaction((tx) async {
+      // A password replaced on another device has ended this session: then the
+      // old one is not a wrong attempt.
+      if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
+        return const SessionTerminated();
+      }
+
+      return isCorrect
+          ? _clearFailures(tx, user.login, log)
+          : _countFailure(
+              tx,
+              user.login,
+              wrongPassword,
+              AuthEvent.passwordFailed,
+              log,
+            );
+    });
+    if (error != null) throw error;
 
     PasswordPolicy.check(
       next,
@@ -184,19 +237,24 @@ class AuthService {
       );
       if (!isReplaced) throw wrongPassword;
 
-      await _log.write(
+      await log(tx, AuthEvent.passwordChanged);
+      await _endAll(
         tx,
-        AuthEvent.passwordChanged,
-        login: user.login,
-        userId: user.id,
-        sessionId: ctx.sessionId,
+        user,
+        EndReason.passwordChanged,
+        except: ctx.sessionId,
+        ip: ctx.ip,
       );
-      await _endAll(tx, user, EndReason.passwordChanged, ctx.sessionId);
     });
   }
 
   Future<void> logout(AuthContext ctx) async {
-    final hasEnded = await _end(ctx.userId, ctx.sessionId, EndReason.logout);
+    final hasEnded = await _end(
+      ctx.userId,
+      ctx.sessionId,
+      EndReason.logout,
+      ctx.ip,
+    );
     if (!hasEnded) throw const SessionTerminated();
   }
 
@@ -220,13 +278,16 @@ class AuthService {
       );
       if (!isInserted) throw const LoginAlreadyExists();
 
+      // Of the attempts before the user existed.
+      await tx.deleteLock(hashLogin(login));
       await _log.write(tx, AuthEvent.userCreated, login: login, userId: id);
     });
 
     return password;
   }
 
-  /// Returns the new temporary password. Throws `userNotFound`.
+  /// Returns the new temporary password, which works at once: a lock of the
+  /// login ends. Throws `userNotFound`.
   Future<String> resetPassword(String login) async {
     final password = generateTemporaryPassword(_random);
     final hash = await _hasher.hash(password);
@@ -241,13 +302,14 @@ class AuthService {
         passwordHash: hash,
         temporaryUntil: _clock.now().add(temporaryPasswordTtl),
       );
+      await tx.deleteLock(hashLogin(login));
       await _log.write(
         tx,
         AuthEvent.passwordReset,
         login: login,
         userId: user.id,
       );
-      await _endAll(tx, user, EndReason.reset, null);
+      await _endAll(tx, user, EndReason.reset);
     });
 
     return password;
@@ -256,11 +318,55 @@ class AuthService {
   Future<List<({String login, DateTime? lastSignInAt})>> listUsers() =>
       _store.transaction((tx) => tx.users());
 
-  /// Deletes the sessions that ended long ago: an unknown token gets the same
-  /// answer as theirs.
-  Future<void> purgeEndedSessions() => _store.transaction(
-    (tx) => tx.purgeEndedSessions(_clock.now().subtract(endedSessionTtl)),
-  );
+  /// Deletes every row of sign-ins that is kept for a limited time. A session
+  /// that ended long ago is not missed: an unknown token gets the same answer.
+  Future<void> purge() => _store.transaction((tx) async {
+    final now = _clock.now();
+    await tx.purge(at: now);
+    await tx.purgeEndedSessions(now.subtract(endedSessionTtl));
+  });
+
+  /// `loginLocked` while the login is locked. Only the first refusal of a lock
+  /// is logged, so repeated requests do not fill the sign-in log.
+  Future<DomainError?> _lockError(AuthTx tx, String login, _Write log) async {
+    final hash = hashLogin(login);
+    final until = await tx.lockedUntil(hash, at: _clock.now());
+    if (until == null) return null;
+
+    if (await tx.markLockLogged(hash)) await log(tx, AuthEvent.loginLocked);
+
+    return DomainError(DomainErrorCode.loginLocked, {
+      'until': until.toIso8601String(),
+    });
+  }
+
+  /// Returns [wrong], or `loginLocked` if the attempt was over the limit.
+  Future<DomainError> _countFailure(
+    AuthTx tx,
+    String login,
+    DomainError wrong,
+    AuthEvent event,
+    _Write log,
+  ) async {
+    final isCounted = await tx.countFailure(hashLogin(login), at: _clock.now());
+    if (!isCounted) return await _lockError(tx, login, log) ?? wrong;
+
+    await log(tx, event);
+
+    return wrong;
+  }
+
+  /// After a correct password. Returns `loginLocked` if the login was locked
+  /// meanwhile.
+  Future<DomainError?> _clearFailures(
+    AuthTx tx,
+    String login,
+    _Write log,
+  ) async {
+    await tx.clearFailures(hashLogin(login), at: _clock.now());
+
+    return _lockError(tx, login, log);
+  }
 
   bool _hasExpired(DateTime? until) =>
       until != null && !_clock.now().isBefore(until);
@@ -271,29 +377,34 @@ class AuthService {
       await _hasher.verify(password, hash);
 
   /// Returns false if the session was not there to end.
-  Future<bool> _end(UserId userId, SessionId sessionId, EndReason reason) =>
-      _store.transaction((tx) async {
-        await tx.lockUser(userId);
-        final user = await tx.userById(userId);
-        final session = await tx.endSession(
-          userId,
-          sessionId,
-          reason,
-          at: _clock.now(),
-        );
-        if (user == null || session == null) return false;
+  Future<bool> _end(
+    UserId userId,
+    SessionId sessionId,
+    EndReason reason,
+    String? ip,
+  ) => _store.transaction((tx) async {
+    await tx.lockUser(userId);
+    final user = await tx.userById(userId);
+    final session = await tx.endSession(
+      userId,
+      sessionId,
+      reason,
+      at: _clock.now(),
+    );
+    if (user == null || session == null) return false;
 
-        await _logEnd(tx, user, session);
+    await _logEnd(tx, user, session, ip);
 
-        return true;
-      });
+    return true;
+  });
 
   Future<void> _endAll(
     AuthTx tx,
     StoredUser user,
-    EndReason reason,
+    EndReason reason, {
     SessionId? except,
-  ) async {
+    String? ip,
+  }) async {
     final sessions = await tx.endSessions(
       user.id,
       reason,
@@ -302,18 +413,23 @@ class AuthService {
     );
 
     for (final session in sessions) {
-      await _logEnd(tx, user, session);
+      await _logEnd(tx, user, session, ip);
     }
   }
 
-  Future<void> _logEnd(AuthTx tx, StoredUser user, EndedSession session) =>
-      _log.write(
-        tx,
-        AuthEvent.sessionEnded,
-        login: user.login,
-        userId: user.id,
-        sessionId: session.id,
-        endReason: session.reason,
-        deviceId: session.deviceId,
-      );
+  Future<void> _logEnd(
+    AuthTx tx,
+    StoredUser user,
+    EndedSession session,
+    String? ip,
+  ) => _log.write(
+    tx,
+    AuthEvent.sessionEnded,
+    login: user.login,
+    userId: user.id,
+    sessionId: session.id,
+    endReason: session.reason,
+    deviceId: session.deviceId,
+    ip: ip,
+  );
 }

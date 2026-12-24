@@ -11,6 +11,7 @@ import '../limits.dart';
 import '../log.dart';
 import 'auth_routes.dart';
 import 'body_limit.dart';
+import 'client_address.dart';
 import 'command_routes.dart';
 import 'json_response.dart';
 import 'request_log.dart';
@@ -26,6 +27,7 @@ class HttpApi {
     required this._clock,
     required this._log,
     this._web,
+    this._trustedProxy,
   });
 
   final Future<void> Function() _checkDatabase;
@@ -36,11 +38,15 @@ class HttpApi {
 
   /// The web build. Without it a path outside `/v1/` is 404.
   final Directory? _web;
+
+  /// The only peer whose `X-Forwarded-For` is used.
+  final InternetAddress? _trustedProxy;
   ({DateTime at, Future<bool> isUp})? _lastCheck;
 
   late final Handler handler = const Pipeline()
       .addMiddleware(addSecurityHeaders)
       .addMiddleware(requestLog(_clock, _log))
+      .addMiddleware(clientAddress(_trustedProxy))
       .addMiddleware(bodyLimit())
       .addMiddleware(domainErrors())
       .addHandler(_router().call);

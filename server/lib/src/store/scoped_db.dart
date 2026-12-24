@@ -8,10 +8,13 @@ import 'db.dart';
 
 /// A transaction in the name of one user (D-17).
 class ScopedDb {
-  ScopedDb(this._tx, this.userId);
+  ScopedDb(this._tx, this.userId, {required this._ip});
 
   final Tx _tx;
   final UserId userId;
+
+  /// The address of the client, for the sign-in log.
+  final String? _ip;
 
   /// The last rev of each user whose data was changed.
   final revs = <UserId, int>{};
@@ -19,6 +22,9 @@ class ScopedDb {
   /// Only for the functions of `store/`, which add [userId] themselves.
   Future<Result> query(String sql, [List<Object?> params = const []]) =>
       _tx.execute(sql, parameters: params);
+
+  Future<bool> isSessionOpen(SessionId id) =>
+      AuthTx(_tx, revs).isSessionOpen(userId, id);
 
   /// Ends an open session of the user and writes it to the sign-in log. Returns
   /// false if there is none.
@@ -41,6 +47,7 @@ class ScopedDb {
       sessionId: id,
       endReason: session.reason,
       deviceId: session.deviceId,
+      ip: _ip,
     );
 
     return true;

@@ -100,17 +100,17 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Trigger:** first launch of the client or an expired session.
 - **Main flow:**
   1. The user enters their server address, login and password.
-  2. On the first sign-in with a temporary password the client requires setting a new password. Nothing else is available until it is set. The new password has at least 10 characters and differs from the login and from the temporary password. A temporary password is valid for 72 hours after it was issued.
+  2. On the first sign-in with a temporary password the client requires setting a new password. Nothing else is available until it is set. The new password has from 10 to 1000 characters and differs from the login and from the temporary password. A temporary password is valid for 72 hours after it was issued.
   3. The server checks the data, the client opens the feed (or initial setup UC-2, if it has not been completed).
   4. The session on the device lives until the user signs out or 90 days pass without a single request to the server. Changing the password ends all the user's other sessions.
   5. The user sees a list of their devices with active sessions and can terminate any of them.
   6. Signing out deletes this account's data from the device, including original notification texts and unsent records (after the warning below). If the session was terminated from another device or by a password change or reset, the device also deletes this account's data at the next request. If the session expired after 90 days without requests, the data stays on the device until the next sign-in. A password change gives no warning about other devices: their unsent records and original notification texts are deleted at their next request.
 - **Alternative / error:**
-  - Wrong login or password — the message "wrong login or password" without specifying which exactly is wrong. After 5 failed attempts in a row, sign-in for this login is suspended for 15 minutes, and this is shown. The count of failed attempts starts again from 0 after a successful sign-in, after a correct current password (password change, account deletion) and after the suspension ends.
+  - Wrong login or password — the message "wrong login or password" without specifying which exactly is wrong. After 5 failed attempts in a row, sign-in for this login is suspended for 15 minutes, and this is shown. The count of failed attempts starts again from 0 after a successful sign-in, after a correct current password (password change, account deletion), after the suspension ends and after 90 days without a failed attempt.
   - A wrong current password when changing the password or deleting the account counts toward the same 5 attempts and the same 15-minute suspension.
   - The server is busy checking other passwords — "server busy, try again later"; nothing is counted as a failed attempt.
   - Server unavailable or the address is wrong — the message "server unavailable". The entered address and login are kept, no session is created, there is a retry.
-  - Forgotten password — the administrator sets a new temporary password with a console command (UC-27), all of the user's sessions are terminated.
+  - Forgotten password — the administrator sets a new temporary password with a console command (UC-27), all of the user's sessions are terminated, and a suspension of sign-in ends: the new password works at once.
   - Signing out while records made offline have not been sent yet — the warning "N unsent records will be lost" with a confirmation. Without confirmation the user stays signed in and nothing is lost.
 - **Result:** the user sees only their own data. Other accounts' data is unavailable both through the client and through the server. The exception is shared-expense ledgers with linked joint payers (UC-22, UC-23).
 
@@ -685,12 +685,13 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Trigger:** first server start; a new user; a forgotten password.
 - **Main flow:**
   1. **First start.** The administrator deploys the server for themselves and starts it. The server starts with no accounts. In the app one can neither sign up nor create an administrator.
-  2. **Creating an account** — a console command on the server with a login. The command generates a temporary password and prints it once; the password is not passed as a command argument. The password must be changed at first sign-in (UC-1).
-  3. **Password reset** — a console command: a new temporary password is generated and printed once. All of the user's sessions are terminated.
+  2. **Creating an account** — a console command on the server with a login: 1–200 characters without spaces, upper and lower case differ. The command generates a temporary password and prints it once; the password is not passed as a command argument. The password must be changed at first sign-in (UC-1).
+  3. **Password reset** — a console command: a new temporary password is generated and printed once. All of the user's sessions are terminated, and a suspension of sign-in for this login ends (UC-1).
   4. **List of accounts** — a console command: logins and the last sign-in date, without financial data.
   5. The app has no administrator screens or rights. Users' financial data is not shown through console commands.
 - **Alternative / error:**
   - Login taken — the command ends with the error "login already exists", nothing is created.
+  - Login empty, longer than 200 characters or with spaces — an error, nothing is created.
   - Password reset for a non-existent login — the error "user not found".
   - Signing in to the app on a server with no accounts — the usual "wrong login or password".
 - **Result:** the server has several independent accounts, managed only from the console.
@@ -741,7 +742,7 @@ Personal and sensitive: all financial data, notification texts, reasons for with
 
 Retention periods:
 - the original notification text — only on the phone that caught it, 90 days, then deleted (transactions created from it remain);
-- the sign-in log on the server (time, login, device, IP address, result, session ends) — 90 days, then deleted; deleted at once with the account (UC-25);
+- the sign-in log on the server (time, login — only of an existing account, device, IP address, result, wrong current passwords, session ends) — 90 days, then deleted; deleted at once with the account (UC-25);
 - server backups keep deleted data and old log entries for up to 15 days more, while backups run normally;
 - everything else is kept until the user deletes it or deletes the account (UC-25);
 - statement files and their passwords are not stored anywhere.

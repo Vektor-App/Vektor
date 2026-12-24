@@ -242,6 +242,18 @@ class AuthTx {
     );
   }
 
+  Future<bool> isSessionOpen(UserId userId, SessionId id) async {
+    final rows = await _tx.execute(
+      r'''
+      SELECT 1 FROM sessions
+      WHERE user_id = $1::uuid AND id = $2::uuid AND ended_at IS NULL
+      ''',
+      parameters: [userId.value, id.value],
+    );
+
+    return rows.isNotEmpty;
+  }
+
   /// Without a new rev: the other devices do not need it at once.
   Future<void> setLastSeen(SessionId id, DateTime at) => _tx.execute(
     r'UPDATE sessions SET last_seen_at = $2 WHERE id = $1::uuid',
@@ -329,16 +341,17 @@ class AuthTx {
   Future<void> insertEvent({
     required DateTime at,
     required String kind,
-    required String login,
+    required String? login,
     UserId? userId,
     SessionId? sessionId,
     EndReason? endReason,
     DeviceId? deviceId,
+    String? ip,
   }) => _tx.execute(
     r'''
     INSERT INTO auth_events
-      (at, kind, login, user_id, session_id, end_reason, device_id)
-    VALUES ($1, $2, $3, $4::uuid, $5::uuid, $6, $7::uuid)
+      (at, kind, login, user_id, session_id, end_reason, device_id, ip)
+    VALUES ($1, $2, $3, $4::uuid, $5::uuid, $6, $7::uuid, $8)
     ''',
     parameters: [
       at,
@@ -348,8 +361,99 @@ class AuthTx {
       sessionId?.value,
       endReason?.dbName,
       deviceId?.value,
+      ip,
     ],
   );
+
+  /// The end of the lock, null if the login is not locked.
+  Future<DateTime?> lockedUntil(
+    Uint8List loginHash, {
+    required DateTime at,
+  }) async {
+    final rows = await _tx.execute(
+      r'SELECT locked_until FROM login_throttle WHERE login_hash = $1',
+      parameters: [TypedValue(Type.byteArray, loginHash)],
+    );
+    final until = rows.firstOrNull?.first as DateTime?;
+
+    return until != null && at.isBefore(until) ? until : null;
+  }
+
+  /// Returns true once for each lock.
+  Future<bool> markLockLogged(Uint8List loginHash) async {
+    final result = await _tx.execute(
+      r'''
+      UPDATE login_throttle SET lock_logged = true
+      WHERE login_hash = $1 AND NOT lock_logged
+      ''',
+      parameters: [TypedValue(Type.byteArray, loginHash)],
+    );
+
+    return result.affectedRows == 1;
+  }
+
+  /// Counts a wrong password; the last one allowed locks the login. The count
+  /// starts again after a lock. Returns false if the login is locked: the
+  /// attempt is not counted.
+  Future<bool> countFailure(Uint8List loginHash, {required DateTime at}) async {
+    final result = await _tx.execute(
+      r'''
+      INSERT INTO login_throttle AS t
+        (login_hash, failed_count, last_failed_at, lock_logged)
+      VALUES ($1, 1, $4, false)
+      ON CONFLICT (login_hash) DO UPDATE SET
+        failed_count =
+          CASE WHEN t.locked_until IS NULL THEN t.failed_count + 1 ELSE 1 END,
+        locked_until =
+          CASE WHEN t.locked_until IS NULL AND t.failed_count + 1 >= $2
+            THEN $3::timestamptz END,
+        last_failed_at = $4,
+        lock_logged = false
+      WHERE t.locked_until IS NULL OR t.locked_until <= $4
+      ''',
+      parameters: [
+        TypedValue(Type.byteArray, loginHash),
+        maxFailedSignIns,
+        at.add(signInLockTtl),
+        at,
+      ],
+    );
+
+    return result.affectedRows == 1;
+  }
+
+  /// Starts the count of wrong passwords again. Leaves a lock that has not
+  /// ended.
+  Future<void> clearFailures(Uint8List loginHash, {required DateTime at}) =>
+      _tx.execute(
+        r'''
+        DELETE FROM login_throttle
+        WHERE login_hash = $1
+          AND (locked_until IS NULL OR locked_until <= $2)
+        ''',
+        parameters: [TypedValue(Type.byteArray, loginHash), at],
+      );
+
+  Future<void> deleteLock(Uint8List loginHash) => _tx.execute(
+    r'DELETE FROM login_throttle WHERE login_hash = $1',
+    parameters: [TypedValue(Type.byteArray, loginHash)],
+  );
+
+  /// Deletes old rows of the sign-in log, locks that ended long ago and counts
+  /// without a lock that have not grown for long.
+  Future<void> purge({required DateTime at}) async {
+    await _tx.execute(
+      r'DELETE FROM auth_events WHERE at < $1',
+      parameters: [at.subtract(authEventTtl)],
+    );
+    await _tx.execute(
+      r'''
+      DELETE FROM login_throttle
+      WHERE locked_until < $1 OR (locked_until IS NULL AND last_failed_at < $2)
+      ''',
+      parameters: [at.subtract(endedLockTtl), at.subtract(failedSignInTtl)],
+    );
+  }
 
   StoredUser? _user(Result rows) {
     final row = rows.firstOrNull;

@@ -261,7 +261,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Steps:**
 1. Throttle per login string (existing or not): 5 fails → 15 min, shared with current-password checks; reset on success and when the lock ends; `loginBusy` not counted. Order: throttle → `verify` (dummy hash for unknown logins) → temporary-password expiry.
-2. Purge at server start and then every 24 h by a timer in `bin/server.dart`: `auth_events` older than 90 days, `login_throttle` rows with `locked_until` older than 1 day; 90-day idle expiry; ended sessions other than `idle` purged after 180 days; `last_seen_at` written at most every 10 min.
+2. Purge at server start and then every 24 h by a timer in `bin/server.dart`: `auth_events` older than 90 days, `login_throttle` rows with `locked_until` older than 1 day or without a new failure for 90 days, ended sessions other than `idle` after 180 days. The idle expiry, `last_seen_at` and the purge query of sessions come from phase 10, which was built first.
 3. Client IP = `X-Forwarded-For` only from `VEKTOR_TRUSTED_PROXY`.
 4. `resetPassword` deletes the `login_throttle` row of the login: the new temporary password works at once.
 5. `👤 user` After the next deploy: deploy §10 checks of the proxy limit and of a forged `X-Forwarded-For`.
@@ -380,7 +380,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Files / modules:** `app/lib/src/ui/auth/` (sign in, new password, devices), `ui/more/`, `app/lib/src/local/sign_out.dart` (`SignOut.run`, `wipeAfterTermination`), `server/test/support/seed_server.dart`
 
 **Steps:**
-0. Before the devices screen, ask the user: a second sign-in from the same device keeps both sessions, so the device is listed twice; keep, or end the old session (needs a new end reason).
+0. Before the devices screen, ask the user: a second sign-in from the same device keeps both sessions, so the device is listed twice; keep, or end the old session (needs a new end reason). Also: a device unused for 90 days stays in the list until it comes back or is terminated; keep, or hide it.
 1. Screens and every state of `ui.md` rows 1, 2, 39; actions start in `onPressed`, result shown with `FutureBuilder`; address and login prefilled from `SessionPrefs`; `deviceId` created at install.
 2. `SignOut`: warning with the number of unsent records → `logout` → `wipe` → clear token. `onWipe` → `wipeAfterTermination`. `SessionExpired` keeps data.
 3. After sign-in an empty main screen with `BottomBar` / `SideBar` placeholders opens (setup: phase 17, feed: phase 19). "More" lists Devices and Sign out; later phases add their entries.

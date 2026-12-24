@@ -141,11 +141,11 @@ void main() {
 
     server.clock.advance(const Duration(days: 179, hours: 23));
     expect(await send(keeper), isError(401, 'sessionExpired'));
-    await server.auth.purgeEndedSessions();
+    await server.auth.purge();
     expect([await count('logout'), await count('terminated')], [1, 1]);
 
     server.clock.advance(const Duration(hours: 1));
-    await server.auth.purgeEndedSessions();
+    await server.auth.purge();
     expect([await count('logout'), await count('terminated')], [0, 0]);
 
     for (final token in [loggedOut, terminated]) {
@@ -154,7 +154,7 @@ void main() {
 
     // An idle session is never purged.
     server.clock.advance(const Duration(days: 400));
-    await server.auth.purgeEndedSessions();
+    await server.auth.purge();
     expect(await send(keeper), isError(401, 'sessionExpired'));
   });
 
@@ -204,7 +204,6 @@ void main() {
       'SELECT kind, count(*) FROM auth_events GROUP BY kind ORDER BY kind',
     );
     expect(events, [
-      ['login_busy', 2],
       ['login_failed', 4],
     ]);
   });
@@ -224,6 +223,8 @@ void main() {
       );
     }
 
+    // Starts the count of wrong passwords again.
+    await server.token('anna', _password);
     expect(
       await Future.wait([
         for (var i = 0; i < 3; i++)
@@ -236,6 +237,172 @@ void main() {
       "SELECT count(*) FROM auth_events WHERE kind = 'login_failed'",
     );
     expect(failed.single.single, 6);
+  });
+
+  test('a sign-in to a locked login takes no hash slot', () async {
+    final server = await AuthHarness.start(slotWait: Duration.zero);
+    await server.createUser('anna', _password);
+    await server.failLogin('anna', 5);
+
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 3; i++) server.login('anna', _password),
+      ]),
+      everyElement(isError(429, 'loginLocked')),
+    );
+  });
+
+  test('a password change of a locked login takes no hash slot', () async {
+    final server = await AuthHarness.start(slotWait: Duration.zero);
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    await server.failLogin('anna', 5);
+
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 3; i++)
+          server.changePassword(token, _password, 'another horse'),
+      ]),
+      everyElement(isError(429, 'loginLocked')),
+    );
+  });
+
+  test('test_unknown_login_same_response', () async {
+    final server = await AuthHarness.start(slotWait: Duration.zero);
+    await server.createUser('anna', _password);
+    final answers = <String, List<Reply>>{};
+
+    for (final login in ['anna', 'nobody']) {
+      // A hash takes a slot for both, so both answers take as long.
+      final parallel = await Future.wait([
+        for (var i = 0; i < 3; i++) server.login(login, 'wrong horse'),
+      ]);
+      expect(
+        parallel,
+        unorderedEquals([
+          isError(401, 'wrongCredentials', isEmpty),
+          isError(401, 'wrongCredentials', isEmpty),
+          isError(429, 'loginBusy', isEmpty),
+        ]),
+      );
+      answers[login] = [
+        for (var i = 0; i < 5; i++) await server.login(login, 'wrong horse'),
+      ];
+    }
+
+    expect(
+      [for (final reply in answers['nobody']!) reply.status],
+      [401, 401, 401, 429, 429],
+    );
+
+    for (var i = 0; i < 5; i++) {
+      final (:status, :json) = answers['anna']![i];
+      expect(answers['nobody']![i].status, status);
+      expect(answers['nobody']![i].json, json);
+    }
+  });
+
+  test('test_session_end_reasons: password, time and unknown token', () async {
+    const day = Duration(days: 1);
+
+    Future<String> replaced(AuthHarness server) async {
+      await server.createUser('anna', _password);
+
+      return server.token('anna', _password);
+    }
+
+    for (final (name, code, end)
+        in <(String, String, Future<String> Function(AuthHarness server))>[
+          (
+            'password changed',
+            'sessionTerminated',
+            (server) async {
+              final token = await replaced(server);
+              final other = await server.token('anna', _password);
+              await server.changePassword(other, _password, 'another horse');
+
+              return token;
+            },
+          ),
+          (
+            'reset',
+            'sessionTerminated',
+            (server) async {
+              final token = await replaced(server);
+              await server.auth.resetPassword('anna');
+
+              return token;
+            },
+          ),
+          (
+            'temporary password expired',
+            'sessionTerminated',
+            (server) async {
+              final temporary = await server.auth.createUser('anna');
+              final token = await server.token('anna', temporary);
+              // Also longer than an idle session lives.
+              server.clock.advance(day * 90);
+
+              return token;
+            },
+          ),
+          ('unknown token', 'sessionTerminated', (_) async => 'unknown'),
+          (
+            'idle',
+            'sessionExpired',
+            (server) async {
+              final token = await replaced(server);
+              server.clock.advance(day * 90);
+
+              return token;
+            },
+          ),
+          (
+            'idle, back after 400 days',
+            'sessionExpired',
+            (server) async {
+              final token = await replaced(server);
+              server.clock.advance(day * 400);
+
+              return token;
+            },
+          ),
+          (
+            'idle, back again 400 days after its end',
+            'sessionExpired',
+            (server) async {
+              final token = await replaced(server);
+              server.clock.advance(day * 90);
+              await server.request('GET', '/v1/unknown', token: token);
+              server.clock.advance(day * 400);
+              await server.auth.purge();
+
+              return token;
+            },
+          ),
+        ]) {
+      final server = await AuthHarness.start();
+      final token = await end(server);
+      expect(
+        await server.request('GET', '/v1/unknown', token: token),
+        isError(401, code),
+        reason: name,
+      );
+    }
+  });
+
+  test('test_auth_events_purged_after_90_days', () async {
+    final server = await AuthHarness.start();
+    await server.login('anna', _password);
+    server.clock.advance(const Duration(seconds: 1));
+    await server.login('anna', _password);
+    server.clock.advance(const Duration(days: 90));
+
+    await server.auth.purge();
+
+    expect(await server.rows('SELECT at FROM auth_events'), [
+      [DateTime.utc(2026, 12, 24, 0, 0, 1)],
+    ]);
   });
 
   test('a request waits for a free hash slot', () async {
@@ -252,7 +419,9 @@ void main() {
     final server = await AuthHarness.start();
     final temporary = await server.auth.createUser('anna');
     await server.login('anna', 'wrong horse');
-    await server.login('boris', 'wrong horse');
+    // No such user: what was typed may be a password.
+    await server.failLogin('typed secret', 5);
+    await server.login('typed secret', 'wrong horse');
     final a = await server.token('anna', temporary);
     await server.changePassword(a, 'wrong horse', _password);
     await server.changePassword(a, temporary, 'short pwd');
@@ -271,8 +440,11 @@ void main() {
     expect(events, [
       ['user_created', 'anna', true, false, null, null],
       ['login_failed', 'anna', true, false, null, deviceA],
-      ['login_failed', 'boris', false, false, null, deviceA],
+      for (var i = 0; i < 5; i++)
+        ['login_failed', null, false, false, null, deviceA],
+      ['login_locked', null, false, false, null, deviceA],
       ['login_ok', 'anna', true, true, null, deviceA],
+      ['password_failed', 'anna', true, true, null, null],
       ['password_changed', 'anna', true, true, null, null],
       ['login_ok', 'anna', true, true, null, deviceB],
       ['password_changed', 'anna', true, true, null, null],
@@ -289,6 +461,7 @@ void main() {
       temporary,
       reset,
       _password,
+      'typed secret',
       'wrong horse',
       'another horse',
       'short pwd',
@@ -297,6 +470,8 @@ void main() {
       c,
     ]) {
       expect(written, isNot(contains(secret)));
+      // As bytes.
+      expect(written, isNot(contains(_hex(utf8.encode(secret)))));
     }
   });
 

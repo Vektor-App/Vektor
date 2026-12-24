@@ -249,6 +249,7 @@ User management (UC-27) is done from the node: `pct exec <ctid> -- vektor-admin 
 | Containers in the application VLAN can reach the server directly and skip the per-IP limit | All of them are the maintainer's; a session is still required, the limit per login still works, `X-Forwarded-For` is trusted only from nginx |
 | A missed backup or an outage sends no notification | User decision, 2026-12-23: the maintainer looks at Uptime Kuma |
 | A stranger who knows a login can keep its sign-in locked | User decision, 2026-12-23: signed-in devices keep working; the administrator gives logins that are hard to guess |
+| A botnet can fill the sign-in log and the attempt counters with made-up logins | The limit per address slows it down; each lock is logged once; rows are deleted after 90 days |
 | A compromised deploy job or homelab runner reaches the database | The job chooses the image and holds the application identity's secret; only the maintainer can start it |
 | Whoever controls the maintainer's GitHub account can publish a signed malicious release | One maintainer, no second approver; the account has a passkey or a hardware key |
 | Images of all applications share one storage on the node, and any CI identity can overwrite them | All identities belong to the maintainer |

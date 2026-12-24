@@ -78,6 +78,72 @@ void main() {
     expect(response.headers, containsPair('cache-control', 'no-store'));
   });
 
+  test('server purges old rows before it listens', () async {
+    // The first start creates the tables.
+    final first = await ServerProcess.start(testDatabaseUrl());
+    await first.url;
+    first.terminate();
+    await first.exitCode;
+    await db.transaction(
+      (tx) => tx.execute(
+        'INSERT INTO auth_events (at, kind, login) '
+        "VALUES ('2020-01-01', 'login_failed', 'anna')",
+      ),
+    );
+
+    final second = await ServerProcess.start(testDatabaseUrl());
+    await second.url;
+
+    final events = await db.transaction(
+      (tx) => tx.execute('SELECT login FROM auth_events'),
+    );
+    expect(events, isEmpty);
+  });
+
+  test('server starts when the purge fails', () async {
+    final first = await ServerProcess.start(testDatabaseUrl());
+    await first.url;
+    first.terminate();
+    await first.exitCode;
+    await db.transaction((tx) => tx.execute('DROP TABLE auth_events'));
+
+    final second = await ServerProcess.start(testDatabaseUrl());
+
+    final response = await http.get((await second.url).resolve('/health'));
+    expect(response.statusCode, 200);
+    expect(second.output, contains('error purge: DbException 42P01'));
+  });
+
+  test('server takes the client address from VEKTOR_TRUSTED_PROXY', () async {
+    final server = await ServerProcess.start(
+      testDatabaseUrl(),
+      environment: {'VEKTOR_TRUSTED_PROXY': '127.0.0.1'},
+    );
+    final response = await http.post(
+      (await server.url).resolve('/v1/auth/login'),
+      headers: {'x-forwarded-for': '203.0.113.7'},
+      body:
+          '{"login": "anna", "password": "wrong horse", "deviceName": "Phone", '
+          '"deviceId": "3f2504e0-4f89-41d3-9a0c-0305e82c3301"}',
+    );
+    expect(response.statusCode, 401);
+
+    final events = await db.transaction(
+      (tx) => tx.execute('SELECT ip FROM auth_events'),
+    );
+    expect(events.single.single, '203.0.113.7');
+  });
+
+  test('server does not start with a wrong VEKTOR_TRUSTED_PROXY', () async {
+    final server = await ServerProcess.start(
+      testDatabaseUrl(),
+      environment: {'VEKTOR_TRUSTED_PROXY': 'nginx'},
+    );
+
+    expect(await server.exitCode, 1);
+    expect(server.output, contains('VEKTOR_TRUSTED_PROXY'));
+  });
+
   test('server stops cleanly on SIGTERM', () async {
     final server = await ServerProcess.start(testDatabaseUrl());
     final client = http.Client();

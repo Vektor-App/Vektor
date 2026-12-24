@@ -7,7 +7,8 @@ enum AuthEvent {
   userCreated('user_created'),
   loginOk('login_ok'),
   loginFailed('login_failed'),
-  loginBusy('login_busy'),
+  loginLocked('login_locked'),
+  passwordFailed('password_failed'),
   passwordChanged('password_changed'),
   passwordReset('password_reset'),
   sessionEnded('session_ended');
@@ -17,7 +18,8 @@ enum AuthEvent {
   final String kind;
 }
 
-/// The sign-in log. It has no parameter for a password or a token.
+/// The sign-in log. It has no parameter for a password or a token. `login` is
+/// null when no user has it.
 class AuthLog {
   AuthLog(this._clock);
 
@@ -26,11 +28,12 @@ class AuthLog {
   Future<void> write(
     AuthTx tx,
     AuthEvent event, {
-    required String login,
+    required String? login,
     UserId? userId,
     SessionId? sessionId,
     EndReason? endReason,
     DeviceId? deviceId,
+    String? ip,
   }) => tx.insertEvent(
     at: _clock.now(),
     kind: event.kind,
@@ -39,5 +42,6 @@ class AuthLog {
     sessionId: sessionId,
     endReason: endReason,
     deviceId: deviceId,
+    ip: ip,
   );
 }

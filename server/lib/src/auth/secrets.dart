@@ -26,5 +26,9 @@ String generateTemporaryPassword(RandomSource random) {
 String generateToken(RandomSource random) =>
     base64Url.encode(random.bytes(_tokenBytes)).replaceAll('=', '');
 
+/// The only form in which the login of an attempt is counted: what was typed may
+/// be a password.
+Uint8List hashLogin(String login) => SHA256Digest().process(utf8.encode(login));
+
 /// The only form in which a token is stored.
 Uint8List hashToken(String token) => SHA256Digest().process(utf8.encode(token));

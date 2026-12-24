@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../auth/auth_service.dart';
+import 'client_address.dart';
 import 'json_request.dart';
 import 'json_response.dart';
 
@@ -24,6 +25,7 @@ class AuthRoutes {
       _string(body, 'password'),
       _deviceId(body),
       deviceName,
+      ip: clientIp(request),
     );
 
     return jsonResponse(200, {

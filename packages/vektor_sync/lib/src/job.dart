@@ -37,6 +37,9 @@ class Job<T> {
     timer.cancel();
   }
 
+  /// Ends the current [pause], if there is one.
+  void skipPause() => _endWait();
+
   void stop() {
     _isActive = false;
     _endWait();

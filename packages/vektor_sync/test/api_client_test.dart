@@ -132,6 +132,8 @@ void main() {
     (500, _error('sessionTerminated'), DomainErrorCode.serverUnavailable),
     (302, '', DomainErrorCode.serverUnavailable),
     (404, '', DomainErrorCode.serverUnavailable),
+    // Too large to be ever accepted.
+    (413, '', DomainErrorCode.invalidPayload),
     // The status alone does not mean that a command was applied.
     (200, '', DomainErrorCode.serverUnavailable),
     (200, '<html>', DomainErrorCode.serverUnavailable),
@@ -160,6 +162,8 @@ void main() {
     for (final body in [
       '{"rev": 1, "hasMore": false}',
       '{"rev": 1, "changes": [{"entity": "users"}], "hasMore": false}',
+      // More to come, but not from another place.
+      '{"rev": 0, "changes": [], "hasMore": true}',
       // Without its row.
       '{"rev": 1, "changes": [{"entity": "users", "id": "$_id", '
           '"op": "upsert"}], "hasMore": false}',

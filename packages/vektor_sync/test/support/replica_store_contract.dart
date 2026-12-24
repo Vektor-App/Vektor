@@ -11,20 +11,25 @@ typedef ReadRow = Future<Map<String, Object?>?> Function(
   String id,
 );
 
+/// Reads every entry of the outbox in the order of creation, the failed ones
+/// too.
+typedef ReadOutbox = Future<List<OutboxEntry>> Function();
+
 const _anna = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const _phone = '9b2d7c1a-6e5f-4a3b-8c9d-1e2f3a4b5c6d';
 
 /// What every [ReplicaStore] does. [open] makes an empty one.
 void testReplicaStore(
-  Future<(ReplicaStore, ReadRow)> Function(Clock clock) open,
+  Future<(ReplicaStore, ReadRow, ReadOutbox)> Function(Clock clock) open,
 ) {
   late FakeClock clock;
   late ReplicaStore store;
   late ReadRow row;
+  late ReadOutbox outbox;
 
   setUp(() async {
     clock = FakeClock(DateTime.utc(2026, 12, 24));
-    (store, row) = await open(clock);
+    (store, row, outbox) = await open(clock);
   });
 
   Change upsert(String entity, String id, Map<String, Object?>? row) =>
@@ -157,6 +162,31 @@ void testReplicaStore(
     await store.markSent(sent.id);
 
     expect(await pendingIds(), [waiting.id]);
+  });
+
+  test('a failed command stays with its reason', () async {
+    await store.enqueue(testCommand(0));
+    await store.enqueue(testCommand(1));
+    await store.markFailed(
+      testCommand(0).id,
+      DomainError.invalidPayload('payload.timeZone'),
+    );
+
+    // The same record again, for example a second tap.
+    await store.enqueue(testCommand(0));
+
+    final [failed, waiting] = await outbox();
+    expect(
+      CommandCodec.encode(failed.command),
+      CommandCodec.encode(testCommand(0)),
+    );
+    expect(failed.failure!.code, DomainErrorCode.invalidPayload);
+    expect(failed.failure!.params, {'field': 'payload.timeZone'});
+    expect(waiting.failure, isNull);
+    expect(await pendingIds(), [testCommand(1).id]);
+
+    await store.discard(testCommand(0).id);
+    expect((await outbox()).single.command.id, testCommand(1).id);
   });
 
   test('applyBatch leaves the outbox alone', () async {

@@ -47,25 +47,41 @@ const _isTemporary = {
   DomainErrorCode.loginLocked,
 };
 
-/// Sends the commands of one session and keeps its replica up to date.
+/// Sends the commands of one session and keeps its replica up to date. After
+/// [SessionTerminated] it stores and sends nothing more, also when the wipe
+/// fails: a new session needs a new engine.
 class SyncEngine {
   SyncEngine({
     required this._api,
     required this._store,
     required this._clock,
     required this._onWipe,
+    required this._onError,
   });
 
   final ApiClient _api;
   final ReplicaStore _store;
   final Clock _clock;
 
-  /// Deletes the data of the user. Called once, when nothing uses the store.
+  /// Deletes the data of the user. Called when nothing uses the store any more,
+  /// and again only by [retryWipe].
   final Future<void> Function() _onWipe;
+
+  /// Gets the errors that no caller waits for: of a flush started by [record]
+  /// and of the wipe. After a failed wipe the data is still on the device.
+  final void Function(Object error, StackTrace stack) _onError;
 
   Job<void>? _syncing;
   Job<FlushReport>? _flushing;
+  final _enqueuing = <Future<void>>{};
+  var _isTerminated = false;
+
+  /// Null before the wipe and after a failed one.
   Future<void>? _wiping;
+
+  /// How many times [stop] was called. An answer to a request from before the
+  /// last one ends nothing.
+  var _stops = 0;
 
   /// The outbox may have changed since the flush has read it.
   var _hasNewRecords = false;
@@ -84,28 +100,53 @@ class SyncEngine {
   /// sending it while [run] finds no server. After [ServerUnavailable] the
   /// command may have been applied: only the same one may be sent again.
   Future<CommandResult> submit(Command command) async {
+    if (_isTerminated) throw const SessionTerminated();
+
     if (!_status.online && (_syncing?.isActive ?? false)) {
       throw const ConnectionNeeded();
     }
 
+    final stops = _stops;
+
     try {
       return await _api.command(command);
     } on SessionTerminated {
-      _wipe();
+      if (stops == _stops) _terminate();
       rethrow;
     }
   }
 
   /// Completes when the command is in the outbox. It is sent by [flush].
   Future<void> record(Command command) async {
-    await _store.enqueue(command);
-    unawaited(flush());
+    if (_isTerminated) throw const SessionTerminated();
+
+    final enqueued = _store.enqueue(command);
+    _enqueuing.add(enqueued);
+
+    try {
+      await enqueued;
+    } finally {
+      _enqueuing.remove(enqueued);
+    }
+
+    // The wipe deletes it.
+    if (_isTerminated) throw const SessionTerminated();
+
+    final last = _flushing;
+    final report = flush();
+    // A flush that was already running reports to those who started it.
+    if (_flushing != last) unawaited(report.then((_) {}, onError: _onError));
   }
 
   /// Sends the outbox in the order of creation, one command at a time, until it
   /// is empty, a sign-in is needed or [stop] is called. Without a connection it
-  /// goes on trying. A call during a flush joins it.
-  Future<FlushReport> flush() {
+  /// goes on trying; when [run] gets an answer again, it tries at once. A call
+  /// during a flush joins it.
+  Future<FlushReport> flush() async {
+    if (_isTerminated) {
+      return const FlushReport(sent: 0, failed: 0, wasLongOffline: false);
+    }
+
     _hasNewRecords = true;
     // Read now: a sync may be faster than the first command.
     final lastSyncAt = _store.lastSyncAt;
@@ -120,19 +161,38 @@ class SyncEngine {
   /// Keeps the replica up to date until [stop]. Throws [SessionExpired] or
   /// `passwordChangeRequired` when the user has to act first. A second call
   /// joins the first.
-  Future<void> run() => (_syncing = Job.start(_syncing, _syncAll)).done;
+  Future<void> run() async {
+    if (_isTerminated) return;
+
+    final last = _syncing;
+    final job = _syncing = Job.start(last, _syncAll);
+    // What the last run knew about the connection is old.
+    if (job != last && !_status.online) _setOnline(true);
+
+    return job.done;
+  }
 
   /// Ends [run] and [flush]: the long-poll and the pauses at once, a command
   /// that is being sent gets its answer. Completes when the engine no longer
-  /// uses the store. Both can be started again.
+  /// uses the store. Both can be started again. A [SessionTerminated] that comes
+  /// later in answer to an old request does not wipe.
   Future<void> stop() async {
+    _stops++;
     final jobs = [?_syncing, ?_flushing];
 
     for (final job in jobs) {
       job.stop();
     }
 
-    await Future.wait([for (final job in jobs) job.settled]);
+    await Future.wait([
+      for (final job in jobs) job.settled,
+      for (final enqueued in _enqueuing) enqueued.then((_) {}, onError: (_) {}),
+    ]);
+  }
+
+  /// Wipes again after a failed wipe, else does nothing.
+  Future<void> retryWipe() async {
+    if (_isTerminated) await (_wiping ??= _wipe());
   }
 
   Future<FlushReport> _sendAll(
@@ -156,8 +216,8 @@ class SyncEngine {
           await _api.command(command);
         } on DomainError catch (e) {
           if (_needsSignIn.contains(e.code)) {
+            if (e is SessionTerminated && job.isActive) _terminate();
             job.stop();
-            if (e is SessionTerminated) _wipe();
             break;
           }
 
@@ -202,8 +262,7 @@ class SyncEngine {
         if (!job.isActive) break;
 
         if (e is SessionTerminated) {
-          job.stop();
-          _wipe();
+          _terminate();
           break;
         }
 
@@ -224,7 +283,11 @@ class SyncEngine {
       wait = maxSyncWait;
       // Another tab with this session ends the wait: without a pause the two
       // would do it to each other in a loop.
-      if (isEarly) await job.pause(earlyAnswerPause);
+      if (isEarly) {
+        await job.pause(earlyAnswerPause);
+      } else {
+        _flushing?.skipPause();
+      }
     }
   }
 
@@ -256,7 +319,22 @@ class SyncEngine {
     _statuses.add(_status);
   }
 
-  void _wipe() => unawaited(_wiping ??= stop().then((_) => _onWipe()));
+  void _terminate() {
+    if (_isTerminated) return;
+
+    _isTerminated = true;
+    unawaited(retryWipe().then((_) {}, onError: _onError));
+  }
+
+  Future<void> _wipe() async {
+    try {
+      await stop();
+      await _onWipe();
+    } catch (_) {
+      _wiping = null;
+      rethrow;
+    }
+  }
 }
 
 class _Backoff {

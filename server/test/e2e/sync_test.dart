@@ -24,6 +24,7 @@ class _Device {
       store: store,
       clock: clock,
       onWipe: () async => wiped.complete(),
+      onError: (error, _) => fail('$error'),
     );
     addTearDown(engine.stop);
   }

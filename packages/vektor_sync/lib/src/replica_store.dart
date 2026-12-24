@@ -11,6 +11,11 @@ class OutboxEntry {
 }
 
 /// The data of one user on this device: the replica and the outbox.
+///
+/// A store on a disk keeps [rev] and [lastSyncAt] in memory, because they are
+/// read at once, and resets them when it is wiped. Two browser tabs can have the
+/// same data open: a change made by one must reach the values of the other, or
+/// it would ask for changes from a rev that its data does not have.
 abstract interface class ReplicaStore {
   /// Where the replica ends. 0 before the first sync.
   int get rev;
@@ -22,7 +27,8 @@ abstract interface class ReplicaStore {
   /// all or nothing. A batch without changes only moves [lastSyncAt].
   Future<void> applyBatch(SyncBatch batch);
 
-  /// A command that is already there is not added again.
+  /// A command that is already there is not added again and, if it has failed,
+  /// stays failed.
   Future<void> enqueue(Command command);
 
   /// The entries to send, in the order of creation, without the failed ones.

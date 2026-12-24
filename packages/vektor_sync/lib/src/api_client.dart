@@ -9,12 +9,14 @@ import 'limits.dart';
 import 'sign_in.dart';
 
 /// The HTTP interface of the server. One client belongs to one session: after
-/// [login] a new one is made with the token.
+/// [login] a new one is made with the token. The address is an origin, such as
+/// `https://vektor.example`, without a path.
 ///
 /// Every method throws [ServerUnavailable], [SessionExpired],
 /// [SessionTerminated] or another [DomainError] of the server.
 class ApiClient {
-  ApiClient(this._serverUrl, this._http, {this._token});
+  ApiClient(this._serverUrl, this._http, {this._token})
+    : assert(_serverUrl.path.isEmpty || _serverUrl.path == '/');
 
   final Uri _serverUrl;
   final http.Client _http;
@@ -85,8 +87,10 @@ class ApiClient {
       final isWhole = batch.changes.every(
         (change) => change.op == ChangeOp.delete || change.row != null,
       );
+      // Else the client would ask for the same page for ever.
+      final movesOn = !batch.hasMore || batch.rev > since;
 
-      return isWhole ? batch : throw const ServerUnavailable();
+      return isWhole && movesOn ? batch : throw const ServerUnavailable();
     } on DomainError {
       // Not a refusal of the server: its answer cannot be read.
       throw const ServerUnavailable();
@@ -208,6 +212,8 @@ DomainError _error(int status, Map<String, Object?>? json) {
     (422, final DomainErrorCode code) => DomainError(code, params),
     // The limit of the reverse proxy has no JSON.
     (429, _) => const DomainError(DomainErrorCode.loginBusy),
+    // A command that is too large will never be accepted.
+    (413, _) => DomainError.invalidPayload(''),
     // A code of a newer server.
     (422, null) when name is String => DomainError.invalidPayload(''),
     _ => const ServerUnavailable(),

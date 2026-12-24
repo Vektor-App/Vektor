@@ -13,6 +13,7 @@ import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
 
 import '../../support/app_harness.dart';
 import '../entry/entry_support.dart';
@@ -40,7 +41,13 @@ double _leftOf(SemanticsNode node) {
 void main() {
   Future<void> openHistory(AppHarness app, [String name = 'Card']) async {
     await app.tap(find.text(name).last);
-    await app.waitFor(find.byType(HistoryScreen));
+    // The local database is read: until then the screen has only the name.
+    await app.waitFor(
+      find.descendant(
+        of: find.byType(HistoryScreen),
+        matching: find.byType(SecondaryButton),
+      ),
+    );
   }
 
   Future<void> openTransaction(AppHarness app, String amount) async {

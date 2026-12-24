@@ -190,7 +190,9 @@ class AppHarness {
     await tester.pump();
   }
 
+  /// Waits for it like the user: a screen can still read the database.
   Future<void> tap(Finder finder) async {
+    await waitUntil(() => finder.evaluate().isNotEmpty, reason: '$finder');
     await tester.ensureVisible(finder);
     await tester.pump();
     await act(() => tester.tap(finder));

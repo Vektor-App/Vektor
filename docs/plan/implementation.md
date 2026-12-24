@@ -359,6 +359,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 6. `LocalDb` upgrade (§4.6): unknown entities in a batch are skipped; a higher schema version recreates replica tables and `feed_cache` and sets `rev` to 0; `outbox` (and later `original_notifications` and `template_samples`) are migrated, never dropped; a new local-only table is created by the migration. The web build compiles the drift worker.
 7. The macOS release build has no platform signature: check that `flutter_secure_storage` works in it (Keychain access); if not, the "no keyring" rule of `SessionPrefs` applies.
 8. `app/dart_test.yaml` declares the tags `harness` and `golden`.
+9. Fonts: check that the sign of every currency in `currency.dart` is drawn on the web (`₴` is in neither Roboto nor the fallback fonts of phase 3); if Nunito lacks one, add a Noto Sans file. The browser check fails on a 404 under `/fonts/` while all the signs are on screen.
 
 **Tests that must go green:**
 - Static: `S-3f` — removing one RU key fails the check (AC-176)

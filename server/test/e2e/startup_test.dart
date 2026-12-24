@@ -61,6 +61,23 @@ void main() {
     expect(server.output, isNot(contains('listening')));
   });
 
+  test('a request the server cannot parse has the security headers', () async {
+    final server = await ServerProcess.start(testDatabaseUrl());
+
+    // The path is not valid UTF-8, so it never reaches the handler.
+    final response = await http.get((await server.url).replace(path: '/%FF'));
+
+    expect(response.statusCode, 400);
+    expect(
+      response.headers,
+      containsPair(
+        'content-security-policy',
+        startsWith("default-src 'none';"),
+      ),
+    );
+    expect(response.headers, containsPair('cache-control', 'no-store'));
+  });
+
   test('server stops cleanly on SIGTERM', () async {
     final server = await ServerProcess.start(testDatabaseUrl());
     final client = http.Client();

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -11,7 +12,9 @@ import 'auth_routes.dart';
 import 'body_limit.dart';
 import 'json_response.dart';
 import 'request_log.dart';
+import 'security_headers.dart';
 import 'session_router.dart';
+import 'web_files.dart';
 
 class HttpApi {
   HttpApi({
@@ -19,26 +22,38 @@ class HttpApi {
     required this._auth,
     required this._clock,
     required this._log,
+    this._web,
   });
 
   final Future<void> Function() _checkDatabase;
   final AuthService _auth;
   final Clock _clock;
   final Log _log;
+
+  /// The web build. Without it a path outside `/v1/` is 404.
+  final Directory? _web;
   ({DateTime at, Future<bool> isUp})? _lastCheck;
 
   late final Handler handler = const Pipeline()
+      .addMiddleware(addSecurityHeaders)
       .addMiddleware(requestLog(_clock, _log))
       .addMiddleware(bodyLimit())
       .addMiddleware(domainErrors())
-      .addHandler(_router.call);
+      .addHandler(_router().call);
 
   late final _authRoutes = AuthRoutes(_auth);
 
-  late final _router = Router()
-    ..get('/health', _health)
-    ..post('/v1/auth/login', _authRoutes.login)
-    ..mount('/v1', _sessionRouter.handler);
+  Router _router() {
+    final router = Router()
+      ..get('/health', _health)
+      ..post('/v1/auth/login', _authRoutes.login)
+      ..mount('/v1', _sessionRouter.handler)
+      ..all('/v1/<path|.*>', (Request _) => Response.notFound(null));
+
+    if (_web case final web?) router.get('/<path|.*>', webFiles(web));
+
+    return router;
+  }
 
   late final _sessionRouter = SessionRouter(_auth)
     ..post('/auth/password', _authRoutes.changePassword)

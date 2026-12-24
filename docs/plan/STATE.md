@@ -187,7 +187,7 @@
 | 2026-12-24 | Theme setting: as in the system (default), light, dark; chosen per device, not per account | user | docs/spec.md, docs/design.md §4.6, docs/ui.md |
 
 ## Open questions
-- [ ] Before the first tag (phase 6): Trivy blocks the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Accept them by id with an expiry date, or update the Infisical server and the CLI first; a file with exceptions is needed by both scans, `release.yml` and `image-scan` (to whom: user)
+- [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 

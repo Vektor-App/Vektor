@@ -159,7 +159,7 @@ CI runs the same test commands on every PR; desktop e2e uses `-d linux` under `x
 **Files / modules:** `Dockerfile`, `entrypoint.sh`, `vektor-admin` wrapper, `.github/workflows/release.yml`, job `compat` in `ci.yml`, `server/bin/admin.dart` (stub, filled in phase 8)
 
 **Steps:**
-1. `Dockerfile` copies prebuilt `server` to `/app/bin/server`, `migrations/` to `/app/migrations/`, `vektor-admin`, `web/`, `entrypoint.sh`, Infisical CLI 0.43.98 with checksum; base `debian:trixie-slim` by digest; CA certificates only; non-root `USER`; `STOPSIGNAL SIGTERM`.
+1. `Dockerfile` copies prebuilt `server` to `/app/bin/server`, `migrations/` to `/app/migrations/`, `vektor-admin`, `web/`, `entrypoint.sh`, Infisical CLI 0.46.1 with checksum; base `debian:trixie-slim` by digest; CA certificates only; non-root `USER`; `STOPSIGNAL SIGTERM`.
 2. `entrypoint.sh`: loop — Infisical login, `infisical run` the server, wait 5 s after exit; forward SIGTERM; client secret through the environment, not as an argument, removed from the server's environment.
 3. Wrapper `vektor-admin`: machine identity from `/proc/1/environ`, `DATABASE_URL` from Infisical.
 4. `release.yml`: `verify` (tag on a `master` commit with a green `push` run of `ci.yml`), `image` (build, Trivy blocks fixable high/critical, push to GHCR, keyless `cosign` signature), `publish` (GitHub Release with the digest). No caches restored; permissions per job as in deploy §5.

@@ -11,9 +11,13 @@ jobs:
     environment: release
     steps:
       - uses: actions/download-artifact@0
-      - run: apksigner
+      - name: Merged manifest
+        run: apkanalyzer
+      - name: Sign
+        run: apksigner
         env:
           KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - uses: actions/upload-artifact@0
 ''';
 
 void main() {
@@ -36,7 +40,7 @@ void main() {
   test('T-I11: only sign may read the signing key', () {
     expect(check(_sign, ci: _sign), [
       'ci.yml, sign: reads the signing key',
-      'ci.yml, sign: runs in the environment release',
+      'ci.yml, sign: may run in the environment release',
     ]);
   });
 
@@ -59,7 +63,27 @@ void main() {
     (
       'runs in the environment',
       'environment: {name: release}',
-      'release.yml, other: runs in the environment release',
+      'release.yml, other: may run in the environment release',
+    ),
+    (
+      'runs in the environment in another case',
+      'environment: Release',
+      'release.yml, other: may run in the environment release',
+    ),
+    (
+      'has an environment from an expression',
+      r'environment: "${{ vars.NAME }}"',
+      'release.yml, other: may run in the environment release',
+    ),
+    (
+      'reads every secret by a filter',
+      r'steps: [{run: "${{ join(secrets.*) }}"}]',
+      'release.yml, other: reads every secret',
+    ),
+    (
+      'reads a secret by an index',
+      r'steps: [{run: "${{ secrets[vars.NAME] }}"}]',
+      'release.yml, other: reads every secret',
     ),
   ]) {
     test('T-I11: fails when another job $name', () {
@@ -74,9 +98,14 @@ void main() {
     );
   });
 
-  test('T-I11: fails when sign takes the code of the project', () {
-    expect(check(_sign.replaceFirst('download-artifact', 'checkout')), [
-      'release.yml, sign: uses actions/checkout@0',
-    ]);
-  });
+  for (final (step, replacement) in [
+    ('uses: actions/download-artifact@0', 'uses: actions/checkout@0'),
+    ('name: Merged manifest', 'name: Other'),
+  ]) {
+    test('T-I11: fails when sign has "$replacement"', () {
+      final found = check(_sign.replaceFirst(step, replacement));
+
+      expect(found.single, startsWith('release.yml, sign: has the steps '));
+    });
+  }
 }

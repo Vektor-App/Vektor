@@ -135,11 +135,13 @@ Checks the title, the branch name and the commit subjects against the project co
 
 ### `release.yml` — tag `v*`
 
-1. `verify` — the tag points to a commit of `master` whose `push` run of `ci.yml` is green.
+1. `verify` — the tag is a version like `v1.2.3` and points to a commit of `master` whose `push` run of `ci.yml` is green.
 2. `image` — stops if the tag already has a release, so a second run cannot replace a published image; builds the binary, the web build and the image; Trivy blocks on fixable high and critical findings (an exception has a reason and an expiry date); pushes to GHCR, signs the digest with keyless `cosign`. `packages: write` only here, `id-token: write` only here and in `publish`.
-3. `apps` — unsigned release APK and Linux build; `macos` — macOS build from a temporary copy without `patrol` (T-I13). No secrets. The version name and the `versionCode` come from the tag (`tool/app_version.sh`): `v1.2.3` is 1002003, so the numbers of a tag go up to 999.
+3. `apps` — unsigned release APK and Linux build; `macos` — macOS build from a temporary copy without `patrol` (T-I13), and without the entitlement `get-task-allow`. No secrets. The version name and the `versionCode` come from the tag (`tool/app_version.sh`): `v1.2.3` is 1002003, so the numbers of a tag go up to 999.
 4. `sign` — protected environment `release`: tags `v*` only, approval by the maintainer. Takes the APK from `apps`, runs the merged-manifest check (design §12) and signs with `apksigner`. No checkout, Gradle, Flutter or pub: a dependency of the build never sees the key. The job runs only when the repository variable `APK_SIGNING` is `on`; the maintainer sets it after the key and the approval are in place. Until then it is skipped and the release comes out without an APK. When the job fails or is rejected, nothing is published; its failed jobs can be run again.
 5. `publish` — GitHub Release with the files, `SHA256SUMS` signed by `cosign`, and the image digest. The signature of the checksums is `SHA256SUMS.sigstore.json`. `contents: write` only here.
+
+Files go from job to job by the id of the artifact, not by its name: a dependency in any job of the run could add or replace a named one. `publish` takes exactly the expected file of each job.
 
 Release jobs restore no caches. The APK signing key exists only in the `release` environment and in the maintainer's password manager. **If the key is lost, installed apps cannot be updated.** The SHA-256 fingerprint of the signing certificate is published in the README. The macOS build is not notarized.
 

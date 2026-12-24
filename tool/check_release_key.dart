@@ -6,12 +6,15 @@ import 'package:yaml/yaml.dart';
 
 /// The names of secrets do not depend on the case.
 final _key = RegExp('ANDROID_KEY', caseSensitive: false);
-final _allSecrets = RegExp(
-  r'secrets\s*\[|toJSON\(\s*secrets|"secrets":"inherit"',
-  caseSensitive: false,
-);
 
-final _artifacts = RegExp('^actions/(download|upload)-artifact@');
+/// Not `secrets.NAME`: `secrets.*`, `secrets[…]`, `toJSON(secrets)`, `inherit`.
+final _allSecrets = RegExp(r'\bsecrets\b(?!\.[a-z_])', caseSensitive: false);
+const _signSteps = [
+  'actions/download-artifact',
+  'Merged manifest',
+  'Sign',
+  'actions/upload-artifact',
+];
 
 void main() {
   final found = checkReleaseKey('.github/workflows');
@@ -40,21 +43,29 @@ List<String> checkReleaseKey(String directory) {
       if (place == 'release.yml, sign') continue;
 
       if (_key.hasMatch(text)) found.add('$place: reads the signing key');
-      if (part case {'environment': 'release' || {'name': 'release'}}) {
-        found.add('$place: runs in the environment release');
+      if (_mayBeRelease(part)) {
+        found.add('$place: may run in the environment release');
       }
     }
 
     if (name != 'release.yml') continue;
 
-    final steps = (jobs['sign'] as YamlMap)['steps'] as YamlList;
-    for (final step in steps.cast<YamlMap>()) {
-      final action = step['uses'] as String?;
-      if (action != null && !_artifacts.hasMatch(action)) {
-        found.add('$name, sign: uses $action');
-      }
+    final steps = [
+      for (final step in (jobs['sign'] as YamlMap)['steps'] as YamlList)
+        '${(step as YamlMap)['uses'] ?? step['name']}'.split('@').first,
+    ];
+    if (steps.join('\n') != _signSteps.join('\n')) {
+      found.add('$name, sign: has the steps ${steps.join(', ')}');
     }
   }
 
   return found;
+}
+
+/// The case does not matter to GitHub, and an expression can give any name.
+bool _mayBeRelease(Object? job) {
+  final environment = job is Map ? job['environment'] : null;
+  final name = '${environment is Map ? environment['name'] : environment}';
+
+  return name.toLowerCase() == 'release' || name.contains(r'${{');
 }

@@ -17,7 +17,8 @@ cd "$copy/app"
 sed -i '' '/^  patrol: /d' pubspec.yaml
 flutter pub get
 # Only what patrol has brought may go, the rest stays at the locked versions.
-if diff "$root/pubspec.lock" ../pubspec.lock | grep '^>'; then
+changes="$(diff "$root/pubspec.lock" ../pubspec.lock || [ $? -eq 1 ])"
+if grep '^>' <<< "$changes"; then
   echo "pubspec.lock has got other packages" >&2; exit 1
 fi
 
@@ -27,8 +28,14 @@ app="build/macos/Build/Products/Release/vektor.app"
 if [ ! -x "$app/Contents/MacOS/vektor" ]; then
   echo "$app has no binary" >&2; exit 1
 fi
-if grep -rl Patrol "$app"; then
-  echo "The app contains code of patrol" >&2; exit 1
+found="$(grep -rl Patrol "$app" || [ $? -eq 1 ])"
+if [ -n "$found" ]; then
+  echo "The app contains code of patrol: $found" >&2; exit 1
+fi
+# With get-task-allow another program can attach to the app as a debugger.
+entitlements="$(codesign -d --entitlements - "$app")"
+if [[ "$entitlements" != *app-sandbox* || "$entitlements" == *get-task-allow* ]]; then
+  echo "Unexpected entitlements: $entitlements" >&2; exit 1
 fi
 
 ditto -c -k --keepParent "$app" "$archive"

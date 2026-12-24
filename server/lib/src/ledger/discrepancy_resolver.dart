@@ -35,15 +35,21 @@ abstract final class DiscrepancyResolver {
   }
 
   /// The unknown transaction that [late], which is not in [state] yet, explains.
-  /// Only the snapshot that was recorded first of those with [late] in them was
-  /// compared without it: the later ones were compared with a balance that
-  /// already had it.
+  /// It is a part of the difference of the earliest snapshot with [late] in it,
+  /// of equal moments the one recorded first: the balance of that one already
+  /// had it, so it explains nothing later.
   static Transaction? lateArrival(UserState state, Transaction late) {
-    final snapshot = _snapshotsOf(
-      state,
-      late.accountId,
-    ).where((s) => BalanceCalculator.isIncluded(state, s, late)).firstOrNull;
-    if (snapshot == null) return null;
+    BalanceSnapshot? earliest;
+
+    for (final snapshot in _snapshotsOf(state, late.accountId)) {
+      if (BalanceCalculator.isIncluded(state, snapshot, late) &&
+          (earliest == null ||
+              snapshot.moment.compareTo(earliest.moment) < 0)) {
+        earliest = snapshot;
+      }
+    }
+
+    if (earliest == null) return null;
 
     final waiting = {
       for (final item in state.reviewItems)
@@ -54,7 +60,7 @@ abstract final class DiscrepancyResolver {
         .transactionsOf(late.accountId)
         .where(
           (t) =>
-              t.discrepancyOf == snapshot.id &&
+              t.discrepancyOf == earliest!.id &&
               waiting.contains(t.id) &&
               t.amount.isNegative == late.amount.isNegative,
         )

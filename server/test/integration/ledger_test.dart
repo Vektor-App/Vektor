@@ -598,18 +598,53 @@ void main() {
       expect(await numbers(), (30000, 30000, 1));
     });
 
-    test('a balance entered later for the past does not hide it', () async {
-      await setUpUser();
-      await enter(balance(70000));
-      // 700 was compared with the first balance, not with this one.
-      await enter(balance(100000, at: '2026-12-24T11:00:00Z'));
+    // 1000 at noon, 700 at 14:00 and an expense of 300 at 10:00: the first
+    // balance already had it, so 300 between the two is unknown.
+    for (final (order, unknown) in [
+      ('700, 1000, expense', [-30000]),
+      ('1000, 700, expense', [-30000]),
+      ('1000, expense, 700', [-30000]),
+      // Without the 1000 the expense explains the 700, and a balance for the
+      // past compares nothing.
+      ('700, expense, 1000', <int>[]),
+      ('expense, 700, 1000', <int>[]),
+      // 1000 is 300 more than calculated.
+      ('expense, 1000, 700', [30000, -30000]),
+    ]) {
+      test('$order leaves $unknown unknown', () async {
+        await setUpUser();
 
-      await record(transaction(-30000));
+        for (final step in order.split(', ')) {
+          await switch (step) {
+            '700' => enter(balance(70000, at: '2026-12-24T14:00:00Z')),
+            '1000' => enter(balance(100000)),
+            _ => record(transaction(-30000)),
+          };
+        }
 
-      expect(await discrepancies(), [
-        [-30000, 0, 'resolved'],
-      ]);
-    });
+        expect([
+          for (final [_, remaining, status] in await discrepancies())
+            if (status == 'waiting') remaining,
+        ], unknown);
+        expect(await numbers(), (70000, 70000, unknown.length));
+      });
+    }
+
+    test(
+      'of two balances of one moment the first one had the difference',
+      () async {
+        await setUpUser();
+        await enter(balance(70000));
+        await enter(balance(30000));
+
+        await record(transaction(-10000));
+
+        expect(await discrepancies(), [
+          [-30000, -20000, 'waiting'],
+          [-40000, -40000, 'waiting'],
+        ]);
+      },
+    );
 
     test('a reviewed difference and other accounts stay', () async {
       await setUpUser();
@@ -736,6 +771,33 @@ void main() {
 
       await record(transaction(-100, at: '2026-12-24T22:59:59Z'));
       await enter(balance(100, at: '2026-12-24T22:59:59Z'));
+    });
+
+    test('can be 5 min ahead, also over midnight', () async {
+      await setUpUser(threshold: 1);
+      server.clock.advance(const Duration(hours: 5, minutes: 58));
+      await server.sync(token);
+      final before = await server.dump();
+
+      // The server has 23:58.
+      const late = '2026-12-25T00:03:00.001Z';
+      await expectRefused(
+        await sendTransaction(transaction(-5000, at: late)),
+        'futureDate',
+      );
+      await expectRefused(
+        await sendBalance(balance(100000, at: late)),
+        'futureDate',
+      );
+      expect(await server.dump(), before);
+
+      await enter(balance(100000, at: '2026-12-25T00:02:00Z'));
+      await record(transaction(-5000, at: '2026-12-25T00:03:00Z'));
+
+      expect(await numbers(), (95000, 95000, 0));
+      expect(await server.rows('SELECT occurred_on::text FROM transactions'), [
+        ['2026-12-24'],
+      ]);
     });
 
     test('has the date of the time zone of the user', () async {

@@ -84,6 +84,20 @@ void main() {
       expect(jsonDecode(jsonEncode(CommandCodec.encode(command))), json);
     }
 
+    for (final (text, moment) in [
+      ('2028-02-29T10:00Z', DateTime.utc(2028, 2, 29, 10)),
+      (
+        '2026-12-24T10:00:00.000001Z',
+        DateTime.utc(2026, 12, 24, 10, 0, 0, 0, 1),
+      ),
+      ('2026-12-31T23:30:00-01:00', DateTime.utc(2027, 1, 1, 0, 30)),
+    ]) {
+      expect(
+        CommandCodec.decode(_balance({'at': text})),
+        isA<RecordBalance>().having((c) => c.at, 'at', moment),
+      );
+    }
+
     // A moment can come with an offset, and is sent in UTC.
     final moved = CommandCodec.decode(
       _balance({'at': '2026-12-24T12:00:00+02:00'}),
@@ -177,6 +191,20 @@ void main() {
       // Without an offset it would be a moment of the server.
       (_transaction({'occurredAt': '2026-12-24T10:00'}), 'payload.occurredAt'),
       (_transaction({'occurredAt': '2026-12-24'}), 'payload.occurredAt'),
+      for (final moment in [
+        '2026-11-31T10:00:00Z',
+        '2026-02-29T10:00:00Z',
+        '2026-13-01T10:00:00Z',
+        '2026-12-00T10:00:00Z',
+        '2026-12-24T24:00:00Z',
+        '2026-12-24T10:60:00Z',
+        '2026-12-24T10:00:60Z',
+        '2026-12-24T10:00:00+24:00',
+        '20261224T100000Z',
+      ]) ...[
+        (_transaction({'occurredAt': moment}), 'payload.occurredAt'),
+        (_balance({'at': moment}), 'payload.at'),
+      ],
       // No calendar date in every time zone.
       (
         _transaction({'occurredAt': '0001-01-01T00:00:00Z'}),

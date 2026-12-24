@@ -74,16 +74,6 @@ Future<({String currencyRole, bool isActive})?> findAccount(
       : (currencyRole: row[0]! as String, isActive: row[1]! as bool);
 }
 
-Future<bool> accountExists(ScopedDb db, String id) async {
-  final rows = await db.query(
-    'SELECT 1 FROM accounts '
-    r'WHERE user_id = $1::uuid AND id = $2::uuid',
-    [db.userId.value, id],
-  );
-
-  return rows.isNotEmpty;
-}
-
 /// Deleted and cancelled transactions count too: their history refers to them.
 Future<bool> accountHasTransactions(ScopedDb db, String id) async {
   final rows = await db.query(

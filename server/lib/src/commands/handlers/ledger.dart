@@ -2,11 +2,13 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/time_zone.dart';
 import '../../ledger/ingestor.dart';
+import '../../limits.dart';
 import '../../store/account_store.dart';
 import '../../store/ledger_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../../store/state_store.dart';
+import '../account_currency.dart';
 import '../command_handler.dart';
 
 class LedgerHandler implements CommandHandler {
@@ -93,17 +95,8 @@ class LedgerHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.notFound);
     }
 
-    final settings = await loadSettings(db);
     final role = CurrencyRole.values.byName(account.currencyRole);
-
-    if (role == CurrencyRole.second && !settings.hasSecondCurrency) {
-      throw const DomainError(DomainErrorCode.secondCurrencyModuleOff);
-    }
-
-    final currency = switch (role) {
-      CurrencyRole.primary => settings.primaryCurrency,
-      CurrencyRole.second => settings.secondCurrency,
-    };
+    final currency = accountCurrency(await loadSettings(db), role);
 
     if (amount.currency.code != currency) {
       throw DomainError.invalidPayload('payload.amount');
@@ -112,14 +105,18 @@ class LedgerHandler implements CommandHandler {
     return role;
   }
 
-  /// [moment] is not later than today in the calendar of the user.
+  /// [moment] is not later than today in the calendar of the user. The clock of a
+  /// phone can be a little ahead, also over midnight.
   Future<void> _checkMoment(ScopedDb db, DateTime moment, String field) async {
     final timeZone = (await loadFeedUser(db)).timeZone;
     if (timeZone == null) throw DomainError.invalidPayload(field);
 
+    final now = _clock.now();
+    if (!moment.isAfter(now.add(maxClockSkew))) return;
+
     final zone = TimeZone(timeZone);
 
-    if (zone.dateOf(moment).compareTo(zone.dateOf(_clock.now())) > 0) {
+    if (zone.dateOf(moment).compareTo(zone.dateOf(now)) > 0) {
       throw const DomainError(DomainErrorCode.futureDate);
     }
   }

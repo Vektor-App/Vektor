@@ -144,9 +144,17 @@ Thresholds _readThresholds(Object? json, JsonPlace at) => readObject(
 /// With an offset, or it would depend on the time zone of the server, and with a
 /// date that `LocalDate` can hold in every time zone.
 DateTime _readMoment(Object? json, JsonPlace at) {
-  final moment = readParsed(DateTime.parse)(json, at);
+  final text = readString(json, at);
+  if (!_moment.hasMatch(text)) throw at.invalid();
 
-  return moment.isUtc && moment.year > 1 && moment.year < 9999
-      ? moment
-      : throw at.invalid();
+  // DateTime would make December 1 of November 31.
+  readDate(text.substring(0, 10), at);
+  final moment = DateTime.parse(text);
+
+  return moment.year > 1 && moment.year < 9999 ? moment : throw at.invalid();
 }
+
+final _moment = RegExp(
+  r'^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?'
+  r'(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$',
+);

@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../store/account_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
+import '../account_currency.dart';
 import '../command_handler.dart';
 
 class AccountsHandler implements CommandHandler {
@@ -19,15 +20,10 @@ class AccountsHandler implements CommandHandler {
   };
 
   Future<Object?> _create(ScopedDb db, CreateAccount command) async {
-    final settings = await loadSettings(db);
-    final currency = switch (command.currencyRole) {
-      CurrencyRole.primary => settings.primaryCurrency,
-      CurrencyRole.second when settings.hasSecondCurrency =>
-        settings.secondCurrency,
-      CurrencyRole.second => throw const DomainError(
-        DomainErrorCode.secondCurrencyModuleOff,
-      ),
-    };
+    final currency = accountCurrency(
+      await loadSettings(db),
+      command.currencyRole,
+    );
 
     if (command.balance.currency.code != currency) {
       throw DomainError.invalidPayload('payload.balance');
@@ -59,7 +55,7 @@ class AccountsHandler implements CommandHandler {
   Future<Object?> _delete(ScopedDb db, DeleteAccount command) async {
     final id = command.accountId;
 
-    if (!await accountExists(db, id)) {
+    if (await findAccount(db, id) == null) {
       throw const DomainError(DomainErrorCode.notFound);
     }
 

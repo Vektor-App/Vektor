@@ -14,7 +14,7 @@ abstract final class TransferMatcher {
     final opposite = Money(0, state.currency) - t.amount;
 
     return nearestTo(t, [
-      for (final account in state.accounts)
+      for (final account in state.activeAccounts)
         if (account.id != t.accountId)
           for (final other in state.transactionsOf(account.id))
             if (other.amount == opposite &&

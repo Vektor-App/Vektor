@@ -251,6 +251,20 @@ void main() {
       );
     });
 
+    test('skips an archived account', () {
+      const archived = Account(
+        id: savings,
+        type: AccountType.savings,
+        isActive: false,
+      );
+      final others = state(
+        accounts: [_accounts.first, archived],
+        transactions: [tx(100, '12-08', id: 'other', account: savings)],
+      );
+
+      expect(TransferMatcher.pair(others, tx(-100, '12-08')), isNull);
+    });
+
     test('adds the second side to a transfer with one', () {
       final debit = tx(-100, '12-11', transferId: 'transfer');
       expect(_pair(credit, [debit]), 'tx');
@@ -578,6 +592,12 @@ void main() {
 
     test('can be everyday spending, as without a threshold or below it', () {
       final expense = tx(-300, '12-08', assignment: const Everyday());
+
+      expect(_suggested(_december([expense])), [(_rent, '2026-12-08', 'tx')]);
+    });
+
+    test('can be the unknown expense of a new balance', () {
+      final expense = tx(-300, '12-08', discrepancyOf: 'balance');
 
       expect(_suggested(_december([expense])), [(_rent, '2026-12-08', 'tx')]);
     });

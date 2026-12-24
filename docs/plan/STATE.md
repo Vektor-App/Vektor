@@ -194,6 +194,7 @@
 | 2026-12-24 | A transfer rule with a source account waits for the debit: a credit alone does not match it | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-24 | A transaction that the user has assigned is not merged into a transfer; "everyday" does not prevent it | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-24 | An everyday expense is suggested as a mandatory payment too | orchestrator (UC-4.3, AC-79) | docs/design.md §4.5 |
+| 2026-12-24 | The unknown expense of a new balance is suggested as a mandatory payment too; a transfer has no side on an archived account | orchestrator, to be confirmed by the user (UC-4.3, UC-18, UC-25) | docs/design.md §4.5 |
 | 2026-12-24 | A posting from a notification finds its hold by the key and the exact amount, without a limit of days | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-24 | Two equal lines of one statement are two purchases; the 5 % of a payment are of its amount with the deviation of the period | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 
@@ -201,6 +202,7 @@
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
 - [ ] Before the app is installed outside the browser (phase 24): when the server sends a feed that this app version cannot read, `ApiClient.sync` refuses the whole answer as `ServerUnavailable`; it should take the changes and mark the feed as unreadable ("Update the app") (to whom: orchestrator)
 - [ ] Phase 30: `MarkPayment(paid)` with a transaction must also assign `PaymentPaid(itemId, occurrence)` to it, or it can be suggested for another payment (to whom: orchestrator)
+- [ ] Phase 34: an assignment to a savings pot, the cushion or an own transfer must create a transfer with one side, or its second side will not join it ("Contribution deposited", item 3) (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
 - [ ] Phase 54: load `importId`, without it a reissued statement is not recognised (to whom: orchestrator)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
@@ -277,5 +279,5 @@
 | 18 — Manual ledger on the server | ✅ | all local commands green, 1 review round, 1 major finding fixed | the commands are added to `vektor_core` too; a difference below the threshold is not stored as a transaction; the same balance sent with another command id adds a snapshot, no money | 2026-12-24 |
 | 19 — Feed and "can spend" breakdown | ✅ | all local commands green | the numbers cannot be corrected in the state "cannot be calculated" until phase 20; phase 28 replaces `feedNoIncomeText`; phase 30 puts the names of the payments into the breakdown | 2026-12-24 |
 | 26 — Plan items and versions (server) | ✅ | all local commands green, 2 review rounds, 2 major findings fixed | the four commands are added to `vektor_core` too; the primary currency cannot change once a plan item exists; only payments, events and goals can be several | 2026-12-24 |
-| 27 — Forecaster | ✅ | all local commands green | the forecast is too high until the events and the "people and unexpected" line (31), the savings (33) and the debts (62) are deducted | 2026-12-24 |
-| 29 — Matchers | ✅ | all local commands green | the matchers are not wired into `Ingestor` until phases 34 and 45; `source` is passed to `Transaction` already | 2026-12-24 |
+| 27 — Forecaster | ✅ | all local commands green, 2 review rounds without blocker or major | the forecast is too high until the events and the "people and unexpected" line (31), the savings (33) and the debts (62) are deducted | 2026-12-24 |
+| 29 — Matchers | ✅ | all local commands green, 1 review round without blocker or major | the matchers are not wired into `Ingestor` until phases 34 and 45; `source` is passed to `Transaction` already | 2026-12-24 |

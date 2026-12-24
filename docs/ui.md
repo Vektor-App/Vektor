@@ -71,12 +71,12 @@ Names are the same in the mock-ups and in the code. `design.md` §4.6 has no wid
 
 | Component | Where used | Maps to (design.md) | Notes |
 |---|---|---|---|
-| `SunBlock` | feed, amounts, balances, import preview | `CanSpendView`, main amount of the screen | At most one per screen: the main number |
+| `SunBlock` | feed, amounts, balances, import preview | `CanSpendView`, main amount of the screen | At most one per screen: the main number; below zero it is `badSoft` with the number in `bad` |
 | `AppCard` ("Card" in the prompt) | everywhere | — | Radius 28, no shadow; renamed so as not to clash with Material `Card` |
 | `PayoutRoad` | feed, payout | `FeedView.payouts`, `PayoutView` | Vertical line with nodes; ok = green flag, first shortfall = red sign |
 | `HistoryRoad` | plan history, transaction history, debts, shared ledger, reserve | `planVersions`, `transactionHistory`, `debtRecords`, `sharedHistory`, `reserveEntries` | The same line with small nodes |
 | `ForecastChart` | feed | `FeedView`, `ScenarioLayer` | Usual and cautious lines of 12 payouts, zero line, first shortfall |
-| `AccountRow` | feed, accounts | `accounts`, balances | Name, amount, source and time |
+| `AccountRow` | feed, accounts, setup | `accounts`, `BalanceView` | Name, amount; in the feed the source and time, the holds, the posted balance and "updated N days ago" after 72 hours; in the setup the type and time |
 | `ReviewCard` | review queue | `watchReview()` | One layout per kind, choices on the card |
 | `WarningBlock` | everywhere | warnings, errors, refusals | Tones: info, warn, bad, ok; always an icon and words |
 | `AmountField` | quick entry, assignment, forms | money in minor units | The large one stands in a `SunBlock`; its letters get smaller when the amount does not fit, so it is always seen whole |
@@ -152,7 +152,16 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - The lists of currencies and time zones have no mock-up: a currency has its name under the code, the search of the time zones says that the names are English.
 - The section that is open has a fill in the bottom bar, not only a colour.
 - A field with an error has the border of the focus while it is being corrected.
-- "Feed" with accounts, "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (19, 23, 30, 35).
+- "Review", "Plan" and "Savings" say "… will be here soon" and what it will be, until their phases (23, 30, 35).
+- `UC-7_Feed_*`: the numbers cannot be calculated (no mock-up). Instead of every number a red block "The numbers cannot be calculated", "The total is too large. Check the amounts in your accounts: one of them may have extra digits.", with "Open the accounts". The breakdown shows the same.
+- `UC-7_Feed_no_income`: no button "Set up payouts", the text names the Plan section and says that it is not ready yet; the button comes with the payout form (phase 28).
+- `UC-7_Feed_no_income`: with payments in the plan the line under the number is "In everyday accounts, less the payments of the month ahead".
+- `UC-7_Feed_negative`: "What it is made of" stays under the terms, because the lines of each term are only there.
+- `UC-7_Feed_payout_today`, `UC-7_Feed_payout_delayed`: until the payout can be confirmed (phase 41) there are no buttons; on the day itself a line says "The payout is expected today".
+- `UC-7_Feed_*`: the holds and the posted balance have a line each under the source and time. "What it is made of" is under "until payout", not beside it: together they do not fit on a phone in Russian or with a larger amount. A statement has only a day. The accounts are in the order everyday, savings, then by name.
+- `UC-7_Feed_loading`: the yellow block with "Loading your data", without grey bars: the feed is read from the device in a moment. The first sync has its own screen.
+- `UC-7_Feed_desktop`: one column of phone width until the forecast chart comes (phase 28).
+- `UC-8_Breakdown_*`: a payment is named "Payment on Mar 5" until the app has the plan (phase 30). While the payout is delayed, the note under the terms says that the payments from its date on are not subtracted.
 
 ## Known gaps
 

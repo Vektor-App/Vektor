@@ -615,11 +615,203 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedNoAccountsText => 'The feed starts from what you have now.';
 
   @override
-  String get feedSoon => 'The feed will be here soon';
+  String todayAt(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'today $timeString';
+  }
 
   @override
-  String get feedSoonText =>
-      'What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.';
+  String get balanceNotification => 'notification';
+
+  @override
+  String get balanceStatement => 'statement';
+
+  @override
+  String get balanceManual => 'by hand';
+
+  @override
+  String balanceHold(String amount) {
+    return 'hold $amount';
+  }
+
+  @override
+  String balancePosted(String amount) {
+    return 'posted $amount';
+  }
+
+  @override
+  String balanceOld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'updated $_temp0 ago';
+  }
+
+  @override
+  String get feedOffline => 'offline';
+
+  @override
+  String feedDataAsOf(String moment) {
+    return 'Data as of $moment';
+  }
+
+  @override
+  String get feedCanSpend => 'You can spend';
+
+  @override
+  String feedPeriod(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String feedInitialPeriod(String from) {
+    return 'From $from to the first payout';
+  }
+
+  @override
+  String feedBalanceAsOf(String date) {
+    return 'By the balance as of $date';
+  }
+
+  @override
+  String feedPerDay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return 'per day,\n$_temp0';
+  }
+
+  @override
+  String get feedUntilPayout => 'until payout';
+
+  @override
+  String feedAmountUntilPayout(String amount) {
+    return '$amount until payout';
+  }
+
+  @override
+  String feedUntilPayoutPerDay(String amount) {
+    return 'until payout, $amount per day';
+  }
+
+  @override
+  String get feedInAccounts => 'In everyday accounts';
+
+  @override
+  String get feedAfterPayments =>
+      'In everyday accounts, less the payments of the month ahead';
+
+  @override
+  String get feedMadeOf => 'What it is made of';
+
+  @override
+  String get feedDelayed => 'Payout delayed';
+
+  @override
+  String feedDelayedText(String date, String today) {
+    return 'Expected on $date, today is $today';
+  }
+
+  @override
+  String get feedPayoutToday => 'The payout is expected today';
+
+  @override
+  String get feedInitialNote => 'The first payout starts the plan';
+
+  @override
+  String get feedInitialNoteText => 'Until then there is nothing to set aside.';
+
+  @override
+  String feedReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things to review',
+      one: '1 thing to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedNoIncome => 'Set up payouts to see the forecast';
+
+  @override
+  String get feedNoIncomeText =>
+      'You will enter the payout day and the income you expect in the Plan section. It is not ready yet.';
+
+  @override
+  String get feedNotCounted => 'The numbers cannot be calculated';
+
+  @override
+  String get feedNotCountedText =>
+      'The total is too large. Check the amounts in your accounts: one of them may have extra digits.';
+
+  @override
+  String get feedOpenAccounts => 'Open the accounts';
+
+  @override
+  String get breakdownUntilPayout => 'Until payout';
+
+  @override
+  String breakdownPerDay(String amount, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$amount per day, $_temp0';
+  }
+
+  @override
+  String breakdownPerDayInitial(String amount, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$amount per day, first payout in $_temp0';
+  }
+
+  @override
+  String breakdownDelayed(String date) {
+    return 'Payout delayed, expected on $date';
+  }
+
+  @override
+  String get breakdownAccounts => 'Everyday accounts';
+
+  @override
+  String get breakdownPayments => 'Unpaid payments';
+
+  @override
+  String breakdownPayment(String date) {
+    return 'Payment on $date';
+  }
+
+  @override
+  String get breakdownNotCounted => 'Not counted here';
+
+  @override
+  String get breakdownNotCountedText =>
+      'The next payout and money that others owe you.';
+
+  @override
+  String breakdownNextPeriod(String date) {
+    return 'Payments from $date on belong to the next period';
+  }
+
+  @override
+  String get breakdownNextPeriodText => 'They are not subtracted here.';
 
   @override
   String get reviewSoon => 'The review will be here soon';

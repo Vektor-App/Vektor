@@ -273,8 +273,187 @@
   "feedEmpty": "Your feed",
   "feedNoAccounts": "Add an account and the current balance",
   "feedNoAccountsText": "The feed starts from what you have now.",
-  "feedSoon": "The feed will be here soon",
-  "feedSoonText": "What you can spend until the payout, and your transactions. Your accounts are in More › Accounts.",
+  "todayAt": "today {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "balanceNotification": "notification",
+  "balanceStatement": "statement",
+  "balanceManual": "by hand",
+  "balanceHold": "hold {amount}",
+  "@balanceHold": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balancePosted": "posted {amount}",
+  "@balancePosted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceOld": "updated {count, plural, =1{1 day} other{{count} days}} ago",
+  "@balanceOld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedOffline": "offline",
+  "feedDataAsOf": "Data as of {moment}",
+  "@feedDataAsOf": {
+    "placeholders": {
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "feedCanSpend": "You can spend",
+  "feedPeriod": "{from} – {to}",
+  "@feedPeriod": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "feedInitialPeriod": "From {from} to the first payout",
+  "@feedInitialPeriod": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "feedBalanceAsOf": "By the balance as of {date}",
+  "@feedBalanceAsOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "feedPerDay": "per day,\n{count, plural, =1{1 day left} other{{count} days left}}",
+  "@feedPerDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedUntilPayout": "until payout",
+  "feedAmountUntilPayout": "{amount} until payout",
+  "@feedAmountUntilPayout": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedUntilPayoutPerDay": "until payout, {amount} per day",
+  "@feedUntilPayoutPerDay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedInAccounts": "In everyday accounts",
+  "feedAfterPayments": "In everyday accounts, less the payments of the month ahead",
+  "feedMadeOf": "What it is made of",
+  "feedDelayed": "Payout delayed",
+  "feedDelayedText": "Expected on {date}, today is {today}",
+  "@feedDelayedText": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "today": {
+        "type": "String"
+      }
+    }
+  },
+  "feedPayoutToday": "The payout is expected today",
+  "feedInitialNote": "The first payout starts the plan",
+  "feedInitialNoteText": "Until then there is nothing to set aside.",
+  "feedReview": "{count, plural, =1{1 thing to review} other{{count} things to review}}",
+  "@feedReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedNoIncome": "Set up payouts to see the forecast",
+  "feedNoIncomeText": "You will enter the payout day and the income you expect in the Plan section. It is not ready yet.",
+  "feedNotCounted": "The numbers cannot be calculated",
+  "feedNotCountedText": "The total is too large. Check the amounts in your accounts: one of them may have extra digits.",
+  "feedOpenAccounts": "Open the accounts",
+  "breakdownUntilPayout": "Until payout",
+  "breakdownPerDay": "{amount} per day, {count, plural, =1{1 day left} other{{count} days left}}",
+  "@breakdownPerDay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "breakdownPerDayInitial": "{amount} per day, first payout in {count, plural, =1{1 day} other{{count} days}}",
+  "@breakdownPerDayInitial": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "breakdownDelayed": "Payout delayed, expected on {date}",
+  "@breakdownDelayed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownAccounts": "Everyday accounts",
+  "breakdownPayments": "Unpaid payments",
+  "breakdownPayment": "Payment on {date}",
+  "@breakdownPayment": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownNotCounted": "Not counted here",
+  "breakdownNotCountedText": "The next payout and money that others owe you.",
+  "breakdownNextPeriod": "Payments from {date} on belong to the next period",
+  "@breakdownNextPeriod": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownNextPeriodText": "They are not subtracted here.",
   "reviewSoon": "The review will be here soon",
   "reviewSoonText": "Large expenses and other transactions that need your decision.",
   "planSoon": "The plan will be here soon",

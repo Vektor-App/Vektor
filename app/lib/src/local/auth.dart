@@ -37,7 +37,7 @@ class Session {
       .watchRows(db.sessions, DeviceSession.fromJson)
       .map((rows) => Device.fromSessions(rows, current: deviceId));
 
-  late final data = UserData(db, engine, _random);
+  late final data = UserData(db, engine, _clock, _random);
 
   DateTime now() => _clock.now().toLocal();
 

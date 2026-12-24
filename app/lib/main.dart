@@ -7,12 +7,14 @@ import 'l10n/app_localizations.dart';
 import 'src/local/auth.dart';
 import 'src/local/device_time_zone.dart';
 import 'src/local/theme_setting.dart';
+import 'src/local/time_zone.dart';
 import 'src/ui/app_scope.dart';
 import 'src/ui/auth/auth_view.dart';
 import 'src/ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  loadTimeZones();
 
   final auth = Auth(http.Client(), const SystemClock(), SecureRandomSource());
   await auth.open();

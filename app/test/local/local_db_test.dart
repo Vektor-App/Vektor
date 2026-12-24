@@ -195,6 +195,43 @@ void main() {
       expect((await again.watchFeed().first)!['rev'], 2);
     });
 
+    test('700, then none, and never the one of an old batch', () async {
+      final eur = currencies['EUR']!;
+      SyncBatch of700(int rev) => batch(
+        rev,
+        FeedView(
+          rev: rev,
+          computedFor: LocalDate(2026, 12, 24),
+          current: const CurrentPeriodView(),
+          canSpend: CanSpendView(untilPayout: Money(70000, eur)),
+        ),
+      );
+      Object? amountIn(Map<String, Object?>? feed) =>
+          feed == null ? null : FeedView.fromJson(feed).canSpend.untilPayout;
+      final db = await openFile();
+      final other = await openFile();
+
+      await db.applyBatch(of700(3));
+      expect(amountIn(await db.watchFeed().first), Money(70000, eur));
+      await db.applyBatch(batch(4, null));
+      expect(await db.watchFeed().first, isNull);
+      expect(db.rev, 4);
+
+      // Another tab has asked for it before.
+      await other.applyBatch(of700(3));
+      expect(await other.watchFeed().first, isNull);
+      expect(other.rev, 4);
+      await db.applyBatch(of700(5));
+      await other.applyBatch(batch(4, null));
+      expect(
+        amountIn(await (await openFile()).watchFeed().first),
+        Money(70000, eur),
+      );
+      await db.applyBatch(batch(6, null));
+      await db.close();
+      expect(await (await openFile()).watchFeed().first, isNull);
+    });
+
     test('is gone when the server has none', () async {
       final db = await openFile();
       await db.applyBatch(batch(1, feed(1)));

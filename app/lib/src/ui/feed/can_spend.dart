@@ -1,0 +1,86 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../money_text.dart';
+import '../theme.dart';
+
+/// Where today is to the next payout.
+enum PayoutDay {
+  /// There is no payout schedule.
+  none,
+  ahead,
+  today,
+  delayed;
+
+  /// Without a connection the days go on, so [view] can be of a day before.
+  static PayoutDay of(CanSpendView view, LocalDate today) {
+    final payout = view.nextExpectedPayout;
+    if (payout == null) return none;
+    if (view.delayed) return delayed;
+
+    return switch (today.daysUntil(payout)) {
+      > 0 => ahead,
+      0 => PayoutDay.today,
+      _ => delayed,
+    };
+  }
+}
+
+String termText(AppLocalizations texts, CanSpendTermKind kind) =>
+    switch (kind) {
+      CanSpendTermKind.balances => texts.breakdownAccounts,
+      CanSpendTermKind.payments => texts.breakdownPayments,
+    };
+
+/// The main number of a screen, always whole: a long one gets smaller.
+class MainNumber extends StatelessWidget {
+  const MainNumber({required this.amount, required this.style, super.key});
+
+  final Money amount;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(
+      moneyText(context, amount),
+      style: amount.isNegative
+          ? style?.copyWith(color: Theme.of(context).colorScheme.error)
+          : style,
+    ),
+  );
+}
+
+/// What an amount is of, and the amount at the end of the line.
+class AmountLine extends StatelessWidget {
+  const AmountLine({
+    required this.label,
+    required this.amount,
+    this.style,
+    this.amountStyle,
+    super.key,
+  });
+
+  final String label;
+  final Money amount;
+  final TextStyle? style;
+
+  /// The [style] by default.
+  final TextStyle? amountStyle;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    // With a large font the amount goes to the next line.
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.inline,
+      children: [
+        Text(label, style: style),
+        Text(moneyText(context, amount), style: amountStyle ?? style),
+      ],
+    ),
+  );
+}

@@ -44,7 +44,12 @@ class _MainScreenState extends State<MainScreen> {
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
     final MainScreen(:session, :settings) = widget;
     final section = switch (_selected) {
-      0 => FeedSection(data: session.data, currency: settings.primaryCurrency!),
+      0 => FeedSection(
+        data: session.data,
+        currency: settings.primaryCurrency!,
+        timeZone: settings.timeZone!,
+        onReview: () => _handleSelect(1),
+      ),
       1 => _soon(texts.review, texts.reviewSoon, texts.reviewSoonText),
       2 => _soon(texts.plan, texts.planSoon, texts.planSoonText),
       3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),

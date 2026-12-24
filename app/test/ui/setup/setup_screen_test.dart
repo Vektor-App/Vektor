@@ -101,7 +101,7 @@ void main() {
     await app.submit();
     await app.waitFor(find.text('1,684.20'));
     expect(find.text('Everyday card'), findsOneWidget);
-    expect(find.text('everyday'), findsOneWidget);
+    expect(find.text('everyday, today 10:00'), findsOneWidget);
     await app.submit();
 
     await app.waitFor(find.text('What is a large expense for you?'));

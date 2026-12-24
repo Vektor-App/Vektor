@@ -57,7 +57,7 @@ flutter {
 dependencies {
     constraints {
         implementation("com.google.guava:guava:33.7.2-android")
-        implementation("com.squareup.okio:okio:1.17.6")
+        implementation("com.squareup.okio:okio:3.18.2")
         implementation("junit:junit:4.13.2")
     }
     androidTestUtil("androidx.test:orchestrator:1.5.1")

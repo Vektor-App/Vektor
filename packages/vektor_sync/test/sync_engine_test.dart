@@ -467,7 +467,7 @@ void main() {
       expect(h.syncTimes, hasLength(greaterThan(5)));
     });
 
-    _test('an error of the store in record goes to onError once', (h) {
+    _test('an error of the store in a flush of record goes to onError', (h) {
       final error = Exception('disk');
       h.store.readError = error;
 
@@ -476,7 +476,7 @@ void main() {
       expect(h.errors, [error]);
       expect(h.store.outbox, hasLength(1));
 
-      // The caller of flush gets it alone.
+      // A flush of the caller reports only to the caller.
       expect(h.engine.flush(), throwsA(error));
       h.async.flushMicrotasks();
       expect(h.errors, [error]);
@@ -485,7 +485,7 @@ void main() {
       expect(h.settle(h.engine.flush()).sent, 1);
     });
 
-    _test('records that join a flush do not report its error again', (h) {
+    _test('records that join a flush of record report its error once', (h) {
       h.onCommand = _after(_second, _applied);
       h.settle(h.engine.record(testCommand(0)).then((_) => 0));
       h.settle(h.engine.record(testCommand(1)).then((_) => 0));
@@ -494,6 +494,22 @@ void main() {
       h.async.elapse(const Duration(seconds: 5));
 
       expect(h.errors, hasLength(1));
+    });
+
+    _test('stop during a record leaves it in the outbox', (h) {
+      h.store.writeTime = _second;
+      unawaited(h.engine.record(testCommand(0)));
+      h.async.flushMicrotasks();
+      var hasStopped = false;
+      unawaited(h.engine.stop().then((_) => hasStopped = true));
+
+      h.async.elapse(const Duration(minutes: 1));
+
+      expect(hasStopped, isTrue);
+      expect(h.commands, isEmpty);
+      expect(h.store.outbox, hasLength(1));
+
+      expect(h.settle(h.engine.flush()).sent, 1);
     });
 
     _test('stop lets the command that is being sent finish', (h) {
@@ -864,6 +880,24 @@ void main() {
       // It was wiped, so it is not reported as stored.
       expect(error, isA<SessionTerminated>());
       expect(h.commands, isEmpty);
+    });
+
+    _test('in run and flush at once, a failed wipe is reported once', (h) {
+      final terminated = _refusal(401, 'sessionTerminated');
+      h
+        ..enqueue(1)
+        ..onWipe = (() async => throw Exception('disk'))
+        ..onCommand = _after(_second, terminated)
+        ..onSync = _after(_second, terminated);
+      unawaited(h.engine.flush());
+      unawaited(h.engine.run());
+
+      h.async.elapse(const Duration(minutes: 1));
+
+      expect(h.commands, hasLength(1));
+      expect(h.syncs, hasLength(1));
+      expect(h.wipes, 1);
+      expect(h.errors, hasLength(1));
     });
 
     _test('a failed wipe goes to onError and can be repeated', (h) {

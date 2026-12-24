@@ -67,8 +67,9 @@ class SyncEngine {
   /// and again only by [retryWipe].
   final Future<void> Function() _onWipe;
 
-  /// Gets the errors that no caller waits for: of a flush started by [record]
-  /// and of the wipe. After a failed wipe the data is still on the device.
+  /// Gets the errors of a flush started by [record] and of the wipe. A caller of
+  /// [flush] or [retryWipe] who has joined that work gets the same error too.
+  /// After a failed wipe the data is still on the device.
   final void Function(Object error, StackTrace stack) _onError;
 
   Job<void>? _syncing;
@@ -116,10 +117,12 @@ class SyncEngine {
     }
   }
 
-  /// Completes when the command is in the outbox. It is sent by [flush].
+  /// Completes when the command is in the outbox. It is sent by [flush], which
+  /// starts here, unless [stop] was called meanwhile.
   Future<void> record(Command command) async {
     if (_isTerminated) throw const SessionTerminated();
 
+    final stops = _stops;
     final enqueued = _store.enqueue(command);
     _enqueuing.add(enqueued);
 
@@ -131,6 +134,8 @@ class SyncEngine {
 
     // The wipe deletes it.
     if (_isTerminated) throw const SessionTerminated();
+    // After a stop nothing starts by itself.
+    if (stops != _stops) return;
 
     final last = _flushing;
     final report = flush();

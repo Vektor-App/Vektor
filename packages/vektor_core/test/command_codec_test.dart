@@ -28,6 +28,24 @@ Map<String, Object?> _account([Map<String, Object?> changes = const {}]) =>
 Map<String, Object?> _settings(Map<String, Object?> payload) =>
     _command('updateSettings', payload);
 
+Map<String, Object?> _transaction([Map<String, Object?> changes = const {}]) =>
+    _command('recordTransaction', {
+      'accountId': _id,
+      'amount': _money(-1050),
+      'occurredAt': '2026-12-24T10:00:00.000Z',
+      'intent': 'everyday',
+      ...changes,
+    });
+
+Map<String, Object?> _balance([Map<String, Object?> changes = const {}]) =>
+    _command('recordBalance', {
+      'accountId': _id,
+      'amount': _money(-1050),
+      'kind': 'available',
+      'at': '2026-12-24T10:00:00.000Z',
+      ...changes,
+    });
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -51,6 +69,48 @@ void main() {
       expect(command.offlineCapable, isFalse);
       expect(jsonDecode(jsonEncode(CommandCodec.encode(command))), json);
     }
+  });
+
+  test('CommandCodec decodes the records that work offline', () {
+    for (final json in [
+      _transaction(),
+      _transaction({'intent': 'review', 'replacesReviewItemId': _id}),
+      _balance(),
+      _balance({'kind': 'posted'}),
+    ]) {
+      final command = CommandCodec.decode(json);
+
+      expect(command.offlineCapable, isTrue);
+      expect(jsonDecode(jsonEncode(CommandCodec.encode(command))), json);
+    }
+
+    for (final (text, moment) in [
+      ('2028-02-29T10:00Z', DateTime.utc(2028, 2, 29, 10)),
+      (
+        '2026-12-24T10:00:00.000001Z',
+        DateTime.utc(2026, 12, 24, 10, 0, 0, 0, 1),
+      ),
+      ('2026-12-31T23:30:00-01:00', DateTime.utc(2027, 1, 1, 0, 30)),
+    ]) {
+      expect(
+        CommandCodec.decode(_balance({'at': text})),
+        isA<RecordBalance>().having((c) => c.at, 'at', moment),
+      );
+    }
+
+    // A moment can come with an offset, and is sent in UTC.
+    final moved = CommandCodec.decode(
+      _balance({'at': '2026-12-24T12:00:00+02:00'}),
+    );
+    expect(CommandCodec.encode(moved), _balance());
+    final local = RecordTransaction(
+      CommandId.parse(_id),
+      accountId: _id,
+      amount: Money(-1050, currencies['EUR']!),
+      occurredAt: DateTime.utc(2026, 12, 24, 10).toLocal(),
+      intent: EntryIntent.everyday,
+    );
+    expect(CommandCodec.encode(local), _transaction());
   });
 
   test('CommandCodec gives typed commands', () {
@@ -125,6 +185,46 @@ void main() {
       ),
       (_command('deleteAccount', {}), 'payload.accountId'),
       (_command('deleteAccount', {'accountId': 'x'}), 'payload.accountId'),
+      (_transaction({'accountId': 'x'}), 'payload.accountId'),
+      (_transaction({'amount': _money(limit + 1)}), 'payload.amount.minor'),
+      (_transaction({'amount': null}), 'payload.amount'),
+      // Without an offset it would be a moment of the server.
+      (_transaction({'occurredAt': '2026-12-24T10:00'}), 'payload.occurredAt'),
+      (_transaction({'occurredAt': '2026-12-24'}), 'payload.occurredAt'),
+      for (final moment in [
+        '2026-11-31T10:00:00Z',
+        '2026-02-29T10:00:00Z',
+        '2026-13-01T10:00:00Z',
+        '2026-12-00T10:00:00Z',
+        '2026-12-24T24:00:00Z',
+        '2026-12-24T10:60:00Z',
+        '2026-12-24T10:00:60Z',
+        '2026-12-24T10:00:00+24:00',
+        '20261224T100000Z',
+      ]) ...[
+        (_transaction({'occurredAt': moment}), 'payload.occurredAt'),
+        (_balance({'at': moment}), 'payload.at'),
+      ],
+      // No calendar date in every time zone.
+      (
+        _transaction({'occurredAt': '0001-01-01T00:00:00Z'}),
+        'payload.occurredAt',
+      ),
+      (
+        _transaction({'occurredAt': '9999-01-01T00:00:00Z'}),
+        'payload.occurredAt',
+      ),
+      (_transaction({'intent': 'large'}), 'payload.intent'),
+      (_transaction({'intent': null}), 'payload.intent'),
+      (
+        _transaction({'replacesReviewItemId': 'x'}),
+        'payload.replacesReviewItemId',
+      ),
+      (_transaction({'sourceRef': _id}), 'payload.sourceRef'),
+      (_balance({'accountId': null}), 'payload.accountId'),
+      (_balance({'amount': _money(-limit - 1)}), 'payload.amount.minor'),
+      (_balance({'kind': 'hold'}), 'payload.kind'),
+      (_balance({'at': 'now'}), 'payload.at'),
       (_command('terminateSession', {}), 'payload.sessionId'),
       (_command('terminateSession', {'sessionId': 'x'}), 'payload.sessionId'),
       (_settings({'login': 'other'}), 'payload.login'),

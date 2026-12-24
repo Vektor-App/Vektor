@@ -33,33 +33,45 @@ Future<void> insertAccount(
   await db.record(Entity.accounts, id, ChangeOp.upsert);
 }
 
-/// A balance that the user entered at [at].
-Future<void> insertManualSnapshot(
+/// A balance for the exact moment [at].
+Future<void> insertSnapshot(
   ScopedDb db, {
   required String id,
   required String accountId,
   required int amount,
+  required String kind,
+  required String source,
   required DateTime at,
+  required DateTime recordedAt,
 }) async {
   await db.query(
     r'''
     INSERT INTO balance_snapshots (user_id, id, account_id, amount, kind,
       source, moment, moment_rank, recorded_at)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'available', 'manual', $5, 1, $5)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, 1, $8)
     ''',
-    [db.userId.value, id, accountId, amount, at],
+    [db.userId.value, id, accountId, amount, kind, source, at, recordedAt],
   );
   await db.record(Entity.balanceSnapshots, id, ChangeOp.upsert);
 }
 
-Future<bool> accountExists(ScopedDb db, String id) async {
+/// Null if the user has no such account.
+Future<({String currencyRole, bool isActive})?> findAccount(
+  ScopedDb db,
+  String id,
+) async {
   final rows = await db.query(
-    'SELECT 1 FROM accounts '
-    r'WHERE user_id = $1::uuid AND id = $2::uuid',
+    r'''
+    SELECT currency_role, status = 'active' FROM accounts
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
     [db.userId.value, id],
   );
+  final row = rows.firstOrNull;
 
-  return rows.isNotEmpty;
+  return row == null
+      ? null
+      : (currencyRole: row[0]! as String, isActive: row[1]! as bool);
 }
 
 /// Deleted and cancelled transactions count too: their history refers to them.

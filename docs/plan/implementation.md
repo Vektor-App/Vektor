@@ -474,9 +474,9 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Files / modules:** `server/lib/src/ledger/` (`Ingestor` steps 1, 6, 7; `DiscrepancyResolver.compare`, `lateArrival`), `commands/handlers/ledger.dart` (`RecordTransaction`, `RecordBalance`)
 
 **Steps:**
-1. `Ingestor.recordTransaction`: dedupe by `sourceRef`; threshold (≥ → review item "large", else everyday); `lateArrival`; the late transaction keeps its own kind. `recordSnapshot`: a freshest snapshot → `compare`.
+1. `Ingestor.recordTransaction`: dedupe by `sourceRef`; an entry by hand has the kind the user chose (`review` → review item "large" whatever the amount), any other transaction by the threshold (≥ → review item "large", else everyday); a moment later than the clock of the server becomes the current one; `lateArrival`; the late transaction keeps its own kind. `recordSnapshot`: a freshest snapshot → `compare`.
 2. `RecordTransaction` errors `futureDate`, `zeroAmount`; `replacesReviewItemId` accepted; `assignment` is added in phase 34.
-3. While the currency of a transaction has no threshold, the transaction is everyday; the screen that asks for the threshold comes with the screens of settings. Integration test.
+3. While a currency has no threshold, its differences and the transactions not entered by hand are everyday; the screen that asks for the threshold comes with the screens of settings. Integration test.
 
 **Tests that must go green:**
 - Integration: `S-16a`, `S-16c`, `S-16d`; field limits and amount above 10¹⁵ → `invalidPayload` (`S-16g` is complete in phase 34)
@@ -542,7 +542,7 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 
 **Steps:**
 1. `FlushReport.wasLongOffline` when `now − lastSyncAt > 30 d`; feed message "N records sent".
-2. Failed outbox entries: "not sent: <reason>" with discard.
+2. Failed outbox entries: "not sent: <reason>" with discard. `alreadyReviewed` for a `RecordTransaction` with `replacesReviewItemId` is such a failure, not a success: nothing was recorded, so the entry stays visible to the user.
 3. The server puts a device into the change log when its `last_seen_at` moves to another day, not on every request, so the device list shows the last day of use. Integration test: two requests of one day are one change.
 
 **Tests that must go green:**

@@ -114,7 +114,8 @@ class AuthHarness {
         body: body is String ? body : jsonEncode(body),
       ),
     );
-    final isJson = response.headers['content-type'] == 'application/json';
+    // With a charset when the body has other characters than ASCII.
+    final isJson = response.mimeType == 'application/json';
     final text = await response.readAsString();
 
     return (

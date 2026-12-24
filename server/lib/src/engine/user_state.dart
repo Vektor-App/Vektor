@@ -23,12 +23,12 @@ class UserState {
 
   final int rev;
 
-  /// The primary one.
+  /// The one of [accounts]: the primary one for the feed.
   final Currency currency;
   final TimeZone timeZone;
 
-  /// Those in the primary currency, with their snapshots and transactions: the
-  /// second currency is in no calculation (UC-21).
+  /// Those in [currency], with their snapshots and transactions: the second
+  /// currency is not in the feed (UC-21).
   final List<Account> accounts;
 
   /// In the order in which they were recorded.

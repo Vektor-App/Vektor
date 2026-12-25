@@ -3,6 +3,7 @@ import '../money/currency.dart';
 import '../money/money.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../template/template.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
 import 'move_to.dart';
@@ -345,6 +346,14 @@ class MarkEveryday extends Command {
   const MarkEveryday(super.id, {required this.reviewItemId});
 
   final String reviewItemId;
+}
+
+/// A new parsing template, or another content of the one [templateId].
+class SaveTemplate extends Command {
+  const SaveTemplate(super.id, {this.templateId, required this.template});
+
+  final String? templateId;
+  final Template template;
 }
 
 class TerminateSession extends Command {

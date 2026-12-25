@@ -240,6 +240,14 @@ void main() {
         assignment: const LargeOther(),
       ),
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
+      SaveTemplate: (id) => SaveTemplate(
+        id,
+        templateId: item,
+        template: const NotificationTemplate(
+          package: 'com.example.bank',
+          amount: r'(?<amount>\d+)',
+        ),
+      ),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([
@@ -257,7 +265,14 @@ void main() {
         token: anna,
         body: CommandCodec.encode(build(CommandId.random(server.random))),
       );
-      expect(reply, isError(422, 'notFound'), reason: '$type');
+      expect(
+        reply,
+        // Not saved at all until its handler (phase 44).
+        type == SaveTemplate
+            ? isError(422, 'invalidPayload')
+            : isError(422, 'notFound'),
+        reason: '$type',
+      );
     }
 
     expect(await server.dump(), before);

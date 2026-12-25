@@ -66,7 +66,7 @@ The server writes to the container console, which is not saved to a file (`lxc.c
 
 ### Web build
 
-The server serves `web/` from the same origin; an unknown `GET` path outside `/v1/` returns `index.html`; an unknown `/v1/*` path and any other method return 404. Built with `--no-web-resources-cdn`; fonts, including the fallback fonts (`fontFallbackBaseUrl`), are served from the same origin.
+The server serves `web/` from the same origin; an unknown `GET` path outside `/v1/` returns `index.html`; an unknown `/v1/*` path and any other method return 404. `tool/build_parse_worker.sh` runs before the build: it compiles `parse_worker.dart` to `app/web/parse_worker.js`, which is not in the repository. Built with `--no-web-resources-cdn`; fonts, including the fallback fonts (`fontFallbackBaseUrl`), are served from the same origin.
 
 Fallback fonts are in `app/web/fonts/` (2.9 MB): Noto Color Emoji, Noto Sans Symbols, Noto Sans Symbols 2, and for the signs of currencies Noto Sans and its Arabic, Armenian, Bengali, Khmer and Thai fonts. Characters that neither they nor the fonts of the app have are shown as empty boxes on the web: other scripts (Chinese, Devanagari and so on) and rare signs such as `↳` and `‖`. A missing file under `/fonts/` is 404, not `index.html`. A Flutter update can change the font paths; the `web` job then fails and the files are downloaded again. `drift_worker.js` and `sqlite3.wasm` in `app/web/` are the files of the drift and sqlite3 releases; `app/test/local/web_assets_test.dart` compares them with the locked versions.
 

@@ -101,6 +101,40 @@ test.describe('self-test', () => {
   });
 });
 
+test('the parser runs in a worker of the build', async ({ page }) => {
+  await page.goto('/');
+
+  const answer = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const task = {
+          type: 'notification',
+          template: {
+            kind: 'notification',
+            package: 'com.example.bank',
+            amount: 'Purchase (?<amount>[\\d.]+)',
+            expenseIf: 'purchase',
+            balanceKind: 'available',
+          },
+          text: 'Purchase 23.60',
+          currency: 'EUR',
+        };
+        const worker = new Worker('/parse_worker.js');
+        worker.onerror = () => reject(new Error('The worker does not load'));
+        worker.onmessage = ({ data }) => {
+          // The first message says that the worker is ready.
+          if (data === null) worker.postMessage(JSON.stringify(task));
+          else resolve(JSON.parse(data));
+        };
+      }),
+  );
+
+  expect(answer).toMatchObject({
+    amount: { minor: -2360, currency: 'EUR' },
+    isHold: false,
+  });
+});
+
 test('the fallback fonts come from the server', async ({ request }) => {
   const script = await (await request.get('/main.dart.js')).text();
   const fonts = script.match(

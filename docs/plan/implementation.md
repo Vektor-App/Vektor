@@ -1086,7 +1086,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. Named-group regex rules; `ParseRunner` kills after 1 s → unrecognized; web uses the worker with `terminate()`.
-2. `TemplateDraft`: digit runs → `\d` classes, literals > 24 characters → `.*?`.
+2. `TemplateDraft`: only words of the dictionary of the banks and `\d` classes get into the rules; a text is recognized only when every word and number in it is understood (§4.6).
 3. The `web` and `image` builds compile `parse_worker.dart` to JS.
 
 **Tests that must go green:**
@@ -1106,7 +1106,8 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `app/lib/src/ui/templates/` (`TemplatePreview`), `app/lib/src/import/file_access.dart` (`FileAccess`, `PlatformFileAccess`), `app/lib/testing.dart` (`FakeFileAccess`), `LocalDb.template_samples`
 
 **Steps:**
-1. Preview updates in the change handler; samples stay in `template_samples`.
+1. Preview updates in the change handler; samples stay in `template_samples`. Under the sample the words that the app does not know (`NotificationParser.unknownWords`), because of them the text is not recognized; the user allows a word with a tap → `knownWords` of the template, with a note that a name should not be allowed. Nothing is allowed by itself. An imported template has no `knownWords`, its unknown words are shown the same way. One draft is for all texts of the bank, so the preview takes a few samples: a purchase, a withdrawal, an income. A shop in a line or a sentence of its own, not in capitals, is shown among the unknown words; to allow it reads only this shop.
+   The user can also mark in the sample "the name of the shop is here" (a line or a sentence of its own, or right after the amount): then a name there does not need capitals. The mark comes with a warning that a refusal which the app does not know will be taken for a shop: of 136 such words 126 were. The refusal list still works there. How the mark is kept in the template (a field, the export) is decided in this phase.
 2. Import asks for the account; broken file → "template not read".
 3. macOS entitlement `com.apple.security.files.user-selected.read-write` in debug and release (§4.6); web check: template parsing, file picking and saving.
 
@@ -1150,7 +1151,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `app/lib/src/capture/notification_ingest.dart`, `LocalDb.original_notifications`, `app/test/integration/`, `ui/review/` (unrecognized cards), `ui/templates/` (re-run)
 
 **Steps:**
-1. Per §4.6: dedupe by (package, key, text hash, posted at); code-flagged dropped; new `sourceRef`; purge > 90 days at capture start and daily; reading also filters by age.
+1. Per §4.6: dedupe by (package, key, text hash, posted at); code-flagged dropped; the local day of `postedAt` goes to `readNotification` as `postedOn`; new `sourceRef`; purge > 90 days at capture start and daily; reading also filters by age.
 2. Re-run reuses `sourceRef`; "no saved notifications on this device". The template editor takes a sample from the saved notifications (UC-17.3). Unrecognized card: with text "create a template", without "text on device <name>", dismiss / enter manually.
 3. `captureMain` drains the inbox, records through `SyncEngine` and flushes; offline the entries stay in the outbox and go out when the connection appears. The capture looks at the state of `Auth`: in `SignOutStopped` and `SigningOut` nothing is sent.
 

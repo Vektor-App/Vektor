@@ -45,5 +45,7 @@ class HandlerRegistry {
     MarkPayment() => _payout,
     SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
     Assign() || Unassign() || MarkEveryday() => _review,
+    // Until its handler (phase 44), like any unknown type.
+    SaveTemplate() => throw DomainError.invalidPayload('type'),
   };
 }

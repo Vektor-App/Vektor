@@ -17,6 +17,7 @@ import '../payout/payout_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import 'change_scope.dart';
 import 'date_field.dart';
 import 'delete_item_screen.dart';
 import 'plan_item_text.dart';
@@ -55,7 +56,7 @@ class EventFormScreen extends StatefulWidget {
   final PlanItem? item;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   /// The event of the open period is moved away or skipped this time.
   final bool isChangedOnce;
@@ -68,10 +69,12 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late var _from = _firstFrom;
   late final _was = _on(_from) ?? _first;
   late final _amount = TextEditingController(
-    text: switch (_was) {
-      null => '',
-      YearlyEvent(:final amount) => moneyInputText(context, amount),
-    },
+    text:
+        widget.scope?.typed.text ??
+        switch (_was) {
+          null => '',
+          YearlyEvent(:final amount) => moneyInputText(context, amount),
+        },
   );
   late final _name = TextEditingController(text: _was?.name);
   final _reason = TextEditingController();
@@ -228,7 +231,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
               ),
             ),
       builder: (errorOf, _) => [
-        ?widget.scope,
+        ?widget.scope?.question,
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
         SunBlock(
@@ -241,7 +244,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 ? null
                 : texts.planWas(moneyText(context, was.amount)),
             textInputAction: TextInputAction.next,
-            onChanged: (_) => _handleChange(),
+            onChanged: (_) {
+              widget.scope?.typed.text = _amount.text;
+              _handleChange();
+            },
           ),
         ),
         AppCard(

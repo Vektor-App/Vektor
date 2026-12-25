@@ -70,10 +70,6 @@ LocalDate changeFrom(PlanItem item, LocalDate? next, LocalDate today) {
   return start.compareTo(from) > 0 ? start : from;
 }
 
-/// From when a change of the plan counts, see [changeFrom].
-String planScopeText(AppLocalizations texts, FeedView? feed) =>
-    feed?.canSpend.nextExpectedPayout == null ? texts.inPlan : texts.scopeNext;
-
 /// The day whose plan the open period has [today]. As on the server: until a
 /// late payout is confirmed, the one before it.
 LocalDate planDay(FeedView? feed, LocalDate today) {

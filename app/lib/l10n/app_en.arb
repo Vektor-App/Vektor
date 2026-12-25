@@ -2777,7 +2777,6 @@
   "closedFinal": "A closed period cannot be corrected.",
   "closedNote": "Later changes of the plan do not change this page.",
   "scopeWhat": "What to change?",
-  "scopeNext": "From the next payout",
   "inPlan": "In the plan",
   "scopeOnly": "Only {date}",
   "@scopeOnly": {

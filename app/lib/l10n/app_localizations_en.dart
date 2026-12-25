@@ -3827,9 +3827,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scopeWhat => 'What to change?';
 
   @override
-  String get scopeNext => 'From the next payout';
-
-  @override
   String get inPlan => 'In the plan';
 
   @override

@@ -16,6 +16,7 @@ import '../money_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import 'change_scope.dart';
 import 'date_field.dart';
 import 'delete_item_screen.dart';
 import 'payment_fields.dart';
@@ -60,17 +61,14 @@ class PaymentFormScreen extends StatefulWidget {
   final PlanItem? item;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   @override
   State<PaymentFormScreen> createState() => _PaymentFormScreenState();
 }
 
 class _PaymentFormScreenState extends State<PaymentFormScreen> {
-  late final _input = switch (_on(widget.from) ?? _first) {
-    null => PaymentInput(),
-    final payment => PaymentInput.of(context, payment),
-  };
+  late final _input = _inputOf(_on(widget.from) ?? _first);
   final _reason = TextEditingController();
   late var _from = widget.from;
 
@@ -86,6 +84,15 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
 
   MandatoryPayment? get _first =>
       widget.item?.contentFrom(widget.today).first as MandatoryPayment?;
+
+  PaymentInput _inputOf(MandatoryPayment? payment) {
+    final input = payment == null
+        ? PaymentInput()
+        : PaymentInput.of(context, payment);
+    if (widget.scope?.typed.text case final typed?) input.amount.text = typed;
+
+    return input;
+  }
 
   void _handleChange() => setState(() {});
 
@@ -210,7 +217,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
               ),
             ),
       builder: (errorOf, _) => [
-        ?widget.scope,
+        ?widget.scope?.question,
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
         SunBlock(
@@ -223,7 +230,10 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                 ? null
                 : texts.planWas(moneyText(context, was.amount)),
             textInputAction: TextInputAction.next,
-            onChanged: (_) => _handleChange(),
+            onChanged: (_) {
+              widget.scope?.typed.text = _input.amount.text;
+              _handleChange();
+            },
           ),
         ),
         if (item != null && was != null && payment != null)

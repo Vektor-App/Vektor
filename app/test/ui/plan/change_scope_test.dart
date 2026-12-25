@@ -50,6 +50,43 @@ void main() {
     });
   }
 
+  for (final (name, isPot, once, amount) in [
+    ('Everyday spending', false, _period, 'For each period'),
+    (_line, false, _period, 'For each period'),
+    ('Gym', false, _period, 'Amount'),
+    ('Birthday gift', false, _time, 'Expected amount'),
+    ('Laptop', true, _period, 'With each payout'),
+    ('Emergency cushion', true, _period, 'With each payout'),
+  ]) {
+    testApp(
+      'S-11 "$name": the typed amount stays when the other one is chosen',
+      (tester, app) async {
+        await openOneOffs(app);
+        await (isPot ? openPotItem : openPlanItem)(app, name);
+        Future<void> openOnce() async {
+          await app.tap(find.text(once));
+          await app.waitFor(app.field('Reason, if you like'));
+          if (once == _time) await app.tap(find.text('Another amount'));
+        }
+
+        String shown(String label) =>
+            tester.widget<TextField>(app.field(label)).controller!.text;
+
+        await openOnce();
+        await type(app, {'Amount': '123'});
+        await app.tap(find.text(_next));
+        await app.waitFor(app.field('Reason'));
+        expect(shown(amount), '123');
+
+        await type(app, {amount: '77'});
+        await openOnce();
+        expect(shown('Amount'), '77');
+        expect(find.text('Nothing has changed yet.'), findsNothing);
+        expect(app.canSubmit, isTrue);
+      },
+    );
+  }
+
   for (final index in [0, 1]) {
     testApp('S-5c S-6b the amount of a hint is one for the plan, nothing is '
         'asked (${['everyday', 'line'][index]})', (tester, app) async {
@@ -288,5 +325,5 @@ void main() {
 }
 
 const _period = 'Only for this period';
-const _next = 'From the next payout';
+const _next = 'In the plan';
 const _time = 'Only this time';

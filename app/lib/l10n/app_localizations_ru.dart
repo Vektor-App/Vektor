@@ -3819,9 +3819,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get scopeWhat => 'Что изменить?';
 
   @override
-  String get scopeNext => 'Со следующей выплаты';
-
-  @override
   String get inPlan => 'В плане';
 
   @override

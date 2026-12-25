@@ -22,6 +22,7 @@ import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import '../plan/change_scope.dart';
 import 'savings_effect.dart';
 import 'savings_form.dart';
 
@@ -60,7 +61,7 @@ class GoalFormScreen extends StatefulWidget {
   final bool isAmountFirst;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   @override
   State<GoalFormScreen> createState() => _GoalFormScreenState();
@@ -72,7 +73,10 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
           as Goal?;
   late final _target = _field(_was?.target);
   late final _name = TextEditingController(text: _was?.name);
-  late final _contribution = _field(_was?.contribution);
+  late final _contribution = switch (widget.scope?.typed.text) {
+    null => _field(_was?.contribution),
+    final typed => TextEditingController(text: typed),
+  };
   final _opening = TextEditingController();
   final _reason = TextEditingController();
   late var _kind = widget.kind ?? _was?.kind ?? GoalKind.byDate;
@@ -197,7 +201,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
           finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
-            ?widget.scope,
+            ?widget.scope?.question,
             SunBlock(
               child: AmountField(
                 label: texts.potAmount,
@@ -258,7 +262,10 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       controller: _contribution,
                       currency: currency,
                       textInputAction: TextInputAction.next,
-                      onChanged: (_) => _handleChange(),
+                      onChanged: (_) {
+                        widget.scope?.typed.text = _contribution.text;
+                        _handleChange();
+                      },
                     ),
                   SavingsAccountField(
                     accounts: shown.accounts,

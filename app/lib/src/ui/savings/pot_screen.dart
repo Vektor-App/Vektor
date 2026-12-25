@@ -17,7 +17,6 @@ import '../pill.dart';
 import '../plan/date_field.dart';
 import '../plan/change_scope.dart';
 import '../plan/one_off_screen.dart';
-import '../plan/plan_item_name.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -111,7 +110,7 @@ class PotScreen extends StatelessWidget {
       GoalKind? kind,
       LocalDate? date,
       bool isAmountFirst = false,
-      Widget? scope,
+      Scope? scope,
     }) => isCushion
         ? CushionFormScreen(
             data: data,
@@ -204,10 +203,7 @@ class PotScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              plan: (
-                label: planScopeText(texts, feed),
-                form: (scope) => form(scope: scope),
-              ),
+              plan: (label: texts.inPlan, form: (scope) => form(scope: scope)),
             )
           : form(),
     );

@@ -93,14 +93,14 @@ final _changes = <String, _Change>{
     await _openSavings(app);
     await openPot(app, 'Laptop');
     await app.tap(find.text('Edit'));
-    await app.tap(find.text('From the next payout'));
+    await app.tap(find.text('In the plan'));
     await type(app, {'How much you need': '950'});
   },
   'cushion': (app) async {
     await _openSavings(app);
     await openPot(app, 'Emergency cushion');
     await app.tap(find.text('Edit'));
-    await app.tap(find.text('From the next payout'));
+    await app.tap(find.text('In the plan'));
     await type(app, {'Size': '3500'});
   },
   'priorities': (app) async {

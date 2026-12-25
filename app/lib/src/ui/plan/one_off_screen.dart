@@ -19,6 +19,7 @@ import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import 'change_scope.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'date_field.dart';
@@ -53,7 +54,7 @@ class OneOffScreen extends StatefulWidget {
   final LocalDate? occurrence;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   ItemRef get _ref => ItemRef(itemId, occurrence);
 
@@ -84,7 +85,7 @@ class _OneOffScreenState extends State<OneOffScreen> {
               return ScreenLayout(
                 header: BackHeader(title: texts.oneOffPeriodOnly),
                 children: [
-                  ?scope,
+                  ?scope?.question,
                   AppCard(child: Text(texts.devicesLoading)),
                 ],
               );
@@ -119,7 +120,7 @@ class _OneOffScreenState extends State<OneOffScreen> {
             return ScreenLayout(
               header: BackHeader(title: texts.oneOffPeriodOnly),
               children: [
-                ?scope,
+                ?scope?.question,
                 if (shown.offlineSince != null) OfflineMark(shown: shown),
                 if (feed == null)
                   NoFeedBlock(
@@ -269,7 +270,7 @@ class _OneOffForm extends StatefulWidget {
 
   final UserData data;
   final Currency currency;
-  final Widget? scope;
+  final Scope? scope;
   final ItemRef item;
   final _Now now;
   final OneOffs oneOffs;
@@ -297,7 +298,10 @@ class _OneOffFormState extends State<_OneOffForm> {
 
   /// What the user has typed instead of [was], what the field held. Null: it
   /// shows the amount as it is now, also after a change of another device.
-  ({String was, String text})? _typed;
+  late ({String was, String text})? _typed = switch (widget.scope?.typed.text) {
+    null => null,
+    final text => (was: widget.amountText, text: text),
+  };
 
   /// The last change that was sent.
   Command? _sent;
@@ -328,9 +332,12 @@ class _OneOffFormState extends State<_OneOffForm> {
 
   void _handleChange() => setState(() {});
 
-  void _handleAmount(String text) => setState(
-    () => _typed = (was: _typed?.was ?? widget.amountText, text: text),
-  );
+  void _handleAmount(String text) {
+    widget.scope?.typed.text = text;
+    setState(
+      () => _typed = (was: _typed?.was ?? widget.amountText, text: text),
+    );
+  }
 
   Future<void> _send(Command command) {
     setState(() => _sent = command);
@@ -357,7 +364,7 @@ class _OneOffFormState extends State<_OneOffForm> {
       return ScreenLayout(
         header: BackHeader(title: now.name),
         children: [
-          ?scope,
+          ?scope?.question,
           EmptyState(title: texts.oneOffGone, text: texts.oneOffGoneText),
         ],
       );
@@ -450,7 +457,7 @@ class _OneOffFormState extends State<_OneOffForm> {
       },
       onDone: () => closeWith(context, texts.oneOffSaved, true),
       builder: (errorOf, _) => [
-        ?scope,
+        ?scope?.question,
         ?offline,
         ?_changed(context, text),
         AppCard(

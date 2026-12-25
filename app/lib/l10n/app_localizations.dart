@@ -6249,12 +6249,6 @@ abstract class AppLocalizations {
   /// **'What to change?'**
   String get scopeWhat;
 
-  /// No description provided for @scopeNext.
-  ///
-  /// In en, this message translates to:
-  /// **'From the next payout'**
-  String get scopeNext;
-
   /// No description provided for @inPlan.
   ///
   /// In en, this message translates to:

@@ -153,8 +153,12 @@ class _TemplateScreenState extends State<TemplateScreen> {
         jsonDecode(text),
         const JsonPlace('template', strict: true),
       );
+      if (template is! NotificationTemplate) {
+        throw const JsonPlace('template.kind').invalid();
+      }
+
       _jsonError = null;
-      _change(template as NotificationTemplate);
+      _change(template);
     } on FormatException {
       setState(() => _jsonError = texts.templateJsonWrong);
     } on DomainError catch (error) {

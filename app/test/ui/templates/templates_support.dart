@@ -69,3 +69,17 @@ Map<String, Object?> payloadOf(AppHarness app, [String? type]) =>
 List<int> portableOf(String text) => utf8.encode(
   TemplateExport.toPortable(TemplateDraft.fromText(text, package: 'com.bank')),
 );
+
+/// Read by the app, but without screens until phase 57.
+const statementTemplate = StatementTemplate(
+  fileType: StatementFileType.csv,
+  header: 'Date;Text;Amount',
+  encoding: TextEncoding.utf8,
+  separator: ColumnSeparator.semicolon,
+  decimal: DecimalSign.point,
+  dateFormat: 'dd.MM.yyyy',
+  date: 1,
+  description: [2],
+  amount: 3,
+  sign: AmountSign.minusIsExpense,
+);

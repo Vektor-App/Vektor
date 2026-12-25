@@ -20,3 +20,4 @@ const maxPlanYear = 9998;
 
 /// A balance older than this gets the mark "by the balance as of".
 const oldBalanceAfter = Duration(days: 3);
+const maxStatementColumns = 100;

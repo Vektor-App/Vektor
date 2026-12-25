@@ -24,6 +24,20 @@ Json _template([Json changes = const {}]) => {
   ...changes,
 };
 
+const _ofStatements = <String, Object?>{
+  'kind': 'statement',
+  'fileType': 'csv',
+  'header': 'Date;Text;Amount',
+  'encoding': 'utf8',
+  'separator': 'semicolon',
+  'decimal': 'point',
+  'dateFormat': 'yyyy-MM-dd',
+  'date': 1,
+  'description': [2],
+  'amount': 3,
+  'sign': 'minusIsExpense',
+};
+
 /// 1000.00 is on the card since 2026-12-24 00:00, the threshold is 200.00, and
 /// the phone reads the app of the bank for the card. It is 18:00.
 void main() {
@@ -763,6 +777,42 @@ void main() {
         'notFound',
         isEmpty,
       );
+    });
+
+    test('of statements reads no app, and none becomes another kind', () async {
+      final result = await send('saveTemplate', {'template': _ofStatements});
+      final other = (result! as Json)['templateId']! as String;
+      expect(
+        await server.rows("SELECT kind FROM templates WHERE id = '$other'"),
+        [
+          ['statement'],
+        ],
+      );
+
+      await refuses(
+        'saveNotificationSource',
+        source(changes: {'templateId': other}),
+        'notFound',
+        isEmpty,
+      );
+
+      for (final (id, body) in [
+        (template, _ofStatements),
+        (other, _template()),
+      ]) {
+        await refuses(
+          'saveTemplate',
+          {'templateId': id, 'template': body},
+          'notFound',
+          isEmpty,
+        );
+      }
+
+      await send('saveTemplate', {
+        'templateId': other,
+        'template': {..._ofStatements, 'decimal': 'comma'},
+      });
+      await send('deleteTemplate', {'templateId': other});
     });
 
     test('its transactions stay after it is deleted', () async {

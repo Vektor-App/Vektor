@@ -43,7 +43,10 @@ Future<TemplateFile?> pickTemplate(
     name = file.name;
     final template = TemplateExport.fromPortable(
       utf8.decode(await file.read(maxBytes: maxTemplateBytes)),
-    ) as NotificationTemplate;
+    );
+    // Those of statements have no screens yet (phase 57).
+    if (template is! NotificationTemplate) throw const TemplateUnreadable();
+
     final apps = await notifications?.listApps() ?? const <AppInfo>[];
 
     return (

@@ -163,7 +163,7 @@ void testUnpacker(
     },
   );
 
-  test('test_decompression_cap', () async {
+  test('S-17l test_decompression_cap', () async {
     await expectLater(
       unpack(await read('bomb.pdf')),
       throwsUnreadable(UnreadableReason.tooLarge),

@@ -423,9 +423,22 @@ void main() {
       );
     });
 
-    test('of a kind of a newer version is left out', () async {
+    test('of a newer version or of statements is left out', () async {
       server
-        ..addTemplate(const {'kind': 'statement'})
+        ..addTemplate(const {'kind': 'another'})
+        ..addTemplate(const {
+          'kind': 'statement',
+          'fileType': 'csv',
+          'header': 'Date;Text;Amount',
+          'encoding': 'utf8',
+          'separator': 'semicolon',
+          'decimal': 'point',
+          'dateFormat': 'dd.MM.yyyy',
+          'date': 1,
+          'description': [2],
+          'amount': 3,
+          'sign': 'minusIsExpense',
+        })
         ..addTemplate(template.toJson())
         ..change();
 

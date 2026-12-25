@@ -296,6 +296,16 @@
 | 2026-12-25 | When a payment is unpaid again, or paid with another transaction, its expense goes back to none or to `Everyday`; one that had any other purpose before waits in the review, whatever its amount: that purpose is not restored | orchestrator, to be confirmed by the user | docs/design.md §4.3 |
 | 2026-12-25 | "What it is" of a new entry stays "Everyday" and "Review later" (with pots also "From a savings pot"): everything else is said in the review or on the screen of the transaction | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | "Keep as large" is called "Other large", as in the pictures and in "What was it?" | orchestrator, to be confirmed by the user | docs/ui.md |
+| 2026-12-25 | The fields of `StatementTemplate`: columns by number, in a PDF by their left edges; one column of amounts with a sign or two columns; no regex rules | orchestrator, to be confirmed by the user | design.md §4.1 |
+| 2026-12-25 | The 10,000 lines of a table are the rows under its header that are not empty, also those that cannot be read; the header and what is above it do not count | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | When several templates fit a statement, the app chooses none and asks | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A bank that adds or moves a column makes the template unknown; when it is chosen by hand, the table is read from its first row | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A line in another currency, with a zero amount or with a future date is not imported and is shown as not read with the reason | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A balance that is not clearly the last one is not imported | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | The texts by which a template is recognized cannot have a number of 8 digits or more, also with spaces, dashes, dots or a mask in it, so no full date either: they get into the exported file | orchestrator, to be confirmed by the user | design.md §4.1 |
+| 2026-12-25 | A row of a statement with more cells than the header is shown as not read (`extraCells`); when the separator and the decimal sign are both a comma, so is an amount without a comma, also a whole one | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A row of a PDF with only a description that is too far below its line is shown as not read, it is not added to the line | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A template keeps its kind, and one of statements cannot read an app: `notFound` | orchestrator, to be confirmed by the user | design.md §4.3 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -367,7 +377,10 @@
 - [ ] Phase 45: until it, counted twice: a hold and its posting, one purchase caught by two phones of the user, a re-run of a notification that was entered by hand. The matcher does not compare two notifications of different phones at all (`DuplicateMatcher` needs different sources): decide by what it recognizes them (to whom: orchestrator)
 - [ ] Phase 45: two notifications of one account with the same `postedAt` to the millisecond: the second is taken as a part of the balance of the first, its own balance then shows an unknown difference (to whom: orchestrator)
 - [ ] Phase 49: a re-run of the originals of an app that was removed records nothing until the app is chosen again; say so on the screen (to whom: orchestrator)
-- [ ] Phase 56: `StatementTemplate` is not in `Template` yet, its fields have to be defined with the reader of statements; `templates.kind` already has `statement` (to whom: orchestrator)
+- [x] Phase 56: `StatementTemplate` is not in `Template` yet, its fields have to be defined with the reader of statements; `templates.kind` already has `statement` (to whom: orchestrator). Closed 2026-12-25
+- [ ] Phase 56, part two: `StatementImport`, S-17g, the bench of 1,000 lines, and the screens' access to the templates of statements (`SavedTemplate` has only those of notifications); `import_request.dart` in `vektor_core` has only the types of the line, phase 54 brings the whole file: take its version (to whom: orchestrator)
+- [ ] Phase 57: the preview shows the year when it is not the current one: with the format `dd.MM` a statement older than a year gets a wrong year (to whom: orchestrator)
+- [ ] Phase 57: the preview has to make visible what a template can read wrongly without a word: amounts without a sign whose kind stands in a column of its own (all lines become income), unfinished operations with a status (imported as posted), a second file inside one statement (only the first is read) (to whom: orchestrator)
 - [ ] Phase 49: pass the local day of `postedAt` as `postedOn` to `readNotification`, else a reminder with a later date is read as a payment (to whom: orchestrator)
 - [x] Phase 47: the user marks in the sample "the name of the shop is here" and sees a warning; `NotificationParser` has to take a name there that is not in capitals, the reason and the numbers are in the decision of 2026-12-25 (to whom: orchestrator). Closed 2026-12-25
 - [x] Phase 47: show the unknown words of the sample and let the user add them to `knownWords` one by one: a name must not get there by itself; an imported template comes without them (to whom: orchestrator). Closed 2026-12-25

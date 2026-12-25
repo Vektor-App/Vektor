@@ -3,6 +3,7 @@ export 'src/commands/command.dart';
 export 'src/commands/command_codec.dart';
 export 'src/commands/command_id.dart';
 export 'src/commands/command_result.dart';
+export 'src/commands/import_request.dart';
 export 'src/commands/move_to.dart';
 export 'src/commands/parsed_notification.dart';
 export 'src/device_id.dart';

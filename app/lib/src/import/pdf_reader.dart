@@ -66,6 +66,9 @@ enum UnreadableReason {
 
   /// A signature without the signed file.
   noContent,
+
+  /// The template is for another type of file or another encoding.
+  wrongTemplate,
 }
 
 /// Nothing from the file is in it: no text, no name, no password.

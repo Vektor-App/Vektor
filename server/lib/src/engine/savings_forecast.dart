@@ -12,16 +12,17 @@ class SavingsForecast {
   SavingsForecast(
     UserState state,
     this._pots, {
-    required LocalDate next,
+    required this._next,
     required Money free,
     required LocalDate today,
-  }) : _payouts = PeriodCalendar.goalPayouts(state.planItems, next),
+  }) : _items = state.planItems,
        _planned = _Path(_pots, today),
        _usual = _Path(_pots, today, money: free),
        _cautious = _Path(_pots, today, money: free);
 
   final List<SavingsPot> _pots;
-  final List<LocalDate> _payouts;
+  final List<PlanItem> _items;
+  final LocalDate _next;
 
   /// With every contribution of the plan, whether there is money for it or not:
   /// that is what the free balance is without.
@@ -71,7 +72,8 @@ class SavingsForecast {
   /// is in them after it.
   Iterable<(SavingsTarget, Money)> reachedOn(LocalDate payout) => [
     for (final pot in _pots)
-      if (_usual.dates[pot.itemId] == payout)
+      if (_usual.dates[pot.itemId] == payout &&
+          !_usual.fullBefore.contains(pot.itemId))
         (pot.target, _usual.saved[pot.itemId]!),
   ];
 
@@ -86,10 +88,11 @@ class SavingsForecast {
           data,
           path.saved[itemId]!,
           payoutsLeft: switch (data) {
-            Goal(:final date?) => PeriodCalendar.countBetween(
-              _payouts,
-              payout,
-              date,
+            Goal(:final date?) => PeriodCalendar.countPayouts(
+              _items,
+              _next,
+              from: payout,
+              to: date,
             ),
             _ => 0,
           },
@@ -131,7 +134,10 @@ class _Path {
   _Path(List<SavingsPot> pots, LocalDate today, {this.money})
     : saved = {for (final pot in pots) pot.itemId: pot.accumulated + pot.left} {
     for (final SavingsPot(:itemId, :size) in pots) {
-      if (saved[itemId]!.minor >= size.minor) dates[itemId] = today;
+      if (saved[itemId]!.minor >= size.minor) {
+        dates[itemId] = today;
+        fullBefore.add(itemId);
+      }
     }
   }
 
@@ -139,6 +145,9 @@ class _Path {
 
   /// When each one got to its amount first.
   final dates = <String, LocalDate>{};
+
+  /// Those that had it before the first payout, which can be today too.
+  final fullBefore = <String>{};
 
   /// What is free after the last payout. Null: it does not matter.
   Money? money;

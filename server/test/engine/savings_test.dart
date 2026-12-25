@@ -290,6 +290,72 @@ void main() {
     });
   });
 
+  group('a pot that is full before the payout', () {
+    test('is not filled by the payout of today', () {
+      final full = _january(
+        plan: [
+          _income(2000),
+          item('trip', _asap(300, 100)),
+          _cushionOf(3000, 100),
+        ],
+        transactions: [
+          _deposit('before', '2027-01-10', {_trip: 300, _cushion: 3500}),
+        ],
+      );
+
+      for (final now in ['2027-01-20', '2027-02-15', '2027-02-17']) {
+        final feed = _feed(full, '$now 12:00');
+        expect(_marks(feed), isEmpty, reason: now);
+        expect(_view(feed, _trip).forecast!.usual, day(now), reason: now);
+      }
+    });
+
+    test('is not filled by the payout after the last contribution', () {
+      final last = _january(
+        plan: [
+          _income(2000),
+          item('trip', _asap(300, 100)),
+          _cushionOf(3000, 100),
+        ],
+        transactions: [
+          _deposit('before', '2027-01-10', {_trip: 200, _cushion: 2900}),
+        ],
+      );
+
+      expect(_marks(_feed(last, '2027-02-15 12:00')), isEmpty);
+    });
+
+    test('leaves the mark of one that the payout of today fills', () {
+      final feed = _feed(
+        _january(
+          plan: [_income(2000), item('trip', _asap(300, 100))],
+          transactions: [
+            _deposit('before', '2027-01-10', {_trip: 100}),
+          ],
+        ),
+        '2027-02-15 12:00',
+      );
+
+      expect(_marks(feed), {'2027-02-15 trip': 300});
+    });
+  });
+
+  test('the payouts of a goal far ahead are counted at once', () {
+    final plan = [_income(2000), item('trip', _byDate(1200, '9998-12-31'))];
+    final watch = Stopwatch()..start();
+
+    for (var i = 0; i < 50; i++) {
+      // From January 2027 to December 9998.
+      expect(
+        _view(_feed(_january(plan: plan)), _trip).payoutsLeft,
+        (9998 - 2027) * 12 + 12,
+      );
+    }
+
+    // The list of them takes more than 10 seconds.
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
   group('the current period', () {
     final plan = [
       _income(2000),

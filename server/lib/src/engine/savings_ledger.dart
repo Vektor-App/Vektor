@@ -59,16 +59,27 @@ abstract final class SavingsLedger {
   static List<SavingsPot> pots(UserState state, LocalDate today) {
     final plan = PlanResolver.current(state, today);
     final period = state.openPeriod;
-    final next = period?.nextExpectedDate;
-    final payouts = [
-      ?state.payouts
-          .where((payout) => payout.id == period?.payoutId)
-          .firstOrNull
-          ?.dates
-          .expected,
-      if (next != null && next.year <= maxPlanYear)
-        ...PeriodCalendar.goalPayouts(state.planItems, next),
-    ];
+    final opening = state.payouts
+        .where((payout) => payout.id == period?.payoutId)
+        .firstOrNull
+        ?.dates
+        .expected;
+    final next = switch (period?.nextExpectedDate) {
+      final date? when date.year <= maxPlanYear => date,
+      _ => null,
+    };
+
+    /// With the payout that opened the period.
+    int payoutsUntil(LocalDate date) =>
+        (opening != null && opening.compareTo(date) <= 0 ? 1 : 0) +
+        (next == null
+            ? 0
+            : PeriodCalendar.countPayouts(
+                state.planItems,
+                next,
+                from: opening ?? next,
+                to: date,
+              ));
 
     return [
       for (final item in state.planItems)
@@ -79,7 +90,7 @@ abstract final class SavingsLedger {
             item.id,
             data,
             isInForce: plan.items.containsKey(item.id),
-            payouts: payouts,
+            payoutsUntil: payoutsUntil,
           ),
     ]..sort((a, b) {
       final byKind = (a.data is Goal ? 1 : 0).compareTo(b.data is Goal ? 1 : 0);
@@ -93,7 +104,7 @@ abstract final class SavingsLedger {
     String itemId,
     PlanItemData data, {
     required bool isInForce,
-    required List<LocalDate> payouts,
+    required int Function(LocalDate date) payoutsUntil,
   }) {
     final zero = Money(0, state.currency);
     final target = data is Goal
@@ -102,11 +113,7 @@ abstract final class SavingsLedger {
     final period = state.openPeriod;
     final accumulated = SavingsLedger.accumulated(state, target);
     final payoutsLeft = switch (data) {
-      Goal(:final date?) => PeriodCalendar.countBetween(
-        payouts,
-        payouts.firstOrNull ?? date,
-        date,
-      ),
+      Goal(:final date?) => payoutsUntil(date),
       _ => null,
     };
     var contribution = zero;

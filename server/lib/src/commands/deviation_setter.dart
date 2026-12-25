@@ -109,7 +109,8 @@ class DeviationSetter {
       reason: reason,
       after: {
         for (final deposit in state.deposits)
-          if (deposit.amountFor(target) != null &&
+          if (!deposit.isFromOutside &&
+              deposit.amountFor(target) != null &&
               deposit.date.compareTo(start) >= 0)
             ...deposit.transactionIds,
       },

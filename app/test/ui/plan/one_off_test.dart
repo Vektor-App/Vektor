@@ -422,9 +422,9 @@ void main() {
     expect(app.server.applied, hasLength(1));
 
     // The form of the plan would send something else.
-    await tester.ensureVisible(find.text('From the next payout'));
+    await tester.ensureVisible(find.text('In the plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('From the next payout'), warnIfMissed: false);
+    await tester.tap(find.text('In the plan'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
 

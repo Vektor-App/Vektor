@@ -278,6 +278,26 @@ void main() {
     },
   );
 
+  test('S-7k money set aside says where it is from', () {
+    final json = {
+      'type': 'toSavings',
+      'splits': [
+        {
+          'target': {'type': 'cushion'},
+          'amount': _money,
+        },
+      ],
+    };
+
+    for (final from in [null, ...MoneyOrigin.values]) {
+      final read =
+          Assignment.fromJson({...json, 'from': ?from?.name}) as ToSavings;
+
+      expect(read.from, from);
+      expect(read.toJson(), {...json, 'from': ?from?.name});
+    }
+  });
+
   test('plan and assignment JSON of a wrong shape is rejected', () {
     final random = SeededRandomSource(1);
 
@@ -309,6 +329,7 @@ void main() {
       (toSavings(0, 1), 'assignment.splits'),
       (toSavings(maxSplits + 1, 1), 'assignment.splits'),
       (toSavings(1, 0), 'assignment.splits[0].amount'),
+      ({...toSavings(1, 1), 'from': 'bank'}, 'assignment.from'),
       (twice({'type': 'cushion'}), 'assignment.splits'),
       (twice({'type': 'goal', 'itemId': _id}), 'assignment.splits'),
     ]) {

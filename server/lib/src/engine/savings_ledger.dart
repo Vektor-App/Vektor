@@ -137,9 +137,17 @@ abstract final class SavingsLedger {
     var planned = zero;
     var contribution = zero;
     var deposited = zero;
+    var fromOutside = zero;
 
     if (period != null) {
       deposited = _deposited(state, target, from: period.start, before: before);
+      fromOutside = _deposited(
+        state,
+        target,
+        from: period.start,
+        before: before,
+        isFromOutside: true,
+      );
     }
 
     if (period?.kind == PeriodKind.regular && isInForce) {
@@ -168,7 +176,7 @@ abstract final class SavingsLedger {
       }
     }
 
-    // More can have come from another pot.
+    // More can have come from another pot or from outside.
     final undeposited = contribution - deposited;
     final left = data is Goal
         ? ContributionPolicy.asap(undeposited, data.target - accumulated)
@@ -182,6 +190,7 @@ abstract final class SavingsLedger {
       planned: planned,
       contribution: contribution,
       deposited: deposited,
+      fromOutside: fromOutside,
       left: left.isNegative ? zero : left,
       payoutsLeft: payoutsLeft,
     );
@@ -217,7 +226,8 @@ abstract final class SavingsLedger {
                   ),
         )
         .fold(
-          _deposited(state, target, before: before),
+          _deposited(state, target, before: before) +
+              _deposited(state, target, before: before, isFromOutside: true),
           (sum, event) => sum + event.amount,
         );
 
@@ -233,15 +243,19 @@ abstract final class SavingsLedger {
       )
       .fold(Money(0, state.currency), (sum, event) => sum + event.amount);
 
+  /// What the transfers have set aside in [target], or what has come from
+  /// outside.
   static Money _deposited(
     UserState state,
     SavingsTarget target, {
     LocalDate? from,
     LocalDate? before,
     Set<String>? of,
+    bool isFromOutside = false,
   }) => state.deposits
       .where(
         (deposit) =>
+            deposit.isFromOutside == isFromOutside &&
             (of == null || deposit.transactionIds.any(of.contains)) &&
             (from == null || deposit.date.compareTo(from) >= 0) &&
             (before == null || deposit.date.compareTo(before) < 0),
@@ -539,6 +553,7 @@ class SavingsPot {
     required this.planned,
     required this.contribution,
     required this.deposited,
+    required this.fromOutside,
     required this.left,
     required this.payoutsLeft,
   });
@@ -554,6 +569,7 @@ class SavingsPot {
   final Money planned;
   final Money contribution;
   final Money deposited;
+  final Money fromOutside;
 
   /// The undeposited part of [contribution].
   final Money left;

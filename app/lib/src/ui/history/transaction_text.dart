@@ -26,6 +26,11 @@ String transactionName(
         // It can be a purchase as well.
         null when transaction.minor < 0 && isTaken(purpose) =>
           texts.entryExpense,
+        null when purpose is ToSavings && purpose.isFromOutside =>
+          texts.originOutside,
+        // The user has not said that it is a transfer.
+        null when transaction.minor > 0 && _isUnsaid(purpose) =>
+          texts.splitAside,
         null => texts.transferName,
         final name when transaction.minor < 0 => texts.transferTo(name),
         final name => texts.transferFrom(name),
@@ -65,17 +70,23 @@ String? otherAccountName(
 }
 
 /// What the user has said about it. Null while that waits, and for what this
-/// version does not know. [purpose] is that of its transfer.
+/// version does not know. [purpose] is that of its transfer, [isAlone]: its
+/// other side is not known.
 String? transactionKindText(
   AppLocalizations texts,
   AccountTransaction transaction, {
   Assignment? purpose,
+  bool isAlone = false,
 }) => switch (purpose ?? transaction.assignment) {
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
+  ToSavings(isFromOutside: true) => texts.transactionOutside,
+  final assignment
+      when isAlone && transaction.minor > 0 && _isUnsaid(assignment) =>
+    texts.transactionToSavings,
   OwnTransfer() || ToSavings() => texts.transactionTransfer,
   // What it was for is in the transfer.
   null when transaction.isTransfer => texts.transactionTransfer,
@@ -83,6 +94,10 @@ String? transactionKindText(
     texts.transactionEveryday,
   _ => null,
 };
+
+/// Set aside, but not where the money is from.
+bool _isUnsaid(Assignment? purpose) =>
+    purpose is ToSavings && purpose.from == null;
 
 /// One in the history of [transaction], null while it was not said.
 String purposeText(
@@ -95,7 +110,11 @@ String purposeText(
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
-  ToSavings() => texts.transactionToSavings,
+  ToSavings(:final from) => switch (from) {
+    null => texts.transactionToSavings,
+    MoneyOrigin.own => texts.transactionToSavingsOwn,
+    MoneyOrigin.outside => texts.transactionToSavingsOutside,
+  },
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
   null when transaction.kind == TransactionKind.everyday =>

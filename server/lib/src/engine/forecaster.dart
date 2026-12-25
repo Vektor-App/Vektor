@@ -256,6 +256,7 @@ abstract final class Forecaster {
         contribution: pot.contribution,
         planned: pot.planned,
         deposited: pot.deposited,
+        fromOutside: pot.fromOutside.minor == 0 ? null : pot.fromOutside,
         left: pot.left,
         payoutsLeft: pot.payoutsLeft,
         forecast: forecast?.datesOf(pot.itemId),

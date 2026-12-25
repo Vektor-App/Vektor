@@ -61,7 +61,10 @@ class ReviewHandler implements CommandHandler {
       return null;
     }
 
-    if (!AssignmentService.isSame(old, assignment)) {
+    if (!AssignmentService.isSame(
+      old,
+      AssignmentService.withAnswerOf(old, assignment),
+    )) {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 

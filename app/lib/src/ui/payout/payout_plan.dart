@@ -76,6 +76,12 @@ class PayoutPlan {
   /// that period.
   late final Map<SavingsTarget, Money> _early = _depositsFrom(actual);
 
+  /// What has come from outside since then: it deposits no contribution.
+  late final Map<SavingsTarget, Money> _earlyOutside = _depositsFrom(
+    actual,
+    isFromOutside: true,
+  );
+
   /// What has changed the pots besides the transfers since then, below zero when
   /// more was taken out than came back.
   Money _earlyEvents(SavingsView view) => Money(
@@ -291,8 +297,10 @@ class PayoutPlan {
 
   Money _earlyTo(SavingsView view) => _early[view.target] ?? _zero;
 
+  Money _outsideTo(SavingsView view) => _earlyOutside[view.target] ?? _zero;
+
   Money _accumulatedBefore(SavingsView view) =>
-      view.accumulated - _earlyTo(view) - _earlyEvents(view);
+      view.accumulated - _earlyTo(view) - _outsideTo(view) - _earlyEvents(view);
 
   /// Before the new period.
   Money _missing(SavingsView view) => view.size - _accumulatedBefore(view);
@@ -321,6 +329,7 @@ class PayoutPlan {
       final left = _leftOf(view);
       if (left.minor == 0 &&
           _earlyTo(view).minor == 0 &&
+          _outsideTo(view).minor == 0 &&
           _eventsSince(view).isEmpty) {
         continue;
       }
@@ -405,11 +414,15 @@ class PayoutPlan {
   );
   late final Money _people = peopleOf(transactions.where(_isEarly), _zero);
 
-  Map<SavingsTarget, Money> _depositsFrom(LocalDate day) => depositsOf(
+  Map<SavingsTarget, Money> _depositsFrom(
+    LocalDate day, {
+    bool isFromOutside = false,
+  }) => depositsOf(
     transfers,
     _byId,
     _zero,
     (occurredOn) => occurredOn.compareTo(day) >= 0,
+    isFromOutside: isFromOutside,
   );
 }
 
@@ -453,20 +466,25 @@ Money spentOf(Iterable<AccountTransaction> transactions, Money zero) => Money(
   zero.currency,
 );
 
-/// What was set aside with the [transfers] on the days that [isIn] accepts.
+/// What was set aside with the [transfers] on the days that [isIn] accepts, or
+/// what has come from outside on them.
 /// [byId] are the transactions.
 Map<SavingsTarget, Money> depositsOf(
   List<Transfer> transfers,
   Map<String, AccountTransaction> byId,
   Money zero,
-  bool Function(LocalDate day) isIn,
-) {
+  bool Function(LocalDate day) isIn, {
+  bool isFromOutside = false,
+}) {
   final result = <SavingsTarget, Money>{};
 
   for (final (:debitId, :creditId, :assignment, otherAccountId: _, isByRule: _)
       in transfers) {
     final side = byId[debitId] ?? byId[creditId];
-    if (assignment is! ToSavings || side == null || !isIn(side.occurredOn)) {
+    if (assignment is! ToSavings ||
+        assignment.isFromOutside != isFromOutside ||
+        side == null ||
+        !isIn(side.occurredOn)) {
       continue;
     }
 

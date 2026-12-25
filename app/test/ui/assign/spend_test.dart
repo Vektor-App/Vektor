@@ -419,7 +419,7 @@ void main() {
     await app.waitFor(find.text('Where does it go?'));
     await type(app, {'Laptop': '200', 'Summer trip': '100'});
     await app.submit();
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
   });
 
   testApp('S-12c S-12d the history of the cushion keeps its numbers', (

@@ -207,6 +207,7 @@ Map<String, Object?> fullFeed() => {
       'contribution': _eur(11250),
       'planned': _eur(15000),
       'deposited': _eur(10000),
+      'fromOutside': _eur(5000),
       'left': _eur(1250),
       'payoutsLeft': 4,
       'forecast': {'usual': '2027-06-15', 'cautious': '2027-06-15'},

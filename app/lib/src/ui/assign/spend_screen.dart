@@ -120,9 +120,9 @@ class _SpendScreenState extends State<SpendScreen> {
           },
   };
 
-  /// What is on the screen while the answer is not known: the numbers have
-  /// changed already.
-  Widget? _sent;
+  /// What was sent, while the answer is not known: the numbers have changed
+  /// already, and the goal can be gone. `before` is what the savings had.
+  ({Widget? effect, Assignment saved, List<SavingsEvent> before})? _sent;
 
   /// The money can come only from the account that it left.
   List<SavingsView> _potsOf(List<SavingsView> savings) => [
@@ -153,8 +153,8 @@ class _SpendScreenState extends State<SpendScreen> {
     }
   }
 
-  /// [before] is what the savings had when it was sent.
-  Future<void> _handleDone(Assignment saved, List<SavingsEvent> before) async {
+  Future<void> _handleDone() async {
+    final (effect: _, :saved, :before) = _sent!;
     final SpendScreen(:data, :timeZone, :done) = widget;
     final texts = AppLocalizations.of(context);
     if (saved is! FromCushion) {
@@ -299,7 +299,7 @@ class _SpendScreenState extends State<SpendScreen> {
 
     final today = dayOf(inTimeZone(data.now(), timeZone));
     final effect =
-        _sent ??
+        _sent?.effect ??
         (view == null
             ? null
             : _Effect(
@@ -340,7 +340,10 @@ class _SpendScreenState extends State<SpendScreen> {
               text: texts.transferLeaveWarningText,
             ),
       onSubmit: () {
-        setState(() => _sent = effect);
+        setState(
+          // Sent again, it is what it was.
+          () => _sent ??= (effect: effect, saved: next!, before: events),
+        );
         onMayBeSaved?.call(true);
       },
       onFailed: ({required isUnconfirmed}) {
@@ -358,7 +361,7 @@ class _SpendScreenState extends State<SpendScreen> {
               savings: savings,
             )
           : planRefusal(texts, error),
-      onDone: () => _handleDone(next!, events),
+      onDone: _handleDone,
       builder: (_, _) => [
         SunBlock(
           child: Builder(

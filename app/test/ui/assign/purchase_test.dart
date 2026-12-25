@@ -343,6 +343,70 @@ void main() {
     expect(app.server.applied, hasLength(3));
   });
 
+  testApp('a spending is confirmed also when its goal was closed meanwhile', (
+    tester,
+    app,
+  ) async {
+    final ids = addFilled(app, laptop: 90000);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Record the purchase'));
+    await app.tap(find.text('With another one, for example Card'));
+    await app.waitFor(find.byType(EntryScreen));
+    await app.tap(find.text('Continue'));
+    await app.waitFor(became('900.00', '0.00'));
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('Try again'));
+    final usual = app.server.editFeed!;
+    app.server
+      ..editFeed = ((feed) {
+        final view = usual(feed);
+
+        return withSavings(view, [
+          for (final pot in view.savings)
+            if (pot.itemId != ids.laptop) pot,
+        ]);
+      })
+      ..change();
+    await app.waitUntil(
+      () => find.widgetWithText(ChoiceOption, 'Laptop').evaluate().isEmpty,
+    );
+    await app.submit();
+    await app.waitFor(find.text('Skip, it is there already'));
+
+    expect(app.server.applied, hasLength(2));
+  });
+
+  testApp('the day when the cushion is full is said after a lost answer too', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, cushionSize: 2400);
+    await openSavings(app);
+    await openPot(app, 'Emergency cushion');
+    await app.tap(find.text('Take money out'));
+    await app.tap(find.text('With another one, for example Card'));
+    await app.waitFor(find.byType(EntryScreen));
+    await app.waitFor(find.text('To account'));
+    await type(app, {'Amount': '50'});
+    await app.tap(find.text('Continue'));
+    await app.waitFor(find.text('Reason'));
+    await type(app, {'Reason': 'Dentist'});
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('Try again'));
+    app.server.change();
+    await app.settle();
+    await app.submit();
+    await app.waitFor(find.text('Skip, it is there already'));
+
+    expect(
+      find.textContaining('The cushion is full again: Jun 15, 2027.'),
+      findsOneWidget,
+    );
+  });
+
   testApp('without a connection the purchase can wait for the review', (
     tester,
     app,

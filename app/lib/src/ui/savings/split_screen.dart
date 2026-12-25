@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:material_ui/material_ui.dart' hide Chip, Split;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -8,6 +8,8 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../chip.dart';
+import '../chip_field.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
@@ -36,6 +38,9 @@ class SplitScreen extends StatefulWidget {
     required this.splits,
     required this.command,
     this.canBePlain = false,
+    this.asksOrigin = false,
+    this.origin,
+    this.isOfOpenPeriod = false,
     this.onOpen,
     this.onMayBeSaved,
     super.key,
@@ -69,6 +74,15 @@ class SplitScreen extends StatefulWidget {
   /// Offers that it is for no goal.
   final bool canBePlain;
 
+  /// Only its credit is known: the user says where the money is from.
+  final bool asksOrigin;
+
+  /// What is chosen at first. Null: nothing.
+  final MoneyOrigin? origin;
+
+  /// Then money from an own account counts as a contribution of this period.
+  final bool isOfOpenPeriod;
+
   /// Opens the transaction of a transfer that is recorded already.
   final VoidCallback? onOpen;
 
@@ -85,6 +99,8 @@ class _SplitScreenState extends State<SplitScreen> {
     for (final view in widget.savings)
       if (view.accountId == widget.toId) view,
   ];
+
+  late var _origin = widget.origin;
 
   /// Also of what has left the account since.
   late final _amounts = {
@@ -120,6 +136,7 @@ class _SplitScreenState extends State<SplitScreen> {
       :day,
       :savings,
       :command,
+      :asksOrigin,
       :onOpen,
       :onMayBeSaved,
     ) = widget;
@@ -135,6 +152,21 @@ class _SplitScreenState extends State<SplitScreen> {
       (left, part) => left - part.amount.minor,
     );
     String money(int minor) => moneyText(context, Money(minor, currency));
+    final missing = asksOrigin && _origin == null
+        ? texts.originMissing
+        : left > 0
+        ? texts.splitMissing(money(left))
+        : left < 0
+        ? texts.splitOver(money(-left))
+        : null;
+    final isContribution =
+        widget.isOfOpenPeriod &&
+        parts.isNotEmpty &&
+        parts.every(
+          (part) => _pots.any(
+            (view) => view.target == part.target && view.contribution.minor > 0,
+          ),
+        );
 
     return StreamBuilder(
       stream: data.planItems,
@@ -148,16 +180,19 @@ class _SplitScreenState extends State<SplitScreen> {
 
         return CommandForm(
           data: data,
-          command: left == 0 ? (id) => command(id, ToSavings(parts)) : null,
-          missing: left == 0
+          command: missing != null
               ? null
-              : left > 0
-              ? texts.splitMissing(money(left))
-              : texts.splitOver(money(-left)),
+              : (id) => command(
+                  id,
+                  ToSavings(parts, from: asksOrigin ? _origin : null),
+                ),
+          missing: missing,
           header: (_) => BackHeader(
             onBack: () => Navigator.of(context).maybePop(),
             title: texts.splitTitle,
-            subtitle: texts.splitTo(toName),
+            subtitle: asksOrigin
+                ? texts.splitToAlone(toName)
+                : texts.splitTo(toName),
           ),
           label: texts.save,
           runningLabel: texts.saving,
@@ -179,7 +214,11 @@ class _SplitScreenState extends State<SplitScreen> {
                   savings: savings,
                 )
               : planRefusal(texts, error),
-          onDone: () => closeWith(context, texts.splitSaved, true),
+          onDone: () => closeWith(
+            context,
+            asksOrigin ? texts.splitSavedAlone : texts.splitSaved,
+            true,
+          ),
           others: [
             if (widget.canBePlain)
               (
@@ -202,7 +241,7 @@ class _SplitScreenState extends State<SplitScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        texts.splitMoved,
+                        asksOrigin ? texts.splitAside : texts.splitMoved,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       MainNumber(
@@ -219,6 +258,28 @@ class _SplitScreenState extends State<SplitScreen> {
                 ),
               ),
             ),
+            if (asksOrigin)
+              AppCard(
+                child: ChipField(
+                  label: texts.originAsk,
+                  hint: switch (_origin) {
+                    MoneyOrigin.outside => texts.originOutsideHint,
+                    MoneyOrigin.own when isContribution => texts.originOwnHint,
+                    _ => null,
+                  },
+                  chips: [
+                    for (final origin in MoneyOrigin.values)
+                      Chip(
+                        label: switch (origin) {
+                          MoneyOrigin.own => texts.originOwn,
+                          MoneyOrigin.outside => texts.originOutside,
+                        },
+                        isSelected: origin == _origin,
+                        onTap: () => setState(() => _origin = origin),
+                      ),
+                  ],
+                ),
+              ),
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +300,7 @@ class _SplitScreenState extends State<SplitScreen> {
                       },
                       textInputAction: TextInputAction.next,
                       onChanged: (_) => setState(() {}),
-                      onSubmitted: left == 0 ? submit : null,
+                      onSubmitted: missing == null ? submit : null,
                     ),
                   AmountLine(
                     label: texts.splitLeft,

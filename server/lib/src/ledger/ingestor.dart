@@ -104,10 +104,13 @@ class Ingestor {
       occurredAt: occurredAt,
       occurredOn: state.timeZone.dateOf(occurredAt),
     );
+    final isOfOutside = await _fitsOnlyOutside(db, state, transaction);
     final isForReview = switch (incoming.intent) {
       EntryIntent.everyday => false,
       EntryIntent.review => true,
-      null => await isLarge(db, incoming.currencyRole, incoming.amount.minor),
+      null =>
+        isOfOutside ||
+            await isLarge(db, incoming.currencyRole, incoming.amount.minor),
     };
 
     await insertTransaction(
@@ -126,13 +129,14 @@ class Ingestor {
     );
 
     if (!incoming.hasPurpose &&
-        !await _joinTransfer(
-          db,
-          state,
-          transaction,
-          incoming.currencyRole,
-          isEveryday: incoming.intent == EntryIntent.everyday,
-        ) &&
+        (isOfOutside ||
+            !await _joinTransfer(
+              db,
+              state,
+              transaction,
+              incoming.currencyRole,
+              isEveryday: incoming.intent == EntryIntent.everyday,
+            )) &&
         isForReview) {
       await insertReviewItem(
         db,
@@ -152,6 +156,35 @@ class Ingestor {
     return transaction.id;
   }
 
+  /// Whether the only other side of the debit [t] is money that is not from an
+  /// own account, as the user has said. Then only the user can join the two, and
+  /// a rule must not set the same amount aside again.
+  static Future<bool> _fitsOnlyOutside(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+  ) async {
+    if (!t.amount.isNegative ||
+        TransferMatcher.pair(state, t, withOutside: true) == null) {
+      return false;
+    }
+
+    final apart = await _keptApart(db, t);
+
+    return TransferMatcher.pair(state, t, apart: apart) == null &&
+        TransferMatcher.pair(state, t, apart: apart, withOutside: true) != null;
+  }
+
+  static Future<Set<(String, LocalDate)>> _keptApart(
+    ScopedDb db,
+    Transaction t,
+  ) => findKeptApart(
+    db,
+    accountId: t.accountId,
+    amount: t.amount.minor,
+    occurredOn: '${t.occurredOn}',
+  );
+
   /// Whether [t], which is not in [state] yet, is a side of a transfer: with the
   /// other side, or by a rule. A transfer is one event, the rules and the
   /// threshold are for the whole of it. [isEveryday]: the user says so.
@@ -162,12 +195,7 @@ class Ingestor {
     CurrencyRole role, {
     required bool isEveryday,
   }) async {
-    final apart = await findKeptApart(
-      db,
-      accountId: t.accountId,
-      amount: t.amount.minor,
-      occurredOn: '${t.occurredOn}',
-    );
+    final apart = await _keptApart(db, t);
     // The user has deleted the transfer of an expense and calls it everyday
     // spending: that is stronger than a rule.
     final isSpent = isEveryday && t.amount.isNegative;

@@ -191,7 +191,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       _isUnconfirmed && widget.unconfirmedText != null ? (_) => _last! : null;
 
   Future<void> _handleSubmit() async {
-    if (widget.confirm case final confirm? when !_isUnconfirmed) {
+    final isRepeat = _repeat != null || _isUnconfirmed && _isSame;
+
+    if (widget.confirm case final confirm? when !isRepeat) {
       if (_isConfirming) return;
 
       _isConfirming = true;

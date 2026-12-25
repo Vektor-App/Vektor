@@ -2821,7 +2821,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String splitToAlone(String account) {
+    return 'To $account';
+  }
+
+  @override
   String get splitMoved => 'Moved to savings';
+
+  @override
+  String get splitAside => 'Set aside';
 
   @override
   String splitFrom(String account, String date) {
@@ -2843,7 +2851,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String splitOver(String amount) {
-    return 'It is $amount more than the transfer.';
+    return 'It is $amount more than there is.';
   }
 
   @override
@@ -2851,6 +2859,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitSaved => 'The transfer is saved';
+
+  @override
+  String get splitSavedAlone => 'Saved';
 
   @override
   String get splitUnconfirmed =>
@@ -2927,6 +2938,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savingsUnnamed => 'Savings pot';
+
+  @override
+  String get originAsk => 'Where is the money from?';
+
+  @override
+  String get originOwn => 'A transfer from my own account';
+
+  @override
+  String get originOwnHint => 'It counts as a contribution of this period.';
+
+  @override
+  String get originOutside => 'Money from outside';
+
+  @override
+  String get originOutsideHint =>
+      'It does not replace the contribution from the payout: that one stays until the goal is reached.';
+
+  @override
+  String get originMissing => 'Say where the money is from.';
+
+  @override
+  String get originRow => 'Money from';
+
+  @override
+  String get originUnsaid => 'not said';
+
+  @override
+  String get originRowOwn => 'my own account';
+
+  @override
+  String get originRowOutside => 'outside';
+
+  @override
+  String get originSay => 'Say it';
+
+  @override
+  String get originChange => 'Change';
+
+  @override
+  String get transactionOutsideLocked =>
+      'It is set aside in your savings. If something is wrong, delete it and enter it correctly.';
+
+  @override
+  String get transactionOutside => 'money from outside';
+
+  @override
+  String get transactionToSavingsOwn => 'set aside, from my own account';
+
+  @override
+  String get transactionToSavingsOutside => 'set aside, money from outside';
 
   @override
   String get splitOpen => 'Open the transaction';
@@ -3782,9 +3843,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scopeWhat => 'What to change?';
-
-  @override
-  String get scopeNext => 'From the next payout';
 
   @override
   String get inPlan => 'In the plan';

@@ -17,6 +17,7 @@ import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import '../plan/change_scope.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'savings_effect.dart';
@@ -46,7 +47,7 @@ class CushionFormScreen extends StatefulWidget {
   final PlanItem? item;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   @override
   State<CushionFormScreen> createState() => _CushionFormScreenState();
@@ -57,7 +58,10 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
       widget.item?.versions.map((version) => version.data).nonNulls.lastOrNull
           as Cushion?;
   late final _size = _field(_was?.size);
-  late final _contribution = _field(_was?.contribution);
+  late final _contribution = switch (widget.scope?.typed.text) {
+    null => _field(_was?.contribution),
+    final typed => TextEditingController(text: typed),
+  };
   final _opening = TextEditingController();
   final _reason = TextEditingController();
 
@@ -167,7 +171,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
           finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
-            ?widget.scope,
+            ?widget.scope?.question,
             SunBlock(
               child: AmountField(
                 label: texts.cushionSize,
@@ -205,7 +209,10 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
                     currency: currency,
                     hint: texts.cushionEachHint,
                     textInputAction: TextInputAction.next,
-                    onChanged: (_) => _handleChange(),
+                    onChanged: (_) {
+                      widget.scope?.typed.text = _contribution.text;
+                      _handleChange();
+                    },
                   ),
                   SavingsAccountField(
                     accounts: shown.accounts,

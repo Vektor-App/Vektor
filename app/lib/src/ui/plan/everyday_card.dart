@@ -65,7 +65,7 @@ class EverydayCard extends StatelessWidget {
     void openForm({Money? amount}) => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) {
-          Widget form([Widget? scope]) => PeriodAmountScreen(
+          Widget form([Scope? scope]) => PeriodAmountScreen(
             kind: PeriodAmount.everyday,
             data: data,
             currency: currency,
@@ -95,7 +95,7 @@ class EverydayCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  plan: (label: planScopeText(texts, feed), form: form),
+                  plan: (label: texts.inPlan, form: form),
                 );
         },
       ),

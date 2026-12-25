@@ -55,7 +55,7 @@ class PaymentsCard extends StatelessWidget {
       final days = item == null || item.deletedFrom != null
           ? const <LocalDate>[]
           : _unpaidDays(item.id);
-      Widget form([Widget? scope]) => PaymentFormScreen(
+      Widget form([Scope? scope]) => PaymentFormScreen(
         data: data,
         currency: currency,
         accounts: shown.accounts,
@@ -89,7 +89,7 @@ class PaymentsCard extends StatelessWidget {
                       ),
                     ),
                 ],
-                plan: (label: planScopeText(texts, shown.feed), form: form),
+                plan: (label: texts.inPlan, form: form),
               ),
       );
     }

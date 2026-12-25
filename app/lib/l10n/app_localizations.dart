@@ -4587,11 +4587,23 @@ abstract class AppLocalizations {
   /// **'Transfer to {account}'**
   String splitTo(String account);
 
+  /// No description provided for @splitToAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'To {account}'**
+  String splitToAlone(String account);
+
   /// No description provided for @splitMoved.
   ///
   /// In en, this message translates to:
   /// **'Moved to savings'**
   String get splitMoved;
+
+  /// No description provided for @splitAside.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside'**
+  String get splitAside;
 
   /// No description provided for @splitFrom.
   ///
@@ -4620,7 +4632,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitOver.
   ///
   /// In en, this message translates to:
-  /// **'It is {amount} more than the transfer.'**
+  /// **'It is {amount} more than there is.'**
   String splitOver(String amount);
 
   /// No description provided for @splitPlain.
@@ -4634,6 +4646,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The transfer is saved'**
   String get splitSaved;
+
+  /// No description provided for @splitSavedAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get splitSavedAlone;
 
   /// No description provided for @splitUnconfirmed.
   ///
@@ -4754,6 +4772,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Savings pot'**
   String get savingsUnnamed;
+
+  /// No description provided for @originAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is the money from?'**
+  String get originAsk;
+
+  /// No description provided for @originOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'A transfer from my own account'**
+  String get originOwn;
+
+  /// No description provided for @originOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts as a contribution of this period.'**
+  String get originOwnHint;
+
+  /// No description provided for @originOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Money from outside'**
+  String get originOutside;
+
+  /// No description provided for @originOutsideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not replace the contribution from the payout: that one stays until the goal is reached.'**
+  String get originOutsideHint;
+
+  /// No description provided for @originMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Say where the money is from.'**
+  String get originMissing;
+
+  /// No description provided for @originRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Money from'**
+  String get originRow;
+
+  /// No description provided for @originUnsaid.
+  ///
+  /// In en, this message translates to:
+  /// **'not said'**
+  String get originUnsaid;
+
+  /// No description provided for @originRowOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'my own account'**
+  String get originRowOwn;
+
+  /// No description provided for @originRowOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'outside'**
+  String get originRowOutside;
+
+  /// No description provided for @originSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it'**
+  String get originSay;
+
+  /// No description provided for @originChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get originChange;
+
+  /// No description provided for @transactionOutsideLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It is set aside in your savings. If something is wrong, delete it and enter it correctly.'**
+  String get transactionOutsideLocked;
+
+  /// No description provided for @transactionOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'money from outside'**
+  String get transactionOutside;
+
+  /// No description provided for @transactionToSavingsOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside, from my own account'**
+  String get transactionToSavingsOwn;
+
+  /// No description provided for @transactionToSavingsOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside, money from outside'**
+  String get transactionToSavingsOutside;
 
   /// No description provided for @splitOpen.
   ///
@@ -6164,12 +6278,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What to change?'**
   String get scopeWhat;
-
-  /// No description provided for @scopeNext.
-  ///
-  /// In en, this message translates to:
-  /// **'From the next payout'**
-  String get scopeNext;
 
   /// No description provided for @inPlan.
   ///

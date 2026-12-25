@@ -16,6 +16,7 @@ import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../payout/confirmed_payout_screen.dart';
 import '../savings/by_rule.dart';
+import '../savings/open_split.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
@@ -40,6 +41,7 @@ class TransactionScreen extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.id,
+    this.isOverSplit = false,
     super.key,
   });
 
@@ -51,6 +53,10 @@ class TransactionScreen extends StatelessWidget {
   /// Of the user.
   final String timeZone;
   final String id;
+
+  /// It was opened from `SplitScreen`, which asks where the money is from: here
+  /// the answer is only shown.
+  final bool isOverSplit;
 
   void _handleEdit(BuildContext context, AccountTransaction transaction) =>
       Navigator.of(context).push(
@@ -110,10 +116,11 @@ class TransactionScreen extends StatelessWidget {
 
             final otherSide = transaction.otherSideIn(all);
             final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
-            final purpose = transferOf(
+            final transfer = transferOf(
               transfers.data ?? const [],
               transaction,
-            )?.assignment;
+            );
+            final purpose = transfer?.assignment;
             final otherAccount = otherAccountName(
               transaction,
               all,
@@ -166,6 +173,26 @@ class TransactionScreen extends StatelessWidget {
                   accounts: shown.accounts,
                   now: shown.now,
                 ),
+                if (transfer != null &&
+                    purpose is ToSavings &&
+                    isAlone(transfer))
+                  _Origin(
+                    origin: originOf(transfer),
+                    canChange: !isClosed && !isOverSplit,
+                    onChange: shown.offlineSince != null || shown.feed == null
+                        ? null
+                        : () => openSplit(
+                            context,
+                            data: data,
+                            timeZone: timeZone,
+                            shown: shown,
+                            transfer: transfer,
+                            assignment: purpose,
+                            side: transaction,
+                            fromId: transfer.otherAccountId,
+                            toId: transaction.accountId,
+                          ),
+                  ),
                 if (debit != null)
                   TakenCard(
                     data: data,
@@ -227,6 +254,11 @@ class TransactionScreen extends StatelessWidget {
                         ? otherSide == null
                               ? isTaken(purpose)
                                     ? texts.spentLocked
+                                    : purpose is ToSavings &&
+                                          transfer != null &&
+                                          isAlone(transfer) &&
+                                          originOf(transfer) != MoneyOrigin.own
+                                    ? texts.transactionOutsideLocked
                                     : texts.transferLockedAlone
                               : texts.transferLockedText
                         : transactionLockText(texts, transaction),
@@ -403,7 +435,12 @@ class _Facts extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final kind = transaction.isWaiting
         ? texts.transactionToReview
-        : transactionKindText(texts, transaction, purpose: purpose);
+        : transactionKindText(
+            texts,
+            transaction,
+            purpose: purpose,
+            isAlone: otherSide == null,
+          );
 
     return AppCard(
       child: Column(
@@ -432,6 +469,61 @@ class _Facts extends StatelessWidget {
                 route: routeOf(texts, accounts, transaction, otherSide),
                 day: dayText(context, otherSide.occurredOn, today: dayOf(now)),
                 style: textTheme.bodyLarge!,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the money of a credit to the savings is from.
+class _Origin extends StatelessWidget {
+  const _Origin({
+    required this.origin,
+    required this.canChange,
+    required this.onChange,
+  });
+
+  /// Null: the user has not said it.
+  final MoneyOrigin? origin;
+
+  final bool canChange;
+
+  /// Null without a connection.
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final action = origin == null ? texts.originSay : texts.originChange;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.inline,
+        children: [
+          EndLine(
+            label: texts.originRow,
+            style: textTheme.bodyMedium!.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+            end: Text(switch (origin) {
+              null => texts.originUnsaid,
+              MoneyOrigin.own => texts.originRowOwn,
+              MoneyOrigin.outside => texts.originRowOutside,
+            }, style: textTheme.bodyLarge),
+          ),
+          if (canChange)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onChange,
+                child: Text(
+                  action,
+                  semanticsLabel: '$action: ${texts.originRow}',
+                ),
               ),
             ),
         ],

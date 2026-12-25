@@ -170,13 +170,13 @@ void openLineForm(
   required List<PlanItem> items,
   required FeedData shown,
   Money? amount,
-  Widget Function(Widget scope)? oneOff,
+  Widget Function(Scope scope)? oneOff,
 }) {
   final texts = AppLocalizations.of(context);
   final today = dayOf(shown.now);
   final feed = shown.feed;
   final item = planItemOf<PeopleLine>(items, today);
-  Widget form([Widget? scope]) => PeriodAmountScreen(
+  Widget form([Scope? scope]) => PeriodAmountScreen(
     kind: PeriodAmount.line,
     data: data,
     currency: currency,
@@ -198,7 +198,7 @@ void openLineForm(
           : ChangeScope(
               title: texts.payoutLine,
               once: [(label: texts.oneOffPeriodOnly, form: oneOff)],
-              plan: (label: planScopeText(texts, feed), form: form),
+              plan: (label: texts.inPlan, form: form),
             ),
     ),
   );

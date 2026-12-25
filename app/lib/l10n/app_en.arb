@@ -2052,7 +2052,16 @@
       }
     }
   },
+  "splitToAlone": "To {account}",
+  "@splitToAlone": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "splitMoved": "Moved to savings",
+  "splitAside": "Set aside",
   "splitFrom": "From {account}, {date}",
   "@splitFrom": {
     "placeholders": {
@@ -2081,7 +2090,7 @@
       }
     }
   },
-  "splitOver": "It is {amount} more than the transfer.",
+  "splitOver": "It is {amount} more than there is.",
   "@splitOver": {
     "placeholders": {
       "amount": {
@@ -2091,6 +2100,7 @@
   },
   "splitPlain": "Just a transfer, not for savings",
   "splitSaved": "The transfer is saved",
+  "splitSavedAlone": "Saved",
   "splitUnconfirmed": "It may have been saved already. Try again to find out: it will not be saved twice.",
   "entryTransfer": "Transfer",
   "entryFrom": "From account",
@@ -2153,6 +2163,22 @@
   "transactionToSavings": "set aside",
   "planUndoHasMoney": "The plan has changed on another device, a new period has begun, or there is money in it already.",
   "savingsUnnamed": "Savings pot",
+  "originAsk": "Where is the money from?",
+  "originOwn": "A transfer from my own account",
+  "originOwnHint": "It counts as a contribution of this period.",
+  "originOutside": "Money from outside",
+  "originOutsideHint": "It does not replace the contribution from the payout: that one stays until the goal is reached.",
+  "originMissing": "Say where the money is from.",
+  "originRow": "Money from",
+  "originUnsaid": "not said",
+  "originRowOwn": "my own account",
+  "originRowOutside": "outside",
+  "originSay": "Say it",
+  "originChange": "Change",
+  "transactionOutsideLocked": "It is set aside in your savings. If something is wrong, delete it and enter it correctly.",
+  "transactionOutside": "money from outside",
+  "transactionToSavingsOwn": "set aside, from my own account",
+  "transactionToSavingsOutside": "set aside, money from outside",
   "splitOpen": "Open the transaction",
   "planPotBy": "by {date}",
   "@planPotBy": {
@@ -2763,7 +2789,6 @@
   "closedFinal": "A closed period cannot be corrected.",
   "closedNote": "Later changes of the plan do not change this page.",
   "scopeWhat": "What to change?",
-  "scopeNext": "From the next payout",
   "inPlan": "In the plan",
   "scopeOnly": "Only {date}",
   "@scopeOnly": {

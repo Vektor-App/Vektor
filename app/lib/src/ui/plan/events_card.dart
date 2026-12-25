@@ -62,7 +62,7 @@ class EventsCard extends StatelessWidget {
         builder: (context) {
           final once = item?.deletedFrom == null ? changeable(item) : null;
           final note = once == null ? null : _note(context, once, today);
-          Widget form([Widget? scope]) => EventFormScreen(
+          Widget form([Scope? scope]) => EventFormScreen(
             data: data,
             currency: currency,
             today: today,

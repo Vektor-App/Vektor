@@ -46,7 +46,12 @@ class TransactionLine extends StatelessWidget {
     final amount = Money(transaction.minor, currency);
     final isIncome = amount.minor > 0;
     final note = [
-      ?transactionKindText(texts, transaction, purpose: purpose),
+      ?transactionKindText(
+        texts,
+        transaction,
+        purpose: purpose,
+        isAlone: otherAccount == null,
+      ),
       ?transactionTimeText(context, transaction, timeZone),
     ].join(', ');
 

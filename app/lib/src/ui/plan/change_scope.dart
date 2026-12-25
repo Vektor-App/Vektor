@@ -9,9 +9,21 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
-/// Something that can be changed about an item. The form shows the question
-/// `scope` above everything else.
-typedef ScopeOption = ({String label, Widget Function(Widget scope) form});
+/// What a form gets from [ChangeScope].
+typedef Scope = ({
+  /// Shown above everything else.
+  Widget question,
+  TypedAmount typed,
+});
+
+/// The amount that the user has typed: the next form begins with it.
+class TypedAmount {
+  /// Null: the one of the form.
+  String? text;
+}
+
+/// Something that can be changed about an item.
+typedef ScopeOption = ({String label, Widget Function(Scope scope) form});
 
 /// Asks what to change about an item, only the open period or the plan, before
 /// its form is shown (UC-10).
@@ -41,6 +53,7 @@ class ChangeScope extends StatefulWidget {
 class _ChangeScopeState extends State<ChangeScope> {
   /// Null: not chosen yet. The plan is the last one.
   int? _chosen;
+  final _typed = TypedAmount();
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +68,7 @@ class _ChangeScopeState extends State<ChangeScope> {
       ),
       final chosen => KeyedSubtree(
         key: ValueKey(chosen),
-        child: options[chosen].form(question),
+        child: options[chosen].form((question: question, typed: _typed)),
       ),
     };
   }

@@ -2817,7 +2817,15 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String splitToAlone(String account) {
+    return 'На счёт $account';
+  }
+
+  @override
   String get splitMoved => 'Переведено в накопления';
+
+  @override
+  String get splitAside => 'Отложено';
 
   @override
   String splitFrom(String account, String date) {
@@ -2839,7 +2847,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String splitOver(String amount) {
-    return 'Это на $amount больше перевода.';
+    return 'Это на $amount больше, чем есть.';
   }
 
   @override
@@ -2847,6 +2855,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get splitSaved => 'Перевод сохранён';
+
+  @override
+  String get splitSavedAlone => 'Сохранено';
 
   @override
   String get splitUnconfirmed =>
@@ -2923,6 +2934,56 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get savingsUnnamed => 'Копилка';
+
+  @override
+  String get originAsk => 'Откуда деньги?';
+
+  @override
+  String get originOwn => 'Перевод со своего счёта';
+
+  @override
+  String get originOwnHint => 'Засчитается как взнос этого периода.';
+
+  @override
+  String get originOutside => 'Деньги извне';
+
+  @override
+  String get originOutsideHint =>
+      'Это не заменяет взнос из выплаты: он остаётся, пока цель не набрана.';
+
+  @override
+  String get originMissing => 'Укажите, откуда деньги.';
+
+  @override
+  String get originRow => 'Откуда деньги';
+
+  @override
+  String get originUnsaid => 'не указано';
+
+  @override
+  String get originRowOwn => 'свой счёт';
+
+  @override
+  String get originRowOutside => 'извне';
+
+  @override
+  String get originSay => 'Указать';
+
+  @override
+  String get originChange => 'Изменить';
+
+  @override
+  String get transactionOutsideLocked =>
+      'Деньги отложены. Если в операции ошибка, удалите её и введите правильно.';
+
+  @override
+  String get transactionOutside => 'деньги извне';
+
+  @override
+  String get transactionToSavingsOwn => 'отложено, со своего счёта';
+
+  @override
+  String get transactionToSavingsOutside => 'отложено, деньги извне';
 
   @override
   String get splitOpen => 'Открыть операцию';
@@ -3774,9 +3835,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scopeWhat => 'Что изменить?';
-
-  @override
-  String get scopeNext => 'Со следующей выплаты';
 
   @override
   String get inPlan => 'В плане';

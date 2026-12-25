@@ -14,6 +14,7 @@ import '../money_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
+import 'change_scope.dart';
 import 'date_field.dart';
 import 'plan_effect.dart';
 import 'plan_item_name.dart';
@@ -66,7 +67,7 @@ class PeriodAmountScreen extends StatefulWidget {
   final ReserveChoice? reserve;
 
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
-  final Widget? scope;
+  final Scope? scope;
 
   @override
   State<PeriodAmountScreen> createState() => _PeriodAmountScreenState();
@@ -85,10 +86,12 @@ typedef ReserveChoice = ({
 
 class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
   late final _amount = TextEditingController(
-    text: switch (widget.amount ?? _on(widget.from)) {
-      null => '',
-      final amount => moneyInputText(context, amount),
-    },
+    text:
+        widget.scope?.typed.text ??
+        switch (widget.amount ?? _on(widget.from)) {
+          null => '',
+          final amount => moneyInputText(context, amount),
+        },
   );
   final _reason = TextEditingController();
   late var _from = widget.from;
@@ -207,7 +210,7 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
       fieldErrors: {'reason': texts.planReasonRefused},
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, submit) => [
-        ?scope,
+        ?scope?.question,
         SunBlock(
           child: AmountField(
             label: texts.everydayEach,
@@ -218,7 +221,10 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
             textInputAction: item == null
                 ? TextInputAction.done
                 : TextInputAction.next,
-            onChanged: (_) => _handleChange(),
+            onChanged: (_) {
+              scope?.typed.text = _amount.text;
+              _handleChange();
+            },
             onSubmitted: item == null ? submit : null,
           ),
         ),

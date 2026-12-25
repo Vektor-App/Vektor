@@ -654,19 +654,19 @@ void main() {
             fromId: from ? accountOf(debit) : null,
           )
           ..change();
-        await openTransaction(app, '-30.00');
-        await app.tap(find.text('Delete'));
-        await app.waitFor(find.byType(DeleteTransactionScreen));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text(
-            'When you add them again, leave the expense as "Everyday". '
-            'Otherwise the rule joins them again.',
-          ),
-          fits ? findsOneWidget : findsNothing,
+        await openDelete(app, '-30.00');
+        final note = find.text(
+          'When you add them again, leave the expense as "Everyday". '
+          'Otherwise the rule joins them again.',
         );
-        if (!fits) return;
+
+        if (!fits) {
+          await app.settle();
+          expect(note, findsNothing);
+          return;
+        }
+
+        await app.waitFor(note);
 
         await app.tap(find.text('Open the rules'));
         await app.waitFor(find.byType(RulesScreen));

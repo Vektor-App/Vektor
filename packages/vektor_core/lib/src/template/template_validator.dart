@@ -115,9 +115,18 @@ abstract final class TemplateValidator {
       text.trim().isNotEmpty &&
           text.length <= maxLength &&
           _canBeStored(text) &&
-          !_longNumber.hasMatch(text);
+          !_hasLongNumber(text);
 
-  static final _longNumber = RegExp(r'\d(?:[ -]?\d){7}');
+  /// Also with a mask, such as `411111******1111`.
+  static bool _hasLongNumber(String text) => _longNumber
+      .allMatches(text)
+      .any((number) => _digit.allMatches(number[0]!).length >= 4);
+
+  static final _digit = RegExp(r'\d');
+  static final _longNumber = RegExp(
+    r'[\d*•xXхХ](?:[\p{Z}\p{Pd}\p{Cf}.\-−/_]{0,3}[\d*•xXхХ]){7,}',
+    unicode: true,
+  );
 
   /// The name of an Android app. It gets into the name of a file and into the
   /// lists of the app.

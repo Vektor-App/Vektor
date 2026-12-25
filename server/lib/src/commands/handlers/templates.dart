@@ -23,10 +23,11 @@ class TemplatesHandler implements CommandHandler {
 
   Future<Object?> _save(ScopedDb db, SaveTemplate command) async {
     final SaveTemplate(:templateId, :template) = command;
-    await _checkTemplate(db, templateId);
+    final body = template.toJson();
+    await _checkTemplate(db, templateId, kind: body['kind']! as String);
 
     final id = templateId ?? _random.uuid();
-    await saveTemplate(db, id, body: template.toJson());
+    await saveTemplate(db, id, body: body);
 
     return {'templateId': id};
   }
@@ -44,7 +45,7 @@ class TemplatesHandler implements CommandHandler {
     ScopedDb db,
     SaveNotificationSource command,
   ) async {
-    await _checkTemplate(db, command.templateId);
+    await _checkTemplate(db, command.templateId, kind: 'notification');
 
     if (command.accountId case final id?) {
       final account = await findAccount(db, id);
@@ -81,9 +82,13 @@ class TemplatesHandler implements CommandHandler {
     return null;
   }
 
-  /// [id] is null when there is none.
-  static Future<void> _checkTemplate(ScopedDb db, String? id) async {
-    if (id != null && !await hasTemplate(db, id)) {
+  /// [id] is null when there is none. With [kind] it has to be of this kind.
+  static Future<void> _checkTemplate(
+    ScopedDb db,
+    String? id, {
+    String? kind,
+  }) async {
+    if (id != null && !await hasTemplate(db, id, kind: kind)) {
       throw const DomainError(DomainErrorCode.notFound);
     }
   }

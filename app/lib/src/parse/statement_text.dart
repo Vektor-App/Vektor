@@ -146,6 +146,46 @@ class StatementDates {
   }
 }
 
+/// The rows of a table. One with line breaks has as many cells as the header,
+/// and no line of it is a row of its own.
+Iterable<StatementRow> statementRows(StatementTemplate template, String text) {
+  final separator = template.separator!.character;
+  final width = headerWidth(template);
+  // Only whether it is a date.
+  final dates = StatementDates(template.dateFormat, LocalDate(9999, 12, 31));
+
+  bool isRow(String line, int count) {
+    final cells = tableRows(line, separator).firstOrNull?.cells ?? const [];
+
+    return cells.length >= count ||
+        filledWidth(cells) >= (width ?? count) ||
+        cells.length >= template.date &&
+            dates.read(cells[template.date - 1]) != null;
+  }
+
+  return tableRows(
+    text,
+    separator,
+    isOneRow: (row) =>
+        (width == null ||
+            row.cells.length >= width && filledWidth(row.cells) <= width) &&
+        !linesOf(row).skip(1).any((line) => isRow(line, row.cells.length)),
+  );
+}
+
+/// Of a table, null without a header.
+int? headerWidth(StatementTemplate template) => switch (template.header) {
+  final header? => tableRows(
+    header,
+    template.separator!.character,
+  ).firstOrNull?.cells.length,
+  null => null,
+};
+
+/// Without the empty cells at the end.
+int filledWidth(List<String> cells) =>
+    cells.lastIndexWhere((cell) => oneLine(cell).isNotEmpty) + 1;
+
 /// A row of a page, and where it is.
 typedef PageRow = ({StatementRow row, int page, double top, double bottom});
 

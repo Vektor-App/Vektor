@@ -114,7 +114,7 @@ bool hasHeader(StatementTemplate template, UnpackedFile file) {
       final separator = template.separator!.character;
       final isHeader = headerTest(header, separator);
 
-      return tableRows(text, separator).take(maxRowsToHeader).any(isHeader);
+      return statementRows(template, text).take(maxRowsToHeader).any(isHeader);
     case PdfFile(:final pages):
       return pageRows(
         pages.take(1).toList(),

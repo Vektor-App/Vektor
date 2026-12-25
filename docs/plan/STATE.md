@@ -302,7 +302,10 @@
 | 2026-12-25 | A bank that adds or moves a column makes the template unknown; when it is chosen by hand, the table is read from its first row | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-25 | A line in another currency, with a zero amount or with a future date is not imported and is shown as not read with the reason | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-25 | A balance that is not clearly the last one is not imported | orchestrator, to be confirmed by the user | design.md §4.6 |
-| 2026-12-25 | The texts by which a template is recognized cannot have 8 digits in a row: they get into the exported file | orchestrator, to be confirmed by the user | design.md §4.1 |
+| 2026-12-25 | The texts by which a template is recognized cannot have a number of 8 digits or more, also with spaces, dashes, dots or a mask in it, so no full date either: they get into the exported file | orchestrator, to be confirmed by the user | design.md §4.1 |
+| 2026-12-25 | A row of a statement with more cells than the header is shown as not read (`extraCells`); when the separator and the decimal sign are both a comma, so is an amount without a comma, also a whole one | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A row of a PDF with only a description that is too far below its line is shown as not read, it is not added to the line | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-25 | A template keeps its kind, and one of statements cannot read an app: `notFound` | orchestrator, to be confirmed by the user | design.md §4.3 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions

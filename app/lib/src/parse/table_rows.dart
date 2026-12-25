@@ -45,33 +45,58 @@ String? decodeTable(Uint8List bytes, TextEncoding encoding) {
 }
 
 /// The rows of a table that are not empty. A cell in quotes can have the
-/// [separator], doubled quotes and line breaks in it.
-Iterable<StatementRow> tableRows(String text, String separator) sync* {
+/// [separator], doubled quotes and line breaks in it. A quote that nobody has
+/// closed would take the rows below along, so [isOneRow] says whether a row with
+/// line breaks is one; else its quotes hold no line breaks.
+Iterable<StatementRow> tableRows(
+  String text,
+  String separator, {
+  bool Function(StatementRow row)? isOneRow,
+}) sync* {
   var lineNo = 1;
   var at = 0;
 
   while (at < text.length) {
-    final start = at;
-    final cells = <String>[];
-
-    while (true) {
-      final (cell, end) =
-          _quotedCell(text, at, separator) ?? _plainCell(text, at, separator);
-      cells.add(cell);
-      at = end;
-
-      if (at >= text.length || text[at] != separator) break;
-      at++;
+    var (row, end) = _rowAt(text, at, separator, lineNo, hasBreaks: true);
+    if (_lineBreak.hasMatch(row.text) && isOneRow != null && !isOneRow(row)) {
+      (row, end) = _rowAt(text, at, separator, lineNo, hasBreaks: false);
     }
 
-    final row = text.substring(start, at);
-    if (cells.any((cell) => plainBankText(cell).trim().isNotEmpty)) {
-      yield StatementRow(lineNo, row, cells);
+    if (row.cells.any((cell) => plainBankText(cell).trim().isNotEmpty)) {
+      yield row;
     }
 
-    lineNo += _lineBreak.allMatches(row).length + 1;
+    lineNo += _lineBreak.allMatches(row.text).length + 1;
+    at = end;
     if (at < text.length) at += text.startsWith('\r\n', at) ? 2 : 1;
   }
+}
+
+/// The lines of the file that the [row] is on.
+List<String> linesOf(StatementRow row) => row.text.split(_lineBreak);
+
+(StatementRow, int) _rowAt(
+  String text,
+  int start,
+  String separator,
+  int lineNo, {
+  required bool hasBreaks,
+}) {
+  final cells = <String>[];
+  var at = start;
+
+  while (true) {
+    final (cell, end) =
+        _quotedCell(text, at, separator, hasBreaks: hasBreaks) ??
+        _plainCell(text, at, separator);
+    cells.add(cell);
+    at = end;
+
+    if (at >= text.length || text[at] != separator) break;
+    at++;
+  }
+
+  return (StatementRow(lineNo, text.substring(start, at), cells), at);
 }
 
 (String, int) _plainCell(String text, int start, String separator) {
@@ -88,7 +113,12 @@ Iterable<StatementRow> tableRows(String text, String separator) sync* {
 
 /// Null when the quote does not end at the end of the cell: then it is a part of
 /// a text such as `"Shop" Ltd`, and must not swallow the rows below.
-(String, int)? _quotedCell(String text, int start, String separator) {
+(String, int)? _quotedCell(
+  String text,
+  int start,
+  String separator, {
+  required bool hasBreaks,
+}) {
   if (start >= text.length || text[start] != '"') return null;
 
   var end = text.indexOf('"', start + 1);
@@ -105,7 +135,10 @@ Iterable<StatementRow> tableRows(String text, String separator) sync* {
     return null;
   }
 
-  return (text.substring(start + 1, end).replaceAll('""', '"'), next);
+  final cell = text.substring(start + 1, end);
+  if (!hasBreaks && _lineBreak.hasMatch(cell)) return null;
+
+  return (cell.replaceAll('""', '"'), next);
 }
 
 final _lineBreak = RegExp(r'\r\n|\r|\n');

@@ -75,6 +75,19 @@ void main() {
       ('a long header', _csv, {'header': long}, 'header'),
       ('half of a character', _csv, {'header': 'a\uD800'}, 'header'),
       ('a card in the header', _pdf, {'header': 'No 4000 0000 00'}, 'header'),
+      for (final (name, text) in [
+        ('spaces', '4111 1111 1111 1111'),
+        ('no-break spaces', '4111\u00A01111\u00A01111\u00A01111'),
+        ('narrow spaces', '4111\u202F1111\u202F1111\u202F1111'),
+        ('dashes', '4111–1111—1111‑1111'),
+        ('dots', '4111.1111.1111.1111'),
+        ('hidden marks', '4111\u200B1111\u200B1111'),
+        ('a mask', '411111******1111'),
+        ('a mask with spaces', '4111 11** **** 1111'),
+        ('another mask', '4111xxxxxxxx1111'),
+        ('dots of a mask', '•••• •••• •••• 1111'),
+      ])
+        ('a card with $name', _pdf, {'header': 'Card $text'}, 'header'),
       ('a long file name', _csv, {'fileName': 'a' * 201}, 'fileName'),
       ('an account in the name', _csv, {'fileName': 'a_12345678'}, 'fileName'),
       ('a table without an encoding', _csv, {'encoding': null}, 'encoding'),
@@ -148,6 +161,18 @@ void main() {
       ),
     ]) {
       expect(_errors(_with(json, changes)), [field], reason: name);
+    }
+  });
+
+  test('numbers that are no cards can be in the texts', () {
+    for (final header in [
+      'Statement 2026',
+      'Date;Amount 1;Amount 2;Amount 3;Fee 100 %;Rate 20.5',
+      '1;2;3;4;5;6;7;8;9;10',
+      '***** Statement *****',
+      'Tax ** 23 %',
+    ]) {
+      expect(_errors(_with(_csv, {'header': header})), isEmpty, reason: header);
     }
   });
 

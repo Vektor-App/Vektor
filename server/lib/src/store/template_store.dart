@@ -3,10 +3,14 @@ import 'package:postgres/postgres.dart';
 import 'change_log.dart';
 import 'scoped_db.dart';
 
-Future<bool> hasTemplate(ScopedDb db, String id) async {
+/// With [kind] only one of this kind.
+Future<bool> hasTemplate(ScopedDb db, String id, {String? kind}) async {
   final rows = await db.query(
-    r'SELECT 1 FROM templates WHERE user_id = $1::uuid AND id = $2::uuid',
-    [db.userId.value, id],
+    r'''
+    SELECT 1 FROM templates
+    WHERE user_id = $1::uuid AND id = $2::uuid AND kind = coalesce($3, kind)
+    ''',
+    [db.userId.value, id, kind],
   );
 
   return rows.isNotEmpty;

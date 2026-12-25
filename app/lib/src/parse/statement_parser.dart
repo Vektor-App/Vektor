@@ -20,6 +20,9 @@ enum UnparsedReason {
   otherCurrency,
   noDate,
 
+  /// More cells than the header has: which one is the amount is not clear.
+  extraCells,
+
   /// One that is only planned.
   futureDate,
 }
@@ -222,8 +225,14 @@ class _Reading {
     final text => phrase(text),
   };
 
-  /// The texts of the rows with the balance.
-  final _balanceTexts = <String>[];
+  /// The cells of a table that has a header.
+  late final _width = _template.fileType == StatementFileType.csv
+      ? headerWidth(_template)
+      : null;
+
+  /// The texts after [_balanceAfter], each with its row. `isInAmount`: the
+  /// number is in the column of the amounts.
+  final _balanceTexts = <({_Record? record, String text, bool isInAmount})>[];
 
   ParsedStatement read(List<UnpackedFile> files) {
     final file =
@@ -235,6 +244,15 @@ class _Reading {
       PlainFile(:final bytes) => _ofTable(bytes),
       PdfFile(:final pages) => _ofPages(pages),
     };
+    final days = [
+      for (final _Record(:row, :date) in records)
+        if (date != null && date.compareTo(_today) <= 0 && !_isForeign(row))
+          date,
+    ]..sort();
+    final period = days.isEmpty ? null : (from: days.first, to: days.last);
+    final (balance, ofBalance) = _balanceAfter == null
+        ? (_balanceInColumn(records, period?.to), const <_Record>{})
+        : _balanceInText(period?.to);
     final lines = <ImportLine>[];
     final unparsed = <UnparsedLine>[];
     final ids = <String, int>{};
@@ -250,6 +268,8 @@ class _Reading {
     }
 
     for (final record in records) {
+      if (ofBalance.contains(record)) continue;
+
       final _Record(:row, :date, :amount) = record;
       final reason =
           record.reason ??
@@ -290,19 +310,16 @@ class _Reading {
       );
     }
 
-    final days = [
-      for (final _Record(:date) in records)
-        if (date != null && date.compareTo(_today) <= 0) date,
-    ]..sort();
-    final period = days.isEmpty ? null : (from: days.first, to: days.last);
+    // The columns are somewhere else then.
+    if (file is PdfFile && lines.isEmpty && unparsed.isEmpty) {
+      throw const Unreadable(UnreadableReason.wrongTemplate);
+    }
 
     return ParsedStatement(
       lines: lines,
       unparsed: unparsed,
       period: period,
-      balance: _balanceAfter == null
-          ? _balanceInColumn(records, period?.to)
-          : _balanceInText(period?.to),
+      balance: balance,
     );
   }
 
@@ -315,10 +332,10 @@ class _Reading {
     final rows = <StatementRow>[];
     var isBelow = false;
 
-    for (final row in tableRows(text, separator)) {
+    for (final row in statementRows(_template, text)) {
       if (!isBelow && rows.length < maxRowsToHeader && isHeader(row)) {
         for (final above in rows) {
-          _takeBalance(_textOf(above));
+          _findBalance(null, _textOf(above));
         }
         rows.clear();
         isBelow = true;
@@ -329,12 +346,16 @@ class _Reading {
       _checkCount(rows.length);
     }
 
-    return [
-      for (final row in rows)
-        if (_recordOf(row) case final record
-            when _isComplete(record) || !_takeBalance(_textOf(row)))
-          record,
-    ];
+    if (!isBelow && rows.isEmpty) {
+      throw const Unreadable(UnreadableReason.wrongTemplate);
+    }
+
+    final records = [for (final row in rows) _recordOf(row)];
+    for (final record in records) {
+      _findBalance(record, _textOf(record.row));
+    }
+
+    return records;
   }
 
   /// What is neither a transaction nor a part of one is not a line: a page has
@@ -342,24 +363,40 @@ class _Reading {
   List<_Record> _ofPages(List<PdfPage> pages) {
     final records = <_Record>[];
     PageRow? last;
+    // Has lines already, and the balance under them has not come.
+    int? tablePage;
 
     for (final place in pageRows(pages, _template.columnStarts!)) {
       final record = _recordOf(place.row);
       // Also one that cannot be read: it must not get lost.
       final hasAmount = _amountText(place.row).contains(_digit);
+      final isLine = record.date != null || hasAmount;
 
-      if (!_isComplete(record) && _takeBalance(place.row.text)) {
+      final isShown = isLine || tablePage == place.page;
+
+      if (_findBalance(isShown ? record : null, place.row.text)) {
+        if (isShown) records.add(record);
         last = null;
-      } else if (record.date != null || hasAmount) {
+        tablePage = null;
+      } else if (isLine) {
         records.add(record);
-        _checkCount(records.length);
         last = place;
+        tablePage = place.page;
       } else if (last != null && _goesOn(last, place)) {
         records.last.description.addAll(record.description);
         last = place;
+      } else if (tablePage == place.page &&
+          (_hasOnlyDescription(place.row) ||
+              _cell(place.row, _template.date).contains(_digit))) {
+        // Too far from the line to be a part of it for sure, or with a day that
+        // cannot be read.
+        records.add(record);
+        last = null;
       } else {
         last = null;
       }
+
+      _checkCount(records.length);
     }
 
     return records;
@@ -369,8 +406,12 @@ class _Reading {
   bool _goesOn(PageRow row, PageRow next) =>
       row.page == next.page &&
       next.top - row.bottom < next.bottom - next.top &&
-      _cell(next.row, _template.date).isEmpty &&
-      _amountText(next.row).isEmpty;
+      _hasOnlyDescription(next.row);
+
+  bool _hasOnlyDescription(StatementRow row) =>
+      _cell(row, _template.date).isEmpty &&
+      _amountText(row).isEmpty &&
+      _template.description.any((column) => _cell(row, column).isNotEmpty);
 
   static void _checkCount(int count) {
     if (count > maxImportLines) {
@@ -378,11 +419,10 @@ class _Reading {
     }
   }
 
-  static bool _isComplete(_Record record) =>
-      record.date != null && record.reason == null;
-
   _Record _recordOf(StatementRow row) {
-    final (amount, reason) = _amountOf(row);
+    final (amount, reason) = _isWider(row)
+        ? (null, UnparsedReason.extraCells)
+        : _amountOf(row);
 
     return _Record(
       row,
@@ -415,7 +455,7 @@ class _Reading {
       final text = _cell(row, column);
       if (!text.contains(_digit)) return null;
 
-      final found = statementAmount(text, _currency, _template.decimal);
+      final found = _money(text);
       isOther |= found.isOther;
       isWrong |= found.money == null;
 
@@ -446,11 +486,7 @@ class _Reading {
           : zero - expense;
     }
 
-    final currency = _cell(row, _template.currency);
-    if (_template.currency != null &&
-        !currenciesOf(currency).contains(_currency.code)) {
-      isOther = true;
-    }
+    if (_isForeign(row)) isOther = true;
 
     if (amount == null && !isOther || isWrong && !isOther) {
       return (null, UnparsedReason.noAmount);
@@ -462,7 +498,30 @@ class _Reading {
         : (amount, null);
   }
 
+  /// Than the header: its cells are not in their columns.
+  bool _isWider(StatementRow row) =>
+      _width != null && filledWidth(row.cells) > _width;
+
+  /// The template says that the row is in another currency.
+  bool _isForeign(StatementRow row) =>
+      _template.currency != null &&
+      !_isWider(row) &&
+      !currenciesOf(_cell(row, _template.currency)).contains(_currency.code);
+
+  ({Money? money, bool isOther}) _money(String text) {
+    final found = statementAmount(text, _currency, _template.decimal);
+
+    // `-5,50` without quotes is two cells of such a table, and `-5` can be the
+    // first of them.
+    return _template.separator == ColumnSeparator.comma &&
+            _template.decimal == DecimalSign.comma &&
+            !text.contains(',')
+        ? (money: null, isOther: found.isOther)
+        : found;
+  }
+
   /// The balance of the newest line, if that is of the last day of the file.
+  /// The lines in another currency are of another balance.
   StatementBalance? _balanceInColumn(List<_Record> records, LocalDate? last) {
     if (_template.balance == null) return null;
 
@@ -471,63 +530,83 @@ class _Reading {
             // Such as a total under the table.
             .where(
               (record) =>
-                  record.date != null ||
-                  _cell(record.row, _template.balance).isNotEmpty,
+                  !_isForeign(record.row) &&
+                  (record.date != null ||
+                      _cell(record.row, _template.balance).isNotEmpty),
             )
             .firstOrNull;
-    if (newest == null || newest.date == null || newest.date != last) {
+    if (newest == null ||
+        newest.date == null ||
+        newest.date != last ||
+        newest.reason == UnparsedReason.otherCurrency ||
+        newest.reason == UnparsedReason.extraCells) {
       return null;
     }
 
-    final amount = statementAmount(
-      _cell(newest.row, _template.balance),
-      _currency,
-      _template.decimal,
-    ).money;
+    final amount = _money(_cell(newest.row, _template.balance)).money;
 
     return amount == null ? null : (amount: amount, date: last!);
   }
 
   static String _textOf(StatementRow row) => row.cells.join(' ');
 
-  /// Keeps the text of a [row] if it is the one with the balance.
-  bool _takeBalance(String row) {
-    final text = oneLine(row);
-    final match = _balanceAfter?.firstMatch(text);
-    if (match == null) return false;
+  /// Whether a row with [rowText] can name the balance. A row with a day is a
+  /// transaction, also when the day or the amount cannot be read. [record] is
+  /// null for a row that is no line anyway.
+  bool _findBalance(_Record? record, String rowText) {
+    final after = _balanceAfter;
+    final row = oneLine(rowText);
+    final match = after?.firstMatch(row);
+    if (after == null || match == null) return false;
 
-    _balanceTexts.add(text.substring(match.end));
+    final text = row.substring(match.end);
+    if (!text.contains(_digit)) return false;
+
+    if (record != null) {
+      final day = _cell(record.row, _template.date);
+      if (day.contains(_digit) && !after.hasMatch(day)) return false;
+    }
+
+    _balanceTexts.add((
+      record: record,
+      text: text,
+      isInAmount: record != null && _amountText(record.row).contains(_digit),
+    ));
 
     return true;
   }
 
-  /// At the end of the day that the text names, else of the [last] one. Null when
-  /// the statement has several.
-  StatementBalance? _balanceInText(LocalDate? last) {
+  /// At the end of the day that the text names, else of the [last] one, and the
+  /// rows that it was taken from. Null when the statement has several.
+  (StatementBalance?, Set<_Record>) _balanceInText(LocalDate? last) {
+    const none = (null, <_Record>{});
     final found = <StatementBalance>{};
+    final rows = <_Record>{};
 
-    for (final text in _balanceTexts) {
+    for (final (:record, :text, :isInAmount) in _balanceTexts) {
       final (day, rest) = _dates.take(text);
-      final from = rest.indexOf(
-        RegExp(r'[+\-−–]? ?(?:\p{Sc} ?)?\d', unicode: true),
-      );
-      if (from < 0) continue;
-
-      final amount = statementAmount(
-        rest.substring(from),
-        _currency,
-        _template.decimal,
-      ).money;
-      final date = day ?? last;
-      if (amount == null || date == null || date.compareTo(_today) > 0) {
-        return null;
+      final from = rest.indexOf(_number);
+      // `Balance shop; -5.00` without a day is a transaction.
+      if (from < 0 || isInAmount && rest.substring(0, from).contains(_letter)) {
+        continue;
       }
 
-      found.add((amount: amount, date: date));
+      final amount = _money(rest.substring(from));
+      if (amount.isOther) continue;
+
+      final date = day ?? last;
+      if (amount.money == null || date == null || date.compareTo(_today) > 0) {
+        return none;
+      }
+
+      found.add((amount: amount.money!, date: date));
+      if (record != null) rows.add(record);
     }
 
-    return found.length == 1 ? found.single : null;
+    return found.length == 1 ? (found.single, rows) : none;
   }
 }
 
+final _number = RegExp(r'[+\-−–]? ?(?:\p{Sc} ?)?\d', unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
 final _digit = RegExp(r'\d');

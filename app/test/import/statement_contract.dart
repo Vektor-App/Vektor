@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -105,11 +106,26 @@ void testStatements(
     today: LocalDate(2026, 12, 20),
   );
 
-  /// The [rows] under the header of [_table].
+  /// The [rows] under the header of [_table], with a name for every column that
+  /// the template uses.
   Future<ParsedStatement> parseRows(
     List<String> rows, [
     Map<String, Object?> changes = const {},
-  ]) => parse(_with(_table, changes), _file([_header, ...rows].join('\n')));
+  ]) {
+    final last = [
+      for (final column in changes.values)
+        if (column is int) column else if (column is List<int>) ...column,
+    ].fold(3, max);
+    final header = [
+      _header,
+      for (var column = 4; column <= last; column++) 'Column $column',
+    ].join(';');
+
+    return parse(
+      _with(_table, {'header': header, ...changes}),
+      _file([header, ...rows].join('\n')),
+    );
+  }
 
   test('S-17a a PDF with the right password is parsed', () async {
     final unpacked = await unpack(
@@ -252,7 +268,34 @@ void testStatements(
   });
 
   test('S-17e a file that the template is not for is told', () async {
+    final page = Unpacked([
+      PdfFile(null, [
+        _pageOf([
+          [(150, 'Grocery store')],
+          [(50, '2026-12-01'), (150, 'Shop'), (400, '-1.00')],
+          [(50, 'Balance on 2026-12-01: 5.00')],
+        ]),
+      ]),
+    ], SignatureCheck.none);
+    expect((await parse(_with(_page), page)).lines, hasLength(1));
+
     for (final (template, unpacked) in [
+      // The columns are somewhere else.
+      (
+        _with(_page, {
+          'columnStarts': [500, 520, 540],
+        }),
+        page,
+      ),
+      (
+        _with(_page, {
+          'columnStarts': [500, 520, 540],
+          'balanceAfter': 'Balance',
+        }),
+        page,
+      ),
+      (_with(_table), _file('')),
+      (_with(_table), _file('\n;;\n')),
       (_with(_page), _file(_header)),
       (_with(_table), const Unpacked([], SignatureCheck.none)),
       // Not UTF-8.
@@ -277,6 +320,14 @@ void testStatements(
         throwsUnreadable(UnreadableReason.wrongTemplate),
       );
     }
+  });
+
+  test('a month without transactions is not a wrong file', () async {
+    final statement = await parse(_with(_table), _file(_header));
+
+    expect(statement.lines, isEmpty);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.period, isNull);
   });
 
   test('S-17k what takes too long is told', () async {
@@ -421,6 +472,101 @@ void testStatements(
       ('2026-12-05', -500, '"Bar'),
     ]);
     expect(statement.lines.map((line) => line.lineNo), [2, 4, 5, 6, 7]);
+  });
+
+  test('a quote that is not closed takes no other row along', () async {
+    final statement = await parseRows([
+      '2026-12-01;"Pyaterochka trunc;-5.00',
+      '2026-12-02;Rent;-700.00',
+      '2026-12-03;TV 55";-100.00',
+      '2026-12-04;"Shop;-1.00',
+      '2026-12-32;Bad day;-2.00',
+      'a total 5";',
+      '2026-12-05;"Two rows',
+      'of text";-3.00;',
+      '2026-12-06;"Without an amount',
+      '2026-12-07',
+      'end";-4.00',
+    ]);
+
+    expect(_brief(statement), [
+      ('2026-12-01', -500, '"Pyaterochka trunc'),
+      ('2026-12-02', -70000, 'Rent'),
+      ('2026-12-03', -10000, 'TV 55"'),
+      ('2026-12-04', -100, '"Shop'),
+      ('2026-12-05', -300, 'Two rows of text'),
+    ]);
+    expect(_left(statement), [
+      (6, 'noDate'),
+      (7, 'noAmount'),
+      (10, 'noAmount'),
+      (11, 'noAmount'),
+      (12, 'noAmount'),
+    ]);
+  });
+
+  test('a row with line breaks has the cells of the header', () async {
+    Future<List<Object?>> left(List<String> rows) async =>
+        _left(await parseRows(rows));
+
+    // Too few, too many.
+    final few = await parseRows(['2026-12-01;"Shop;-4.00', 'Total 5"']);
+    expect(_brief(few), [('2026-12-01', -400, '"Shop')]);
+    expect(_left(few), [(3, 'noAmount')]);
+    expect(await left(['2026-12-01;Shop;-1.00;"A note', 'of text"']), [
+      (2, 'extraCells'),
+      (3, 'noAmount'),
+    ]);
+
+    // A row in it, with a day that cannot be read.
+    for (final (row, end) in [
+      ('2026-13-01;Rent;', ''),
+      ('2026-13-01;Rent;-7.00', ';'),
+    ]) {
+      final statement = await parseRows([
+        '2026-12-01;"Shop;-1.00',
+        row,
+        'x";-2.00$end',
+      ]);
+      expect(_brief(statement), [('2026-12-01', -100, '"Shop')]);
+      expect(statement.unparsed.map((line) => line.lineNo), [3, 4]);
+    }
+  });
+
+  test('a row with more cells than the header is not read', () async {
+    const commas = {
+      'header': 'Date,Text,Amount',
+      'separator': 'comma',
+      'decimal': 'comma',
+    };
+    Future<ParsedStatement> read(
+      List<String> rows, [
+      Map<String, Object?> changes = const {},
+    ]) => parse(
+      _with(_table, {...commas, ...changes}),
+      _file(['Date,Text,Amount', ...rows].join('\n')),
+    );
+
+    final statement = await read([
+      '2026-12-01,Shop,-5,50',
+      '2026-12-01,,-5,50',
+      '2026-12-01,Shop,"-5,50",',
+      '2026-12-01,Shop,-5',
+    ]);
+    expect(_brief(statement), [('2026-12-01', -550, 'Shop')]);
+    expect(_left(statement), [
+      (2, 'extraCells'),
+      (3, 'extraCells'),
+      (5, 'noAmount'),
+    ]);
+
+    // Without the header the row has just enough cells.
+    final headless = await read(
+      ['2026-12-01,Shop,-5,50'],
+      {'header': null, 'fileName': 'x'},
+    );
+    expect(headless.lines, isEmpty);
+    expect(headless.unparsed, hasLength(2));
   });
 
   test('the ends of the lines of every system are known', () async {
@@ -582,6 +728,87 @@ void testStatements(
     expect(await balance([first, second, '2026-12-21;C;-1.00;7.00']), isNull);
   });
 
+  test('a balance is not that of another currency', () async {
+    Future<StatementBalance?> balance(List<String> rows) async =>
+        (await parseRows(rows, {
+          'balance': 4,
+          'balanceLine': 'last',
+          'currency': 5,
+        })).balance;
+    const mine = '2026-12-01;A;-1.00;100.00;EUR';
+
+    for (final day in ['01', '02']) {
+      expect(await balance([mine, '2026-12-$day;B;-1.00;999.00;USD']), (
+        amount: Money(10000, currencies['EUR']!),
+        date: LocalDate(2026, 12, 1),
+      ));
+    }
+
+    // One cell too many: which one is the balance is not clear.
+    expect(await balance([mine, '2026-12-01;B;-1;50;999.00;EUR']), isNull);
+
+    // It is of this account, so the balance before it is out of date.
+    expect(
+      (await parseRows(
+        ['2026-12-01;A;-1.00;100.00', '2026-12-01;B;-1.00 USD;999.00'],
+        {'balance': 4, 'balanceLine': 'last'},
+      )).balance,
+      isNull,
+    );
+  });
+
+  test('a transaction that names the balance is not the balance', () async {
+    final statement = await parseRows(
+      [
+        '2026-12-01;Saldo shop;-1.00',
+        '2026-12-02;Transfer from Saldo savings;-5.00 USD',
+        '2026-12-02;Saldo club;5.00-',
+        '2026-12-32;Saldo;-6.00',
+        ';Saldo club;-7.00',
+        '31.02;Saldo;',
+        'Saldo;;',
+        'Saldo on 2026-12-19: 8.00;;',
+      ],
+      {'balanceAfter': 'Saldo'},
+    );
+
+    expect(_brief(statement), [('2026-12-01', -100, 'Saldo shop')]);
+    expect(_left(statement), [
+      (3, 'otherCurrency'),
+      (4, 'noAmount'),
+      (5, 'noDate'),
+      (6, 'noDate'),
+      (7, 'noAmount'),
+      (8, 'noAmount'),
+    ]);
+    expect(statement.balance, (
+      amount: Money(800, currencies['EUR']!),
+      date: LocalDate(2026, 12, 19),
+    ));
+
+    // What is not taken is shown.
+    final two = await parseRows(
+      ['2026-12-01;Shop;-1.00', ';Saldo;8.00', ';Saldo;9.00'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(two.balance, isNull);
+    expect(_left(two), [(3, 'noDate'), (4, 'noDate')]);
+
+    final dollars = await parseRows(
+      ['2026-12-01;Shop;-1.00', ';Saldo;8.00', ';Saldo;9.00 USD'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(dollars.balance!.amount.minor, 800);
+    expect(_left(dollars), [(4, 'otherCurrency')]);
+
+    final one = await parseRows(
+      ['2026-12-01;Shop;-1.00', ';Saldo;8.00'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(one.balance!.amount.minor, 800);
+    expect(one.unparsed, isEmpty);
+  });
+
   test('a balance after a text needs one answer', () async {
     Future<StatementBalance?> balance(List<String> texts) async =>
         (await parseRows(
@@ -629,6 +856,7 @@ void testStatements(
             [(150, 'Example Bank')],
             [(50, '17.12'), (150, 'Salary'), (390, '1'), (400, '500.00')],
             [(50, 'Total'), (150, 'of the page')],
+            [(50, '32.12'), (150, 'A wrong day')],
             [(150, 'Without a day'), (400, '1.00-')],
             [(50, '16.12'), (150, 'Without an amount')],
             [(1, 'Closing balance'), (400, '10.12')],
@@ -643,11 +871,61 @@ void testStatements(
       ('2026-12-17', 150000, 'Salary'),
     ]);
     expect(statement.lines.map((line) => line.lineNo), [3, 6, 8]);
-    expect(_left(statement), [(10, 'noAmount'), (11, 'noAmount')]);
+    expect(_left(statement), [
+      (5, 'noAmount'),
+      (10, 'noAmount'),
+      (11, 'noAmount'),
+      (12, 'noAmount'),
+    ]);
     expect(statement.balance, (
       amount: Money(1012, currencies['EUR']!),
       date: LocalDate(2026, 12, 18),
     ));
+  });
+
+  test('a page: a description that names the balance stays', () async {
+    final statement = await parse(
+      _with(_page, {'balanceAfter': 'Saldo'}),
+      Unpacked([
+        PdfFile(null, [
+          _pageOf([
+            [(150, 'Grocery store')],
+            [(50, '2026-12-01'), (150, 'Transfer from'), (400, '-1.00')],
+            [(150, 'Saldo savings')],
+            [(50, '2026-12-01'), (150, 'Shop'), (400, '-2.00')],
+            [(50, 'Saldo: 7.00')],
+          ]),
+        ]),
+      ], SignatureCheck.none),
+    );
+
+    expect(_brief(statement), [
+      ('2026-12-01', -100, 'Transfer from Saldo savings'),
+      ('2026-12-01', -200, 'Shop'),
+    ]);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.balance?.amount.minor, 700);
+  });
+
+  test('a page: of two balances none is taken, and both are shown', () async {
+    final statement = await parse(
+      _with(_page, {'balanceAfter': 'Saldo'}),
+      Unpacked([
+        PdfFile(null, [
+          _pageOf([
+            [(150, 'Grocery store')],
+            [(50, '2026-12-01'), (150, 'Shop'), (400, '-1.00')],
+            [(50, 'Saldo: 2.00')],
+            [(50, '2026-12-01'), (150, 'Shop'), (400, '-2.00')],
+            [(50, 'Saldo: 7.00')],
+          ]),
+        ]),
+      ], SignatureCheck.none),
+    );
+
+    expect(statement.lines, hasLength(2));
+    expect(statement.balance, isNull);
+    expect(_left(statement), [(3, 'noAmount'), (5, 'noAmount')]);
   });
 
   group('the template is found', () {

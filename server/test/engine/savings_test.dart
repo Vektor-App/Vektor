@@ -108,6 +108,7 @@ UserState _january({
   planItems: [_schedule, ...plan],
   payouts: [
     ConfirmedPayout(
+      amount: eur(2000),
       id: 'payout',
       dates: (expected: day(opened), actual: day(actual ?? opened)),
     ),
@@ -531,6 +532,7 @@ void main() {
     test('a deviation changes this period only', () {
       Deviation of(String itemId, DeviationChange change, [String? period]) =>
           Deviation(
+            id: 'deviation',
             periodId: period ?? 'period',
             item: ItemRef(itemId),
             change: change,
@@ -1110,6 +1112,7 @@ void main() {
           ],
           payouts: [
             ConfirmedPayout(
+              amount: eur(2000),
               id: 'payout',
               dates: (expected: day('2027-12-31'), actual: day('2027-12-31')),
             ),

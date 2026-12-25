@@ -79,6 +79,7 @@ void main() {
       (const Skip(), '300 skipped'),
     ]) {
       final deviation = Deviation(
+        id: 'deviation',
         periodId: 'initial',
         item: ItemRef(_rent, day('12-08')),
         change: change,

@@ -10,6 +10,7 @@ import 'everyday_spending.dart';
 import 'forecaster.dart';
 import 'hints.dart';
 import 'payment_matcher.dart';
+import 'payout_matcher.dart';
 import 'savings_ledger.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
@@ -92,6 +93,7 @@ class FeedBuilder {
         everydayLeft: everydayLeft,
         payments: CanSpendCalculator.markablePayments(state, today),
         reserve: reserve,
+        allocation: Forecaster.allocationView(state, today),
       ),
       canSpend: canSpend,
       payouts: payouts,
@@ -112,7 +114,10 @@ class FeedBuilder {
             ))
           const LineNotSet(),
       ],
-      suggestions: PaymentMatcher.suggestions(state, canSpend, today),
+      suggestions: [
+        ?PayoutMatcher.suggestion(state, today),
+        ...PaymentMatcher.suggestions(state, canSpend, today),
+      ],
       hints: Hints.compute(state, today),
     );
   }

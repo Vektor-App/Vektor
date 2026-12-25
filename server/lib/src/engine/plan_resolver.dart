@@ -55,6 +55,29 @@ abstract final class PlanResolver {
       if (!item.isArchived) item.id: ?item.at(date),
   });
 
+  /// [current] with the deviations of the everyday spending and of the line.
+  static Plan ofPeriod(UserState state, LocalDate today) {
+    final plan = current(state, today);
+
+    return Plan({
+      for (final MapEntry(key: id, value: data) in plan.items.entries)
+        id: switch (data) {
+          EverydaySpending(:final amount) => EverydaySpending(
+            _changed(state, id, amount),
+          ),
+          PeopleLine(:final amount) => PeopleLine(_changed(state, id, amount)),
+          _ => data,
+        },
+    });
+  }
+
+  static Money _changed(UserState state, String itemId, Money amount) =>
+      switch (PeriodCalendar.deviationOf(state, itemId)?.change) {
+        Skip() => Money(0, state.currency),
+        SetAmount(:final amount) => amount,
+        _ => amount,
+      };
+
   /// The plan of the open period. Until its next payout is confirmed, that is
   /// the plan of the day before the payout.
   static Plan current(UserState state, LocalDate today) {

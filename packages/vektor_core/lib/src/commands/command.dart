@@ -1,6 +1,9 @@
 import '../assignment/assignment.dart';
 import '../money/currency.dart';
 import '../money/money.dart';
+import '../plan/closing_mark.dart';
+import '../plan/deviation_change.dart';
+import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../template/template.dart';
@@ -316,6 +319,23 @@ class UndoPlanVersion extends Command {
   final String versionId;
 }
 
+/// Changes one plan item in the open period only, without a version (UC-10.5).
+class SetDeviation extends Command {
+  const SetDeviation(
+    super.id, {
+    required this.periodId,
+    required this.item,
+    required this.change,
+    this.reason,
+  });
+
+  /// The one that was open for the user: another device may have closed it.
+  final String periodId;
+  final ItemRef item;
+  final DeviationChange change;
+  final String? reason;
+}
+
 /// Says what happened to a mandatory payment of one date (UC-4).
 class MarkPayment extends Command {
   const MarkPayment(
@@ -332,6 +352,41 @@ class MarkPayment extends Command {
 
   /// What it was paid with. Only of a paid one.
   final String? transactionId;
+}
+
+/// Closes the open period and opens the next one, or the first after the initial
+/// one (UC-9). Repeated, also with other content, it changes nothing: the payout
+/// of [expectedDate] is confirmed once.
+class ConfirmPayout extends Command {
+  const ConfirmPayout(
+    super.id, {
+    required this.expectedDate,
+    required this.amount,
+    required this.actualDate,
+    this.transactionId,
+    required this.closingMarks,
+    this.deviations = const [],
+    this.surplusTo,
+  });
+
+  /// The date by which the payout is known.
+  final LocalDate expectedDate;
+  final Money amount;
+
+  /// The first day of the new period.
+  final LocalDate actualDate;
+
+  /// The inflow, when it is recorded.
+  final String? transactionId;
+
+  /// An open item without one stays in the closed period as not marked.
+  final List<ClosingMark> closingMarks;
+
+  /// Of the period that the payout opens.
+  final List<(ItemRef, DeviationChange)> deviations;
+
+  /// Where what is not allocated goes, or a part of it.
+  final Split? surplusTo;
 }
 
 /// What the transaction must be in the "review" queue for a command to apply.

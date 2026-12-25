@@ -7,6 +7,7 @@ export 'src/commands/move_to.dart';
 export 'src/commands/parsed_notification.dart';
 export 'src/device_id.dart';
 export 'src/errors/domain_error.dart';
+export 'src/feed_view/allocation_view.dart';
 export 'src/feed_view/can_spend_view.dart';
 export 'src/feed_view/feed_view.dart';
 export 'src/feed_view/hints_view.dart';

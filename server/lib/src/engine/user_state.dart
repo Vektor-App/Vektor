@@ -87,7 +87,7 @@ class UserState {
   PeriodRef? get openPeriod =>
       periods.where((period) => period.end == null).firstOrNull;
 
-  List<Transaction> transactionsOf(String accountId) =>
+  List<Transaction> transactionsOf(String? accountId) =>
       _countedTransactions[accountId] ?? const [];
 
   bool isDismissed(String a, String b) =>
@@ -344,6 +344,7 @@ class PeriodRef {
     this.end,
     this.payoutId,
     this.nextExpectedDate,
+    this.contributions = const {},
   });
 
   final String id;
@@ -358,37 +359,65 @@ class PeriodRef {
 
   /// Null without a payout schedule.
   final LocalDate? nextExpectedDate;
+
+  /// As they were allocated when the period opened, before the deviations, by
+  /// plan item.
+  final Map<String, Money> contributions;
 }
 
 /// Without [actual] the payout is not confirmed.
 typedef PayoutDates = ({LocalDate expected, LocalDate? actual});
 
 class ConfirmedPayout {
-  const ConfirmedPayout({required this.id, required this.dates});
+  const ConfirmedPayout({
+    required this.id,
+    required this.dates,
+    required this.amount,
+  });
 
   final String id;
   final PayoutDates dates;
+  final Money amount;
 }
 
 enum MarkKind { paid, skipped, outside, carried, notMarked }
 
 class ItemMark {
-  const ItemMark({required this.item, required this.kind, this.transactionId});
+  const ItemMark({
+    required this.item,
+    required this.kind,
+    this.transactionId,
+    this.periodId,
+    this.carriedTo,
+    this.isAfterPayout = false,
+  });
 
   final ItemRef item;
   final MarkKind kind;
 
   /// What the payment was paid with.
   final String? transactionId;
+
+  /// The period of the date. Null while that is not open.
+  final String? periodId;
+
+  /// The next period, when the item was open at the end of its own one and the
+  /// user has carried it over. The mark is then that of this next period.
+  final String? carriedTo;
+
+  /// Set after the last payout was confirmed.
+  final bool isAfterPayout;
 }
 
 class Deviation {
   const Deviation({
+    required this.id,
     required this.periodId,
     required this.item,
     required this.change,
   });
 
+  final String id;
   final String periodId;
   final ItemRef item;
   final DeviationChange change;

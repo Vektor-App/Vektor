@@ -4,6 +4,9 @@ import '../assignment/assignment.dart';
 import '../errors/domain_error.dart';
 import '../json_reader.dart';
 import '../limits.dart';
+import '../plan/closing_mark.dart';
+import '../plan/deviation_change.dart';
+import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../template/template.dart';
@@ -33,10 +36,12 @@ abstract final class CommandCodec {
           'revisePlanItem' => _revisePlanItem,
           'deletePlanItem' => _deletePlanItem,
           'undoPlanVersion' => _undoPlanVersion,
+          'setDeviation' => _setDeviation,
           'archiveGoal' => _archiveGoal,
           'saveTransferRule' => _saveTransferRule,
           'deleteTransferRule' => _deleteTransferRule,
           'markPayment' => _markPayment,
+          'confirmPayout' => _confirmPayout,
           'assign' => _assign,
           'unassign' => _unassign,
           'markEveryday' => _markEveryday,
@@ -185,6 +190,15 @@ abstract final class CommandCodec {
         'undoPlanVersion',
         {'itemId': command.itemId, 'versionId': command.versionId},
       ),
+      SetDeviation() => (
+        'setDeviation',
+        {
+          'periodId': command.periodId,
+          'item': command.item.toJson(),
+          'change': command.change.toJson(),
+          'reason': ?command.reason,
+        },
+      ),
       MarkPayment() => (
         'markPayment',
         {
@@ -192,6 +206,24 @@ abstract final class CommandCodec {
           'occurrence': '${command.occurrence}',
           'mark': command.mark.name,
           'transactionId': ?command.transactionId,
+        },
+      ),
+      ConfirmPayout() => (
+        'confirmPayout',
+        {
+          'expectedDate': '${command.expectedDate}',
+          'amount': command.amount.toJson(),
+          'actualDate': '${command.actualDate}',
+          'transactionId': ?command.transactionId,
+          'closingMarks': [
+            for (final mark in command.closingMarks) mark.toJson(),
+          ],
+          if (command.deviations.isNotEmpty)
+            'deviations': [
+              for (final (item, change) in command.deviations)
+                {'item': item.toJson(), 'change': change.toJson()},
+            ],
+          'surplusTo': ?command.surplusTo?.toJson(),
         },
       ),
       Assign() => (
@@ -383,6 +415,14 @@ Command _undoPlanVersion(CommandId id, JsonFields payload) => UndoPlanVersion(
   versionId: payload.required('versionId', readUuid),
 );
 
+Command _setDeviation(CommandId id, JsonFields payload) => SetDeviation(
+  id,
+  periodId: payload.required('periodId', readUuid),
+  item: payload.required('item', ItemRef.fromJson),
+  change: payload.required('change', DeviationChange.fromJson),
+  reason: _reason(payload),
+);
+
 Command _markPayment(CommandId id, JsonFields payload) {
   final mark = payload.required('mark', readEnum(PaymentMark.values));
   final transactionId = payload.optional('transactionId', readUuid);
@@ -399,6 +439,31 @@ Command _markPayment(CommandId id, JsonFields payload) {
     transactionId: transactionId,
   );
 }
+
+Command _confirmPayout(CommandId id, JsonFields payload) => ConfirmPayout(
+  id,
+  expectedDate: payload.required('expectedDate', _readPlanDate),
+  amount: payload.required('amount', readPositiveAmount),
+  actualDate: payload.required('actualDate', _readDay),
+  transactionId: payload.optional('transactionId', readUuid),
+  closingMarks: payload.required(
+    'closingMarks',
+    readList(ClosingMark.fromJson),
+  ),
+  deviations:
+      payload.optional('deviations', readList(_readDeviation)) ?? const [],
+  surplusTo: payload.optional('surplusTo', Split.fromJson),
+);
+
+(ItemRef, DeviationChange) _readDeviation(Object? json, JsonPlace at) =>
+    readObject(
+      json,
+      at,
+      (fields) => (
+        fields.required('item', ItemRef.fromJson),
+        fields.required('change', DeviationChange.fromJson),
+      ),
+    );
 
 Command _assign(CommandId id, JsonFields payload) => Assign(
   id,

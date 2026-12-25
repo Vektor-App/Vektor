@@ -27,10 +27,14 @@ abstract final class CanSpendCalculator {
         ]),
       if (_contributions(state, today) case final items when items.isNotEmpty)
         _term(CanSpendTermKind.contributions, state, items),
-      if (payments(state, from, to) case final items when items.isNotEmpty)
+      if ([...carriedPayments(state), ...payments(state, from, to)]
+          case final items when items.isNotEmpty)
         _term(CanSpendTermKind.payments, state, items),
-      if (YearlyEvents.between(state, from, to) case final items
-          when items.isNotEmpty)
+      if ([
+            ...YearlyEvents.carried(state),
+            ...YearlyEvents.between(state, from, to),
+          ]
+          case final items when items.isNotEmpty)
         _term(CanSpendTermKind.events, state, items),
       if (_line(state, reserve, today) case final item?)
         _term(CanSpendTermKind.line, state, [item]),
@@ -103,8 +107,9 @@ abstract final class CanSpendCalculator {
   }
 
   /// The mandatory payments that the user can mark, by date: those of the
-  /// current period, and while the payout is late, those of the month ahead. One
-  /// that is marked stays when the payout moves before it.
+  /// current period with those carried to it, and while the payout is late,
+  /// those of the month ahead. One that is marked stays when the payout moves
+  /// before it.
   static List<PaymentView> markablePayments(UserState state, LocalDate today) {
     if (state.openPeriod == null) return const [];
 
@@ -118,6 +123,7 @@ abstract final class CanSpendCalculator {
     ].reduce((a, b) => a.compareTo(b) > 0 ? a : b);
 
     return [
+      ..._carriedViews(state),
       for (final payment in _paymentViews(state, from, last))
         if (payment.occurrence.compareTo(end) < 0 ||
             payment.mark != PaymentMark.unpaid)
@@ -135,15 +141,69 @@ abstract final class CanSpendCalculator {
     UserState state,
     LocalDate from,
     LocalDate to,
-  ) => [
-    for (final PaymentView(:itemId, :occurrence, :amount, :mark)
-        in _paymentViews(state, from, to))
-      if (mark == PaymentMark.unpaid)
-        CanSpendItem(
-          id: itemId,
-          amount: Money(0, state.currency) - amount,
-          occurrence: occurrence,
-        ),
+  ) => _unpaid(state, _paymentViews(state, from, to));
+
+  /// Those that were open at the end of the last period, were carried to the
+  /// open one and are not settled.
+  static List<CanSpendItem> carriedPayments(UserState state) =>
+      _unpaid(state, _carriedViews(state));
+
+  /// All that the open period has to pay, also what is paid already: `spent` is
+  /// what the money before its payout has paid.
+  static List<CanSpendItem> plannedPayments(UserState state, LocalDate today) {
+    final (from, to) = paymentDates(state, today);
+
+    return [
+      for (final view in [
+        ..._carriedViews(state),
+        ..._paymentViews(state, from, to),
+      ])
+        if (view.mark == PaymentMark.unpaid || view.mark == PaymentMark.paid)
+          _item(
+            state,
+            view,
+            spent: _isPaidAhead(state, view) ? view.amount : null,
+          ),
+    ];
+  }
+
+  /// Without a transaction it was, when it was marked before the payout.
+  static bool _isPaidAhead(UserState state, PaymentView view) {
+    final PaymentView(:itemId, :occurrence, :mark, :transactionId) = view;
+    if (mark != PaymentMark.paid) return false;
+
+    final item = state.planItems.firstWhere((item) => item.id == itemId);
+    final transaction = state.accounts
+        .expand((account) => state.transactionsOf(account.id))
+        .where((transaction) => transaction.id == transactionId)
+        .firstOrNull;
+
+    return transaction == null
+        ? !PeriodCalendar.markOf(state, item, occurrence)!.isAfterPayout
+        : transaction.occurredOn.compareTo(state.openPeriod!.start) < 0;
+  }
+
+  static List<CanSpendItem> _unpaid(UserState state, List<PaymentView> views) =>
+      [
+        for (final view in views)
+          if (view.mark == PaymentMark.unpaid) _item(state, view),
+      ];
+
+  static CanSpendItem _item(
+    UserState state,
+    PaymentView view, {
+    Money? spent,
+  }) => CanSpendItem(
+    id: view.itemId,
+    amount: Money(0, state.currency) - view.amount,
+    occurrence: view.occurrence,
+    spent: spent,
+  );
+
+  static List<PaymentView> _carriedViews(UserState state) => [
+    for (final (item, date) in PeriodCalendar.carried(state))
+      if (item.at(date) case final MandatoryPayment payment)
+        _paymentView(state, item, payment, date),
   ];
 
   static List<PaymentView> _paymentViews(
@@ -167,7 +227,7 @@ abstract final class CanSpendCalculator {
     LocalDate date,
   ) {
     final mark = PeriodCalendar.markOf(state, item, date);
-    final change = PeriodCalendar.deviationOf(state, item, date);
+    final change = PeriodCalendar.changeOf(state, item, date);
 
     return PaymentView(
       itemId: item.id,

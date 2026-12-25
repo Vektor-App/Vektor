@@ -83,6 +83,7 @@ void main() {
       planItems: [rent],
       payouts: [
         ConfirmedPayout(
+          amount: eur(2000),
           id: 'payout',
           dates: (expected: day('12-15'), actual: day('12-15')),
         ),
@@ -273,6 +274,7 @@ void main() {
             _december(
               deviations: [
                 Deviation(
+                  id: 'deviation',
                   periodId: period,
                   item: ItemRef(_rent, day('12-08')),
                   change: change,
@@ -293,6 +295,7 @@ void main() {
           deviations: [
             for (final change in changes)
               Deviation(
+                id: 'deviation',
                 periodId: 'initial',
                 item: ItemRef(_rent, day('12-08')),
                 change: change,
@@ -390,6 +393,7 @@ void main() {
           8,
           20,
           deviation: Deviation(
+            id: 'deviation',
             periodId: 'initial',
             item: on('12-08'),
             change: SetAmount(eur(250)),
@@ -468,6 +472,7 @@ void main() {
         planItems: [item(_rent, payment(300, frequency: EveryPeriod(day_)))],
         payouts: [
           ConfirmedPayout(
+            amount: eur(2000),
             id: 'payout',
             dates: (expected: day('12-15'), actual: day(actual)),
           ),
@@ -508,6 +513,264 @@ void main() {
       expect(on(2), eur(700));
       // December 20, not January 20.
       expect(on(20), eur(700));
+    });
+  });
+
+  group('what was carried to the open period', () {
+    const party = '9b2d7c1a-6e5f-4a3b-8c9d-1e2f3a4b5c6d';
+
+    /// The period of January 15 after that of December 15, with 1000 and a
+    /// payment of 300 on the 20th. The items of December 20 are carried to [to].
+    UserState january({String to = 'open', MarkKind kind = MarkKind.carried}) {
+      final expected = [day('12-15'), day('2027-01-15'), day('2027-02-15')];
+
+      return state(
+        snapshots: [balance(1000, '2027-01-15 10:00')],
+        planItems: [
+          item(_rent, payment(300, frequency: const EveryPeriod(20))),
+          item(
+            party,
+            YearlyEvent(
+              name: 'Birthday',
+              date: day('12-20'),
+              amount: eur(50),
+              repeats: false,
+            ),
+          ),
+        ],
+        payouts: [
+          for (final (i, id) in ['first', 'second'].indexed)
+            ConfirmedPayout(
+              amount: eur(2000),
+              id: id,
+              dates: (expected: expected[i], actual: expected[i]),
+            ),
+        ],
+        periods: [
+          for (final (i, id) in ['closed', 'open'].indexed)
+            PeriodRef(
+              id: id,
+              kind: PeriodKind.regular,
+              start: expected[i],
+              end: i == 0 ? expected[1] : null,
+              payoutId: ['first', 'second'][i],
+              nextExpectedDate: expected[i + 1],
+            ),
+        ],
+        itemMarks: [
+          for (final id in [_rent, party])
+            ItemMark(
+              item: ItemRef(id, day('12-20')),
+              kind: kind,
+              periodId: 'closed',
+              carriedTo: to,
+            ),
+        ],
+      );
+    }
+
+    test('is subtracted next to its own items, until it is marked', () {
+      final feed = FeedBuilder.build(january(), at('2027-01-16 12:00'));
+      CanSpendTerm term(CanSpendTermKind kind) =>
+          feed.canSpend.terms.singleWhere((term) => term.kind == kind);
+
+      expect(feed.canSpend.untilPayout, eur(1000 - 300 - 300 - 50));
+      expect(
+        [
+          for (final item in term(CanSpendTermKind.payments).items)
+            (item.occurrence, item.amount),
+        ],
+        [(day('12-20'), eur(-300)), (day('2027-01-20'), eur(-300))],
+      );
+      expect(term(CanSpendTermKind.events).amount, eur(-50));
+      expect(
+        [
+          for (final PaymentView(:occurrence, :mark) in feed.current.payments)
+            (occurrence, mark),
+        ],
+        [
+          (day('12-20'), PaymentMark.unpaid),
+          (day('2027-01-20'), PaymentMark.unpaid),
+        ],
+      );
+
+      for (final kind in [MarkKind.paid, MarkKind.skipped, MarkKind.outside]) {
+        expect(
+          _canSpend(january(kind: kind), '2027-01-16 12:00').untilPayout,
+          eur(700),
+          reason: kind.name,
+        );
+      }
+    });
+
+    test('is not in another period', () {
+      expect(
+        _canSpend(january(to: 'closed'), '2027-01-16 12:00').untilPayout,
+        eur(700),
+      );
+    });
+  });
+
+  group('the payout to confirm', () {
+    PayoutToConfirm? suggestion(
+      String now, {
+      List<Transaction> transactions = const [],
+      Set<String> waiting = const {'tx'},
+      ReviewItemKind kind = ReviewItemKind.large,
+      String? next = '12-15',
+    }) => FeedBuilder.build(
+      state(
+        accounts: const [
+          Account(id: card, type: AccountType.everyday),
+          Account(id: cash, type: AccountType.everyday),
+        ],
+        snapshots: [balance(1000, '12-03 10:00')],
+        transactions: transactions,
+        transfers: const [Transfer(id: 'transfer')],
+        reviewItems: [
+          for (final id in waiting) ReviewItem(kind: kind, transactionId: id),
+        ],
+        planItems: [
+          item('schedule', const IncomeSchedule(day: 15, accountId: card)),
+        ],
+        periods: [initialPeriod('12-03', next: next)],
+      ),
+      at(now),
+    ).suggestions.whereType<PayoutToConfirm>().firstOrNull;
+
+    test('comes with a large inflow on its account', () {
+      final found = suggestion(
+        '12-13 12:00',
+        transactions: [tx(2000, '12-13 09:00')],
+      )!;
+      expect((found.expectedDate, found.transactionId), (day('12-15'), 'tx'));
+
+      for (final (reason, transaction, waiting) in [
+        ('an expense', tx(-2000, '12-13 09:00'), {'tx'}),
+        ('another account', tx(2000, '12-13 09:00', account: cash), {'tx'}),
+        ('not large, or decided', tx(2000, '12-13 09:00'), <String>{}),
+        ('before the period', tx(2000, '12-02 09:00'), {'tx'}),
+        (
+          'a transfer that waits for its purpose',
+          tx(2000, '12-13 09:00', transferId: 'transfer'),
+          {'tx'},
+        ),
+      ]) {
+        expect(
+          suggestion(
+            '12-13 12:00',
+            transactions: [transaction],
+            waiting: waiting,
+          ),
+          isNull,
+          reason: reason,
+        );
+      }
+
+      // Seen only by the balance.
+      expect(
+        suggestion(
+          '12-13 12:00',
+          kind: ReviewItemKind.discrepancy,
+          transactions: [tx(2000, '12-13 09:00')],
+        )!.transactionId,
+        'tx',
+      );
+
+      // Of several, the nearest to the payday.
+      expect(
+        suggestion(
+          '12-17 12:00',
+          waiting: {'far', 'near', 'late'},
+          transactions: [
+            tx(1, '12-05 09:00', id: 'far'),
+            tx(1, '12-14 09:00', id: 'near'),
+            tx(1, '12-17 09:00', id: 'late'),
+          ],
+        )!.transactionId,
+        'near',
+      );
+    });
+
+    test('from the payday on it is the largest inflow without a purpose', () {
+      Transaction inflow(num euros, String id, [Assignment? assignment]) =>
+          tx(euros, '12-14 09:00', id: id, assignment: assignment);
+      String? offered(String now, List<Transaction> transactions) => suggestion(
+        now,
+        waiting: {'waits'},
+        transactions: transactions,
+      )?.transactionId;
+
+      final all = [inflow(30, 'refund'), inflow(150, 'salary')];
+      expect(offered('12-14 12:00', all), isNull);
+      expect(offered('12-15 12:00', all), 'salary');
+      expect(offered('12-14 12:00', [...all, inflow(50, 'waits')]), 'waits');
+      expect(offered('12-15 12:00', [...all, inflow(50, 'waits')]), 'salary');
+
+      for (final other in [
+        inflow(900, 'other', const OtherIncome()),
+        inflow(900, 'other', const Everyday()),
+        inflow(-900, 'other'),
+        tx(900, '12-14 09:00', id: 'other', account: cash),
+        tx(900, '12-02 09:00', id: 'other'),
+        tx(900, '12-14 09:00', id: 'other', transferId: 'transfer'),
+      ]) {
+        expect(offered('12-15 12:00', [...all, other]), 'salary');
+      }
+    });
+
+    test('from the payday on it is not older than three days before', () {
+      String? offered(
+        String now,
+        String date, {
+        Set<String> waiting = const {},
+      }) => suggestion(
+        now,
+        waiting: waiting,
+        transactions: [
+          tx(2000, date, id: 'bonus'),
+          tx(50, '12-14 09:00', id: 'salary'),
+        ],
+      )?.transactionId;
+
+      expect(offered('12-15 12:00', '12-05 09:00'), 'salary');
+      expect(
+        offered('12-15 12:00', '12-05 09:00', waiting: {'bonus'}),
+        'salary',
+      );
+      // An early payout is offered before the payday, however early it is.
+      expect(
+        offered('12-14 12:00', '12-05 09:00', waiting: {'bonus'}),
+        'bonus',
+      );
+
+      expect(offered('12-15 12:00', '12-11 09:00'), 'salary');
+      expect(offered('12-15 12:00', '12-12 09:00'), 'bonus');
+
+      // Without another one the payout is confirmed without an inflow.
+      final alone = suggestion(
+        '12-20 12:00',
+        transactions: [tx(2000, '12-05 09:00')],
+      )!;
+      expect((alone.expectedDate, alone.transactionId), (day('12-15'), null));
+      expect(
+        suggestion(
+          '12-20 12:00',
+          transactions: [tx(9, '12-20 09:00')],
+        )!.transactionId,
+        'tx',
+      );
+    });
+
+    test('comes on the payday without an inflow too', () {
+      expect(suggestion('12-14 23:59'), isNull);
+
+      for (final now in ['12-15 00:00', '12-20 12:00']) {
+        final found = suggestion(now)!;
+        expect((found.expectedDate, found.transactionId), (day('12-15'), null));
+      }
+
+      expect(suggestion('12-20 12:00', next: null), isNull);
     });
   });
 }

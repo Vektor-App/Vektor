@@ -45,8 +45,9 @@ class HandlerRegistry {
     AddPlanItem() ||
     RevisePlanItem() ||
     DeletePlanItem() ||
-    UndoPlanVersion() => _plan,
-    MarkPayment() => _payout,
+    UndoPlanVersion() ||
+    SetDeviation() => _plan,
+    MarkPayment() || ConfirmPayout() => _payout,
     SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
     Assign() || Unassign() || MarkEveryday() => _review,
     SaveTemplate() ||

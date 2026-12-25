@@ -46,6 +46,39 @@ Map<String, Object?> fullFeed() => {
         {'transactionId': _id, 'byLine': _eur(30000), 'byReserve': _eur(10000)},
       ],
     },
+    'allocation': {
+      'payout': _eur(150000),
+      'deductions': [
+        {
+          'kind': 'payments',
+          'amount': _eur(-30000),
+          'items': [
+            {
+              'id': _id,
+              'amount': _eur(-30000),
+              'occurrence': '2026-12-20',
+              'spent': _eur(30000),
+            },
+          ],
+        },
+        {
+          'kind': 'line',
+          'amount': _eur(-170000),
+          'items': [
+            {'id': _id, 'amount': _eur(-170000)},
+          ],
+        },
+      ],
+      'extra': _eur(5000),
+      'free': _eur(-25000),
+      'cuts': [
+        {
+          'item': {'itemId': _id},
+          'from': _eur(170000),
+          'to': _eur(150000),
+        },
+      ],
+    },
   },
   'canSpend': {
     'untilPayout': _eur(60000),

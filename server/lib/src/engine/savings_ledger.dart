@@ -8,10 +8,15 @@ import 'user_state.dart';
 
 /// The money that is set aside.
 abstract final class SavingsLedger {
-  /// The contingency reserve (UC-5.6). Null until the line is set.
-  static ReserveView? reserve(UserState state, LocalDate today) {
+  /// The contingency reserve (UC-5.6). Null until the line is set. With [before]
+  /// only the expenses before that day count.
+  static ReserveView? reserve(
+    UserState state,
+    LocalDate today, {
+    LocalDate? before,
+  }) {
     final period = state.openPeriod;
-    final plan = PlanResolver.current(state, today);
+    final plan = PlanResolver.ofPeriod(state, today);
     final accountId =
         plan.reserveAccountId ??
         plan.schedule?.accountId ??
@@ -30,6 +35,8 @@ abstract final class SavingsLedger {
     final expenses = <CoveredExpense>[];
 
     for (final expense in peopleExpenses(state, period)) {
+      if (before != null && expense.occurredOn.compareTo(before) >= 0) break;
+
       final spent = zero - expense.amount;
       final byLine = _smaller(spent, lineLeft);
       final byReserve = _smaller(spent - byLine, amount);
@@ -55,8 +62,13 @@ abstract final class SavingsLedger {
   }
 
   /// The goals and the cushion that are in the plan [today] or later: first the
-  /// cushion, then the goals.
-  static List<SavingsPot> pots(UserState state, LocalDate today) {
+  /// cushion, then the goals. With [before] as they were at the start of that
+  /// day.
+  static List<SavingsPot> pots(
+    UserState state,
+    LocalDate today, {
+    LocalDate? before,
+  }) {
     final plan = PlanResolver.current(state, today);
     final period = state.openPeriod;
     final opening = state.payouts
@@ -91,6 +103,7 @@ abstract final class SavingsLedger {
             data,
             isInForce: plan.items.containsKey(item.id),
             payoutsUntil: payoutsUntil,
+            before: before,
           ),
     ]..sort((a, b) {
       final byKind = (a.data is Goal ? 1 : 0).compareTo(b.data is Goal ? 1 : 0);
@@ -105,22 +118,28 @@ abstract final class SavingsLedger {
     PlanItemData data, {
     required bool isInForce,
     required int Function(LocalDate date) payoutsUntil,
+    required LocalDate? before,
   }) {
     final zero = Money(0, state.currency);
     final target = data is Goal
         ? SavingsTarget.goal(itemId)
         : SavingsTarget.cushion;
     final period = state.openPeriod;
-    final accumulated = SavingsLedger.accumulated(state, target);
+    final accumulated = SavingsLedger.accumulated(
+      state,
+      target,
+      before: before,
+    );
     final payoutsLeft = switch (data) {
       Goal(:final date?) => payoutsUntil(date),
       _ => null,
     };
+    var planned = zero;
     var contribution = zero;
     var deposited = zero;
 
     if (period != null) {
-      deposited = _deposited(state, target, from: period.start);
+      deposited = _deposited(state, target, from: period.start, before: before);
     }
 
     if (period?.kind == PeriodKind.regular && isInForce) {
@@ -130,12 +149,13 @@ abstract final class SavingsLedger {
         target,
         before: period!.start,
       );
+      final fixed = data is Goal && data.date != null
+          ? period.contributions[itemId]
+          : null;
 
-      contribution = _changed(
-        state,
-        itemId,
-        contributionOf(data, atStart, payoutsLeft: payoutsLeft ?? 0),
-      );
+      planned =
+          fixed ?? contributionOf(data, atStart, payoutsLeft: payoutsLeft ?? 0);
+      contribution = _changed(state, itemId, planned);
       if (data is Goal) {
         contribution = ContributionPolicy.asap(
           contribution,
@@ -155,6 +175,7 @@ abstract final class SavingsLedger {
       target: target,
       data: data,
       accumulated: accumulated,
+      planned: planned,
       contribution: contribution,
       deposited: deposited,
       left: left.isNegative ? zero : left,
@@ -226,6 +247,29 @@ abstract final class SavingsLedger {
           final amount => sum + amount,
         },
       );
+
+  /// What the transfers of the open period have set aside above the
+  /// contributions, also for a pot that is gone since.
+  static Money extra(UserState state, LocalDate today) {
+    final zero = Money(0, state.currency);
+    final start = state.openPeriod!.start;
+    final contributions = {
+      for (final pot in pots(state, today)) pot.target: pot.contribution,
+    };
+    final targets = {
+      for (final deposit in state.deposits)
+        for (final split in deposit.splits) split.target,
+    };
+
+    return targets
+        .map(
+          (target) =>
+              _deposited(state, target, from: start) -
+              (contributions[target] ?? zero),
+        )
+        .where((above) => above.minor > 0)
+        .fold(zero, (sum, above) => sum + above);
+  }
 
   /// The contribution of a period that starts with [accumulated].
   static Money contributionOf(
@@ -448,6 +492,7 @@ class SavingsPot {
     required this.target,
     required this.data,
     required this.accumulated,
+    required this.planned,
     required this.contribution,
     required this.deposited,
     required this.left,
@@ -460,6 +505,9 @@ class SavingsPot {
   /// Of the current period, or what the item starts with later.
   final PlanItemData data;
   final Money accumulated;
+
+  /// [contribution] before the deviations of the period.
+  final Money planned;
   final Money contribution;
   final Money deposited;
 

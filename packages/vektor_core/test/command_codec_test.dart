@@ -99,6 +99,23 @@ Map<String, Object?> _mark(Map<String, Object?> changes) => _command(
   {'itemId': _id, 'occurrence': '2026-12-08', ...changes},
 );
 
+Map<String, Object?> _payout([Map<String, Object?> changes = const {}]) =>
+    _command('confirmPayout', {
+      'expectedDate': '2027-01-15',
+      'amount': _money(200000),
+      'actualDate': '2027-01-17',
+      'closingMarks': <Object?>[],
+      ...changes,
+    });
+
+Map<String, Object?> _deviation([Map<String, Object?> changes = const {}]) =>
+    _command('setDeviation', {
+      'periodId': _id,
+      'item': {'itemId': _id, 'occurrence': '2027-01-08'},
+      'change': {'type': 'skip'},
+      ...changes,
+    });
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -185,6 +202,44 @@ void main() {
       _mark({'mark': 'skipped'}),
       _mark({'mark': 'outside'}),
       _mark({'mark': 'unpaid'}),
+      _payout(),
+      _payout({
+        'transactionId': _id,
+        'closingMarks': [
+          for (final (occurrence, mark) in [
+            ('2027-01-08', 'outside'),
+            ('2027-01-09', 'skipped'),
+            (null, 'carried'),
+          ])
+            {
+              'item': {'itemId': _id, 'occurrence': ?occurrence},
+              'mark': mark,
+            },
+        ],
+      }),
+      _payout({
+        'deviations': [
+          {
+            'item': {'itemId': _id, 'occurrence': '2027-01-20'},
+            'change': {'type': 'skip'},
+          },
+          {
+            'item': {'itemId': _id},
+            'change': {'type': 'setAmount', 'amount': _money(0)},
+          },
+        ],
+        'surplusTo': {
+          'target': {'type': 'cushion'},
+          'amount': _money(1),
+        },
+      }),
+      for (final change in [
+        {'type': 'skip'},
+        {'type': 'moveDate', 'date': '2027-01-20'},
+        {'type': 'extraContribution', 'amount': _money(1)},
+      ])
+        _deviation({'change': change}),
+      _deviation({'reason': 'Once'}),
       _settings({}),
       _settings({
         'language': 'ru',
@@ -213,6 +268,101 @@ void main() {
           }),
         ),
         reason: mark,
+      );
+    }
+  });
+
+  test('CommandCodec refuses a wrong field of a payout', () {
+    Map<String, Object?> marked(Object? mark) => {
+      'closingMarks': [
+        {
+          'item': {'itemId': _id},
+          'mark': 'skipped',
+        },
+        mark,
+      ],
+    };
+
+    for (final (changes, field) in [
+      ({'amount': _money(0)}, 'amount'),
+      ({'amount': _money(-1)}, 'amount'),
+      ({'expectedDate': '9999-01-15'}, 'expectedDate'),
+      ({'actualDate': '9999-12-31'}, 'actualDate'),
+      ({'transactionId': 'x'}, 'transactionId'),
+      ({'closingMarks': null}, 'closingMarks'),
+      (
+        marked({
+          'item': {'itemId': _id},
+          'mark': 'paid',
+        }),
+        'closingMarks[1].mark',
+      ),
+      (
+        marked({
+          'item': {'itemId': _id, 'date': '2027-01-08'},
+          'mark': 'skipped',
+        }),
+        'closingMarks[1].item.date',
+      ),
+      (
+        {
+          'deviations': [
+            {
+              'item': {'itemId': _id},
+              'change': {'type': 'setAmount', 'amount': _money(-1)},
+            },
+          ],
+        },
+        'deviations[0].change.amount',
+      ),
+      (
+        {
+          'surplusTo': {
+            'target': {'type': 'cushion'},
+            'amount': _money(0),
+          },
+        },
+        'surplusTo.amount',
+      ),
+    ]) {
+      expect(
+        () => CommandCodec.decode(_payout(changes)),
+        throwsA(
+          isA<DomainError>().having((error) => error.params, 'params', {
+            'field': 'payload.$field',
+          }),
+        ),
+        reason: field,
+      );
+    }
+  });
+
+  test('CommandCodec refuses a wrong field of a deviation', () {
+    for (final (changes, field) in [
+      ({'periodId': null}, 'periodId'),
+      ({'item': null}, 'item'),
+      (
+        {
+          'change': {'type': 'double'},
+        },
+        'change.type',
+      ),
+      (
+        {
+          'change': {'type': 'extraContribution', 'amount': _money(0)},
+        },
+        'change.amount',
+      ),
+      ({'reason': 'x' * 1001}, 'reason'),
+    ]) {
+      expect(
+        () => CommandCodec.decode(_deviation(changes)),
+        throwsA(
+          isA<DomainError>().having((error) => error.params, 'params', {
+            'field': 'payload.$field',
+          }),
+        ),
+        reason: field,
       );
     }
   });

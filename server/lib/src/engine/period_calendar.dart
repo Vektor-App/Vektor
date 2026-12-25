@@ -146,11 +146,21 @@ abstract final class PeriodCalendar {
       ref.occurrence != null &&
       isSameOccurrence(item, ref.occurrence!, date);
 
+  /// The payments and events of the last period that were carried to the open
+  /// one, with their dates.
+  static List<(PlanItem, LocalDate)> carried(UserState state) => [
+    for (final ItemMark(:item, :carriedTo) in state.itemMarks)
+      if (carriedTo != null && carriedTo == state.openPeriod?.id)
+        for (final planned in state.planItems)
+          if (planned.id == item.itemId) (planned, item.occurrence!),
+  ];
+
   static ItemMark? markOf(UserState state, PlanItem item, LocalDate date) =>
       state.itemMarks.where((mark) => isOf(item, date, mark.item)).firstOrNull;
 
-  /// The last deviation of the open period for [item] on [date].
-  static DeviationChange? deviationOf(
+  /// The last deviation of the open period for [item] on [date], besides the
+  /// other day of an event.
+  static DeviationChange? changeOf(
     UserState state,
     PlanItem item,
     LocalDate date,
@@ -158,10 +168,65 @@ abstract final class PeriodCalendar {
       .where(
         (deviation) =>
             deviation.periodId == state.openPeriod?.id &&
+            deviation.change is! MoveDate &&
             isOf(item, date, deviation.item),
       )
       .lastOrNull
       ?.change;
+
+  /// The deviation of the open period for an item without a day.
+  static Deviation? deviationOf(UserState state, String itemId) => state
+      .deviations
+      .where(
+        (deviation) =>
+            deviation.periodId == state.openPeriod?.id &&
+            deviation.item == ItemRef(itemId),
+      )
+      .lastOrNull;
+
+  /// The dates of the event [item] from [from] up to [to], without [to]. One that
+  /// was moved is there by its new day, and still has its planned date.
+  static List<LocalDate> eventDates(
+    UserState state,
+    PlanItem item,
+    LocalDate from,
+    LocalDate to,
+  ) {
+    final moved = {
+      for (final Deviation(item: ref, :change) in state.deviations)
+        if (change case MoveDate(:final date) when ref.itemId == item.id)
+          ref.occurrence!: date,
+    };
+
+    return [
+      for (final date in occurrences(item, from, to))
+        if (!moved.containsKey(date)) date,
+      for (final MapEntry(key: planned, value: date) in moved.entries)
+        if (date.compareTo(from) >= 0 &&
+            date.compareTo(to) < 0 &&
+            occurrences(item, planned, dayAfter(planned)).isNotEmpty)
+          planned,
+    ]..sort();
+  }
+
+  /// Whether the payment or the event [ref] is on [from] or later, with the day
+  /// that it has now.
+  static bool isFrom(UserState state, ItemRef ref, LocalDate from) {
+    final item = state.planItems.firstWhere((item) => item.id == ref.itemId);
+    final moved = state.deviations
+        .where((deviation) => deviation.item == ref)
+        .map((deviation) => deviation.change)
+        .whereType<MoveDate>()
+        .firstOrNull;
+    final month = _monthOf(ref.occurrence!);
+    final date =
+        moved?.date ??
+        _occurrencesIn(item, month)
+            .where((date) => isSameOccurrence(item, date, ref.occurrence!))
+            .firstOrNull;
+
+    return date != null && date.compareTo(from) >= 0;
+  }
 
   /// Whether a payment or an event of [itemDate] belongs to the period that
   /// [payout] opens, not to the one before.

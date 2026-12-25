@@ -86,6 +86,7 @@ abstract final class StateLoader {
             end: _date(row['end_date']),
             payoutId: row['payout_id'] as String?,
             nextExpectedDate: _date(row['next_expected_date']),
+            contributions: _contributions(row['allocation']),
           ),
       ],
       payouts: [
@@ -96,6 +97,7 @@ abstract final class StateLoader {
               expected: _date(row['expected_date'])!,
               actual: _date(row['actual_date']),
             ),
+            amount: Money(row['amount']! as int, currency),
           ),
       ],
       itemMarks: [
@@ -104,11 +106,15 @@ abstract final class StateLoader {
             item: _itemRef(row),
             kind: _markKinds[row['mark']]!,
             transactionId: row['transaction_id'] as String?,
+            periodId: row['period_id'] as String?,
+            carriedTo: row['carried_to'] as String?,
+            isAfterPayout: row['is_after_payout']! as bool,
           ),
       ],
       deviations: [
         for (final row in rows.deviations)
           Deviation(
+            id: row['id']! as String,
             periodId: row['period_id']! as String,
             item: _itemRef(row),
             change: DeviationChange.fromJson(row['change']),
@@ -200,6 +206,15 @@ abstract final class StateLoader {
       final data => PlanItemData.fromJson(data),
     },
   );
+
+  /// Those of an allocation, which has them negative.
+  static Map<String, Money> _contributions(Object? allocation) => {
+    if (allocation case final List<Object?> groups)
+      for (final group in groups.map(PayoutDeduction.fromJson))
+        if (group.kind == PayoutDeductionKind.contributions)
+          for (final CanSpendItem(:id, :amount, :planned) in group.items)
+            id: planned ?? Money(0, amount.currency) - amount,
+  };
 
   static ItemRef _itemRef(Row row) =>
       ItemRef(row['item_id']! as String, _date(row['occurrence']));

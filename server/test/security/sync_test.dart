@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:test/test.dart';
+import 'package:test/test.dart' hide Skip;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/ids.dart';
 import 'package:vektor_server/src/store/change_log.dart';
@@ -169,6 +169,7 @@ void main() {
       'timeZone': 'Europe/Berlin',
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
+    final period = foreign.singleWhere((row) => row.$1 == Entity.periods).$2;
     final version = foreign
         .singleWhere((row) => row.$1 == Entity.planVersions)
         .$2;
@@ -231,6 +232,12 @@ void main() {
           DeletePlanItem(id, itemId: item, effectiveFrom: from, reason: 'x'),
       UndoPlanVersion: (id) =>
           UndoPlanVersion(id, itemId: item, versionId: version),
+      SetDeviation: (id) => SetDeviation(
+        id,
+        periodId: period,
+        item: ItemRef(item),
+        change: const Skip(),
+      ),
       ArchiveGoal: (id) => ArchiveGoal(id, goalId: item),
       SaveTransferRule: (id) => SaveTransferRule(
         id,
@@ -245,6 +252,14 @@ void main() {
         itemId: item,
         occurrence: LocalDate(2026, 12, 20),
         mark: PaymentMark.paid,
+      ),
+      ConfirmPayout: (id) => ConfirmPayout(
+        id,
+        expectedDate: from,
+        amount: Money(1, currencies['EUR']!),
+        actualDate: from,
+        transactionId: transaction,
+        closingMarks: [ClosingMark(ItemRef(item), ClosingMarkKind.skipped)],
       ),
       Assign: (id) => Assign(
         id,
@@ -590,6 +605,62 @@ void main() {
       isError(422, 'invalidPayload', {'field': 'payload.otherSideId'}),
     );
     expect(await server.dump(), before);
+
+    // The payout of anna with the inflow of boris.
+    await server.command(anna.token, 'addPlanItem', {
+      'kind': 'incomeSchedule',
+      'data': {'type': 'incomeSchedule', 'day': 24, 'accountId': anna.card},
+      'effectiveFrom': '2026-12-24',
+    });
+    await server.command(anna.token, 'updateSettings', {'setupStep': 'done'});
+    expect(
+      await server.command(anna.token, 'confirmPayout', {
+        'expectedDate': '2026-12-24',
+        'amount': {'minor': 100, 'currency': 'EUR'},
+        'actualDate': '2026-12-24',
+        'transactionId': boris.transaction,
+        'closingMarks': <Object?>[],
+      }),
+      isError(422, 'notFound'),
+    );
+    expect(await server.rows('SELECT 1 FROM payouts'), isEmpty);
+
+    // The period of anna with the goal of boris.
+    final [[period]] = await server.rows(
+      'SELECT p.id::text FROM periods p JOIN users u ON u.id = p.user_id '
+      "WHERE u.login = 'anna'",
+    );
+    for (final (type, payload) in [
+      (
+        'setDeviation',
+        {
+          'periodId': period,
+          'item': {'itemId': boris.goal},
+          'change': {'type': 'skip'},
+        },
+      ),
+      (
+        'confirmPayout',
+        {
+          'expectedDate': '2026-12-24',
+          'amount': {'minor': 100, 'currency': 'EUR'},
+          'actualDate': '2026-12-24',
+          'closingMarks': <Object?>[],
+          'surplusTo': {
+            'target': {'type': 'goal', 'itemId': boris.goal},
+            'amount': {'minor': 1, 'currency': 'EUR'},
+          },
+        },
+      ),
+    ]) {
+      expect(
+        await server.command(anna.token, type, payload),
+        isError(422, 'notFound'),
+        reason: type,
+      );
+    }
+    expect(await server.rows('SELECT 1 FROM deviations'), isEmpty);
+    expect(await server.rows('SELECT 1 FROM payouts'), isEmpty);
 
     // The same with its own ids is no error.
     for (final (type, payload) in [

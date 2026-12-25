@@ -141,6 +141,10 @@ class CanSpendItem {
   /// Of an event, of the line and of a contribution in the current period.
   /// [amount] is what is left of it after [spent], for a contribution after what
   /// is deposited, not below 0.
+  ///
+  /// In an allocation [amount] is all that the plan needs. There [planned] is a
+  /// contribution before its one-off change, and [spent] is what was paid for a
+  /// payment or an event before the payout came.
   final Money? planned;
   final Money? spent;
 

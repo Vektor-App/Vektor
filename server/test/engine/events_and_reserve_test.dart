@@ -369,6 +369,7 @@ void main() {
           plan: [item(_event, _gift(300, date: '2027-01-10'))],
           deviations: [
             Deviation(
+              id: 'deviation',
               periodId: 'open',
               item: ItemRef(_event, day('2027-01-10')),
               change: change,

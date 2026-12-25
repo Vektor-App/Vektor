@@ -1,3 +1,4 @@
+import 'package:postgres/postgres.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import 'change_log.dart';
@@ -38,6 +39,238 @@ Future<void> setNextExpected(
   await db.record(Entity.periods, periodId, ChangeOp.upsert);
 }
 
+/// The payout that is confirmed for [expectedDate]. Null when none is.
+Future<String?> findPayout(ScopedDb db, LocalDate expectedDate) async {
+  final rows = await db.query(
+    r'''
+    SELECT id::text FROM payouts
+    WHERE user_id = $1::uuid AND expected_date = $2::text::date
+    ''',
+    [db.userId.value, '$expectedDate'],
+  );
+
+  return rows.firstOrNull?.single as String?;
+}
+
+/// Closes the period: [end] is the first day of the next one.
+Future<void> closePeriod(
+  ScopedDb db,
+  String id, {
+  required LocalDate end,
+  required DateTime at,
+}) async {
+  await db.query(
+    r'''
+    UPDATE periods SET status = 'closed', end_date = $3::text::date,
+      closed_at = $4
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, '$end', at],
+  );
+  await db.record(Entity.periods, id, ChangeOp.upsert);
+}
+
+/// The payout that closes the period [closedId], with the forecast that this
+/// period had for it.
+Future<void> insertPayout(
+  ScopedDb db, {
+  required String id,
+  required LocalDate expectedDate,
+  required LocalDate actualDate,
+  required Money amount,
+  required String? transactionId,
+  required Corridor? expected,
+  required String closedId,
+}) async {
+  await db.query(
+    r'''
+    INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+      transaction_id, expected_at_confirm, forecast_at_prev_open, no_payout)
+    SELECT $1::uuid, $2::uuid, $3::text::date, $4::text::date, $5, $6::uuid,
+      $7, next_forecast->'income', false
+    FROM periods WHERE user_id = $1::uuid AND id = $8::uuid
+    ''',
+    [
+      db.userId.value,
+      id,
+      '$expectedDate',
+      '$actualDate',
+      TypedValue(Type.bigInteger, amount.minor),
+      transactionId,
+      TypedValue(Type.jsonb, expected?.toJson()),
+      closedId,
+    ],
+  );
+  await db.record(Entity.payouts, id, ChangeOp.upsert);
+}
+
+/// Opens the period of the payout. The rest of it comes with [savePeriodPlan].
+Future<void> insertRegularPeriod(
+  ScopedDb db, {
+  required String id,
+  required String payoutId,
+  required LocalDate start,
+  required LocalDate? nextExpected,
+}) async {
+  await db.query(
+    r'''
+    INSERT INTO periods (user_id, id, kind, status, start_date, payout_id,
+      next_expected_date)
+    VALUES ($1::uuid, $2::uuid, 'regular', 'open', $3::text::date, $4::uuid,
+      $5::text::date)
+    ''',
+    [db.userId.value, id, '$start', payoutId, nextExpected?.toString()],
+  );
+  await db.record(Entity.periods, id, ChangeOp.upsert);
+}
+
+/// What the period keeps from its first day: its allocation, the forecast of the
+/// payout after it and what it did to the dates of the goals, by plan item.
+Future<void> savePeriodPlan(
+  ScopedDb db,
+  String id, {
+  required List<PayoutDeduction> allocation,
+  required PayoutView? nextForecast,
+  required Map<String, GoalDates> goalDates,
+}) async {
+  await db.query(
+    r'''
+    UPDATE periods SET allocation = $3, next_forecast = $4, goal_dates = $5
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [
+      db.userId.value,
+      id,
+      TypedValue(Type.jsonb, [for (final group in allocation) group.toJson()]),
+      TypedValue(Type.jsonb, nextForecast?.toJson()),
+      TypedValue(Type.jsonb, {
+        for (final MapEntry(:key, :value) in goalDates.entries)
+          key: value.toJson(),
+      }),
+    ],
+  );
+  await db.record(Entity.periods, id, ChangeOp.upsert);
+}
+
+/// The marks of the payments from [from] on are those of the new period: paid
+/// while the payout was late, or marked before one that came early.
+Future<void> moveMarks(
+  ScopedDb db, {
+  required String fromPeriod,
+  required String toPeriod,
+  required LocalDate from,
+  required LocalDate? until,
+}) async {
+  final rows = await db.query(
+    r'''
+    UPDATE item_marks SET period_id = $3::uuid
+    WHERE user_id = $1::uuid AND occurrence >= $4::text::date
+      AND ($5::text IS NULL OR occurrence < $5::text::date)
+      AND (period_id IS NULL OR period_id = $2::uuid)
+    RETURNING id::text
+    ''',
+    [db.userId.value, fromPeriod, toPeriod, '$from', until?.toString()],
+  );
+
+  for (final row in rows) {
+    await db.record(Entity.itemMarks, row.single! as String, ChangeOp.upsert);
+  }
+}
+
+/// Whether the payment that the transaction has paid is of a closed period.
+Future<bool> hasPaidInClosedPeriod(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM item_marks m
+    JOIN periods p ON p.user_id = m.user_id
+      AND p.id = coalesce(m.carried_to, m.period_id)
+    WHERE m.user_id = $1::uuid AND m.transaction_id = $2::uuid
+      AND p.status = 'closed'
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return rows.isNotEmpty;
+}
+
+Future<void> insertDeviation(
+  ScopedDb db, {
+  required String id,
+  required String periodId,
+  required ItemRef item,
+  required DeviationChange change,
+  String? reason,
+}) async {
+  await db.query(
+    r'''
+    INSERT INTO deviations (user_id, id, period_id, item_id, occurrence, change,
+      reason)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text::date, $6, $7)
+    ''',
+    [
+      db.userId.value,
+      id,
+      periodId,
+      item.itemId,
+      item.occurrence?.toString(),
+      TypedValue(Type.jsonb, change.toJson()),
+      reason,
+    ],
+  );
+  await db.record(Entity.deviations, id, ChangeOp.upsert);
+}
+
+/// The deviation goes to the period that its payment or event is in now.
+Future<void> moveDeviation(ScopedDb db, String id, String periodId) async {
+  await db.query(
+    r'''
+    UPDATE deviations SET period_id = $3::uuid
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, periodId],
+  );
+  await db.record(Entity.deviations, id, ChangeOp.upsert);
+}
+
+Future<void> deleteDeviation(ScopedDb db, String id) async {
+  await db.query(
+    r'DELETE FROM deviations WHERE user_id = $1::uuid AND id = $2::uuid',
+    [db.userId.value, id],
+  );
+  await db.record(Entity.deviations, id, ChangeOp.delete);
+}
+
+/// What changes the contingency reserve when a period closes. [amount] has its
+/// sign, [was] is what was there before.
+Future<void> insertReserveEntry(
+  ScopedDb db, {
+  required String id,
+  required String kind,
+  required Money amount,
+  required Money was,
+  required String periodId,
+  required DateTime at,
+}) async {
+  await db.query(
+    r'''
+    INSERT INTO reserve_entries (user_id, id, kind, amount, period_id, was,
+      became, at)
+    VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, $6, $7, $8)
+    ''',
+    [
+      db.userId.value,
+      id,
+      kind,
+      TypedValue(Type.bigInteger, amount.minor),
+      periodId,
+      TypedValue(Type.bigInteger, was.minor),
+      TypedValue(Type.bigInteger, (was + amount).minor),
+      at,
+    ],
+  );
+  await db.record(Entity.reserveEntries, id, ChangeOp.upsert);
+}
+
 /// Sets the mark of the item on [occurrence]: there is one for each date.
 /// Without [periodId] the period of the item is not open yet.
 Future<void> setItemMark(
@@ -47,20 +280,33 @@ Future<void> setItemMark(
   required LocalDate occurrence,
   required String? periodId,
   required String mark,
-  required String? transactionId,
+  required DateTime at,
+  String? transactionId,
+  String? carriedTo,
 }) async {
   final rows = await db.query(
     r'''
     INSERT INTO item_marks (user_id, id, item_id, occurrence, period_id, mark,
-      transaction_id)
+      transaction_id, carried_to, marked_at)
     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text::date, $5::uuid, $6,
-      $7::uuid)
+      $7::uuid, $8::uuid, $9)
     ON CONFLICT (user_id, item_id, occurrence) DO UPDATE
       SET period_id = excluded.period_id, mark = excluded.mark,
-        transaction_id = excluded.transaction_id
+        transaction_id = excluded.transaction_id,
+        carried_to = excluded.carried_to, marked_at = excluded.marked_at
     RETURNING id::text
     ''',
-    [db.userId.value, id, itemId, '$occurrence', periodId, mark, transactionId],
+    [
+      db.userId.value,
+      id,
+      itemId,
+      '$occurrence',
+      periodId,
+      mark,
+      transactionId,
+      carriedTo,
+      at,
+    ],
   );
   await db.record(
     Entity.itemMarks,
@@ -73,32 +319,49 @@ Future<void> setItemMark(
 Future<void> deleteItemMarkOf(ScopedDb db, String transactionId) async {
   final rows = await db.query(
     r'''
-    DELETE FROM item_marks
+    SELECT item_id::text, occurrence::text FROM item_marks
     WHERE user_id = $1::uuid AND transaction_id = $2::uuid
-    RETURNING id::text
     ''',
     [db.userId.value, transactionId],
   );
 
-  for (final row in rows) {
-    await db.record(Entity.itemMarks, row.single! as String, ChangeOp.delete);
+  for (final [itemId, occurrence] in rows) {
+    await deleteItemMark(
+      db,
+      itemId! as String,
+      LocalDate.parse(occurrence! as String),
+    );
   }
 }
 
+/// The item is open again. One that was carried to the open period stays so.
 Future<void> deleteItemMark(
   ScopedDb db,
   String itemId,
   LocalDate occurrence,
 ) async {
-  final rows = await db.query(
-    r'''
+  final params = [db.userId.value, itemId, '$occurrence'];
+  final carried = await db.query(r'''
+    UPDATE item_marks SET mark = 'carried', transaction_id = NULL
+    WHERE user_id = $1::uuid AND item_id = $2::uuid
+      AND occurrence = $3::text::date AND carried_to IS NOT NULL
+    RETURNING id::text
+    ''', params);
+
+  if (carried.isNotEmpty) {
+    return db.record(
+      Entity.itemMarks,
+      carried.single.single! as String,
+      ChangeOp.upsert,
+    );
+  }
+
+  final rows = await db.query(r'''
     DELETE FROM item_marks
     WHERE user_id = $1::uuid AND item_id = $2::uuid
       AND occurrence = $3::text::date
     RETURNING id::text
-    ''',
-    [db.userId.value, itemId, '$occurrence'],
-  );
+    ''', params);
   await db.record(
     Entity.itemMarks,
     rows.single.single! as String,

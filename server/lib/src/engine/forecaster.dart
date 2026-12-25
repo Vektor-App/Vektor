@@ -1,5 +1,5 @@
 import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
-import 'package:vektor_core/vektor_core.dart' as plan show EverydaySpending;
+import 'package:vektor_core/vektor_core.dart' as plan_ show EverydaySpending;
 
 import '../limits.dart';
 import 'can_spend_calculator.dart';
@@ -120,6 +120,116 @@ abstract final class Forecaster {
     return (payouts, _savings(state, pots, savings));
   }
 
+  /// The plan of the open period as its payout is allocated (UC-9.3): all that
+  /// it needs, also what is paid or set aside already. A payment or an event has
+  /// in `spent` what was paid before the payout, a contribution in `planned`
+  /// what it was before its deviation.
+  static List<PayoutDeduction> allocation(UserState state, LocalDate today) {
+    final zero = Money(0, state.currency);
+    final plan = PlanResolver.ofPeriod(state, today);
+    final (from, to) = CanSpendCalculator.paymentDates(state, today);
+
+    return [
+      ?_deduction(
+        PayoutDeductionKind.payments,
+        CanSpendCalculator.plannedPayments(state, today),
+        zero,
+      ),
+      ?_deduction(PayoutDeductionKind.everyday, _everyday(plan, zero), zero),
+      ?_deduction(PayoutDeductionKind.events, [
+        for (final CanSpendItem(:id, :occurrence, :planned) in [
+          ...YearlyEvents.carried(state),
+          ...YearlyEvents.between(state, from, to),
+        ])
+          CanSpendItem(
+            id: id,
+            amount: zero - planned!,
+            occurrence: occurrence,
+            spent: _spentAhead(state, id, occurrence!, planned),
+          ),
+      ], zero),
+      ?_deduction(PayoutDeductionKind.line, _line(plan, zero), zero),
+      ?_deduction(PayoutDeductionKind.contributions, [
+        for (final SavingsPot(:itemId, :planned, :contribution, :data)
+            in SavingsLedger.pots(state, today))
+          // That of a goal by a date is fixed, also when it is nothing. One that
+          // starts later has none yet.
+          if (contribution.minor > 0 ||
+              data is Goal &&
+                  data.date != null &&
+                  plan.items.containsKey(itemId))
+            CanSpendItem(
+              id: itemId,
+              amount: zero - contribution,
+              planned: planned == contribution ? null : planned,
+            ),
+      ], zero),
+    ];
+  }
+
+  /// Null when nothing was spent on the event before the open period.
+  static Money? _spentAhead(
+    UserState state,
+    String itemId,
+    LocalDate date,
+    Money planned,
+  ) {
+    final spent = YearlyEvents.spentOn(
+      state,
+      state.planItems.firstWhere((item) => item.id == itemId),
+      date,
+      before: state.openPeriod!.start,
+    );
+    if (spent.minor <= 0) return null;
+
+    return (planned - spent).isNegative ? planned : spent;
+  }
+
+  /// The payout of the open period against its plan (UC-9). Null in the initial
+  /// period.
+  static AllocationView? allocationView(UserState state, LocalDate today) {
+    final period = state.openPeriod;
+    final payout = state.payouts
+        .where((payout) => payout.id == period?.payoutId)
+        .firstOrNull;
+    if (period == null || payout == null) return null;
+
+    final plan = PlanResolver.ofPeriod(state, today);
+    final everyday = EverydaySpending.actual(state, period);
+    final reserve = SavingsLedger.reserve(state, today);
+    final extra = SavingsLedger.extra(state, today);
+    final (from, to) = CanSpendCalculator.paymentDates(state, today);
+
+    return AllocationView.of(
+      payout.amount,
+      allocation(state, today),
+      order: plan.ranking,
+      cushionId: plan.idOf(PriorityRef.cushion),
+      used: {
+        for (final MapEntry(key: id, value: data) in plan.items.entries)
+          if (data is plan_.EverydaySpending)
+            ItemRef(id): everyday
+          else if (data is PeopleLine)
+            ItemRef(id): data.amount - (reserve?.lineLeft ?? data.amount),
+        for (final CanSpendItem(:id, :occurrence, :spent) in [
+          ...YearlyEvents.carried(state),
+          ...YearlyEvents.between(state, from, to),
+        ])
+          ItemRef(id, occurrence): spent!,
+        for (final SavingsPot(:itemId, :deposited) in SavingsLedger.pots(
+          state,
+          today,
+        ))
+          ItemRef(itemId): deposited,
+      },
+      extra: extra.minor > 0 ? extra : null,
+      moved: {
+        for (final Deviation(:item, :change) in state.deviations)
+          if (change case MoveDate(:final date)) item: date,
+      },
+    );
+  }
+
   static const _priorities = {
     PayoutDeductionKind.payments: PriorityKind.payments,
     PayoutDeductionKind.everyday: PriorityKind.everyday,
@@ -164,10 +274,10 @@ abstract final class Forecaster {
     final period = state.openPeriod;
     if (period == null) return null;
 
-    final planned = PlanResolver.current(
+    final planned = PlanResolver.ofPeriod(
       state,
       today,
-    ).items.values.whereType<plan.EverydaySpending>().firstOrNull;
+    ).items.values.whereType<plan_.EverydaySpending>().firstOrNull;
     if (planned == null) return null;
 
     final left = planned.amount - EverydaySpending.actual(state, period);
@@ -177,7 +287,7 @@ abstract final class Forecaster {
 
   static List<CanSpendItem> _everyday(Plan current, Money zero) => [
     for (final MapEntry(:key, :value) in current.items.entries)
-      if (value case plan.EverydaySpending(:final amount))
+      if (value case plan_.EverydaySpending(:final amount))
         CanSpendItem(id: key, amount: zero - amount),
   ];
 

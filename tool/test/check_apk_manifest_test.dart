@@ -5,13 +5,18 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 const _permissions =
-    '<uses-permission android:name="android.permission.INTERNET" />';
+    '<uses-permission android:name="android.permission.INTERNET" />'
+    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />';
 const _attributes =
     'android:allowBackup="false" android:fullBackupContent="false" '
     'android:dataExtractionRules="@ref/0x7f0b0000"';
 const _launcher =
     '<activity android:name="app.vektor.MainActivity" '
     'android:exported="true" />';
+const _listener =
+    '<service android:name="app.vektor.VektorListenerService" '
+    'android:exported="true" android:permission='
+    '"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />';
 
 void main() {
   // The job that signs has no checkout, so the check is written there again.
@@ -40,6 +45,7 @@ void _test(List<String> command) {
     String permissions = _permissions,
     String attributes = _attributes,
     String components = '',
+    String listener = _listener,
     String package = 'app.vektor',
     String elements = '',
     String manifestAttributes = '',
@@ -49,7 +55,7 @@ void _test(List<String> command) {
       ..writeAsStringSync(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
         'package="$package" $manifestAttributes>$permissions$elements'
-        '<application $attributes>$_launcher$components</application>'
+        '<application $attributes>$_launcher$listener$components</application>'
         '</manifest>',
       );
     final analyzer = File(
@@ -84,6 +90,36 @@ void _test(List<String> command) {
 
     expect(result, (exitCode: 0, stderr: ''));
   });
+
+  for (final listener in [
+    '',
+    _listener.replaceFirst('exported="true"', 'exported="false"'),
+  ]) {
+    test('fails without the listener that Android can start: "$listener"', () {
+      expectRefused(
+        check(listener: listener),
+        'service app.vektor.VektorListenerService is not exported',
+      );
+    });
+  }
+
+  for (final permission in [
+    '',
+    'android:permission="android.permission.INTERNET"',
+  ]) {
+    test('fails when others can start the listener: "$permission"', () {
+      expectRefused(
+        check(
+          listener: _listener.replaceFirst(
+            RegExp('android:permission="[^"]*"'),
+            permission,
+          ),
+        ),
+        'exported service app.vektor.VektorListenerService must be protected by '
+        'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+      );
+    });
+  }
 
   test('fails on an exported component outside the allowlist', () {
     expectRefused(
@@ -152,29 +188,36 @@ void _test(List<String> command) {
     expectRefused(check(package: 'app.vektor.debug'), 'app.vektor.debug');
   });
 
-  for (final permissions in [
-    '',
-    _permissions.replaceFirst(' />', ' android:maxSdkVersion="30" />'),
-    _permissions.replaceFirst('uses-permission', 'uses-permission-sdk-23'),
-  ]) {
-    test('fails without INTERNET on every version: "$permissions"', () {
+  for (final permission in ['INTERNET', 'POST_NOTIFICATIONS']) {
+    final element =
+        '<uses-permission android:name="android.permission.$permission" />';
+
+    for (final changed in [
+      '',
+      element.replaceFirst(' />', ' android:maxSdkVersion="30" />'),
+      element.replaceFirst('uses-permission', 'uses-permission-sdk-23'),
+    ]) {
+      test('fails without $permission on every version: "$changed"', () {
+        expectRefused(
+          check(permissions: _permissions.replaceFirst(element, changed)),
+          'android.permission.$permission is missing',
+        );
+      });
+    }
+  }
+
+  for (final permission in ['QUERY_ALL_PACKAGES', 'READ_SMS']) {
+    test('fails on the permission $permission', () {
       expectRefused(
-        check(permissions: permissions),
-        'android.permission.INTERNET',
+        check(
+          permissions:
+              '$_permissions<uses-permission '
+              'android:name="android.permission.$permission" />',
+        ),
+        'android.permission.$permission is not allowed',
       );
     });
   }
-
-  test('fails on QUERY_ALL_PACKAGES', () {
-    expectRefused(
-      check(
-        permissions:
-            '$_permissions<uses-permission '
-            'android:name="android.permission.QUERY_ALL_PACKAGES" />',
-      ),
-      'android.permission.QUERY_ALL_PACKAGES',
-    );
-  });
 
   for (final attribute in _attributes.split(' ')) {
     test('fails without $attribute', () {

@@ -11,7 +11,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-EXPORTED = {("activity", ".MainActivity")}
+# With the permission that others need to start it.
+EXPORTED = {
+    ("activity", ".MainActivity"): None,
+    ("service", ".VektorListenerService"):
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+}
 ATTRIBUTES = {
     "allowBackup": "false",
     "fullBackupContent": "false",
@@ -36,8 +41,15 @@ for name, value in ATTRIBUTES.items():
 for e in manifest.iter():
     name = e.get(ANDROID + "name")
     exported = e.get(ANDROID + "exported") not in (None, "false")
-    if exported and (e.tag, name) not in EXPORTED:
+    if not exported:
+        continue
+
+    if (e.tag, name) not in EXPORTED:
         errors.append(f"exported {e.tag} {name} is not in the allowlist")
+    elif EXPORTED[e.tag, name] not in (None, e.get(ANDROID + "permission")):
+        errors.append(
+            f"exported {e.tag} {name} must be protected by {EXPORTED[e.tag, name]}"
+        )
 
 # A resource qualifier or a build type would replace the checked file.
 for path in sorted(sources.rglob("data_extraction_rules.xml")):

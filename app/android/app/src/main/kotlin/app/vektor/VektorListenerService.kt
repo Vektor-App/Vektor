@@ -1,0 +1,76 @@
+package app.vektor
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.content.res.Resources
+import android.database.sqlite.SQLiteException
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+
+/** Saves the notifications of the watched packages, also with the UI closed. */
+class VektorListenerService : NotificationListenerService() {
+    /** At every start of the process, and when the access is given back. */
+    override fun onListenerConnected() {
+        val inbox = RawInbox.of(this)
+        val missed = activeNotifications.orEmpty()
+            .filter { inbox.canBeMissed(it.packageName, it.postTime) }
+            .sortedBy { it.postTime }
+
+        for (notification in missed) save(notification)
+        // Some can be left from the time before the process was killed.
+        if (!inbox.isEmpty()) CaptureEngine.wake(this)
+    }
+
+    override fun onNotificationPosted(notification: StatusBarNotification) {
+        if (RawInbox.of(this).isWatched(notification.packageName) && save(notification)) {
+            CaptureEngine.wake(this)
+        }
+    }
+
+    private fun save(shown: StatusBarNotification): Boolean {
+        val text = textOf(shown.notification) ?: return false
+
+        return try {
+            RawInbox.of(this).save(
+                packageName = shown.packageName,
+                key = shown.key,
+                text = text,
+                // A repeated notification keeps it, unlike `postTime`.
+                postedAt = shown.notification.`when`.takeIf { it > 0 } ?: shown.postTime,
+                caughtAt = shown.postTime,
+            )
+        } catch (error: SQLiteException) {
+            // Such as a full disk. Nothing of the notification goes to the log.
+            Log.w("Vektor", "A notification is not saved: ${error.javaClass.simpleName}")
+            false
+        }
+    }
+}
+
+/** The title and the text, null when there is none or the system has hidden it. */
+fun textOf(notification: Notification): String? {
+    val extras = notification.extras
+    fun read(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
+
+    val short = read(Notification.EXTRA_TEXT)
+    val text = read(Notification.EXTRA_BIG_TEXT).ifEmpty { short }
+    if (text.isEmpty() || hiddenText in listOf(text, short)) return null
+
+    return listOf(read(Notification.EXTRA_TITLE), text)
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
+}
+
+/**
+ * What Android 15 and newer write instead of a text with a one-time code. There
+ * is no public way to ask; null on older versions.
+ */
+@get:SuppressLint("DiscouragedApi")
+private val hiddenText: String?
+    get() {
+        val system = Resources.getSystem()
+        val id = system.getIdentifier("redacted_notification_message", "string", "android")
+
+        return if (id == 0) null else system.getString(id)
+    }

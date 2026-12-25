@@ -15,7 +15,18 @@ import xml.etree.ElementTree as ET
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
-EXPORTED = {("activity", "app.vektor.MainActivity")}
+PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    # Of androidx.core, for receivers inside the app.
+    "app.vektor.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+}
+LISTENER = ("service", "app.vektor.VektorListenerService")
+# With the permission that others need to start it.
+EXPORTED = {
+    ("activity", "app.vektor.MainActivity"): None,
+    LISTENER: "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+}
 TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
 
 manifest = ET.fromstring(os.environ["MANIFEST"])
@@ -35,14 +46,14 @@ if attribute(manifest, "sharedUserId") is not None:
 permissions = {
     attribute(e, "name") for e in manifest if e.tag.startswith("uses-permission")
 }
-if not any(
-    attribute(e, "name") == "android.permission.INTERNET"
-    and attribute(e, "maxSdkVersion") is None
-    for e in manifest.iterfind("uses-permission")
-):
-    errors.append("android.permission.INTERNET is missing")
-if "android.permission.QUERY_ALL_PACKAGES" in permissions:
-    errors.append("android.permission.QUERY_ALL_PACKAGES is not allowed")
+for name in ("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS"):
+    if not any(
+        attribute(e, "name") == name and attribute(e, "maxSdkVersion") is None
+        for e in manifest.iterfind("uses-permission")
+    ):
+        errors.append(f"{name} is missing")
+for name in sorted(permissions - PERMISSIONS):
+    errors.append(f"{name} is not allowed")
 
 for name in ("allowBackup", "fullBackupContent"):
     if attribute(application, name) != "false":
@@ -57,6 +68,7 @@ for name in ("debuggable", "testOnly", "usesCleartextTraffic"):
 if attribute(application, "networkSecurityConfig") is not None:
     errors.append("android:networkSecurityConfig is not allowed")
 
+exported_components = set()
 for element in manifest.iter():
     name = attribute(element, "name") or ""
     if element.tag == "instrumentation" or (
@@ -69,8 +81,20 @@ for element in manifest.iter():
     exported = attribute(element, "exported")
     if exported is None:
         exported = "false" if element.find("intent-filter") is None else "true"
-    if exported != "false" and (element.tag, name) not in EXPORTED:
+    if exported == "false":
+        continue
+
+    component = (element.tag, name)
+    exported_components.add(component)
+    if component not in EXPORTED:
         errors.append(f"exported {element.tag} {name} is not in the allowlist")
+    elif EXPORTED[component] not in (None, attribute(element, "permission")):
+        errors.append(
+            f"exported {element.tag} {name} must be protected by {EXPORTED[component]}"
+        )
+
+if LISTENER not in exported_components:
+    errors.append(f"{' '.join(LISTENER)} is not exported")
 
 for error in errors:
     print(error, file=sys.stderr)

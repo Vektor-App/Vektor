@@ -13,6 +13,9 @@ import 'src/ui/auth/auth_view.dart';
 import 'src/ui/done_message.dart';
 import 'src/ui/theme.dart';
 
+// The entrypoint is in the build only when something here leads to it.
+export 'capture_main.dart' show captureMain;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   loadTimeZones();

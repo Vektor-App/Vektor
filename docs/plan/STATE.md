@@ -219,6 +219,8 @@
 | 2026-12-25 | The date of a goal: a contribution is made only as far as there is money, by priority, the free balance included; Fₖ subtracts the whole contributions. "Not on track" looks only at the cautious income of the payout itself (AC-27) | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
 | 2026-12-25 | S-7b: by the formula of UC-6 the second contribution to a goal of 1,000 in 3 payouts is 333.33; 333.32 at the end comes after two deposits of 333.34 | orchestrator, to be confirmed by the user | docs/spec.md AC-146 |
 | 2026-12-25 | A pot gets an event "starting amount" before its screens (phase 35), as in the picture: without it what is already saved cannot be entered | orchestrator, to be confirmed by the user | docs/ui.md |
+| 2026-12-25 | After the access is given back or the process starts again, the notifications that are still shown and came since the last caught one are saved too; nothing from before the bank was chosen is | orchestrator, to be confirmed by the user | docs/design.md §4.6 |
+| 2026-12-25 | On Android each user has a database isolate of their own; the check of the APK refuses every permission that is not in its list | orchestrator | docs/design.md §4.6, §12 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -247,6 +249,10 @@
 - [ ] Phase 38: the fixed contribution of `periods.allocation` goes into `SavingsLedger._pot` (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
 - [ ] Phase 54: load `importId`, without it a reissued statement is not recognised (to whom: orchestrator)
+- [ ] Phase 49: `captureMain` does not read the inbox yet, the notifications wait in it; it has to call `drain()` at its start and at every `caught`, with `await for`, and expect repeats (to whom: orchestrator)
+- [ ] Phase 51: on a sign-out call `setWatchedPackages([])` before `LocalDb.wipe()`, not after it as in design §4.6: otherwise the capture engine can open the file again after it is deleted (to whom: orchestrator)
+- [ ] Phase 51: `POST_NOTIFICATIONS` is only in the manifest, the first non-empty silence config does not ask for it yet (to whom: orchestrator)
+- [ ] Phase 53: WorkManager adds permissions and components: they go to the lists of `check_apk_manifest.sh` and to its copy in `release.yml` (to whom: orchestrator)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 
@@ -333,3 +339,4 @@
 | 31 — events of the year, the unexpected and the reserve (server) | ✅ | all local commands green, 1 review round: no error in the sums, the missing tests added | the tests of the engine were written after the code and proven by breaking it; released together with phase 32: until then the app says that the events are not deducted | 2026-12-24 |
 | 32 — UC-10 and UC-5: plan screens and history | ✅ | all local commands green, 1 review round and a UX review without blocker, all findings fixed (the sum that each payout has to cover counted ended payments; an undo of the payout day did not say that the forecast goes); S-6 and S-11 in a window on a real server | the local schema 6 has also `periods`: it says when an undo is not possible any more; one local run of `plan_test` in a window hung without frames, three after it passed | 2026-12-24 |
 | 33 — UC-6 engine: savings pots and cushion | ✅ | all local commands green, the review is in the row of the PR | a by-date contribution is not frozen until `ConfirmPayout` (phase 38): until then a change of a goal inside a period changes the contribution of this period too | 2026-12-25 |
+| 48 — Android capture: native listener and channel | ✅ | all local commands green, also on the emulator (API 36); the release build tried by hand with the UI closed, the process killed and the phone restarted; the review is in the row of the PR | done before phase 46, it does not need its types; no screen uses it until phase 51, so nothing is caught yet | 2026-12-25 |

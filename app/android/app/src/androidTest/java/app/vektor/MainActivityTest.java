@@ -14,6 +14,7 @@ public class MainActivityTest {
     public static Object[] testCases() {
         PatrolJUnitRunner instrumentation =
                 (PatrolJUnitRunner) InstrumentationRegistry.getInstrumentation();
+        TestPhone.serve();
         instrumentation.setUp(MainActivity.class);
         instrumentation.waitForPatrolAppService();
 

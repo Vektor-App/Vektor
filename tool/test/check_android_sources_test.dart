@@ -70,6 +70,19 @@ void main() {
     expectRefused('exported service .Extra is not in the allowlist');
   });
 
+  test('fails when others can start the listener', () {
+    replace(
+      _manifest,
+      RegExp(r'android:permission="[^"]*LISTENER_SERVICE"'),
+      '',
+    );
+
+    expectRefused(
+      'exported service .VektorListenerService must be protected by '
+      'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+    );
+  });
+
   test('fails when another component is exported instead of the launcher', () {
     replace(_manifest, 'android:exported="true"', 'android:exported="false"');
     replace(

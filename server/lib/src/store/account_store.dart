@@ -1,4 +1,5 @@
 import 'change_log.dart';
+import 'notification_source_store.dart';
 import 'scoped_db.dart';
 
 /// Any account counts, archived ones too. With [currencyRole] only those in
@@ -33,7 +34,7 @@ Future<void> insertAccount(
   await db.record(Entity.accounts, id, ChangeOp.upsert);
 }
 
-/// A balance for the exact moment [at].
+/// A balance for the exact moment [at], with [transactionId] in it.
 Future<void> insertSnapshot(
   ScopedDb db, {
   required String id,
@@ -43,14 +44,25 @@ Future<void> insertSnapshot(
   required String source,
   required DateTime at,
   required DateTime recordedAt,
+  String? transactionId,
 }) async {
   await db.query(
     r'''
     INSERT INTO balance_snapshots (user_id, id, account_id, amount, kind,
-      source, moment, moment_rank, recorded_at)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, 1, $8)
+      source, moment, moment_rank, recorded_at, transaction_id)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, 1, $8, $9::uuid)
     ''',
-    [db.userId.value, id, accountId, amount, kind, source, at, recordedAt],
+    [
+      db.userId.value,
+      id,
+      accountId,
+      amount,
+      kind,
+      source,
+      at,
+      recordedAt,
+      transactionId,
+    ],
   );
   await db.record(Entity.balanceSnapshots, id, ChangeOp.upsert);
 }
@@ -93,7 +105,8 @@ Future<bool> accountHasTransactions(ScopedDb db, String id) async {
   return rows.isNotEmpty;
 }
 
-/// Deletes the account with its balance snapshots.
+/// Deletes the account with its balance snapshots. The apps that were read for
+/// it are not bound any more.
 Future<void> deleteAccount(ScopedDb db, String id) async {
   final params = [db.userId.value, id];
   final snapshots = await db.query(r'''
@@ -109,6 +122,7 @@ Future<void> deleteAccount(ScopedDb db, String id) async {
     );
   }
 
+  await unbindSources(db, accountId: id);
   await db.query(
     r'DELETE FROM accounts WHERE user_id = $1::uuid AND id = $2::uuid',
     params,

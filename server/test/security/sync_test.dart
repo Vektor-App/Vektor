@@ -128,6 +128,18 @@ Future<List<(Entity, String)>> _addRows(
     INSERT INTO transfer_rules (user_id, id, to_account, amount, target)
     VALUES (${key(Entity.transferRules)}, '$account', 1, '{"type": "cushion"}')
     ''',
+    '''
+    INSERT INTO templates (user_id, id, kind, body, version)
+    VALUES (${key(Entity.templates)}, 'notification', '{}', 1)
+    ''',
+    '''
+    INSERT INTO notification_sources (user_id, id, device_id, device_name,
+      package, app_label, template_id, account_id, chosen_at, silence_days,
+      warning_hidden)
+    VALUES (${key(Entity.notificationSources)}, '$deviceA', 'Phone',
+      'com.$login.bank', 'Bank', '${ids[Entity.templates]}', '$account',
+      now(), 3, false)
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -169,6 +181,9 @@ void main() {
     final rule = foreign
         .singleWhere((row) => row.$1 == Entity.transferRules)
         .$2;
+    final template = foreign
+        .singleWhere((row) => row.$1 == Entity.templates)
+        .$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -198,6 +213,8 @@ void main() {
         kind: BalanceKind.available,
         at: server.clock.now(),
       ),
+      // The app of boris on the same phone: see S-13b.
+      RecordNotification: null,
       AddPlanItem: (id) => AddPlanItem(
         id,
         data: const IncomeSchedule(day: 15, accountId: _accountB),
@@ -242,12 +259,24 @@ void main() {
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
       SaveTemplate: (id) => SaveTemplate(
         id,
-        templateId: item,
+        templateId: template,
         template: const NotificationTemplate(
           package: 'com.example.bank',
           amount: r'(?<amount>\d+)',
         ),
       ),
+      DeleteTemplate: (id) => DeleteTemplate(id, templateId: template),
+      SaveNotificationSource: (id) => SaveNotificationSource(
+        id,
+        package: 'com.example.bank',
+        appLabel: 'Bank',
+        accountId: _accountB,
+        silenceDays: 3,
+        warningHidden: false,
+      ),
+      // On the same phone.
+      DeleteNotificationSource: (id) =>
+          DeleteNotificationSource(id, package: 'com.boris.bank'),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([
@@ -265,14 +294,7 @@ void main() {
         token: anna,
         body: CommandCodec.encode(build(CommandId.random(server.random))),
       );
-      expect(
-        reply,
-        // Not saved at all until its handler (phase 44).
-        type == SaveTemplate
-            ? isError(422, 'invalidPayload')
-            : isError(422, 'notFound'),
-        reason: '$type',
-      );
+      expect(reply, isError(422, 'notFound'), reason: '$type');
     }
 
     expect(await server.dump(), before);
@@ -378,7 +400,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(25));
+    expect(references, hasLength(27));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''
@@ -409,6 +431,7 @@ void main() {
         String goal,
         String transaction,
         String rule,
+        String template,
       })
     >
     start(String login, String device) async {
@@ -468,6 +491,12 @@ void main() {
         'amount': one,
         'target': {'type': 'goal', 'itemId': goal},
       });
+      final template = await send('saveTemplate', {
+        'template': const NotificationTemplate(
+          package: 'com.example.bank',
+          amount: r'(?<amount>\d+)',
+        ).toJson(),
+      });
 
       return (
         token: token,
@@ -481,6 +510,7 @@ void main() {
             ''')).single.single!
                 as String,
         rule: rule['ruleId']! as String,
+        template: template['templateId']! as String,
       );
     }
 
@@ -500,6 +530,14 @@ void main() {
       'transactionId': anna.transaction,
       'assignment': assignment,
       'otherAccountId': ?other,
+    };
+    Map<String, Object?> source(String account, String template) => {
+      'package': 'com.example.bank',
+      'appLabel': 'Bank',
+      'templateId': template,
+      'accountId': account,
+      'silenceDays': 3,
+      'warningHidden': false,
     };
     await server.sync(anna.token);
     final before = await server.dump();
@@ -523,6 +561,8 @@ void main() {
       ('saveTransferRule', rule({'toAccountId': boris.savings})),
       ('saveTransferRule', rule({'fromAccountId': boris.card})),
       ('saveTransferRule', rule({'target': pot(boris.goal)})),
+      ('saveNotificationSource', source(boris.card, anna.template)),
+      ('saveNotificationSource', source(anna.card, boris.template)),
       (
         'recordTransaction',
         {
@@ -552,12 +592,16 @@ void main() {
     expect(await server.dump(), before);
 
     // The same with its own ids is no error.
-    final reply = await server.command(
-      anna.token,
-      'saveTransferRule',
-      rule({'ruleId': anna.rule, 'fromAccountId': anna.card}),
-    );
-    expect(reply.status, 200, reason: '${reply.json}');
+    for (final (type, payload) in [
+      (
+        'saveTransferRule',
+        rule({'ruleId': anna.rule, 'fromAccountId': anna.card}),
+      ),
+      ('saveNotificationSource', source(anna.card, anna.template)),
+    ]) {
+      final reply = await server.command(anna.token, type, payload);
+      expect(reply.status, 200, reason: '${reply.json}');
+    }
   });
 
   test('S-16g: what is too long or too large writes nothing', () async {

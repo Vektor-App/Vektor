@@ -7,6 +7,7 @@ import '../template/template.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
 import 'move_to.dart';
+import 'parsed_notification.dart';
 
 sealed class Command {
   const Command(this.id);
@@ -187,6 +188,33 @@ class RecordBalance extends Command {
   bool get offlineCapable => true;
 }
 
+/// A notification of an app that the user has chosen on this phone (UC-12). Its
+/// text stays there. The server takes the phone from the session.
+class RecordNotification extends Command {
+  const RecordNotification(
+    super.id, {
+    required this.sourceRef,
+    required this.notificationKey,
+    required this.package,
+    required this.postedAt,
+    this.parsed,
+  });
+
+  /// The id of the original on the phone: that is recorded once.
+  final String sourceRef;
+
+  /// SHA-256 of its Android key, in hex.
+  final String notificationKey;
+  final String package;
+  final DateTime postedAt;
+
+  /// Null when it was not recognized.
+  final ParsedNotification? parsed;
+
+  @override
+  bool get offlineCapable => true;
+}
+
 /// Creates a plan item with its first version (UC-10).
 class AddPlanItem extends Command {
   const AddPlanItem(
@@ -358,6 +386,51 @@ class SaveTemplate extends Command {
 
   final String? templateId;
   final Template template;
+}
+
+/// What it has recorded stays.
+class DeleteTemplate extends Command {
+  const DeleteTemplate(super.id, {required this.templateId});
+
+  final String templateId;
+}
+
+/// An app whose notifications are read on the phone of this session: a new one,
+/// or other settings of it.
+class SaveNotificationSource extends Command {
+  const SaveNotificationSource(
+    super.id, {
+    required this.package,
+    required this.appLabel,
+    this.templateId,
+    this.accountId,
+    required this.silenceDays,
+    required this.warningHidden,
+  });
+
+  final String package;
+
+  /// Its name on this phone.
+  final String appLabel;
+
+  /// Null after its template was deleted.
+  final String? templateId;
+
+  /// Null after its account was archived.
+  final String? accountId;
+
+  /// After so many days without a notification there is a warning.
+  final int silenceDays;
+
+  /// Until the next notification.
+  final bool warningHidden;
+}
+
+/// The app is not read on the phone of this session any more.
+class DeleteNotificationSource extends Command {
+  const DeleteNotificationSource(super.id, {required this.package});
+
+  final String package;
 }
 
 class TerminateSession extends Command {

@@ -183,6 +183,20 @@ abstract final class ReplicaCodec {
       'amount',
       'target',
     ],
+    Entity.templates => const ['id', 'kind', 'body', 'version'],
+    Entity.notificationSources => const [
+      'id',
+      'device_id',
+      'device_name',
+      'package',
+      'app_label',
+      'template_id',
+      'account_id',
+      'chosen_at',
+      'last_notification_at',
+      'silence_days',
+      'warning_hidden',
+    ],
   };
 
   static const _dates = {

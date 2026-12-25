@@ -72,6 +72,14 @@ enum Entity {
   transferRules('transfer_rules', r'''
     UPDATE transfer_rules SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  templates('templates', r'''
+    UPDATE templates SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  notificationSources('notification_sources', r'''
+    UPDATE notification_sources SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
     ''');
 
   const Entity(this.table, this._setRev);
@@ -244,6 +252,15 @@ abstract final class ChangeLog {
       ),
       Entity.transferRules => db.query(
         r'SELECT * FROM transfer_rules WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.templates => db.query(
+        r'SELECT * FROM templates WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.notificationSources => db.query(
+        'SELECT * FROM notification_sources '
+        r'WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
     };

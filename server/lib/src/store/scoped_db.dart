@@ -8,10 +8,13 @@ import 'db.dart';
 
 /// A transaction in the name of one user (D-17).
 class ScopedDb {
-  ScopedDb(this._tx, this.userId, {required this._ip});
+  ScopedDb(this._tx, this.userId, {this.sessionId, required this._ip});
 
   final Tx _tx;
   final UserId userId;
+
+  /// Of the device that sends the command. Null outside of a command.
+  final SessionId? sessionId;
 
   /// The address of the client, for the sign-in log.
   final String? _ip;

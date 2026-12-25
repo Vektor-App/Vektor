@@ -20,6 +20,39 @@ void main() {
     });
     expect(reply.status, 200);
 
+    await server.command(token, 'updateSettings', {'timeZone': 'Etc/UTC'});
+    for (final (type, payload) in [
+      (
+        'saveNotificationSource',
+        {
+          'package': _text,
+          'appLabel': _text,
+          'accountId':
+              (reply.json!['result']! as Map<String, Object?>)['accountId'],
+          'silenceDays': 3,
+          'warningHidden': false,
+        },
+      ),
+      (
+        'recordNotification',
+        {
+          'sourceRef': '7e0c5d2b-3a4f-4b6c-8d1e-2f3a4b5c6d7e',
+          'notificationKey': 'a1' * 32,
+          'package': _text,
+          'postedAt': '2026-12-24T00:00:00Z',
+          'parsed': {
+            'amount': {'minor': -1, 'currency': 'EUR'},
+            'isHold': false,
+            'merchant': _text,
+            'balanceKind': 'available',
+          },
+        },
+      ),
+    ]) {
+      final reply = await server.command(token, type, payload);
+      expect(reply.status, 200, reason: '$type ${reply.json}');
+    }
+
     final changes = (await server.sync(token)).json!['changes']! as List;
     final account = changes.cast<Map<String, Object?>>().singleWhere(
       (change) => change['entity'] == 'accounts',
@@ -28,5 +61,14 @@ void main() {
     expect(await server.rows('SELECT name FROM accounts'), [
       [_text],
     ]);
+    expect(await server.rows('SELECT merchant FROM transactions'), [
+      [_text],
+    ]);
+    expect(
+      await server.rows('SELECT package, app_label FROM notification_sources'),
+      [
+        [_text, _text],
+      ],
+    );
   });
 }

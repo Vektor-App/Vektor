@@ -4,6 +4,7 @@ const maxReasonLength = 1000;
 const maxStatementLineLength = 1000;
 const maxTemplateBytes = 20 * 1024;
 const maxKnownWords = 50;
+const maxSilenceDays = 365;
 
 /// The largest amount in minor units, by absolute value.
 const maxAmountMinor = 1000000000000000;

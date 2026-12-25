@@ -23,6 +23,9 @@ class Incoming {
     required this.occurredAt,
     required this.source,
     this.sourceRef,
+    this.notificationKey,
+    this.merchant,
+    this.isHold = false,
     this.intent,
     this.hasPurpose = false,
   });
@@ -35,6 +38,9 @@ class Incoming {
 
   /// What it was made from, for example a notification: that is recorded once.
   final String? sourceRef;
+  final String? notificationKey;
+  final String? merchant;
+  final bool isHold;
 
   /// What the user chose. Null when it was not entered by hand: then the
   /// threshold decides.
@@ -53,6 +59,7 @@ class IncomingSnapshot {
     required this.kind,
     required this.at,
     required this.source,
+    this.transactionId,
   });
 
   final String accountId;
@@ -61,6 +68,9 @@ class IncomingSnapshot {
   final BalanceKind kind;
   final DateTime at;
   final BalanceSource source;
+
+  /// The transaction that it came with and already has in it.
+  final String? transactionId;
 }
 
 /// Everything that changes a balance comes through here, in the order of the
@@ -109,6 +119,9 @@ class Ingestor {
       occurredOn: '${transaction.occurredOn}',
       source: incoming.source.name,
       sourceRef: incoming.sourceRef,
+      notificationKey: incoming.notificationKey,
+      merchant: incoming.merchant,
+      isHold: incoming.isHold,
       kind: isForReview ? 'large' : 'everyday',
     );
 
@@ -257,6 +270,7 @@ class Ingestor {
       source: incoming.source.name,
       at: at,
       recordedAt: now,
+      transactionId: incoming.transactionId,
     );
 
     final difference = _compare(state, snapshot);

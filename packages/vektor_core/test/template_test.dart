@@ -44,6 +44,7 @@ void main() {
   group('S-18a a template with an error', () {
     for (final (name, template, field) in [
       ('no app', _template(package: ' '), 'package'),
+      ('half of a character', _template(package: 'a\uD800'), 'package'),
       ('no amount', _template(amount: ' '), 'amount'),
       ('not a regex', _template(amount: '(?<amount>'), 'amount'),
       ('no named group', _template(amount: r'Purchase (\d+)'), 'amount'),

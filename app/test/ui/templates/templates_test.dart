@@ -927,8 +927,7 @@ void main() {
       silenceDays: 7,
       warningHidden: true,
     );
-    app.server.change();
-    await app.settle();
+    // The device has not heard of it yet.
     await app.tap(find.text('Import from a file'));
     await submit(app);
     await app.waitFor(find.text('The template is added'));

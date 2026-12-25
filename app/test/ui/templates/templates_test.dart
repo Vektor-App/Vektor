@@ -319,6 +319,7 @@ void main() {
       ),
       (jsonEncode({...body, 'amount': 5}), 'Correct this: amount.'),
       (jsonEncode({...body, 'account': 'x'}), 'Correct this: account.'),
+      (jsonEncode(statementTemplate.toJson()), 'Correct this: kind.'),
       (jsonEncode({...body, 'amount': '(?<amount>'}), 'Correct this: amount.'),
       (
         '{"a": "${'x' * maxTemplateBytes}"}',
@@ -506,6 +507,8 @@ void main() {
     for (final content in [
       'x' * (maxTemplateBytes + 1),
       portable.replaceFirst('"amount"', '"amounts"'),
+      // Their screens come later.
+      TemplateExport.toPortable(statementTemplate),
     ]) {
       chooseFile(app, content);
       await submit(app);

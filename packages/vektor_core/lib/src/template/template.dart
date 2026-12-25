@@ -33,6 +33,36 @@ sealed class Template {
         merchantInAnyCase:
             fields.optional('merchantInAnyCase', readBool) ?? false,
       ),
+      'statement' => StatementTemplate(
+        fileType: fields.required(
+          'fileType',
+          readEnum(StatementFileType.values),
+        ),
+        header: fields.optional('header', readString),
+        fileName: fields.optional('fileName', readString),
+        encoding: fields.optional('encoding', readEnum(TextEncoding.values)),
+        separator: fields.optional(
+          'separator',
+          readEnum(ColumnSeparator.values),
+        ),
+        columnStarts: fields.optional('columnStarts', readList(readInt)),
+        decimal: fields.required('decimal', readEnum(DecimalSign.values)),
+        dateFormat: fields.required('dateFormat', readString),
+        date: fields.required('date', readInt),
+        description: fields.required('description', readList(readInt)),
+        amount: fields.optional('amount', readInt),
+        sign: fields.optional('sign', readEnum(AmountSign.values)),
+        expense: fields.optional('expense', readInt),
+        income: fields.optional('income', readInt),
+        currency: fields.optional('currency', readInt),
+        bankId: fields.optional('bankId', readInt),
+        balance: fields.optional('balance', readInt),
+        balanceLine: fields.optional(
+          'balanceLine',
+          readEnum(BalanceLine.values),
+        ),
+        balanceAfter: fields.optional('balanceAfter', readString),
+      ),
       _ => throw fields.invalid('kind'),
     },
   );
@@ -97,6 +127,137 @@ class NotificationTemplate extends Template {
     'skipIf': ?skipIf,
     if (knownWords.isNotEmpty) 'knownWords': knownWords,
     if (merchantInAnyCase) 'merchantInAnyCase': true,
+  };
+}
+
+enum StatementFileType { csv, pdf }
+
+enum TextEncoding { utf8, windows1250, windows1251 }
+
+enum ColumnSeparator {
+  semicolon(';'),
+  comma(','),
+  tab('\t');
+
+  const ColumnSeparator(this.character);
+
+  final String character;
+}
+
+enum DecimalSign { comma, point }
+
+/// What an amount in one column is without a minus, and with it the opposite.
+enum AmountSign { minusIsExpense, plusIsExpense }
+
+/// Which line of the file has the newest balance.
+enum BalanceLine { first, last }
+
+/// The dates that a statement can have. `dd.MM` has no year: it is the last such
+/// day that is not in the future.
+const statementDateFormats = [
+  'dd.MM.yyyy',
+  'dd.MM.yy',
+  'dd.MM',
+  'dd-MM-yyyy',
+  'dd/MM/yyyy',
+  'MM/dd/yyyy',
+  'yyyy-MM-dd',
+  'yyyy.MM.dd',
+  'yyyy/MM/dd',
+];
+
+/// The columns are counted from 1. The columns of a table are parted by the
+/// [separator], those of a PDF are where the [columnStarts] say.
+class StatementTemplate extends Template {
+  const StatementTemplate({
+    required this.fileType,
+    this.header,
+    this.fileName,
+    this.encoding,
+    this.separator,
+    this.columnStarts,
+    required this.decimal,
+    required this.dateFormat,
+    required this.date,
+    required this.description,
+    this.amount,
+    this.sign,
+    this.expense,
+    this.income,
+    this.currency,
+    this.bankId,
+    this.balance,
+    this.balanceLine,
+    this.balanceAfter,
+  });
+
+  final StatementFileType fileType;
+
+  /// What the file is recognized by: the line of a table with the names of the
+  /// columns, the transactions come after it; in a PDF a text of the first
+  /// page.
+  final String? header;
+
+  /// A part of the name of the file, it also recognizes the file.
+  final String? fileName;
+
+  /// Only of a table, as the [separator].
+  final TextEncoding? encoding;
+  final ColumnSeparator? separator;
+
+  /// Only of a PDF: the left edges of the columns, in points from the left of
+  /// the page.
+  final List<int>? columnStarts;
+  final DecimalSign decimal;
+
+  /// One of [statementDateFormats]. A time after it is not read.
+  final String dateFormat;
+  final int date;
+
+  /// Their texts make one, in this order.
+  final List<int> description;
+
+  /// One column with the [sign], or two: [expense] and [income].
+  final int? amount;
+  final AmountSign? sign;
+  final int? expense;
+  final int? income;
+
+  /// Only the lines in the currency of the account are read.
+  final int? currency;
+
+  /// The id that the bank gives a transaction.
+  final int? bankId;
+
+  /// The balance after a transaction, taken from the [balanceLine].
+  final int? balance;
+  final BalanceLine? balanceLine;
+
+  /// The balance has no column but stands after this text.
+  final String? balanceAfter;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'statement',
+    'fileType': fileType.name,
+    'header': ?header,
+    'fileName': ?fileName,
+    'encoding': ?encoding?.name,
+    'separator': ?separator?.name,
+    'columnStarts': ?columnStarts,
+    'decimal': decimal.name,
+    'dateFormat': dateFormat,
+    'date': date,
+    'description': description,
+    'amount': ?amount,
+    'sign': ?sign?.name,
+    'expense': ?expense,
+    'income': ?income,
+    'currency': ?currency,
+    'bankId': ?bankId,
+    'balance': ?balance,
+    'balanceLine': ?balanceLine?.name,
+    'balanceAfter': ?balanceAfter,
   };
 }
 

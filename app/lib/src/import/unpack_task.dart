@@ -109,16 +109,9 @@ class UnpackTask extends ParseTask<Unpacked> {
     }
 
     final reason = result['reason'] as String?;
-    var next = 0;
 
     return Unpacked(
-      [
-        for (final file in result['files']! as List<Object?>)
-          if (file case {'pages': final List<Object?> pages})
-            PdfFile(file['name'] as String?, pages.map(_readPage).toList())
-          else if (file case {'name': final String? name})
-            PlainFile(name, files[next++]),
-      ],
+      readFiles(result['files'], files),
       SignatureCheck(
         SignatureState.values.byName(result['signature']! as String),
         reason == null ? null : UnverifiedReason.values.byName(reason),
@@ -150,17 +143,11 @@ class UnpackTask extends ParseTask<Unpacked> {
         password: json['password'] as String?,
       );
       result = {
-        'files': [
-          for (final file in unpacked.files)
-            {
-              'name': file.name,
-              if (file is PdfFile) 'pages': file.pages.map(_writePage).toList(),
-            },
-        ],
+        'files': writeFiles(unpacked.files),
         'signature': unpacked.signature.state.name,
         'reason': unpacked.signature.reason?.name,
       };
-      files.addAll(unpacked.files.whereType<PlainFile>().map((f) => f.bytes));
+      files.addAll(bytesOf(unpacked.files));
     } on WrongPassword {
       result = {'error': _wrongPassword};
     } on Unreadable catch (e) {
@@ -171,6 +158,33 @@ class UnpackTask extends ParseTask<Unpacked> {
   }
 
   static const _wrongPassword = 'wrongPassword';
+
+  /// The [files] in JSON, without what [bytesOf] gives.
+  static List<Object?> writeFiles(List<UnpackedFile> files) => [
+    for (final file in files)
+      {
+        'name': file.name,
+        if (file is PdfFile) 'pages': file.pages.map(_writePage).toList(),
+      },
+  ];
+
+  static List<Uint8List> bytesOf(List<UnpackedFile> files) => [
+    for (final file in files)
+      if (file is PlainFile) file.bytes,
+  ];
+
+  /// What [writeFiles] and [bytesOf] have made.
+  static List<UnpackedFile> readFiles(Object? json, List<Uint8List> bytes) {
+    var next = 0;
+
+    return [
+      for (final file in json! as List<Object?>)
+        if (file case {'pages': final List<Object?> pages})
+          PdfFile(file['name'] as String?, pages.map(_readPage).toList())
+        else if (file case {'name': final String? name})
+          PlainFile(name, bytes[next++]),
+    ];
+  }
 
   static List<Object?> _writePage(PdfPage page) => [
     page.width,

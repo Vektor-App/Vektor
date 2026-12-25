@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import '../import/unpack_task.dart';
 import 'read_notification.dart';
+import 'statement_parser.dart';
+import 'template_matcher.dart';
 import 'template_preview.dart';
 
 /// Runs a [ParseTask] where it can be killed: a rule of a template can take
@@ -85,6 +87,20 @@ Future<TaskMessage?> performTask(
         );
       case UnpackTask.type:
         return await UnpackTask.perform(json, task.files.single, onStart);
+      case StatementTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(StatementTask.perform(json, task.files)),
+          files: const <Uint8List>[],
+        );
+      case MatchTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(MatchTask.perform(json, task.files)),
+          files: const <Uint8List>[],
+        );
       default:
         return null;
     }

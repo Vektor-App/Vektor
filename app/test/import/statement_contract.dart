@@ -1,0 +1,722 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:test/test.dart';
+import 'package:vektor_app/src/import/container_unpacker.dart';
+import 'package:vektor_app/src/import/pdf_reader.dart';
+import 'package:vektor_app/src/import/signed_file.dart';
+import 'package:vektor_app/src/import/unpack_task.dart';
+import 'package:vektor_app/src/parse/parse_runner.dart';
+import 'package:vektor_app/src/parse/statement_parser.dart';
+import 'package:vektor_app/src/parse/template_matcher.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import 'unpacker_contract.dart' show throwsUnreadable;
+
+const _header = 'Date;Text;Amount';
+
+/// Of a table with [_header].
+const _table = <String, Object?>{
+  'kind': 'statement',
+  'fileType': 'csv',
+  'header': _header,
+  'encoding': 'utf8',
+  'separator': 'semicolon',
+  'decimal': 'point',
+  'dateFormat': 'yyyy-MM-dd',
+  'date': 1,
+  'description': [2],
+  'amount': 3,
+  'sign': 'minusIsExpense',
+};
+
+/// Of the table in the made-up PDF files.
+const _page = <String, Object?>{
+  'kind': 'statement',
+  'fileType': 'pdf',
+  'header': 'Grocery store',
+  'columnStarts': [40, 140, 380],
+  'decimal': 'point',
+  'dateFormat': 'yyyy-MM-dd',
+  'date': 1,
+  'description': [2],
+  'amount': 3,
+  'sign': 'minusIsExpense',
+};
+
+/// Null removes the field.
+StatementTemplate _with(
+  Map<String, Object?> json, [
+  Map<String, Object?> changes = const {},
+]) {
+  final template = Template.fromJson(
+    {...json, ...changes}..removeWhere((_, value) => value == null),
+  );
+  final errors = TemplateValidator.validate(template);
+  if (errors.isNotEmpty) throw StateError('$errors');
+
+  return template as StatementTemplate;
+}
+
+Unpacked _file(String text) =>
+    Unpacked([PlainFile(null, utf8.encode(text))], SignatureCheck.none);
+
+/// A page of rows 20 points apart: a row has the texts and where they begin.
+/// Null is a larger space.
+PdfPage _pageOf(List<List<(double, String)>?> rows) => PdfPage(
+  width: 595,
+  height: 842,
+  runs: [
+    for (final (i, row) in rows.indexed)
+      for (final (left, text) in row ?? const <(double, String)>[])
+        PdfTextRun(text, left, 20.0 * i, left + 5 * text.length, 20.0 * i + 12),
+  ],
+);
+
+/// Of a line: the day, the amount and the text.
+List<Object?> _brief(ParsedStatement statement) => [
+  for (final ImportLine(:occurredOn, :amount, :statementLine)
+      in statement.lines)
+    ('$occurredOn', amount.minor, statementLine),
+];
+
+List<Object?> _left(ParsedStatement statement) => [
+  for (final (:lineNo, text: _, :reason) in statement.unparsed)
+    (lineNo, reason.name),
+];
+
+/// The same for every [ParseRunner].
+void testStatements(
+  ParseRunner Function() create,
+  FutureOr<Uint8List> Function(String name) read,
+) {
+  Future<Unpacked> unpack(Uint8List bytes, [String? password]) =>
+      ContainerUnpacker(create()).unpack(bytes, password: password);
+
+  Future<ParsedStatement> parse(
+    StatementTemplate template,
+    Unpacked unpacked, {
+    String currency = 'EUR',
+  }) => StatementParser(create()).parse(
+    template,
+    unpacked,
+    currency: currencies[currency]!,
+    today: LocalDate(2026, 12, 20),
+  );
+
+  /// The [rows] under the header of [_table].
+  Future<ParsedStatement> parseRows(
+    List<String> rows, [
+    Map<String, Object?> changes = const {},
+  ]) => parse(_with(_table, changes), _file([_header, ...rows].join('\n')));
+
+  test('S-17a a PDF with the right password is parsed', () async {
+    final unpacked = await unpack(
+      await read('password_aes256.pdf'),
+      'пароль-1',
+    );
+    final statement = await parse(_with(_page), unpacked);
+
+    expect(_brief(statement), [
+      ('2026-12-01', -2360, 'Grocery store'),
+      ('2026-12-02', 150000, '1 500.00'),
+    ]);
+    expect(statement.lines.first.merchant, 'Grocery store');
+    expect(statement.lines.last.merchant, isNull);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.period, (
+      from: LocalDate(2026, 12, 1),
+      to: LocalDate(2026, 12, 2),
+    ));
+    expect(statement.balance, isNull);
+  });
+
+  test('S-17a the table that is attached is parsed as well', () async {
+    final unpacked = await unpack(
+      await read('password_aes256.pdf'),
+      'пароль-1',
+    );
+    final template = _with(_table, {
+      'header': 'Date;Amount;Text',
+      'description': [3],
+      'amount': 2,
+    });
+
+    expect(_brief(await parse(template, unpacked)), [
+      ('2026-12-01', -2360, 'Grocery store'),
+    ]);
+  });
+
+  final signed = _with(_table, {
+    'header': null,
+    'fileName': 'statement',
+    'date': 2,
+    'description': [1],
+  });
+
+  test('S-17b what is signed is parsed', () async {
+    final table = await unpack(await read('digit.p7s'));
+    expect(table.signature.state, SignatureState.valid);
+    expect(_brief(await parse(signed, table)), [('2026-12-01', -2360, '1')]);
+
+    final pages = await unpack(await read('rsa.p7s'));
+    expect(_brief(await parse(_with(_page), pages)).first, (
+      '2026-12-01',
+      -2360,
+      'Grocery store',
+    ));
+  });
+
+  test('S-17c the state of the signature stays next to the lines', () async {
+    final bytes = Uint8List.fromList(await read('digit.p7s'));
+    final at = latin1.decode(bytes).indexOf('23.60');
+    bytes[at] = '9'.codeUnitAt(0);
+    final unpacked = await unpack(bytes);
+
+    expect(unpacked.signature.state, SignatureState.invalid);
+    expect(_brief(await parse(signed, unpacked)), [('2026-12-01', -9360, '1')]);
+  });
+
+  group('S-17d test_oversized_file_rejected:', () {
+    /// A file of exactly [size] bytes with [count] transactions.
+    Uint8List fileOf(int count, {int? size}) {
+      final lines = List.filled(count, '2026-12-01;їжа;-1.00');
+      final text = [_header, ...lines].join('\n');
+      if (size == null) return utf8.encode(text);
+
+      final missing = size - utf8.encode(text).length;
+      final each = missing ~/ count ~/ 2;
+      final longer = List.filled(count, '2026-12-01;їжа${'ї' * each};-1.00');
+      final rest = size - utf8.encode([_header, ...longer].join('\n')).length;
+
+      return utf8.encode(
+        [
+          _header,
+          ...longer.take(count - 1),
+          '${longer.last}${' ' * rest}',
+        ].join('\n'),
+      );
+    }
+
+    test('20,000,000 bytes and 10,000 lines are accepted', () async {
+      final bytes = fileOf(maxImportLines, size: maxStatementBytes);
+      expect(bytes, hasLength(20000000));
+
+      final statement = await parse(_with(_table), await unpack(bytes));
+      expect(statement.lines, hasLength(10000));
+      expect(statement.unparsed, isEmpty);
+      expect(
+        statement.lines.last.statementLine.length,
+        lessThanOrEqualTo(maxStatementLineLength),
+      );
+    });
+
+    test('a byte more is refused', () {
+      expect(
+        unpack(fileOf(maxImportLines, size: maxStatementBytes + 1)),
+        throwsUnreadable(UnreadableReason.tooLarge),
+      );
+    });
+
+    test('a line more is refused, also when it cannot be read', () async {
+      for (final bytes in [
+        fileOf(10001),
+        fileOf(12000),
+        Uint8List.fromList([...fileOf(10000), ...utf8.encode('\n;Total;')]),
+      ]) {
+        await expectLater(
+          parse(_with(_table), await unpack(bytes)),
+          throwsUnreadable(UnreadableReason.tooLarge),
+        );
+      }
+    });
+
+    test('the lines of a PDF are counted after the reading', () async {
+      Unpacked pdf(int count) => Unpacked([
+        PdfFile(null, [
+          for (var i = 0; i < count; i += 40)
+            _pageOf([
+              for (var j = i; j < i + 40 && j < count; j++)
+                [(50, '2026-12-01'), (150, 'Grocery store'), (400, '-1.00')],
+            ]),
+        ]),
+      ], SignatureCheck.none);
+
+      expect((await parse(_with(_page), pdf(10000))).lines, hasLength(10000));
+      await expectLater(
+        parse(_with(_page), pdf(10001)),
+        throwsUnreadable(UnreadableReason.tooLarge),
+      );
+    });
+  });
+
+  test('S-17e a file that the template is not for is told', () async {
+    for (final (template, unpacked) in [
+      (_with(_page), _file(_header)),
+      (_with(_table), const Unpacked([], SignatureCheck.none)),
+      // Not UTF-8.
+      (_with(_table), await unpack(await read('windows1250.csv'))),
+      // 0x81 is no character of windows-1250.
+      (
+        _with(_table, {'encoding': 'windows1250'}),
+        Unpacked([
+          PlainFile(null, Uint8List.fromList([0x81])),
+        ], SignatureCheck.none),
+      ),
+      // A page without a text, as of a scan.
+      (
+        _with(_page),
+        Unpacked([
+          PdfFile(null, [_pageOf([])]),
+        ], SignatureCheck.none),
+      ),
+    ]) {
+      await expectLater(
+        parse(template, unpacked),
+        throwsUnreadable(UnreadableReason.wrongTemplate),
+      );
+    }
+  });
+
+  test('S-17k what takes too long is told', () async {
+    expect(StatementParser.parseTimeout, const Duration(seconds: 30));
+
+    await expectLater(
+      StatementParser(create(), timeout: const Duration(milliseconds: 1)).parse(
+        _with(_table),
+        _file('$_header\n${'a;' * 5000000}'),
+        currency: currencies['EUR']!,
+        today: LocalDate(2026, 12, 20),
+      ),
+      throwsUnreadable(UnreadableReason.timeout),
+    );
+  });
+
+  test('a Polish table: windows-1250, newest first, a balance', () async {
+    final template = _with(_table, {
+      'header': 'Data operacji;Opis operacji;Kwota;Waluta;Saldo po operacji',
+      'encoding': 'windows1250',
+      'decimal': 'comma',
+      'dateFormat': 'dd.MM.yyyy',
+      'currency': 4,
+      'balance': 5,
+      'balanceLine': 'first',
+    });
+    final unpacked = await unpack(await read('windows1250.csv'));
+    final statement = await parse(template, unpacked, currency: 'PLN');
+
+    expect(_brief(statement), [
+      ('2026-12-18', -2360, 'Sklep "Żabka"; Łódź'),
+      ('2026-12-17', 150000, 'Zwrot za kurs'),
+    ]);
+    // What is above the header is not a line, and the numbers are of the file.
+    expect(statement.lines.map((line) => line.lineNo), [5, 6]);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.balance, (
+      amount: Money(147640, currencies['PLN']!),
+      date: LocalDate(2026, 12, 18),
+    ));
+
+    final other = await parse(template, unpacked);
+    expect(other.lines, isEmpty);
+    expect(_left(other), [(5, 'otherCurrency'), (6, 'otherCurrency')]);
+  });
+
+  test('a Ukrainian table: windows-1251, two columns, a last row', () async {
+    final template = _with(_table, {
+      'header': 'Дата;Опис;Дебет;Кредит',
+      'encoding': 'windows1251',
+      'decimal': 'comma',
+      'dateFormat': 'dd.MM.yyyy',
+      'amount': null,
+      'sign': null,
+      'expense': 3,
+      'income': 4,
+      'balanceAfter': 'Вихідний залишок',
+    });
+    final unpacked = await unpack(await read('windows1251.csv'));
+    final statement = await parse(template, unpacked, currency: 'UAH');
+
+    expect(_brief(statement), [
+      ('2026-12-17', -4500, 'Продукти, їжа'),
+      ('2026-12-18', 120050, 'Повернення'),
+    ]);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.balance, (
+      amount: Money(315550, currencies['UAH']!),
+      date: LocalDate(2026, 12, 18),
+    ));
+  });
+
+  test('of several files the one with the header is read', () async {
+    final statement = await parse(
+      _with(_table),
+      Unpacked([
+        PlainFile('about.csv', utf8.encode('About;this;file')),
+        PlainFile('lines.csv', utf8.encode('$_header\n2026-12-01;Shop;-1.00')),
+      ], SignatureCheck.none),
+    );
+
+    expect(_brief(statement), [('2026-12-01', -100, 'Shop')]);
+  });
+
+  test('without its header a table is read from the first row', () async {
+    final rows = List.filled(100, '2026-12-01;Shop;-1.00').join('\n');
+    final statement = await parse(
+      _with(_table),
+      _file('$rows\n$_header\n2026-12-02;Shop;-1.00'),
+    );
+
+    // The header is too far down.
+    expect(statement.lines, hasLength(101));
+    expect(_left(statement), [(101, 'noAmount')]);
+  });
+
+  test('a line that cannot be read is left out with its number', () async {
+    final statement = await parseRows([
+      '2026-12-01;Commission;',
+      '2026-12-32;Pharmacy;-8.10',
+      '',
+      'Page total;;',
+      '2026-12-01;Fee;0.00',
+      '2026-12-21;Rent;-5.00',
+      '2026-12-01;Shoes;-5.00 USD',
+      '2026-12-01;Bus;-1.2.3',
+      '2026-12-02;Cinema;-21.00',
+    ]);
+
+    expect(_left(statement), [
+      (2, 'noAmount'),
+      (3, 'noDate'),
+      (5, 'noAmount'),
+      (6, 'zeroAmount'),
+      (7, 'futureDate'),
+      (8, 'otherCurrency'),
+      (9, 'noAmount'),
+    ]);
+    expect(statement.unparsed.first.text, '2026-12-01;Commission;');
+    expect(_brief(statement), [('2026-12-02', -2100, 'Cinema')]);
+    // Without the day that has not come.
+    expect(statement.period, (
+      from: LocalDate(2026, 12, 1),
+      to: LocalDate(2026, 12, 2),
+    ));
+  });
+
+  test('quotes hold separators and line breaks, and swallow no rows', () async {
+    final statement = await parseRows([
+      '2026-12-01;"Shop; ""North""\nstreet 5";-1.00',
+      '2026-12-02;"Shop" Ltd;-2.00',
+      '2026-12-03;"Bakery;-3.00',
+      '2026-12-04;Cafe;"-4.00"',
+      '2026-12-05;"Bar;-5.00',
+    ]);
+
+    expect(_brief(statement), [
+      ('2026-12-01', -100, 'Shop; "North" street 5'),
+      ('2026-12-02', -200, '"Shop" Ltd'),
+      ('2026-12-03', -300, '"Bakery'),
+      ('2026-12-04', -400, 'Cafe'),
+      ('2026-12-05', -500, '"Bar'),
+    ]);
+    expect(statement.lines.map((line) => line.lineNo), [2, 4, 5, 6, 7]);
+  });
+
+  test('the ends of the lines of every system are known', () async {
+    for (final end in ['\n', '\r\n', '\r']) {
+      final statement = await parse(
+        _with(_table),
+        _file('\uFEFF$_header$end${end}2026-12-01;A;-1.00${end}x;B;-1.00$end'),
+      );
+
+      expect(statement.lines.single.lineNo, 3, reason: jsonEncode(end));
+      expect(_left(statement), [(4, 'noDate')], reason: jsonEncode(end));
+    }
+  });
+
+  test('the decimal sign of the template decides', () async {
+    for (final (decimal, text, minor) in [
+      ('point', '1,684', 168400),
+      ('point', '-1,684.2', -168420),
+      ('point', '1 684.20', 168420),
+      ('point', "1'684.20", 168420),
+      ('point', '1.684,20', null),
+      ('point', '1.684', null),
+      ('point', '12,50', null),
+      ('point', '5.500', 550),
+      ('comma', '1.684', 168400),
+      ('comma', '−1 684,20', -168420),
+      ('comma', '1\u00A0684\u00A0000,2', 168400020),
+      ('comma', '1.684 000,20', null),
+      ('comma', '12.50', null),
+      ('comma', '-12,50 zł', null),
+      ('comma', '€ -12,50', -1250),
+      ('comma', '-€12,50', -1250),
+      ('comma', '12,50 EUR', 1250),
+      ('comma', '12,5O', null),
+    ]) {
+      final statement = await parseRows(
+        ['2026-12-01;Shop;$text'],
+        {'decimal': decimal},
+      );
+
+      expect(
+        statement.lines.firstOrNull?.amount.minor,
+        minor,
+        reason: '$decimal $text',
+      );
+    }
+  });
+
+  test('one column with a plus for an expense, or two columns', () async {
+    final plus = await parseRows(
+      ['2026-12-01;Shop;5.00', '2026-12-01;Refund;-3.00'],
+      {'sign': 'plusIsExpense'},
+    );
+    expect(plus.lines.map((line) => line.amount.minor), [-500, 300]);
+
+    final two = await parseRows(
+      [
+        '2026-12-01;Shop;5.00;0.00',
+        '2026-12-01;Shop;-6.00;',
+        '2026-12-01;Refund;-;7.00',
+        '2026-12-01;Both;8.00;9.00',
+        '2026-12-01;Taken back;;-9.00',
+        '2026-12-01;None;;',
+        '2026-12-01;Zero;0.00;0.00',
+        '2026-12-01;Broken;x1;9.00',
+      ],
+      {'amount': null, 'sign': null, 'expense': 3, 'income': 4},
+    );
+    expect(two.lines.map((line) => line.amount.minor), [-500, -600, 700]);
+    expect(_left(two), [
+      (5, 'noAmount'),
+      (6, 'noAmount'),
+      (7, 'noAmount'),
+      (8, 'zeroAmount'),
+      (9, 'noAmount'),
+    ]);
+  });
+
+  test('every format of the dates is read', () async {
+    for (final (format, text, date) in [
+      ('dd.MM.yyyy', '05.12.2026', '2026-12-05'),
+      ('dd.MM.yyyy', '5.12.2026 14:20', '2026-12-05'),
+      ('dd.MM.yyyy', '05.12.20261', null),
+      ('dd.MM.yyyy', '2026-12-05', null),
+      ('dd.MM.yy', '05.12.26', '2026-12-05'),
+      ('dd.MM.yy', '05.12.2026', null),
+      ('dd-MM-yyyy', '05-12-2026', '2026-12-05'),
+      ('dd/MM/yyyy', '05/12/2026', '2026-12-05'),
+      ('MM/dd/yyyy', '12/05/2026', '2026-12-05'),
+      ('yyyy-MM-dd', '2026-12-05T14:20:00', '2026-12-05'),
+      ('yyyy.MM.dd', '2026.12.05', '2026-12-05'),
+      ('yyyy/MM/dd', '2026/12/05', '2026-12-05'),
+      ('dd.MM', '05.12', '2026-12-05'),
+      ('dd.MM', '20.12', '2026-12-20'),
+      ('dd.MM', '21.12', '2025-12-21'),
+      ('dd.MM', '29.02', null),
+      ('dd.MM', '05.12.2025', null),
+    ]) {
+      final statement = await parseRows(
+        ['$text;Shop;-1.00'],
+        {'dateFormat': format},
+      );
+
+      expect(
+        statement.lines.firstOrNull?.occurredOn.toString(),
+        date,
+        reason: '$format $text',
+      );
+    }
+  });
+
+  test('a long text is cut, and an id that comes twice is no id', () async {
+    final long = '${'a' * 199}😀${'b' * 1000}';
+    final statement = await parseRows(
+      [
+        '2026-12-01;$long;-1.00;id-1',
+        '2026-12-01;Shop;-1.00;id-2',
+        '2026-12-02;Shop;-1.00;id-2',
+        '2026-12-02;Shop;-1.00;${'9' * 201}',
+        '2026-12-02;Shop;-1.00;',
+      ],
+      {
+        'bankId': 4,
+        'description': [2, 5],
+      },
+    );
+
+    expect(statement.lines.map((line) => line.externalId), [
+      'id-1',
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(statement.lines.first.merchant, 'a' * 199);
+    expect(statement.lines.first.statementLine, long.substring(0, 1000));
+  });
+
+  test('a balance that is not clearly the last one is not taken', () async {
+    Future<StatementBalance?> balance(
+      List<String> rows, {
+      String line = 'last',
+    }) async =>
+        (await parseRows(rows, {'balance': 4, 'balanceLine': line})).balance;
+    const first = '2026-12-01;A;-1.00;9.00';
+    const second = '2026-12-02;B;-1.00;8.00';
+
+    expect(await balance([first, second]), (
+      amount: Money(800, currencies['EUR']!),
+      date: LocalDate(2026, 12, 2),
+    ));
+    expect(await balance([second, first], line: 'first'), isNotNull);
+    // The order is another one.
+    expect(await balance([second, first]), isNull);
+    // A total is not a line.
+    expect(await balance([first, second, ';Total;-2.00']), isNotNull);
+    expect(await balance([first, second, ';C;-1.00;7.00']), isNull);
+    expect(await balance([first, second, '2026-12-02;C;-1.00;?']), isNull);
+    expect(await balance([first, second, '2026-12-21;C;-1.00;7.00']), isNull);
+  });
+
+  test('a balance after a text needs one answer', () async {
+    Future<StatementBalance?> balance(List<String> texts) async =>
+        (await parseRows(
+          ['2026-12-01;A;-1.00', ...texts],
+          {'balanceAfter': 'Closing balance', 'dateFormat': 'yyyy-MM-dd'},
+        )).balance;
+
+    expect(await balance(['CLOSING  balance;;12.50 EUR']), (
+      amount: Money(1250, currencies['EUR']!),
+      date: LocalDate(2026, 12, 1),
+    ));
+    expect((await balance(['Closing balance on 2026-12-19: -5.00;;']))!, (
+      amount: Money(-500, currencies['EUR']!),
+      date: LocalDate(2026, 12, 19),
+    ));
+    expect(await balance([]), isNull);
+    expect(await balance(['Closing balance;12.50;13.50']), isNull);
+    expect(await balance(['Closing balance;12.50 USD;']), isNull);
+    expect(await balance(['Closing balance 2026-12-21;12.50;']), isNull);
+    expect(
+      await balance(['Closing balance;1.00;', 'Closing balance;2.00;']),
+      isNull,
+    );
+  });
+
+  test('a page: rows by their height, descriptions in more rows', () async {
+    final statement = await parse(
+      _with(_page, {
+        'header': 'statement of account',
+        'dateFormat': 'dd.MM',
+        'balanceAfter': 'Closing balance',
+      }),
+      Unpacked([
+        PdfFile('statement.pdf', [
+          _pageOf([
+            [(50, 'Statement  of account'), (300, 'Example Bank')],
+            [(50, 'Date'), (150, 'Description'), (400, 'Amount')],
+            [(50, '18.12'), (150, 'Grocery'), (200, 'store'), (400, '-23.60')],
+            [(150, 'North street')],
+            null,
+            [(150, 'Page 1 of 2')],
+            [(50, '18.12'), (150, 'Closing balance fee'), (400, '-1.00')],
+          ]),
+          _pageOf([
+            [(150, 'Example Bank')],
+            [(50, '17.12'), (150, 'Salary'), (390, '1'), (400, '500.00')],
+            [(50, 'Total'), (150, 'of the page')],
+            [(150, 'Without a day'), (400, '1.00-')],
+            [(50, '16.12'), (150, 'Without an amount')],
+            [(1, 'Closing balance'), (400, '10.12')],
+          ]),
+        ]),
+      ], SignatureCheck.none),
+    );
+
+    expect(_brief(statement), [
+      ('2026-12-18', -2360, 'Grocery store North street'),
+      ('2026-12-18', -100, 'Closing balance fee'),
+      ('2026-12-17', 150000, 'Salary'),
+    ]);
+    expect(statement.lines.map((line) => line.lineNo), [3, 6, 8]);
+    expect(_left(statement), [(10, 'noAmount'), (11, 'noAmount')]);
+    expect(statement.balance, (
+      amount: Money(1012, currencies['EUR']!),
+      date: LocalDate(2026, 12, 18),
+    ));
+  });
+
+  group('the template is found', () {
+    Future<StatementTemplate?> pick(
+      List<StatementTemplate> templates,
+      Unpacked unpacked, {
+      String? fileName,
+    }) =>
+        TemplateMatcher(create()).pick(templates, unpacked, fileName: fileName);
+
+    final table = _with(_table);
+    final page = _with(_page);
+    final spaced = _file('Example Bank;\n\n date ;"TEXT";Amount;;\n');
+
+    test('by the names of the columns or by the first page', () async {
+      expect(await pick([page, table], spaced), same(table));
+      expect(
+        await pick([page, table], await unpack(await read('attachments.pdf'))),
+        same(page),
+      );
+      expect(await pick([], spaced), isNull);
+      expect(await pick([page], spaced), isNull);
+    });
+
+    test('S-17e not when a column is new or has moved', () async {
+      for (final header in [
+        'Date;Text;Amount;Balance',
+        'Text;Date;Amount',
+        'Date;Text',
+        'Date,Text,Amount',
+      ]) {
+        expect(await pick([table], _file(header)), isNull, reason: header);
+      }
+      // Not UTF-8.
+      expect(
+        await pick([table], await unpack(await read('windows1250.csv'))),
+        isNull,
+      );
+      // Too far down.
+      expect(await pick([table], _file('${'x\n' * 100}$_header')), isNull);
+      expect(await pick([table], _file('${'x\n' * 99}$_header')), same(table));
+    });
+
+    test('by the name of the file too', () async {
+      final named = _with(_table, {'fileName': 'Main_'});
+      final onlyName = _with(_table, {'header': null, 'fileName': 'main_'});
+
+      for (final template in [named, onlyName]) {
+        expect(
+          await pick([template], spaced, fileName: 'my_MAIN_2026.csv'),
+          same(template),
+        );
+        expect(await pick([template], spaced, fileName: 'x.csv'), isNull);
+        expect(await pick([template], spaced), isNull);
+      }
+      expect(
+        await pick([page, onlyName], _file(''), fileName: 'main_.csv'),
+        same(onlyName),
+      );
+    });
+
+    test('and not chosen between several', () async {
+      expect(
+        await pick([
+          table,
+          _with(_table, {'decimal': 'comma'}),
+        ], spaced),
+        isNull,
+      );
+    });
+  });
+}

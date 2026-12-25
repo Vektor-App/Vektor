@@ -123,6 +123,28 @@ TABLE = (
     b" 1 0 0 1 50 760 Tm (2026-12-02) Tj"
     b" 1 0 0 1 400 760 Tm (1 500.00) Tj ET"
 )
+# As banks of Poland and of Ukraine write a table.
+save(
+    "windows1250.csv",
+    (
+        "Wyciąg z rachunku;Bank Przykładowy\r\n"
+        "Okres;01.12.2026 - 31.12.2026\r\n"
+        "\r\n"
+        "Data operacji;Opis operacji;Kwota;Waluta;Saldo po operacji\r\n"
+        "18.12.2026;\"Sklep \"\"Żabka\"\"; Łódź\";-23,60;PLN;1 476,40\r\n"
+        "17.12.2026;Zwrot za kurs;1 500,00;PLN;1 500,00\r\n"
+    ).encode("windows-1250"),
+)
+save(
+    "windows1251.csv",
+    (
+        "Дата;Опис;Дебет;Кредит\r\n"
+        "17.12.2026 09:15:00;Продукти, їжа;45,00;\r\n"
+        "18.12.2026 10:30:00;Повернення;;1'200,50\r\n"
+        "Вихідний залишок на 18.12.2026: 3 155,50 грн;;;\r\n"
+    ).encode("windows-1251"),
+)
+
 # "Остаток" ("balance") in the font with a table of characters.
 SECOND = b"BT /F2 10 Tf 1 0 0 1 50 700 Tm <%s> Tj ET" % (
     "Остаток".encode("utf-16-be").hex().encode()

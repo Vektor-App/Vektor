@@ -634,20 +634,30 @@ void main() {
 
     // 7 is v0.6.0, 10 is v0.7.0.
     const paidOut = ['payouts', 'item_marks'];
+    const ofTemplates = [
+      'templates',
+      'notification_sources',
+      'template_samples',
+    ];
     for (final (version, missing) in [
-      (7, ['transfers', 'savings_events', 'transfer_rules', ...paidOut]),
-      (9, paidOut),
-      (10, <String>[]),
+      (
+        7,
+        [
+          'transfers',
+          'savings_events',
+          'transfer_rules',
+          ...paidOut,
+          ...ofTemplates,
+        ],
+      ),
+      (9, [...paidOut, ...ofTemplates]),
+      (10, ofTemplates),
+      (11, <String>[]),
     ]) {
-      test('from version $version, without the templates', () async {
+      test('from version $version, without the deviations', () async {
         await fill();
         final old = sqlite3.open(file.path);
-        for (final table in [
-          ...missing,
-          'templates',
-          'notification_sources',
-          'template_samples',
-        ]) {
+        for (final table in [...missing, 'deviations']) {
           old.execute('DROP TABLE $table');
         }
         old
@@ -661,6 +671,21 @@ void main() {
         expect(await db.select(db.templates).get(), hasLength(1));
         await db.saveSamples(_anna, ['Purchase 5.00']);
         expect(await db.samplesOf(_anna), ['Purchase 5.00']);
+        await db.applyBatch(
+          const SyncBatch(
+            rev: 8,
+            changes: [
+              Change(
+                entity: 'deviations',
+                id: _boris,
+                op: ChangeOp.upsert,
+                row: {'id': _boris},
+              ),
+            ],
+            hasMore: false,
+          ),
+        );
+        expect(await db.select(db.deviations).get(), hasLength(1));
         for (final table in db.allTables) {
           await db.customSelect('SELECT * FROM ${table.actualTableName}').get();
         }

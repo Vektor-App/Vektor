@@ -15,6 +15,9 @@ import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../pill.dart';
 import '../plan/date_field.dart';
+import '../plan/change_scope.dart';
+import '../plan/one_off_screen.dart';
+import '../plan/plan_item_name.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -104,30 +107,37 @@ class PotScreen extends StatelessWidget {
     final isCushion = view.target.itemId == null;
     final item = items.where((item) => item.id == itemId).firstOrNull;
     final deletedFrom = item?.deletedFrom;
-    void handleEdit({
+    Widget form({
       GoalKind? kind,
       LocalDate? date,
       bool isAmountFirst = false,
-    }) => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => isCushion
-            ? CushionFormScreen(
-                data: data,
-                currency: currency,
-                timeZone: timeZone,
-                item: item,
-              )
-            : GoalFormScreen(
-                data: data,
-                currency: currency,
-                timeZone: timeZone,
-                item: item,
-                kind: kind,
-                date: date,
-                isAmountFirst: isAmountFirst,
-              ),
-      ),
-    );
+      Widget? scope,
+    }) => isCushion
+        ? CushionFormScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            item: item,
+            scope: scope,
+          )
+        : GoalFormScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            item: item,
+            kind: kind,
+            date: date,
+            isAmountFirst: isAmountFirst,
+            scope: scope,
+          );
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    void handlePlan({
+      GoalKind? kind,
+      LocalDate? date,
+      bool isAmountFirst = false,
+    }) => open(form(kind: kind, date: date, isAmountFirst: isAmountFirst));
     Future<void> handleMoveDate() async {
       final date = await pickDay(
         context,
@@ -136,7 +146,7 @@ class PotScreen extends StatelessWidget {
         first: today,
       );
 
-      if (date != null && context.mounted) handleEdit(date: date);
+      if (date != null && context.mounted) handlePlan(date: date);
     }
 
     Future<void> handleRecord() => openTransfer(
@@ -174,6 +184,34 @@ class PotScreen extends StatelessWidget {
       }
     }
 
+    final hasContribution =
+        feed.current.kind == PeriodKind.regular &&
+        item?.at(today) != null &&
+        (view.contribution.minor > 0 || (view.planned?.minor ?? 0) > 0);
+    void handleEdit() => open(
+      hasContribution
+          ? ChangeScope(
+              title: targetName(texts, items, view.target),
+              once: [
+                (
+                  label: texts.oneOffPeriodOnly,
+                  form: (scope) => OneOffScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    itemId: itemId,
+                    scope: scope,
+                  ),
+                ),
+              ],
+              plan: (
+                label: planScopeText(texts, feed),
+                form: (scope) => form(scope: scope),
+              ),
+            )
+          : form(),
+    );
+
     final edit = isOffline || item == null || deletedFrom != null
         ? null
         : handleEdit;
@@ -203,12 +241,15 @@ class PotScreen extends StatelessWidget {
         else if (isDue)
           ButtonNote(texts.potRecordHint),
         if (isPast) ...[
-          MainButton(label: texts.potNewDate, onPressed: edit),
+          MainButton(
+            label: texts.potNewDate,
+            onPressed: edit == null ? null : handlePlan,
+          ),
           SecondaryButton(
             label: texts.potGoOn,
             onPressed: edit == null
                 ? null
-                : () => handleEdit(kind: GoalKind.asap),
+                : () => handlePlan(kind: GoalKind.asap),
           ),
         ] else if (isDue)
           MainButton(label: texts.potRecord, onPressed: record)
@@ -240,7 +281,7 @@ class PotScreen extends StatelessWidget {
           view,
           today,
           onMoveDate: edit == null ? null : handleMoveDate,
-          onReduce: edit == null ? null : () => handleEdit(isAmountFirst: true),
+          onReduce: edit == null ? null : () => handlePlan(isAmountFirst: true),
         ),
         _Facts(
           view: view,
@@ -388,7 +429,14 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final SavingsView(:status, :contribution, :payoutsLeft, :forecast) = view;
+    final SavingsView(
+      :status,
+      :contribution,
+      :planned,
+      :payoutsLeft,
+      :forecast,
+    ) = view;
+    final isOther = planned != null && planned != contribution && !isInitial;
     final isReached = status == SavingsStatus.reached;
     final state = contributionOf(context, view);
 
@@ -404,6 +452,8 @@ class _Facts extends StatelessWidget {
                 texts.potPeriod,
                 isInitial
                     ? texts.potStartsLater
+                    : isOther && contribution.minor == 0
+                    ? texts.potSkipped
                     : state == null
                     ? moneyText(context, contribution)
                     : texts.potPeriodState(
@@ -411,6 +461,8 @@ class _Facts extends StatelessWidget {
                         state.label,
                       ),
               ),
+            if (isOther && !isReached)
+              (texts.inPlan, moneyText(context, planned)),
             if (payoutsLeft != null && !isReached)
               (texts.potPayoutsLeft, '$payoutsLeft'),
             if (forecast != null && !isReached && status != SavingsStatus.full)

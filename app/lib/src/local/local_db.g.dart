@@ -1278,6 +1278,148 @@ class ItemMarksCompanion extends UpdateCompanion<ReplicaRow> {
   }
 }
 
+class $DeviationsTable extends Deviations
+    with TableInfo<$DeviationsTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeviationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deviations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $DeviationsTable createAlias(String alias) {
+    return $DeviationsTable(attachedDatabase, alias);
+  }
+}
+
+class DeviationsCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const DeviationsCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeviationsCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeviationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return DeviationsCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeviationsCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ReserveEntriesTable extends ReserveEntries
     with TableInfo<$ReserveEntriesTable, ReplicaRow> {
   @override
@@ -3497,6 +3639,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $PeriodsTable periods = $PeriodsTable(this);
   late final $PayoutsTable payouts = $PayoutsTable(this);
   late final $ItemMarksTable itemMarks = $ItemMarksTable(this);
+  late final $DeviationsTable deviations = $DeviationsTable(this);
   late final $ReserveEntriesTable reserveEntries = $ReserveEntriesTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
   late final $SavingsEventsTable savingsEvents = $SavingsEventsTable(this);
@@ -3526,6 +3669,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     periods,
     payouts,
     itemMarks,
+    deviations,
     reserveEntries,
     transfers,
     savingsEvents,
@@ -4767,6 +4911,140 @@ typedef $$ItemMarksTableProcessedTableManager =
       $$ItemMarksTableCreateCompanionBuilder,
       $$ItemMarksTableUpdateCompanionBuilder,
       (ReplicaRow, BaseReferences<_$LocalDb, $ItemMarksTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DeviationsTableCreateCompanionBuilder = DeviationsCompanion Function({
+  required String id,
+  required String json,
+  Value<int> rowid,
+});
+typedef $$DeviationsTableUpdateCompanionBuilder = DeviationsCompanion Function({
+  Value<String> id,
+  Value<String> json,
+  Value<int> rowid,
+});
+
+class $$DeviationsTableFilterComposer
+    extends Composer<_$LocalDb, $DeviationsTable> {
+  $$DeviationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DeviationsTableOrderingComposer
+    extends Composer<_$LocalDb, $DeviationsTable> {
+  $$DeviationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DeviationsTableAnnotationComposer
+    extends Composer<_$LocalDb, $DeviationsTable> {
+  $$DeviationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$DeviationsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $DeviationsTable,
+          ReplicaRow,
+          $$DeviationsTableFilterComposer,
+          $$DeviationsTableOrderingComposer,
+          $$DeviationsTableAnnotationComposer,
+          $$DeviationsTableCreateCompanionBuilder,
+          $$DeviationsTableUpdateCompanionBuilder,
+          (ReplicaRow, BaseReferences<_$LocalDb, $DeviationsTable, ReplicaRow>),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$DeviationsTableTableManager(_$LocalDb db, $DeviationsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeviationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeviationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeviationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => DeviationsCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String json,
+            Value<int> rowid = const Value.absent(),
+          }) => DeviationsCompanion.insert(id: id, json: json, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DeviationsTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $DeviationsTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DeviationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $DeviationsTable,
+      ReplicaRow,
+      $$DeviationsTableFilterComposer,
+      $$DeviationsTableOrderingComposer,
+      $$DeviationsTableAnnotationComposer,
+      $$DeviationsTableCreateCompanionBuilder,
+      $$DeviationsTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $DeviationsTable, ReplicaRow>),
       ReplicaRow,
       PrefetchHooks Function()
     >;
@@ -6542,6 +6820,8 @@ class $LocalDbManager {
       $$PayoutsTableTableManager(_db, _db.payouts);
   $$ItemMarksTableTableManager get itemMarks =>
       $$ItemMarksTableTableManager(_db, _db.itemMarks);
+  $$DeviationsTableTableManager get deviations =>
+      $$DeviationsTableTableManager(_db, _db.deviations);
   $$ReserveEntriesTableTableManager get reserveEntries =>
       $$ReserveEntriesTableTableManager(_db, _db.reserveEntries);
   $$TransfersTableTableManager get transfers =>

@@ -16,6 +16,7 @@ void main() {
     AppHarness app, {
     String? unconfirmedText,
     ValueNotifier<bool>? isUnchanged,
+    List<String>? done,
   }) async {
     final sent = <Command>[];
     app.server.addAccount('Cash');
@@ -52,6 +53,8 @@ void main() {
               unconfirmedText: unconfirmedText,
               header: (_) => const BackHeader(title: 'Form'),
               label: 'Save',
+              onDone: () => done?.add('Save'),
+              onOtherDone: () => done?.add('Another'),
               runningLabel: 'Saving',
               builder: (_, _) => const [],
             ),
@@ -115,19 +118,45 @@ void main() {
   });
 
   for (final (first, second) in [('Save', 'Another'), ('Another', 'Save')]) {
-    testApp('"$second" after a lost "$first" sends what it says', (
-      tester,
-      app,
-    ) async {
-      final sent = await openForm(app, unconfirmedText: 'Maybe saved');
+    testApp('"$second" after a lost "$first" sends what it says when nothing '
+        'is locked', (tester, app) async {
+      final sent = await openForm(app);
       await app.tap(find.text(first));
-      await app.waitFor(find.text('Maybe saved'));
-      await app.tap(
-        second == 'Save' ? find.byType(FilledButton) : find.text(second),
-      );
+      await app.waitFor(find.text('Server unavailable'));
+      await app.tap(find.text(second));
 
       final [_, RecordTransaction(:amount)] = sent.cast<RecordTransaction>();
       expect(amount.minor, second == 'Save' ? -3000 : -5000);
+    });
+
+    testApp('a locked form repeats only the lost "$first", and ends as it', (
+      tester,
+      app,
+    ) async {
+      final done = <String>[];
+      final sent = await openForm(
+        app,
+        unconfirmedText: 'Maybe saved',
+        done: done,
+      );
+      await app.tap(find.text(first));
+      await app.waitFor(find.text('Maybe saved'));
+      expect(
+        find.text('It sends “Another” again.'),
+        first == 'Another' ? findsOneWidget : findsNothing,
+      );
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Another'))
+            .enabled,
+        isFalse,
+      );
+
+      app.clock.advance(const Duration(minutes: 7));
+      await app.tap(find.text('Try again'));
+      expect(sent, hasLength(2));
+      expect(sent.last, same(sent.first));
+      expect(done, [first]);
     });
   }
 }

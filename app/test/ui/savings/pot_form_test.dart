@@ -199,6 +199,7 @@ void main() {
     await openSavings(app);
     await openPot(app, 'Summer trip');
     await app.tap(find.text('Edit'));
+    await app.tap(find.text('From the next payout'));
     await app.waitFor(find.text('Edit the savings pot'));
     // It is only for a new one.
     expect(find.text('Set aside already'), findsNothing);
@@ -249,6 +250,7 @@ void main() {
         await openSavings(app);
         await openPot(app, 'Summer trip');
         await app.tap(find.text('Edit'));
+        await app.tap(find.text('From the next payout'));
         await app.waitFor(find.text('Edit the savings pot'));
         await type(app, {'How much you need': '1050', 'Reason': 'Cheaper'});
         await app.tap(choiceOf('From'));
@@ -369,6 +371,13 @@ void main() {
       await app.waitFor(find.byIcon(Icons.chevron_left_rounded));
       await app.tap(
         find.text(locale.languageCode == 'ru' ? 'Изменить' : 'Edit'),
+      );
+      await app.tap(
+        find.text(
+          locale.languageCode == 'ru'
+              ? 'Со следующей выплаты'
+              : 'From the next payout',
+        ),
       );
       await app.waitUntil(
         () => find.byType(TextField).evaluate().length > 2,

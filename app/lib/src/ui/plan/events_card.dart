@@ -5,12 +5,16 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../entry.dart';
 import '../feed/feed_builder.dart';
 import '../money_text.dart';
 import '../theme.dart';
 import '../whole_words.dart';
+import 'change_scope.dart';
 import 'event_form_screen.dart';
+import 'one_off_screen.dart';
+import 'one_offs.dart';
 import 'plan_item_name.dart';
 import 'plan_item_text.dart';
 
@@ -19,8 +23,10 @@ class EventsCard extends StatelessWidget {
   const EventsCard({
     required this.data,
     required this.currency,
+    required this.timeZone,
     required this.items,
     required this.shown,
+    required this.oneOffs,
     super.key,
   });
 
@@ -29,9 +35,13 @@ class EventsCard extends StatelessWidget {
   /// The primary one.
   final Currency currency;
 
+  /// Of the user.
+  final String timeZone;
+
   /// Of every kind.
   final List<PlanItem> items;
   final FeedData shown;
+  final OneOffs oneOffs;
 
   @override
   Widget build(BuildContext context) {
@@ -39,16 +49,53 @@ class EventsCard extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final today = dayOf(shown.now);
     final events = _events(today);
+    final feed = shown.feed;
+    ItemRef? changeable(PlanItem? item) =>
+        item == null || feed == null || oneOffs.periodId == null
+        ? null
+        : switch (oneOffs.eventIn(feed, item.id)) {
+            null => null,
+            final day => ItemRef(item.id, day),
+          };
     void openForm([PlanItem? item]) => Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => EventFormScreen(
-          data: data,
-          currency: currency,
-          today: today,
-          firstDay: shown.feed?.current.start,
-          payouts: shown.feed?.payouts ?? const [],
-          item: item,
-        ),
+        builder: (context) {
+          final once = item?.deletedFrom == null ? changeable(item) : null;
+          final note = once == null ? null : _note(context, once, today);
+          Widget form([Widget? scope]) => EventFormScreen(
+            data: data,
+            currency: currency,
+            today: today,
+            firstDay: shown.feed?.current.start,
+            payouts: shown.feed?.payouts ?? const [],
+            item: item,
+            scope: scope,
+            isChangedOnce: note != null,
+          );
+
+          return once == null
+              ? form()
+              : ChangeScope(
+                  title:
+                      eventOn(items, once.itemId, once.occurrence!)?.name ??
+                      texts.eventKind,
+                  note: note,
+                  once: [
+                    (
+                      label: texts.oneOffTimeOnly,
+                      form: (scope) => OneOffScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        itemId: once.itemId,
+                        occurrence: once.occurrence,
+                        scope: scope,
+                      ),
+                    ),
+                  ],
+                  plan: (label: texts.inPlan, form: form),
+                );
+        },
       ),
     );
 
@@ -72,17 +119,27 @@ class EventsCard extends StatelessWidget {
             Entry(
               title: event.name,
               value: moneyText(context, event.amount),
-              text: planItemLines<YearlyEvent>(
-                context,
-                item,
-                today,
-                (data) => eventText(context, data, today),
-                laterOf: (data) => [
-                  if (data.name != event.name) data.name,
-                  moneyText(context, data.amount),
-                  eventText(context, data, today),
-                ].join(', '),
-              ),
+              text: [
+                planItemLines<YearlyEvent>(
+                  context,
+                  item,
+                  today,
+                  (data) => eventText(context, data, today),
+                  laterOf: (data) => [
+                    if (data.name != event.name) data.name,
+                    moneyText(context, data.amount),
+                    eventText(context, data, today),
+                  ].join(', '),
+                ),
+                if (changeable(item) case final ref?)
+                  ?oneOffText(
+                    context,
+                    oneOffs,
+                    ref,
+                    eventOn(items, item.id, ref.occurrence!)!.amount,
+                    today: today,
+                  ),
+              ].join('\n'),
               onTap: () => openForm(item),
             ),
           if (events.isEmpty)
@@ -104,6 +161,18 @@ class EventsCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// That [event] is on another day this time, or not at all.
+  String? _note(BuildContext context, ItemRef event, LocalDate today) {
+    final texts = AppLocalizations.of(context);
+    final day = oneOffs.dayOf(event);
+
+    return oneOffs.changeOf(event)?.change is Skip
+        ? texts.eventSkippedNow
+        : day == event.occurrence
+        ? null
+        : texts.eventMovedNow(dayText(context, day, today: today));
   }
 
   /// With what is in force on [today], or planned first. By the next date; one

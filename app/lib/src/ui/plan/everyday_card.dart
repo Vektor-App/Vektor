@@ -13,6 +13,9 @@ import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../theme.dart';
 import 'hint_block.dart';
+import 'change_scope.dart';
+import 'one_off_screen.dart';
+import 'one_offs.dart';
 import 'period_amount_screen.dart';
 import 'plan_item_name.dart';
 
@@ -21,8 +24,10 @@ class EverydayCard extends StatelessWidget {
   const EverydayCard({
     required this.data,
     required this.currency,
+    required this.timeZone,
     required this.item,
     required this.shown,
+    required this.oneOffs,
     super.key,
   });
 
@@ -31,9 +36,13 @@ class EverydayCard extends StatelessWidget {
   /// The primary one.
   final Currency currency;
 
+  /// Of the user.
+  final String timeZone;
+
   /// Null: not set.
   final PlanItem? item;
   final FeedData shown;
+  final OneOffs oneOffs;
 
   @override
   Widget build(BuildContext context) {
@@ -44,24 +53,51 @@ class EverydayCard extends StatelessWidget {
     final today = dayOf(shown.now);
     final planned = item?.contentFrom(today).firstOrNull as EverydaySpending?;
     final spent = feed?.current.everydaySpent;
-    final plannedNow = _plannedNow(today);
+    final now = item?.at(planDay(feed, today)) as EverydaySpending?;
+    final oneOffs = now == null ? null : this.oneOffs;
+    final plannedNow = item == null || now == null
+        ? null
+        : oneOffs?.amountOf(ItemRef(item.id), now.amount);
     final over = spent == null || plannedNow == null
         ? null
         : spent - plannedNow;
+    // The amount of a hint is one for the plan.
     void openForm({Money? amount}) => Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PeriodAmountScreen(
-          kind: PeriodAmount.everyday,
-          data: data,
-          currency: currency,
-          today: today,
-          feed: feed,
-          from: item == null
-              ? today
-              : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
-          item: item,
-          amount: amount,
-        ),
+        builder: (_) {
+          Widget form([Widget? scope]) => PeriodAmountScreen(
+            kind: PeriodAmount.everyday,
+            data: data,
+            currency: currency,
+            today: today,
+            feed: feed,
+            from: item == null
+                ? today
+                : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
+            item: item,
+            amount: amount,
+            scope: scope,
+          );
+
+          return item == null || amount != null || oneOffs?.periodId == null
+              ? form()
+              : ChangeScope(
+                  title: texts.payoutEveryday,
+                  once: [
+                    (
+                      label: texts.oneOffPeriodOnly,
+                      form: (scope) => OneOffScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        itemId: item.id,
+                        scope: scope,
+                      ),
+                    ),
+                  ],
+                  plan: (label: planScopeText(texts, feed), form: form),
+                );
+        },
       ),
     );
 
@@ -76,13 +112,23 @@ class EverydayCard extends StatelessWidget {
             value: planned == null ? null : moneyText(context, planned.amount),
             text: item == null
                 ? '${texts.everydayNotSet}\n${texts.everydayWhat}'
-                : planItemLines<EverydaySpending>(
-                    context,
-                    item,
-                    today,
-                    (_) => texts.everydayEachText,
-                    laterOf: (data) => moneyText(context, data.amount),
-                  ),
+                : [
+                    planItemLines<EverydaySpending>(
+                      context,
+                      item,
+                      today,
+                      (_) => texts.everydayEachText,
+                      laterOf: (data) => moneyText(context, data.amount),
+                    ),
+                    if (oneOffs != null)
+                      ?oneOffText(
+                        context,
+                        oneOffs,
+                        ItemRef(item.id),
+                        now!.amount,
+                        today: today,
+                      ),
+                  ].join('\n'),
             onTap: openForm,
           ),
           if (feed?.current case CurrentPeriodView(
@@ -137,19 +183,5 @@ class EverydayCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// Of the current period. As on the server: until a late payout is confirmed,
-  /// the plan of the day before it.
-  Money? _plannedNow(LocalDate today) {
-    final feed = shown.feed;
-    final payout = feed?.canSpend.nextExpectedPayout;
-    final start = feed?.current.start;
-    var day = payout == null || today.compareTo(payout) < 0
-        ? today
-        : dayOf(DateTime(payout.year, payout.month, payout.day - 1));
-    if (start != null && day.compareTo(start) < 0) day = start;
-
-    return (item?.at(day) as EverydaySpending?)?.amount;
   }
 }

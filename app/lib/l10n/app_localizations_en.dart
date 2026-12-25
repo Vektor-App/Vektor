@@ -32,6 +32,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tryAgain => 'Try again';
 
   @override
+  String tryAgainOther(String action) {
+    return 'It sends “$action” again.';
+  }
+
+  @override
   String get back => 'Back';
 
   @override
@@ -2404,6 +2409,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String breakdownSetAside(String done, String planned) {
+    return 'set aside $done of $planned';
+  }
+
+  @override
   String breakdownLine(String planned, String spent) {
     return '$planned for the period, spent $spent';
   }
@@ -3296,7 +3306,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String payoutTransferHint(String date) {
-    return 'Give it a day before $date: from that day on it counts for the new period.';
+    return 'The transfer is recorded with a day before $date.';
   }
 
   @override
@@ -3592,8 +3602,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payoutCutSaved => 'The cuts are saved, only for this period';
 
   @override
-  String get payoutAdded =>
-      'It is planned for this period. Now make the transfer.';
+  String payoutAdded(String amount, String name) {
+    return 'Transfer $amount to “$name”';
+  }
+
+  @override
+  String get payoutCutsUndone => 'The cuts are taken back';
 
   @override
   String get payoutChangeLeave => 'The change may have been saved already';
@@ -3765,6 +3779,188 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closedNote => 'Later changes of the plan do not change this page.';
+
+  @override
+  String get scopeWhat => 'What to change?';
+
+  @override
+  String get scopeNext => 'From the next payout';
+
+  @override
+  String get inPlan => 'In the plan';
+
+  @override
+  String scopeOnly(String date) {
+    return 'Only $date';
+  }
+
+  @override
+  String get scopeShow => 'Show it';
+
+  @override
+  String eventMovedNow(String date) {
+    return 'This time it is moved to $date';
+  }
+
+  @override
+  String get eventSkippedNow => 'This time it is skipped';
+
+  @override
+  String oneOffBackToPlan(String amount) {
+    return 'Back to the plan: $amount';
+  }
+
+  @override
+  String get potSkipped => 'skipped';
+
+  @override
+  String get breakdownNotSubtracted => 'Not subtracted in this period';
+
+  @override
+  String get oneOffPeriodOnly => 'Only for this period';
+
+  @override
+  String get oneOffTimeOnly => 'Only this time';
+
+  @override
+  String oneOffFor(String from, String to) {
+    return 'Only for $from – $to';
+  }
+
+  @override
+  String get oneOffUntilPayout => 'Only until the next payout comes';
+
+  @override
+  String get oneOffPeriod => 'This period';
+
+  @override
+  String get oneOffTime => 'This time';
+
+  @override
+  String get oneOffMove => 'Move';
+
+  @override
+  String get oneOffSkip => 'Skip';
+
+  @override
+  String get oneOffAmount => 'Another amount';
+
+  @override
+  String get oneOffNewDay => 'New date';
+
+  @override
+  String get oneOffReason => 'Reason, if you like';
+
+  @override
+  String get oneOffMoveEvent => 'Move the event';
+
+  @override
+  String get oneOffSkipPot => 'Skip this contribution';
+
+  @override
+  String get oneOffSkipThis => 'Skip it this time';
+
+  @override
+  String oneOffMovesTo(String date) {
+    return 'It moves to the period from $date';
+  }
+
+  @override
+  String get oneOffMovesLater => 'It moves to a later period';
+
+  @override
+  String get oneOffStays => 'It stays in this period';
+
+  @override
+  String get oneOffYears => 'The plan for the next years does not change.';
+
+  @override
+  String get oneOffPlan => 'The plan does not change';
+
+  @override
+  String get oneOffNothing => 'Nothing is kept for it in this period';
+
+  @override
+  String oneOffAgainFrom(String date, String amount) {
+    return 'From $date it is as in the plan: $amount.';
+  }
+
+  @override
+  String oneOffAgain(String amount) {
+    return 'After the next payout it is as in the plan: $amount.';
+  }
+
+  @override
+  String get oneOffNextPayments =>
+      'The next payments stay as they are in the plan.';
+
+  @override
+  String get oneOffNextContributions =>
+      'The next contributions stay as they are in the plan.';
+
+  @override
+  String get oneOffGoalLater => 'The goal may be reached later.';
+
+  @override
+  String get oneOffCatchUp =>
+      'The next contributions get larger, to be in time.';
+
+  @override
+  String get oneOffLighter => 'The next contributions get smaller.';
+
+  @override
+  String oneOffDeposited(String amount) {
+    return '$amount is set aside already, it stays there.';
+  }
+
+  @override
+  String oneOffTooMuch(String amount) {
+    return '$amount more than is left of the payout';
+  }
+
+  @override
+  String get oneOffTooMuchText => 'Then there is less to spend.';
+
+  @override
+  String get oneOffNowSkipped => 'It is skipped in this period';
+
+  @override
+  String oneOffNowAmount(String amount, String planned) {
+    return 'Now $amount, in the plan $planned';
+  }
+
+  @override
+  String oneOffMoved(String from, String to) {
+    return 'Moved from $from to $to';
+  }
+
+  @override
+  String oneOffBackTo(String date) {
+    return 'Move it back to $date';
+  }
+
+  @override
+  String get oneOffSaved => 'Saved, only for this period';
+
+  @override
+  String get oneOffGone => 'It cannot be changed in this period now';
+
+  @override
+  String get oneOffGoneText =>
+      'It is paid or skipped already, or a new period has begun. Go back and look again.';
+
+  @override
+  String get oneOffRowSkipped => 'skipped in this period';
+
+  @override
+  String oneOffRowAmount(String amount) {
+    return 'in this period $amount';
+  }
+
+  @override
+  String oneOffRowMoved(String date) {
+    return 'moved to $date';
+  }
 
   @override
   String ruleAnyHint(String to) {

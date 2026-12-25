@@ -32,6 +32,8 @@ class EventFormScreen extends StatefulWidget {
     required this.firstDay,
     required this.payouts,
     this.item,
+    this.scope,
+    this.isChangedOnce = false,
     super.key,
   });
 
@@ -51,6 +53,12 @@ class EventFormScreen extends StatefulWidget {
 
   /// The event to change, with all its versions. Null: a new one.
   final PlanItem? item;
+
+  /// The question what to change, see `ChangeScope`. Null: it was not asked.
+  final Widget? scope;
+
+  /// The event of the open period is moved away or skipped this time.
+  final bool isChangedOnce;
 
   @override
   State<EventFormScreen> createState() => _EventFormScreenState();
@@ -112,7 +120,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
         .lastOrNull;
 
     return payout == null
-        ? texts.eventThisPeriod
+        ? widget.isChangedOnce
+              ? null
+              : texts.eventThisPeriod
         : texts.eventFromPayout(
             payoutDayText(context, payout.expectedDate, today: today),
           );
@@ -218,6 +228,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
               ),
             ),
       builder: (errorOf, _) => [
+        ?widget.scope,
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
         SunBlock(

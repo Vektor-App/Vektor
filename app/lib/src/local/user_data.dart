@@ -8,6 +8,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 import 'account.dart';
 import 'account_transaction.dart';
 import 'confirmed_payout.dart';
+import 'deviation.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
 import 'period.dart';
@@ -97,6 +98,12 @@ class UserData {
   late final Stream<List<ItemMark>> itemMarks = _db.watchRows(
     _db.itemMarks,
     readItemMark,
+  );
+
+  /// What was changed for one period only, in no order.
+  late final Stream<List<Deviation>> deviations = _db.watchRows(
+    _db.deviations,
+    readDeviation,
   );
 
   /// Of the contingency reserve, the last one first.

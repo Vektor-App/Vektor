@@ -99,6 +99,9 @@ class FakeServer {
   final payouts = <Map<String, Object?>>[];
   final itemMarks = <Map<String, Object?>>[];
 
+  /// The rows of what was changed for one period only, see [setDeviation].
+  final deviations = <Map<String, Object?>>[];
+
   /// The rows of the transfers by id, and of what else has changed the savings.
   final transfers = <String, Map<String, Object?>>{};
   final savingsEvents = <Map<String, Object?>>[];
@@ -131,6 +134,7 @@ class FakeServer {
   final _results = <String, Object?>{};
   final _deletedAccounts = <String>{};
   final _deletedRules = <String>{};
+  final _deletedDeviations = <String>{};
   final _deletedTransfers = <String>{};
   final _deletedTemplates = <String>{};
   var _rev = 1;
@@ -331,6 +335,42 @@ class FakeServer {
     'carried_to': carriedTo,
     'marked_at': '2026-12-24T09:30:00.000Z',
   });
+
+  /// One change of an item takes the place of the last one, extra contributions
+  /// add up. [isCut]: one of "no payout".
+  void setDeviation(
+    String periodId,
+    ItemRef item,
+    DeviationChange change, {
+    String? reason,
+    bool isCut = false,
+  }) {
+    deviations.removeWhere((row) {
+      final old = DeviationChange.fromJson(row['change']);
+      final isReplaced =
+          change is! ExtraContribution &&
+          row['period_id'] == periodId &&
+          row['item_id'] == item.itemId &&
+          row['occurrence'] == item.occurrence?.toString() &&
+          (change is MoveDate
+              ? old is MoveDate || old is Skip
+              : old is! MoveDate);
+      if (isReplaced) _deletedDeviations.add(row['id']! as String);
+
+      return isReplaced;
+    });
+    deviations.add({
+      'id':
+          '00000000-0000-4000-a007-${'${deviations.length + _deletedDeviations.length}'.padLeft(12, '0')}',
+      'period_id': periodId,
+      'item_id': item.itemId,
+      'occurrence': item.occurrence?.toString(),
+      'change': change.toJson(),
+      'reason': reason,
+      'after_transactions': null,
+      'cut_from': isCut ? const <Object?>[] : null,
+    });
+  }
 
   /// What [ConfirmPayout] does, also from another device. The feed of the new
   /// period is up to [editFeed].
@@ -818,6 +858,8 @@ class FakeServer {
           _upsert('payouts', row['id']! as String, row),
         for (final row in itemMarks)
           _upsert('item_marks', row['id']! as String, row),
+        for (final row in deviations)
+          _upsert('deviations', row['id']! as String, row),
         for (final row in reserveEntries)
           _upsert('reserve_entries', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in transactions.entries)
@@ -841,6 +883,7 @@ class FakeServer {
           ('transfers', _deletedTransfers),
           ('transfer_rules', _deletedRules),
           ('templates', _deletedTemplates),
+          ('deviations', _deletedDeviations),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1266,6 +1309,12 @@ class FakeServer {
         final id = payload['transactionId']! as String;
 
         if (payload['isPayout']! as bool) {
+          deviations.removeWhere((row) {
+            final isCut = row['cut_from'] != null;
+            if (isCut) _deletedDeviations.add(row['id']! as String);
+
+            return isCut;
+          });
           final payoutId = payouts.last['id']! as String;
           _correctPayout(payoutId, transactions[id]!['amount']! as int, null);
           payouts.last['transaction_id'] = id;
@@ -1278,6 +1327,12 @@ class FakeServer {
         return null;
       // What it does to the numbers is up to [editFeed].
       case 'setDeviation':
+        setDeviation(
+          payload['periodId']! as String,
+          ItemRef.fromJson(payload['item']),
+          DeviationChange.fromJson(payload['change']),
+          reason: payload['reason'] as String?,
+        );
         change();
 
         return null;

@@ -14,7 +14,7 @@ import 'confirmed_payout_screen.dart';
 import 'payout_data_builder.dart';
 
 /// "Is this the delayed payout?" after "there will be no payout" (UC-9).
-class DelayedPayoutScreen extends StatelessWidget {
+class DelayedPayoutScreen extends StatefulWidget {
   const DelayedPayoutScreen({
     required this.data,
     required this.currency,
@@ -33,10 +33,53 @@ class DelayedPayoutScreen extends StatelessWidget {
   final String transactionId;
 
   @override
+  State<DelayedPayoutScreen> createState() => _DelayedPayoutScreenState();
+}
+
+class _DelayedPayoutScreenState extends State<DelayedPayoutScreen> {
+  /// There were cuts to take back when the answer was sent.
+  var _hadCuts = false;
+
+  /// The payout belongs to the open period.
+  Future<void> _submit(Command command) async {
+    final UserData(:periods, :deviations) = widget.data;
+    final open = (await periods.first)
+        .where((period) => period.end == null)
+        .firstOrNull;
+    final changes = await deviations.first;
+    // Sent again after a lost answer, they can be gone already.
+    _hadCuts =
+        _hadCuts ||
+        changes.any((change) => change.isCut && change.periodId == open?.id);
+
+    await widget.data.submit(command);
+  }
+
+  void _handleDone() {
+    final DelayedPayoutScreen(:data, :currency, :timeZone) = widget;
+    final messenger = ScaffoldMessenger.of(context);
+    final text = AppLocalizations.of(context).payoutCutsUndone;
+
+    // Whether it is enough is said there.
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => ConfirmedPayoutScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+        ),
+      ),
+    );
+    if (_hadCuts) messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
   Widget build(BuildContext context) => PayoutDataBuilder(
-    data: data,
-    timeZone: timeZone,
+    data: widget.data,
+    timeZone: widget.timeZone,
     builder: (context, shown) {
+      final DelayedPayoutScreen(:data, :currency, :timeZone, :transactionId) =
+          widget;
       final texts = AppLocalizations.of(context);
       final textTheme = Theme.of(context).textTheme;
       final header = BackHeader(
@@ -89,16 +132,8 @@ class DelayedPayoutScreen extends StatelessWidget {
             isFilled: true,
           ),
         ],
-        // Whether it is enough is said there.
-        onDone: () => Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => ConfirmedPayoutScreen(
-              data: data,
-              currency: currency,
-              timeZone: timeZone,
-            ),
-          ),
-        ),
+        send: _submit,
+        onDone: _handleDone,
         onOtherDone: () => closeWith(context, texts.payoutDelayedOther),
         builder: (_, _) => [
           AppCard(

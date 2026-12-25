@@ -30,6 +30,7 @@ typedef Json = Map<String, Object?>;
 /// gets the rows and the feed of the real server, sends what the user chose on
 /// random plans, and has to come to the same numbers.
 void main() {
+  final seen = <CanSpendTermKind>{};
   late AuthHarness server;
   late String token;
   final zero = Money(0, currencies['EUR']!);
@@ -112,6 +113,7 @@ void main() {
         if (row != null) (rows[entity] ??= []).add(row);
       }
     }
+    _expectSum(feed);
 
     List<T> of<T>(String entity, T Function(Json) read) => [
       for (final row in rows[entity] ?? const <Json>[]) read(row),
@@ -325,6 +327,8 @@ void main() {
         }
 
         final feed = (await read()).$1;
+        // Each kind of money that is kept has to be met with.
+        seen.addAll(feed.canSpend.terms.map((term) => term.kind));
 
         for (final PaymentView(:itemId, :occurrence) in feed.current.payments) {
           if (!chance(25)) continue;
@@ -552,5 +556,71 @@ void main() {
         );
       }
     }, timeout: const Timeout(Duration(minutes: 2)));
+  }
+
+  test('S-9 all the terms of "can spend" were met with', () {
+    expect(seen, CanSpendTermKind.values.toSet());
+  });
+}
+
+/// What the user can check on the screen: the lines add up to the terms, the
+/// terms to "can spend", and each line is what the other screens show.
+void _expectSum(FeedView feed) {
+  final FeedView(:current, :canSpend, :savings) = feed;
+  Map<String, int> itemsOf(CanSpendTermKind kind) => {
+    for (final term in canSpend.terms)
+      if (term.kind == kind)
+        for (final CanSpendItem(:id, :occurrence, :amount) in term.items)
+          '$id $occurrence': amount.minor,
+  };
+  var total = 0;
+
+  for (final CanSpendTerm(:kind, :amount, :items) in canSpend.terms) {
+    expect(
+      items.fold(0, (sum, item) => sum + item.amount.minor),
+      amount.minor,
+      reason: '$kind',
+    );
+    total += amount.minor;
+  }
+
+  expect(canSpend.untilPayout.minor, total);
+  expect(
+    canSpend.terms.map((term) => term.kind).toSet(),
+    hasLength(canSpend.terms.length),
+  );
+  final balances = {
+    for (final balance in current.balances)
+      '${balance.accountId} null': balance.available.minor,
+  };
+
+  for (final MapEntry(key: id, value: amount) in itemsOf(
+    CanSpendTermKind.balances,
+  ).entries) {
+    expect(amount, balances[id]);
+  }
+
+  expect(itemsOf(CanSpendTermKind.contributions), {
+    for (final view in savings)
+      if (view.left.minor > 0) '${view.itemId} null': -view.left.minor,
+  });
+  expect(itemsOf(CanSpendTermKind.reserve).values, [
+    if (current.reserve case ReserveView(:final amount) when amount.minor > 0)
+      -amount.minor,
+  ]);
+  expect(itemsOf(CanSpendTermKind.line).values, [
+    if (current.reserve case ReserveView(line: _?, :final lineLeft))
+      -lineLeft.minor,
+  ]);
+  final unpaid = {
+    for (final PaymentView(:itemId, :occurrence, :amount, :mark)
+        in current.payments)
+      if (mark == PaymentMark.unpaid) '$itemId $occurrence': -amount.minor,
+  };
+
+  for (final MapEntry(key: ref, value: amount) in itemsOf(
+    CanSpendTermKind.payments,
+  ).entries) {
+    expect(amount, unpaid[ref]);
   }
 }

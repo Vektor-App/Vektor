@@ -7,8 +7,8 @@ import '../chip.dart';
 import '../control.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
+import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
-import '../plan/plan_item_text.dart';
 import '../savings/savings_text.dart';
 import '../theme.dart';
 import 'payout_plan.dart';
@@ -18,17 +18,22 @@ class OpenItemCard extends StatelessWidget {
   const OpenItemCard({
     required this.item,
     required this.plan,
+    required this.oneOffs,
     required this.view,
     required this.mark,
     required this.today,
     required this.actual,
     required this.onMark,
     required this.onTransfer,
+    required this.hasHint,
     super.key,
   });
 
   final OpenItem item;
   final List<PlanItem> plan;
+
+  /// Null until they are read.
+  final OneOffs? oneOffs;
 
   /// Of a contribution.
   final SavingsView? view;
@@ -44,6 +49,9 @@ class OpenItemCard extends StatelessWidget {
   /// Opens the entry of the transfer of a contribution. Null without a
   /// connection.
   final VoidCallback? onTransfer;
+
+  /// Says which day the transfer gets: enough once in the list.
+  final bool hasHint;
 
   @override
   Widget build(BuildContext context) {
@@ -113,12 +121,13 @@ class OpenItemCard extends StatelessWidget {
                   onPressed: Locked.of(context) ? null : onTransfer,
                   child: Text(texts.payoutTransferDone),
                 ),
-                Text(
-                  texts.payoutTransferHint(
-                    dayText(context, actual, today: today),
+                if (hasHint)
+                  Text(
+                    texts.payoutTransferHint(
+                      dayText(context, actual, today: today),
+                    ),
+                    style: muted,
                   ),
-                  style: muted,
-                ),
               ],
             ),
           ],
@@ -138,7 +147,7 @@ class OpenItemCard extends StatelessWidget {
       ),
       PayoutDeductionKind.events => (
         eventOn(plan, itemId, occurrence!)?.name ?? texts.eventKind,
-        '${texts.eventKind}, ${occurrenceText(context, eventOn(plan, itemId, occurrence), occurrence, today: today)}',
+        '${texts.eventKind}, ${eventDayText(context, oneOffs, item.ref, eventOn(plan, itemId, occurrence), today: today)}',
       ),
       _ => (
         potName(texts, plan, itemId),

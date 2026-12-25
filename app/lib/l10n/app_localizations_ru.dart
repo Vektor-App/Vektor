@@ -32,6 +32,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tryAgain => 'Повторить';
 
   @override
+  String tryAgainOther(String action) {
+    return 'Ещё раз отправит «$action».';
+  }
+
+  @override
   String get back => 'Назад';
 
   @override
@@ -2405,6 +2410,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String breakdownSetAside(String done, String planned) {
+    return 'отложено $done из $planned';
+  }
+
+  @override
   String breakdownLine(String planned, String spent) {
     return '$planned на период, потрачено $spent';
   }
@@ -3292,7 +3302,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String payoutTransferHint(String date) {
-    return 'Укажите день до $date: с этого дня перевод относится к новому периоду.';
+    return 'Перевод запишется днём до $date.';
   }
 
   @override
@@ -3585,8 +3595,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payoutCutSaved => 'Урезания сохранены, только на этот период';
 
   @override
-  String get payoutAdded =>
-      'Добавлено в план периода. Теперь сделайте перевод.';
+  String payoutAdded(String amount, String name) {
+    return 'Переведите $amount в «$name»';
+  }
+
+  @override
+  String get payoutCutsUndone => 'Урезания сняты';
 
   @override
   String get payoutChangeLeave => 'Возможно, изменение уже сохранено';
@@ -3757,6 +3771,187 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get closedNote => 'Поздние изменения плана эту страницу не меняют.';
+
+  @override
+  String get scopeWhat => 'Что изменить?';
+
+  @override
+  String get scopeNext => 'Со следующей выплаты';
+
+  @override
+  String get inPlan => 'В плане';
+
+  @override
+  String scopeOnly(String date) {
+    return 'Только $date';
+  }
+
+  @override
+  String get scopeShow => 'Посмотреть';
+
+  @override
+  String eventMovedNow(String date) {
+    return 'В этот раз перенесено на $date';
+  }
+
+  @override
+  String get eventSkippedNow => 'В этот раз пропущено';
+
+  @override
+  String oneOffBackToPlan(String amount) {
+    return 'Вернуть как в плане: $amount';
+  }
+
+  @override
+  String get potSkipped => 'пропущено';
+
+  @override
+  String get breakdownNotSubtracted => 'В этом периоде не вычитается';
+
+  @override
+  String get oneOffPeriodOnly => 'Только этот период';
+
+  @override
+  String get oneOffTimeOnly => 'Только в этот раз';
+
+  @override
+  String oneOffFor(String from, String to) {
+    return 'Только на $from – $to';
+  }
+
+  @override
+  String get oneOffUntilPayout => 'Только пока не придёт следующая выплата';
+
+  @override
+  String get oneOffPeriod => 'В этом периоде';
+
+  @override
+  String get oneOffTime => 'В этот раз';
+
+  @override
+  String get oneOffMove => 'Перенести';
+
+  @override
+  String get oneOffSkip => 'Пропустить';
+
+  @override
+  String get oneOffAmount => 'Другая сумма';
+
+  @override
+  String get oneOffNewDay => 'Новый день';
+
+  @override
+  String get oneOffReason => 'Причина, если хотите';
+
+  @override
+  String get oneOffMoveEvent => 'Перенести событие';
+
+  @override
+  String get oneOffSkipPot => 'Пропустить взнос';
+
+  @override
+  String get oneOffSkipThis => 'Пропустить в этот раз';
+
+  @override
+  String oneOffMovesTo(String date) {
+    return 'Перейдёт в период с $date';
+  }
+
+  @override
+  String get oneOffMovesLater => 'Перейдёт в более поздний период';
+
+  @override
+  String get oneOffStays => 'Останется в этом периоде';
+
+  @override
+  String get oneOffYears => 'План на следующие годы не изменится.';
+
+  @override
+  String get oneOffPlan => 'План не изменится';
+
+  @override
+  String get oneOffNothing => 'В этом периоде на это ничего не заложено';
+
+  @override
+  String oneOffAgainFrom(String date, String amount) {
+    return 'С $date снова как в плане: $amount.';
+  }
+
+  @override
+  String oneOffAgain(String amount) {
+    return 'После следующей выплаты снова как в плане: $amount.';
+  }
+
+  @override
+  String get oneOffNextPayments => 'Следующие платежи останутся как в плане.';
+
+  @override
+  String get oneOffNextContributions =>
+      'Следующие взносы останутся как в плане.';
+
+  @override
+  String get oneOffGoalLater => 'Цель может быть достигнута позже.';
+
+  @override
+  String get oneOffCatchUp =>
+      'Следующие взносы станут больше, чтобы успеть к сроку.';
+
+  @override
+  String get oneOffLighter => 'Следующие взносы станут меньше.';
+
+  @override
+  String oneOffDeposited(String amount) {
+    return 'Уже отложено $amount, это останется.';
+  }
+
+  @override
+  String oneOffTooMuch(String amount) {
+    return 'На $amount больше, чем осталось от выплаты';
+  }
+
+  @override
+  String get oneOffTooMuchText => 'Тогда на траты останется меньше.';
+
+  @override
+  String get oneOffNowSkipped => 'В этом периоде пропущено';
+
+  @override
+  String oneOffNowAmount(String amount, String planned) {
+    return 'Сейчас $amount, в плане $planned';
+  }
+
+  @override
+  String oneOffMoved(String from, String to) {
+    return 'Перенесено с $from на $to';
+  }
+
+  @override
+  String oneOffBackTo(String date) {
+    return 'Вернуть на $date';
+  }
+
+  @override
+  String get oneOffSaved => 'Сохранено, только на этот период';
+
+  @override
+  String get oneOffGone => 'Сейчас это нельзя изменить в этом периоде';
+
+  @override
+  String get oneOffGoneText =>
+      'Это уже оплачено или пропущено, или начался новый период. Вернитесь и посмотрите ещё раз.';
+
+  @override
+  String get oneOffRowSkipped => 'в этом периоде пропущено';
+
+  @override
+  String oneOffRowAmount(String amount) {
+    return 'в этом периоде $amount';
+  }
+
+  @override
+  String oneOffRowMoved(String date) {
+    return 'перенесено на $date';
+  }
 
   @override
   String ruleAnyHint(String to) {

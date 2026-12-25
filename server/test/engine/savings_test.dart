@@ -550,6 +550,18 @@ void main() {
       );
 
       expect(_undeposited(feed), {'laptop': 50, 'cushion': 450});
+      // The app says what comes back.
+      expect(
+        {
+          for (final view in feed.savings)
+            view.itemId: (view.contribution, view.planned),
+        },
+        {
+          'trip': (eur(0), eur(400)),
+          'laptop': (eur(50), eur(300)),
+          'cushion': (eur(450), eur(250)),
+        },
+      );
       expect(_contributions(feed.payouts.first), {
         // It is caught up (AC-26), the others are not (AC-25).
         'trip': 600,

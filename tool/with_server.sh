@@ -7,10 +7,14 @@
 set -euo pipefail
 
 : "${TEST_DATABASE_URL:?is not set}"
-case "${TEST_DATABASE_URL%%\?*}" in
-  *_test) ;;
-  *) echo "The database in TEST_DATABASE_URL must end with _test" >&2; exit 1 ;;
-esac
+# As isTestDatabase in server/test/support/test_database.dart: the parameter
+# "database" would win over the path, and of a longer path the driver takes only
+# the first part.
+if [[ ! "$TEST_DATABASE_URL" =~ ^[a-z]+://[^/?#]+/[^/?#]*_test(\?[^#]*)?$ ]] ||
+  [[ "$TEST_DATABASE_URL" =~ [?\&](database|[^=\&]*%[^=\&]*)(=|\&|$) ]]; then
+  echo "TEST_DATABASE_URL must name a database that ends with _test" >&2
+  exit 1
+fi
 
 server="$(cd "$(dirname "$0")/.." && pwd)/server"
 mkdir -p "$server/build"

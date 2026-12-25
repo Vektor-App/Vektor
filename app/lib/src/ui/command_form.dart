@@ -116,6 +116,8 @@ class CommandForm extends StatefulWidget {
   final ({String label, VoidCallback onPressed})? mainAction;
 
   /// Other commands that need no fields, with a button each under the main one.
+  /// While the form is locked, only the main one works: it sends the last command
+  /// again, also one of these.
   final List<OtherCommand> others;
 
   /// After one of the [others]. [onDone] by default.
@@ -183,12 +185,10 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     final last => _payload(next(last.id)) == _payload(last),
   };
 
-  /// The main button sends [_last] again: the fields are locked, whatever they
-  /// say after a sync.
+  /// The main button sends [_last] again, whichever button it was of: the form
+  /// is locked, whatever it says after a sync.
   Command Function(CommandId id)? get _repeat =>
-      _isUnconfirmed && widget.unconfirmedText != null && _lastOther == null
-      ? (_) => _last!
-      : null;
+      _isUnconfirmed && widget.unconfirmedText != null ? (_) => _last! : null;
 
   Future<void> _handleSubmit() async {
     if (widget.confirm case final confirm? when !_isUnconfirmed) {
@@ -200,7 +200,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       if (!mounted || !isConfirmed) return;
     }
 
-    if (_repeat ?? widget.command case final next?) _send(next, widget.onDone);
+    final repeat = _repeat;
+    final other = repeat == null ? null : _lastOther;
+
+    if (repeat ?? widget.command case final next?) {
+      _send(
+        next,
+        other == null ? widget.onDone : widget.onOtherDone ?? widget.onDone,
+        other: other,
+      );
+    }
   }
 
   /// [onDone] is that of the button as it was when it was pressed, [other] is its
@@ -210,14 +219,8 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     VoidCallback? onDone, {
     String? other,
   }) {
-    // The fields are locked: a difference would come from the clock or the sync,
-    // not from the user.
-    final isRepeat =
-        _isUnconfirmed && widget.unconfirmedText != null && other == _lastOther;
     // With the same id the server does not apply it again.
-    final command = isRepeat || _isLast(next)
-        ? _last!
-        : next(widget.data.newCommandId());
+    final command = _isLast(next) ? _last! : next(widget.data.newCommandId());
 
     start(() async {
       _last = command;
@@ -339,9 +342,13 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
               label: mainAction.label,
               onPressed: isLocked ? null : mainAction.onPressed,
             );
-      final note = missing == null || _repeat != null
-          ? null
-          : ButtonNote(missing);
+      final note = switch (_lastOther) {
+        // Unless the text above names it.
+        final other? when unconfirmedText?.contains(other) == false =>
+          ButtonNote(texts.tryAgainOther(other)),
+        _ when missing != null && _repeat == null => ButtonNote(missing),
+        _ => null,
+      };
 
       final screen = ScreenLayout(
         header: widget.header(isRunning),
@@ -353,7 +360,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             isFilled
                 ? SecondaryButton(
                     label: label,
-                    onPressed: isRunning
+                    onPressed: isLocked
                         ? null
                         : () => _send(
                             command,
@@ -362,7 +369,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                           ),
                   )
                 : TextButton(
-                    onPressed: isRunning
+                    onPressed: isLocked
                         ? null
                         : () => _send(
                             command,

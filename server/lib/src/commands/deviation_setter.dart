@@ -18,7 +18,8 @@ class DeviationSetter {
   final RandomSource _random;
 
   /// Gives [ref] with the date that the item has now. [at] is the place of the
-  /// item and of the change in the command.
+  /// item and of the change in the command. Of "no payout" a [mayBeCut] keeps
+  /// what it has replaced.
   Future<ItemRef> set(
     ScopedDb db,
     UserState state,
@@ -27,6 +28,7 @@ class DeviationSetter {
     DeviationChange change, {
     String? reason,
     String at = 'payload',
+    bool mayBeCut = false,
   }) async {
     final (item, found) = _find(state, today, ref, '$at.item');
     final data = item.made.first.data!;
@@ -55,7 +57,9 @@ class DeviationSetter {
       default:
     }
 
-    await _replace(db, state, item, found, change, reason);
+    final isCut = mayBeCut && _isLess(state, today, found, change);
+
+    await _replace(db, state, item, found, change, reason, isCut: isCut);
 
     return found;
   }
@@ -118,8 +122,11 @@ class DeviationSetter {
     PlanItem item,
     ItemRef ref,
     DeviationChange change,
-    String? reason,
-  ) async {
+    String? reason, {
+    required bool isCut,
+  }) async {
+    final replaced = <String>[];
+
     for (final Deviation(:id, :periodId, item: other, change: old)
         in state.deviations) {
       final isSame =
@@ -133,8 +140,14 @@ class DeviationSetter {
           (change is MoveDate
               ? old is MoveDate || old is Skip
               : old is! MoveDate)) {
-        await deleteDeviation(db, id);
+        replaced.add(id);
       }
+    }
+
+    final cutFrom = isCut ? await deviationsToKeep(db, replaced) : null;
+
+    for (final id in replaced) {
+      await deleteDeviation(db, id);
     }
 
     await insertDeviation(
@@ -144,7 +157,31 @@ class DeviationSetter {
       item: ref,
       change: change,
       reason: reason,
+      cutFrom: cutFrom,
     );
+  }
+
+  /// Whether the period needs less money for [ref] with the [change].
+  static bool _isLess(
+    UserState state,
+    LocalDate today,
+    ItemRef ref,
+    DeviationChange change,
+  ) {
+    final amount = switch (change) {
+      Skip() => 0,
+      SetAmount(:final amount) => amount.minor,
+      MoveDate() || ExtraContribution() => null,
+    };
+
+    return amount != null &&
+        Forecaster.allocation(state, today)
+            .expand((group) => group.items)
+            .any(
+              (item) =>
+                  ItemRef(item.id, item.occurrence) == ref &&
+                  amount < -item.amount.minor,
+            );
   }
 
   /// The item [ref] of the open period, with the date that it has now.

@@ -92,6 +92,10 @@ class FakeServer {
   final periods = <Map<String, Object?>>[];
   final reserveEntries = <Map<String, Object?>>[];
 
+  /// The rows of the confirmed payouts, and of what became of the payments.
+  final payouts = <Map<String, Object?>>[];
+  final itemMarks = <Map<String, Object?>>[];
+
   /// The rows of the transfers by id, and of what else has changed the savings.
   final transfers = <String, Map<String, Object?>>{};
   final savingsEvents = <Map<String, Object?>>[];
@@ -237,19 +241,166 @@ class FakeServer {
   });
 
   /// A closed period from [start] to the day before [end].
-  String addClosedPeriod(String start, String end) {
+  String addClosedPeriod(
+    String start,
+    String end, {
+    String kind = 'regular',
+    String? payoutId,
+    List<PayoutDeduction> allocation = const [],
+  }) => _addPeriod(start, end, kind, payoutId, allocation);
+
+  /// The current one, from [start] on.
+  String addOpenPeriod(
+    String start, {
+    String kind = 'regular',
+    String? payoutId,
+    List<PayoutDeduction> allocation = const [],
+  }) => _addPeriod(start, null, kind, payoutId, allocation);
+
+  String _addPeriod(
+    String start,
+    String? end,
+    String kind,
+    String? payoutId,
+    List<PayoutDeduction> allocation,
+  ) {
     final id =
         '00000000-0000-4000-a002-${'${periods.length}'.padLeft(12, '0')}';
     periods.add({
       'id': id,
-      'kind': 'regular',
-      'status': 'closed',
+      'kind': kind,
+      'status': end == null ? 'open' : 'closed',
       'start_date': start,
       'end_date': end,
-      'closed_at': '${end}T09:30:00.000Z',
+      'closed_at': end == null ? null : '${end}T09:30:00.000Z',
+      'payout_id': payoutId,
+      'allocation': [for (final group in allocation) group.toJson()],
     });
 
     return id;
+  }
+
+  /// Gives the id. In minor units.
+  String addPayout(
+    String expected,
+    int minor, {
+    String? actual,
+    String? transactionId,
+    Corridor? forecast,
+    String? commandId,
+  }) {
+    final id =
+        '00000000-0000-4000-a005-${'${payouts.length}'.padLeft(12, '0')}';
+    payouts.add({
+      'id': id,
+      'expected_date': expected,
+      'actual_date': actual ?? expected,
+      'amount': minor,
+      'transaction_id': transactionId,
+      'expected_at_confirm': forecast?.toJson(),
+      'forecast_at_prev_open': forecast?.toJson(),
+      'no_payout': minor == 0,
+      'command_id': commandId,
+      'history': null,
+    });
+    if (transactionId != null) review(transactionId, Payout(id));
+
+    return id;
+  }
+
+  void addMark(
+    ItemRef item,
+    String mark, {
+    String? periodId,
+    String? carriedTo,
+  }) => itemMarks.add({
+    'id': '00000000-0000-4000-a006-${'${itemMarks.length}'.padLeft(12, '0')}',
+    'item_id': item.itemId,
+    'occurrence': '${item.occurrence}',
+    'period_id': periodId,
+    'mark': mark,
+    'transaction_id': null,
+    'carried_to': carriedTo,
+    'marked_at': '2026-12-24T09:30:00.000Z',
+  });
+
+  /// What [ConfirmPayout] does, also from another device. The feed of the new
+  /// period is up to [editFeed].
+  void confirmPayout(Map<String, Object?> payload, {String? commandId}) {
+    final expected = payload['expectedDate']! as String;
+    if (payouts.any((row) => row['expected_date'] == expected)) return;
+
+    final actual = payload['actualDate']! as String;
+    final payoutId = addPayout(
+      expected,
+      (payload['amount']! as Map)['minor'] as int,
+      actual: actual,
+      transactionId: payload['transactionId'] as String?,
+      commandId: commandId,
+    );
+    final open = periods.where((row) => row['end_date'] == null).firstOrNull;
+    open
+      ?..['end_date'] = actual
+      ..['status'] = 'closed'
+      ..['closed_at'] = '2026-12-24T12:00:00.000Z';
+    final opened = addOpenPeriod(
+      actual,
+      payoutId: payoutId,
+      allocation: [
+        for (final entry in payload['deviations'] as List<Object?>? ?? const [])
+          if (entry case {'item': final item, 'change': final change})
+            if (DeviationChange.fromJson(change) case SetAmount(:final amount))
+              PayoutDeduction(
+                kind: PayoutDeductionKind.contributions,
+                amount: Money(0 - amount.minor, amount.currency),
+                items: [
+                  if (ItemRef.fromJson(item) case ItemRef(
+                    :final itemId,
+                    :final occurrence,
+                  ))
+                    CanSpendItem(
+                      id: itemId,
+                      amount: Money(0 - amount.minor, amount.currency),
+                      occurrence: occurrence,
+                    ),
+                ],
+              ),
+      ],
+    );
+
+    for (final entry in payload['closingMarks']! as List<Object?>) {
+      final ClosingMark(:item, :mark) = ClosingMark.fromJson(entry);
+      if (item.occurrence == null) continue;
+
+      addMark(
+        item,
+        mark.name,
+        periodId: open?['id'] as String?,
+        carriedTo: mark == ClosingMarkKind.carried ? opened : null,
+      );
+    }
+  }
+
+  void _correctPayout(Object? id, int minor, Object? reason) {
+    final row = payouts.firstWhere((row) => row['id'] == id);
+    Map<String, Object?> money(Object? minor) => {
+      'minor': minor,
+      'currency': settings['primary_currency'],
+    };
+
+    if (row['amount'] == minor) return;
+
+    row
+      ..['history'] = [
+        ...?row['history'] as List<Object?>?,
+        {
+          'at': '2026-12-24T12:00:00.000Z',
+          'was': money(row['amount']),
+          'became': money(minor),
+          'reason': ?reason,
+        },
+      ]
+      ..['amount'] = minor;
   }
 
   /// In minor units, on top of the entries before it.
@@ -557,7 +708,20 @@ class FakeServer {
         return _error(422, 'alreadyReviewed');
       }
 
-      _results[id] = _apply(body['type']! as String, payload);
+      // After "no payout" on another device.
+      if (body['type'] == 'confirmPayout' &&
+          payload['noPayout'] != true &&
+          payouts.any(
+            (row) =>
+                row['expected_date'] == payload['expectedDate'] &&
+                row['amount'] == 0,
+          )) {
+        return _error(422, 'alreadyReviewed', {
+          'field': 'payload.expectedDate',
+        });
+      }
+
+      _results[id] = _apply(id, body['type']! as String, payload);
       applied.add(body);
       (commands[login] ??= []).add(id);
 
@@ -587,6 +751,10 @@ class FakeServer {
           _upsert('plan_versions', row['id']! as String, row),
         for (final row in periods)
           _upsert('periods', row['id']! as String, row),
+        for (final row in payouts)
+          _upsert('payouts', row['id']! as String, row),
+        for (final row in itemMarks)
+          _upsert('item_marks', row['id']! as String, row),
         for (final row in reserveEntries)
           _upsert('reserve_entries', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in transactions.entries)
@@ -709,7 +877,7 @@ class FakeServer {
             debit?['amount'] == -(minor! as int);
       }).firstOrNull;
 
-  Object? _apply(String type, Map<String, Object?> payload) {
+  Object? _apply(String id, String type, Map<String, Object?> payload) {
     switch (type) {
       case 'terminateSession':
         terminated.add(payload['sessionId']! as String);
@@ -993,6 +1161,55 @@ class FakeServer {
           addToReview(id);
         }
         review(id, null);
+        change();
+
+        return null;
+      case 'confirmPayout':
+        confirmPayout(payload, commandId: id);
+        change();
+
+        return {'payoutId': payouts.last['id']};
+      case 'correctPayout':
+        _correctPayout(
+          payload['payoutId'],
+          (payload['amount']! as Map)['minor'] as int,
+          payload['reason'],
+        );
+        change();
+
+        return null;
+      case 'replacePayoutTransaction':
+        final id = payload['transactionId']! as String;
+        final row = payouts.firstWhere(
+          (row) => row['id'] == payload['payoutId'],
+        );
+        if (row['transaction_id'] case final String was) review(was, null);
+        _correctPayout(
+          payload['payoutId'],
+          transactions[id]!['amount']! as int,
+          payload['reason'],
+        );
+        row['transaction_id'] = id;
+        review(id, Payout(payload['payoutId']! as String));
+        change();
+
+        return null;
+      case 'answerDelayedPayout':
+        final id = payload['transactionId']! as String;
+
+        if (payload['isPayout']! as bool) {
+          final payoutId = payouts.last['id']! as String;
+          _correctPayout(payoutId, transactions[id]!['amount']! as int, null);
+          payouts.last['transaction_id'] = id;
+          review(id, Payout(payoutId));
+        } else {
+          review(id, const OtherIncome());
+        }
+        change();
+
+        return null;
+      // What it does to the numbers is up to [editFeed].
+      case 'setDeviation':
         change();
 
         return null;

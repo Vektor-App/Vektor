@@ -327,7 +327,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - the allocation and contributions;
      - the forecast goal dates "before → after".
 - **Alternative / error:**
-  - **The payout is less than the allocation plan.** The missing amount is shown with an offer to cut items from the end of the priority list: what and by how much it would be reduced. The user accepts the offer or edits it manually. The cuts are one-off deviations of this period. Without confirmation nothing is cut.
+  - **The payout is less than the allocation plan.** The missing amount is shown with an offer to cut items from the end of the priority list: what and by how much it would be reduced. Mandatory payments are never in the offer, wherever they are in the order. When the other items are not enough, what is still missing is shown on its own. The user accepts the offer or edits it manually. The cuts are one-off deviations of this period. Without confirmation nothing is cut.
   - **The payout is more than the plan.** The surplus is shown as "not allocated" and is part of "can spend". Alongside is an offer to direct it (fully or partly) to the emergency cushion or to one of the savings pots.
     - Accepting makes this surplus an additional planned contribution of this period. It becomes deposited only after a transfer (the "Contribution deposited" rule).
     - The plan of following periods does not change.
@@ -922,7 +922,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-17 (UC-9): confirming a payout closes the previous period and opens a new one. A double tap, confirmation from a second device or a repeated inflow of the same transaction from a statement does not create a second payout or a second period.
 - AC-18 (UC-9): a mandatory payment marked "skipped" in period N does not appear as unpaid in period N+1. A payment not marked in any way stays in period N as "not marked" and also does not appear in N+1. In N+1 there is only its own planned occurrence, if the payment date falls into it.
 - AC-19 (UC-9): an item carried over "to the new period" appears only in N+1, and in N+2 it does not (if its date does not fall there by plan).
-- AC-20 (UC-9): a payout of 1,500 with an allocation plan of 1,800 (including everyday spending 900) — "short by 300" is visible and an offer to cut items from the end of the priority list by 300 in total. Without confirmation no item is reduced. The accepted cut is visible as one-off deviations, a plan version is not created.
+- AC-20 (UC-9): a payout of 1,500 with an allocation plan of 1,800 (including everyday spending 900) — "short by 300" is visible and an offer to cut items from the end of the priority list by 300 in total. Mandatory payments are never in the offer: if the payout is 700 and the payments are 800, the offer takes the other 1,000 away in full, and "100 still missing" is shown on its own. Without confirmation no item is reduced. The accepted cut is visible as one-off deviations, a plan version is not created.
 - AC-58 (UC-9): a payout of 2,000 with a plan of 1,800 (including everyday spending 900) — 200 is visible as "not allocated" and is part of "can spend". Accepting the offer "to the cushion" adds a planned cushion contribution of 200 in this period. The cushion's accumulated amount grows only after a transfer of 200 assigned to the cushion. The next period's plan does not change.
 - AC-91 (UC-9): "no payout" with an expected date of the 15th:
   - records a payout 0 with the date of the 15th;

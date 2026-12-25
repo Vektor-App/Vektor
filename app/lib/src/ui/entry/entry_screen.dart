@@ -16,6 +16,7 @@ import '../day_text.dart';
 import '../done_message.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
+import '../payout/payout_plan.dart';
 import '../savings/close_pot_screen.dart';
 import '../savings/split_screen.dart';
 import '../screen_layout.dart';
@@ -38,6 +39,9 @@ typedef TransferPlan = ({
   /// Nothing yet: 0.
   Money amount,
   SavingsTarget target,
+
+  /// It is of the period that ends before this day. Null: any day.
+  LocalDate? before,
 });
 
 /// What a purchase is paid from, when the entry begins as one.
@@ -132,7 +136,10 @@ class _EntryScreenState extends State<EntryScreen> {
   late var _to = widget.transfer?.to ?? widget.spend?.to;
 
   /// On the clocks of the user. Null: the moment of saving.
-  late var _moment = widget.purchase?.moment;
+  late DateTime? _moment = switch (widget.transfer?.before) {
+    null => widget.purchase?.moment,
+    final day => atClock(dayBefore(day), widget.timeZone, hour: 12, minute: 0),
+  };
 
   /// Of a transfer or a large expense without a [_moment]: the same one when it is
   /// sent again.
@@ -322,6 +329,13 @@ class _EntryScreenState extends State<EntryScreen> {
         final amount = AmountField.parse(_amount.text, currency);
         final hasAmount = amount != null && amount.minor > 0;
         final isTransfer = _kind == _EntryKind.transfer;
+        final before = isTransfer ? widget.transfer?.before : null;
+        final isLate = before != null && dayOf(moment).compareTo(before) >= 0;
+        final beforeText = before == null
+            ? null
+            : texts.payoutTransferHint(
+                dayText(context, before, today: dayOf(now)),
+              );
         final isOffline = shown.offlineSince != null;
         final to = isTransfer ? _to ?? _firstTo(shown.accounts, account) : null;
         final isToGone =
@@ -347,6 +361,8 @@ class _EntryScreenState extends State<EntryScreen> {
             ? texts.entrySameAccount
             : isFuture
             ? texts.entryFutureMissing
+            : isLate
+            ? texts.entryEarlierMissing
             : null;
         final handleSplit = missing == null && _potsOn(to, savings).isNotEmpty
             ? () => _handleSplit(account, to!, amount!, moment, savings)
@@ -529,6 +545,8 @@ class _EntryScreenState extends State<EntryScreen> {
                     now: now,
                     timeZone: timeZone,
                     isFuture: isFuture,
+                    hint: beforeText,
+                    error: isLate ? beforeText : null,
                     onChanged: (moment) => setState(() => _moment = moment),
                   ),
                   if (!isTransfer)
@@ -665,7 +683,7 @@ Account? _firstTo(List<Account> accounts, Account from) {
 }
 
 /// Opens the entry of a transfer to the account [toId], with [amount] of it for
-/// [target].
+/// [target], on a day [before] the given one.
 Future<void> openTransfer(
   BuildContext context, {
   required UserData data,
@@ -674,6 +692,7 @@ Future<void> openTransfer(
   required String toId,
   required SavingsTarget target,
   required Money amount,
+  LocalDate? before,
 }) async {
   final last = await data.entryAccount();
   final accounts = await data.accounts.first;
@@ -696,7 +715,7 @@ Future<void> openTransfer(
         currency: currency,
         timeZone: timeZone,
         account: from,
-        transfer: (to: to, amount: amount, target: target),
+        transfer: (to: to, amount: amount, target: target, before: before),
       ),
     ),
   );

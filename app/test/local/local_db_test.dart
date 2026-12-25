@@ -492,6 +492,41 @@ void main() {
       expect(await db.select(db.periods).get(), hasLength(1));
     });
 
+    test('from the version without the payouts and the marks', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE IF EXISTS payouts')
+        ..execute('DROP TABLE IF EXISTS item_marks')
+        ..execute('PRAGMA user_version = 9')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'payouts',
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna},
+            ),
+            Change(
+              entity: 'item_marks',
+              id: _boris,
+              op: ChangeOp.upsert,
+              row: {'id': _boris},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      expect(await db.select(db.payouts).get(), hasLength(1));
+      expect(await db.select(db.itemMarks).get(), hasLength(1));
+    });
+
     test('from the version without the transfer rules', () async {
       await fill();
       sqlite3.open(file.path)

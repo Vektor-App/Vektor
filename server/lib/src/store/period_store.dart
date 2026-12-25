@@ -39,17 +39,24 @@ Future<void> setNextExpected(
   await db.record(Entity.periods, periodId, ChangeOp.upsert);
 }
 
-/// The payout that is confirmed for [expectedDate]. Null when none is.
-Future<String?> findPayout(ScopedDb db, LocalDate expectedDate) async {
+/// The payout that is confirmed for [expectedDate], with its amount in minor
+/// units. Null when none is.
+Future<({String id, int amount})?> findPayout(
+  ScopedDb db,
+  LocalDate expectedDate,
+) async {
   final rows = await db.query(
     r'''
-    SELECT id::text FROM payouts
+    SELECT id::text, amount FROM payouts
     WHERE user_id = $1::uuid AND expected_date = $2::text::date
     ''',
     [db.userId.value, '$expectedDate'],
   );
+  if (rows.isEmpty) return null;
 
-  return rows.firstOrNull?.single as String?;
+  final [id, amount] = rows.single;
+
+  return (id: id! as String, amount: amount! as int);
 }
 
 /// Closes the period: [end] is the first day of the next one.
@@ -81,13 +88,15 @@ Future<void> insertPayout(
   required String? transactionId,
   required Corridor? expected,
   required String closedId,
+  required CommandId commandId,
 }) async {
   await db.query(
     r'''
     INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
-      transaction_id, expected_at_confirm, forecast_at_prev_open, no_payout)
+      transaction_id, expected_at_confirm, forecast_at_prev_open, no_payout,
+      command_id)
     SELECT $1::uuid, $2::uuid, $3::text::date, $4::text::date, $5, $6::uuid,
-      $7, next_forecast->'income', $5 = 0
+      $7, next_forecast->'income', $5 = 0, $9::uuid
     FROM periods WHERE user_id = $1::uuid AND id = $8::uuid
     ''',
     [
@@ -99,6 +108,7 @@ Future<void> insertPayout(
       transactionId,
       TypedValue(Type.jsonb, expected?.toJson()),
       closedId,
+      commandId.value,
     ],
   );
   await db.record(Entity.payouts, id, ChangeOp.upsert);
@@ -237,13 +247,14 @@ Future<void> insertDeviation(
   required DeviationChange change,
   String? reason,
   Set<String> after = const {},
+  List<Object?>? cutFrom,
 }) async {
   await db.query(
     r'''
     INSERT INTO deviations (user_id, id, period_id, item_id, occurrence, change,
-      reason, after_transactions)
+      reason, after_transactions, cut_from)
     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text::date, $6, $7,
-      $8)
+      $8, $9)
     ''',
     [
       db.userId.value,
@@ -254,16 +265,65 @@ Future<void> insertDeviation(
       TypedValue(Type.jsonb, change.toJson()),
       reason,
       TypedValue(Type.jsonb, after.isEmpty ? null : after.toList()),
+      TypedValue(Type.jsonb, cutFrom),
     ],
   );
   await db.record(Entity.deviations, id, ChangeOp.upsert);
 }
 
-/// The deviation goes to the period that its payment or event is in now.
+/// The deviations [ids] as a cut keeps them, see [undoCuts].
+Future<List<Object?>> deviationsToKeep(ScopedDb db, List<String> ids) async {
+  final rows = await db.query(
+    r'''
+    SELECT jsonb_build_object('occurrence', occurrence, 'change', change,
+      'reason', reason, 'after', after_transactions)
+    FROM deviations
+    WHERE user_id = $1::uuid AND id = ANY($2::text[]::uuid[]) ORDER BY rev
+    ''',
+    [db.userId.value, ids],
+  );
+
+  return [for (final row in rows) row.single];
+}
+
+/// Takes back the cuts of "no payout" in the period [periodId], and gives the
+/// items what the cuts have replaced.
+Future<void> undoCuts(ScopedDb db, String periodId, RandomSource random) async {
+  final cuts = await db.query(
+    r'''
+    SELECT id::text, item_id::text, cut_from FROM deviations
+    WHERE user_id = $1::uuid AND period_id = $2::uuid AND cut_from IS NOT NULL
+    ORDER BY rev
+    ''',
+    [db.userId.value, periodId],
+  );
+
+  for (final [id, itemId, kept] in cuts) {
+    await deleteDeviation(db, id! as String);
+
+    for (final was in (kept! as List<Object?>).cast<Map<String, Object?>>()) {
+      await insertDeviation(
+        db,
+        id: random.uuid(),
+        periodId: periodId,
+        item: ItemRef(itemId! as String, switch (was['occurrence']) {
+          final String date => LocalDate.parse(date),
+          _ => null,
+        }),
+        change: DeviationChange.fromJson(was['change']),
+        reason: was['reason'] as String?,
+        after: {...?(was['after'] as List<Object?>?)?.cast()},
+      );
+    }
+  }
+}
+
+/// The deviation goes to the period that its payment or event is in now. There
+/// it is no cut of "no payout" any more: that was of the period before.
 Future<void> moveDeviation(ScopedDb db, String id, String periodId) async {
   await db.query(
     r'''
-    UPDATE deviations SET period_id = $3::uuid
+    UPDATE deviations SET period_id = $3::uuid, cut_from = NULL
     WHERE user_id = $1::uuid AND id = $2::uuid
     ''',
     [db.userId.value, id, periodId],

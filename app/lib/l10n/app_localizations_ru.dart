@@ -905,6 +905,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get entryFutureMissing => 'Выберите текущее время или более раннее.';
 
   @override
+  String get entryEarlierMissing => 'Выберите более ранний день.';
+
+  @override
   String get entryKind => 'Что это';
 
   @override
@@ -1939,6 +1942,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionLockedPayout => 'Это выплата: от неё считается план.';
+
+  @override
+  String get transactionLockedPayoutOpen =>
+      'Это выплата этого периода. Сумму и операцию исправляют на её странице.';
+
+  @override
+  String get transactionLockedPayoutClosed =>
+      'Это выплата закрытого периода: исправить её уже нельзя.';
 
   @override
   String get transactionLockedPayment =>
@@ -3193,6 +3204,559 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get ruleAmountTaken =>
       'С этой суммой и этими счетами уже есть другое правило.';
+
+  @override
+  String get payoutConfirm => 'Подтвердить выплату';
+
+  @override
+  String get payoutReceived => 'Пришло';
+
+  @override
+  String payoutExpected(String amount) {
+    return 'Ожидалось: $amount';
+  }
+
+  @override
+  String get payoutInflow => 'Какая это операция';
+
+  @override
+  String get payoutInflowNone =>
+      'Подходящего поступления в записях пока нет. Подтвердить можно и без него. Остаток изменится, только когда будет записано само поступление.';
+
+  @override
+  String get payoutInflowNotChosen =>
+      'Выберите операцию, если она уже есть в записях. Подтвердить можно и без неё.';
+
+  @override
+  String get payoutInflowDiffers =>
+      'У этой операции другая сумма. Остаток считается по операции.';
+
+  @override
+  String get payoutInflowRemove => 'Это не она';
+
+  @override
+  String get payoutArrived => 'Когда пришла';
+
+  @override
+  String get payoutArrivedHint => 'С этого дня начнётся новый период.';
+
+  @override
+  String get payoutArrivedFuture => 'Этот день ещё не наступил.';
+
+  @override
+  String get payoutArrivedMissing => 'Выберите сегодня или более ранний день.';
+
+  @override
+  String get payoutNone => 'Выплаты не будет';
+
+  @override
+  String get payoutNoneTitle => 'Выплата запишется как 0';
+
+  @override
+  String payoutNoneText(String date) {
+    return 'Этот период закроется, с $date начнётся новый. Если деньги придут позже, приложение спросит, не эта ли это выплата.';
+  }
+
+  @override
+  String get payoutNoneContinue => 'Продолжить без выплаты';
+
+  @override
+  String get payoutNoneBack => 'Деньги пришли';
+
+  @override
+  String payoutDays(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get payoutClose => 'Закрыть период';
+
+  @override
+  String get payoutCloseNote =>
+      'Что останется без ответа, будет «не отмечено» и никуда не перенесётся.';
+
+  @override
+  String get payoutMarkOutside => 'Оплачено мимо записей';
+
+  @override
+  String get payoutMarkHappened => 'Было, но мимо записей';
+
+  @override
+  String get payoutMarkSkipped => 'Пропущено';
+
+  @override
+  String get payoutMarkCarried => 'Перенести в новый период';
+
+  @override
+  String get payoutTransferDone => 'Перевод был: записать';
+
+  @override
+  String payoutTransferHint(String date) {
+    return 'Укажите день до $date: с этого дня перевод относится к новому периоду.';
+  }
+
+  @override
+  String get payoutCatchUp => 'Следующие взносы догонят это сами.';
+
+  @override
+  String get payoutNotSet => 'Не отложено';
+
+  @override
+  String payoutNotSetBy(String date) {
+    return 'Не отложено, к $date';
+  }
+
+  @override
+  String payoutToReserve(String amount) {
+    return '$amount уйдёт в резерв';
+  }
+
+  @override
+  String get payoutToReserveText =>
+      'Неистраченная часть «на людей и непредвиденное».';
+
+  @override
+  String get payoutAllMarked => 'Всё отмечено';
+
+  @override
+  String get payoutAllMarkedText => 'По этому периоду решать нечего.';
+
+  @override
+  String get payoutListChanged => 'Список изменился';
+
+  @override
+  String get payoutListChangedText =>
+      'Что-то уже отметили, выплата ещё не подтверждена. Остальные ответы сохранены: проверьте их и продолжите.';
+
+  @override
+  String get payoutShareOut => 'Распределить выплату';
+
+  @override
+  String payoutPeriodFrom(String date) {
+    return 'Период с $date';
+  }
+
+  @override
+  String get payoutYouReceived => 'Вы получили';
+
+  @override
+  String get payoutFits => 'Всего хватает';
+
+  @override
+  String get payoutFitsText => 'Выплата покрывает весь план периода.';
+
+  @override
+  String payoutPlanNeeds(String amount) {
+    return 'По плану нужно $amount.';
+  }
+
+  @override
+  String get payoutCutText =>
+      'Ниже показано, что можно уменьшить на этот раз, с конца ваших приоритетов. Сам план не изменится.';
+
+  @override
+  String get payoutNoCutText =>
+      'Урезать здесь нечего. Платежи приложение не урезает: поменять их суммы можно в «Обязательные платежи».';
+
+  @override
+  String payoutStillShort(String amount) {
+    return 'Даже с ними не хватит ещё $amount. Платежи приложение не урезает: поменять их суммы можно в «Обязательные платежи».';
+  }
+
+  @override
+  String payoutOffered(String amount) {
+    return 'можно $amount';
+  }
+
+  @override
+  String payoutLeft(String amount) {
+    return '$amount не распределено';
+  }
+
+  @override
+  String get payoutLeftText =>
+      'Это входит в «можно тратить». Можно и отложить, только в этом периоде.';
+
+  @override
+  String get payoutPart => 'Отложить только часть';
+
+  @override
+  String get payoutWhole => 'Отложить всё';
+
+  @override
+  String get payoutPartAmount => 'Сколько отложить';
+
+  @override
+  String payoutPartHint(String amount) {
+    return 'Не больше $amount.';
+  }
+
+  @override
+  String get payoutPartMissing => 'Введите, сколько отложить.';
+
+  @override
+  String payoutAddConfirm(String amount, String name) {
+    return 'Добавить $amount в «$name» и подтвердить';
+  }
+
+  @override
+  String get payoutLeaveConfirm => 'Оставить на траты и подтвердить';
+
+  @override
+  String get payoutCutConfirm => 'Урезать и подтвердить';
+
+  @override
+  String get payoutNoCuts => 'Подтвердить без урезаний';
+
+  @override
+  String get payoutEditHint =>
+      'Нажмите на сумму, чтобы изменить её только на этот период.';
+
+  @override
+  String get payoutItemOnly => 'Только на этот период, план не изменится';
+
+  @override
+  String get payoutItemUse => 'Взять эту сумму';
+
+  @override
+  String get payoutItemMissing => 'Введите сумму, можно 0.';
+
+  @override
+  String payoutItemPlanned(String amount) {
+    return 'Как в плане: $amount';
+  }
+
+  @override
+  String payoutItemPlannedHint(String amount) {
+    return 'В плане $amount';
+  }
+
+  @override
+  String get payoutNoForecast => 'Новый план посчитается после подтверждения';
+
+  @override
+  String get payoutNoForecastText =>
+      'Без ожидаемого дохода приложение не может заранее сравнить выплату с планом.';
+
+  @override
+  String get payoutConfirmed => 'Выплата подтверждена';
+
+  @override
+  String payoutUnconfirmed(String action) {
+    return 'Возможно, она уже подтверждена. «Повторить» отправит то же самое, «$action», и дважды она не подтвердится.';
+  }
+
+  @override
+  String get payoutLeaveWarning => 'Возможно, выплата уже подтверждена';
+
+  @override
+  String get payoutLeaveWarningText => 'Посмотрите в ленте, когда будет связь.';
+
+  @override
+  String get payoutAnswersLost => 'Ответы не сохранятся';
+
+  @override
+  String get payoutAnswersLostText =>
+      'Выплата ещё не подтверждена. Начать заново можно из ленты.';
+
+  @override
+  String get payoutElsewhere =>
+      'Эту выплату уже подтвердили на другом устройстве';
+
+  @override
+  String get payoutNoneElsewhere =>
+      'На другом устройстве отметили, что выплаты не было';
+
+  @override
+  String payoutElsewhereNone(String date) {
+    return 'Выплата 0, с $date идёт новый период.';
+  }
+
+  @override
+  String payoutElsewhereAmount(String amount, String date) {
+    return 'Там $amount, с $date идёт новый период.';
+  }
+
+  @override
+  String get payoutElsewhereText =>
+      'То, что вы выбрали здесь, не сохранено. Сумму можно исправить на странице выплаты.';
+
+  @override
+  String get payoutOpen => 'Открыть выплату';
+
+  @override
+  String get payoutOffline =>
+      'Заполнить можно уже сейчас. Чтобы подтвердить, нужна связь.';
+
+  @override
+  String get payoutRefused => 'Эта выплата тем временем изменилась';
+
+  @override
+  String get payoutRefusedText =>
+      'Ничего не подтверждено. Вернитесь и проверьте сумму и день или откройте выплату из ленты заново.';
+
+  @override
+  String get payoutMoved => 'Эта выплата больше не ждёт подтверждения';
+
+  @override
+  String get payoutMovedText =>
+      'День выплаты изменили. Следующая выплата есть в ленте.';
+
+  @override
+  String get payoutInflowUsed => 'Эта операция не может быть выплатой';
+
+  @override
+  String get payoutInflowUsedText =>
+      'Её тем временем изменили или отнесли к другому. Выберите другую или продолжите без неё.';
+
+  @override
+  String get payoutSurplusChanged => 'Свободной суммы стало меньше';
+
+  @override
+  String get payoutSurplusChangedText =>
+      'Ничего не подтверждено. Отложите меньше или оставьте на траты.';
+
+  @override
+  String get payoutWaits => 'Выплата ждёт подтверждения';
+
+  @override
+  String get payoutIsThis => 'Это выплата?';
+
+  @override
+  String get payoutWaitsToday => 'Сегодня день выплаты.';
+
+  @override
+  String payoutWaitsSince(String date) {
+    return 'День выплаты $date уже прошёл.';
+  }
+
+  @override
+  String payoutWaitsOn(String date) {
+    return 'День выплаты $date ещё впереди.';
+  }
+
+  @override
+  String get payoutWaitsText => 'Подтвердите, когда деньги придут.';
+
+  @override
+  String get payoutThis => 'Выплата этого периода';
+
+  @override
+  String get payoutThisNone => 'В этом периоде выплаты ещё не было';
+
+  @override
+  String get payoutThisNoneText =>
+      'Она появится здесь, когда вы её подтвердите.';
+
+  @override
+  String get payoutWasNone => 'Выплаты не было';
+
+  @override
+  String get payoutCorrections => 'Что исправлено';
+
+  @override
+  String get payoutCorrect => 'Исправить сумму';
+
+  @override
+  String get payoutReplace => 'Заменить операцию';
+
+  @override
+  String get payoutLink => 'Привязать операцию';
+
+  @override
+  String get payoutLinkAction => 'Привязать эту операцию';
+
+  @override
+  String get payoutNoInflow =>
+      'Операция не привязана. Остаток изменится, только когда будет записано поступление.';
+
+  @override
+  String get payoutInflowMissing => 'На этом устройстве операции ещё нет.';
+
+  @override
+  String get payoutCutAccept => 'Урезать';
+
+  @override
+  String payoutAdd(String amount, String name) {
+    return 'Добавить $amount в «$name»';
+  }
+
+  @override
+  String get payoutCutSaved => 'Урезания сохранены, только на этот период';
+
+  @override
+  String get payoutAdded =>
+      'Добавлено в план периода. Теперь сделайте перевод.';
+
+  @override
+  String get payoutChangeLeave => 'Возможно, изменение уже сохранено';
+
+  @override
+  String get payoutSameMissing => 'Введите другую сумму.';
+
+  @override
+  String payoutWas(String amount) {
+    return 'Было $amount';
+  }
+
+  @override
+  String payoutAfterShort(String amount) {
+    return 'После этого не хватит $amount';
+  }
+
+  @override
+  String payoutAfterLeft(String amount) {
+    return 'После этого $amount не распределено';
+  }
+
+  @override
+  String get payoutAfterText =>
+      'Распределение само не изменится: решите на странице выплаты.';
+
+  @override
+  String get payoutCorrectNote =>
+      'Меняется только сумма выплаты, от неё считается план. Операция и остаток на счёте останутся как есть.';
+
+  @override
+  String get payoutCutsBack =>
+      'Если вы урезали суммы, потому что выплаты не было, они вернутся. То, что вы меняли позже, останется.';
+
+  @override
+  String get payoutCorrected => 'Выплата исправлена';
+
+  @override
+  String get payoutReplaced => 'Операция привязана';
+
+  @override
+  String get payoutNoOther => 'Других поступлений нет';
+
+  @override
+  String get payoutNoOtherText =>
+      'Сначала запишите поступление, потом выберите его здесь.';
+
+  @override
+  String get payoutChooseMissing => 'Выберите операцию.';
+
+  @override
+  String get payoutLinked => 'привязана сейчас';
+
+  @override
+  String get payoutAmountDiffers => 'Сумма другая';
+
+  @override
+  String payoutAmountDiffersText(String became, String was) {
+    return 'Выплата станет $became вместо $was. Напишите почему.';
+  }
+
+  @override
+  String get payoutDelayedAsk => 'Это задержанная выплата?';
+
+  @override
+  String get payoutDelayedAnswer => 'Ответить';
+
+  @override
+  String get payoutDelayedYes => 'Да, это та выплата';
+
+  @override
+  String payoutDelayedYesText(String amount) {
+    return 'Выплата этого периода станет $amount вместо 0.';
+  }
+
+  @override
+  String get payoutDelayedNo => 'Нет, другое поступление';
+
+  @override
+  String get payoutDelayedNoText =>
+      'Выплата останется 0. Деньги войдут в «можно тратить».';
+
+  @override
+  String get payoutDelayedOther => 'Теперь это другое поступление';
+
+  @override
+  String get closedPeriods => 'Закрытые периоды';
+
+  @override
+  String get closedPeriodsText => 'Что ожидалось и что пришло';
+
+  @override
+  String get closedNone => 'Закрытых периодов пока нет';
+
+  @override
+  String get closedNoneText =>
+      'Период закрывается, когда вы подтверждаете следующую выплату.';
+
+  @override
+  String get closedInitial => 'Начальный период, прогноза нет';
+
+  @override
+  String get closedNoForecast => 'Первая выплата, прогноза нет';
+
+  @override
+  String closedForecast(String amount) {
+    return 'Прогноз: $amount';
+  }
+
+  @override
+  String closedUntil(String date) {
+    return 'Закрытый период, по $date';
+  }
+
+  @override
+  String get closedHow => 'Как прошло';
+
+  @override
+  String get closedPaid => 'оплачено';
+
+  @override
+  String get closedOutside => 'оплачено мимо записей';
+
+  @override
+  String get closedHappened => 'было мимо записей';
+
+  @override
+  String get closedSkipped => 'пропущено';
+
+  @override
+  String get closedCarried => 'перенесено в следующий период';
+
+  @override
+  String get closedNotMarked => 'не отмечено';
+
+  @override
+  String closedSpent(String amount) {
+    return 'потрачено $amount';
+  }
+
+  @override
+  String get closedSet => 'отложено';
+
+  @override
+  String closedSetPart(String amount) {
+    return 'отложено $amount';
+  }
+
+  @override
+  String get closedNotSet => 'не отложено';
+
+  @override
+  String closedOf(String spent, String planned) {
+    return '$spent из $planned';
+  }
+
+  @override
+  String get closedToReserve => 'Ушло в резерв';
+
+  @override
+  String get closedFromReserve => 'Взято из резерва';
+
+  @override
+  String get closedSpentNote => 'Траты посчитаны по записанным операциям.';
+
+  @override
+  String get closedFinal => 'Закрытый период исправить уже нельзя.';
+
+  @override
+  String get closedNote => 'Поздние изменения плана эту страницу не меняют.';
 
   @override
   String ruleAnyHint(String to) {

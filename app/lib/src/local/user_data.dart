@@ -7,6 +7,8 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import 'account.dart';
 import 'account_transaction.dart';
+import 'confirmed_payout.dart';
+import 'item_mark.dart';
 import 'local_db.dart';
 import 'period.dart';
 import 'plan_row.dart';
@@ -79,6 +81,18 @@ class UserData {
   late final Stream<List<Period>> periods = _db.watchRows(
     _db.periods,
     readPeriod,
+  );
+
+  /// Those that were confirmed, in no order.
+  late final Stream<List<ConfirmedPayout>> payouts = _db.watchRows(
+    _db.payouts,
+    readConfirmedPayout,
+  );
+
+  /// Of the payments and the events, in no order.
+  late final Stream<List<ItemMark>> itemMarks = _db.watchRows(
+    _db.itemMarks,
+    readItemMark,
   );
 
   /// Of the contingency reserve, the last one first.

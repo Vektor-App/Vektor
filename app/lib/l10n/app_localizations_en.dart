@@ -900,6 +900,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryFutureMissing => 'Choose the present time or an earlier one.';
 
   @override
+  String get entryEarlierMissing => 'Choose an earlier day.';
+
+  @override
   String get entryKind => 'What it is';
 
   @override
@@ -1937,6 +1940,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get transactionLockedPayout =>
       'It is a payout: the plan is counted from it.';
+
+  @override
+  String get transactionLockedPayoutOpen =>
+      'It is the payout of this period. Its amount and its transaction are corrected on its page.';
+
+  @override
+  String get transactionLockedPayoutClosed =>
+      'It is the payout of a closed period: it cannot be corrected any more.';
 
   @override
   String get transactionLockedPayment =>
@@ -3197,6 +3208,563 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ruleAmountTaken =>
       'Another rule has this amount and these accounts already.';
+
+  @override
+  String get payoutConfirm => 'Confirm the payout';
+
+  @override
+  String get payoutReceived => 'Received';
+
+  @override
+  String payoutExpected(String amount) {
+    return 'Expected $amount';
+  }
+
+  @override
+  String get payoutInflow => 'Which transaction it is';
+
+  @override
+  String get payoutInflowNone =>
+      'No income that fits is recorded yet. You can confirm without it. The balance changes only when the income itself is recorded.';
+
+  @override
+  String get payoutInflowNotChosen =>
+      'Choose the transaction if it is already in the records. You can confirm without it too.';
+
+  @override
+  String get payoutInflowDiffers =>
+      'The amount of this transaction is different. The balance follows the transaction.';
+
+  @override
+  String get payoutInflowRemove => 'It is not this one';
+
+  @override
+  String get payoutArrived => 'Arrived on';
+
+  @override
+  String get payoutArrivedHint => 'The new period begins on this day.';
+
+  @override
+  String get payoutArrivedFuture => 'This day has not come yet.';
+
+  @override
+  String get payoutArrivedMissing => 'Choose today or an earlier day.';
+
+  @override
+  String get payoutNone => 'There will be no payout';
+
+  @override
+  String get payoutNoneTitle => 'The payout is recorded as 0';
+
+  @override
+  String payoutNoneText(String date) {
+    return 'This period closes, and the new one begins on $date. If the money comes later, the app asks whether it is this payout.';
+  }
+
+  @override
+  String get payoutNoneContinue => 'Continue without a payout';
+
+  @override
+  String get payoutNoneBack => 'The money has come';
+
+  @override
+  String payoutDays(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get payoutClose => 'Close the period';
+
+  @override
+  String get payoutCloseNote =>
+      'What you leave without an answer stays “not marked” and is not carried over.';
+
+  @override
+  String get payoutMarkOutside => 'Paid outside the records';
+
+  @override
+  String get payoutMarkHappened => 'Happened outside the records';
+
+  @override
+  String get payoutMarkSkipped => 'Skipped';
+
+  @override
+  String get payoutMarkCarried => 'Carry over to the new period';
+
+  @override
+  String get payoutTransferDone => 'The transfer happened: enter it';
+
+  @override
+  String payoutTransferHint(String date) {
+    return 'Give it a day before $date: from that day on it counts for the new period.';
+  }
+
+  @override
+  String get payoutCatchUp => 'The next contributions catch up by themselves.';
+
+  @override
+  String get payoutNotSet => 'Not set aside';
+
+  @override
+  String payoutNotSetBy(String date) {
+    return 'Not set aside, by $date';
+  }
+
+  @override
+  String payoutToReserve(String amount) {
+    return '$amount will go to the reserve';
+  }
+
+  @override
+  String get payoutToReserveText =>
+      'The unspent part of “for people and the unexpected”.';
+
+  @override
+  String get payoutAllMarked => 'Everything is marked';
+
+  @override
+  String get payoutAllMarkedText =>
+      'There is nothing to decide about this period.';
+
+  @override
+  String get payoutListChanged => 'The list has changed';
+
+  @override
+  String get payoutListChangedText =>
+      'Something was marked meanwhile, nothing is confirmed yet. Your other answers are kept: check them and continue.';
+
+  @override
+  String get payoutShareOut => 'Share out the payout';
+
+  @override
+  String payoutPeriodFrom(String date) {
+    return 'Period from $date';
+  }
+
+  @override
+  String get payoutYouReceived => 'You received';
+
+  @override
+  String get payoutFits => 'Everything fits';
+
+  @override
+  String get payoutFitsText =>
+      'The payout covers the whole plan of the period.';
+
+  @override
+  String payoutPlanNeeds(String amount) {
+    return 'The plan needs $amount.';
+  }
+
+  @override
+  String get payoutCutText =>
+      'Below is what can be less this time, from the end of your priorities. The plan itself does not change.';
+
+  @override
+  String get payoutNoCutText =>
+      'There is nothing here to cut. The app does not cut payments: you can change their amounts under “Mandatory payments”.';
+
+  @override
+  String payoutStillShort(String amount) {
+    return 'Even with these, $amount is missing. The app does not cut payments: you can change their amounts under “Mandatory payments”.';
+  }
+
+  @override
+  String payoutOffered(String amount) {
+    return 'can be $amount';
+  }
+
+  @override
+  String payoutLeft(String amount) {
+    return '$amount not allocated';
+  }
+
+  @override
+  String get payoutLeftText =>
+      'It is part of “can spend”. You can also set it aside, for this period only.';
+
+  @override
+  String get payoutPart => 'Set aside only a part';
+
+  @override
+  String get payoutWhole => 'Set aside all of it';
+
+  @override
+  String get payoutPartAmount => 'How much to set aside';
+
+  @override
+  String payoutPartHint(String amount) {
+    return 'At most $amount.';
+  }
+
+  @override
+  String get payoutPartMissing => 'Enter how much to set aside.';
+
+  @override
+  String payoutAddConfirm(String amount, String name) {
+    return 'Add $amount to “$name” and confirm';
+  }
+
+  @override
+  String get payoutLeaveConfirm => 'Leave it to spend and confirm';
+
+  @override
+  String get payoutCutConfirm => 'Accept the cuts and confirm';
+
+  @override
+  String get payoutNoCuts => 'Confirm without cuts';
+
+  @override
+  String get payoutEditHint =>
+      'Tap an amount to change it for this period only.';
+
+  @override
+  String get payoutItemOnly => 'Only for this period, the plan does not change';
+
+  @override
+  String get payoutItemUse => 'Use this amount';
+
+  @override
+  String get payoutItemMissing => 'Enter an amount, 0 is fine.';
+
+  @override
+  String payoutItemPlanned(String amount) {
+    return 'As in the plan: $amount';
+  }
+
+  @override
+  String payoutItemPlannedHint(String amount) {
+    return '$amount in the plan';
+  }
+
+  @override
+  String get payoutNoForecast => 'The new plan is counted after you confirm';
+
+  @override
+  String get payoutNoForecastText =>
+      'Without your expected income the app cannot compare the payout with the plan in advance.';
+
+  @override
+  String get payoutConfirmed => 'The payout is confirmed';
+
+  @override
+  String payoutUnconfirmed(String action) {
+    return 'It may have been confirmed already. “Try again” sends the same again, “$action”, and it will not be confirmed twice.';
+  }
+
+  @override
+  String get payoutLeaveWarning => 'The payout may have been confirmed already';
+
+  @override
+  String get payoutLeaveWarningText =>
+      'Look at the feed when there is a connection.';
+
+  @override
+  String get payoutAnswersLost => 'Your answers will not be saved';
+
+  @override
+  String get payoutAnswersLostText =>
+      'The payout is not confirmed yet. You can start again from the feed.';
+
+  @override
+  String get payoutElsewhere =>
+      'Another device has confirmed this payout first';
+
+  @override
+  String get payoutNoneElsewhere =>
+      'Another device has recorded that there was no payout';
+
+  @override
+  String payoutElsewhereNone(String date) {
+    return 'The payout is 0, the period begins on $date.';
+  }
+
+  @override
+  String payoutElsewhereAmount(String amount, String date) {
+    return 'It is $amount, the period begins on $date.';
+  }
+
+  @override
+  String get payoutElsewhereText =>
+      'What you have chosen here is not saved. You can correct the amount on the page of the payout.';
+
+  @override
+  String get payoutOpen => 'Open the payout';
+
+  @override
+  String get payoutOffline =>
+      'You can fill everything in now. To confirm it, you need a connection.';
+
+  @override
+  String get payoutRefused => 'This payout has changed meanwhile';
+
+  @override
+  String get payoutRefusedText =>
+      'Nothing is confirmed. Go back and check the amount and the day, or open the payout from the feed again.';
+
+  @override
+  String get payoutMoved => 'This payout does not wait any more';
+
+  @override
+  String get payoutMovedText =>
+      'The payout day was changed. The feed shows the next payout.';
+
+  @override
+  String get payoutInflowUsed => 'This transaction cannot be the payout';
+
+  @override
+  String get payoutInflowUsedText =>
+      'It was changed or used for something else meanwhile. Choose another one or go on without it.';
+
+  @override
+  String get payoutSurplusChanged => 'There is less left over now';
+
+  @override
+  String get payoutSurplusChangedText =>
+      'Nothing is confirmed. Set aside a smaller part or leave it to spend.';
+
+  @override
+  String get payoutWaits => 'Payout awaiting confirmation';
+
+  @override
+  String get payoutIsThis => 'Is this the payout?';
+
+  @override
+  String get payoutWaitsToday => 'Today is the payday.';
+
+  @override
+  String payoutWaitsSince(String date) {
+    return 'Expected on $date.';
+  }
+
+  @override
+  String payoutWaitsOn(String date) {
+    return 'The payout is expected on $date.';
+  }
+
+  @override
+  String get payoutWaitsText => 'Confirm it when the money is there.';
+
+  @override
+  String get payoutThis => 'Payout of this period';
+
+  @override
+  String get payoutThisNone => 'This period has no payout yet';
+
+  @override
+  String get payoutThisNoneText => 'It appears here when you confirm it.';
+
+  @override
+  String get payoutWasNone => 'There was no payout';
+
+  @override
+  String get payoutCorrections => 'What was corrected';
+
+  @override
+  String get payoutCorrect => 'Correct the amount';
+
+  @override
+  String get payoutReplace => 'Replace the transaction';
+
+  @override
+  String get payoutLink => 'Link a transaction';
+
+  @override
+  String get payoutLinkAction => 'Link this transaction';
+
+  @override
+  String get payoutNoInflow =>
+      'No transaction is linked. The balance changes only when the income is recorded.';
+
+  @override
+  String get payoutInflowMissing =>
+      'This device does not have the transaction yet.';
+
+  @override
+  String get payoutCutAccept => 'Accept the cuts';
+
+  @override
+  String payoutAdd(String amount, String name) {
+    return 'Add $amount to “$name”';
+  }
+
+  @override
+  String get payoutCutSaved => 'The cuts are saved, only for this period';
+
+  @override
+  String get payoutAdded =>
+      'It is planned for this period. Now make the transfer.';
+
+  @override
+  String get payoutChangeLeave => 'The change may have been saved already';
+
+  @override
+  String get payoutSameMissing => 'Enter another amount.';
+
+  @override
+  String payoutWas(String amount) {
+    return 'It was $amount';
+  }
+
+  @override
+  String payoutAfterShort(String amount) {
+    return 'Short by $amount after this';
+  }
+
+  @override
+  String payoutAfterLeft(String amount) {
+    return '$amount not allocated after this';
+  }
+
+  @override
+  String get payoutAfterText =>
+      'The shares do not change by themselves: you decide on the page of the payout.';
+
+  @override
+  String get payoutCorrectNote =>
+      'Only the amount of the payout changes, the plan is counted from it. The transaction and the balance stay as they are.';
+
+  @override
+  String get payoutCutsBack =>
+      'If you cut amounts because there was no payout, they are put back. What you changed later stays.';
+
+  @override
+  String get payoutCorrected => 'The payout is corrected';
+
+  @override
+  String get payoutReplaced => 'The transaction is linked';
+
+  @override
+  String get payoutNoOther => 'There is no other income to choose';
+
+  @override
+  String get payoutNoOtherText =>
+      'Record the income first, then choose it here.';
+
+  @override
+  String get payoutChooseMissing => 'Choose a transaction.';
+
+  @override
+  String get payoutLinked => 'linked now';
+
+  @override
+  String get payoutAmountDiffers => 'The amount is different';
+
+  @override
+  String payoutAmountDiffersText(String became, String was) {
+    return 'The payout becomes $became instead of $was. Say why.';
+  }
+
+  @override
+  String get payoutDelayedAsk => 'Is this the delayed payout?';
+
+  @override
+  String get payoutDelayedAnswer => 'Answer';
+
+  @override
+  String get payoutDelayedYes => 'Yes, the delayed payout';
+
+  @override
+  String payoutDelayedYesText(String amount) {
+    return 'The payout of this period becomes $amount instead of 0.';
+  }
+
+  @override
+  String get payoutDelayedNo => 'No, other income';
+
+  @override
+  String get payoutDelayedNoText =>
+      'The payout stays 0. The money is part of “can spend”.';
+
+  @override
+  String get payoutDelayedOther => 'It is other income now';
+
+  @override
+  String get closedPeriods => 'Closed periods';
+
+  @override
+  String get closedPeriodsText => 'What was expected and what came';
+
+  @override
+  String get closedNone => 'No closed periods yet';
+
+  @override
+  String get closedNoneText =>
+      'A period closes when you confirm the next payout.';
+
+  @override
+  String get closedInitial => 'Initial period, no forecast';
+
+  @override
+  String get closedNoForecast => 'First payout, no forecast';
+
+  @override
+  String closedForecast(String amount) {
+    return 'Forecast $amount';
+  }
+
+  @override
+  String closedUntil(String date) {
+    return 'Closed period, until $date';
+  }
+
+  @override
+  String get closedHow => 'How it went';
+
+  @override
+  String get closedPaid => 'paid';
+
+  @override
+  String get closedOutside => 'paid outside the records';
+
+  @override
+  String get closedHappened => 'happened outside the records';
+
+  @override
+  String get closedSkipped => 'skipped';
+
+  @override
+  String get closedCarried => 'carried over to the next period';
+
+  @override
+  String get closedNotMarked => 'not marked';
+
+  @override
+  String closedSpent(String amount) {
+    return 'spent $amount';
+  }
+
+  @override
+  String get closedSet => 'set aside';
+
+  @override
+  String closedSetPart(String amount) {
+    return 'set aside $amount';
+  }
+
+  @override
+  String get closedNotSet => 'not set aside';
+
+  @override
+  String closedOf(String spent, String planned) {
+    return '$spent of $planned';
+  }
+
+  @override
+  String get closedToReserve => 'Went to the reserve';
+
+  @override
+  String get closedFromReserve => 'Taken from the reserve';
+
+  @override
+  String get closedSpentNote =>
+      'Spending is counted from the recorded transactions.';
+
+  @override
+  String get closedFinal => 'A closed period cannot be corrected.';
+
+  @override
+  String get closedNote => 'Later changes of the plan do not change this page.';
 
   @override
   String ruleAnyHint(String to) {

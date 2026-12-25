@@ -42,7 +42,14 @@ class PayoutHandler implements CommandHandler {
     final ConfirmPayout(:expectedDate, :actualDate, :transactionId) = command;
 
     // Another device, a second tap or a lost answer, whatever it says now.
-    if (await findPayout(db, expectedDate) case final id?) {
+    if (await findPayout(db, expectedDate) case (:final id, :final amount)?) {
+      // The money would be lost without a word: "no payout" has to be corrected.
+      if (amount == 0 && !command.noPayout) {
+        throw const DomainError(DomainErrorCode.alreadyReviewed, {
+          'field': 'payload.expectedDate',
+        });
+      }
+
       return {'payoutId': id};
     }
 
@@ -77,6 +84,7 @@ class PayoutHandler implements CommandHandler {
       transactionId: transactionId,
       expected: before.payouts.firstOrNull?.income,
       closedId: period.id,
+      commandId: command.id,
     );
     await insertRegularPeriod(
       db,
@@ -158,7 +166,15 @@ class PayoutHandler implements CommandHandler {
 
     for (final (i, (item, change)) in deviations.indexed) {
       final at = 'payload.deviations[$i]';
-      final ref = await _deviations.set(db, state, today, item, change, at: at);
+      final ref = await _deviations.set(
+        db,
+        state,
+        today,
+        item,
+        change,
+        at: at,
+        mayBeCut: command.noPayout,
+      );
 
       // One change of an item, and for an event another day besides it.
       if (!changed.add((ref, change is MoveDate))) {
@@ -262,7 +278,7 @@ class PayoutHandler implements CommandHandler {
       throw DomainError.invalidPayload('payload.amount');
     }
 
-    await _update(db, payout, amount, payout.transactionId, reason);
+    await _update(db, state, payout, amount, payout.transactionId, reason);
 
     return null;
   }
@@ -289,7 +305,7 @@ class PayoutHandler implements CommandHandler {
       await _assignments.undoPayout(db, was);
     }
 
-    await _link(db, payout, amount, transactionId, reason);
+    await _link(db, state, payout, amount, transactionId, reason);
 
     return null;
   }
@@ -330,7 +346,7 @@ class PayoutHandler implements CommandHandler {
     }
 
     if (isPayout) {
-      await _link(db, payout, inflow.amount, transactionId, null);
+      await _link(db, state, payout, inflow.amount, transactionId, null);
     } else {
       await _assignments.assign(db, transactionId, const OtherIncome());
     }
@@ -355,30 +371,40 @@ class PayoutHandler implements CommandHandler {
 
   Future<void> _link(
     ScopedDb db,
+    UserState state,
     ConfirmedPayout payout,
     Money amount,
     String transactionId,
     String? reason,
   ) async {
-    await _update(db, payout, amount, transactionId, reason);
+    await _update(db, state, payout, amount, transactionId, reason);
     await _assignments.assign(db, transactionId, Payout(payout.id));
   }
 
+  /// It is that of the open period. When it came after all, the cuts of "no
+  /// payout" are taken back.
   Future<void> _update(
     ScopedDb db,
+    UserState state,
     ConfirmedPayout payout,
     Money amount,
     String? transactionId,
     String? reason,
-  ) => updatePayout(
-    db,
-    payout.id,
-    was: payout.amount,
-    amount: amount,
-    transactionId: transactionId,
-    reason: reason,
-    at: _clock.now(),
-  );
+  ) async {
+    await updatePayout(
+      db,
+      payout.id,
+      was: payout.amount,
+      amount: amount,
+      transactionId: transactionId,
+      reason: reason,
+      at: _clock.now(),
+    );
+
+    if (payout.amount.minor == 0 && amount.minor > 0) {
+      await undoCuts(db, state.openPeriod!.id, _random);
+    }
+  }
 
   /// What becomes of each open item. Null: it is not marked.
   static Map<OpenItem, ClosingMarkKind?> _marksOf(

@@ -10,14 +10,18 @@ abstract final class PayoutMatcher {
   /// purpose and is not much older: a salary can be below the threshold. Before
   /// it, or without such a one, only with a large one that waits in the review,
   /// the nearest to the payday, and not when it can be the payout of the open
-  /// period, see [delayed].
+  /// period, see [delayed]. One that was not the delayed payout can still be
+  /// this one, from the payday on.
   static PayoutToConfirm? suggestion(UserState state, LocalDate today) {
     final period = state.openPeriod;
     final expected = period?.nextExpectedDate;
     if (period == null || expected == null) return null;
 
     final isPayday = today.compareTo(expected) >= 0;
-    final waiting = delayed(state).isEmpty ? _waiting(state) : const <String>{};
+    final large = _waiting(state);
+    final waiting = delayed(state).isEmpty ? large : const <String>{};
+    final isAfterNone = isPayday && _payoutOf(state)?.amount.minor == 0;
+    bool isRefused(Transaction t) => isAfterNone && t.assignment is OtherIncome;
     int daysBefore(Transaction t) => t.occurredOn.daysUntil(expected);
     final inflows =
         [
@@ -34,18 +38,25 @@ abstract final class PayoutMatcher {
     final recent = [
       if (isPayday)
         for (final inflow in inflows)
-          if (inflow.assignment == null && daysBefore(inflow) <= matchingDays)
+          if ((inflow.assignment == null || isRefused(inflow)) &&
+              daysBefore(inflow) <= matchingDays)
             inflow,
     ];
+    // Not another income of before in the place of a new salary.
+    final fresh = recent.where(
+      (inflow) => isAfterNone && large.contains(inflow.id),
+    );
     final found = recent.isEmpty
         ? inflows
               .where(
                 (inflow) =>
-                    waiting.contains(inflow.id) &&
+                    (waiting.contains(inflow.id) || isRefused(inflow)) &&
                     (!isPayday || daysBefore(inflow) <= earlyPayoutDays),
               )
               .firstOrNull
-        : recent.reduce((a, b) => b.amount.minor > a.amount.minor ? b : a);
+        : (fresh.isEmpty ? recent : fresh).reduce(
+            (a, b) => b.amount.minor > a.amount.minor ? b : a,
+          );
 
     return found == null && !isPayday
         ? null
@@ -56,9 +67,7 @@ abstract final class PayoutMatcher {
   /// inflows on its account that wait in the review, the first ones first.
   static List<Transaction> delayed(UserState state) {
     final period = state.openPeriod;
-    final payout = state.payouts
-        .where((payout) => payout.id == period?.payoutId)
-        .firstOrNull;
+    final payout = _payoutOf(state);
     if (period == null || payout == null || payout.amount.minor != 0) {
       return const [];
     }
@@ -85,6 +94,10 @@ abstract final class PayoutMatcher {
           : a.id.compareTo(b.id);
     });
   }
+
+  static ConfirmedPayout? _payoutOf(UserState state) => state.payouts
+      .where((payout) => payout.id == state.openPeriod?.payoutId)
+      .firstOrNull;
 
   static Set<String?> _waiting(UserState state) => {
     for (final item in state.reviewItems)

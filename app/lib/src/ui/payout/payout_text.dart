@@ -24,3 +24,18 @@ String deductionText(AppLocalizations texts, PayoutDeductionKind kind) =>
 /// How much is missing in a [freeBalance] below zero.
 String missingText(BuildContext context, Money freeBalance) =>
     moneyText(context, Money(freeBalance.minor.abs(), freeBalance.currency));
+
+/// `Expected 2,400.00 to 2,800.00`.
+String expectedText(BuildContext context, Corridor income) {
+  final texts = AppLocalizations.of(context);
+  final Corridor(:usual, :cautious) = income;
+
+  return usual == cautious
+      ? texts.payoutExpected(moneyText(context, usual))
+      : texts.payoutExpected(
+          texts.payoutCorridor(
+            moneyText(context, cautious),
+            moneyText(context, usual),
+          ),
+        );
+}

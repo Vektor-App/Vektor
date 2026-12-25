@@ -342,8 +342,10 @@ class _History extends StatelessWidget {
     return RoadEvent(
       title: switch (entry.kind) {
         ReserveEntryKind.replenish => switch (period) {
-          (:final start, :final end?, id: _, closedAt: _) =>
-            texts.reserveReplenish(text(start), text(_dayBefore(end))),
+          Period(:final start, :final end?) => texts.reserveReplenish(
+            text(start),
+            text(_dayBefore(end)),
+          ),
           _ => texts.reserveReplenishOther,
         },
         ReserveEntryKind.consume => texts.reserveConsume,

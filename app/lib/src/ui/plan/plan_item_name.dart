@@ -4,6 +4,8 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../day_text.dart';
 
+export 'plan_items.dart' show planItemOf;
+
 /// Null for the kinds that have no account.
 String? planItemName(AppLocalizations texts, PlanItem item) =>
     switch (item.versions.map((version) => version.data).nonNulls.lastOrNull) {
@@ -32,15 +34,6 @@ YearlyEvent? eventOn(List<PlanItem> items, String id, LocalDate date) {
 
   return data is YearlyEvent ? data : null;
 }
-
-/// The one item of a kind that is not a list, in force on [today] or planned
-/// for later.
-PlanItem? planItemOf<T extends PlanItemData>(
-  List<PlanItem> items,
-  LocalDate today,
-) => items
-    .where((item) => item.contentFrom(today).any((data) => data is T))
-    .firstOrNull;
 
 /// What is in force on [today], and a line for each change planned for later, also
 /// for the deletion,

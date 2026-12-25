@@ -14,6 +14,7 @@ import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
+import '../payout/confirmed_payout_screen.dart';
 import '../savings/by_rule.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
@@ -209,6 +210,13 @@ class TransactionScreen extends StatelessWidget {
                     title: texts.spentClosed,
                     text: texts.spentClosedText,
                   )
+                else if (transaction.assignment case Payout(:final payoutId))
+                  _PayoutLock(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    payoutId: payoutId,
+                  )
                 else if (!transaction.canBeCorrected)
                   WarningBlock(
                     tone: Tone.info,
@@ -240,6 +248,62 @@ class TransactionScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where a payout is corrected: on its page, while its period is open.
+class _PayoutLock extends StatelessWidget {
+  const _PayoutLock({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.payoutId,
+  });
+
+  final UserData data;
+  final Currency currency;
+  final String timeZone;
+  final String payoutId;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.periods,
+    builder: (context, periods) {
+      final texts = AppLocalizations.of(context);
+      final period = periods.data
+          ?.where((period) => period.payoutId == payoutId)
+          .firstOrNull;
+      final isOpen = period != null && period.end == null;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.transactionLocked,
+            text: period == null
+                ? texts.transactionLockedPayout
+                : isOpen
+                ? texts.transactionLockedPayoutOpen
+                : texts.transactionLockedPayoutClosed,
+          ),
+          if (isOpen)
+            SecondaryButton(
+              label: texts.payoutOpen,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ConfirmedPayoutScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// What a rule has set aside of the [transaction], also when its period is

@@ -134,7 +134,7 @@ class ChoiceOption extends StatelessWidget {
   final String label;
   final String? note;
   final bool isSelected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Control(

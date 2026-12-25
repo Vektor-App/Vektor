@@ -146,6 +146,7 @@ abstract final class ReplicaCodec {
       'mark',
       'transaction_id',
       'carried_to',
+      'marked_at',
     ],
     Entity.deviations => const [
       'id',

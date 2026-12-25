@@ -13,10 +13,35 @@ abstract final class YearlyEvents {
   ) => [
     for (final item in state.planItems)
       if (!item.isArchived)
-        for (final date in PeriodCalendar.occurrences(item, from, to))
+        for (final date in PeriodCalendar.eventDates(state, item, from, to))
           if (item.at(date) case final YearlyEvent event)
             if (!_isSettled(state, item, date)) _item(state, item, event, date),
   ];
+
+  /// Those that were carried to the open period.
+  static List<CanSpendItem> carried(UserState state) => [
+    for (final (item, date) in PeriodCalendar.carried(state))
+      if (item.at(date) case final YearlyEvent event)
+        if (!_isSettled(state, item, date)) _item(state, item, event, date),
+  ];
+
+  /// With [before] only what was spent before that day.
+  static Money spentOn(
+    UserState state,
+    PlanItem item,
+    LocalDate date, {
+    LocalDate? before,
+  }) => state
+      .expensesFor(
+        (assignment) =>
+            assignment is EventSpend && assignment.itemId == item.id,
+      )
+      .where(
+        (expense) =>
+            _isNearest(item, date, expense.occurredOn) &&
+            (before == null || expense.occurredOn.compareTo(before) < 0),
+      )
+      .fold(Money(0, state.currency), (sum, expense) => sum - expense.amount);
 
   static CanSpendItem _item(
     UserState state,
@@ -25,17 +50,11 @@ abstract final class YearlyEvents {
     LocalDate date,
   ) {
     final zero = Money(0, state.currency);
-    final planned = switch (PeriodCalendar.deviationOf(state, item, date)) {
+    final planned = switch (PeriodCalendar.changeOf(state, item, date)) {
       SetAmount(:final amount) => amount,
       _ => event.amount,
     };
-    final spent = state
-        .expensesFor(
-          (assignment) =>
-              assignment is EventSpend && assignment.itemId == item.id,
-        )
-        .where((expense) => _isNearest(item, date, expense.occurredOn))
-        .fold(zero, (sum, expense) => sum - expense.amount);
+    final spent = spentOn(state, item, date);
     final left = planned - spent;
 
     return CanSpendItem(
@@ -48,7 +67,7 @@ abstract final class YearlyEvents {
   }
 
   static bool _isSettled(UserState state, PlanItem item, LocalDate date) =>
-      PeriodCalendar.deviationOf(state, item, date) is Skip ||
+      PeriodCalendar.changeOf(state, item, date) is Skip ||
       const {
         MarkKind.paid,
         MarkKind.skipped,

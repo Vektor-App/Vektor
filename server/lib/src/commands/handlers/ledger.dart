@@ -204,6 +204,7 @@ class LedgerHandler implements CommandHandler {
       null => true,
       final json => switch (Assignment.fromJson(json)) {
         Everyday() || LargeOther() || OtherIncome() => true,
+        Payout() => throw const DomainError(DomainErrorCode.payoutLinked),
         _ => false,
       },
     };

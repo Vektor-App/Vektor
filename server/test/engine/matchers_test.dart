@@ -672,7 +672,12 @@ void main() {
       }
 
       final raised = [
-        Deviation(periodId: 'initial', item: ref, change: SetAmount(eur(400))),
+        Deviation(
+          id: 'deviation',
+          periodId: 'initial',
+          item: ref,
+          change: SetAmount(eur(400)),
+        ),
       ];
       expect(_suggested(_december(expense, deviations: raised)), isEmpty);
       expect(

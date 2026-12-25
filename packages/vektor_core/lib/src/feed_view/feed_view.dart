@@ -1,6 +1,7 @@
 import '../json_reader.dart';
 import '../money/money.dart';
 import '../time/local_date.dart';
+import 'allocation_view.dart';
 import 'can_spend_view.dart';
 import 'hints_view.dart';
 import 'payment_view.dart';
@@ -99,6 +100,7 @@ class CurrentPeriodView {
     this.everydayLeft,
     this.payments = const [],
     this.reserve,
+    this.allocation,
   });
 
   factory CurrentPeriodView.fromJson(
@@ -120,6 +122,7 @@ class CurrentPeriodView {
           fields.optional('payments', readKnown(PaymentView.fromJson)) ??
           const [],
       reserve: fields.optional('reserve', ReserveView.fromJson),
+      allocation: fields.optional('allocation', AllocationView.fromJson),
     ),
   );
 
@@ -148,6 +151,10 @@ class CurrentPeriodView {
   /// Null until the "for people and the unexpected" line is set.
   final ReserveView? reserve;
 
+  /// How the payout that opened the period covers its plan. Null in the initial
+  /// period.
+  final AllocationView? allocation;
+
   Map<String, Object?> toJson() => {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
@@ -157,6 +164,7 @@ class CurrentPeriodView {
     'everydayLeft': ?everydayLeft?.toJson(),
     'payments': [for (final payment in payments) payment.toJson()],
     'reserve': ?reserve?.toJson(),
+    'allocation': ?allocation?.toJson(),
   };
 }
 

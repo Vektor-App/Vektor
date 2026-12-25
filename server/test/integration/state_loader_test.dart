@@ -403,6 +403,89 @@ void main() {
     );
   });
 
+  test(
+    'the period after an early payout has what the closed one left',
+    () async {
+      await addAccounts();
+      await insert(
+        'payouts',
+        'id, expected_date, actual_date, amount, no_payout',
+        ["'${_id(80)}', '2026-12-15', '2026-12-13', 200000, false"],
+      );
+      await insert(
+        'periods',
+        'id, kind, status, start_date, end_date, closed_at, payout_id, '
+            'next_expected_date, allocation',
+        [
+          "'${_id(90)}', 'initial', 'closed', '2026-12-01', '2026-12-13', "
+              "now(), NULL, '2026-12-15', NULL",
+          "'${_id(91)}', 'regular', 'open', '2026-12-13', NULL, NULL, "
+              "'${_id(80)}', '2027-01-10', "
+              '\'[{"kind": "contributions", '
+              '"amount": {"minor": -700, "currency": "EUR"}, "items": '
+              '[{"id": "${_id(45)}", '
+              '"amount": {"minor": -700, "currency": "EUR"}}]}]\'',
+        ],
+      );
+      await addSnapshots([
+        "'${_id(11)}', '$_card', 100000, 'available', 'manual', "
+            "'2026-12-13 10:00Z', 1, '2026-12-13 10:00Z', NULL",
+      ]);
+      await insert('plan_items', 'id, kind, status', [
+        for (final n in [41, 42, 43])
+          "'${_id(n)}', 'mandatoryPayment', 'active'",
+      ]);
+      await insert(
+        'plan_versions',
+        'id, item_id, seq, kind, effective_from, data, created_at',
+        [
+          for (final (n, day, sum) in [
+            (41, 14, 30000),
+            (42, 12, 4000),
+            (43, 11, 500),
+          ])
+            "'${_id(n + 10)}', '${_id(n)}', 1, 'added', '2026-12-01', "
+                '\'{"type": "mandatoryPayment", "name": "Rent", '
+                '"amount": {"minor": $sum, "currency": "EUR"}, '
+                '"frequency": {"type": "everyPeriod", "day": $day}, '
+                '"accountId": "$_card"}\', now()',
+        ],
+      );
+      await insert('item_marks', 'id, item_id, occurrence, period_id, mark', [
+        "'${_id(61)}', '${_id(42)}', '2026-12-12', '${_id(90)}', 'not_marked'",
+        "'${_id(62)}', '${_id(43)}', '2026-12-11', '${_id(90)}', 'not_marked'",
+      ]);
+
+      // The payment of the 14th, not that of the 12th.
+      var (feed, _) = await compute();
+      expect(feed.canSpend.untilPayout.toJson(), _eur(70000));
+
+      await server.rows(
+        "UPDATE item_marks SET mark = 'carried', carried_to = '${_id(91)}' "
+        "WHERE id = '${_id(61)}'",
+      );
+      (feed, _) = await compute();
+      expect(feed.canSpend.untilPayout.toJson(), _eur(66000));
+
+      final state = await load();
+      final mark = state.itemMarks.singleWhere((m) => m.carriedTo != null);
+      expect((mark.periodId, mark.carriedTo), (_id(90), _id(91)));
+      expect(
+        [
+          for (final period in state.periods)
+            {
+              for (final MapEntry(:key, :value) in period.contributions.entries)
+                key: value.toJson(),
+            },
+        ],
+        [
+          isEmpty,
+          {_id(45): _eur(700)},
+        ],
+      );
+    },
+  );
+
   test('a pot is never below 0', () async {
     for (final (amount, became) in [(-5000, -1000), (-3000, 2000)]) {
       await expectLater(

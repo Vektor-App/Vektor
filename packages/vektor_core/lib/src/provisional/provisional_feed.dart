@@ -84,6 +84,7 @@ abstract final class ProvisionalFeed {
         everydayLeft: current.everydayLeft,
         payments: current.payments,
         reserve: current.reserve,
+        allocation: current.allocation,
       ),
       canSpend: _canSpend(feed.canSpend, balances, records),
       payouts: feed.payouts,

@@ -52,6 +52,8 @@ class AssignmentService {
       throw DomainError.invalidPayload('payload.otherAccountId');
     }
 
+    await _checkPayment(db, id, was);
+
     if (_isOfTransfer(assignment)) {
       return _chooseTransfer(db, id, transfer, was, assignment, otherAccountId);
     }
@@ -72,6 +74,7 @@ class AssignmentService {
   /// there, else it is everyday.
   Future<void> unassign(ScopedDb db, String transactionId) async {
     final was = await findAssignment(db, transactionId);
+    await _checkPayment(db, transactionId, was);
     if (was is PaymentPaid) return undoPayment(db, transactionId);
 
     final transfer = await findTransferOf(db, transactionId);
@@ -99,6 +102,17 @@ class AssignmentService {
       transaction.amount,
     )) {
       await putInReview(db, [transactionId], newId: _random.uuid());
+    }
+  }
+
+  /// The payments of closed periods stay paid.
+  static Future<void> _checkPayment(
+    ScopedDb db,
+    String transactionId,
+    Assignment? was,
+  ) async {
+    if (was is PaymentPaid && await hasPaidInClosedPeriod(db, transactionId)) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
     }
   }
 

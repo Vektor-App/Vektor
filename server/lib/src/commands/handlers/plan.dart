@@ -11,15 +11,19 @@ import '../../store/plan_store.dart';
 import '../../store/savings_store.dart';
 import '../../store/scoped_db.dart';
 import '../command_handler.dart';
+import '../deviation_setter.dart';
 
 /// The plan and its versions (UC-10). A version is never changed: each event
 /// adds one with what was before it and after it.
 class PlanHandler implements CommandHandler {
-  PlanHandler(this._clock, this._random) : _move = SavingsMove(_clock, _random);
+  PlanHandler(this._clock, this._random)
+    : _move = SavingsMove(_clock, _random),
+      _deviations = DeviationSetter(_random);
 
   final Clock _clock;
   final RandomSource _random;
   final SavingsMove _move;
+  final DeviationSetter _deviations;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
@@ -30,6 +34,7 @@ class PlanHandler implements CommandHandler {
       RevisePlanItem() => _revise(db, state, command),
       DeletePlanItem() => _delete(db, state, command),
       UndoPlanVersion() => _undo(db, state, command),
+      SetDeviation() => _deviate(db, state, command),
       _ => throw ArgumentError.value(command, 'command'),
     };
   }
@@ -254,6 +259,42 @@ class PlanHandler implements CommandHandler {
     return null;
   }
 
+  /// Of the period that was open for the user: what was meant for a closed one is
+  /// not for the next.
+  Future<Object?> _deviate(
+    ScopedDb db,
+    UserState? state,
+    SetDeviation command,
+  ) async {
+    final SetDeviation(:periodId, :item, :change, :reason) = command;
+    final period = state?.periods
+        .where((period) => period.id == periodId)
+        .firstOrNull;
+
+    if (period == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (period.end != null) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+
+    final today = state!.timeZone.dateOf(_clock.now());
+
+    if (change is ExtraContribution) {
+      await _deviations.addToContribution(
+        db,
+        state,
+        today,
+        item,
+        change.amount,
+        reason: reason,
+      );
+    } else {
+      await _deviations.set(db, state, today, item, change, reason: reason);
+    }
+
+    return null;
+  }
+
   /// The next payout stays when a schedule that has started changes (UC-3.1).
   /// It is set when there is none yet, and found again when the schedule
   /// [changed] was planned for later or no longer has a day in force.
@@ -287,7 +328,12 @@ class PlanHandler implements CommandHandler {
       return;
     }
 
-    final date = PeriodCalendar.firstPayout([...others, changed], today);
+    // One that is confirmed already has come before its day.
+    final confirmed = state.payouts.lastOrNull?.dates.expected;
+    final from = confirmed != null && confirmed.compareTo(today) >= 0
+        ? dayAfter(confirmed)
+        : today;
+    final date = PeriodCalendar.firstPayout([...others, changed], from);
 
     if (date != next) await setNextExpected(db, period.id, date);
   }

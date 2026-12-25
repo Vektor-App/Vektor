@@ -193,8 +193,8 @@ void main() {
         from == MoneyOrigin.outside ? findsOneWidget : findsNothing,
       );
       expect(
-        find.text('transfer between your accounts'),
-        from == MoneyOrigin.outside ? findsNothing : findsOneWidget,
+        find.textContaining('transfer between your accounts'),
+        from == MoneyOrigin.outside ? findsNothing : findsWidgets,
       );
 
       final next = from == MoneyOrigin.outside ? _own : _outside;

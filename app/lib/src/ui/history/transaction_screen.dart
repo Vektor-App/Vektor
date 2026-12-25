@@ -249,6 +249,9 @@ class TransactionScreen extends StatelessWidget {
                         ? otherSide == null
                               ? isTaken(purpose)
                                     ? texts.spentLocked
+                                    : purpose is ToSavings &&
+                                          purpose.isFromOutside
+                                    ? texts.transactionOutsideLocked
                                     : texts.transferLockedAlone
                               : texts.transferLockedText
                         : transactionLockText(texts, transaction),

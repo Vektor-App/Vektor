@@ -4821,6 +4821,12 @@ abstract class AppLocalizations {
   /// **'Change'**
   String get originChange;
 
+  /// No description provided for @transactionOutsideLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It is set aside in your savings. If something is wrong, delete it and enter it correctly.'**
+  String get transactionOutsideLocked;
+
   /// No description provided for @transactionOutside.
   ///
   /// In en, this message translates to:

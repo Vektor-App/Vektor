@@ -2959,6 +2959,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get originChange => 'Изменить';
 
   @override
+  String get transactionOutsideLocked =>
+      'Деньги отложены. Если в операции ошибка, удалите её и введите правильно.';
+
+  @override
   String get transactionOutside => 'деньги извне';
 
   @override

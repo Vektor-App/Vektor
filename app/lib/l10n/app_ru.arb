@@ -785,6 +785,7 @@
   "originRowOutside": "извне",
   "originSay": "Указать",
   "originChange": "Изменить",
+  "transactionOutsideLocked": "Деньги отложены. Если в операции ошибка, удалите её и введите правильно.",
   "transactionOutside": "деньги извне",
   "transactionToSavingsOwn": "отложено, со своего счёта",
   "transactionToSavingsOutside": "отложено, деньги извне",

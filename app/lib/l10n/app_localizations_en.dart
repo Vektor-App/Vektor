@@ -2963,6 +2963,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get originChange => 'Change';
 
   @override
+  String get transactionOutsideLocked =>
+      'It is set aside in your savings. If something is wrong, delete it and enter it correctly.';
+
+  @override
   String get transactionOutside => 'money from outside';
 
   @override

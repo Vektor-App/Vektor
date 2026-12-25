@@ -2164,6 +2164,7 @@
   "originRowOutside": "outside",
   "originSay": "Say it",
   "originChange": "Change",
+  "transactionOutsideLocked": "It is set aside in your savings. If something is wrong, delete it and enter it correctly.",
   "transactionOutside": "money from outside",
   "transactionToSavingsOwn": "set aside, from my own account",
   "transactionToSavingsOutside": "set aside, money from outside",

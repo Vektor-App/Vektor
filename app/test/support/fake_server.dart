@@ -688,10 +688,12 @@ class FakeServer {
 
         return null;
       case 'assign':
-        review(
-          payload['transactionId']! as String,
-          Assignment.fromJson(payload['assignment']),
-        );
+        final id = payload['transactionId']! as String;
+        review(id, Assignment.fromJson(payload['assignment']));
+        // That of a side is in its transfer.
+        if (transactions[id]!['transfer_id'] != null) {
+          transactions[id]!['assignment'] = null;
+        }
         change();
 
         return null;

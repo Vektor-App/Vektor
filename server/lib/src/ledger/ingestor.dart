@@ -1,12 +1,17 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../engine/savings_ledger.dart';
 import '../engine/state_loader.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
 import '../store/ledger_store.dart';
+import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
-import '../store/settings_store.dart';
+import 'assignment_service.dart';
 import 'discrepancy_resolver.dart';
+import 'threshold.dart';
+import 'transfer_matcher.dart';
+import 'transfer_rules.dart';
 
 /// A transaction to record. The account is active and [amount] is in its
 /// currency.
@@ -19,6 +24,7 @@ class Incoming {
     required this.source,
     this.sourceRef,
     this.intent,
+    this.hasPurpose = false,
   });
 
   final String accountId;
@@ -33,6 +39,9 @@ class Incoming {
   /// What the user chose. Null when it was not entered by hand: then the
   /// threshold decides.
   final EntryIntent? intent;
+
+  /// The user also said what it was for: that is set after it is recorded.
+  final bool hasPurpose;
 }
 
 /// A balance to record, under the same conditions.
@@ -57,10 +66,12 @@ class IncomingSnapshot {
 /// Everything that changes a balance comes through here, in the order of the
 /// spec (UC-18.6).
 class Ingestor {
-  Ingestor(this._clock, this._random);
+  Ingestor(this._clock, this._random)
+    : _assignments = AssignmentService(_clock, _random);
 
   final Clock _clock;
   final RandomSource _random;
+  final AssignmentService _assignments;
 
   /// Returns the id of the transaction, the old one if it is known.
   Future<String> recordTransaction(ScopedDb db, Incoming incoming) async {
@@ -83,10 +94,10 @@ class Ingestor {
       occurredAt: occurredAt,
       occurredOn: state.timeZone.dateOf(occurredAt),
     );
-    final isLarge = switch (incoming.intent) {
+    final isForReview = switch (incoming.intent) {
       EntryIntent.everyday => false,
       EntryIntent.review => true,
-      null => await _isLarge(db, incoming.currencyRole, incoming.amount),
+      null => await isLarge(db, incoming.currencyRole, incoming.amount.minor),
     };
 
     await insertTransaction(
@@ -98,10 +109,12 @@ class Ingestor {
       occurredOn: '${transaction.occurredOn}',
       source: incoming.source.name,
       sourceRef: incoming.sourceRef,
-      kind: isLarge ? 'large' : 'everyday',
+      kind: isForReview ? 'large' : 'everyday',
     );
 
-    if (isLarge) {
+    if (!incoming.hasPurpose &&
+        !await _joinTransfer(db, state, transaction, incoming.currencyRole) &&
+        isForReview) {
       await insertReviewItem(
         db,
         id: _random.uuid(),
@@ -118,6 +131,85 @@ class Ingestor {
     }
 
     return transaction.id;
+  }
+
+  /// Whether [t], which is not in [state] yet, is a side of a transfer: with the
+  /// other side, or by a rule. A transfer is one event, the rules and the
+  /// threshold are for the whole of it.
+  Future<bool> _joinTransfer(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+    CurrencyRole role,
+  ) async {
+    final pair = TransferMatcher.pair(state, t);
+
+    if (pair?.transferId != null) {
+      await _assignments.attach(db, t.id, to: pair!.id);
+
+      return true;
+    }
+
+    final rule = await _ruleFor(db, state, t, pair, role);
+    if (pair == null && rule == null) return false;
+
+    final accounts = {t.accountId, ?pair?.accountId};
+    final waits =
+        rule == null &&
+        state.activeAccounts.any(
+          (account) =>
+              accounts.contains(account.id) &&
+              account.type == AccountType.savings,
+        ) &&
+        await isLarge(db, role, t.amount.minor);
+
+    await _assignments.setTransfer(
+      db,
+      t.id,
+      pairId: pair?.id,
+      assignment: rule != null
+          ? ToSavings([Split(rule.target, rule.amount)])
+          : waits
+          ? null
+          : const OwnTransfer(),
+      isByRule: rule != null,
+      otherAccountId: rule != null && t.amount.isNegative
+          ? rule.toAccountId
+          : null,
+    );
+
+    return true;
+  }
+
+  /// Applied only once: not after its assignment was cancelled.
+  Future<TransferRule?> _ruleFor(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+    Transaction? pair,
+    CurrencyRole role,
+  ) async {
+    if (role != CurrencyRole.primary) return null;
+
+    final today = state.timeZone.dateOf(_clock.now());
+    final rule = TransferRules.match(
+      [
+        for (final (:rule, id: _) in await loadTransferRules(
+          db,
+          state.currency,
+        ))
+          // The goal may be gone or on another account by now.
+          if (SavingsLedger.accountOf(state, rule.target, today) ==
+              rule.toAccountId)
+            rule,
+      ],
+      debit: t.amount.isNegative ? t : pair,
+      credit: t.amount.isNegative ? pair : t,
+    );
+
+    return rule != null && pair != null && await wasSetAside(db, pair.id)
+        ? null
+        : rule;
   }
 
   Future<void> recordSnapshot(ScopedDb db, IncomingSnapshot incoming) async {
@@ -151,7 +243,7 @@ class Ingestor {
     // balances.
     if (difference == null ||
         difference.minor == 0 ||
-        !await _isLarge(db, incoming.currencyRole, difference)) {
+        !await isLarge(db, incoming.currencyRole, difference.minor)) {
       return;
     }
 
@@ -202,16 +294,5 @@ class Ingestor {
     } on RangeError {
       return null;
     }
-  }
-
-  /// While the currency has no threshold, nothing is large.
-  Future<bool> _isLarge(ScopedDb db, CurrencyRole role, Money amount) async {
-    final settings = await loadSettings(db);
-    final threshold = switch (role) {
-      CurrencyRole.primary => settings.thresholdPrimary,
-      CurrencyRole.second => settings.thresholdSecond,
-    };
-
-    return threshold != null && amount.minor.abs() >= threshold;
   }
 }

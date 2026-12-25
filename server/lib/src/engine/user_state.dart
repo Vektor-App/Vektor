@@ -93,6 +93,9 @@ class UserState {
   bool isDismissed(String a, String b) =>
       dismissedPairs.any((pair) => pair == (a, b) || pair == (b, a));
 
+  Transfer? transferOf(Transaction transaction) =>
+      _transfers[transaction.transferId];
+
   /// A side of a transfer has the assignment of the transfer.
   Assignment? _assignmentOf(Transaction transaction) =>
       switch (transaction.transferId) {
@@ -147,6 +150,8 @@ class UserState {
                       transactions.first)
                   .occurredOn,
           isCredited: transactions.any((side) => !side.amount.isNegative),
+          transactionId: transactions.first.id,
+          ruleAppliedAt: transferOf(transactions.first)?.ruleAppliedAt,
         ),
     ];
   }
@@ -291,10 +296,25 @@ class Transaction {
 }
 
 class Transfer {
-  const Transfer({required this.id, this.assignment});
+  const Transfer({
+    required this.id,
+    this.assignment,
+    this.debitId,
+    this.creditId,
+    this.otherAccountId,
+    this.ruleAppliedAt,
+  });
 
   final String id;
   final Assignment? assignment;
+  final String? debitId;
+  final String? creditId;
+
+  /// Of the side that is not visible yet, when it is known.
+  final String? otherAccountId;
+
+  /// When a rule set [assignment]. Null when the user did.
+  final DateTime? ruleAppliedAt;
 }
 
 enum ReviewItemKind { large, unrecognized, duplicate, discrepancy }
@@ -380,6 +400,8 @@ class Deposit {
     required this.splits,
     required this.date,
     required this.isCredited,
+    required this.transactionId,
+    this.ruleAppliedAt,
   });
 
   final List<Split> splits;
@@ -390,6 +412,12 @@ class Deposit {
 
   /// Whether the savings account shows it.
   final bool isCredited;
+
+  /// One of its sides.
+  final String transactionId;
+
+  /// When a rule set it. Null when the user did.
+  final DateTime? ruleAppliedAt;
 
   Money? amountFor(SavingsTarget target) =>
       splits.where((split) => split.target == target).firstOrNull?.amount;

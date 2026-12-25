@@ -1237,6 +1237,17 @@
   "transactionEveryday": "everyday",
   "transactionOther": "other large",
   "transactionOtherIncome": "other income",
+  "transactionTransfer": "transfer between your accounts",
+  "reviewKeepTransfer": "Keep as a transfer",
+  "reviewTransfer": "It is a transfer between your own accounts: it is neither spending nor income.",
+  "reviewDoneTransfer": "{amount}: a transfer between your accounts",
+  "@reviewDoneTransfer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionOtherPurpose": "another purpose",
   "transactionPurposeChanged": "Purpose changed",
   "transactionToReview": "to review",

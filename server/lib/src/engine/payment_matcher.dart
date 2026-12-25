@@ -27,6 +27,21 @@ abstract final class PaymentMatcher {
           canSpend.nextExpectedPayout!,
           monthAfter(today),
         ),
+      // The expense of one that was marked before can come later.
+      for (final PaymentView(
+            :itemId,
+            :occurrence,
+            :amount,
+            :mark,
+            :transactionId,
+          )
+          in CanSpendCalculator.markablePayments(state, today))
+        if (mark == PaymentMark.paid && transactionId == null)
+          CanSpendItem(
+            id: itemId,
+            amount: Money(0, state.currency) - amount,
+            occurrence: occurrence,
+          ),
     ];
     final matches = <_Match>[
       for (final payment in payments)

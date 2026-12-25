@@ -102,6 +102,7 @@ class FeedBuilder {
         ...SavingsLedger.aboveBalance(state, savings, reserve),
         for (final SavingsView(:target, :left) in savings)
           if (left.minor > 0) Undeposited(target: target, amount: left),
+        ...SavingsLedger.byRule(state),
         // Without the line the forecast is too high.
         if (payouts.isNotEmpty &&
             !state.planItems.any(

@@ -52,7 +52,14 @@ abstract final class StateLoader {
       ],
       transfers: [
         for (final row in rows.transfers)
-          Transfer(id: row['id']! as String, assignment: _assignment(row)),
+          Transfer(
+            id: row['id']! as String,
+            assignment: _assignment(row),
+            debitId: row['debit_tx'] as String?,
+            creditId: row['credit_tx'] as String?,
+            otherAccountId: row['other_account'] as String?,
+            ruleAppliedAt: row['rule_applied_at'] as DateTime?,
+          ),
       ],
       reviewItems: [
         for (final row in rows.reviewItems)

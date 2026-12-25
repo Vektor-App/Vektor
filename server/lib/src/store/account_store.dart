@@ -75,11 +75,17 @@ Future<({String currencyRole, bool isActive})?> findAccount(
 }
 
 /// Deleted and cancelled transactions count too: their history refers to them.
+/// So does the side of a transfer that is not visible yet.
 Future<bool> accountHasTransactions(ScopedDb db, String id) async {
   final rows = await db.query(
     r'''
-    SELECT 1 FROM transactions
-    WHERE user_id = $1::uuid AND account_id = $2::uuid LIMIT 1
+    SELECT 1 WHERE EXISTS (
+      SELECT 1 FROM transactions
+      WHERE user_id = $1::uuid AND account_id = $2::uuid
+    ) OR EXISTS (
+      SELECT 1 FROM transfers
+      WHERE user_id = $1::uuid AND other_account = $2::uuid
+    )
     ''',
     [db.userId.value, id],
   );

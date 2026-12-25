@@ -343,5 +343,8 @@ class _QueueState extends State<_Queue> {
   );
 }
 
-Assignment _kept(AccountTransaction transaction) =>
-    transaction.minor < 0 ? const LargeOther() : const OtherIncome();
+Assignment _kept(AccountTransaction transaction) => transaction.isTransfer
+    ? const OwnTransfer()
+    : transaction.minor < 0
+    ? const LargeOther()
+    : const OtherIncome();

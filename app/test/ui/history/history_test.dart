@@ -541,6 +541,10 @@ void main() {
       await openTransaction(app, '-30.00');
 
       expect(find.text(why), findsOneWidget);
+      expect(
+        find.text('transfer between your accounts'),
+        columns.containsKey('transfer_id') ? findsWidgets : findsNothing,
+      );
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Delete'), findsNothing);
     });

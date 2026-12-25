@@ -12,8 +12,8 @@ import '../seen_whole.dart';
 import '../theme.dart';
 import '../whole_words.dart';
 
-/// What the user can say about a transaction. [keep]: it is a large expense or
-/// another income.
+/// What the user can say about a transaction. [keep]: it is a large expense,
+/// another income or a transfer between own accounts.
 enum ReviewChoice { everyday, keep }
 
 /// `−240.00`, an inflow with a plus.
@@ -98,10 +98,15 @@ class ReviewCard extends StatelessWidget {
               runSpacing: AppSpace.inline,
               children: [
                 for (final (choice, label) in [
-                  (ReviewChoice.everyday, texts.reviewEveryday),
+                  if (!transaction.isTransfer)
+                    (ReviewChoice.everyday, texts.reviewEveryday),
                   (
                     ReviewChoice.keep,
-                    isExpense ? texts.reviewKeepLarge : texts.reviewKeepIncome,
+                    transaction.isTransfer
+                        ? texts.reviewKeepTransfer
+                        : isExpense
+                        ? texts.reviewKeepLarge
+                        : texts.reviewKeepIncome,
                   ),
                 ])
                   SecondaryButton(
@@ -150,7 +155,9 @@ class ReviewCard extends StatelessWidget {
         isBelowThreshold(transaction, threshold)
             ? texts.reviewBelowThreshold(moneyText(context, threshold))
             : texts.reviewThreshold(moneyText(context, threshold)),
-      if (account?.type == AccountType.savings)
+      if (transaction.isTransfer)
+        texts.reviewTransfer
+      else if (account?.type == AccountType.savings)
         texts.reviewSavingsAccount
       // One in the archive is not in the everyday spending.
       else if (account != null)

@@ -42,6 +42,22 @@ Future<void> setPlanItemStatus(ScopedDb db, String id, String status) async {
   if (rows.isNotEmpty) await db.record(Entity.planItems, id, ChangeOp.upsert);
 }
 
+/// It is in no calculation until it is restored.
+Future<void> archivePlanItem(
+  ScopedDb db,
+  String id, {
+  required DateTime at,
+}) async {
+  await db.query(
+    r'''
+    UPDATE plan_items SET status = 'archived', archived_at = $3
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, at],
+  );
+  await db.record(Entity.planItems, id, ChangeOp.upsert);
+}
+
 /// Adds the next version of the item. [was] and [data] are the content before
 /// and after it on [effectiveFrom], null when there is none. [goalDates] is what
 /// it does to the forecast of a goal or of the cushion.

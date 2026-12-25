@@ -51,6 +51,8 @@ class DecidedCard extends StatelessWidget {
       (ReviewChoice.everyday, Everyday()) => texts.reviewDoneEveryday(amount),
       (ReviewChoice.keep, LargeOther()) => texts.reviewDoneLarge(amount),
       (ReviewChoice.keep, OtherIncome()) => texts.reviewDoneIncome(amount),
+      (ReviewChoice.keep, null) when transaction.isTransfer =>
+        texts.reviewDoneTransfer(amount),
       _ => null,
     };
 

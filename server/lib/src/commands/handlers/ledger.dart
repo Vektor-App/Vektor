@@ -1,6 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/time_zone.dart';
+import '../../ledger/assignment_service.dart';
 import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
@@ -13,11 +14,13 @@ import '../command_handler.dart';
 
 class LedgerHandler implements CommandHandler {
   LedgerHandler(this._clock, this._random)
-    : _ingestor = Ingestor(_clock, _random);
+    : _ingestor = Ingestor(_clock, _random),
+      _assignments = AssignmentService(_clock, _random);
 
   final Clock _clock;
   final RandomSource _random;
   final Ingestor _ingestor;
+  final AssignmentService _assignments;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
@@ -52,7 +55,7 @@ class LedgerHandler implements CommandHandler {
       await setReviewed(db, id);
     }
 
-    await _ingestor.recordTransaction(
+    final id = await _ingestor.recordTransaction(
       db,
       Incoming(
         accountId: command.accountId,
@@ -61,8 +64,18 @@ class LedgerHandler implements CommandHandler {
         occurredAt: command.occurredAt,
         source: BalanceSource.manual,
         intent: command.intent,
+        hasPurpose: command.assignment != null,
       ),
     );
+
+    if (command.assignment case final assignment?) {
+      await _assignments.choose(
+        db,
+        id,
+        assignment,
+        otherAccountId: command.otherAccountId,
+      );
+    }
 
     return null;
   }
@@ -81,6 +94,15 @@ class LedgerHandler implements CommandHandler {
     );
 
     if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
+
+    // "Other large" is only of an expense, "other income" of an inflow.
+    if (amount.isNegative != was.isNegative) {
+      final purpose = await findAssignment(db, id);
+
+      if (purpose is LargeOther || purpose is OtherIncome) {
+        throw DomainError.invalidPayload('payload.amount');
+      }
+    }
 
     final zone = TimeZone((await loadFeedUser(db)).timeZone!);
     final wasAt = old.occurredAt!;

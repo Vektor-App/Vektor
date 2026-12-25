@@ -5,6 +5,7 @@ import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
+import 'move_to.dart';
 
 sealed class Command {
   const Command(this.id);
@@ -93,7 +94,6 @@ class DeleteAccount extends Command {
 /// What the user chose for a transaction entered by hand.
 enum EntryIntent { everyday, review }
 
-/// The assignment of the entry comes with the transfers.
 class RecordTransaction extends Command {
   const RecordTransaction(
     super.id, {
@@ -102,6 +102,8 @@ class RecordTransaction extends Command {
     required this.occurredAt,
     required this.intent,
     this.replacesReviewItemId,
+    this.assignment,
+    this.otherAccountId,
   });
 
   final String accountId;
@@ -114,8 +116,14 @@ class RecordTransaction extends Command {
   /// An unrecognized notification that is entered by hand instead.
   final String? replacesReviewItemId;
 
+  /// What it was for, recorded together with it. The server has to check it.
+  final Assignment? assignment;
+
+  /// As in [Assign].
+  final String? otherAccountId;
+
   @override
-  bool get offlineCapable => true;
+  bool get offlineCapable => assignment == null;
 }
 
 /// What the clocks of the user show.
@@ -208,11 +216,52 @@ class DeletePlanItem extends Command {
     required this.itemId,
     required this.effectiveFrom,
     required this.reason,
+    this.moveTo,
   });
 
   final String itemId;
   final LocalDate effectiveFrom;
   final String reason;
+
+  /// Only of a goal; one with money needs it.
+  final MoveTo? moveTo;
+}
+
+/// Takes a goal out of the plan, it can be restored without its money (UC-25).
+class ArchiveGoal extends Command {
+  const ArchiveGoal(super.id, {required this.goalId, this.moveTo});
+
+  final String goalId;
+
+  /// A goal with money needs it.
+  final MoveTo? moveTo;
+}
+
+/// "A transfer of [amount] to an account goes to [target]" (UC-6.5).
+class SaveTransferRule extends Command {
+  const SaveTransferRule(
+    super.id, {
+    this.ruleId,
+    required this.toAccountId,
+    this.fromAccountId,
+    required this.amount,
+    required this.target,
+  });
+
+  /// Null for a new one.
+  final String? ruleId;
+  final String toAccountId;
+
+  /// Null for a transfer from any account.
+  final String? fromAccountId;
+  final Money amount;
+  final SavingsTarget target;
+}
+
+class DeleteTransferRule extends Command {
+  const DeleteTransferRule(super.id, {required this.ruleId});
+
+  final String ruleId;
 }
 
 /// Cancels [versionId], the last version of the item that is not cancelled yet.
@@ -255,6 +304,7 @@ class Assign extends Command {
     required this.transactionId,
     required this.assignment,
     this.expectStatus,
+    this.otherAccountId,
   });
 
   final String transactionId;
@@ -263,9 +313,13 @@ class Assign extends Command {
   /// From the queue: a second decision about the same item is not applied. Null
   /// changes the assignment whatever it was.
   final ExpectedStatus? expectStatus;
+
+  /// The other account of an own transfer with one visible side.
+  final String? otherAccountId;
 }
 
-/// Undoes a decision of the review: the transaction waits there again.
+/// Undoes what a transaction was for. One that is large, or was decided in the
+/// review, waits there again.
 class Unassign extends Command {
   const Unassign(
     super.id, {

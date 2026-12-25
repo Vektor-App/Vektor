@@ -30,6 +30,9 @@ String? transactionKindText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
+  OwnTransfer() => texts.transactionTransfer,
+  // What it was for is in the transfer.
+  null when transaction.isTransfer => texts.transactionTransfer,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   _ => null,
@@ -45,6 +48,7 @@ String purposeText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
+  OwnTransfer() => texts.transactionTransfer,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   null => texts.transactionToReview,

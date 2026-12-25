@@ -96,7 +96,39 @@ void main() {
         'transactionId': _id,
         'assignment': {'type': 'largeOther'},
       }),
+      _command('assign', {
+        'transactionId': _id,
+        'assignment': {'type': 'ownTransfer'},
+        'otherAccountId': _id,
+      }),
       _command('markEveryday', {'reviewItemId': _id}),
+      _command('archiveGoal', {'goalId': _id}),
+      for (final moveTo in [
+        {'kind': 'goal', 'goalId': _id},
+        // Then the server says that it is required.
+        {'kind': 'goal'},
+        {'kind': 'cushion'},
+        {'kind': 'release'},
+      ]) ...[
+        _command('archiveGoal', {'goalId': _id, 'moveTo': moveTo}),
+        _plan('deletePlanItem', {'moveTo': moveTo}, 'data'),
+      ],
+      for (final accounts in [
+        {'ruleId': _id, 'fromAccountId': _id},
+        const <String, Object?>{},
+      ])
+        _command('saveTransferRule', {
+          ...accounts,
+          'toAccountId': _id,
+          'amount': _money(100),
+          'target': {'type': 'cushion'},
+        }),
+      _command('deleteTransferRule', {'ruleId': _id}),
+      // The server has to check the purpose.
+      _transaction({
+        'assignment': {'type': 'ownTransfer'},
+        'otherAccountId': _id,
+      }),
       _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
       _plan('revisePlanItem'),
       _plan('deletePlanItem', {}, 'data'),
@@ -303,12 +335,17 @@ void main() {
         }),
         'data.note',
       ),
-      // Comes with the savings.
       (
         _plan('deletePlanItem', {
-          'moveTo': {'kind': 'release'},
+          'moveTo': {'kind': 'release', 'goalId': _id},
         }, 'data'),
-        'moveTo',
+        'moveTo.goalId',
+      ),
+      (
+        _plan('deletePlanItem', {
+          'moveTo': {'kind': 'nowhere'},
+        }, 'data'),
+        'moveTo.kind',
       ),
       (_command('undoPlanVersion', {'versionId': _id}), 'itemId'),
       (_command('undoPlanVersion', {'itemId': _id}), 'versionId'),

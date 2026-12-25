@@ -84,6 +84,7 @@ abstract final class ReplicaCodec {
       'id',
       'debit_tx',
       'credit_tx',
+      'other_account',
       'assignment',
       'by_rule',
     ],

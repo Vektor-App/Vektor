@@ -1865,6 +1865,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transactionOtherIncome => 'другой доход';
 
   @override
+  String get transactionTransfer => 'перевод между своими счетами';
+
+  @override
+  String get reviewKeepTransfer => 'Оставить переводом';
+
+  @override
+  String get reviewTransfer =>
+      'Это перевод между вашими счетами: он не считается ни тратой, ни доходом.';
+
+  @override
+  String reviewDoneTransfer(String amount) {
+    return '$amount: перевод между своими счетами';
+  }
+
+  @override
   String get transactionOtherPurpose => 'другое назначение';
 
   @override

@@ -70,7 +70,14 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     transfers: _rows(
       await db.query(r'''
-      SELECT id::text, assignment FROM transfers WHERE user_id = $1::uuid
+      SELECT id::text, assignment, debit_tx::text, credit_tx::text,
+        other_account::text, CASE WHEN by_rule THEN (
+          SELECT min(at) FROM transaction_history
+          WHERE user_id = $1::uuid AND field = 'assignment'
+            AND transaction_id IN (debit_tx, credit_tx)
+            AND became->>'type' = 'toSavings'
+        ) END AS rule_applied_at
+      FROM transfers WHERE user_id = $1::uuid
       ''', user),
     ),
     reviewItems: _rows(

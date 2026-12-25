@@ -1862,6 +1862,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionOtherIncome => 'other income';
 
   @override
+  String get transactionTransfer => 'transfer between your accounts';
+
+  @override
+  String get reviewKeepTransfer => 'Keep as a transfer';
+
+  @override
+  String get reviewTransfer =>
+      'It is a transfer between your own accounts: it is neither spending nor income.';
+
+  @override
+  String reviewDoneTransfer(String amount) {
+    return '$amount: a transfer between your accounts';
+  }
+
+  @override
   String get transactionOtherPurpose => 'another purpose';
 
   @override

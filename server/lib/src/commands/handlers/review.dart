@@ -24,37 +24,17 @@ class ReviewHandler implements CommandHandler {
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
 
-    if (expectStatus == ExpectedStatus.waiting && !await isInReview(db, id)) {
+    if (expectStatus == ExpectedStatus.waiting &&
+        !await AssignmentService.isEventInReview(db, id)) {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    final old = _assignmentOf(transaction);
-
-    // The other ones have records of their own.
-    final canChange = switch (old) {
-      null ||
-      Everyday() ||
-      LargeOther() ||
-      OtherIncome() ||
-      PaymentPaid() => true,
-      _ => false,
-    };
-
-    if (transaction.isJoined || !canChange) {
-      throw DomainError.invalidPayload('payload.transactionId');
-    }
-
-    final isMeant = switch (assignment) {
-      LargeOther() => transaction.amount < 0,
-      OtherIncome() => transaction.amount > 0,
-      _ => false,
-    };
-    if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
-
-    // Neither of the two has fields.
-    if (old?.runtimeType == assignment.runtimeType) return null;
-
-    await _assignments.assign(db, id, assignment);
+    await _assignments.choose(
+      db,
+      id,
+      assignment,
+      otherAccountId: command.otherAccountId,
+    );
 
     return null;
   }
@@ -64,37 +44,28 @@ class ReviewHandler implements CommandHandler {
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
 
-    if (transaction.isJoined) {
+    if (transaction.isMerged) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
-    final old = _assignmentOf(transaction);
+    final old = await findAssignment(db, id);
     // It was undone before.
-    if (old == null && await isInReview(db, id)) return null;
+    if (old == null && await AssignmentService.isEventInReview(db, id)) {
+      return null;
+    }
 
-    if (old?.runtimeType != assignment.runtimeType) {
+    if (!AssignmentService.isSame(old, assignment)) {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    final isOfReview = switch (old) {
-      Everyday() ||
-      LargeOther() ||
-      OtherIncome() => await isInReview(db, id, status: 'reviewed'),
-      _ => false,
-    };
-
-    if (!isOfReview) throw DomainError.invalidPayload('payload.transactionId');
+    if (!AssignmentService.canChange(old)) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
 
     await _assignments.unassign(db, id);
 
     return null;
   }
-
-  Assignment? _assignmentOf(StoredTransaction transaction) =>
-      switch (transaction.assignment) {
-        null => null,
-        final json => Assignment.fromJson(json),
-      };
 
   Future<Object?> _markEveryday(ScopedDb db, MarkEveryday command) async {
     final item = await findReviewItem(db, command.reviewItemId);

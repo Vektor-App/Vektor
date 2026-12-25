@@ -3052,6 +3052,30 @@ abstract class AppLocalizations {
   /// **'other income'**
   String get transactionOtherIncome;
 
+  /// No description provided for @transactionTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'transfer between your accounts'**
+  String get transactionTransfer;
+
+  /// No description provided for @reviewKeepTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a transfer'**
+  String get reviewKeepTransfer;
+
+  /// No description provided for @reviewTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a transfer between your own accounts: it is neither spending nor income.'**
+  String get reviewTransfer;
+
+  /// No description provided for @reviewDoneTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: a transfer between your accounts'**
+  String reviewDoneTransfer(String amount);
+
   /// No description provided for @transactionOtherPurpose.
   ///
   /// In en, this message translates to:

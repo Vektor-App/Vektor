@@ -60,6 +60,9 @@ class Transfers extends ReplicaTable {}
 class SavingsEvents extends ReplicaTable {}
 
 @UseRowClass(ReplicaRow)
+class TransferRules extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
 class ReviewItems extends ReplicaTable {}
 
 /// At most one row: the last feed of the server.
@@ -130,6 +133,7 @@ const _start = (rev: 0, lastSyncAt: null);
     ReserveEntries,
     Transfers,
     SavingsEvents,
+    TransferRules,
     ReviewItems,
     FeedCache,
     SyncState,
@@ -189,6 +193,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       reserveEntries,
       transfers,
       savingsEvents,
+      transferRules,
       reviewItems,
     ])
       table.actualTableName: table,
@@ -202,7 +207,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

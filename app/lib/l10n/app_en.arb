@@ -1970,7 +1970,7 @@
   "potEach": "With each payout",
   "potEachMissing": "Enter what to set aside with each payout.",
   "potOpening": "Set aside already",
-  "potOpeningHint": "What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.",
+  "potOpeningHint": "What is on this account for it now. It does not change “can spend”. To correct it, delete and add again: that is possible until there is a change, a transfer or a new period.",
   "potOpeningRefused": "There is not that much free money on this account.",
   "potAddIt": "Add the savings pot",
   "cushionWhat": "For what cannot be planned",
@@ -2156,8 +2156,193 @@
   "potDelete": "Delete the savings pot",
   "cushionDelete": "Delete the cushion",
   "potDeleteLater": "This cannot be deleted yet, and its opening amount cannot be corrected. It will come later.",
-  "potOpeningFix": "To correct the opening amount, delete this and add it again.",
+  "potOpeningFix": "To correct the opening amount, delete this and add it again. That is possible until there is a change, a transfer or a new period.",
   "potLeaveWarning": "It may have been added already",
   "transferLeaveWarning": "The transfer may have been saved already",
-  "transferLeaveWarningText": "Check the history of the account when there is a connection."
+  "transferLeaveWarningText": "Check the history of the account when there is a connection.",
+  "potDeleteTitle": "Delete the savings pot?",
+  "cushionDeleteTitle": "Delete the cushion?",
+  "potDeleteText": "It goes from the plan. This stays in the plan history.",
+  "potDeleteMoney": "{amount} stays on the account and is not set aside any more.",
+  "@potDeleteMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "potDeleted": "The savings pot is deleted",
+  "cushionDeleted": "The cushion is deleted",
+  "potDeleteChanged": "To delete this, first undo its changes in the plan history.",
+  "rules": "Transfer rules",
+  "rulesCount": "{count, plural, =0{No rules yet} =1{1 rule} other{{count} rules}}",
+  "@rulesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulesNote": "A new transfer with exactly this amount is set aside without questions.",
+  "rulesEmptyText": "If you always move the same amount to savings, a rule sets it aside without a review.",
+  "ruleAdd": "Add a rule",
+  "ruleSpoken": "{amount} for {name}",
+  "@ruleSpoken": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleRoute": "From {from} to {to}",
+  "@ruleRoute": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleRouteAny": "From any account to {to}",
+  "@ruleRouteAny": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleNew": "New rule",
+  "ruleTitle": "Rule",
+  "ruleAmount": "Exact amount",
+  "ruleAmountMissing": "Enter the amount.",
+  "ruleFrom": "From account, if you like",
+  "ruleAnyAccount": "Any account",
+  "ruleFromHint": "Needed if the savings account sends no notifications.",
+  "ruleFor": "Set aside for",
+  "ruleTargetMissing": "Choose what to set it aside for.",
+  "ruleNoPots": "There is nothing to save for on this account yet.",
+  "ruleOnlyNew": "The rule works only for new transactions. What is recorded already does not change.",
+  "ruleTaken": "There is a rule with this amount and these accounts already, for {name}.",
+  "@ruleTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleSimilar": "There is a similar rule",
+  "ruleSimilarText": "{route}, for {name}. When both fit, the rule that names the account the money leaves works.",
+  "@ruleSimilarText": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleSaved": "The rule is saved",
+  "ruleLeaveWarning": "The rule may have been added already",
+  "ruleIdle": "This rule does nothing",
+  "ruleIdleTarget": "What it sets aside for was deleted or is on another account now.",
+  "ruleIdleAccount": "Its account was deleted or is in the archive.",
+  "ruleChange": "Change",
+  "ruleDelete": "Delete the rule",
+  "ruleDeleteTitle": "Delete the rule?",
+  "ruleDeleteText": "What it has set aside stays. New transfers will not be set aside by it.",
+  "ruleDeleted": "The rule is deleted",
+  "ruleGone": "The rule cannot be saved",
+  "ruleGoneText": "The rule, its account or what it sets aside for was deleted on another device.",
+  "byRule": "Set aside by rule",
+  "byRuleUndo": "Cancel assignment",
+  "byRuleUndoOf": "Cancel assignment: {rule}",
+  "@byRuleUndoOf": {
+    "placeholders": {
+      "rule": {
+        "type": "String"
+      }
+    }
+  },
+  "byRuleUndone": "{amount} is not set aside any more",
+  "@byRuleUndone": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "byRuleNowReview": "Say in \"Review\" what it was.",
+  "byRuleNowTransfer": "It is just a transfer between your accounts now, nothing is spent.",
+  "byRuleNowSpent": "It counts as an everyday expense now.",
+  "byRuleNowCame": "It counts as everyday income now.",
+  "transferDeleteRule": "A transfer rule fits this amount",
+  "transferDeleteRuleText": "When you add them again, leave the expense as \"Everyday\". Otherwise the rule joins them again.",
+  "transferDeleteRuleOpen": "Open the rules",
+  "accountInUseRules": "First delete these transfer rules in \"Savings\": {rules}.",
+  "@accountInUseRules": {
+    "placeholders": {
+      "rules": {
+        "type": "String"
+      }
+    }
+  },
+  "accountInUseRule": "{amount} for {name}",
+  "@accountInUseRule": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "priorities": "Order of priorities",
+  "prioritiesText": "What is cut last when a payout is short",
+  "prioritiesNote": "When a payout is short, cuts start from the end of the list. Drag a line or use the arrows.",
+  "priorityUp": "Move {name} up",
+  "@priorityUp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "priorityDown": "Move {name} down",
+  "@priorityDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "priorityPlace": "{name}: place {place} of {count}",
+  "@priorityPlace": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "priorityByDate": "by date",
+  "prioritiesSave": "Save the order",
+  "prioritiesSaved": "The order is saved",
+  "prioritiesChanged": "The order was changed on another device",
+  "prioritiesTheirs": "Show that order",
+  "prioritiesMine": "Keep mine",
+  "prioritiesChoose": "First choose which order stays.",
+  "prioritiesRace": "Another device has just saved an order. It will be here in a moment.",
+  "ruleAmountTaken": "Another rule has this amount and these accounts already."
 }

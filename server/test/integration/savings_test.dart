@@ -537,6 +537,54 @@ void main() {
       expect(await saved(), [100, 0, 0]);
     });
 
+    test('is chosen again when the debit comes later', () async {
+      await saveRule();
+      await saveRule(from: card, target: _pot(trip));
+      final credit = await spend(savings, 100);
+      expect(await saved(), [100, 0, 0]);
+
+      final debit = await spend(card, -100);
+
+      expect(await saved(), [0, 100, 0]);
+      expect(await transfers(), [
+        [
+          debit,
+          credit,
+          _toSavings([(_pot(trip), 100)]),
+          true,
+        ],
+      ]);
+      expect((await byRule()).single.target, SavingsTarget.goal(trip));
+    });
+
+    test('does not replace what the user has chosen', () async {
+      await saveRule();
+      await saveRule(from: card, target: _pot(trip));
+      final credit = await spend(savings, 100);
+      await applied(assign(credit, _toSavings([(_pot(bike), 100)])));
+
+      await spend(card, -100);
+
+      expect(await saved(), [0, 0, 100]);
+      expect((await transfers()).single.last, false);
+    });
+
+    test('stays when its money is spent already', () async {
+      await saveRule();
+      await saveRule(from: card, target: _pot(trip));
+      await spend(savings, 100);
+      final spent = await record(savings, -100);
+      await applied(assign(spent, {'type': 'fromCushion', 'reason': 'Repair'}));
+      expect(await saved(), [0, 0, 0]);
+
+      final debit = await spend(card, -100);
+
+      expect(await saved(), [0, 0, 0]);
+      expect(await history(debit), [
+        [null, splits],
+      ]);
+    });
+
     test('that was cancelled does not come back with the other side', () async {
       await saveRule();
       final credit = await spend(savings, 100);
@@ -2057,8 +2105,48 @@ void main() {
             await saveRule(from: card, target: _pot(trip));
           });
 
-          // As with a transfer that was never deleted.
-          await isOne(isCreditFirst ? [100, 0, 0] : [0, 100, 0]);
+          await isOne([0, 100, 0]);
+        });
+
+        test('leaves what the user calls everyday spending alone', () async {
+          await saveRule();
+          await delete(await spend(card, -100), await spend(savings, 100));
+
+          if (isCreditFirst) await spend(savings, 100);
+          final debit = await spend(card, -100);
+          if (!isCreditFirst) await spend(savings, 100);
+
+          expect(await saved(), [100, 0, 0]);
+          expect(await alive(), [
+            [
+              isNull,
+              isNotNull,
+              _toSavings([(_cushion, 100)]),
+              true,
+            ],
+          ]);
+          expect(await history(debit), isEmpty);
+          expect(await numbers(), [900, 500, 1100, 100, 0]);
+        });
+
+        test('leaves what was called everyday in the review alone', () async {
+          await saveRule();
+          await delete(await spend(card, -100), await spend(savings, 100));
+          final credit = isCreditFirst ? await record(savings, 100) : null;
+          if (!isCreditFirst) {
+            await record(card, -100);
+            final [[item]] = await server.rows(
+              "SELECT id::text FROM review_items WHERE status = 'waiting'",
+            );
+            await send('markEveryday', {'reviewItemId': item});
+            await record(savings, 100);
+          } else {
+            await spend(card, -100);
+          }
+
+          expect(credit == null || (await alive()).length == 1, isTrue);
+          expect((await alive()).single.first, isNull);
+          expect(await saved(), [100, 0, 0]);
         });
 
         test('takes the side that the user has set aside', () async {
@@ -2089,6 +2177,42 @@ void main() {
       });
     }
 
+    test(
+      'and entered again as everyday takes no rule for its account',
+      () async {
+        await saveRule(from: card);
+        await delete(await spend(card, -100), await spend(savings, 100));
+
+        await spend(card, -100);
+        await spend(savings, 100);
+
+        expect(await saved(), [0, 0, 0]);
+        expect(await alive(), isEmpty);
+        expect((await numbers())[3], 100);
+      },
+    );
+
+    test(
+      'and entered again joins what the user himself has set aside',
+      () async {
+        await delete(await spend(card, -100), await spend(savings, 100));
+        final credit = await record(savings, 100);
+        await applied(assign(credit, _toSavings([(_pot(trip), 100)])));
+
+        final debit = await spend(card, -100);
+
+        expect(await saved(), [0, 100, 0]);
+        expect(await alive(), [
+          [
+            debit,
+            credit,
+            _toSavings([(_pot(trip), 100)]),
+            false,
+          ],
+        ]);
+      },
+    );
+
     test('and entered again is one with the account of the rule', () async {
       Future<String> yesterday(int euros, String account) => recording(
         () => send('recordTransaction', {
@@ -2103,7 +2227,7 @@ void main() {
       final credit = await yesterday(100, savings);
       // Nearer, but the rule is for another account.
       await spend(cash, 100);
-      final debit = await spend(card, -100);
+      final debit = await record(card, -100);
 
       expect(await saved(), [100, 0, 0]);
       expect((await alive()).single.sublist(0, 2), [debit, credit]);
@@ -2112,7 +2236,7 @@ void main() {
     test('and entered again takes no rule after a cancelled one', () async {
       await saveRule(from: card);
       await delete(await spend(card, -100), await spend(savings, 100));
-      final debit = await spend(card, -100);
+      final debit = await record(card, -100);
       final [[assignment]] = await server.rows(
         "SELECT assignment FROM transfers WHERE debit_tx = '$debit'",
       );

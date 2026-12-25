@@ -14,6 +14,7 @@ import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
+import 'package:vektor_app/src/ui/savings/rules_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -632,6 +633,45 @@ void main() {
       expect(find.byType(TransactionLine), findsNothing);
       expect(find.text('1,030.00'), findsOneWidget);
     });
+
+    for (final (name, from, fits) in [
+      ('any account', false, true),
+      ('its account', true, true),
+      ('another amount', false, false),
+    ]) {
+      testApp('that a rule for $name joins again says so: $fits', (
+        tester,
+        app,
+      ) async {
+        final (debit, credit) = await addTransfer(app);
+        String accountOf(String id) =>
+            app.server.transactions[id]!['account_id']! as String;
+        app.server
+          ..addRule(
+            accountOf(credit),
+            fits ? 3000 : 3100,
+            SavingsTarget.cushion,
+            fromId: from ? accountOf(debit) : null,
+          )
+          ..change();
+        await openTransaction(app, '-30.00');
+        await app.tap(find.text('Delete'));
+        await app.waitFor(find.byType(DeleteTransactionScreen));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'When you add them again, leave the expense as "Everyday". '
+            'Otherwise the rule joins them again.',
+          ),
+          fits ? findsOneWidget : findsNothing,
+        );
+        if (!fits) return;
+
+        await app.tap(find.text('Open the rules'));
+        await app.waitFor(find.byType(RulesScreen));
+      });
+    }
 
     testApp('with one side is deleted alone', (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);

@@ -93,7 +93,11 @@ class AccountsScreen extends StatelessWidget {
                             tooltip: texts.deleteAccountNamed(account.name),
                             icon: const Icon(Icons.delete_outline_rounded),
                             onPressed: () => open(
-                              DeleteAccountScreen(data: data, account: account),
+                              DeleteAccountScreen(
+                                data: data,
+                                currency: currency,
+                                account: account,
+                              ),
                             ),
                           ),
                         ],

@@ -11,6 +11,7 @@ import '../day_text.dart';
 import '../done_message.dart';
 import '../feed/feed_builder.dart';
 import '../history/became_text.dart';
+import '../savings/priority_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -19,14 +20,18 @@ import 'plan_item_name.dart';
 import 'plan_item_text.dart';
 import 'plan_note.dart';
 
+/// [money]: what happens to that of the item. Null when there is none.
+typedef DeletionTexts = ({String title, String done, String? money});
+
 /// Asks before a change of the plan is undone: the undo itself cannot be
-/// undone (UC-10).
+/// undone (UC-10). Closes with true when it is.
 class UndoScreen extends StatefulWidget {
   const UndoScreen({
     required this.data,
     required this.timeZone,
     required this.itemId,
     required this.versionId,
+    this.deletion,
     super.key,
   });
 
@@ -39,6 +44,9 @@ class UndoScreen extends StatefulWidget {
   /// The last one of the item that is not undone.
   final String versionId;
 
+  /// The words when this deletes a goal or the cushion, which was only added.
+  final DeletionTexts? deletion;
+
   @override
   State<UndoScreen> createState() => _UndoScreenState();
 }
@@ -50,7 +58,9 @@ class _UndoScreenState extends State<UndoScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final UndoScreen(:data, :timeZone, :itemId, :versionId) = widget;
+    final UndoScreen(:data, :timeZone, :itemId, :versionId, :deletion) = widget;
+    final title = deletion?.title ?? texts.planUndoTitle;
+    final done = deletion?.done ?? texts.planUndone;
 
     return StreamBuilder(
       stream: data.planHistory,
@@ -69,7 +79,7 @@ class _UndoScreenState extends State<UndoScreen> {
 
           if (shown == null || row == null) {
             return ScreenLayout(
-              header: BackHeader(title: texts.planUndoTitle),
+              header: BackHeader(title: title),
               children: [AppCard(child: Text(texts.devicesLoading))],
             );
           }
@@ -78,10 +88,7 @@ class _UndoScreenState extends State<UndoScreen> {
           final index = made.indexWhere((version) => version.id == versionId);
 
           if (_isUnconfirmed && index < 0) {
-            return DoneScreen(
-              title: texts.planUndoTitle,
-              text: texts.planUndone,
-            );
+            return DoneScreen(title: title, text: done);
           }
 
           final now = row.version.data;
@@ -94,14 +101,17 @@ class _UndoScreenState extends State<UndoScreen> {
             data: data,
             command: (id) =>
                 UndoPlanVersion(id, itemId: itemId, versionId: versionId),
-            header: (_) => BackHeader(title: texts.planUndoTitle),
-            label: texts.undo,
-            runningLabel: texts.planUndoRunning,
+            header: (_) => BackHeader(title: title),
+            label: deletion == null ? texts.undo : texts.deleteAction,
+            runningLabel: deletion == null
+                ? texts.planUndoRunning
+                : texts.deleteRunning,
+            isDestructive: deletion != null,
             // Its answer closes the screen.
             onSubmit: () => setState(() => _isUnconfirmed = false),
             onFailed: ({required isUnconfirmed}) =>
                 setState(() => _isUnconfirmed = isUnconfirmed),
-            onDone: () => closeWith(context, texts.planUndone),
+            onDone: () => closeWith(context, done, true),
             finalRefusal: (error) => switch (error.code) {
               DomainErrorCode.undoUnavailable ||
               DomainErrorCode.notFound => Semantics(
@@ -129,6 +139,7 @@ class _UndoScreenState extends State<UndoScreen> {
                 before: before,
                 items: planItemsOf(all),
                 shown: shown,
+                text: deletion == null ? null : texts.potDeleteText,
               ),
               if (before.made.isEmpty &&
                   (now is IncomeSchedule || now is ExpectedIncome))
@@ -137,7 +148,10 @@ class _UndoScreenState extends State<UndoScreen> {
                   title: texts.planUndoIncome,
                   text: texts.planUndoIncomeText,
                 ),
-              WarningBlock(tone: Tone.info, title: texts.planUndoText),
+              if (deletion == null)
+                WarningBlock(tone: Tone.info, title: texts.planUndoText)
+              else if (deletion.money case final money?)
+                WarningBlock(tone: Tone.info, title: money),
             ],
           );
         },
@@ -154,6 +168,7 @@ class _Effect extends StatelessWidget {
     required this.before,
     required this.items,
     required this.shown,
+    required this.text,
   });
 
   final PlanVersion version;
@@ -167,6 +182,9 @@ class _Effect extends StatelessWidget {
   /// Of every kind.
   final List<PlanItem> items;
   final FeedData shown;
+
+  /// Instead of what the undo does.
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -199,20 +217,23 @@ class _Effect extends StatelessWidget {
             )
           else if (only != null)
             Text(
-              planDataText(context, only, accounts, today),
+              only is Priorities
+                  ? orderText(texts, items, only)
+                  : planDataText(context, only, accounts, today),
               style: textTheme.bodyLarge,
             ),
           Text(
-            [
-              if (first == null)
-                _reserveText(texts) ?? texts.planUndoAdded(from)
-              else
-                texts.planUndoFrom(from),
-              if (now == null)
-                texts.planUndoDeleted
-              else if (first != null && back == null)
-                texts.planUndoLater(dayText(context, first, today: today)),
-            ].join('\n'),
+            text ??
+                [
+                  if (first == null)
+                    _reserveText(texts) ?? texts.planUndoAdded(from)
+                  else
+                    texts.planUndoFrom(from),
+                  if (now == null)
+                    texts.planUndoDeleted
+                  else if (first != null && back == null)
+                    texts.planUndoLater(dayText(context, first, today: today)),
+                ].join('\n'),
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),

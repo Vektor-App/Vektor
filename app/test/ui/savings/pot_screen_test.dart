@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/src/ui/plan/plan_history_screen.dart';
+import 'package:vektor_app/src/ui/savings/pot_screen.dart';
+import 'package:vektor_app/src/ui/savings/savings_section.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -288,25 +291,172 @@ void main() {
     );
   });
 
-  testApp('a pot without transfers is deleted by undoing its creation', (
+  testApp('S-7h a refused split can be corrected and saved', (
     tester,
     app,
   ) async {
     final ids = add(app);
-    app.server.addOpening(SavingsTarget.goal(ids.laptop), 24000);
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+    app.server.commandRefusal = (
+      'savingsUsed',
+      {
+        'list': [ids.laptop],
+      },
+    );
+    await type(app, {'Laptop': '20', 'Emergency cushion': '80'});
+    await app.submit();
+    const refusal = 'These savings cannot be changed any more';
+    await app.waitFor(find.text(refusal));
+    expect(app.canSubmit, isFalse);
+
+    app.server.commandRefusal = null;
+    await type(app, {'Laptop': '60', 'Emergency cushion': '40'});
+
+    expect(find.text(refusal), findsNothing);
+    await app.submit();
+    await app.waitFor(find.text('Accumulated'));
+    expect(payloadOf(app)['assignment'], {
+      'type': 'toSavings',
+      'splits': anything,
+    });
+  });
+
+  testApp('a refusal of "just a transfer" stays until the parts change', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+    app.server.commandRefusal = ('savingsUsed', const {});
+    await app.tap(find.text('Just a transfer, not for savings'));
+    const refusal = 'These savings cannot be changed any more';
+    await app.waitFor(find.text(refusal));
+
+    await type(app, {'Laptop': '20', 'Emergency cushion': '80'});
+
+    expect(find.text(refusal), findsNothing);
+  });
+
+  testApp('a transfer is shared out on the account it went to', (
+    tester,
+    app,
+  ) async {
+    late final String vault;
+    final ids = add(
+      app,
+      laptop: (ids) => savingsOf(ids.laptop, vault, accumulated: 60),
+    );
+    vault = app.server.addAccount('Vault', type: 'savings');
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+
+    expect(find.text('Transfer to Pillow'), findsOneWidget);
+    expect(app.field('Summer trip'), findsOneWidget);
+  });
+
+  for (final opening in [0, 24000]) {
+    testApp('a pot without transfers is deleted, opening amount $opening', (
+      tester,
+      app,
+    ) async {
+      final ids = add(app);
+      if (opening > 0) {
+        app.server.addOpening(SavingsTarget.goal(ids.laptop), opening);
+      }
+      await openSavings(app);
+      await openPot(app, 'Laptop');
+
+      expect(
+        find.text(
+          'To correct the opening amount, delete this and add it again. That '
+          'is possible until there is a change, a transfer or a new period.',
+        ),
+        opening > 0 ? findsOneWidget : findsNothing,
+      );
+      await app.tap(find.text('Delete the savings pot'));
+      await app.waitFor(find.text('Delete the savings pot?'));
+      expect(find.text('Undo'), findsNothing);
+      expect(find.text('Undo the change?'), findsNothing);
+      expect(
+        find.text('240.00 stays on the account and is not set aside any more.'),
+        opening > 0 ? findsOneWidget : findsNothing,
+      );
+      expect(find.widgetWithText(FilledButton, 'Delete'), findsOneWidget);
+      await app.submit();
+      await app.waitFor(find.text('The savings pot is deleted'));
+      await tester.pumpAndSettle();
+
+      expect(payloadOf(app)['itemId'], ids.laptop);
+      expect(find.byType(PotScreen), findsNothing);
+      expect(find.byType(SavingsSection), findsOneWidget);
+    });
+  }
+
+  testApp('a lost answer to the deletion of a pot leads back to the list', (
+    tester,
+    app,
+  ) async {
+    add(app);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Delete the savings pot'));
+    await app.waitFor(find.text('Delete the savings pot?'));
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('The savings pot is deleted'));
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PotScreen), findsNothing);
+  });
+
+  testApp('the cushion is deleted under its own name', (tester, app) async {
+    add(app);
+    await openSavings(app);
+    await openPot(app, 'Emergency cushion');
+    await app.tap(find.text('Delete the cushion'));
+
+    await app.waitFor(find.text('Delete the cushion?'));
+  });
+
+  testApp('a pot that was changed says to undo the changes first', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    app.server.addPlanVersion(
+      Goal(
+        name: 'Laptop',
+        accountId: ids.pillow,
+        kind: GoalKind.asap,
+        target: euros(1000),
+        contribution: euros(100),
+      ),
+      itemId: ids.laptop,
+      reason: 'Dearer',
+    );
     await openSavings(app);
     await openPot(app, 'Laptop');
 
+    expect(find.text('Delete the savings pot'), findsNothing);
+    expect(find.textContaining('cannot be deleted'), findsNothing);
     expect(
-      find.text('To correct the opening amount, delete this and add it again.'),
+      find.text('To delete this, first undo its changes in the plan history.'),
       findsOneWidget,
     );
-    await app.tap(find.text('Delete the savings pot'));
-    await app.waitFor(find.text('Undo the change?'));
-    await app.submit();
-    await app.waitFor(find.text('The change is undone'));
-
-    expect(payloadOf(app)['itemId'], ids.laptop);
+    await app.tap(find.text('Plan history'));
+    await app.waitFor(find.byType(PlanHistoryScreen));
   });
 
   testApp('a pot with transfers says that it cannot be deleted yet', (

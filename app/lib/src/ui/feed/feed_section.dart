@@ -25,6 +25,8 @@ import '../plan/line_card.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../read_whole.dart';
+import '../history/transaction_screen.dart';
+import '../savings/by_rule.dart';
 import '../savings/pot_screen.dart';
 import '../savings/savings_text.dart';
 import '../section.dart';
@@ -82,6 +84,7 @@ class FeedSection extends StatelessWidget {
             data.sentAfterLongOffline,
             data.confirmedPayment,
             data.joined,
+            data.takenBack,
           ]),
           builder: (context, _) => _buildFeed(
             context,
@@ -227,6 +230,33 @@ class FeedSection extends StatelessWidget {
 
         final savings = {for (final view in feed.savings) view.target: view};
 
+        final undone = data.takenBack.value;
+        final undoneOf = transactions
+            .where((transaction) => transaction.id == undone?.transactionId)
+            .firstOrNull;
+        final takenBack =
+            undone == null ||
+                undoneOf == null ||
+                feed.warnings.any(
+                  (warning) =>
+                      warning is SetAsideByRule &&
+                      warning.transactionId == undoneOf.id,
+                )
+            ? null
+            : TakenBackBlock(
+                data: data,
+                byRule: undone,
+                transaction: undoneOf,
+                onOpen: () => open(
+                  TransactionScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    id: undoneOf.id,
+                  ),
+                ),
+              );
+
         final top = [
           ?offline,
           // What was entered is not in the numbers.
@@ -249,6 +279,16 @@ class FeedSection extends StatelessWidget {
           ...reviewed,
           for (final payment in current.payments)
             ?_offer(context, payment, items, transactions, shown),
+          for (final warning in feed.warnings)
+            if (warning is SetAsideByRule)
+              SetAsideByRuleBlock(
+                key: ValueKey(warning.transactionId),
+                data: data,
+                byRule: warning,
+                savings: feed.savings,
+                isOffline: offlineSince != null,
+              ),
+          ?takenBack,
           // Until the queue is here too, there is nothing to open.
           if (current.reviewCount > 0 && data.isLoaded)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),

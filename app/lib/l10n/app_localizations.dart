@@ -4446,7 +4446,7 @@ abstract class AppLocalizations {
   /// No description provided for @potOpeningHint.
   ///
   /// In en, this message translates to:
-  /// **'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.'**
+  /// **'What is on this account for it now. It does not change “can spend”. To correct it, delete and add again: that is possible until there is a change, a transfer or a new period.'**
   String get potOpeningHint;
 
   /// No description provided for @potOpeningRefused.
@@ -4770,7 +4770,7 @@ abstract class AppLocalizations {
   /// No description provided for @potOpeningFix.
   ///
   /// In en, this message translates to:
-  /// **'To correct the opening amount, delete this and add it again.'**
+  /// **'To correct the opening amount, delete this and add it again. That is possible until there is a change, a transfer or a new period.'**
   String get potOpeningFix;
 
   /// No description provided for @potLeaveWarning.
@@ -4790,6 +4790,420 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the history of the account when there is a connection.'**
   String get transferLeaveWarningText;
+
+  /// No description provided for @potDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the savings pot?'**
+  String get potDeleteTitle;
+
+  /// No description provided for @cushionDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the cushion?'**
+  String get cushionDeleteTitle;
+
+  /// No description provided for @potDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from the plan. This stays in the plan history.'**
+  String get potDeleteText;
+
+  /// No description provided for @potDeleteMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} stays on the account and is not set aside any more.'**
+  String potDeleteMoney(String amount);
+
+  /// No description provided for @potDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings pot is deleted'**
+  String get potDeleted;
+
+  /// No description provided for @cushionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The cushion is deleted'**
+  String get cushionDeleted;
+
+  /// No description provided for @potDeleteChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'To delete this, first undo its changes in the plan history.'**
+  String get potDeleteChanged;
+
+  /// No description provided for @rules.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer rules'**
+  String get rules;
+
+  /// No description provided for @rulesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No rules yet} =1{1 rule} other{{count} rules}}'**
+  String rulesCount(int count);
+
+  /// No description provided for @rulesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A new transfer with exactly this amount is set aside without questions.'**
+  String get rulesNote;
+
+  /// No description provided for @rulesEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'If you always move the same amount to savings, a rule sets it aside without a review.'**
+  String get rulesEmptyText;
+
+  /// No description provided for @ruleAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a rule'**
+  String get ruleAdd;
+
+  /// No description provided for @ruleSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for {name}'**
+  String ruleSpoken(String amount, String name);
+
+  /// No description provided for @ruleRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to {to}'**
+  String ruleRoute(String from, String to);
+
+  /// No description provided for @ruleRouteAny.
+  ///
+  /// In en, this message translates to:
+  /// **'From any account to {to}'**
+  String ruleRouteAny(String to);
+
+  /// No description provided for @ruleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New rule'**
+  String get ruleNew;
+
+  /// No description provided for @ruleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule'**
+  String get ruleTitle;
+
+  /// No description provided for @ruleAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact amount'**
+  String get ruleAmount;
+
+  /// No description provided for @ruleAmountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the amount.'**
+  String get ruleAmountMissing;
+
+  /// No description provided for @ruleFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From account, if you like'**
+  String get ruleFrom;
+
+  /// No description provided for @ruleAnyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Any account'**
+  String get ruleAnyAccount;
+
+  /// No description provided for @ruleFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed if the savings account sends no notifications.'**
+  String get ruleFromHint;
+
+  /// No description provided for @ruleFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside for'**
+  String get ruleFor;
+
+  /// No description provided for @ruleTargetMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to set it aside for.'**
+  String get ruleTargetMissing;
+
+  /// No description provided for @ruleNoPots.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to save for on this account yet.'**
+  String get ruleNoPots;
+
+  /// No description provided for @ruleOnlyNew.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule works only for new transactions. What is recorded already does not change.'**
+  String get ruleOnlyNew;
+
+  /// No description provided for @ruleTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a rule with this amount and these accounts already, for {name}.'**
+  String ruleTaken(String name);
+
+  /// No description provided for @ruleSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a similar rule'**
+  String get ruleSimilar;
+
+  /// No description provided for @ruleSimilarText.
+  ///
+  /// In en, this message translates to:
+  /// **'{route}, for {name}. When both fit, the rule that names the account the money leaves works.'**
+  String ruleSimilarText(String route, String name);
+
+  /// No description provided for @ruleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule is saved'**
+  String get ruleSaved;
+
+  /// No description provided for @ruleLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule may have been added already'**
+  String get ruleLeaveWarning;
+
+  /// No description provided for @ruleIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'This rule does nothing'**
+  String get ruleIdle;
+
+  /// No description provided for @ruleIdleTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'What it sets aside for was deleted or is on another account now.'**
+  String get ruleIdleTarget;
+
+  /// No description provided for @ruleIdleAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Its account was deleted or is in the archive.'**
+  String get ruleIdleAccount;
+
+  /// No description provided for @ruleChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get ruleChange;
+
+  /// No description provided for @ruleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the rule'**
+  String get ruleDelete;
+
+  /// No description provided for @ruleDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the rule?'**
+  String get ruleDeleteTitle;
+
+  /// No description provided for @ruleDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'What it has set aside stays. New transfers will not be set aside by it.'**
+  String get ruleDeleteText;
+
+  /// No description provided for @ruleDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule is deleted'**
+  String get ruleDeleted;
+
+  /// No description provided for @ruleGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule cannot be saved'**
+  String get ruleGone;
+
+  /// No description provided for @ruleGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule, its account or what it sets aside for was deleted on another device.'**
+  String get ruleGoneText;
+
+  /// No description provided for @byRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside by rule'**
+  String get byRule;
+
+  /// No description provided for @byRuleUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel assignment'**
+  String get byRuleUndo;
+
+  /// No description provided for @byRuleUndoOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel assignment: {rule}'**
+  String byRuleUndoOf(String rule);
+
+  /// No description provided for @byRuleUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is not set aside any more'**
+  String byRuleUndone(String amount);
+
+  /// No description provided for @byRuleNowReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Say in \"Review\" what it was.'**
+  String get byRuleNowReview;
+
+  /// No description provided for @byRuleNowTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is just a transfer between your accounts now, nothing is spent.'**
+  String get byRuleNowTransfer;
+
+  /// No description provided for @byRuleNowSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts as an everyday expense now.'**
+  String get byRuleNowSpent;
+
+  /// No description provided for @byRuleNowCame.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts as everyday income now.'**
+  String get byRuleNowCame;
+
+  /// No description provided for @transferDeleteRule.
+  ///
+  /// In en, this message translates to:
+  /// **'A transfer rule fits this amount'**
+  String get transferDeleteRule;
+
+  /// No description provided for @transferDeleteRuleText.
+  ///
+  /// In en, this message translates to:
+  /// **'When you add them again, leave the expense as \"Everyday\". Otherwise the rule joins them again.'**
+  String get transferDeleteRuleText;
+
+  /// No description provided for @transferDeleteRuleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the rules'**
+  String get transferDeleteRuleOpen;
+
+  /// No description provided for @accountInUseRules.
+  ///
+  /// In en, this message translates to:
+  /// **'First delete these transfer rules in \"Savings\": {rules}.'**
+  String accountInUseRules(String rules);
+
+  /// No description provided for @accountInUseRule.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for {name}'**
+  String accountInUseRule(String amount, String name);
+
+  /// No description provided for @priorities.
+  ///
+  /// In en, this message translates to:
+  /// **'Order of priorities'**
+  String get priorities;
+
+  /// No description provided for @prioritiesText.
+  ///
+  /// In en, this message translates to:
+  /// **'What is cut last when a payout is short'**
+  String get prioritiesText;
+
+  /// No description provided for @prioritiesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'When a payout is short, cuts start from the end of the list. Drag a line or use the arrows.'**
+  String get prioritiesNote;
+
+  /// No description provided for @priorityUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {name} up'**
+  String priorityUp(String name);
+
+  /// No description provided for @priorityDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {name} down'**
+  String priorityDown(String name);
+
+  /// No description provided for @priorityPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: place {place} of {count}'**
+  String priorityPlace(String name, int place, int count);
+
+  /// No description provided for @priorityByDate.
+  ///
+  /// In en, this message translates to:
+  /// **'by date'**
+  String get priorityByDate;
+
+  /// No description provided for @prioritiesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the order'**
+  String get prioritiesSave;
+
+  /// No description provided for @prioritiesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The order is saved'**
+  String get prioritiesSaved;
+
+  /// No description provided for @prioritiesChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The order was changed on another device'**
+  String get prioritiesChanged;
+
+  /// No description provided for @prioritiesTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Show that order'**
+  String get prioritiesTheirs;
+
+  /// No description provided for @prioritiesMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get prioritiesMine;
+
+  /// No description provided for @prioritiesChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'First choose which order stays.'**
+  String get prioritiesChoose;
+
+  /// No description provided for @prioritiesRace.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has just saved an order. It will be here in a moment.'**
+  String get prioritiesRace;
+
+  /// No description provided for @ruleAmountTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another rule has this amount and these accounts already.'**
+  String get ruleAmountTaken;
 }
 
 class _AppLocalizationsDelegate

@@ -11,6 +11,8 @@ import '../screen_layout.dart';
 import '../seen_whole.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../savings/rule_text.dart';
+import '../savings/rules_screen.dart';
 import '../savings/savings_used.dart';
 import 'balance_effect.dart';
 import 'transaction_summary.dart';
@@ -157,8 +159,68 @@ class DeleteTransactionScreen extends StatelessWidget {
                 : texts.transferDeleteBoth,
             text: otherSide == null ? null : texts.transferDeleteApart,
           ),
+          if (otherSide != null)
+            _RuleNote(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              debit: transaction.minor < 0 ? transaction : otherSide,
+              credit: transaction.minor < 0 ? otherSide : transaction,
+            ),
         ],
       ),
     );
   }
+}
+
+/// A rule would join the two again. Nothing when there is none.
+class _RuleNote extends StatelessWidget {
+  const _RuleNote({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.debit,
+    required this.credit,
+  });
+
+  final UserData data;
+  final Currency currency;
+  final String timeZone;
+  final AccountTransaction debit;
+  final AccountTransaction credit;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.transferRules,
+    builder: (context, rules) {
+      final texts = AppLocalizations.of(context);
+      final rule = ruleFor(
+        rules.data ?? const [],
+        minor: credit.minor,
+        fromId: debit.accountId,
+        toId: credit.accountId,
+      );
+      if (rule == null) return const SizedBox.shrink();
+
+      return WarningBlock(
+        tone: Tone.info,
+        title: texts.transferDeleteRule,
+        text: texts.transferDeleteRuleText,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RulesScreen(
+                  data: data,
+                  currency: currency,
+                  timeZone: timeZone,
+                ),
+              ),
+            ),
+            child: Text(texts.transferDeleteRuleOpen),
+          ),
+        ],
+      );
+    },
+  );
 }

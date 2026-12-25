@@ -14,6 +14,7 @@ import '../money_text.dart';
 import '../payment/payment_screen.dart';
 import '../payment/period_payments.dart';
 import '../read_whole.dart';
+import '../savings/priorities_screen.dart';
 import '../section.dart';
 import '../theme.dart';
 import 'events_card.dart';
@@ -322,7 +323,8 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// Opens the history of the plan. Nothing before the first change.
+/// Opens the order of priorities and the history of the plan. Nothing before the
+/// first change.
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.data,
@@ -346,19 +348,33 @@ class _HistoryCard extends StatelessWidget {
         null => const SizedBox.shrink(),
         final last => AppCard(
           hasRows: true,
-          child: Entry(
-            title: texts.planHistory,
-            text: texts.planLastChange(
-              dayText(
-                context,
-                dayOf(inTimeZone(last.madeAt, timeZone)),
-                today: today,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.inline,
+            children: [
+              Entry(
+                title: texts.priorities,
+                text: texts.prioritiesText,
+                onTap: () => _open(
+                  context,
+                  PrioritiesScreen(data: data, timeZone: timeZone),
+                ),
               ),
-            ),
-            onTap: () => _open(
-              context,
-              PlanHistoryScreen(data: data, timeZone: timeZone),
-            ),
+              Entry(
+                title: texts.planHistory,
+                text: texts.planLastChange(
+                  dayText(
+                    context,
+                    dayOf(inTimeZone(last.madeAt, timeZone)),
+                    today: today,
+                  ),
+                ),
+                onTap: () => _open(
+                  context,
+                  PlanHistoryScreen(data: data, timeZone: timeZone),
+                ),
+              ),
+            ],
           ),
         ),
       },

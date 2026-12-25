@@ -68,8 +68,7 @@ String occurrenceText(
         Localizations.localeOf(context).toLanguageTag(),
       ).format(DateTime.utc(occurrence.year, occurrence.month));
 
-/// Null for what this version has no screens for: the order of priorities comes
-/// with its phase.
+/// Null without [data].
 String? planDataName(AppLocalizations texts, PlanItemData? data) =>
     switch (data) {
       MandatoryPayment(:final name) ||
@@ -81,10 +80,12 @@ String? planDataName(AppLocalizations texts, PlanItemData? data) =>
       EverydaySpending() => texts.payoutEveryday,
       PeopleLine() => texts.payoutLine,
       ReserveAccount() => texts.breakdownReserve,
-      _ => null,
+      Priorities() => texts.priorities,
+      null => null,
     };
 
-/// What an item says, without its name.
+/// What an item says, without its name. Nothing for the order of priorities: that
+/// is `orderText`.
 String planDataText(
   BuildContext context,
   PlanItemData data,

@@ -112,7 +112,8 @@ class PotHistory extends StatelessWidget {
     Transfer transfer,
     Map<String, AccountTransaction> byId,
   ) {
-    final (:debitId, :creditId, :otherAccountId, :assignment) = transfer;
+    final (:debitId, :creditId, :otherAccountId, :assignment, isByRule: _) =
+        transfer;
     if (assignment is! ToSavings) return null;
 
     final part = assignment.splits
@@ -125,9 +126,12 @@ class PotHistory extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final savings = shown.feed!.savings;
     final from = debit?.accountId ?? otherAccountId;
-    final to = savings.firstWhere((view) => view.target == target).accountId;
-    final isWhole = debitId != null && creditId != null;
     // The pot may have moved to another account since.
+    final to =
+        byId[creditId]?.accountId ??
+        otherAccountId ??
+        savings.firstWhere((view) => view.target == target).accountId;
+    final isWhole = debitId != null && creditId != null;
     final other = debit == null ? otherAccountId : otherAccountId ?? to;
     final day = dayText(context, side.occurredOn, today: dayOf(shown.now));
 

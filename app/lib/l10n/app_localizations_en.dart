@@ -2727,7 +2727,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potOpeningHint =>
-      'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.';
+      'What is on this account for it now. It does not change “can spend”. To correct it, delete and add again: that is possible until there is a change, a transfer or a new period.';
 
   @override
   String get potOpeningRefused =>
@@ -2935,7 +2935,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potOpeningFix =>
-      'To correct the opening amount, delete this and add it again.';
+      'To correct the opening amount, delete this and add it again. That is possible until there is a change, a transfer or a new period.';
 
   @override
   String get potLeaveWarning => 'It may have been added already';
@@ -2946,4 +2946,260 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get transferLeaveWarningText =>
       'Check the history of the account when there is a connection.';
+
+  @override
+  String get potDeleteTitle => 'Delete the savings pot?';
+
+  @override
+  String get cushionDeleteTitle => 'Delete the cushion?';
+
+  @override
+  String get potDeleteText =>
+      'It goes from the plan. This stays in the plan history.';
+
+  @override
+  String potDeleteMoney(String amount) {
+    return '$amount stays on the account and is not set aside any more.';
+  }
+
+  @override
+  String get potDeleted => 'The savings pot is deleted';
+
+  @override
+  String get cushionDeleted => 'The cushion is deleted';
+
+  @override
+  String get potDeleteChanged =>
+      'To delete this, first undo its changes in the plan history.';
+
+  @override
+  String get rules => 'Transfer rules';
+
+  @override
+  String rulesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rules',
+      one: '1 rule',
+      zero: 'No rules yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rulesNote =>
+      'A new transfer with exactly this amount is set aside without questions.';
+
+  @override
+  String get rulesEmptyText =>
+      'If you always move the same amount to savings, a rule sets it aside without a review.';
+
+  @override
+  String get ruleAdd => 'Add a rule';
+
+  @override
+  String ruleSpoken(String amount, String name) {
+    return '$amount for $name';
+  }
+
+  @override
+  String ruleRoute(String from, String to) {
+    return 'From $from to $to';
+  }
+
+  @override
+  String ruleRouteAny(String to) {
+    return 'From any account to $to';
+  }
+
+  @override
+  String get ruleNew => 'New rule';
+
+  @override
+  String get ruleTitle => 'Rule';
+
+  @override
+  String get ruleAmount => 'Exact amount';
+
+  @override
+  String get ruleAmountMissing => 'Enter the amount.';
+
+  @override
+  String get ruleFrom => 'From account, if you like';
+
+  @override
+  String get ruleAnyAccount => 'Any account';
+
+  @override
+  String get ruleFromHint =>
+      'Needed if the savings account sends no notifications.';
+
+  @override
+  String get ruleFor => 'Set aside for';
+
+  @override
+  String get ruleTargetMissing => 'Choose what to set it aside for.';
+
+  @override
+  String get ruleNoPots => 'There is nothing to save for on this account yet.';
+
+  @override
+  String get ruleOnlyNew =>
+      'The rule works only for new transactions. What is recorded already does not change.';
+
+  @override
+  String ruleTaken(String name) {
+    return 'There is a rule with this amount and these accounts already, for $name.';
+  }
+
+  @override
+  String get ruleSimilar => 'There is a similar rule';
+
+  @override
+  String ruleSimilarText(String route, String name) {
+    return '$route, for $name. When both fit, the rule that names the account the money leaves works.';
+  }
+
+  @override
+  String get ruleSaved => 'The rule is saved';
+
+  @override
+  String get ruleLeaveWarning => 'The rule may have been added already';
+
+  @override
+  String get ruleIdle => 'This rule does nothing';
+
+  @override
+  String get ruleIdleTarget =>
+      'What it sets aside for was deleted or is on another account now.';
+
+  @override
+  String get ruleIdleAccount => 'Its account was deleted or is in the archive.';
+
+  @override
+  String get ruleChange => 'Change';
+
+  @override
+  String get ruleDelete => 'Delete the rule';
+
+  @override
+  String get ruleDeleteTitle => 'Delete the rule?';
+
+  @override
+  String get ruleDeleteText =>
+      'What it has set aside stays. New transfers will not be set aside by it.';
+
+  @override
+  String get ruleDeleted => 'The rule is deleted';
+
+  @override
+  String get ruleGone => 'The rule cannot be saved';
+
+  @override
+  String get ruleGoneText =>
+      'The rule, its account or what it sets aside for was deleted on another device.';
+
+  @override
+  String get byRule => 'Set aside by rule';
+
+  @override
+  String get byRuleUndo => 'Cancel assignment';
+
+  @override
+  String byRuleUndoOf(String rule) {
+    return 'Cancel assignment: $rule';
+  }
+
+  @override
+  String byRuleUndone(String amount) {
+    return '$amount is not set aside any more';
+  }
+
+  @override
+  String get byRuleNowReview => 'Say in \"Review\" what it was.';
+
+  @override
+  String get byRuleNowTransfer =>
+      'It is just a transfer between your accounts now, nothing is spent.';
+
+  @override
+  String get byRuleNowSpent => 'It counts as an everyday expense now.';
+
+  @override
+  String get byRuleNowCame => 'It counts as everyday income now.';
+
+  @override
+  String get transferDeleteRule => 'A transfer rule fits this amount';
+
+  @override
+  String get transferDeleteRuleText =>
+      'When you add them again, leave the expense as \"Everyday\". Otherwise the rule joins them again.';
+
+  @override
+  String get transferDeleteRuleOpen => 'Open the rules';
+
+  @override
+  String accountInUseRules(String rules) {
+    return 'First delete these transfer rules in \"Savings\": $rules.';
+  }
+
+  @override
+  String accountInUseRule(String amount, String name) {
+    return '$amount for $name';
+  }
+
+  @override
+  String get priorities => 'Order of priorities';
+
+  @override
+  String get prioritiesText => 'What is cut last when a payout is short';
+
+  @override
+  String get prioritiesNote =>
+      'When a payout is short, cuts start from the end of the list. Drag a line or use the arrows.';
+
+  @override
+  String priorityUp(String name) {
+    return 'Move $name up';
+  }
+
+  @override
+  String priorityDown(String name) {
+    return 'Move $name down';
+  }
+
+  @override
+  String priorityPlace(String name, int place, int count) {
+    return '$name: place $place of $count';
+  }
+
+  @override
+  String get priorityByDate => 'by date';
+
+  @override
+  String get prioritiesSave => 'Save the order';
+
+  @override
+  String get prioritiesSaved => 'The order is saved';
+
+  @override
+  String get prioritiesChanged => 'The order was changed on another device';
+
+  @override
+  String get prioritiesTheirs => 'Show that order';
+
+  @override
+  String get prioritiesMine => 'Keep mine';
+
+  @override
+  String get prioritiesChoose => 'First choose which order stays.';
+
+  @override
+  String get prioritiesRace =>
+      'Another device has just saved an order. It will be here in a moment.';
+
+  @override
+  String get ruleAmountTaken =>
+      'Another rule has this amount and these accounts already.';
 }

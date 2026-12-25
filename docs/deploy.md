@@ -121,6 +121,7 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 | `e2e-android` | `./gradlew :app:lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
 | `web` | Web build, header check and the CSP check (§3) in a browser: Playwright opens the build served by the real server, so the headers are the real ones. It lives in `tool/web_check/` with its own `package-lock.json`, installed by `npm ci` |
 | `compat` | The previous release starts on the new schema (§3); its image is taken by the digest in the text of the release |
+| `macos` | The macOS app by `tool/build_macos.sh`, as in a release: SwiftPM packages such as PDFium are used only there. Only in a pull request that changes `pubspec.lock`, `app/pubspec.yaml`, `app/macos` or the script, else skipped. Not required for a merge: when no macOS runner has come in about 15 minutes, the run is cancelled by hand after the other jobs are done |
 | `image` | Builds the binaries, the web build and the image like `release.yml` and runs `tool/check_image.sh`: health, restart, SIGTERM, `vektor-admin`, no credentials in the environment or the arguments of the server. No scan and no push |
 
 Token permission: `contents: read`, not kept after checkout. No secrets are used, so fork pull requests run the same checks; runs of outside contributors need approval, and `pull_request_target` is not used. A new push cancels the older run only in pull requests.

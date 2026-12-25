@@ -172,6 +172,11 @@ void testUnpacker(
       unpack(await read('many.pdf')),
       throwsUnreadable(UnreadableReason.tooLarge),
     );
+    // Two million and one characters.
+    await expectLater(
+      unpack(await read('long.pdf')),
+      throwsUnreadable(UnreadableReason.tooLarge),
+    );
     // Files one in another.
     await expectLater(
       unpack(await read('nested.pdf')),

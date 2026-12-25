@@ -7,12 +7,19 @@ import 'pdfium.dart';
 
 /// Runs only in a `ParseRunner`: pdfium blocks, and the file can be hostile.
 class PdfiumReader implements PdfReader {
-  const PdfiumReader(this._pdfium, {required this.maxOutput});
+  const PdfiumReader(
+    this._pdfium, {
+    required this.maxOutput,
+    required this.maxCharacters,
+  });
 
   final Pdfium _pdfium;
 
-  /// For the attachments and the text of one file together, in bytes.
+  /// For the attachments of one file together, in bytes.
   final int maxOutput;
+
+  /// For all the pages of one file together.
+  final int maxCharacters;
 
   static const _maxAttachments = 100;
 
@@ -29,9 +36,10 @@ class PdfiumReader implements PdfReader {
     try {
       final document = _open(data, bytes.length, password);
       try {
-        final (attachments, left) = _attachments(document);
-
-        return PdfDoc(attachments: attachments, pages: _pages(document, left));
+        return PdfDoc(
+          attachments: _attachments(document),
+          pages: _pages(document),
+        );
       } finally {
         _pdfium.closeDocument(document);
       }
@@ -62,8 +70,7 @@ class PdfiumReader implements PdfReader {
     };
   }
 
-  /// Also how much of [maxOutput] is left.
-  (List<PdfAttachment>, int) _attachments(int document) {
+  List<PdfAttachment> _attachments(int document) {
     final count = _pdfium.attachmentCount(document);
     if (count > _maxAttachments) {
       throw const Unreadable(UnreadableReason.tooLarge);
@@ -89,7 +96,7 @@ class PdfiumReader implements PdfReader {
       attachments.add(PdfAttachment(_name(handle), bytes));
     }
 
-    return (attachments, left);
+    return attachments;
   }
 
   String _name(int attachment) {
@@ -106,8 +113,8 @@ class PdfiumReader implements PdfReader {
     ]);
   }
 
-  List<PdfPage> _pages(int document, int maxText) {
-    var left = maxText;
+  List<PdfPage> _pages(int document) {
+    var left = maxCharacters;
     final pages = <PdfPage>[];
 
     for (var i = 0; i < _pdfium.pageCount(document); i++) {
@@ -119,8 +126,7 @@ class PdfiumReader implements PdfReader {
         if (text == 0) throw const Unreadable(UnreadableReason.damaged);
 
         try {
-          // Two bytes for a character.
-          left -= _pdfium.charCount(text) * 2;
+          left -= _pdfium.charCount(text);
           if (left < 0) throw const Unreadable(UnreadableReason.tooLarge);
 
           pages.add(_page(page, text));

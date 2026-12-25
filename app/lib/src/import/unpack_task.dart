@@ -12,8 +12,12 @@ import 'signed_file.dart';
 /// "20 MB" of the spec.
 const maxStatementBytes = 20000000;
 
-/// Everything that comes out of one statement together.
+/// All the attachments of one statement together.
 const maxUnpackedBytes = 100 * 1024 * 1024;
+
+/// All the pages of one statement together: 10,000 lines of 200. A character
+/// takes much more memory than its bytes.
+const maxCharacters = 2000000;
 
 /// A statement in an attachment of an attachment in a container, and no deeper.
 const _maxDepth = 4;
@@ -31,6 +35,7 @@ Future<Unpacked> unpackStatement(
   final files = <UnpackedFile>[];
   var signature = SignatureCheck.none;
   var left = maxUnpackedBytes;
+  var charactersLeft = maxCharacters;
 
   Future<void> open(String? name, Uint8List bytes, int depth) async {
     if (depth > _maxDepth) throw const Unreadable(UnreadableReason.tooLarge);
@@ -52,8 +57,9 @@ Future<Unpacked> unpackStatement(
     final doc = await reader.open(bytes, password: password);
     files.add(PdfFile(name, doc.pages));
     for (final page in doc.pages) {
-      left -= page.runs.fold(0, (sum, run) => sum + run.text.length * 2);
+      charactersLeft -= page.runs.fold(0, (sum, run) => sum + run.text.length);
     }
+    if (charactersLeft < 0) throw const Unreadable(UnreadableReason.tooLarge);
 
     for (final attachment in doc.attachments) {
       left -= attachment.bytes.length;
@@ -126,7 +132,11 @@ class UnpackTask extends ParseTask<Unpacked> {
     void Function()? onStart,
   ) async {
     final reader = canHavePdf(bytes)
-        ? PdfiumReader(await loadPdfium(), maxOutput: maxUnpackedBytes)
+        ? PdfiumReader(
+            await loadPdfium(),
+            maxOutput: maxUnpackedBytes,
+            maxCharacters: maxCharacters,
+          )
         : null;
     onStart?.call();
 

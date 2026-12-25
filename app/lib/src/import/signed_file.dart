@@ -150,11 +150,25 @@ class SignedFile {
     return SignatureCheck(
       isTrue &&
               (attributes == null
-                  ? contentType == _data
+                  ? contentType == _data && !_isAttributes(content)
                   : _isAbout(attributes, digest, content, contentType))
           ? SignatureState.valid
           : SignatureState.invalid,
     );
+  }
+
+  /// Whether the [content] is the signed attributes of another container: then
+  /// they were signed, and not a file (RFC 5652, 11).
+  static bool _isAttributes(Uint8List content) {
+    if (content.firstOrNull != DerTag.set) return false;
+
+    try {
+      return Der.parse(content).children.any(
+        (attribute) => attribute.children.firstOrNull?.tag == DerTag.oid,
+      );
+    } on FormatException {
+      return false;
+    }
   }
 
   /// The signed attributes name the content: its kind and its digest.

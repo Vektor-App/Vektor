@@ -2,14 +2,15 @@ import 'dart:typed_data';
 
 /// One value of ASN.1 in DER, or in BER with a length that is left open: big
 /// files are signed that way. Only reads the structure. Throws a
-/// [FormatException] for what is cut off or nested too deep.
+/// [FormatException] for what is cut off, nested too deep, or has too many
+/// values.
 class Der {
-  Der._(this.tag, this.content, this.whole, this._depth);
+  Der._(this.tag, this.content, this.whole, this._depth, this._limit);
 
   /// The first value in [bytes].
-  factory Der.parse(Uint8List bytes) => Der._read(bytes, 0);
+  factory Der.parse(Uint8List bytes) => Der._read(bytes, 0, _Limit());
 
-  factory Der._read(Uint8List bytes, int depth) {
+  factory Der._read(Uint8List bytes, int depth, _Limit limit) {
     if (depth > _maxDepth || bytes.length < 2) throw const FormatException();
 
     final tag = bytes[0];
@@ -19,7 +20,7 @@ class Der {
     var start = 2;
     var length = bytes[1];
     if (length == 0x80) {
-      return Der._readOpen(bytes, depth);
+      return Der._readOpen(bytes, depth, limit);
     }
     if (length > 0x80) {
       final count = length & 0x7F;
@@ -37,16 +38,21 @@ class Der {
       Uint8List.sublistView(bytes, start, start + length),
       Uint8List.sublistView(bytes, 0, start + length),
       depth,
+      limit,
     );
   }
 
   /// Goes on up to two zeros.
-  factory Der._readOpen(Uint8List bytes, int depth) {
+  factory Der._readOpen(Uint8List bytes, int depth, _Limit limit) {
     if (bytes[0] & 0x20 == 0) throw const FormatException();
 
     var at = 2;
     while (!_isEnd(bytes, at)) {
-      at += Der._read(Uint8List.sublistView(bytes, at), depth + 1).whole.length;
+      at += Der._read(
+        Uint8List.sublistView(bytes, at),
+        depth + 1,
+        limit,
+      ).whole.length;
     }
 
     return Der._(
@@ -54,10 +60,15 @@ class Der {
       Uint8List.sublistView(bytes, 2, at),
       Uint8List.sublistView(bytes, 0, at + 2),
       depth,
+      limit,
     );
   }
 
   static const _maxDepth = 32;
+
+  /// 1 KB and the zero before it. The library reads a number of 9 MB by a call
+  /// for every part of it.
+  static const _maxInteger = 1025;
 
   final int tag;
   final Uint8List content;
@@ -65,6 +76,7 @@ class Der {
   /// With the tag and the length.
   final Uint8List whole;
   final int _depth;
+  final _Limit _limit;
 
   late final List<Der> children = _readChildren();
 
@@ -73,7 +85,13 @@ class Der {
 
     final children = <Der>[];
     for (var at = 0; at < content.length;) {
-      final child = Der._read(Uint8List.sublistView(content, at), _depth + 1);
+      if (_limit.values-- <= 0) throw const FormatException();
+
+      final child = Der._read(
+        Uint8List.sublistView(content, at),
+        _depth + 1,
+        _limit,
+      );
       children.add(child);
       at += child.whole.length;
     }
@@ -119,7 +137,11 @@ class Der {
   }
 
   BigInt get integer {
-    if (tag != DerTag.integer || content.isEmpty) throw const FormatException();
+    if (tag != DerTag.integer ||
+        content.isEmpty ||
+        content.length > _maxInteger) {
+      throw const FormatException();
+    }
 
     return BigInt.parse(hexOf(content), radix: 16);
   }
@@ -129,6 +151,12 @@ class Der {
 
     return bytes[at] == 0 && bytes[at + 1] == 0;
   }
+}
+
+/// How many more values can be taken out of one file: a file of 20 MB has room
+/// for ten million empty ones, and each takes memory.
+class _Limit {
+  var values = 100000;
 }
 
 abstract final class DerTag {

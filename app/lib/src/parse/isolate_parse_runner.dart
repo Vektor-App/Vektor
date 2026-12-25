@@ -49,10 +49,19 @@ class IsolateParseRunner implements ParseRunner {
       }
       if (!answer.isCompleted) answer.complete(message as TaskMessage?);
     });
-    final isolate = await Isolate.spawn(_perform, (
-      port.sendPort,
-      (json: jsonEncode(task.toJson()), files: task.files),
-    ), onExit: port.sendPort);
+    final Isolate isolate;
+    try {
+      isolate = await Isolate.spawn(_perform, (
+        port.sendPort,
+        (json: jsonEncode(task.toJson()), files: task.files),
+      ), onExit: port.sendPort);
+    } on Object {
+      // No isolate, so nothing will come to the port.
+      port.close();
+      exit.complete();
+      throw const ParseFailed();
+    }
+
     final timer = Timer(timeout, () {
       isolate.kill(priority: Isolate.immediate);
       if (!answer.isCompleted) answer.completeError(const ParseTimeout());

@@ -98,9 +98,10 @@ void main() {
       unpack(size: 60 * 1024 * 1024),
       throwsUnreadable(UnreadableReason.tooLarge),
     );
-    // Two bytes for a character.
+    // The text of both files.
+    expect((await unpack(text: 'a' * 1000000)).files, hasLength(4));
     await expectLater(
-      unpack(text: 'a' * (30 * 1024 * 1024)),
+      unpack(text: 'a' * 1000001),
       throwsUnreadable(UnreadableReason.tooLarge),
     );
   });

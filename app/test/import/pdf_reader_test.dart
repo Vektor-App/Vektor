@@ -23,12 +23,17 @@ class _StubPdfium implements Pdfium {
     this.attachmentSize = 1,
     this.width = 100,
     this.codes = const [],
+    this.pages = 1,
   });
 
   final int document;
   final int attachmentSize;
   final double width;
   final List<int> codes;
+  final int pages;
+
+  /// How many characters were asked for.
+  int read = 0;
 
   final blocks = <int, Uint8List>{};
   final opened = <String>{};
@@ -69,7 +74,7 @@ class _StubPdfium implements Pdfium {
   int lastError() => 4;
 
   @override
-  int pageCount(int document) => 1;
+  int pageCount(int document) => pages;
 
   @override
   int loadPage(int document, int index) {
@@ -102,7 +107,11 @@ class _StubPdfium implements Pdfium {
   int charCount(int text) => codes.length;
 
   @override
-  int charCode(int text, int index) => codes[index];
+  int charCode(int text, int index) {
+    read++;
+
+    return codes[index];
+  }
 
   @override
   bool isGenerated(int text, int index) => false;
@@ -125,7 +134,7 @@ class _StubPdfium implements Pdfium {
 
 Future<void> main() async {
   final pdfium = await loadPdfium();
-  final reader = PdfiumReader(pdfium, maxOutput: 1000000);
+  final reader = PdfiumReader(pdfium, maxOutput: 1000000, maxCharacters: 1000);
 
   group('PdfiumReader', () {
     testReader(reader, _read);
@@ -142,13 +151,19 @@ Future<void> main() async {
       expect(turned.runs[1].left, closeTo(842 - 64, 1.5));
     });
 
-    test('the attachments and the text have one limit', () async {
+    test('the attachments and the text have a limit each', () async {
       final bytes = _read('attachments.pdf');
-      final text = table.fold(0, (sum, row) => sum + row.$1.length * 2);
+      PdfiumReader limited(int output, int characters) =>
+          PdfiumReader(pdfium, maxOutput: output, maxCharacters: characters);
 
-      for (final limit in [csv.length - 1, csv.length + text - 1]) {
+      // More than the letters: pdfium also counts the spaces that it adds.
+      expect((await limited(csv.length, 100).open(bytes)).pages, hasLength(1));
+      for (final reader in [
+        limited(csv.length - 1, 100),
+        limited(csv.length, table.fold(-1, (sum, row) => sum + row.$1.length)),
+      ]) {
         await expectLater(
-          PdfiumReader(pdfium, maxOutput: limit).open(bytes),
+          reader.open(bytes),
           throwsA(
             isA<Unreadable>().having(
               (e) => e.reason,
@@ -156,11 +171,28 @@ Future<void> main() async {
               UnreadableReason.tooLarge,
             ),
           ),
-          reason: '$limit',
         );
       }
     });
   });
+
+  test(
+    'the characters of all the pages are counted before they are read',
+    () async {
+      final stub = _StubPdfium(codes: List.filled(3, 0x41), pages: 2);
+      Future<PdfDoc> open(int limit) => PdfiumReader(
+        stub,
+        maxOutput: 100,
+        maxCharacters: limit,
+      ).open(utf8.encode('%PDF-'));
+
+      expect((await open(6)).pages, hasLength(2));
+      stub.read = 0;
+      await expectLater(open(5), throwsA(isA<Unreadable>()));
+      expect(stub.read, 3);
+      expect(stub.opened, isEmpty);
+    },
+  );
 
   test(
     'test_pdf_password_is_wiped: nothing stays in the memory of pdfium',
@@ -170,6 +202,7 @@ Future<void> main() async {
         final opened = PdfiumReader(
           stub,
           maxOutput: 100,
+          maxCharacters: 100,
         ).open(utf8.encode('%PDF-'), password: password);
 
         if (document == 0) {
@@ -189,7 +222,11 @@ Future<void> main() async {
     final stub = _StubPdfium(attachmentSize: 1 << 40);
 
     await expectLater(
-      PdfiumReader(stub, maxOutput: 100).open(utf8.encode('%PDF-')),
+      PdfiumReader(
+        stub,
+        maxOutput: 100,
+        maxCharacters: 100,
+      ).open(utf8.encode('%PDF-')),
       throwsA(isA<Unreadable>()),
     );
     expect(stub.biggest, lessThan(100));
@@ -202,7 +239,11 @@ Future<void> main() async {
       final stub = _StubPdfium(width: size);
 
       await expectLater(
-        PdfiumReader(stub, maxOutput: 100).open(utf8.encode('%PDF-')),
+        PdfiumReader(
+          stub,
+          maxOutput: 100,
+          maxCharacters: 100,
+        ).open(utf8.encode('%PDF-')),
         throwsA(
           isA<Unreadable>().having(
             (e) => e.reason,
@@ -219,6 +260,7 @@ Future<void> main() async {
     final doc = await PdfiumReader(
       _StubPdfium(codes: [0x41, 0, 0xFFFFFFFF, 0x1F600, 10, 0x42]),
       maxOutput: 100,
+      maxCharacters: 100,
     ).open(utf8.encode('%PDF-'));
 
     expect(doc.pages.single.runs.map((run) => run.text), ['A😀', 'B']);

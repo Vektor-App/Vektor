@@ -150,6 +150,8 @@ def twice(data):
 save("bomb.pdf", pdf([(b"", b"")], [(b"a", twice(b"0" * (101 * 1024 * 1024)))]))
 # 100 MB of commands that do nothing: seconds of one call of pdfium.
 save("slow.pdf", pdf([(twice(b"q Q " * 25_000_000), b"")]))
+# More than two million characters in a few KB.
+save("long.pdf", pdf([(twice(b"BT /F1 1 Tf %s ET" % (b"(%s) Tj " % (b"a" * 100) * 20_001)), b"")]))
 save(
     "many.pdf",
     pdf([(b"", b"")], [(b"%d" % i, file_stream(b"0")) for i in range(101)]),
@@ -177,7 +179,7 @@ with tempfile.TemporaryDirectory() as directory:
             "-keyout", str(tmp / f"{name}.key"), "-out", str(tmp / f"{name}.crt"),
         )  # fmt: skip
 
-    def sign(file, key, *options, detached=False):
+    def sign(file, key, *options, detached=False, content=content):
         openssl(
             "cms", "-sign", "-binary", "-in", str(content),
             "-signer", str(tmp / f"{key}.crt"), "-inkey", str(tmp / f"{key}.key"),
@@ -189,6 +191,10 @@ with tempfile.TemporaryDirectory() as directory:
     # Every length is left open, the way big files are signed.
     sign("rsa_stream.p7s", "rsa", "-md", "sha512", "-stream")
     sign("rsa_no_attributes.p7s", "rsa", "-md", "sha256", "-noattr")
+    # Begins with the byte of a set in ASN.1.
+    digit = tmp / "digit"
+    digit.write_bytes(b"1;2026-12-01;-23.60\n")
+    sign("digit.p7s", "rsa", "-md", "sha256", "-noattr", content=digit)
     sign("ec_key_id.p7s", "ec", "-md", "sha384", "-keyid")
     sign("no_certificate.p7s", "rsa", "-md", "sha256", "-nocerts")
     sign("sha1.p7s", "rsa", "-md", "sha1")

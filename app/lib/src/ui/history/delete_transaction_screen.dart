@@ -79,6 +79,12 @@ class DeleteTransactionScreen extends StatelessWidget {
     final purpose = changes.whereType<AssignmentChange>().firstOrNull?.became;
     // From a savings pot, also when it is a transfer that has one side.
     final isPurchase = otherSide == null && isTaken(purpose);
+    // To one, but not from an own account, as far as it is known.
+    final isGift =
+        otherSide == null &&
+        transaction.minor > 0 &&
+        purpose is ToSavings &&
+        purpose.from != MoneyOrigin.own;
 
     return FeedDataBuilder(
       data: data,
@@ -91,7 +97,7 @@ class DeleteTransactionScreen extends StatelessWidget {
           otherSideId: otherSide?.id,
         ),
         header: (_) => BackHeader(
-          title: transaction.isTransfer && !isPurchase
+          title: transaction.isTransfer && !isPurchase && !isGift
               ? texts.transferDeleteTitle
               : texts.transactionDeleteTitle,
         ),

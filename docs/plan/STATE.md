@@ -293,6 +293,7 @@
 | 2026-12-25 | The page of the transaction shows the answer and changes it; money from outside is named so instead of "Transfer" | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | The hint of the everyday spending leaves out what waits in the review (AC-191); in the balances, in "can spend" and in what is spent in the current period it stays | orchestrator, to be confirmed by the user | docs/design.md §7 |
 | 2026-12-25 | An expense that is said to be a payment takes the place of the transaction or of the mark that paid it before, which waits in the review again if it had waited there; the app offers only payments that are not paid, or paid without a transaction | orchestrator, to be confirmed by the user | docs/design.md §4.1 |
+| 2026-12-25 | When a payment is unpaid again, or paid with another transaction, its expense goes back to none or to `Everyday`; one that had any other purpose before waits in the review, whatever its amount: that purpose is not restored | orchestrator, to be confirmed by the user | docs/design.md §4.3 |
 | 2026-12-25 | "What it is" of a new entry stays "Everyday" and "Review later" (with pots also "From a savings pot"): everything else is said in the review or on the screen of the transaction | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | "Keep as large" is called "Other large", as in the pictures and in "What was it?" | orchestrator, to be confirmed by the user | docs/ui.md |
 

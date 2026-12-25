@@ -1956,7 +1956,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionLockedPayment =>
-      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.';
+      'It is a paid payment. Change what it was first: the payment becomes unpaid then.';
 
   @override
   String get transactionLockedTransfer =>
@@ -4935,4 +4935,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String wordIsName(String word) {
     return '“$word” is a name: enter such transactions by hand, or paste another sample.';
   }
+
+  @override
+  String get assignPaymentsHidden => 'Not in the list';
+
+  @override
+  String get assignPaymentsMarked => 'Every payment is marked already';
+
+  @override
+  String assignPaymentHidden(String name, String state) {
+    return '$name: $state.';
+  }
+
+  @override
+  String get assignPaidElse => 'Paid with another transaction';
+
+  @override
+  String get assignPaymentsHiddenText =>
+      'To choose such a payment, mark it as unpaid in the Plan section first.';
+
+  @override
+  String get assignNothingToChoose => 'There is nothing to choose.';
 }

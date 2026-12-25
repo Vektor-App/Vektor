@@ -16,8 +16,8 @@ typedef WhichOption = ({
   String name,
   String note,
 
-  /// What it does, shown when it is chosen.
-  Widget effect,
+  /// What it does, shown when it is chosen. Null: nothing new.
+  Widget? effect,
 });
 
 /// Which event or which payment the transaction was for. Closes with the
@@ -28,7 +28,9 @@ class WhichScreen extends StatefulWidget {
     required this.title,
     required this.subtitle,
     required this.options,
+    required this.current,
     required this.selected,
+    this.hidden,
     super.key,
   });
 
@@ -37,8 +39,14 @@ class WhichScreen extends StatefulWidget {
   final String subtitle;
   final List<WhichOption> options;
 
+  /// The number in [options] of what was said before.
+  final int? current;
+
   /// Its number in [options]. Null: the user chooses.
   final int? selected;
+
+  /// Says what is not in the [options], and why.
+  final Widget? hidden;
 
   @override
   State<WhichScreen> createState() => _WhichScreenState();
@@ -50,16 +58,23 @@ class _WhichScreenState extends State<WhichScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final WhichScreen(:subject, :title, :subtitle, :options) = widget;
+    final WhichScreen(:subject, :title, :subtitle, :options, :current) = widget;
     final selected = _selected;
     final option = selected == null ? null : options[selected];
+    final missing = options.isEmpty
+        ? texts.assignNothingToChoose
+        : option == null
+        ? texts.assignMissing
+        : selected == current
+        ? texts.planUnchanged
+        : null;
 
     return CommandForm(
       data: subject.data,
-      command: option == null
-          ? null
-          : (id) => subject.command(id, option.assignment),
-      missing: option == null ? texts.assignMissing : null,
+      command: missing == null
+          ? (id) => subject.command(id, option!.assignment)
+          : null,
+      missing: missing,
       header: (_) => BackHeader(title: title, subtitle: subtitle),
       label: texts.save,
       runningLabel: texts.saving,
@@ -67,23 +82,26 @@ class _WhichScreenState extends State<WhichScreen> {
       onDone: () => Navigator.of(context).pop(option!.assignment),
       builder: (_, _) => [
         SubjectBlock(subject: subject),
-        AppCard(
-          hasRows: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.inline,
-            children: [
-              for (final (index, option) in options.indexed)
-                ChoiceOption(
-                  label: option.name,
-                  note: option.note,
-                  isSelected: index == selected,
-                  onTap: () => setState(() => _selected = index),
-                ),
-            ],
+        if (options.isNotEmpty)
+          AppCard(
+            hasRows: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.inline,
+              children: [
+                for (final (index, option) in options.indexed)
+                  ChoiceOption(
+                    label: option.name,
+                    note: option.note,
+                    isSelected: index == selected,
+                    onTap: () => setState(() => _selected = index),
+                  ),
+              ],
+            ),
           ),
-        ),
         ?option?.effect,
+
+        ?widget.hidden,
       ],
     );
   }

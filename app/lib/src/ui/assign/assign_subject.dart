@@ -109,6 +109,13 @@ class AssignSubject {
       if (view.accountId == accountId) view,
   ];
 
+  /// What came to an account with savings, without its other side.
+  bool get canBeSaved =>
+      !isExpense &&
+      !isWhole &&
+      account != null &&
+      potsOn(transaction.accountId).isNotEmpty;
+
   /// What a difference was is recorded first.
   List<SavingsView> spendableOn(String? accountId) =>
       transaction.kind == TransactionKind.discrepancy
@@ -136,15 +143,28 @@ class AssignSubject {
 
   /// Those that this expense can have paid, also the one that it has.
   List<PaymentView> get payments => [
-    if (isExpense && isInPlan)
-      for (final payment
-          in shown.feed?.current.payments ?? const <PaymentView>[])
-        if (payment.mark == PaymentMark.unpaid ||
-            payment.mark == PaymentMark.paid &&
-                (payment.transactionId == null ||
-                    payment.transactionId == transaction.id))
-          payment,
+    for (final payment in _allPayments)
+      if (_canHavePaid(payment)) payment,
   ];
+
+  /// The others: the user has said something else about them.
+  List<PaymentView> get markedPayments => [
+    for (final payment in _allPayments)
+      if (!_canHavePaid(payment)) payment,
+  ];
+
+  bool get hasPayments => _allPayments.isNotEmpty;
+
+  List<PaymentView> get _allPayments => isExpense && isInPlan
+      ? shown.feed?.current.payments ?? const []
+      : const [];
+
+  bool _canHavePaid(PaymentView payment) => switch (payment.mark) {
+    PaymentMark.unpaid => true,
+    PaymentMark.paid =>
+      payment.transactionId == null || payment.transactionId == transaction.id,
+    _ => false,
+  };
 
   /// The day of the payout that this inflow can be. Null: it cannot be one.
   LocalDate? get payout {

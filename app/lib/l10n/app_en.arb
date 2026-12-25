@@ -1288,7 +1288,7 @@
   "transactionLockedPayout": "It is a payout: the plan is counted from it.",
   "transactionLockedPayoutOpen": "It is the payout of this period. Its amount and its transaction are corrected on its page.",
   "transactionLockedPayoutClosed": "It is the payout of a closed period: it cannot be corrected any more.",
-  "transactionLockedPayment": "It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.",
+  "transactionLockedPayment": "It is a paid payment. Change what it was first: the payment becomes unpaid then.",
   "transactionLockedTransfer": "It is one side of a transfer between your accounts.",
   "transactionLockedMerged": "Other records of the same transaction are joined with it.",
   "transactionLockedOther": "That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.",
@@ -3579,5 +3579,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "assignPaymentsHidden": "Not in the list",
+  "assignPaymentsMarked": "Every payment is marked already",
+  "assignPaymentHidden": "{name}: {state}.",
+  "@assignPaymentHidden": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "assignPaidElse": "Paid with another transaction",
+  "assignPaymentsHiddenText": "To choose such a payment, mark it as unpaid in the Plan section first.",
+  "assignNothingToChoose": "There is nothing to choose."
 }

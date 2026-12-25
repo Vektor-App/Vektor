@@ -94,4 +94,84 @@ void main() {
 
     await closeApp(tester);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('S-7k a gift goes from the review to a pot, the contribution '
+      'stays', (tester) async {
+    final client = http.Client();
+    addTearDown(client.close);
+    final login = 'alex-${SecureRandomSource().uuid()}';
+    final other = await seed(client, login);
+    final eur = currencies['EUR']!;
+    CommandId id() => CommandId.random(SecureRandomSource());
+    Future<SyncBatch> sync() => other.sync(0, todayOfUser(), Duration.zero);
+    Future<SavingsView> laptop() async => (await sync()).feed!.savings.single;
+    await other.command(
+      CreateAccount(
+        id(),
+        name: 'Pillow',
+        type: AccountType.savings,
+        currencyRole: CurrencyRole.primary,
+        balance: Money(0, eur),
+      ),
+    );
+    final pillow =
+        (await sync()).changes
+                .singleWhere(
+                  (change) =>
+                      change.entity == 'accounts' &&
+                      change.row!['name'] == 'Pillow',
+                )
+                .row!['id']!
+            as String;
+    await other.command(
+      AddPlanItem(
+        id(),
+        data: Goal(
+          name: 'Laptop',
+          accountId: pillow,
+          target: Money(200000, eur),
+          kind: GoalKind.asap,
+          contribution: Money(30000, eur),
+        ),
+        effectiveFrom: todayOfUser(),
+      ),
+    );
+    await client.post(
+      Uri.parse('$seedAddress/payouts'),
+      body: jsonEncode({'login': login, 'date': '${todayOfUser()}'}),
+    );
+    await other.command(
+      RecordTransaction(
+        id(),
+        accountId: pillow,
+        amount: Money(50000, eur),
+        occurredAt: DateTime.now().toUtc(),
+        intent: EntryIntent.review,
+      ),
+    );
+    expect((await laptop()).left.minor, 30000);
+
+    Future<void> tap(String text) async {
+      await waitFor(tester, find.text(text));
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await openApp(tester, login);
+    await tap('1 thing to review');
+    await tap('To a savings pot or the cushion');
+    await tap('Money from outside');
+    await tap('Save');
+    await waitFor(tester, find.text('+500.00: set aside, money from outside'));
+    await waitFor(tester, find.text('Nothing to review'));
+
+    final SavingsView(:accumulated, :deposited, :left) = await laptop();
+    expect(accumulated.minor, 50000);
+    expect(deposited.minor, 0);
+    expect(left.minor, 30000);
+
+    await closeApp(tester);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

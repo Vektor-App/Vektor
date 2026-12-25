@@ -68,35 +68,46 @@ FeedView assignFeed(
   num lineLeft = 180,
   LocalDate? payout,
   List<Suggestion> suggestions = const [],
+  List<CoveredExpense> expenses = const [],
+  Map<String, (PaymentMark, String?)> marks = const {},
+  LocalDate? start,
 }) {
   final all = withForecast(feed);
-  final CurrentPeriodView(:kind, :start, :balances) = all.current;
-  PaymentView payment(String id, num amount, int day, PaymentMark mark) =>
-      PaymentView(
-        itemId: id,
-        occurrence: LocalDate(2026, 12, day),
-        amount: euros(amount),
-        mark: mark,
-        transactionId: mark == PaymentMark.paid ? ids.gym : null,
-      );
+  final CurrentPeriodView(:kind, :balances) = all.current;
+  PaymentView payment(String id, num amount, int day) {
+    final (mark, transactionId) =
+        marks[id] ??
+        (id == ids.gym
+            ? (PaymentMark.paid, ids.gym)
+            : (PaymentMark.unpaid, null));
+
+    return PaymentView(
+      itemId: id,
+      occurrence: LocalDate(2026, 12, day),
+      amount: euros(amount),
+      mark: mark,
+      transactionId: transactionId,
+    );
+  }
 
   return FeedView(
     rev: all.rev,
     computedFor: all.computedFor,
     current: CurrentPeriodView(
       kind: kind,
-      start: start,
+      start: start ?? all.current.start,
       balances: balances,
       payments: [
-        payment(ids.gym, 30, 20, PaymentMark.paid),
-        payment(ids.boiler, 120, 23, PaymentMark.unpaid),
-        payment(ids.internet, 40, 28, PaymentMark.unpaid),
+        payment(ids.gym, 30, 20),
+        payment(ids.boiler, 120, 23),
+        payment(ids.internet, 40, 28),
       ],
       reserve: ReserveView(
         accountId: ids.card,
         amount: euros(100),
         line: euros(300),
         lineLeft: euros(lineLeft),
+        expenses: expenses,
       ),
     ),
     canSpend: canSpendOf(

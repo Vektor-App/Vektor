@@ -1958,7 +1958,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionLockedPayment =>
-      'Это оплаченный платёж. Если это ошибка, отметьте его неоплаченным в разделе «План».';
+      'Это оплаченный платёж. Сначала измените, что это было: платёж тогда станет неоплаченным.';
 
   @override
   String get transactionLockedTransfer =>
@@ -2861,7 +2861,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get splitUnconfirmed =>
-      'Возможно, он уже сохранён. Повторите, чтобы узнать: дважды он не сохранится.';
+      'Возможно, это уже сохранено. Повторите, чтобы узнать: дважды это не сохранится.';
 
   @override
   String get entryTransfer => 'Перевод';
@@ -4929,4 +4929,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String wordIsName(String word) {
     return '«$word» это название: такие операции вводите вручную или вставьте другой пример.';
   }
+
+  @override
+  String get assignPaymentsHidden => 'Нет в списке';
+
+  @override
+  String get assignPaymentsMarked => 'Все платежи уже отмечены';
+
+  @override
+  String assignPaymentHidden(String name, String state) {
+    return '$name: $state.';
+  }
+
+  @override
+  String get assignPaidElse => 'Оплачен другой операцией';
+
+  @override
+  String get assignPaymentsHiddenText =>
+      'Чтобы выбрать такой платёж, сначала отметьте его неоплаченным в разделе «План».';
+
+  @override
+  String get assignNothingToChoose => 'Выбирать не из чего.';
 }

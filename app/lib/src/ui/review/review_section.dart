@@ -346,6 +346,12 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                           texts.paymentKind.toLowerCase(),
                     _ => null,
                   },
+                  byReserve: shown.feed?.current.reserve?.expenses
+                      .where(
+                        (expense) => expense.transactionId == transaction.id,
+                      )
+                      .firstOrNull
+                      ?.byReserve,
                   recoveryDate: purpose is! FromCushion
                       ? null
                       : takenOf(events, transfers)
@@ -451,9 +457,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
       else if (isExpense)
         choice(const LargeOther(), texts.reviewKeepLarge),
       if (subject.events.isNotEmpty) step(openWhichEvent, texts.eventKind),
-      if (subject.payments.isNotEmpty)
-        step(openWhichPayment, texts.paymentKind),
+      if (subject.hasPayments) step(openWhichPayment, texts.paymentKind),
       if (subject.payout != null) step(openPayout, texts.assignPayout),
+      if (subject.canBeSaved) step(openInflowSplit, texts.assignSavings),
       if (!isExpense && !isWhole)
         choice(const OtherIncome(), texts.reviewKeepIncome),
       if (!isWhole) choice(const Everyday(), texts.reviewEveryday),

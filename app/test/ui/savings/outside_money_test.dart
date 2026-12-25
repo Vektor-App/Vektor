@@ -80,6 +80,43 @@ void main() {
         Split(SavingsTarget.goal(ids.laptop), euros(100)),
       ], from: from).toJson();
 
+  testApp('S-7k the history of the pot does not call it a transfer until that '
+      'is said', (tester, app) async {
+    _addCredit(app, add(app));
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.waitFor(find.text('Change where it goes'));
+
+    expect(find.text('Set aside'), findsOneWidget);
+    expect(find.text('Transfer'), findsNothing);
+  });
+
+  for (final (from, title) in [
+    (null, 'Delete the transaction?'),
+    (MoneyOrigin.outside, 'Delete the transaction?'),
+    (MoneyOrigin.own, 'Delete the transfer?'),
+  ]) {
+    testApp('S-7k it is deleted under its name: ${from?.name}', (
+      tester,
+      app,
+    ) async {
+      final ids = add(app);
+      final id = _addCredit(app, ids, from: from);
+      app.server.correct(
+        id,
+        'assignment',
+        null,
+        ToSavings([
+          Split(SavingsTarget.goal(ids.laptop), euros(100)),
+        ], from: from).toJson(),
+      );
+      await openPage(app);
+      await app.tap(find.text('Delete'));
+
+      await app.waitFor(find.text(title));
+    });
+  }
+
   testApp('S-7k AC-200 a credit alone is not saved until it is said where the '
       'money is from', (tester, app) async {
     final ids = add(app);

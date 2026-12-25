@@ -3217,7 +3217,7 @@ abstract class AppLocalizations {
   /// No description provided for @transactionLockedPayment.
   ///
   /// In en, this message translates to:
-  /// **'It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.'**
+  /// **'It is a paid payment. Change what it was first: the payment becomes unpaid then.'**
   String get transactionLockedPayment;
 
   /// No description provided for @transactionLockedTransfer.
@@ -8072,6 +8072,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{word}” is a name: enter such transactions by hand, or paste another sample.'**
   String wordIsName(String word);
+
+  /// No description provided for @assignPaymentsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the list'**
+  String get assignPaymentsHidden;
+
+  /// No description provided for @assignPaymentsMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Every payment is marked already'**
+  String get assignPaymentsMarked;
+
+  /// No description provided for @assignPaymentHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {state}.'**
+  String assignPaymentHidden(String name, String state);
+
+  /// No description provided for @assignPaidElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid with another transaction'**
+  String get assignPaidElse;
+
+  /// No description provided for @assignPaymentsHiddenText.
+  ///
+  /// In en, this message translates to:
+  /// **'To choose such a payment, mark it as unpaid in the Plan section first.'**
+  String get assignPaymentsHiddenText;
+
+  /// No description provided for @assignNothingToChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to choose.'**
+  String get assignNothingToChoose;
 }
 
 class _AppLocalizationsDelegate

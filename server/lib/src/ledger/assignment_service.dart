@@ -158,11 +158,17 @@ class AssignmentService {
   }
 
   /// It is not `PaymentPaid` any more. What waited in the queue before waits
-  /// again, what the user had marked as everyday stays so.
+  /// again, what the user had marked as everyday stays so. Any other purpose has
+  /// effects that may not fit any more: the user decides again.
   Future<void> undoPayment(ScopedDb db, String transactionId) async {
     final before = await findPreviousAssignment(db, transactionId);
+    final isEveryday = before is Everyday;
 
-    await _replace(db, transactionId, before is Everyday ? before : null);
+    await _replace(db, transactionId, isEveryday ? before : null);
+
+    if (before != null && !isEveryday) {
+      await putInReview(db, [transactionId], newId: _random.uuid());
+    }
   }
 
   /// It is not the inflow of a payout any more, but what it was before.

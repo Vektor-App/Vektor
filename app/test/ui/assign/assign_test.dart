@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/src/ui/assign/assign_screen.dart';
 import 'package:vektor_app/src/ui/assign/own_transfer_screen.dart';
 import 'package:vektor_app/src/ui/assign/which_screen.dart';
+import 'package:vektor_app/src/ui/choice_screen.dart';
+import 'package:vektor_app/src/ui/entry/closed_period.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/payout/confirm_payout_screen.dart';
@@ -14,8 +16,11 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 import '../plan/plan_support.dart' show loseAnswer, payloadOf, type;
+import '../savings/savings_support.dart';
 import 'assign_screen_support.dart';
 import 'assign_support.dart';
+
+typedef Json = Map<String, Object?>;
 
 void main() {
   const saved = 'Saved';
@@ -136,6 +141,130 @@ void main() {
     });
   });
 
+  group('a payment that is marked already', () {
+    const how =
+        'To choose such a payment, mark it as unpaid in the Plan section first.';
+
+    testApp('is named under the list, and the only one left is not chosen', (
+      tester,
+      app,
+    ) async {
+      final ids = addPlan(app);
+      addExpense(app, ids.card, -3000);
+      app.server.editFeed = (feed) => assignFeed(
+        feed,
+        ids,
+        marks: {ids.boiler: (PaymentMark.skipped, null)},
+      );
+      await openReviewTab(app);
+      await app.tap(find.text('Mandatory payment'));
+      await app.waitFor(find.byType(WhichScreen));
+      await tester.pumpAndSettle();
+
+      expect(optionsOf(tester), ['Internet']);
+      expect(find.text('Not in the list'), findsOneWidget);
+      expect(
+        find.text(
+          'Gym: paid with another transaction.\n'
+          'Boiler: skipped in this period.\n$how',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Choose what it was.'), findsOneWidget);
+      expect(app.canSubmit, isFalse);
+
+      await app.tap(find.text('Internet'));
+      expect(app.canSubmit, isTrue);
+    });
+
+    testApp('every one of them: the answer stays and says so', (
+      tester,
+      app,
+    ) async {
+      final ids = addPlan(app);
+      addExpense(app, ids.card, -3000);
+      app.server.editFeed = (feed) => assignFeed(
+        feed,
+        ids,
+        marks: {
+          ids.boiler: (PaymentMark.paid, ids.gift),
+          ids.internet: (PaymentMark.outside, null),
+        },
+      );
+      await openReviewTab(app);
+      await app.waitFor(find.text('Mandatory payment'));
+      await openElse(app);
+      expect(find.text('Every payment is marked already'), findsOneWidget);
+
+      await app.tap(find.text('Mandatory payment'));
+      await app.waitFor(find.byType(WhichScreen));
+      await tester.pumpAndSettle();
+      expect(optionsOf(tester), isEmpty);
+      expect(
+        find.text(
+          'Gym: paid with another transaction.\n'
+          'Boiler: paid with another transaction.\n'
+          'Internet: paid with other money.\n$how',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('There is nothing to choose.'), findsOneWidget);
+      expect(app.canSubmit, isFalse);
+    });
+
+    testApp('all are there: the only one is chosen', (tester, app) async {
+      final ids = addPlan(app);
+      addExpense(app, ids.card, -3000);
+      app.server.editFeed = (feed) {
+        final all = assignFeed(feed, ids);
+
+        return FeedView(
+          rev: all.rev,
+          computedFor: all.computedFor,
+          current: CurrentPeriodView(
+            kind: all.current.kind,
+            start: all.current.start,
+            balances: all.current.balances,
+            payments: [
+              for (final payment in all.current.payments)
+                if (payment.itemId == ids.boiler) payment,
+            ],
+          ),
+          canSpend: all.canSpend,
+        );
+      };
+      await openReviewTab(app);
+      await app.tap(find.text('Mandatory payment'));
+      await app.waitFor(find.byType(WhichScreen));
+      await app.waitFor(find.text('The payment becomes paid'));
+
+      expect(find.text('Not in the list'), findsNothing);
+      expect(app.canSubmit, isTrue);
+    });
+  });
+
+  testApp('the reserve that a decision has used is named', (tester, app) async {
+    final ids = addPlan(app);
+    final id = addExpense(app, ids.card, -20000);
+    await openReviewTab(app);
+    app.server.editFeed = (feed) => assignFeed(
+      feed,
+      ids,
+      lineLeft: 0,
+      expenses: [
+        CoveredExpense(
+          transactionId: id,
+          byLine: euros(180),
+          byReserve: euros(20),
+        ),
+      ],
+    );
+    await app.tap(find.text('People / unexpected'));
+
+    await app.waitFor(find.text('-200.00: for people / unexpected'));
+    expect(find.text('20.00 from the reserve'), findsOneWidget);
+  });
+
   testApp('for people says what covers it before it is saved', (
     tester,
     app,
@@ -237,6 +366,159 @@ void main() {
     );
   });
 
+  group('S-7k money that came to a savings account without its other side', () {
+    const outside = 'Money from outside';
+    Json saved(SavingsIds ids, MoneyOrigin from) => ToSavings([
+      Split(SavingsTarget.goal(ids.trip), euros(240)),
+    ], from: from).toJson();
+
+    /// All of it is for the trip.
+    Future<void> fill(AppHarness app) async {
+      await app.waitFor(find.text('Where is the money from?'));
+      expect(find.byType(OwnTransferScreen), findsNothing);
+      expect(find.text('To Pillow'), findsOneWidget);
+      expect(find.textContaining('ransfer to'), findsNothing);
+      await type(app, {
+        'Laptop': '',
+        'Summer trip': '240',
+        'Emergency cushion': '',
+      });
+      expect(find.text('Say where the money is from.'), findsOneWidget);
+      expect(app.canSubmit, isFalse);
+    }
+
+    testApp('a gift goes from the review into a pot', (tester, app) async {
+      final ids = addFilled(app);
+      final id = addExpense(app, ids.pillow, 24000, merchant: null);
+      await openReviewTab(app);
+      await app.tap(find.text('To a savings pot or the cushion'));
+      await fill(app);
+      await app.tap(find.text(outside));
+      expect(
+        find.text(
+          'It does not replace the contribution from the payout: that one '
+          'stays until the goal is reached.',
+        ),
+        findsOneWidget,
+      );
+      await app.submit();
+      await app.waitFor(find.text('+240.00: set aside, money from outside'));
+
+      expect(payloadOf(app), {
+        'transactionId': id,
+        'assignment': saved(ids, MoneyOrigin.outside),
+        'expectStatus': 'waiting',
+      });
+    });
+
+    testApp('it is in the list of the page too, and marked later', (
+      tester,
+      app,
+    ) async {
+      final ids = addFilled(app);
+      final id = addExpense(app, ids.pillow, 24000, merchant: null);
+      app.server.review(id, const OtherIncome());
+      await openTransactionOf(app, 'Pillow', '+240.00');
+      await openChange(app);
+      await app.tap(find.text('To a savings pot or the cushion'));
+      await fill(app);
+      final counts = find.text('It counts as a contribution of this period.');
+      await app.tap(find.text('A transfer from my own account'));
+      // The trip has none.
+      expect(counts, findsNothing);
+      await type(app, {'Summer trip': '', 'Emergency cushion': '240'});
+      expect(counts, findsOneWidget);
+
+      await type(app, {'Summer trip': '240', 'Emergency cushion': ''});
+      await app.tap(find.text(outside));
+      await app.submit();
+      await app.waitFor(find.text('Saved'));
+      expect(payloadOf(app), {
+        'transactionId': id,
+        'assignment': saved(ids, MoneyOrigin.outside),
+      });
+
+      await app.settle();
+      await openChange(app);
+      ChoiceOption option(String label) =>
+          tester.widget(find.widgetWithText(ChoiceOption, label));
+      expect(option('To a savings pot or the cushion').isSelected, isTrue);
+      expect(option('Between own accounts').isSelected, isFalse);
+      await app.tap(find.text('To a savings pot or the cushion'));
+      await app.waitFor(find.text('Where is the money from?'));
+      expect(app.canSubmit, isTrue);
+    });
+
+    testApp('a lost answer, a day later: it is set aside once', (
+      tester,
+      app,
+    ) async {
+      final ids = addFilled(app);
+      addExpense(app, ids.pillow, 24000, merchant: null);
+      await openReviewTab(app);
+      await app.tap(find.text('To a savings pot or the cushion'));
+      await fill(app);
+      await app.tap(find.text(outside));
+      loseAnswer(app);
+      await app.submit();
+      await app.waitFor(find.text('Server unavailable'));
+      expect(app.server.applied, hasLength(1));
+
+      app.clock.advance(const Duration(days: 1));
+      app.server
+        ..losesSync = false
+        ..change();
+      await app.goOnline();
+      await app.settle();
+      await app.submit();
+      await app.waitFor(find.text('+240.00: set aside, money from outside'));
+      expect(app.server.applied, hasLength(1));
+    });
+
+    testApp('an own account that is named is where it is from', (
+      tester,
+      app,
+    ) async {
+      final ids = addFilled(app);
+      final id = addExpense(app, ids.pillow, 24000, merchant: null);
+      app.server
+        ..review(
+          id,
+          ToSavings([
+            Split(SavingsTarget.goal(ids.trip), euros(240)),
+          ], from: MoneyOrigin.outside),
+        )
+        ..addTransfer(id, const OwnTransfer());
+      final transfer = app.server.transfers.keys.last;
+      app.server.transfers[transfer] = {
+        ...app.server.transfers[transfer]!,
+        'debit_tx': null,
+        'credit_tx': id,
+        'assignment': saved(ids, MoneyOrigin.outside),
+      };
+      await openTransactionOf(app, 'Pillow', '+240.00');
+      await openChange(app);
+      await app.tap(find.text('Between own accounts'));
+      await app.waitFor(find.byType(OwnTransferScreen));
+      await app.submit();
+      await app.waitFor(find.byType(SplitScreen));
+      expect(find.text('Where is the money from?'), findsNothing);
+      await app.submit();
+      await app.waitUntil(() => app.server.applied.isNotEmpty);
+
+      expect(payloadOf(app)['assignment'], saved(ids, MoneyOrigin.own));
+    });
+
+    testApp('money on another account has no such answer', (tester, app) async {
+      final ids = addFilled(app);
+      addExpense(app, ids.card, 24000, merchant: null);
+      await openReviewTab(app);
+      expect(find.text('To a savings pot or the cushion'), findsNothing);
+      await openElse(app);
+      expect(find.text('To a savings pot or the cushion'), findsNothing);
+    });
+  });
+
   testApp('money that left a savings account can have come from a pot', (
     tester,
     app,
@@ -309,6 +591,95 @@ void main() {
   });
 
   group('later', () {
+    /// The way to the question about what has been said already.
+    Future<void> openSaid(
+      AppHarness app,
+      PlanIds ids,
+      Assignment said, {
+      String day = '2026-12-24',
+    }) async {
+      final id = addExpense(app, ids.card, -18000, day: day);
+      app.server.review(id, said);
+      if (said is PaymentPaid) {
+        app.server.editFeed = (feed) =>
+            assignFeed(feed, ids, marks: {said.itemId: (PaymentMark.paid, id)});
+      }
+      await openTransactionOf(app, 'Card', '-180.00');
+      await openChange(app);
+    }
+
+    ChoiceOption optionOf(WidgetTester tester, String label) =>
+        tester.widget(find.widgetWithText(ChoiceOption, label));
+
+    void expectUnchanged(AppHarness app) {
+      expect(find.text('Nothing has changed yet.'), findsOneWidget);
+      expect(app.canSubmit, isFalse);
+    }
+
+    testApp('the event of now is marked, and counted once', (
+      tester,
+      app,
+    ) async {
+      final ids = addPlan(app);
+      await openSaid(app, ids, EventSpend(ids.gift));
+      expect(optionOf(tester, 'Yearly event').isSelected, isTrue);
+      expect(optionOf(tester, 'Mandatory payment').isSelected, isFalse);
+      expectUnchanged(app);
+
+      await app.tap(find.text('Yearly event'));
+      await app.waitFor(find.byType(WhichScreen));
+      await tester.pumpAndSettle();
+      expect(optionOf(tester, 'Birthday gift').isSelected, isTrue);
+      expect(find.text('Expected 150.00, spent 180.00'), findsOneWidget);
+      expectUnchanged(app);
+
+      await app.tap(find.text('Car insurance'));
+      expect(app.canSubmit, isTrue);
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      // Another answer takes the mark.
+      await app.tap(find.text('People / unexpected'));
+      expect(optionOf(tester, 'Yearly event').isSelected, isFalse);
+      expect(app.canSubmit, isTrue);
+    });
+
+    testApp('the payment of now is marked', (tester, app) async {
+      final ids = addPlan(app);
+      await openSaid(
+        app,
+        ids,
+        PaymentPaid(ids.boiler, LocalDate(2026, 12, 23)),
+      );
+      expect(optionOf(tester, 'Mandatory payment').isSelected, isTrue);
+      expectUnchanged(app);
+
+      await app.tap(find.text('Mandatory payment'));
+      await app.waitFor(find.byType(WhichScreen));
+      await tester.pumpAndSettle();
+      expect(optionOf(tester, 'Boiler').isSelected, isTrue);
+      expect(find.text('The payment becomes paid'), findsNothing);
+      expectUnchanged(app);
+
+      await app.tap(find.text('Internet'));
+      expect(find.text('The payment becomes paid'), findsOneWidget);
+      expect(app.canSubmit, isTrue);
+    });
+
+    testApp('in a closed period "for people" uses nothing of this one', (
+      tester,
+      app,
+    ) async {
+      final ids = addPlan(app);
+      app.server.editFeed = (feed) =>
+          assignFeed(feed, ids, start: LocalDate(2026, 12, 20));
+      await openSaid(app, ids, const LargeOther(), day: '2026-12-10');
+      await app.tap(find.text('People / unexpected'));
+
+      expect(app.canSubmit, isTrue);
+      expect(find.textContaining('from the line'), findsNothing);
+      expect(find.byType(ClosedPeriodNote), findsOneWidget);
+    });
+
     testApp('S-15c another purpose, and the way back', (tester, app) async {
       final ids = addPlan(app);
       final id = addExpense(app, ids.card, -24000);

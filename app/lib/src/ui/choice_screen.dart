@@ -143,7 +143,7 @@ class ChoiceOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Control(
     onTap: onTap,
-    isSelected: isStep ? null : isSelected,
+    isSelected: isStep && !isSelected ? null : isSelected,
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpace.cardPadding,
       vertical: AppSpace.inline,

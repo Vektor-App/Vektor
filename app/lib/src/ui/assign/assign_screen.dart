@@ -72,7 +72,9 @@ class _AssignScreenState extends State<AssignScreen> {
       subject.transaction.occurredOn,
     );
     final missing = chosen == null
-        ? texts.assignMissing
+        ? _isStepNow
+              ? texts.planUnchanged
+              : texts.assignMissing
         : isUnchanged
         ? texts.planUnchanged
         : null;
@@ -133,15 +135,20 @@ class _AssignScreenState extends State<AssignScreen> {
                           for (final option in events) option.event.name,
                         ]),
                   openWhichEvent,
+                  isNow: subject.purpose is EventSpend,
                 ),
-              if (subject.payments case final payments when payments.isNotEmpty)
+              if (subject.hasPayments)
                 _step(
                   texts.paymentKind,
-                  _names([
-                    for (final PaymentView(:itemId, :occurrence) in payments)
-                      ?paymentOn(subject.items, itemId, occurrence)?.name,
-                  ]),
+                  subject.payments.isEmpty
+                      ? texts.assignPaymentsMarked
+                      : _names([
+                          for (final PaymentView(:itemId, :occurrence)
+                              in subject.payments)
+                            ?paymentOn(subject.items, itemId, occurrence)?.name,
+                        ]),
                   openWhichPayment,
+                  isNow: subject.purpose is PaymentPaid,
                 ),
               if (subject.payout != null)
                 _step(texts.assignPayout, texts.assignPayoutNote, openPayout),
@@ -154,14 +161,24 @@ class _AssignScreenState extends State<AssignScreen> {
               if (isWhole)
                 _answer(const OwnTransfer(), texts.reviewKeepTransfer),
               if (subject.others.isNotEmpty)
-                _step(texts.assignOwn, null, openOwnTransfer),
-              if (isWhole)
+                _step(
+                  texts.assignOwn,
+                  null,
+                  openOwnTransfer,
+                  isNow: switch (subject.purpose) {
+                    OwnTransfer() => true,
+                    ToSavings() => !subject.canBeSaved,
+                    _ => isTaken(subject.purpose) && !isExpense,
+                  },
+                ),
+              if (isWhole || subject.canBeSaved)
                 if (subject.potsOn(subject.creditAccountId) case final pots
                     when pots.isNotEmpty)
                   _step(
                     texts.assignSavings,
                     _names(_potNames(pots)),
-                    openWholeSplit,
+                    isWhole ? openWholeSplit : openInflowSplit,
+                    isNow: subject.purpose is ToSavings,
                   ),
               if (isExpense || isWhole)
                 if (subject.spendableOn(subject.debitAccountId) case final pots
@@ -170,6 +187,7 @@ class _AssignScreenState extends State<AssignScreen> {
                     texts.entryFromPot,
                     _names(_potNames(pots)),
                     openWholeSpend,
+                    isNow: isTaken(subject.purpose),
                   ),
             ],
           ),
@@ -213,13 +231,26 @@ class _AssignScreenState extends State<AssignScreen> {
         onTap: () => setState(() => _chosen = assignment),
       );
 
-  Widget _step(String label, String? note, AssignStep open) => ChoiceOption(
+  /// [isNow]: that is what was said before.
+  Widget _step(
+    String label,
+    String? note,
+    AssignStep open, {
+    bool isNow = false,
+  }) => ChoiceOption(
     label: label,
     note: note,
-    isSelected: false,
+    isSelected: isNow && _chosen == null,
     isStep: true,
     onTap: () => _handleStep(open),
   );
+
+  /// What was said before has its own screen.
+  bool get _isStepNow => switch (widget.subject.purpose) {
+    EventSpend() || PaymentPaid() || ToSavings() => true,
+    OwnTransfer() => !widget.subject.isWhole,
+    final purpose => isTaken(purpose),
+  };
 
   /// What "for people" takes from the line and from the reserve (UC-5.7).
   Widget? _lineEffect(BuildContext context) {

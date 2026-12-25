@@ -515,8 +515,8 @@ void main() {
           'occurrence': '2026-12-20',
         },
       },
-      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan '
-          'section.',
+      'It is a paid payment. Change what it was first: the payment becomes '
+          'unpaid then.',
     ),
     (
       'a side of a transfer of the bank',

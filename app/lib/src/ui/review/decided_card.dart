@@ -6,6 +6,7 @@ import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../day_text.dart';
 import '../history/transaction_text.dart';
+import '../money_text.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -24,6 +25,7 @@ class DecidedCard extends StatelessWidget {
     required this.today,
     this.transfer,
     this.what,
+    this.byReserve,
     this.recoveryDate,
     this.onTakeSaved,
     this.refusal,
@@ -56,6 +58,9 @@ class DecidedCard extends StatelessWidget {
   /// The name of the savings pot that it was paid from, of the event or of the
   /// payment.
   final String? what;
+
+  /// What the line for people did not cover.
+  final Money? byReserve;
 
   /// When the cushion that it was paid from is full again.
   final LocalDate? recoveryDate;
@@ -104,11 +109,13 @@ class DecidedCard extends StatelessWidget {
               title: title ?? texts.reviewDoneBefore(amount),
               text: title == null
                   ? transactionKindText(texts, transaction, purpose: purpose)
-                  : switch (recoveryDate) {
-                      null => null,
-                      final day => texts.potRecovery(
+                  : switch ((recoveryDate, byReserve)) {
+                      (final day?, _) => texts.potRecovery(
                         dayText(context, day, today: today),
                       ),
+                      (_, final byReserve?) when byReserve.minor > 0 =>
+                        texts.assignFromReserve(moneyText(context, byReserve)),
+                      _ => null,
                     },
               actions: [
                 if (canUndoReview(transaction, transfer) || isTaken(purpose))

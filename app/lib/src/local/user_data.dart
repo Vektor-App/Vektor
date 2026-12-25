@@ -11,6 +11,7 @@ import 'local_db.dart';
 import 'period.dart';
 import 'plan_row.dart';
 import 'reserve_entry.dart';
+import 'review_item.dart';
 import 'settings.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
@@ -92,6 +93,12 @@ class UserData {
   late final Stream<List<TransactionChange>> transactionChanges = _db.watchRows(
     _db.transactionHistory,
     readTransactionChange,
+  );
+
+  /// What the user decides or has decided about, in no order.
+  late final Stream<List<ReviewItem>> reviewItems = _db.watchRows(
+    _db.reviewItems,
+    readReviewItem,
   );
 
   /// As the server has computed it last, with the records of this device that it
@@ -179,13 +186,7 @@ class UserData {
     try {
       result = await engine.submit(command);
     } on DomainError catch (error) {
-      // Another device was faster.
-      if (error.code == DomainErrorCode.notFound &&
-          (command is DeleteAccount ||
-              command is DeleteTransaction ||
-              command is DeletePlanItem)) {
-        return;
-      }
+      if (_isDoneElsewhere(command, error.code)) return;
 
       rethrow;
     }
@@ -194,6 +195,20 @@ class UserData {
     // The screens read the replica again a moment after it has changed.
     await settings.take(1).drain<void>();
   }
+
+  /// Another device was faster.
+  static bool _isDoneElsewhere(Command command, DomainErrorCode code) =>
+      switch (command) {
+        DeleteAccount() ||
+        DeleteTransaction() ||
+        DeletePlanItem() => code == DomainErrorCode.notFound,
+        MarkEveryday() ||
+        Assign(expectStatus: ExpectedStatus.waiting) ||
+        Unassign() =>
+          code == DomainErrorCode.alreadyReviewed ||
+              code == DomainErrorCode.notFound,
+        _ => false,
+      };
 
   /// Of the [confirmedPayment].
   bool _isUndo(Command command) =>

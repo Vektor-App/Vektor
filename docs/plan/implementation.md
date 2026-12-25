@@ -587,7 +587,8 @@ Already prepared (not repeated here): Proxmox pool, user and access rights; Post
 **Steps:**
 1. "Keep as large" sends `Assign(txId, LargeOther, expectStatus: waiting)` for an expense and `OtherIncome` for an inflow; second tap → `alreadyReviewed`, treated as success.
 2. Review screen with `watchReview()`, badge in navigation, the refusal block offline; the card opens the edit screen to correct amount, date or account (UC-14.4). A discrepancy card offers no edit.
-3. The placeholder "The review will be here soon" of phase 17 is removed (`reviewSoon`, `reviewSoonText`).
+3. "Undo" of a decision: `Unassign` only for what was decided in the review (taken from phases 34 and 59).
+4. The placeholder "The review will be here soon" of phase 17 is removed (`reviewSoon`, `reviewSoonText`).
 
 **Tests that must go green:**
 - Integration: `S-15b`, `S-15e`; "keep as large" on an inflow makes it other income, not a large expense
@@ -824,7 +825,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. Merge sides, then rules, then threshold on the merged event; assignment on `transfers` when the transaction is part of one; `transaction_history`.
-2. `assign` reverts the old side records first; `unassign` rules of §4.5; `splitMismatch`; spend above accumulated stores `covered`.
+2. `assign` reverts the old side records first; the rest of the `unassign` rules of §4.5 (a decision of the review is undone since phase 23); `splitMismatch`; spend above accumulated stores `covered`.
 3. `needsSavingsAccount`, `goalDateInPast`, `moveToRequired`; `RecordTransaction` with `assignment` applied atomically.
 4. Edge rules: a rule with source B also fires on a single debit from B (UC-6.5); a second side arriving after the assignment attaches without changing the accumulated amount; a one-sided own transfer takes the other account from the user (UC-14.3).
 5. `SetAsideByRule` warning from the rule's assignment until the period of that moment closes, or until `Unassign` (§4.1).
@@ -1365,7 +1366,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. All states of rows 14 and 15, extending the screens of phase 22; delete confirmation; unmerge offered when deleting a merged one.
-2. "Cancel assignment" (`Unassign`) on the transaction screen, so a rule's assignment can still be cancelled after the period closes (UC-6.5).
+2. "Cancel assignment" (`Unassign`, in the review since phase 23) on the transaction screen, also for a decision of the review, so a rule's assignment can still be cancelled after the period closes (UC-6.5).
 
 **Tests that must go green:**
 - E2E: edit and delete of an assigned transfer updates balances and savings — `app/integration_test/desktop/history_test.dart`

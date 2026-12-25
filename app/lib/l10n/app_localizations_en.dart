@@ -958,6 +958,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get balanceSmallText => 'Nothing to review.';
 
   @override
+  String get balanceSaveReview => 'Save and review';
+
+  @override
+  String get balanceSaveLater => 'Save, review later';
+
+  @override
   String balanceLargeOut(String amount) {
     return '$amount is not accounted for';
   }
@@ -1040,21 +1046,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String get breakdownNextPeriodText => 'They are not subtracted here.';
 
   @override
-  String get reviewSoon => 'The review will be here soon';
+  String get reviewEmpty => 'Nothing to review';
 
   @override
-  String get reviewSoonText =>
-      'Large expenses and other transactions that need your decision.';
+  String get reviewEmptyText =>
+      'Large and unclear transactions will appear here.';
 
   @override
-  String reviewSoonWaiting(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count entries are saved and wait',
-      one: '1 entry is saved and waits',
-    );
-    return '$_temp0 for your decision. You will see them here.';
+  String get reviewNote =>
+      'They are in your balances already. Say what they were.';
+
+  @override
+  String get reviewOfflineText =>
+      'You can look. You can choose and undo when the connection is back.';
+
+  @override
+  String get reviewUnsentText =>
+      'If something in it has to be reviewed, it appears here when it is sent.';
+
+  @override
+  String get reviewEveryday => 'Mark as everyday';
+
+  @override
+  String get reviewKeepLarge => 'Keep as large';
+
+  @override
+  String get reviewKeepIncome => 'Other income';
+
+  @override
+  String get reviewBalanceLower => 'The balance is lower than the app counted.';
+
+  @override
+  String get reviewBalanceHigher =>
+      'The balance is higher than the app counted.';
+
+  @override
+  String reviewThreshold(String threshold) {
+    return 'At or above your threshold of $threshold.';
+  }
+
+  @override
+  String reviewBelowThreshold(String threshold) {
+    return 'It is below your threshold of $threshold, but it still waits for you.';
+  }
+
+  @override
+  String get reviewWaits => 'Waits for review';
+
+  @override
+  String get reviewWaitsText => 'Say what it was in \"Review\".';
+
+  @override
+  String get backToReview => 'Back to review';
+
+  @override
+  String get reviewExpenseNow =>
+      'It is in your everyday spending now. \"Keep as large\" takes it out.';
+
+  @override
+  String get reviewIncomeNow =>
+      'It lowers your everyday spending now, like a refund. \"Other income\" stops that.';
+
+  @override
+  String get reviewSavingsAccount =>
+      'It is a savings account: your everyday spending does not change.';
+
+  @override
+  String get reviewForgotExpense =>
+      'Forgot an expense since the balance before this one? Add it to this account with the time you paid, not \"now\": the difference gets smaller.';
+
+  @override
+  String get reviewForgotIncome =>
+      'Forgot an income since the balance before this one? Add it to this account with the time it came, not \"now\": the difference gets smaller.';
+
+  @override
+  String get reviewAgain => 'It waits for review again.';
+
+  @override
+  String reviewDoneEveryday(String amount) {
+    return '$amount: marked as everyday';
+  }
+
+  @override
+  String reviewDoneLarge(String amount) {
+    return '$amount: kept as large';
+  }
+
+  @override
+  String reviewDoneIncome(String amount) {
+    return '$amount: other income';
+  }
+
+  @override
+  String reviewDoneBefore(String amount) {
+    return '$amount: already reviewed';
   }
 
   @override
@@ -1768,6 +1853,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionOther => 'other large';
 
   @override
+  String get transactionOtherIncome => 'other income';
+
+  @override
+  String get transactionOtherPurpose => 'another purpose';
+
+  @override
+  String get transactionPurposeChanged => 'Purpose changed';
+
+  @override
   String get transactionToReview => 'to review';
 
   @override
@@ -1844,7 +1938,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionLockedOther =>
-      'That is only for what is everyday, \"other large\" or still to review.';
+      'That is only for what is everyday, \"other large\", \"other income\" or still to review.';
 
   @override
   String get transactionWrongExpense =>
@@ -1881,6 +1975,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionDeleteTitle => 'Delete the transaction?';
+
+  @override
+  String get transactionDeleted => 'The transaction is deleted';
 
   @override
   String get transactionDeleteText => 'It cannot be brought back.';

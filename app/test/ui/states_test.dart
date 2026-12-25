@@ -207,11 +207,11 @@ var _taps = 0;
 void _tap() => _taps++;
 
 const _sections = <SectionItem>[
-  (icon: Icons.notes_rounded, label: 'Лента'),
-  (icon: Icons.inbox_outlined, label: 'Разбор'),
-  (icon: Icons.article_outlined, label: 'План'),
-  (icon: Icons.shield_outlined, label: 'Копилки'),
-  (icon: Icons.more_horiz_rounded, label: 'Ещё'),
+  (icon: Icons.notes_rounded, label: 'Лента', count: 0),
+  (icon: Icons.inbox_outlined, label: 'Разбор', count: 0),
+  (icon: Icons.article_outlined, label: 'План', count: 0),
+  (icon: Icons.shield_outlined, label: 'Копилки', count: 0),
+  (icon: Icons.more_horiz_rounded, label: 'Ещё', count: 0),
 ];
 
 Widget _bottomBar(int selected) =>

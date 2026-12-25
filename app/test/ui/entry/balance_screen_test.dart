@@ -81,6 +81,58 @@ void main() {
     expect(find.text('1,000.00 is not accounted for'), findsOneWidget);
   });
 
+  group('a large difference', () {
+    Future<void> enterLarge(WidgetTester tester, AppHarness app) async {
+      await openFeed(app);
+      await openBalance(app);
+      await type(tester, '500');
+      expect(find.text('500.00 is not accounted for'), findsOneWidget);
+    }
+
+    testApp('is saved and reviewed at once', (tester, app) async {
+      await enterLarge(tester, app);
+
+      await app.tap(find.text('Save and review'));
+      await app.waitFor(find.text('1 thing to review'));
+
+      expect(find.byType(BalanceScreen), findsNothing);
+      expect(find.text('-500.00'), findsOneWidget);
+      expect(app.server.applied, hasLength(1));
+      await app.tap(find.text('Mark as everyday'));
+      await app.waitFor(find.text('Nothing to review'));
+
+      // The entry, which it was opened from, is closed too.
+      await app.tap(find.byTooltip('Back'));
+      await app.waitFor(find.text('You can spend'));
+    });
+
+    testApp('is saved and reviewed later', (tester, app) async {
+      await enterLarge(tester, app);
+
+      await app.tap(find.text('Save, review later'));
+      await app.waitFor(find.text('You can spend'));
+
+      expect(find.byType(BalanceScreen), findsNothing);
+      await app.waitUntil(() => app.server.applied.isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(app.server.applied, hasLength(1));
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testApp('cannot be reviewed at once without a connection', (
+      tester,
+      app,
+    ) async {
+      await enterLarge(tester, app);
+      await app.goOffline();
+      await app.waitFor(find.text('Saved on this device, sent later'));
+
+      expect(find.text('Save and review'), findsNothing);
+      expect(find.text('Save, review later'), findsNothing);
+      expect(find.text('Save'), findsOneWidget);
+    });
+  });
+
   testApp('without a threshold nothing waits for a review', (
     tester,
     app,

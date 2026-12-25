@@ -231,7 +231,8 @@ class FeedSection extends StatelessWidget {
           ...reviewed,
           for (final payment in current.payments)
             ?_offer(context, payment, items, transactions, shown),
-          if (current.reviewCount > 0)
+          // Until the queue is here too, there is nothing to open.
+          if (current.reviewCount > 0 && data.isLoaded)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           if (day == PayoutDay.today)
             WarningBlock(

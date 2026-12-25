@@ -153,6 +153,9 @@ void main() {
     final transaction = foreign
         .firstWhere((row) => row.$1 == Entity.transactions)
         .$2;
+    final reviewItem = foreign
+        .singleWhere((row) => row.$1 == Entity.reviewItems)
+        .$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -204,6 +207,17 @@ void main() {
         occurrence: LocalDate(2026, 12, 20),
         mark: PaymentMark.paid,
       ),
+      Assign: (id) => Assign(
+        id,
+        transactionId: transaction,
+        assignment: const LargeOther(),
+      ),
+      Unassign: (id) => Unassign(
+        id,
+        transactionId: transaction,
+        assignment: const LargeOther(),
+      ),
+      MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
       TerminateSession: (id) => TerminateSession(id, sessionId: session),
     };
     expect([

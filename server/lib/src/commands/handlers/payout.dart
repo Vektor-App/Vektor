@@ -4,16 +4,18 @@ import '../../engine/can_spend_calculator.dart';
 import '../../engine/period_calendar.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/user_state.dart';
-import '../../store/ledger_store.dart';
+import '../../ledger/assignment_service.dart';
 import '../../store/period_store.dart';
 import '../../store/scoped_db.dart';
 import '../command_handler.dart';
 
 class PayoutHandler implements CommandHandler<MarkPayment> {
-  PayoutHandler(this._clock, this._random);
+  PayoutHandler(this._clock, this._random)
+    : _assignments = AssignmentService(_clock, _random);
 
   final Clock _clock;
   final RandomSource _random;
+  final AssignmentService _assignments;
 
   /// The mark is that of the payment, also when its day has changed since it was
   /// set (D-20).
@@ -37,8 +39,8 @@ class PayoutHandler implements CommandHandler<MarkPayment> {
     if (mark == PaymentMark.unpaid) {
       if (old == null) return null;
 
-      if (was != null) await setAssignment(db, was, null);
       await deleteItemMark(db, item.id, old.item.occurrence!);
+      if (was != null) await _assignments.undoPayment(db, was);
 
       return null;
     }
@@ -50,14 +52,7 @@ class PayoutHandler implements CommandHandler<MarkPayment> {
 
     final occurrence = old?.item.occurrence ?? date;
 
-    if (paidWith != was) {
-      if (paidWith != null) _checkExpense(state, paidWith);
-      if (was != null) await setAssignment(db, was, null);
-
-      if (paidWith != null) {
-        await setAssignment(db, paidWith, PaymentPaid(item.id, occurrence));
-      }
-    }
+    if (paidWith != null && paidWith != was) _checkExpense(state, paidWith);
 
     await setItemMark(
       db,
@@ -68,6 +63,18 @@ class PayoutHandler implements CommandHandler<MarkPayment> {
       mark: mark.name,
       transactionId: paidWith,
     );
+
+    if (paidWith != was) {
+      if (was != null) await _assignments.undoPayment(db, was);
+
+      if (paidWith != null) {
+        await _assignments.assign(
+          db,
+          paidWith,
+          PaymentPaid(item.id, occurrence),
+        );
+      }
+    }
 
     return null;
   }

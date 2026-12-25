@@ -524,9 +524,10 @@ void main() {
       'something of another kind',
       {
         'kind': 'large',
-        'assignment': {'type': 'otherIncome'},
+        'assignment': {'type': 'peopleUnexpected'},
       },
-      'That is only for what is everyday, "other large" or still to review.',
+      'That is only for what is everyday, "other large", "other income" or '
+          'still to review.',
     ),
   ]) {
     testApp('UC-25: $name can be read only, and it says why', (
@@ -544,6 +545,25 @@ void main() {
       expect(find.text('Delete'), findsNothing);
     });
   }
+
+  testApp('UC-25: other income can be edited and deleted', (tester, app) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    app.server
+      ..addTransaction(
+        card,
+        30000,
+        columns: {
+          'kind': 'large',
+          'assignment': {'type': 'otherIncome'},
+        },
+      )
+      ..change();
+    await openTransaction(app, '+300.00');
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('It cannot be edited or deleted'), findsNothing);
+  });
 
   testApp('UC-25: one with other records joined says so', (tester, app) async {
     final (:card, cash: _, savings: _) = await openFeed(app);

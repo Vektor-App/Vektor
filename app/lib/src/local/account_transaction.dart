@@ -69,7 +69,7 @@ class AccountTransaction {
       !isHold &&
       !_isJoined &&
       switch (assignment) {
-        null || Everyday() || LargeOther() => true,
+        null || Everyday() || LargeOther() || OtherIncome() => true,
         _ => false,
       };
 }
@@ -165,6 +165,14 @@ class AccountChange extends TransactionChange {
   final String became;
 }
 
+/// Null: it was not said.
+class AssignmentChange extends TransactionChange {
+  const AssignmentChange(super.transactionId, super.at, this.was, this.became);
+
+  final Assignment? was;
+  final Assignment? became;
+}
+
 /// A row of `transaction_history`. Throws an [Exception] if it cannot be read,
 /// also for a field that this version does not show.
 TransactionChange readTransactionChange(Map<String, Object?> json) =>
@@ -198,6 +206,19 @@ TransactionChange readTransactionChange(Map<String, Object?> json) =>
         'became': final String became,
       } =>
         AccountChange(id, DateTime.parse(at), was, became),
+      {
+        'transaction_id': final String id,
+        'at': final String at,
+        'field': 'assignment',
+        'was': final was,
+        'became': final became,
+      } =>
+        AssignmentChange(
+          id,
+          DateTime.parse(at),
+          was == null ? null : Assignment.fromJson(was),
+          became == null ? null : Assignment.fromJson(became),
+        ),
       _ => throw const FormatException('Not a change of a transaction'),
     };
 
@@ -217,6 +238,7 @@ int _order(TransactionChange change) => switch (change) {
   AmountChange() => 0,
   AccountChange() => 1,
   MomentChange() => 2,
+  AssignmentChange() => 3,
 };
 
 int _lastFirst(AccountTransaction a, AccountTransaction b) {

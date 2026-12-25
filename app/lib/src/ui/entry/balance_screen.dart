@@ -10,6 +10,7 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../money_text.dart';
+import '../review/review_section.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -55,6 +56,24 @@ class _BalanceScreenState extends State<BalanceScreen> {
     super.dispose();
   }
 
+  /// Closes also the entry that this was opened from.
+  void _handleReview() {
+    final BalanceScreen(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context)
+      ..popUntil((route) => route.isFirst)
+      ..push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReviewSection(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            isScreen: true,
+          ),
+        ),
+      );
+  }
+
   /// As the app counts it. Null when the numbers cannot be calculated.
   Money? _counted(FeedView? feed, String accountId) {
     final balance = feed?.current.balances
@@ -92,18 +111,27 @@ class _BalanceScreenState extends State<BalanceScreen> {
               ? null
               : _difference(amount, counted);
 
+          // Without a connection there is nothing to review yet.
+          final canReview =
+              shown.offlineSince == null &&
+              difference != null &&
+              _isLarge(difference, settings.data?.threshold);
+          final Command Function(CommandId id)? command =
+              amount == null || isGone
+              ? null
+              : (id) => RecordBalance(
+                  id,
+                  accountId: account.id,
+                  amount: amount,
+                  kind: _kind,
+                  at: data.now(),
+                );
+          void close() => Navigator.of(context).pop(true);
+
           return CommandForm(
             data: data,
             send: data.record,
-            command: amount == null || isGone
-                ? null
-                : (id) => RecordBalance(
-                    id,
-                    accountId: account.id,
-                    amount: amount,
-                    kind: _kind,
-                    at: data.now(),
-                  ),
+            command: command,
             missing: amount == null
                 ? texts.accountBalanceMissing
                 : isGone
@@ -114,10 +142,19 @@ class _BalanceScreenState extends State<BalanceScreen> {
               subtitle: account.name,
               onBack: () => Navigator.of(context).maybePop(),
             ),
-            label: texts.save,
+            label: canReview ? texts.balanceSaveReview : texts.save,
             runningLabel: texts.saving,
             staysAboveKeyboard: true,
-            onDone: () => Navigator.of(context).pop(true),
+            onDone: canReview ? _handleReview : close,
+            onOtherDone: close,
+            others: [
+              if (canReview && command != null)
+                (
+                  label: texts.balanceSaveLater,
+                  command: command,
+                  isFilled: false,
+                ),
+            ],
             builder: (_, submit) => [
               SunBlock(
                 child: AmountField(
@@ -188,6 +225,10 @@ Money? _difference(Money a, Money b) {
   }
 }
 
+/// Without a [threshold] nothing is.
+bool _isLarge(Money difference, Money? threshold) =>
+    threshold != null && difference.minor.abs() >= threshold.minor;
+
 /// What the server will do with a difference that is not 0.
 class _Difference extends StatelessWidget {
   const _Difference({
@@ -212,7 +253,7 @@ class _Difference extends StatelessWidget {
     final size = Money(amount.minor.abs(), amount.currency);
     final sizeText = moneyText(context, size);
 
-    if (threshold != null && size.minor >= threshold.minor) {
+    if (threshold != null && _isLarge(amount, threshold)) {
       final thresholdText = moneyText(context, threshold);
 
       return WarningBlock(

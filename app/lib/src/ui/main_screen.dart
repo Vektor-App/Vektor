@@ -8,15 +8,18 @@ import 'empty_state.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
 import 'plan/plan_section.dart';
+import 'review/review_builder.dart';
+import 'review/review_section.dart';
 import 'section.dart';
 import 'theme.dart';
 
 /// From this width on, the sections are at the side.
 const _wideFrom = 840.0;
 
-typedef SectionItem = ({IconData icon, String label});
+/// [count] is of what waits there.
+typedef SectionItem = ({IconData icon, String label, int count});
 
-/// The main sections. "Review" and "Savings" only say what will be there.
+/// The main sections. "Savings" only says what will be there.
 class MainScreen extends StatefulWidget {
   const MainScreen({required this.session, required this.settings, super.key});
 
@@ -30,55 +33,60 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   var _selected = 0;
 
+  /// The section keeps what it shows when a turned phone gets the other menu.
+  final _keys = [for (var i = 0; i < 5; i++) GlobalKey()];
+
   void _handleSelect(int index) => setState(() => _selected = index);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ReviewBuilder(
+    data: widget.session.data,
+    builder: (context, review) => _build(context, review?.waiting.length ?? 0),
+  );
+
+  Widget _build(BuildContext context, int reviewCount) {
     final texts = AppLocalizations.of(context);
     final items = <SectionItem>[
-      (icon: Icons.notes_rounded, label: texts.feed),
-      (icon: Icons.inbox_outlined, label: texts.review),
-      (icon: Icons.article_outlined, label: texts.plan),
-      (icon: Icons.shield_outlined, label: texts.savings),
-      (icon: Icons.more_horiz_rounded, label: texts.more),
+      (icon: Icons.notes_rounded, label: texts.feed, count: 0),
+      (icon: Icons.inbox_outlined, label: texts.review, count: reviewCount),
+      (icon: Icons.article_outlined, label: texts.plan, count: 0),
+      (icon: Icons.shield_outlined, label: texts.savings, count: 0),
+      (icon: Icons.more_horiz_rounded, label: texts.more, count: 0),
     ];
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
     final MainScreen(:session, :settings) = widget;
-    final section = switch (_selected) {
-      0 => FeedSection(
-        data: session.data,
-        currency: settings.primaryCurrency!,
-        timeZone: settings.timeZone!,
-        onReview: () => _handleSelect(1),
-      ),
-      1 => StreamBuilder(
-        stream: session.data.feed,
-        builder: (_, feed) {
-          final count = feed.data?.view?.current.reviewCount ?? 0;
+    final section = KeyedSubtree(
+      key: _keys[_selected],
+      child: switch (_selected) {
+        0 => FeedSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+          onReview: () => _handleSelect(1),
+        ),
+        1 => ReviewSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+        ),
+        2 => PlanSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+        ),
+        3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
+        _ => MoreSection(session: session, settings: settings),
+      },
+    );
 
-          return _soon(
-            texts.review,
-            texts.reviewSoon,
-            count > 0 ? texts.reviewSoonWaiting(count) : texts.reviewSoonText,
-          );
-        },
-      ),
-      2 => PlanSection(
-        data: session.data,
-        currency: settings.primaryCurrency!,
-        timeZone: settings.timeZone!,
-      ),
-      3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
-      _ => MoreSection(session: session, settings: settings),
-    };
-
+    // Tab goes through the whole section, also below the edge, and through the
+    // menu apart from it.
     return Scaffold(
       body: SafeArea(
         child: isWide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tab goes through the menu, then through the section.
                   FocusTraversalGroup(
                     child: SideBar(
                       items: items,
@@ -89,7 +97,7 @@ class _MainScreenState extends State<MainScreen> {
                   Expanded(child: FocusTraversalGroup(child: section)),
                 ],
               )
-            : section,
+            : FocusTraversalGroup(child: section),
       ),
       bottomNavigationBar: isWide
           ? null
@@ -135,7 +143,7 @@ class BottomBar extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.inline),
           child: Row(
             children: [
-              for (final (index, (:icon, :label)) in items.indexed)
+              for (final (index, (:icon, :label, :count)) in items.indexed)
                 Expanded(
                   child: _Tab(
                     isSelected: index == selected,
@@ -144,7 +152,12 @@ class BottomBar extends StatelessWidget {
                     content: (color) => Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(icon, size: 22, color: color),
+                        _SectionIcon(
+                          icon,
+                          size: 22,
+                          color: color,
+                          count: count,
+                        ),
                         // Long words and large fonts keep one line.
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -152,6 +165,7 @@ class BottomBar extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               label,
+                              semanticsLabel: _spoken(context, label, count),
                               style: textTheme.labelSmall?.copyWith(
                                 color: color,
                               ),
@@ -202,7 +216,7 @@ class SideBar extends StatelessWidget {
                 style: textTheme.titleLarge,
               ),
             ),
-            for (final (index, (:icon, :label)) in items.indexed)
+            for (final (index, (:icon, :label, :count)) in items.indexed)
               _Tab(
                 isSelected: index == selected,
                 selectedFill: colorScheme.surface,
@@ -214,10 +228,11 @@ class SideBar extends StatelessWidget {
                 content: (color) => Row(
                   spacing: 14,
                   children: [
-                    Icon(icon, size: 20, color: color),
+                    _SectionIcon(icon, size: 20, color: color, count: count),
                     Expanded(
                       child: Text(
                         label,
+                        semanticsLabel: _spoken(context, label, count),
                         style: textTheme.bodyLarge?.copyWith(color: color),
                       ),
                     ),
@@ -225,6 +240,45 @@ class SideBar extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The [label], with the number of what waits there.
+String _spoken(BuildContext context, String label, int count) => count == 0
+    ? label
+    : '$label, ${AppLocalizations.of(context).feedReview(count)}';
+
+class _SectionIcon extends StatelessWidget {
+  const _SectionIcon(
+    this.icon, {
+    required this.size,
+    required this.color,
+    required this.count,
+  });
+
+  final IconData icon;
+  final double size;
+  final Color color;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return ExcludeSemantics(
+      // With a large font it must not cover the name of the section.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Badge.count(
+          count: count,
+          maxCount: 99,
+          isLabelVisible: count > 0,
+          backgroundColor: scheme.primary,
+          textColor: scheme.onPrimary,
+          child: Icon(icon, size: size, color: color),
         ),
       ),
     );

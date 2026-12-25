@@ -69,6 +69,22 @@ Future<void> setItemMark(
   );
 }
 
+/// The payment that was paid with the transaction is not paid any more.
+Future<void> deleteItemMarkOf(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    DELETE FROM item_marks
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+    RETURNING id::text
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  for (final row in rows) {
+    await db.record(Entity.itemMarks, row.single! as String, ChangeOp.delete);
+  }
+}
+
 Future<void> deleteItemMark(
   ScopedDb db,
   String itemId,

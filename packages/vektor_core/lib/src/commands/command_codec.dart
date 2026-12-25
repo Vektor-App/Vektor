@@ -1,3 +1,4 @@
+import '../assignment/assignment.dart';
 import '../errors/domain_error.dart';
 import '../json_reader.dart';
 import '../limits.dart';
@@ -26,6 +27,9 @@ abstract final class CommandCodec {
           'deletePlanItem' => _deletePlanItem,
           'undoPlanVersion' => _undoPlanVersion,
           'markPayment' => _markPayment,
+          'assign' => _assign,
+          'unassign' => _unassign,
+          'markEveryday' => _markEveryday,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -140,6 +144,25 @@ abstract final class CommandCodec {
           'mark': command.mark.name,
           'transactionId': ?command.transactionId,
         },
+      ),
+      Assign() => (
+        'assign',
+        {
+          'transactionId': command.transactionId,
+          'assignment': command.assignment.toJson(),
+          'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
+      Unassign() => (
+        'unassign',
+        {
+          'transactionId': command.transactionId,
+          'assignment': command.assignment.toJson(),
+        },
+      ),
+      MarkEveryday() => (
+        'markEveryday',
+        {'reviewItemId': command.reviewItemId},
       ),
       TerminateSession() => (
         'terminateSession',
@@ -262,6 +285,25 @@ Command _markPayment(CommandId id, JsonFields payload) {
     transactionId: transactionId,
   );
 }
+
+Command _assign(CommandId id, JsonFields payload) => Assign(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
+  assignment: payload.required('assignment', Assignment.fromJson),
+  expectStatus: payload.optional(
+    'expectStatus',
+    readEnum(ExpectedStatus.values),
+  ),
+);
+
+Command _unassign(CommandId id, JsonFields payload) => Unassign(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
+  assignment: payload.required('assignment', Assignment.fromJson),
+);
+
+Command _markEveryday(CommandId id, JsonFields payload) =>
+    MarkEveryday(id, reviewItemId: payload.required('reviewItemId', readUuid));
 
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));

@@ -566,17 +566,7 @@ void main() {
 
     expect(find.text('You can spend'), findsNothing);
     expect(find.text('Review'), findsNWidgets(2));
-    await app.waitFor(
-      find.text(
-        '4 entries are saved and wait for your decision. '
-        'You will see them here.',
-      ),
-    );
-    await change(
-      app,
-      _withPayout,
-      find.textContaining('Large expenses and other transactions'),
-    );
+    await app.waitFor(find.text('Nothing to review'));
   });
 
   testApp('the breakdown has every term with its lines', (tester, app) async {

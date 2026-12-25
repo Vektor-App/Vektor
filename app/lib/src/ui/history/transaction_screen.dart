@@ -16,6 +16,8 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
+import '../review/decided_card.dart';
+import 'back_to_review.dart';
 import 'delete_transaction_screen.dart';
 import 'edit_transaction_screen.dart';
 import 'history_builder.dart';
@@ -79,68 +81,83 @@ class TransactionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return HistoryBuilder(
-      data: data,
-      timeZone: timeZone,
-      title: texts.entryTransaction,
-      builder: (context, shown, all) {
-        final scheme = Theme.of(context).colorScheme;
-        final transaction = all
-            .where((transaction) => transaction.id == id)
-            .firstOrNull;
+    return StreamBuilder(
+      stream: data.reviewItems,
+      builder: (_, items) => HistoryBuilder(
+        data: data,
+        timeZone: timeZone,
+        title: texts.entryTransaction,
+        builder: (context, shown, all) {
+          final scheme = Theme.of(context).colorScheme;
+          final transaction = all
+              .where((transaction) => transaction.id == id)
+              .firstOrNull;
 
-        if (transaction == null) {
-          return TransactionGone(title: texts.entryTransaction);
-        }
+          if (transaction == null) {
+            return TransactionGone(title: texts.entryTransaction);
+          }
 
-        return ScreenLayout(
-          header: BackHeader(title: texts.entryTransaction),
-          actions: [
-            if (transaction.canBeCorrected) ...[
-              MainButton(
-                label: texts.transactionEdit,
-                onPressed: () => _handleEdit(context, transaction),
-              ),
-              TextButton(
-                onPressed: () => _handleDelete(context, transaction),
-                style: controlStyle(scheme, content: scheme.error),
-                child: Text(texts.deleteAction),
-              ),
+          final wasInReview =
+              items.data?.any((item) => item.transactionId == id) ?? false;
+
+          return ScreenLayout(
+            header: BackHeader(title: texts.entryTransaction),
+            actions: [
+              if (transaction.canBeCorrected) ...[
+                MainButton(
+                  label: texts.transactionEdit,
+                  onPressed: () => _handleEdit(context, transaction),
+                ),
+                TextButton(
+                  onPressed: () => _handleDelete(context, transaction),
+                  style: controlStyle(scheme, content: scheme.error),
+                  child: Text(texts.deleteAction),
+                ),
+              ],
             ],
-          ],
-          children: [
-            if (shown.offlineSince != null) OfflineMark(shown: shown),
-            TransactionSummary(
-              transaction: transaction,
-              accountName: _nameOf(
-                texts,
-                shown.accounts,
-                transaction.accountId,
-              ),
-              currency: currency,
-              now: shown.now,
-              timeZone: timeZone,
-            ),
-            _Facts(transaction: transaction),
-            if (!transaction.canBeCorrected)
-              WarningBlock(
-                tone: Tone.info,
-                title: texts.transactionLocked,
-                text: transactionLockText(texts, transaction),
-              ),
-            StreamBuilder(
-              stream: data.transactionChanges,
-              builder: (_, changes) => _History(
+            children: [
+              if (shown.offlineSince != null) OfflineMark(shown: shown),
+              TransactionSummary(
                 transaction: transaction,
-                changes: changesOf(changes.data ?? const [], id),
-                accounts: shown.accounts,
+                accountName: _nameOf(
+                  texts,
+                  shown.accounts,
+                  transaction.accountId,
+                ),
+                currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
               ),
-            ),
-          ],
-        );
-      },
+              _Facts(transaction: transaction),
+              if (wasInReview &&
+                  (transaction.isWaiting || canUndoReview(transaction)))
+                BackToReview(
+                  key: const ValueKey('review'),
+                  data: data,
+                  transaction: transaction,
+                  currency: currency,
+                  isOffline: shown.offlineSince != null,
+                ),
+              if (!transaction.canBeCorrected)
+                WarningBlock(
+                  tone: Tone.info,
+                  title: texts.transactionLocked,
+                  text: transactionLockText(texts, transaction),
+                ),
+              StreamBuilder(
+                stream: data.transactionChanges,
+                builder: (_, changes) => _History(
+                  transaction: transaction,
+                  changes: changesOf(changes.data ?? const [], id),
+                  accounts: shown.accounts,
+                  now: shown.now,
+                  timeZone: timeZone,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -257,6 +274,15 @@ class _History extends StatelessWidget {
                   time: moment(at),
                   change: (was: moment(was), became: moment(became)),
                 ),
+                AssignmentChange(:final at, :final was, :final became) =>
+                  RoadEvent(
+                    title: texts.transactionPurposeChanged,
+                    time: moment(at),
+                    change: (
+                      was: purposeText(texts, transaction, was),
+                      became: purposeText(texts, transaction, became),
+                    ),
+                  ),
               },
             RoadEvent(
               title: texts.transactionRecorded,

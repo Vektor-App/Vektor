@@ -38,6 +38,7 @@ class CommandForm extends StatefulWidget {
     this.staysAboveKeyboard = false,
     this.mainAction,
     this.others = const [],
+    this.onOtherDone,
     this.isApplied,
     this.secondary,
     super.key,
@@ -108,6 +109,9 @@ class CommandForm extends StatefulWidget {
   /// Other commands that need no fields, with a button each under the main one.
   final List<OtherCommand> others;
 
+  /// After one of the [others]. [onDone] by default.
+  final VoidCallback? onOtherDone;
+
   /// The data shows that the last command has done its work. Then a lost answer
   /// is not an error any more.
   final bool Function(Command command)? isApplied;
@@ -158,10 +162,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   };
 
   void _handleSubmit() {
-    if (widget.command case final next?) _send(next);
+    if (widget.command case final next?) _send(next, widget.onDone);
   }
 
-  void _send(Command Function(CommandId id) next) {
+  /// [onDone] is that of the button as it was when it was pressed.
+  void _send(Command Function(CommandId id) next, VoidCallback? onDone) {
     // With the same id the server does not apply it again.
     final command = _isLast(next) ? _last! : next(widget.data.newCommandId());
 
@@ -187,8 +192,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       // Not when it was closed meanwhile: that would close the one below.
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
 
-      final onDone = widget.onDone ?? _close;
-      onDone();
+      (onDone ?? _close)();
     });
   }
 
@@ -288,10 +292,20 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             isFilled
                 ? SecondaryButton(
                     label: label,
-                    onPressed: isRunning ? null : () => _send(command),
+                    onPressed: isRunning
+                        ? null
+                        : () => _send(
+                            command,
+                            widget.onOtherDone ?? widget.onDone,
+                          ),
                   )
                 : TextButton(
-                    onPressed: isRunning ? null : () => _send(command),
+                    onPressed: isRunning
+                        ? null
+                        : () => _send(
+                            command,
+                            widget.onOtherDone ?? widget.onDone,
+                          ),
                     child: Text(label),
                   ),
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),

@@ -226,8 +226,9 @@
 - [x] Phase 23 or 37: `setAssignment` that takes an assignment off puts every reviewed item of the transaction back to waiting, also one reviewed before the payment was linked (to whom: orchestrator). Closed 2026-12-24: what waited waits again, what was marked as everyday before stays everyday
 - [ ] Phase 34: `Unassign` only undoes what was decided in the review, the other assignments and their transfers are still to be added (to whom: orchestrator)
 - [ ] Phase 38: `Assign` without `expectStatus` on a transaction that has paid a payment of a closed period takes the mark of that period off, while `MarkPayment(unpaid)` answers `closedPeriodsNotRewritten` in the same case; the same for `Unassign` when it accepts `PaymentPaid` (to whom: orchestrator)
+- [ ] Phase 50 (duplicates in the review): `MarkEveryday` and `Assign` also refuse a transaction that others are merged into (`isJoined`), so its item in the queue cannot be decided; design.md §4.1 names only a transfer (to whom: orchestrator)
 - [ ] Phase 45: a difference that was kept as large and a large expense that comes late are both taken out of the everyday spending; the spec offers to merge them (to whom: orchestrator)
-- [ ] Phase 59: after the review section is left, a decision cannot be undone; "Cancel assignment" on the transaction screen does it, `Unassign` is ready for it (to whom: orchestrator)
+- [x] Phase 59: after the review section is left, a decision cannot be undone (to whom: orchestrator). Closed 2026-12-25 in phase 23: "Back to review" on the transaction screen; "Cancel assignment" of the other assignments stays in phase 59
 - [ ] Phase 34: `EditTransaction` with another sign keeps the assignment, so another client could make an "other income" that is an expense; the app does not offer it (to whom: orchestrator)
 - [ ] Every new command: add it with the ids of another user to `server/test/security/sync_test.dart`, else S-2l fails (to whom: orchestrator)
 - [ ] Every contrast test: `textContrastGuideline` skips the texts that are merged for a screen reader, measure those with `contrastOf` (to whom: orchestrator)

@@ -1086,12 +1086,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String reviewBelowThreshold(String threshold) {
+    return 'It is below your threshold of $threshold, but it still waits for you.';
+  }
+
+  @override
+  String get reviewWaits => 'Waits for review';
+
+  @override
+  String get reviewWaitsText => 'Say what it was in \"Review\".';
+
+  @override
+  String get backToReview => 'Back to review';
+
+  @override
   String get reviewExpenseNow =>
-      'For now it counts as everyday spending. \"Mark as everyday\" leaves it there, \"Keep as large\" takes it out.';
+      'It is in your everyday spending now. \"Keep as large\" takes it out.';
 
   @override
   String get reviewIncomeNow =>
-      'For now it counts as a refund and lowers your everyday spending. \"Mark as everyday\" leaves it so, \"Other income\" takes it out.';
+      'It lowers your everyday spending now, like a refund. \"Other income\" stops that.';
 
   @override
   String get reviewSavingsAccount =>
@@ -1099,11 +1113,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewForgotExpense =>
-      'Forgot an expense since the balance before this one? Add it with the time you paid, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.';
+      'Forgot an expense since the balance before this one? Add it to this account with the time you paid, not \"now\": the difference gets smaller.';
 
   @override
   String get reviewForgotIncome =>
-      'Forgot an income since the balance before this one? Add it with the time it came, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.';
+      'Forgot an income since the balance before this one? Add it to this account with the time it came, not \"now\": the difference gets smaller.';
 
   @override
   String get reviewAgain => 'It waits for review again.';

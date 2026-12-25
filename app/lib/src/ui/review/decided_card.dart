@@ -70,7 +70,7 @@ class DecidedCard extends StatelessWidget {
                   ? transactionKindText(texts, transaction)
                   : null,
               actions: [
-                if (canUndoReview(transaction.assignment))
+                if (canUndoReview(transaction))
                   TextButton(
                     onPressed: onUndo,
                     child: Text(
@@ -88,7 +88,10 @@ class DecidedCard extends StatelessWidget {
 }
 
 /// The rule of `Unassign` for what was in the queue.
-bool canUndoReview(Assignment? assignment) => switch (assignment) {
-  Everyday() || LargeOther() || OtherIncome() => true,
-  _ => false,
-};
+bool canUndoReview(AccountTransaction transaction) =>
+    !transaction.isTransfer &&
+    !transaction.isMerged &&
+    switch (transaction.assignment) {
+      Everyday() || LargeOther() || OtherIncome() => true,
+      _ => false,
+    };

@@ -139,7 +139,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                     title: count == 0 ? texts.review : texts.feedReview(count),
                     subtitle: shown.offlineSince != null
                         ? dataAsOfText(texts, shown)
-                        : count == 0 && _decided.isEmpty
+                        : count == 0
                         ? null
                         : texts.reviewNote,
                     child: _Queue(

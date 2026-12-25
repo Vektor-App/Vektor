@@ -1809,16 +1809,40 @@ abstract class AppLocalizations {
   /// **'At or above your threshold of {threshold}.'**
   String reviewThreshold(String threshold);
 
+  /// No description provided for @reviewBelowThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'It is below your threshold of {threshold}, but it still waits for you.'**
+  String reviewBelowThreshold(String threshold);
+
+  /// No description provided for @reviewWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for review'**
+  String get reviewWaits;
+
+  /// No description provided for @reviewWaitsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Say what it was in \"Review\".'**
+  String get reviewWaitsText;
+
+  /// No description provided for @backToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to review'**
+  String get backToReview;
+
   /// No description provided for @reviewExpenseNow.
   ///
   /// In en, this message translates to:
-  /// **'For now it counts as everyday spending. \"Mark as everyday\" leaves it there, \"Keep as large\" takes it out.'**
+  /// **'It is in your everyday spending now. \"Keep as large\" takes it out.'**
   String get reviewExpenseNow;
 
   /// No description provided for @reviewIncomeNow.
   ///
   /// In en, this message translates to:
-  /// **'For now it counts as a refund and lowers your everyday spending. \"Mark as everyday\" leaves it so, \"Other income\" takes it out.'**
+  /// **'It lowers your everyday spending now, like a refund. \"Other income\" stops that.'**
   String get reviewIncomeNow;
 
   /// No description provided for @reviewSavingsAccount.
@@ -1830,13 +1854,13 @@ abstract class AppLocalizations {
   /// No description provided for @reviewForgotExpense.
   ///
   /// In en, this message translates to:
-  /// **'Forgot an expense since the balance before this one? Add it with the time you paid, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.'**
+  /// **'Forgot an expense since the balance before this one? Add it to this account with the time you paid, not \"now\": the difference gets smaller.'**
   String get reviewForgotExpense;
 
   /// No description provided for @reviewForgotIncome.
   ///
   /// In en, this message translates to:
-  /// **'Forgot an income since the balance before this one? Add it with the time it came, and the difference gets smaller. The time \"now\" does not help: it is after this balance. Decide about the rest here.'**
+  /// **'Forgot an income since the balance before this one? Add it to this account with the time it came, not \"now\": the difference gets smaller.'**
   String get reviewForgotIncome;
 
   /// No description provided for @reviewAgain.

@@ -10,6 +10,7 @@ import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/review/decided_card.dart';
 import 'package:vektor_app/src/ui/review/review_card.dart';
 import 'package:vektor_app/src/ui/tone.dart';
@@ -440,6 +441,7 @@ void main() {
       tester,
       app,
     ) async {
+      const note = 'They are in your balances already. Say what they were.';
       await openReview(app);
 
       for (final amount in ['-500.00', '+320.00', '-240.00']) {
@@ -449,10 +451,12 @@ void main() {
       }
 
       expect(find.text('Nothing to review').hitTestable(), findsOneWidget);
+      expect(find.text(note), findsNothing);
       expect(find.text('Undo').hitTestable(), findsNWidgets(3));
       await app.tap(card('-500.00', 'Undo'));
       await app.waitFor(find.text('1 thing to review'));
       expect(find.text('Nothing to review'), findsNothing);
+      expect(find.text(note), findsOneWidget);
     });
 
     testApp('waits for the connection', (tester, app) async {
@@ -539,6 +543,7 @@ void main() {
       app.server.change();
 
       await app.waitFor(find.text('-240.00: already reviewed'));
+      expect(find.byType(RefusalBlock), findsNothing);
       expect(app.server.applied, hasLength(1));
       expect(
         app.server.transactions[waiting.expense]!['assignment'],
@@ -583,12 +588,10 @@ void main() {
   ) async {
     final waiting = await openReview(app);
     const forNow =
-        'For now it counts as everyday spending. "Mark as everyday" '
-        'leaves it there, "Keep as large" takes it out.';
+        'It is in your everyday spending now. "Keep as large" takes it out.';
     const refund =
-        'For now it counts as a refund and lowers your everyday '
-        'spending. "Mark as everyday" leaves it so, "Other income" takes it '
-        'out.';
+        'It lowers your everyday spending now, like a refund. "Other income" '
+        'stops that.';
     const threshold = 'At or above your threshold of 200.00.';
 
     expect(card('-240.00', threshold), findsOneWidget);
@@ -600,9 +603,9 @@ void main() {
     expect(
       card(
         '-500.00',
-        'Forgot an expense since the balance before this one? Add it with the '
-            'time you paid, and the difference gets smaller. The time "now" does '
-            'not help: it is after this balance. Decide about the rest here.',
+        'Forgot an expense since the balance before this one? Add it to this '
+            'account with the time you paid, not "now": the difference gets '
+            'smaller.',
       ),
       findsOneWidget,
     );
@@ -614,6 +617,13 @@ void main() {
       ..change();
     await app.waitFor(find.text('-199.99'));
     expect(card('-199.99', threshold), findsNothing);
+    expect(
+      card(
+        '-199.99',
+        'It is below your threshold of 200.00, but it still waits for you.',
+      ),
+      findsOneWidget,
+    );
     expect(card('-199.99', forNow), findsOneWidget);
     expect(card('+200.00', threshold), findsOneWidget);
   });
@@ -637,8 +647,37 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('For now it counts'), findsNothing);
+    expect(find.textContaining('spending now'), findsNothing);
   });
+
+  testApp(
+    'on an archived account a card says nothing about everyday spending',
+    (tester, app) async {
+      final (
+        :card,
+        :missing,
+        inflow: _,
+        expense: _,
+        expenseItem: _,
+        missingItem: _,
+      ) = await openReview(
+        app,
+      );
+      expect(app.server.transactions[missing]!['account_id'], card);
+      expect(find.textContaining('spending now'), findsNWidgets(3));
+      expect(find.textContaining('to this account'), findsOneWidget);
+
+      await archive(app, card);
+      await app.waitFor(find.textContaining('an account that is gone'));
+
+      expect(find.textContaining('everyday spending'), findsNothing);
+      expect(find.textContaining('to this account'), findsNothing);
+      expect(
+        find.text('The balance is lower than the app counted.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testApp('a record from this device is corrected and still waits', (
     tester,

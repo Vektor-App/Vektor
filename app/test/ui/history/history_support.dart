@@ -6,6 +6,7 @@ import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../entry/entry_support.dart';
@@ -35,8 +36,14 @@ Future<void> walkHistory(
   final tester = app.tester;
   final isRu = language == 'ru';
   final (:card, :cash, savings: _) = await openFeed(app);
-  final id = app.server.addTransaction(card, -12345678);
+  final id = app.server.addTransaction(
+    card,
+    -12345678,
+    columns: {'kind': 'large'},
+  );
   app.server
+    ..addToReview(id)
+    ..review(id, const LargeOther())
     ..correct(id, 'accountId', cash, card)
     ..correct(
       id,
@@ -79,6 +86,10 @@ Future<void> walkHistory(
   await app.tap(line);
   // Read after the rest: it moves the buttons down.
   await app.waitFor(find.text(isRu ? 'Сумма исправлена' : 'Amount corrected'));
+  await app.waitFor(find.text(isRu ? 'Вернуть в разбор' : 'Back to review'));
+  await isShown(TransactionScreen);
+  await app.tap(find.text(isRu ? 'Вернуть в разбор' : 'Back to review'));
+  await app.waitFor(find.text(isRu ? 'Ждёт разбора' : 'Waits for review'));
   await isShown(TransactionScreen);
 
   await app.tap(find.text(isRu ? 'Изменить' : 'Edit'));

@@ -20,6 +20,12 @@ enum ReviewChoice { everyday, keep }
 String signedText(BuildContext context, Money amount) =>
     '${amount.minor > 0 ? '+' : ''}${moneyText(context, amount)}';
 
+/// It waits all the same: the user has corrected its amount or the threshold, or
+/// has left it for later. A difference has no threshold to wait for.
+bool isBelowThreshold(AccountTransaction transaction, Money threshold) =>
+    transaction.kind != TransactionKind.discrepancy &&
+    transaction.minor.abs() < threshold.minor;
+
 /// A large transaction or a difference that waits for the user.
 class ReviewCard extends StatelessWidget {
   const ReviewCard({
@@ -140,13 +146,16 @@ class ReviewCard extends StatelessWidget {
     return [
       if (isDifference)
         isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher
-      else if (threshold != null && transaction.minor.abs() >= threshold.minor)
-        texts.reviewThreshold(moneyText(context, threshold)),
+      else if (threshold != null)
+        isBelowThreshold(transaction, threshold)
+            ? texts.reviewBelowThreshold(moneyText(context, threshold))
+            : texts.reviewThreshold(moneyText(context, threshold)),
       if (account?.type == AccountType.savings)
         texts.reviewSavingsAccount
-      else
+      // One in the archive is not in the everyday spending.
+      else if (account != null)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
-      if (isDifference)
+      if (isDifference && account != null)
         isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
     ];
   }

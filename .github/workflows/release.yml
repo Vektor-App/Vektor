@@ -95,7 +95,9 @@ jobs:
 
       - name: Web build
         working-directory: app
-        run: flutter build web --release --no-web-resources-cdn
+        run: |
+          ../tool/build_parse_worker.sh
+          flutter build web --release --no-web-resources-cdn
 
       - name: Image
         run: docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_REF_NAME" .

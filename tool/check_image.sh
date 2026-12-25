@@ -99,6 +99,9 @@ start --entrypoint /app/bin/server -e DATABASE_URL="$database" "$image"
 wait_for is_up
 curl -fsS "http://127.0.0.1:$(host_port)/" | grep flutter_bootstrap >/dev/null \
   || fail "the web build is not served"
+# A missing file is index.html.
+curl -fsSI "http://127.0.0.1:$(host_port)/parse_worker.js" | grep -i '^content-type:.*javascript' >/dev/null \
+  || fail "the web build has no parse_worker.js"
 stop_server
 remove
 

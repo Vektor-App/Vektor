@@ -3,3 +3,4 @@ docs/plan/research/
 .dart_tool/
 build/
 .env
+parse_worker.js

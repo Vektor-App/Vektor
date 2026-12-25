@@ -114,6 +114,7 @@ dart run server/bin/admin.dart create-user <login>   # prints a temporary passwo
 cd app && flutter run                     # enter the server address at sign-in
 dart test packages/vektor_core packages/vektor_sync server   # unit, integration (TEST_DATABASE_URL), security, e2e
 cd app && flutter test                       # unit, widget, capture harness
+tool/build_parse_worker.sh app/test/parse/parse_worker.js && cd app && flutter test --platform chrome test/parse
 cd app && flutter test integration_test      # e2e against a running server; Android path: patrol test
 ```
 Tests are named after the scenarios (`S-n`) in `docs/scenarios.json`; where they run (lefthook, CI, emulator) is in `docs/design.md` §13.

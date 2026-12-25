@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import '../assignment/assignment.dart';
 import '../errors/domain_error.dart';
 import '../json_reader.dart';
 import '../limits.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../template/template.dart';
+import '../template/template_validator.dart';
 import '../time/local_date.dart';
 import 'command.dart';
 import 'command_id.dart';
@@ -34,6 +38,7 @@ abstract final class CommandCodec {
           'assign' => _assign,
           'unassign' => _unassign,
           'markEveryday' => _markEveryday,
+          'saveTemplate' => _saveTemplate,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -192,6 +197,13 @@ abstract final class CommandCodec {
       MarkEveryday() => (
         'markEveryday',
         {'reviewItemId': command.reviewItemId},
+      ),
+      SaveTemplate() => (
+        'saveTemplate',
+        {
+          'templateId': ?command.templateId,
+          'template': command.template.toJson(),
+        },
       ),
       TerminateSession() => (
         'terminateSession',
@@ -357,6 +369,12 @@ Command _unassign(CommandId id, JsonFields payload) => Unassign(
 Command _markEveryday(CommandId id, JsonFields payload) =>
     MarkEveryday(id, reviewItemId: payload.required('reviewItemId', readUuid));
 
+Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
+  id,
+  templateId: payload.optional('templateId', readUuid),
+  template: payload.required('template', _readTemplate),
+);
+
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));
 
@@ -415,6 +433,22 @@ PlanItemData _readPlanData(Object? json, JsonPlace at) {
   }
 
   return data;
+}
+
+Template _readTemplate(Object? json, JsonPlace at) {
+  final template = Template.fromJson(json, at);
+  if (utf8.encode(jsonEncode(json)).length > maxTemplateBytes) {
+    throw at.invalid();
+  }
+
+  final errors = TemplateValidator.validate(template);
+  if (errors.isNotEmpty) {
+    throw DomainError(DomainErrorCode.templateInvalid, {
+      'fields': [for (final error in errors) error.field],
+    });
+  }
+
+  return template;
 }
 
 LocalDate _readPlanDate(Object? json, JsonPlace at) {

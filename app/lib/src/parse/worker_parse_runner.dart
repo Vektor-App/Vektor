@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'parse_runner.dart';
+import 'worker_message.dart';
 
 /// Every task has a Web Worker of its own: `web/parse_worker.dart`.
 class WorkerParseRunner implements ParseRunner {
   WorkerParseRunner([
     Uri? script,
-    this._loadTimeout = const Duration(seconds: 30),
+    this._loadTimeout = const Duration(minutes: 1),
   ]) : _script = script ?? Uri.parse('/parse_worker.js');
 
   final Uri _script;
@@ -18,9 +19,9 @@ class WorkerParseRunner implements ParseRunner {
 
   @override
   Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
-    final answer = Completer<String?>();
+    final answer = Completer<TaskMessage?>();
     final worker = _Worker('$_script');
-    var isReady = false;
+    var isStarted = false;
     var timer = Timer(_loadTimeout, () {
       if (!answer.isCompleted) answer.complete(null);
     });
@@ -29,27 +30,29 @@ class WorkerParseRunner implements ParseRunner {
       ..onerror = ((JSAny _) {
         if (!answer.isCompleted) answer.complete(null);
       }).toJS
-      ..onmessage = ((_MessageEvent event) {
-        // The first message says that the script is loaded.
-        if (!isReady) {
-          isReady = true;
+      ..onmessage = ((MessageEvent event) {
+        // The first message says that everything is loaded.
+        if (!isStarted) {
+          isStarted = true;
           timer.cancel();
           timer = Timer(timeout, () {
             if (!answer.isCompleted) {
               answer.completeError(const ParseTimeout());
             }
           });
-          worker.postMessage(jsonEncode(task.toJson()).toJS);
         } else if (!answer.isCompleted) {
-          answer.complete((event.data as JSString?)?.toDart);
+          answer.complete(readMessage(event));
         }
-      }).toJS;
+      }).toJS
+      ..postMessage(
+        writeMessage((json: jsonEncode(task.toJson()), files: task.files)),
+      );
 
     try {
-      final json = await answer.future;
-      if (json == null) throw const ParseFailed();
+      final result = await answer.future;
+      if (result == null) throw const ParseFailed();
 
-      return task.readResult(jsonDecode(json));
+      return task.readResult(jsonDecode(result.json), result.files);
     } finally {
       timer.cancel();
       worker.terminate();
@@ -65,8 +68,4 @@ extension type _Worker._(JSObject _) implements JSObject {
   external set onerror(JSFunction handler);
   external void postMessage(JSAny? message);
   external void terminate();
-}
-
-extension type _MessageEvent._(JSObject _) implements JSObject {
-  external JSAny? get data;
 }

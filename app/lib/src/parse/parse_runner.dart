@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import '../import/unpack_task.dart';
 import 'read_notification.dart';
 
 /// Runs a [ParseTask] where it can be killed: a rule of a template can take
@@ -25,27 +28,51 @@ class ParseFailed implements Exception {
   String toString() => 'ParseFailed';
 }
 
-/// What to parse. A Web Worker shares no code or memory with the page, so the
-/// task and its result go there and back as JSON.
+/// A task or its result on the way: a Web Worker shares no code or memory with
+/// the page, so everything goes there and back as JSON, and the contents of the
+/// files next to it.
+typedef TaskMessage = ({String json, List<Uint8List> files});
+
+/// What to parse.
 abstract class ParseTask<T> {
   const ParseTask();
+
+  /// Whether the task calls pdfium, which two isolates cannot do at once.
+  bool get usesPdfium => false;
 
   /// With the `type` that [performTask] knows.
   Map<String, Object?> toJson();
 
-  T readResult(Object? json);
+  List<Uint8List> get files => const [];
+
+  T readResult(Object? json, List<Uint8List> files);
 }
 
-/// Of the isolate and of the worker: a task in JSON to its result in JSON. Null
-/// when it cannot be done; an error would be printed with the text in it.
-String? performTask(String task) {
+/// Of the isolate and of the worker: a task to its result. Null when it cannot
+/// be done; an error would be printed with the text in it.
+///
+/// Calls [onStart] when everything is loaded: the time of the task goes from
+/// here.
+Future<TaskMessage?> performTask(
+  TaskMessage task, {
+  void Function()? onStart,
+}) async {
   try {
-    final json = jsonDecode(task) as Map<String, Object?>;
+    final json = jsonDecode(task.json) as Map<String, Object?>;
 
-    return jsonEncode(switch (json['type']) {
-      NotificationTask.type => NotificationTask.perform(json),
-      _ => throw const ParseFailed(),
-    });
+    switch (json['type']) {
+      case NotificationTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(NotificationTask.perform(json)),
+          files: const <Uint8List>[],
+        );
+      case UnpackTask.type:
+        return await UnpackTask.perform(json, task.files.single, onStart);
+      default:
+        return null;
+    }
   } on Object {
     return null;
   }

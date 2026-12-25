@@ -18,11 +18,23 @@ jobs:
   static:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
+    outputs:
+      macos: ${{ steps.macos.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # HEAD is the merge of the pull request, its first parent is master.
+      - name: What the macOS app is built from
+        id: macos
+        if: github.event_name == 'pull_request'
+        run: |
+          changes=$(git diff --name-only HEAD^1 HEAD -- \
+            pubspec.lock app/pubspec.yaml app/macos tool/build_macos.sh)
+          echo "Changed: ${changes:-nothing}"
+          if [ -n "$changes" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Forbidden code
         run: |
@@ -154,7 +166,7 @@ jobs:
         run: |
           tool/build_parse_worker.sh app/test/parse/parse_worker.js
           cd app
-          flutter test --platform chrome test/parse
+          flutter test --platform chrome test/parse test/import
 
       - name: Server tests
         working-directory: server
@@ -428,6 +440,26 @@ jobs:
             "$IMAGE"
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/health \
             || { docker logs previous; exit 1; }
+
+  # Packages come to the macOS app also through SwiftPM, which only this build
+  # and that of a release use. Not required for a merge: a macOS runner can take
+  # long to start.
+  macos:
+    needs: static
+    if: needs.static.outputs.macos == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - name: macOS build
+        run: tool/build_macos.sh 0.0.1 1 "$RUNNER_TEMP/vektor.zip"
 
   # The same steps as in release.yml, without the scan and the push.
   image:

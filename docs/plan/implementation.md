@@ -1197,7 +1197,8 @@ The e2e `S-15` comes in phase 43.
 2. "Choose banking apps" lists `listApps()` by name, no icons or counters. Saving a source calls `SaveNotificationSource` (with `appLabel`); non-Android text.
 3. `setWatchedPackages` and `setSilenceConfig` follow the replicated sources of this device: sent when they change, after the first sync following a sign-in and when a source is deleted; the silence config also when the language changes (§4.6).
 4. Saving the first banking app makes Android show the `POST_NOTIFICATIONS` system dialog (Android 13+, §4.6); a refusal changes nothing else, only the banner works.
-5. `SignOut` on Android: `setWatchedPackages([])`, empty the silence config, clear `RawInbox`, stop the capture engine.
+5. `RawInbox`: when the clock is put back before the choice of a package, keep the earlier bound too: a notification from before the choice must not be saved when the clock reaches its time again (§4.6).
+6. `SignOut` on Android: `setWatchedPackages([])`, empty the silence config, clear `RawInbox`, stop the capture engine.
 
 **Tests that must go green:**
 - E2E (Patrol): `S-13` (`adb shell cmd notification allow_listener`) — `app/integration_test/android/connect_test.dart`
@@ -1282,8 +1283,8 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `app/lib/src/import/` (`ContainerUnpacker`, `PdfReader`, `PdfiumReader`), `app/lib/testing.dart` (`FakePdfReader`), `test/fixtures/` (made-up files only)
 
 **Steps:**
-1. Spike first: can `pdfrx` (pdfium WASM, version pinned) run inside `WorkerParseRunner`, with password and attachments? Record the result in design §14; if not, web PDF runs without a timeout and only the size caps apply.
-2. `unpack` via `ParseRunner` 30 s; signature checked against the signer certificate; output cap 100 MiB; `WrongPassword`, `Unreadable(reason)`.
+1. Spike first: can `pdfium_dart` (pdfium WASM, version pinned) run inside `WorkerParseRunner`, with password and attachments? Record the result in design §14; if not, web PDF runs without a timeout and only the size caps apply.
+2. `unpack` via `ParseRunner` 30 s; signature checked against the signer certificate; output cap 100 MiB of attachments and 2,000,000 characters; `WrongPassword`, `Unreadable(reason)`.
 
 **Tests that must go green:**
 - Unit: wrong and right password, `.p7s` unpacked, invalid signature reported, output cap (the rows `S-17a`, `S-17b`, `S-17c`, `S-17l` are complete in phase 56)

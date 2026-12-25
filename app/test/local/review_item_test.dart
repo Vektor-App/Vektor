@@ -26,7 +26,7 @@ AccountTransaction _transaction(String id) => AccountTransaction(
   assignment: null,
   merchant: null,
   isHold: false,
-  isTransfer: false,
+  transferId: null,
   isMerged: false,
 );
 

@@ -29,10 +29,16 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
+    // An app without transfers offers only these for one that waits.
+    final isOfOldApp =
+        expectStatus == ExpectedStatus.waiting &&
+        (assignment is LargeOther || assignment is OtherIncome) &&
+        (await findTransferOf(db, id) != null);
+
     await _assignments.choose(
       db,
       id,
-      assignment,
+      isOfOldApp ? const OwnTransfer() : assignment,
       otherAccountId: command.otherAccountId,
     );
 
@@ -77,11 +83,16 @@ class ReviewHandler implements CommandHandler {
 
     final transaction = await findTransaction(db, item.transactionId);
 
-    if (transaction == null || transaction.isJoined) {
+    if (transaction == null || transaction.isMerged) {
       throw DomainError.invalidPayload('payload.reviewItemId');
     }
 
-    await _assignments.assign(db, item.transactionId, const Everyday());
+    // So does an app without transfers answer about one.
+    await _assignments.assign(
+      db,
+      item.transactionId,
+      transaction.isJoined ? const OwnTransfer() : const Everyday(),
+    );
 
     return null;
   }

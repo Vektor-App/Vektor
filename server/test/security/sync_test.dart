@@ -382,6 +382,169 @@ void main() {
     }
   });
 
+  test('S-2l: own rows do not refer to those of another user', () async {
+    final server = await AuthHarness.start();
+
+    /// The accounts, a goal, a transaction and a rule of a new user.
+    Future<
+      ({
+        String token,
+        String card,
+        String savings,
+        String goal,
+        String transaction,
+        String rule,
+      })
+    >
+    start(String login, String device) async {
+      await server.createUser(login, _password);
+      final token = await server.token(login, _password, deviceId: device);
+      const one = {'minor': 100, 'currency': 'EUR'};
+      Future<Map<String, Object?>> send(
+        String type,
+        Map<String, Object?> payload,
+      ) async {
+        final reply = await server.command(token, type, payload);
+        expect(reply.status, 200, reason: '${reply.json}');
+
+        return switch (reply.json!['result']) {
+          final Map<String, Object?> result => result,
+          _ => const {},
+        };
+      }
+
+      Future<String> account(String type) async =>
+          (await send('createAccount', {
+                'name': type,
+                'type': type,
+                'currencyRole': 'primary',
+                'balance': one,
+              }))['accountId']!
+              as String;
+
+      await send('updateSettings', {
+        'primaryCurrency': 'EUR',
+        'timeZone': 'Europe/Berlin',
+      });
+      final card = await account('everyday');
+      final savings = await account('savings');
+      final data = {
+        'type': 'goal',
+        'name': 'Trip',
+        'accountId': savings,
+        'target': one,
+        'kind': 'asap',
+        'contribution': one,
+      };
+      final item = await send('addPlanItem', {
+        'kind': 'goal',
+        'data': data,
+        'effectiveFrom': '2026-12-24',
+      });
+      final goal = item['itemId']! as String;
+      await send('recordTransaction', {
+        'accountId': card,
+        'amount': {'minor': -100, 'currency': 'EUR'},
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'everyday',
+      });
+      final rule = await send('saveTransferRule', {
+        'toAccountId': savings,
+        'amount': one,
+        'target': {'type': 'goal', 'itemId': goal},
+      });
+
+      return (
+        token: token,
+        card: card,
+        savings: savings,
+        goal: goal,
+        transaction:
+            (await server.rows('''
+              SELECT t.id::text FROM transactions t
+              JOIN users u ON u.id = t.user_id WHERE u.login = '$login'
+            ''')).single.single!
+                as String,
+        rule: rule['ruleId']! as String,
+      );
+    }
+
+    final anna = await start('anna', deviceA);
+    final boris = await start('boris', deviceB);
+    Map<String, Object?> pot(String id) => {'type': 'goal', 'itemId': id};
+    Map<String, Object?> rule(Map<String, Object?> wrong) => {
+      'toAccountId': anna.savings,
+      'amount': {'minor': 200, 'currency': 'EUR'},
+      'target': pot(anna.goal),
+      ...wrong,
+    };
+    Map<String, Object?> assign(
+      Map<String, Object?> assignment, [
+      String? other,
+    ]) => {
+      'transactionId': anna.transaction,
+      'assignment': assignment,
+      'otherAccountId': ?other,
+    };
+    await server.sync(anna.token);
+    final before = await server.dump();
+
+    for (final (type, payload) in [
+      ('assign', assign({'type': 'ownTransfer'}, boris.card)),
+      ('assign', assign({'type': 'fromGoal', 'goalId': boris.goal})),
+      (
+        'assign',
+        assign({
+          'type': 'toSavings',
+          'splits': [
+            {
+              'target': pot(boris.goal),
+              'amount': {'minor': 100, 'currency': 'EUR'},
+            },
+          ],
+        }),
+      ),
+      ('saveTransferRule', rule({'ruleId': boris.rule})),
+      ('saveTransferRule', rule({'toAccountId': boris.savings})),
+      ('saveTransferRule', rule({'fromAccountId': boris.card})),
+      ('saveTransferRule', rule({'target': pot(boris.goal)})),
+      (
+        'recordTransaction',
+        {
+          'accountId': anna.card,
+          'amount': {'minor': -100, 'currency': 'EUR'},
+          'occurredAt': server.clock.now().toIso8601String(),
+          'intent': 'everyday',
+          'assignment': {'type': 'ownTransfer'},
+          'otherAccountId': boris.card,
+        },
+      ),
+    ]) {
+      expect(
+        await server.command(anna.token, type, payload),
+        isError(422, 'notFound'),
+        reason: '$type $payload',
+      );
+    }
+
+    expect(
+      await server.command(anna.token, 'deleteTransaction', {
+        'transactionId': anna.transaction,
+        'otherSideId': boris.transaction,
+      }),
+      isError(422, 'invalidPayload', {'field': 'payload.otherSideId'}),
+    );
+    expect(await server.dump(), before);
+
+    // The same with its own ids is no error.
+    final reply = await server.command(
+      anna.token,
+      'saveTransferRule',
+      rule({'ruleId': anna.rule, 'fromAccountId': anna.card}),
+    );
+    expect(reply.status, 200, reason: '${reply.json}');
+  });
+
   test('S-16g: what is too long or too large writes nothing', () async {
     final server = await AuthHarness.start();
     await server.createUser('anna', _password);

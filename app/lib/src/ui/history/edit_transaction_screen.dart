@@ -245,7 +245,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               BalanceEffect(
                 shown: shown,
                 timeZone: timeZone,
-                was: now,
+                was: [now],
                 becomes: (
                   accountId: account.id,
                   amount: amount == _was ? now.amount : amount,

@@ -60,6 +60,7 @@ class TransactionScreen extends StatelessWidget {
   Future<void> _handleDelete(
     BuildContext context,
     AccountTransaction transaction,
+    AccountTransaction? otherSide,
   ) async {
     final navigator = Navigator.of(context);
     final isDeleted = await navigator.push(
@@ -69,6 +70,7 @@ class TransactionScreen extends StatelessWidget {
           currency: currency,
           timeZone: timeZone,
           transaction: transaction,
+          otherSide: otherSide,
         ),
       ),
     );
@@ -97,23 +99,26 @@ class TransactionScreen extends StatelessWidget {
             return TransactionGone(title: texts.entryTransaction);
           }
 
+          final otherSide = transaction.otherSideIn(all);
+          final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
           final wasInReview =
               items.data?.any((item) => item.transactionId == id) ?? false;
 
           return ScreenLayout(
             header: BackHeader(title: texts.entryTransaction),
             actions: [
-              if (transaction.canBeCorrected) ...[
+              if (transaction.canBeCorrected)
                 MainButton(
                   label: texts.transactionEdit,
                   onPressed: () => _handleEdit(context, transaction),
                 ),
+              if (transaction.canBeCorrected || isDeletedWhole)
                 TextButton(
-                  onPressed: () => _handleDelete(context, transaction),
+                  onPressed: () =>
+                      _handleDelete(context, transaction, otherSide),
                   style: controlStyle(scheme, content: scheme.error),
                   child: Text(texts.deleteAction),
                 ),
-              ],
             ],
             children: [
               if (shown.offlineSince != null) OfflineMark(shown: shown),
@@ -141,8 +146,12 @@ class TransactionScreen extends StatelessWidget {
               if (!transaction.canBeCorrected)
                 WarningBlock(
                   tone: Tone.info,
-                  title: texts.transactionLocked,
-                  text: transactionLockText(texts, transaction),
+                  title: isDeletedWhole
+                      ? texts.transferLocked
+                      : texts.transactionLocked,
+                  text: isDeletedWhole
+                      ? texts.transferLockedText
+                      : transactionLockText(texts, transaction),
                 ),
               StreamBuilder(
                 stream: data.transactionChanges,

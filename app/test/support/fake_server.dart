@@ -652,13 +652,16 @@ class FakeServer {
 
         return null;
       case 'deleteTransaction':
-        final row = transactions[payload['transactionId']]!;
-        final id = row['account_id']! as String;
-        balances[id] = balances[id]! - (row['amount']! as int);
-        row['deleted_at'] = '2026-12-24T12:00:00.000Z';
-        reviewItems.removeWhere(
-          (_, item) => item['transaction_id'] == row['id'],
-        );
+        for (final side in [
+          payload['transactionId'],
+          ?payload['otherSideId'],
+        ]) {
+          final row = transactions[side]!;
+          final id = row['account_id']! as String;
+          balances[id] = balances[id]! - (row['amount']! as int);
+          row['deleted_at'] = '2026-12-24T12:00:00.000Z';
+          reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
+        }
         change();
 
         return null;

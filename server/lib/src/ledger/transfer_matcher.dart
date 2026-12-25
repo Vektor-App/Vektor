@@ -8,11 +8,12 @@ import '../engine/user_state.dart';
 abstract final class TransferMatcher {
   /// The other side of [t], which may be not in [state] yet. It can already be
   /// in a transfer that has only one side. With [otherAccountId] only one of
-  /// that account.
+  /// that account. None of [apart], see `findKeptApart`.
   static Transaction? pair(
     UserState state,
     Transaction t, {
     String? otherAccountId,
+    Set<(String, LocalDate)> apart = const {},
   }) {
     if (t.amount.minor == 0 || !_isFree(state, t)) return null;
 
@@ -25,6 +26,7 @@ abstract final class TransferMatcher {
           for (final other in state.transactionsOf(account.id))
             if (other.amount == opposite &&
                 isNear(other.occurredOn, t.occurredOn) &&
+                !apart.contains((account.id, other.occurredOn)) &&
                 _isFree(state, other) &&
                 _isFor(state, other, t.accountId))
               other,

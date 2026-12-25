@@ -10,16 +10,18 @@ import '../feed/feed_builder.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../plan/plan_item_name.dart';
 import 'balance_effect.dart';
 import 'transaction_summary.dart';
 
-/// Asks before a transaction is deleted. Closes with true when it is.
+/// Asks before a transaction is deleted, or a whole transfer. Closes with true when it is.
 class DeleteTransactionScreen extends StatelessWidget {
   const DeleteTransactionScreen({
     required this.data,
     required this.currency,
     required this.timeZone,
     required this.transaction,
+    this.otherSide,
     super.key,
   });
 
@@ -34,30 +36,60 @@ class DeleteTransactionScreen extends StatelessWidget {
   /// One that can be corrected, as it was when the screen was opened.
   final AccountTransaction transaction;
 
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: data.transactions,
-      builder: (context, all) => _buildForm(
-        context,
-        // After the deletion it is not there any more.
-        all.data?.where((other) => other.id == transaction.id).firstOrNull ??
-            transaction,
-      ),
-    );
-  }
+  /// When it is a transfer with both sides.
+  final AccountTransaction? otherSide;
 
-  Widget _buildForm(BuildContext context, AccountTransaction transaction) {
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.transactions,
+    builder: (_, all) => StreamBuilder(
+      stream: data.transactionChanges,
+      builder: (context, changes) {
+        final list = all.data ?? const [];
+        // After the deletion they are not there any more.
+        final current =
+            list.where((other) => other.id == transaction.id).firstOrNull ??
+            transaction;
+
+        return _buildForm(
+          context,
+          current,
+          current.otherSideIn(list) ?? otherSide,
+          changesOf(changes.data ?? const [], transaction.id),
+        );
+      },
+    ),
+  );
+
+  /// [changes] are those of [transaction], the last one first.
+  Widget _buildForm(
+    BuildContext context,
+    AccountTransaction transaction,
+    AccountTransaction? otherSide,
+    List<TransactionChange> changes,
+  ) {
     final texts = AppLocalizations.of(context);
+    final sides = [transaction, ?otherSide];
+    final purpose = changes.whereType<AssignmentChange>().firstOrNull?.became;
 
     return FeedDataBuilder(
       data: data,
       timeZone: timeZone,
       builder: (context, shown) => CommandForm(
         data: data,
-        command: (command) =>
-            DeleteTransaction(command, transactionId: transaction.id),
-        header: (_) => BackHeader(title: texts.transactionDeleteTitle),
+        command: (command) => DeleteTransaction(
+          command,
+          transactionId: transaction.id,
+          otherSideId: otherSide?.id,
+        ),
+        header: (_) => BackHeader(
+          title: transaction.isTransfer
+              ? texts.transferDeleteTitle
+              : texts.transactionDeleteTitle,
+        ),
+        finalRefusal: (error) => error.code == DomainErrorCode.savingsUsed
+            ? _SavingsUsed(data: data, ids: error.params['list'])
+            : null,
         label: texts.deleteAction,
         runningLabel: texts.deleteRunning,
         isDestructive: true,
@@ -68,30 +100,83 @@ class DeleteTransactionScreen extends StatelessWidget {
         ),
         builder: (_, _) => [
           if (shown != null) ...[
-            TransactionSummary(
-              transaction: transaction,
-              accountName:
-                  shown.accounts
-                      .where((account) => account.id == transaction.accountId)
-                      .firstOrNull
-                      ?.name ??
-                  texts.transactionNoAccount,
-              currency: currency,
-              now: shown.now,
-              timeZone: timeZone,
-            ),
+            for (final side in sides)
+              TransactionSummary(
+                transaction: side,
+                accountName:
+                    shown.accounts
+                        .where((account) => account.id == side.accountId)
+                        .firstOrNull
+                        ?.name ??
+                    texts.transactionNoAccount,
+                currency: currency,
+                now: shown.now,
+                timeZone: timeZone,
+              ),
             BalanceEffect(
               shown: shown,
               timeZone: timeZone,
-              was: placeOf(transaction, currency),
+              was: [for (final side in sides) placeOf(side, currency)],
               becomes: null,
             ),
-            if (isInClosedPeriod(shown.feed, transaction.occurredOn))
+            if (sides.any(
+              (side) => isInClosedPeriod(shown.feed, side.occurredOn),
+            ))
               const ClosedPeriodNote(),
           ],
-          WarningBlock(tone: Tone.warn, title: texts.transactionDeleteText),
+          if (transaction.isTransfer &&
+              (purpose is ToSavings ||
+                  purpose is FromGoal ||
+                  purpose is FromCushion))
+            WarningBlock(tone: Tone.warn, title: texts.transferDeleteSaved),
+          WarningBlock(
+            tone: Tone.warn,
+            title: otherSide == null
+                ? texts.transactionDeleteText
+                : texts.transferDeleteBoth,
+            text: otherSide == null ? null : texts.transferDeleteApart,
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// The goals or the cushion that do not have the money of a transfer any more.
+class _SavingsUsed extends StatelessWidget {
+  const _SavingsUsed({required this.data, required this.ids});
+
+  final UserData data;
+
+  /// Of the plan items, as the server has sent them.
+  final Object? ids;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ids = this.ids;
+
+    return StreamBuilder(
+      stream: data.planItems,
+      builder: (_, items) {
+        final names = [
+          if (ids is List)
+            for (final item in items.data ?? const <PlanItem>[])
+              if (ids.contains(item.id)) ?planItemName(texts, item),
+        ];
+
+        return Semantics(
+          liveRegion: true,
+          child: WarningBlock(
+            tone: Tone.bad,
+            title: texts.savingsUsed,
+            // Null while this device does not have the items yet.
+            text: names.isEmpty
+                ? null
+                : texts.savingsUsedText(names.join(', ')),
+          ),
+        );
+      },
     );
   }
 }

@@ -323,20 +323,45 @@ void main() {
     final credit = await record(10, intent: 'everyday');
     await transfer(large, credit);
 
+    // Not an answer to what waits.
     await refuses(
-      () => assign(large, _largeOther),
+      () => assign(large, _largeOther, isReview: false),
       'invalidPayload',
       'payload.transactionId',
-    );
-    final item = (await itemOf(large)).first! as String;
-    await refuses(
-      () => markEveryday(item),
-      'invalidPayload',
-      'payload.reviewItemId',
     );
     // It waits already.
     await applied(unassign(large, _largeOther));
     expect((await itemOf(large)).last, 'waiting');
+  });
+
+  group('what an app without transfers says about one that waits', () {
+    for (final (name, send) in [
+      ('everyday', (String large, String item) => markEveryday(item)),
+      ('large', (String large, String item) => assign(large, _largeOther)),
+      (
+        'other income',
+        (String large, String item) => assign(large, {'type': 'otherIncome'}),
+      ),
+    ]) {
+      test('makes it an own transfer: $name', () async {
+        final large = await record(-250);
+        final credit = await record(10, intent: 'everyday');
+        await transfer(large, credit);
+        final item = (await itemOf(large)).first! as String;
+
+        await applied(send(large, item));
+
+        expect(await server.rows('SELECT assignment FROM transfers'), [
+          [
+            {'type': 'ownTransfer'},
+          ],
+        ]);
+        expect((await itemOf(large)).last, 'reviewed');
+        // A second tap changes nothing.
+        await refuses(() => send(large, item), 'alreadyReviewed');
+        expect(await history(large), hasLength(1));
+      });
+    }
   });
 
   test('an item of another kind is not marked as everyday', () async {

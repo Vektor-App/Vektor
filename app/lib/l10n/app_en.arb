@@ -1299,6 +1299,21 @@
   "transactionUnconfirmed": "The change may have been saved already. Try again to find out.",
   "transactionNotSaved": "Not saved",
   "transactionNotSavedText": "The transaction or the account was deleted on another device.",
+  "transferLocked": "It cannot be edited",
+  "transferLockedText": "It is one side of a transfer between your accounts. If something is wrong, delete the transfer and add it again.",
+  "transferDeleteTitle": "Delete the transfer?",
+  "transferDeleteBoth": "Both records will be deleted, they cannot be brought back.",
+  "transferDeleteApart": "If they were two different transactions, add each of them again with the same amount and date: they will stay separate.",
+  "transferDeleteSaved": "What has been saved in the goal or the cushion it was for will change too.",
+  "savingsUsed": "These savings cannot be changed any more",
+  "savingsUsedText": "{items}: the money was spent or moved, or the goal is not in the plan any more. If it was spent, undo that first.",
+  "@savingsUsedText": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "transactionDeleteTitle": "Delete the transaction?",
   "transactionDeleted": "The transaction is deleted",
   "transactionDeleteText": "It cannot be brought back.",

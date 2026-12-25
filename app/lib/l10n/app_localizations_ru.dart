@@ -1996,6 +1996,36 @@ class AppLocalizationsRu extends AppLocalizations {
       'Операцию или счёт удалили на другом устройстве.';
 
   @override
+  String get transferLocked => 'Её нельзя изменить';
+
+  @override
+  String get transferLockedText =>
+      'Это одна сторона перевода между вашими счетами. Если в нём ошибка, удалите перевод и добавьте его заново.';
+
+  @override
+  String get transferDeleteTitle => 'Удалить перевод?';
+
+  @override
+  String get transferDeleteBoth =>
+      'Удалятся обе записи, вернуть их будет нельзя.';
+
+  @override
+  String get transferDeleteApart =>
+      'Если это были две разные операции, добавьте каждую заново с той же суммой и датой: они останутся отдельными.';
+
+  @override
+  String get transferDeleteSaved =>
+      'Накопленное в цели или подушке, к которой он относился, тоже изменится.';
+
+  @override
+  String get savingsUsed => 'Эти накопления уже нельзя изменить';
+
+  @override
+  String savingsUsedText(String items) {
+    return '$items: деньги потрачены или перенесены, либо цели больше нет в плане. Если они потрачены, сначала отмените трату.';
+  }
+
+  @override
   String get transactionDeleteTitle => 'Удалить операцию?';
 
   @override

@@ -1346,7 +1346,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `handlers/ledger.dart` (`EditTransaction`, `DeleteTransaction`), `AssignmentService`
 
 **Steps:**
-1. Extend the commands of phase 22 to every kind: transfer edited as a whole; hold deletion = cancelled; assignment undone or moved; history.
+1. Extend the commands of phase 22 to every kind: transfer edited as a whole (a whole one entered by hand is deleted since phase 34; here also one with a side of the bank or an unknown one of a balance); hold deletion = cancelled; assignment undone or moved; history.
 2. One table-driven test; debt, shared expense, settlement and exchange rows are added to it in phase 62, phase 64 and phase 66.
 
 **Tests that must go green:**

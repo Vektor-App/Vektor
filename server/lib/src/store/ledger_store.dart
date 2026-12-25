@@ -1,5 +1,5 @@
 import 'package:postgres/postgres.dart';
-import 'package:vektor_core/vektor_core.dart' show Assignment;
+import 'package:vektor_core/vektor_core.dart' show Assignment, LocalDate;
 
 import 'change_log.dart';
 import 'scoped_db.dart';
@@ -487,6 +487,32 @@ Future<void> deleteTransfer(ScopedDb db, StoredTransfer transfer) async {
     [db.userId.value, transfer.id],
   );
   await db.record(Entity.transfers, transfer.id, ChangeOp.delete);
+}
+
+/// The accounts and the days of the other sides of the transfers that the user
+/// has deleted, for a side like this one. The same two transactions entered
+/// again are not a transfer: the user has seen that they were joined.
+Future<Set<(String, LocalDate)>> findKeptApart(
+  ScopedDb db, {
+  required String accountId,
+  required int amount,
+  required String occurredOn,
+}) async {
+  final rows = await db.query(
+    r'''
+    SELECT o.account_id::text, o.occurred_on::text FROM transactions t
+    JOIN transactions o ON o.user_id = t.user_id
+      AND o.transfer_id = t.transfer_id AND o.id <> t.id
+    WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid AND t.amount = $3
+      AND t.occurred_on = $4::text::date AND t.deleted_at IS NOT NULL
+    ''',
+    [db.userId.value, accountId, amount, occurredOn],
+  );
+
+  return {
+    for (final [account, day] in rows)
+      (account! as String, LocalDate.parse(day! as String)),
+  };
 }
 
 /// Whether the transaction was ever assigned to a goal or to the cushion.

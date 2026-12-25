@@ -163,19 +163,30 @@ abstract final class SavingsLedger {
   }
 
   /// What is in [target], not below 0: the transfers to it and the events.
-  /// With [before] only what was there at the start of that day.
+  /// With [before] only what was there at the start of that day; a spend that was
+  /// undone after it still counts then, unless [withUndone] is false.
   static Money accumulated(
     UserState state,
     SavingsTarget target, {
     LocalDate? before,
+    bool withUndone = true,
   }) {
     final zero = Money(0, state.currency);
-    final amount = state.savingsEvents
+    final events = state.savingsEvents.where((event) => event.target == target);
+    bool isBefore(SavingsEvent event) =>
+        before == null || state.timeZone.dateOf(event.at).compareTo(before) < 0;
+    final amount = events
         .where(
           (event) =>
-              event.target == target &&
-              (before == null ||
-                  state.timeZone.dateOf(event.at).compareTo(before) < 0),
+              isBefore(event) ||
+              !withUndone &&
+                  event.kind == SavingsEventKind.cancel &&
+                  events.any(
+                    (spend) =>
+                        spend.transactionId == event.transactionId &&
+                        spend.kind != SavingsEventKind.cancel &&
+                        isBefore(spend),
+                  ),
         )
         .fold(
           _deposited(state, target, before: before),

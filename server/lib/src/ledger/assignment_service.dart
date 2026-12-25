@@ -129,10 +129,11 @@ class AssignmentService {
     isChosen: false,
   );
 
-  /// The new transaction [id] is the second side of the transfer of [to], which
+  /// The transaction [id] is the second side of the transfer of [to], which
   /// keeps what it is for.
   Future<void> attach(ScopedDb db, String id, {required String to}) async {
     final transfer = (await findTransferOf(db, to))!;
+    final was = await findAssignment(db, id);
 
     await _save(
       db,
@@ -141,7 +142,8 @@ class AssignmentService {
       transfer.assignment,
       isByRule: transfer.isByRule,
     );
-    await _remember(db, id, null, transfer.assignment);
+    await _remember(db, id, was, transfer.assignment);
+    if (was is PaymentPaid) await deleteItemMarkOf(db, id);
   }
 
   /// Whether the user can change [assignment]. The other ones have records of
@@ -233,6 +235,14 @@ class AssignmentService {
             ),
             otherAccountId: other,
           );
+
+    // The other side says more than "own transfer".
+    if (assignment is OwnTransfer && pair?.transferId != null) {
+      await attach(db, id, to: pair!.id);
+      await takeOutOfReview(db, [id, pair.id], isDecided: true);
+
+      return;
+    }
 
     await _replace(
       db,
@@ -338,6 +348,7 @@ class AssignmentService {
       state,
       target,
       before: dayAfter(occurredOn),
+      withUndone: false,
     );
     final covered = [
       then.minor,
@@ -358,15 +369,53 @@ class AssignmentService {
     );
   }
 
-  /// Gives back what the transactions have taken from a goal or the cushion.
-  Future<void> _cancelSpending(ScopedDb db, Iterable<String> sides) async {
-    for (final side in sides) {
-      final spending = await findSpending(db, side);
-      if (spending == null) continue;
+  /// Takes the effect of the transfer of [id] on the goals and the cushion
+  /// away, before it gets [next] or is deleted. It is `savingsUsed` when what it
+  /// has set aside is not there any more, or when what it has spent has no goal
+  /// to go back to.
+  Future<void> undoSavings(ScopedDb db, String id, {Assignment? next}) async {
+    final transfer = await findTransferOf(db, id);
+    if (transfer == null) return;
 
-      final (:target, :amount) = spending;
-      final state = (await StateLoader.load(db))!;
+    final state = (await StateLoader.load(db))!;
+    final today = state.timeZone.dateOf(_clock.now());
+    int partOf(Assignment? assignment, SavingsTarget target) =>
+        switch (assignment) {
+          ToSavings(:final splits) =>
+            splits
+                .where((split) => split.target == target)
+                .fold(0, (sum, split) => sum + split.amount.minor),
+          _ => 0,
+        };
+    final spending = {
+      for (final side in transfer.sides) side: ?await findSpending(db, side),
+    };
+    final used = {
+      if (transfer.assignment case ToSavings(:final splits))
+        for (final Split(:target, :amount) in splits)
+          if (SavingsLedger.accumulated(state, target).minor +
+                  partOf(next, target) <
+              amount.minor)
+            target,
+      for (final (:target, amount: _) in spending.values)
+        if (SavingsLedger.accountOf(state, target, today) == null) target,
+    };
 
+    if (used.isNotEmpty) {
+      throw DomainError(DomainErrorCode.savingsUsed, {
+        'list': [
+          for (final target in used)
+            ?target.itemId ??
+                state.planItems
+                    .where((item) => item.made.firstOrNull?.data is Cushion)
+                    .firstOrNull
+                    ?.id,
+        ],
+      });
+    }
+
+    for (final MapEntry(key: side, value: (:target, :amount))
+        in spending.entries) {
       await insertSavingsEvent(
         db,
         id: _random.uuid(),
@@ -400,7 +449,9 @@ class AssignmentService {
       for (final side in sides) side: await findAssignment(db, side),
     };
 
-    await _cancelSpending(db, sides);
+    if (transfer != null) {
+      await undoSavings(db, transfer.sides.first, next: assignment);
+    }
 
     if (sides.length == 2 || _isOfTransfer(assignment)) {
       await _save(

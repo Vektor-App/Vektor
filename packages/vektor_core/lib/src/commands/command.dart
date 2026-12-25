@@ -151,9 +151,16 @@ class EditTransaction extends Command {
 }
 
 class DeleteTransaction extends Command {
-  const DeleteTransaction(super.id, {required this.transactionId});
+  const DeleteTransaction(
+    super.id, {
+    required this.transactionId,
+    this.otherSideId,
+  });
 
   final String transactionId;
+
+  /// The other side of the transfer that the user has seen: it is deleted too.
+  final String? otherSideId;
 }
 
 enum BalanceKind { available, posted }

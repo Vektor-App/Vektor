@@ -15,7 +15,7 @@ class AccountTransaction {
     required this.assignment,
     required this.merchant,
     required this.isHold,
-    required this.isTransfer,
+    required this.transferId,
     required this.isMerged,
   });
 
@@ -39,8 +39,8 @@ class AccountTransaction {
   final String? merchant;
   final bool isHold;
 
-  /// A side of a transfer between two accounts.
-  final bool isTransfer;
+  /// Of the transfer between two accounts that it is a side of.
+  final String? transferId;
 
   /// Others are merged into it.
   final bool isMerged;
@@ -48,6 +48,8 @@ class AccountTransaction {
   /// The user has not said yet what it was.
   bool get isWaiting =>
       kind != TransactionKind.everyday && assignment == null && !_isJoined;
+
+  bool get isTransfer => transferId != null;
 
   bool get _isJoined => isTransfer || isMerged;
 
@@ -63,15 +65,34 @@ class AccountTransaction {
   /// The rules of `EditTransaction` and `DeleteTransaction`: the others change
   /// more than a balance.
   bool get canBeCorrected =>
-      source == BalanceSource.manual &&
-      occurredAt != null &&
-      kind != TransactionKind.discrepancy &&
-      !isHold &&
+      _isEnteredByHand &&
       !_isJoined &&
       switch (assignment) {
         null || Everyday() || LargeOther() || OtherIncome() => true,
         _ => false,
       };
+
+  /// The rule of `DeleteTransaction` for a transfer, which goes as a whole.
+  /// [otherSide] is null while it is not known.
+  bool canDeleteTransfer(AccountTransaction? otherSide) =>
+      isTransfer &&
+      [
+        this,
+        ?otherSide,
+      ].every((side) => side._isEnteredByHand && !side.isMerged);
+
+  bool get _isEnteredByHand =>
+      source == BalanceSource.manual &&
+      occurredAt != null &&
+      kind != TransactionKind.discrepancy &&
+      !isHold;
+
+  /// Null also when it is no transfer.
+  AccountTransaction? otherSideIn(List<AccountTransaction> all) => !isTransfer
+      ? null
+      : all
+            .where((other) => other.transferId == transferId && other.id != id)
+            .firstOrNull;
 }
 
 /// A row that is in no list, but says something about another one.
@@ -111,7 +132,7 @@ TransactionRow readTransaction(Map<String, Object?> json) => switch (json) {
         assignment: assignment == null ? null : Assignment.fromJson(assignment),
         merchant: merchant,
         isHold: status == 'hold',
-        isTransfer: transferId != null,
+        transferId: transferId,
         isMerged: false,
       ),
       mergedInto: mergedInto,
@@ -265,7 +286,7 @@ AccountTransaction _merged(AccountTransaction transaction) =>
       assignment: transaction.assignment,
       merchant: transaction.merchant,
       isHold: transaction.isHold,
-      isTransfer: transaction.isTransfer,
+      transferId: transaction.transferId,
       isMerged: true,
     );
 

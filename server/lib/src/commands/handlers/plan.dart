@@ -132,6 +132,13 @@ class PlanHandler implements CommandHandler {
     _checkDate(state!, effectiveFrom);
 
     if (item.made.first.data is Goal) {
+      final today = state.timeZone.dateOf(_clock.now());
+
+      // The money moves now, and the goal would ask for it again until its end.
+      if (effectiveFrom.compareTo(today) > 0 && _hasMoney(state, item)) {
+        throw DomainError.invalidPayload('payload.effectiveFrom');
+      }
+
       await _move.empty(db, state, item.id, moveTo, reason: reason);
     } else if (moveTo != null) {
       throw DomainError.invalidPayload('payload.moveTo');

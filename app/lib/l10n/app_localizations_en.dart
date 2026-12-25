@@ -1995,6 +1995,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'The transaction or the account was deleted on another device.';
 
   @override
+  String get transferLocked => 'It cannot be edited';
+
+  @override
+  String get transferLockedText =>
+      'It is one side of a transfer between your accounts. If something is wrong, delete the transfer and add it again.';
+
+  @override
+  String get transferDeleteTitle => 'Delete the transfer?';
+
+  @override
+  String get transferDeleteBoth =>
+      'Both records will be deleted, they cannot be brought back.';
+
+  @override
+  String get transferDeleteApart =>
+      'If they were two different transactions, add each of them again with the same amount and date: they will stay separate.';
+
+  @override
+  String get transferDeleteSaved =>
+      'What has been saved in the goal or the cushion it was for will change too.';
+
+  @override
+  String get savingsUsed => 'These savings cannot be changed any more';
+
+  @override
+  String savingsUsedText(String items) {
+    return '$items: the money was spent or moved, or the goal is not in the plan any more. If it was spent, undo that first.';
+  }
+
+  @override
   String get transactionDeleteTitle => 'Delete the transaction?';
 
   @override

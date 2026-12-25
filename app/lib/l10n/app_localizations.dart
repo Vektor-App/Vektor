@@ -3280,6 +3280,54 @@ abstract class AppLocalizations {
   /// **'The transaction or the account was deleted on another device.'**
   String get transactionNotSavedText;
 
+  /// No description provided for @transferLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be edited'**
+  String get transferLocked;
+
+  /// No description provided for @transferLockedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of a transfer between your accounts. If something is wrong, delete the transfer and add it again.'**
+  String get transferLockedText;
+
+  /// No description provided for @transferDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the transfer?'**
+  String get transferDeleteTitle;
+
+  /// No description provided for @transferDeleteBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both records will be deleted, they cannot be brought back.'**
+  String get transferDeleteBoth;
+
+  /// No description provided for @transferDeleteApart.
+  ///
+  /// In en, this message translates to:
+  /// **'If they were two different transactions, add each of them again with the same amount and date: they will stay separate.'**
+  String get transferDeleteApart;
+
+  /// No description provided for @transferDeleteSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'What has been saved in the goal or the cushion it was for will change too.'**
+  String get transferDeleteSaved;
+
+  /// No description provided for @savingsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'These savings cannot be changed any more'**
+  String get savingsUsed;
+
+  /// No description provided for @savingsUsedText.
+  ///
+  /// In en, this message translates to:
+  /// **'{items}: the money was spent or moved, or the goal is not in the plan any more. If it was spent, undo that first.'**
+  String savingsUsedText(String items);
+
   /// No description provided for @transactionDeleteTitle.
   ///
   /// In en, this message translates to:

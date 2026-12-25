@@ -101,7 +101,10 @@ abstract final class CommandCodec {
       ),
       DeleteTransaction() => (
         'deleteTransaction',
-        {'transactionId': command.transactionId},
+        {
+          'transactionId': command.transactionId,
+          'otherSideId': ?command.otherSideId,
+        },
       ),
       RecordBalance() => (
         'recordBalance',
@@ -253,6 +256,7 @@ Command _deleteTransaction(CommandId id, JsonFields payload) =>
     DeleteTransaction(
       id,
       transactionId: payload.required('transactionId', readUuid),
+      otherSideId: payload.optional('otherSideId', readUuid),
     );
 
 Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(

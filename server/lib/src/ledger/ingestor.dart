@@ -142,7 +142,16 @@ class Ingestor {
     Transaction t,
     CurrencyRole role,
   ) async {
-    final pair = TransferMatcher.pair(state, t);
+    final pair = TransferMatcher.pair(
+      state,
+      t,
+      apart: await findKeptApart(
+        db,
+        accountId: t.accountId,
+        amount: t.amount.minor,
+        occurredOn: '${t.occurredOn}',
+      ),
+    );
 
     if (pair?.transferId != null) {
       await _assignments.attach(db, t.id, to: pair!.id);

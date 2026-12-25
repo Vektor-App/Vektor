@@ -143,15 +143,49 @@ class LedgerHandler implements CommandHandler {
     ScopedDb db,
     DeleteTransaction command,
   ) async {
-    final DeleteTransaction(transactionId: id) = command;
-    await _findCorrectable(db, id);
+    final DeleteTransaction(transactionId: id, :otherSideId) = command;
+    final transfer = await findTransferOf(db, id);
 
-    await deleteTransaction(db, id, at: _clock.now());
-    await _remember(db, id, 'deleted', false, true);
-    await resolveReviewItems(db, id);
+    if (transfer == null) {
+      await _findCorrectable(db, id);
+    } else {
+      for (final side in transfer.sides) {
+        await _checkSide(db, side);
+      }
+    }
+
+    // The user has to know about both: they can be joined without the user.
+    if (transfer?.sides.where((side) => side != id).firstOrNull !=
+        otherSideId) {
+      throw DomainError.invalidPayload('payload.otherSideId');
+    }
+
+    await _assignments.undoSavings(db, id);
+
+    for (final side in transfer?.sides ?? [id]) {
+      await deleteTransaction(db, side, at: _clock.now());
+      await _remember(db, side, 'deleted', false, true);
+      await resolveReviewItems(db, side);
+    }
 
     return null;
   }
+
+  /// A side of a transfer that can be deleted: as [_findCorrectable], whatever
+  /// the transfer was for.
+  Future<void> _checkSide(ScopedDb db, String id) async {
+    final transaction = await findTransaction(db, id);
+    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (!_isEnteredByHand(transaction) || transaction.isMerged) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+  }
+
+  static bool _isEnteredByHand(StoredTransaction transaction) =>
+      transaction.isManual &&
+      transaction.isPosted &&
+      transaction.kind != 'discrepancy';
 
   /// Entered by hand, on its own, and everyday, waiting, "other large" or "other
   /// income": the others change more than a balance.
@@ -167,11 +201,7 @@ class LedgerHandler implements CommandHandler {
       },
     };
 
-    if (!transaction.isManual ||
-        !transaction.isPosted ||
-        transaction.kind == 'discrepancy' ||
-        transaction.isJoined ||
-        !isPlain) {
+    if (!_isEnteredByHand(transaction) || transaction.isJoined || !isPlain) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 

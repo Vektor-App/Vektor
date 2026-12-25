@@ -497,24 +497,185 @@ void main() {
         ''');
       }
 
-      // Another one is merged into it, or it is a side of a transfer.
+      // Another one is merged into it.
       await server.rows(
         "UPDATE transactions SET merged_into = '$id' WHERE id = '$other'",
       );
       await expectRefused('deleteTransaction', {
         'transactionId': id,
       }, 'invalidPayload');
-      await server.rows('UPDATE transactions SET merged_into = NULL');
-      await server.rows('''
-        INSERT INTO transfers (user_id, id, debit_tx, by_rule)
-        SELECT id, '$_otherId', '$id', false FROM users
-      ''');
-      await server.rows(
-        "UPDATE transactions SET transfer_id = '$_otherId' WHERE id = '$id'",
+    });
+  });
+
+  group('AC-180: a deleted transfer', () {
+    late String debit;
+    late String credit;
+
+    Future<Reply> deleteBoth(String id, String other, {String? command}) =>
+        server.command(token, 'deleteTransaction', {
+          'transactionId': id,
+          'otherSideId': other,
+        }, id: command);
+
+    Future<List<Object?>> transferOf(String id) async => (await server.rows(
+      "SELECT transfer_id FROM transactions WHERE id = '$id'",
+    )).single;
+
+    setUp(() async {
+      debit = await spend(10000);
+      credit = await spend(-10000, account: cash, at: '2026-12-24T11:00:00Z');
+      expect(await numbers(), [90000, 60000, 150000, 0]);
+      expect(await transferOf(debit), [isNotNull]);
+      await server.sync(token);
+    });
+
+    for (final (name, isDebit) in [('debit', true), ('credit', false)]) {
+      test('takes both sides with it, asked for the $name', () async {
+        final (id, other) = isDebit ? (debit, credit) : (credit, debit);
+        final reply = await deleteBoth(id, other);
+
+        expect(reply.status, 200, reason: '${reply.json}');
+        expect(await numbers(), [100000, 50000, 150000, 0]);
+        expect((await row(debit)).last, isTrue);
+        expect((await row(credit)).last, isTrue);
+        expect(
+          await server.rows(
+            'SELECT transaction_id::text, was, became '
+            "FROM transaction_history WHERE field = 'deleted'",
+          ),
+          unorderedEquals([
+            [debit, false, true],
+            [credit, false, true],
+          ]),
+        );
+      });
+    }
+
+    test('needs the side that the user has seen', () async {
+      final third = await spend(1);
+
+      for (final other in [null, third, debit, _unknownId]) {
+        await expectRefused(
+          'deleteTransaction',
+          {'transactionId': debit, 'otherSideId': ?other},
+          'invalidPayload',
+          params: {'field': 'payload.otherSideId'},
+        );
+      }
+
+      // One on its own has no other side.
+      await expectRefused(
+        'deleteTransaction',
+        {'transactionId': third, 'otherSideId': debit},
+        'invalidPayload',
+        params: {'field': 'payload.otherSideId'},
+      );
+    });
+
+    test('is deleted once, by a repeat and by two devices', () async {
+      const command = '6c1d0e9f-2b3a-4c4d-8e5f-0a1b2c3d4e5f';
+      final replies = await Future.wait([
+        deleteBoth(debit, credit, command: command),
+        deleteBoth(debit, credit, command: command),
+        deleteBoth(credit, debit),
+      ]);
+
+      expect([for (final reply in replies) reply.status]..sort(), [
+        200,
+        anyOf(200, 422),
+        422,
+      ]);
+      expect(await numbers(), [100000, 50000, 150000, 0]);
+      expect(
+        await server.rows(
+          "SELECT 1 FROM transaction_history WHERE field = 'deleted'",
+        ),
+        hasLength(2),
       );
       await expectRefused('deleteTransaction', {
-        'transactionId': id,
-      }, 'invalidPayload');
+        'transactionId': credit,
+        'otherSideId': debit,
+      }, 'notFound');
+    });
+
+    test('leaves the balance that already has a side', () async {
+      await enterBalance(90000);
+
+      await deleteBoth(debit, credit);
+
+      expect(await numbers(), [90000, 50000, 140000, 0]);
+    });
+
+    test('stays when a side is not deleted by hand', () async {
+      for (final change in [
+        "source = 'notification'",
+        "status = 'hold'",
+        "kind = 'discrepancy'",
+      ]) {
+        await server.rows(
+          "UPDATE transactions SET $change WHERE id = '$credit'",
+        );
+
+        for (final (id, other) in [(debit, credit), (credit, debit)]) {
+          await expectRefused(
+            'deleteTransaction',
+            {'transactionId': id, 'otherSideId': other},
+            'invalidPayload',
+            params: {'field': 'payload.transactionId'},
+          );
+        }
+
+        await server.rows('''
+          UPDATE transactions SET source = 'manual', status = 'posted',
+            kind = 'everyday' WHERE id = '$credit'
+        ''');
+      }
+    });
+
+    test('entered again as it was stays two transactions', () async {
+      await deleteBoth(debit, credit);
+
+      // Whatever comes first, at any time of the day.
+      final inflow = await spend(-10000, account: cash);
+      final expense = await spend(10000, at: '2026-12-24T09:00:00Z');
+
+      expect(await transferOf(inflow), [null]);
+      expect(await transferOf(expense), [null]);
+      expect(await numbers(), [90000, 60000, 150000, 0]);
+    });
+
+    test('entered again with another day, account or amount is one', () async {
+      final savings = await createAccount('Box', 0);
+      await deleteBoth(debit, credit);
+
+      // Its day was wrong.
+      await spend(10000, at: '2026-12-23T10:00:00Z');
+      final onTime = await spend(-10000, account: cash);
+      expect(await transferOf(onTime), [isNotNull]);
+
+      // The one with the wrong day can also come last.
+      await deleteBoth(
+        (await server.rows('''
+          SELECT o.id::text FROM transactions t JOIN transactions o
+            ON o.transfer_id = t.transfer_id AND o.id <> t.id
+          WHERE t.id = '$onTime'
+        ''')).single.single!
+            as String,
+        onTime,
+      );
+      await spend(-10000, account: cash);
+      final last = await spend(10000, at: '2026-12-22T10:00:00Z');
+      expect(await transferOf(last), [isNotNull]);
+
+      // Its account was.
+      await spend(10000);
+      final elsewhere = await spend(-10000, account: savings);
+      expect(await transferOf(elsewhere), [isNotNull]);
+
+      // Its amount was.
+      await spend(9000);
+      final less = await spend(-9000, account: cash);
+      expect(await transferOf(less), [isNotNull]);
     });
   });
 

@@ -14,6 +14,7 @@ import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../entry/entry_support.dart';
@@ -516,9 +517,9 @@ void main() {
           'section.',
     ),
     (
-      'a side of a transfer',
-      {'transfer_id': _other},
-      'It is one side of a transfer between your accounts.',
+      'a side of a transfer of the bank',
+      {'transfer_id': _other, 'source': 'notification'},
+      'That is only for what was entered by hand.',
     ),
     (
       'something of another kind',
@@ -549,6 +550,186 @@ void main() {
       expect(find.text('Delete'), findsNothing);
     });
   }
+
+  group('AC-180: a transfer', () {
+    const columns = {'transfer_id': _other};
+    const apart =
+        'If they were two different transactions, add each of them again with '
+        'the same amount and date: they will stay separate.';
+
+    /// 30 from the card to the cash; returns the ids of the sides.
+    Future<(String, String)> addTransfer(
+      AppHarness app, {
+      Map<String, Object?> credit = const {},
+    }) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      final server = app.server;
+      final ids = (
+        server.addTransaction(card, -3000, columns: columns),
+        server.addTransaction(cash, 3000, columns: {...columns, ...credit}),
+      );
+      server.change();
+
+      return ids;
+    }
+
+    testApp('is deleted with both sides, and says so', (tester, app) async {
+      final (debit, credit) = await addTransfer(app);
+      await openTransaction(app, '-30.00');
+
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('It cannot be edited'), findsOneWidget);
+      expect(
+        find.text(
+          'It is one side of a transfer between your accounts. If something '
+          'is wrong, delete the transfer and add it again.',
+        ),
+        findsOneWidget,
+      );
+
+      await app.tap(find.text('Delete'));
+      await app.waitFor(find.byType(DeleteTransactionScreen));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete the transfer?'), findsOneWidget);
+      expect(find.textContaining('Card\n'), findsOneWidget);
+      expect(find.textContaining('Cash\n'), findsOneWidget);
+      expect(became('1,000.00', '1,030.00'), findsOneWidget);
+      expect(became('200.00', '170.00'), findsOneWidget);
+      expect(
+        find.text('Both records will be deleted, they cannot be brought back.'),
+        findsOneWidget,
+      );
+      expect(find.text(apart), findsOneWidget);
+      expect(find.textContaining('goal or the cushion'), findsNothing);
+
+      await app.tap(find.byType(FilledButton));
+      await app.waitFor(find.byType(HistoryScreen));
+      await tester.pumpAndSettle();
+
+      expect(payload(app), {'transactionId': debit, 'otherSideId': credit});
+      expect(find.byType(TransactionLine), findsNothing);
+      expect(find.text('1,030.00'), findsOneWidget);
+    });
+
+    testApp('with one side is deleted alone', (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final id = app.server.addTransaction(card, -3000, columns: columns);
+      app.server.change();
+      await openDelete(app, '-30.00');
+
+      expect(find.text('Delete the transfer?'), findsOneWidget);
+      expect(find.text('It cannot be brought back.'), findsOneWidget);
+      expect(find.text(apart), findsNothing);
+      await app.tap(find.byType(FilledButton));
+      await app.waitFor(find.byType(HistoryScreen));
+
+      expect(payload(app), {'transactionId': id});
+    });
+
+    for (final (name, assignment, isShown) in [
+      ('a goal', const FromGoal(_other), true),
+      ('the cushion', const FromCushion('x'), true),
+      ('nothing else', const OwnTransfer(), false),
+    ]) {
+      testApp('of $name says whether that changes', (tester, app) async {
+        final (debit, _) = await addTransfer(app);
+        app.server
+          ..correct(debit, 'assignment', null, assignment.toJson())
+          ..change();
+        await openDelete(app, '-30.00');
+
+        expect(
+          find.text(
+            'What has been saved in the goal or the cushion it was for will '
+            'change too.',
+          ),
+          isShown ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testApp('with a side of the bank stays', (tester, app) async {
+      await addTransfer(app, credit: {'source': 'notification'});
+      await openTransaction(app, '-30.00');
+
+      expect(find.text('It cannot be edited or deleted'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+    });
+
+    testApp('is not deleted without a connection', (tester, app) async {
+      await addTransfer(app);
+      await openTransaction(app, '-30.00');
+      await app.goOffline();
+      await tester.pumpAndSettle();
+      await app.tap(find.text('Delete'));
+      await app.waitFor(find.byType(DeleteTransactionScreen));
+      await tester.pumpAndSettle();
+      await app.tap(find.byType(FilledButton));
+      await app.waitFor(find.text('Server connection needed'));
+
+      expect(app.server.requests, isNot(contains(_command)));
+    });
+
+    testApp('whose money is spent already stays, and it says of which goal', (
+      tester,
+      app,
+    ) async {
+      await addTransfer(app);
+      final euros = currencies['EUR']!;
+      final goal = app.server.addPlanVersion(
+        Goal(
+          name: 'Trip',
+          accountId: _other,
+          kind: GoalKind.asap,
+          target: Money(100000, euros),
+          contribution: Money(1000, euros),
+        ),
+      );
+      app.server
+        ..commandRefusal = (
+          'savingsUsed',
+          {
+            'list': [goal],
+          },
+        )
+        ..change();
+      await openDelete(app, '-30.00');
+      await app.tap(find.byType(FilledButton));
+
+      await app.waitFor(find.text('These savings cannot be changed any more'));
+      expect(
+        find.text(
+          'Trip: the money was spent or moved, or the goal is not in the plan '
+          'any more. If it was spent, undo that first.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.canSubmit, isFalse);
+    });
+
+    testApp('that was joined after the question shows its other side', (
+      tester,
+      app,
+    ) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      final server = app.server;
+      final debit = server.addTransaction(card, -3000);
+      server.change();
+      await openDelete(app, '-30.00');
+      expect(find.text('Delete the transaction?'), findsOneWidget);
+
+      final credit = server.addTransaction(cash, 3000, columns: columns);
+      server.transactions[debit]!['transfer_id'] = _other;
+      server.change();
+      await app.waitFor(find.text('Delete the transfer?'));
+      await tester.pumpAndSettle();
+      await app.tap(find.byType(FilledButton));
+      await app.waitFor(find.byType(HistoryScreen));
+
+      expect(payload(app), {'transactionId': debit, 'otherSideId': credit});
+    });
+  });
 
   testApp('UC-25: other income can be edited and deleted', (tester, app) async {
     final (:card, cash: _, savings: _) = await openFeed(app);

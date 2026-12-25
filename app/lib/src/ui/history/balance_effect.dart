@@ -37,7 +37,9 @@ class BalanceEffect extends StatelessWidget {
 
   /// Of the user.
   final String timeZone;
-  final TransactionPlace was;
+
+  /// Both sides of a transfer, else one.
+  final List<TransactionPlace> was;
 
   /// Null: deleted.
   final TransactionPlace? becomes;
@@ -49,7 +51,10 @@ class BalanceEffect extends StatelessWidget {
     final lines = <Widget>[];
     final notes = <String>[];
 
-    for (final id in {was.accountId, ?becomes?.accountId}) {
+    for (final id in {
+      for (final place in was) place.accountId,
+      ?becomes?.accountId,
+    }) {
       final account = shown.accounts
           .where((account) => account.id == id)
           .firstOrNull;
@@ -67,8 +72,11 @@ class BalanceEffect extends StatelessWidget {
           ? Money(0, balance.available.currency)
           : place.amount;
 
-      final next = balance.available - counted(was) + counted(becomes);
-      final hasIncluded = isIncluded(was) || isIncluded(becomes);
+      final next = was.fold(
+        balance.available + counted(becomes),
+        (sum, place) => sum - counted(place),
+      );
+      final hasIncluded = was.any(isIncluded) || isIncluded(becomes);
       final now = moneyText(context, balance.available);
 
       if (next != balance.available) {

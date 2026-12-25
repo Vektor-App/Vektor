@@ -247,9 +247,12 @@
 - [x] Phase 34: the parts of `ToSavings` must add up to the transfer in the primary currency, also after an edit of its amount; a transfer rule needs two different accounts, and an account of a rule cannot be deleted (a foreign key, 500 without a check) (to whom: orchestrator). Closed 2026-12-25: `splitMismatch`; a side of a transfer cannot be edited until phase 58; `accountInUse` with the id of the rule
 - [ ] Phase 36: the delete screen of an account shows the plan items that are on it, but has no name for a transfer rule (to whom: orchestrator)
 - [ ] Phase 36 or 35: a rule of a goal that is gone does nothing but stays in the list; offer to delete it (to whom: orchestrator)
-- [ ] Phase 58: two entries by hand that were joined as a transfer by mistake can be neither separated, edited nor deleted; a correction that makes two transactions match does not join them (to whom: orchestrator)
-- [ ] Phase 35: a deposit whose money was spent or moved can be undone; the amount below 0 is shown as 0 (to whom: orchestrator)
-- [ ] Phase 34: a server without phase 33 fails on `/v1/sync` when the change log has `savings_events` or `transfer_rules`: do not roll back below it after the first of them (to whom: orchestrator)
+- [x] Phase 58: two entries by hand that were joined as a transfer by mistake can be neither separated, edited nor deleted (to whom: orchestrator). Closed 2026-12-25: the transfer is deleted as a whole, the same two entered again stay separate
+- [ ] Phase 58: a transfer cannot be edited or separated; a correction that makes two transactions match does not join them (to whom: orchestrator)
+- [ ] Phase 43: the app has no "own transfer" for two transactions that were kept apart after a deletion (to whom: orchestrator)
+- [ ] Two unrelated entries by hand of the same amount are joined without a question and leave the everyday spending; asking about them changes the spec ("Contribution deposited", item 3) (to whom: user)
+- [x] Phase 35: a deposit whose money was spent or moved can be undone; the amount below 0 is shown as 0 (to whom: orchestrator). Closed 2026-12-25: `savingsUsed`, no pot can be below 0
+- [ ] The release after v0.6.0: after the first row of `savings_events` or `transfer_rules` the server cannot go back to v0.6.0 or older, its `/v1/sync` fails on them (to whom: orchestrator)
 - [ ] Phase 35: the event "starting amount" of a pot, in the spec and on the server (to whom: orchestrator)
 - [ ] Phase 38: the fixed contribution of `periods.allocation` goes into `SavingsLedger._pot` (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
@@ -349,3 +352,4 @@
 | 33 — UC-6 engine: savings pots and cushion | ✅ | all local commands green, the review is in the row of the PR | a by-date contribution is not frozen until `ConfirmPayout` (phase 38): until then a change of a goal inside a period changes the contribution of this period too | 2026-12-25 |
 | 48 — Android capture: native listener and channel | ✅ | all local commands green, also on the emulator (API 36); the release build tried by hand with the UI closed, the process killed and the phone restarted; the review is in the row of the PR | done before phase 46, it does not need its types; no screen uses it until phase 51, so nothing is caught yet | 2026-12-25 |
 | 34 — Transfers, assignments and savings commands | ✅ | all local commands green, 28 breaks of important lines were all seen red; review not done yet | the app only shows a transfer as one and keeps it as one in the review; the screens are in phases 35, 36 and 43 | 2026-12-25 |
+| 34 — Transfers, assignments and savings commands | ✅ | all local commands green, 53 breaks of important lines were all seen red; 1 review round without blocker, its 3 major and the minor findings fixed | a transfer entered by hand is deleted as a whole already here (a part of phase 58); the app only shows a transfer as one, keeps it as one in the review and deletes it; the screens are in phases 35, 36 and 43 | 2026-12-25 |

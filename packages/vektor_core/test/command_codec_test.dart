@@ -83,6 +83,7 @@ void main() {
         'accountId': _id,
       }),
       _command('deleteTransaction', {'transactionId': _id}),
+      _command('deleteTransaction', {'transactionId': _id, 'otherSideId': _id}),
       _command('assign', {
         'transactionId': _id,
         'assignment': {'type': 'largeOther'},

@@ -20,6 +20,7 @@ class WordScreen extends StatelessWidget {
     required this.template,
     required this.isSignMissing,
     required this.shop,
+    required this.onName,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class WordScreen extends StatelessWidget {
 
   /// When the word can be a part of it.
   final ShopMark? shop;
+
+  /// It is a name that the app cannot find a shop in the place of.
+  final VoidCallback onName;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +49,10 @@ class WordScreen extends StatelessWidget {
         final isSeen = await navigator.push(
           MaterialPageRoute<bool>(builder: (_) => NameScreen(name: word)),
         );
-        if (isSeen == true && navigator.mounted) navigator.pop();
+        if (isSeen == true && navigator.mounted) {
+          onName();
+          navigator.pop();
+        }
 
         return;
       }

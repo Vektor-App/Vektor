@@ -630,7 +630,7 @@
   "reviewOfflineText": "You can look. You can choose and undo when the connection is back.",
   "reviewUnsentText": "If something in it has to be reviewed, it appears here when it is sent.",
   "reviewEveryday": "Mark as everyday",
-  "reviewKeepLarge": "Keep as large",
+  "reviewKeepLarge": "Other large",
   "reviewKeepIncome": "Other income",
   "reviewBalanceLower": "The balance is lower than the app counted.",
   "reviewBalanceHigher": "The balance is higher than the app counted.",
@@ -653,7 +653,7 @@
   "reviewWaits": "Waits for review",
   "reviewWaitsText": "Say what it was in \"Review\".",
   "backToReview": "Back to review",
-  "reviewExpenseNow": "It is in your everyday spending now. \"Keep as large\" takes it out.",
+  "reviewExpenseNow": "It is in your everyday spending now, until you say that it was something else.",
   "reviewIncomeNow": "It lowers your everyday spending now, like a refund. \"Other income\" stops that.",
   "reviewSavingsAccount": "It is a savings account: your everyday spending does not change.",
   "reviewForgotExpense": "Forgot an expense since the balance before this one? Add it to this account with the time you paid, not \"now\": the difference gets smaller.",
@@ -667,7 +667,7 @@
       }
     }
   },
-  "reviewDoneLarge": "{amount}: kept as large",
+  "reviewDoneLarge": "{amount}: other large",
   "@reviewDoneLarge": {
     "placeholders": {
       "amount": {
@@ -1291,7 +1291,7 @@
   "transactionLockedPayment": "It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.",
   "transactionLockedTransfer": "It is one side of a transfer between your accounts.",
   "transactionLockedMerged": "Other records of the same transaction are joined with it.",
-  "transactionLockedOther": "That is only for what is everyday, \"other large\", \"other income\" or still to review.",
+  "transactionLockedOther": "That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.",
   "transactionWrongExpense": "An expense instead of an income? Delete the record and enter it again.",
   "transactionWrongIncome": "An income instead of an expense? Delete the record and enter it again.",
   "transactionGone": "This transaction is not here any more",
@@ -3114,7 +3114,7 @@
   "spentFull": "Full again, as counted then",
   "spentChange": "Change where it came from",
   "spentLocked": "To correct the amount, the date or the account, delete it and record it again.",
-  "reviewSavedFor": "Saved up for it? Choose \"Keep as large\", then take the money from the savings pot.",
+  "reviewSavedFor": "Saved up for it? Choose \"Other large\", then take the money from the savings pot.",
   "reviewTakeSaved": "Take from savings",
   "reviewDoneSaved": "{amount}: from savings, {name}",
   "@reviewDoneSaved": {
@@ -3233,7 +3233,7 @@
       }
     }
   },
-  "purchaseSkipNote": "Then choose \"Keep as large\" in Review.",
+  "purchaseSkipNote": "Then choose \"Other large\" in Review.",
   "cushionFullAgain": "The cushion is full again: {date}.",
   "@cushionFullAgain": {
     "placeholders": {
@@ -3364,7 +3364,7 @@
   "templateAppMissing": "Say which app sends the notifications.",
   "templateBefore": "Right before an amount",
   "templateAfter": "Right after an amount",
-  "templatePlaceHint": "The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.",
+  "templatePlaceHint": "The sign of the currency, for example: in “Purchase 5.00 EUR” it is “EUR” after the amount. Leave it empty if there is none. It is the same for the balance.",
   "templateWhichBalance": "Which balance",
   "templateHoldIf": "It is a hold if the text has",
   "templateSkipIf": "Skip if the text has",
@@ -3483,5 +3483,101 @@
       }
     }
   },
-  "templateSaveTitle": "Save the template?"
+  "templateSaveTitle": "Save the template?",
+  "assignTitle": "What was it?",
+  "assignPeople": "People / unexpected",
+  "assignPeopleLeft": "{amount} left in this period",
+  "@assignPeopleLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assignOwn": "Between own accounts",
+  "assignPayout": "Payout",
+  "assignPayoutNote": "Opens the confirmation",
+  "assignIncomeNote": "Becomes part of “can spend”",
+  "assignSavings": "To a savings pot or the cushion",
+  "assignElse": "Something else",
+  "assignChange": "Change what it was",
+  "assignSay": "Say what it was",
+  "assignSaved": "Saved",
+  "assignReserveBecomes": "The reserve becomes {amount}.",
+  "@assignReserveBecomes": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assignWhichEvent": "Which event?",
+  "assignWhichPayment": "Which payment?",
+  "assignEventEffect": "Expected {planned}, spent {spent}",
+  "@assignEventEffect": {
+    "placeholders": {
+      "planned": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      }
+    }
+  },
+  "assignPaid": "The payment becomes paid",
+  "assignPaidText": "Even if the amount differs from the plan.",
+  "assignMissing": "Choose what it was.",
+  "assignOneSide": "Only one side is visible",
+  "assignCameTo": "Came to the account",
+  "assignLeft": "Left the account",
+  "assignOtherLater": "If the other side arrives later, both are merged into one transfer.",
+  "assignRefused": "It could not be saved",
+  "assignRefusedText": "The plan or the transaction has changed since. Go back and choose again.",
+  "assignClosed": "It has paid a payment of a closed period",
+  "assignClosedText": "What a closed period has counted stays.",
+  "transactionPeople": "for people / unexpected",
+  "transactionPayout": "payout",
+  "reviewDoneAs": "{amount}: {what}",
+  "@reviewDoneAs": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "assignFromLine": "{amount} from the line",
+  "@assignFromLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assignFromReserve": "{amount} from the reserve",
+  "@assignFromReserve": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assignUncovered": "{amount} not covered",
+  "@assignUncovered": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wordIsName": "“{word}” is a name: enter such transactions by hand, or paste another sample.",
+  "@wordIsName": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  }
 }

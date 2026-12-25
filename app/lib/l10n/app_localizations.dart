@@ -1800,7 +1800,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewKeepLarge.
   ///
   /// In en, this message translates to:
-  /// **'Keep as large'**
+  /// **'Other large'**
   String get reviewKeepLarge;
 
   /// No description provided for @reviewKeepIncome.
@@ -1854,7 +1854,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewExpenseNow.
   ///
   /// In en, this message translates to:
-  /// **'It is in your everyday spending now. \"Keep as large\" takes it out.'**
+  /// **'It is in your everyday spending now, until you say that it was something else.'**
   String get reviewExpenseNow;
 
   /// No description provided for @reviewIncomeNow.
@@ -1896,7 +1896,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewDoneLarge.
   ///
   /// In en, this message translates to:
-  /// **'{amount}: kept as large'**
+  /// **'{amount}: other large'**
   String reviewDoneLarge(String amount);
 
   /// No description provided for @reviewDoneIncome.
@@ -3235,7 +3235,7 @@ abstract class AppLocalizations {
   /// No description provided for @transactionLockedOther.
   ///
   /// In en, this message translates to:
-  /// **'That is only for what is everyday, \"other large\", \"other income\" or still to review.'**
+  /// **'That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.'**
   String get transactionLockedOther;
 
   /// No description provided for @transactionWrongExpense.
@@ -6852,7 +6852,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewSavedFor.
   ///
   /// In en, this message translates to:
-  /// **'Saved up for it? Choose \"Keep as large\", then take the money from the savings pot.'**
+  /// **'Saved up for it? Choose \"Other large\", then take the money from the savings pot.'**
   String get reviewSavedFor;
 
   /// No description provided for @reviewTakeSaved.
@@ -7068,7 +7068,7 @@ abstract class AppLocalizations {
   /// No description provided for @purchaseSkipNote.
   ///
   /// In en, this message translates to:
-  /// **'Then choose \"Keep as large\" in Review.'**
+  /// **'Then choose \"Other large\" in Review.'**
   String get purchaseSkipNote;
 
   /// No description provided for @cushionFullAgain.
@@ -7518,7 +7518,7 @@ abstract class AppLocalizations {
   /// No description provided for @templatePlaceHint.
   ///
   /// In en, this message translates to:
-  /// **'The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.'**
+  /// **'The sign of the currency, for example: in “Purchase 5.00 EUR” it is “EUR” after the amount. Leave it empty if there is none. It is the same for the balance.'**
   String get templatePlaceHint;
 
   /// No description provided for @templateWhichBalance.
@@ -7868,6 +7868,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save the template?'**
   String get templateSaveTitle;
+
+  /// No description provided for @assignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What was it?'**
+  String get assignTitle;
+
+  /// No description provided for @assignPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People / unexpected'**
+  String get assignPeople;
+
+  /// No description provided for @assignPeopleLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left in this period'**
+  String assignPeopleLeft(String amount);
+
+  /// No description provided for @assignOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Between own accounts'**
+  String get assignOwn;
+
+  /// No description provided for @assignPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout'**
+  String get assignPayout;
+
+  /// No description provided for @assignPayoutNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the confirmation'**
+  String get assignPayoutNote;
+
+  /// No description provided for @assignIncomeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Becomes part of “can spend”'**
+  String get assignIncomeNote;
+
+  /// No description provided for @assignSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'To a savings pot or the cushion'**
+  String get assignSavings;
+
+  /// No description provided for @assignElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get assignElse;
+
+  /// No description provided for @assignChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change what it was'**
+  String get assignChange;
+
+  /// No description provided for @assignSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Say what it was'**
+  String get assignSay;
+
+  /// No description provided for @assignSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get assignSaved;
+
+  /// No description provided for @assignReserveBecomes.
+  ///
+  /// In en, this message translates to:
+  /// **'The reserve becomes {amount}.'**
+  String assignReserveBecomes(String amount);
+
+  /// No description provided for @assignWhichEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Which event?'**
+  String get assignWhichEvent;
+
+  /// No description provided for @assignWhichPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Which payment?'**
+  String get assignWhichPayment;
+
+  /// No description provided for @assignEventEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected {planned}, spent {spent}'**
+  String assignEventEffect(String planned, String spent);
+
+  /// No description provided for @assignPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment becomes paid'**
+  String get assignPaid;
+
+  /// No description provided for @assignPaidText.
+  ///
+  /// In en, this message translates to:
+  /// **'Even if the amount differs from the plan.'**
+  String get assignPaidText;
+
+  /// No description provided for @assignMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what it was.'**
+  String get assignMissing;
+
+  /// No description provided for @assignOneSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one side is visible'**
+  String get assignOneSide;
+
+  /// No description provided for @assignCameTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Came to the account'**
+  String get assignCameTo;
+
+  /// No description provided for @assignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left the account'**
+  String get assignLeft;
+
+  /// No description provided for @assignOtherLater.
+  ///
+  /// In en, this message translates to:
+  /// **'If the other side arrives later, both are merged into one transfer.'**
+  String get assignOtherLater;
+
+  /// No description provided for @assignRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'It could not be saved'**
+  String get assignRefused;
+
+  /// No description provided for @assignRefusedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan or the transaction has changed since. Go back and choose again.'**
+  String get assignRefusedText;
+
+  /// No description provided for @assignClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'It has paid a payment of a closed period'**
+  String get assignClosed;
+
+  /// No description provided for @assignClosedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What a closed period has counted stays.'**
+  String get assignClosedText;
+
+  /// No description provided for @transactionPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'for people / unexpected'**
+  String get transactionPeople;
+
+  /// No description provided for @transactionPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'payout'**
+  String get transactionPayout;
+
+  /// No description provided for @reviewDoneAs.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: {what}'**
+  String reviewDoneAs(String amount, String what);
+
+  /// No description provided for @assignFromLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from the line'**
+  String assignFromLine(String amount);
+
+  /// No description provided for @assignFromReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from the reserve'**
+  String assignFromReserve(String amount);
+
+  /// No description provided for @assignUncovered.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} not covered'**
+  String assignUncovered(String amount);
+
+  /// No description provided for @wordIsName.
+  ///
+  /// In en, this message translates to:
+  /// **'“{word}” is a name: enter such transactions by hand, or paste another sample.'**
+  String wordIsName(String word);
 }
 
 class _AppLocalizationsDelegate

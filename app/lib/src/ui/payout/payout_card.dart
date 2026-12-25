@@ -108,7 +108,8 @@ class PayoutCard extends StatelessWidget {
       );
 }
 
-/// Opens the dialog, with the transaction that looks like the payout.
+/// Opens the dialog, with the [inflow] that the user has chosen, else with the
+/// transaction that looks like the payout.
 Future<void> openConfirmPayout(
   BuildContext context, {
   required UserData data,
@@ -117,6 +118,7 @@ Future<void> openConfirmPayout(
   required LocalDate expected,
   required LocalDate today,
   bool isNone = false,
+  AccountTransaction? inflow,
 }) async {
   final feed = (await data.feed.first).view;
   final transactions = await data.transactions.first;
@@ -124,7 +126,7 @@ Future<void> openConfirmPayout(
   // A second quick tap: the screen is open already.
   if (ModalRoute.isCurrentOf(context) == false) return;
 
-  final inflow = feed == null
+  inflow ??= feed == null
       ? null
       : suggestedInflow(feed, expected, transactions);
 

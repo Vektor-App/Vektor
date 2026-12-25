@@ -1085,7 +1085,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewEveryday => 'Отметить повседневной';
 
   @override
-  String get reviewKeepLarge => 'Оставить крупной';
+  String get reviewKeepLarge => 'Другое крупное';
 
   @override
   String get reviewKeepIncome => 'Другой доход';
@@ -1117,7 +1117,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reviewExpenseNow =>
-      'Сейчас в повседневных тратах. «Оставить крупной» уберёт её оттуда.';
+      'Сейчас она в повседневных тратах, пока вы не скажете, что это другое.';
 
   @override
   String get reviewIncomeNow =>
@@ -1145,7 +1145,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String reviewDoneLarge(String amount) {
-    return '$amount: осталась крупной';
+    return '$amount: другое крупное';
   }
 
   @override
@@ -1970,7 +1970,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionLockedOther =>
-      'Это можно только с повседневными, с «другое крупное», с «другой доход» и с теми, что ждут разбора.';
+      'Это можно только с повседневными, с «другое крупное», с «другой доход» и с теми, что ждут разбора. Сначала измените, что это было.';
 
   @override
   String get transactionWrongExpense =>
@@ -4195,7 +4195,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reviewSavedFor =>
-      'Копили на это? Нажмите «Оставить крупной», затем возьмите деньги из копилки.';
+      'Копили на это? Нажмите «Другое крупное», затем возьмите деньги из копилки.';
 
   @override
   String get reviewTakeSaved => 'Взять из накоплений';
@@ -4331,8 +4331,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get purchaseSkipNote =>
-      'Тогда выберите «Оставить крупной» в «Разборе».';
+  String get purchaseSkipNote => 'Тогда выберите «Другое крупное» в «Разборе».';
 
   @override
   String cushionFullAgain(String date) {
@@ -4601,7 +4600,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get templatePlaceHint =>
-      'Например, знак валюты. В «Покупка €5,00» это «€» перед суммой, в «Покупка 5,00 EUR» это «EUR» после неё. Если его нет, оставьте пустым. Для остатка то же самое.';
+      'Например, знак валюты: в «Покупка 5,00 EUR» это «EUR» после суммы. Если его нет, оставьте пустым. Для остатка то же самое.';
 
   @override
   String get templateWhichBalance => 'Какой остаток';
@@ -4809,4 +4808,125 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get templateSaveTitle => 'Сохранить шаблон?';
+
+  @override
+  String get assignTitle => 'Что это было?';
+
+  @override
+  String get assignPeople => 'Люди и непредвиденное';
+
+  @override
+  String assignPeopleLeft(String amount) {
+    return 'в этом периоде осталось $amount';
+  }
+
+  @override
+  String get assignOwn => 'Между своими счетами';
+
+  @override
+  String get assignPayout => 'Выплата';
+
+  @override
+  String get assignPayoutNote => 'Откроется подтверждение';
+
+  @override
+  String get assignIncomeNote => 'Войдёт в «можно потратить»';
+
+  @override
+  String get assignSavings => 'В копилку или подушку';
+
+  @override
+  String get assignElse => 'Что-то другое';
+
+  @override
+  String get assignChange => 'Изменить, что это было';
+
+  @override
+  String get assignSay => 'Сказать, что это было';
+
+  @override
+  String get assignSaved => 'Сохранено';
+
+  @override
+  String assignReserveBecomes(String amount) {
+    return 'Резерв станет $amount.';
+  }
+
+  @override
+  String get assignWhichEvent => 'Какое событие?';
+
+  @override
+  String get assignWhichPayment => 'Какой платёж?';
+
+  @override
+  String assignEventEffect(String planned, String spent) {
+    return 'Ожидалось $planned, потрачено $spent';
+  }
+
+  @override
+  String get assignPaid => 'Платёж станет оплаченным';
+
+  @override
+  String get assignPaidText => 'Даже если сумма отличается от плана.';
+
+  @override
+  String get assignMissing => 'Выберите, что это было.';
+
+  @override
+  String get assignOneSide => 'Видна только одна сторона';
+
+  @override
+  String get assignCameTo => 'Пришли на счёт';
+
+  @override
+  String get assignLeft => 'Ушли со счёта';
+
+  @override
+  String get assignOtherLater =>
+      'Если вторая сторона появится позже, получится один перевод.';
+
+  @override
+  String get assignRefused => 'Не получилось сохранить';
+
+  @override
+  String get assignRefusedText =>
+      'План или операция с тех пор изменились. Вернитесь и выберите снова.';
+
+  @override
+  String get assignClosed => 'Ей оплачен платёж закрытого периода';
+
+  @override
+  String get assignClosedText =>
+      'То, что посчитано в закрытом периоде, остаётся.';
+
+  @override
+  String get transactionPeople => 'на людей и непредвиденное';
+
+  @override
+  String get transactionPayout => 'выплата';
+
+  @override
+  String reviewDoneAs(String amount, String what) {
+    return '$amount: $what';
+  }
+
+  @override
+  String assignFromLine(String amount) {
+    return '$amount из суммы на период';
+  }
+
+  @override
+  String assignFromReserve(String amount) {
+    return '$amount из резерва';
+  }
+
+  @override
+  String assignUncovered(String amount) {
+    return 'не покрыто $amount';
+  }
+
+  @override
+  String wordIsName(String word) {
+    return '«$word» это название: такие операции вводите вручную или вставьте другой пример.';
+  }
 }

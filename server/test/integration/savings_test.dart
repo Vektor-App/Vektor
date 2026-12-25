@@ -783,6 +783,25 @@ void main() {
     });
   });
 
+  test(
+    'S-15c, AC-121: another pot gets the money, the history says so',
+    () async {
+      final credit = await record(savings, 300);
+      final toTrip = _toSavings([(_pot(trip), 300)]);
+      final toCushion = _toSavings([(_cushion, 300)]);
+      await applied(assign(credit, toTrip));
+      expect(await saved(), [0, 300, 0]);
+
+      await applied(assign(credit, toCushion));
+
+      expect(await saved(), [300, 0, 0]);
+      expect(await history(credit), [
+        [null, toTrip],
+        [toTrip, toCushion],
+      ]);
+    },
+  );
+
   group('S-7h: one transfer between several pots', () {
     test('gives each its part', () async {
       await record(card, -500);

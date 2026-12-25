@@ -493,6 +493,14 @@ class MarkEveryday extends Command {
   final String reviewItemId;
 }
 
+/// Takes an unrecognized notification out of the "review" queue: it was not a
+/// transaction.
+class DismissUnrecognized extends Command {
+  const DismissUnrecognized(super.id, {required this.reviewItemId});
+
+  final String reviewItemId;
+}
+
 /// A new parsing template, or another content of the one [templateId].
 class SaveTemplate extends Command {
   const SaveTemplate(super.id, {this.templateId, required this.template});

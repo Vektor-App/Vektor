@@ -1,6 +1,5 @@
 import 'package:vektor_core/vektor_core.dart';
 
-import '../../engine/can_spend_calculator.dart';
 import '../../engine/feed_builder.dart';
 import '../../engine/forecaster.dart';
 import '../../engine/payout_matcher.dart';
@@ -10,6 +9,7 @@ import '../../engine/savings_ledger.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/user_state.dart';
 import '../../ledger/assignment_service.dart';
+import '../../ledger/payment_marker.dart';
 import '../../store/period_store.dart';
 import '../../store/savings_store.dart';
 import '../../store/scoped_db.dart';
@@ -19,11 +19,13 @@ import '../deviation_setter.dart';
 class PayoutHandler implements CommandHandler {
   PayoutHandler(this._clock, this._random)
     : _assignments = AssignmentService(_clock, _random),
+      _payments = PaymentMarker(_clock, _random),
       _deviations = DeviationSetter(_random);
 
   final Clock _clock;
   final RandomSource _random;
   final AssignmentService _assignments;
+  final PaymentMarker _payments;
   final DeviationSetter _deviations;
 
   @override
@@ -32,7 +34,7 @@ class PayoutHandler implements CommandHandler {
     CorrectPayout() => _correct(db, command),
     ReplacePayoutTransaction() => _replace(db, command),
     AnswerDelayedPayout() => _answerDelayed(db, command),
-    MarkPayment() => _markPayment(db, command),
+    MarkPayment() => _payments.mark(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
 
@@ -552,136 +554,10 @@ class PayoutHandler implements CommandHandler {
     };
   }
 
-  /// The mark is that of the payment, also when its day has changed since it was
-  /// set (D-20).
-  Future<Object?> _markPayment(ScopedDb db, MarkPayment command) async {
-    final MarkPayment(:mark, :transactionId) = command;
-    final state = await StateLoader.load(db);
-    final (item, date) = _find(state, command);
-    final period = state!.openPeriod!;
-    final next = period.nextExpectedDate;
-    final isAhead = next != null && date.compareTo(next) >= 0;
-
-    if (isAhead &&
-        (mark == PaymentMark.skipped || mark == PaymentMark.outside)) {
-      throw DomainError.invalidPayload('payload.mark');
-    }
-
-    final old = PeriodCalendar.markOf(state, item, date);
-    final was = old?.transactionId;
-
-    // The mark says now what became of it, also after it is taken off.
-    for (final Deviation(:id, :periodId, item: ref, :change)
-        in state.deviations) {
-      if (change is Skip &&
-          periodId == period.id &&
-          PeriodCalendar.isOf(item, date, ref)) {
-        await deleteDeviation(db, id);
-      }
-    }
-
-    if (mark == PaymentMark.unpaid) {
-      if (old == null || old.kind == MarkKind.carried) return null;
-
-      await deleteItemMark(db, item.id, old.item.occurrence!);
-      if (was != null) await _assignments.undoPayment(db, was);
-
-      return null;
-    }
-
-    final isSame = old?.kind.name == mark.name;
-    // A device that names no transaction may not know the one of another.
-    final paidWith = transactionId ?? (isSame ? was : null);
-    if (isSame && paidWith == was) return null;
-
-    final occurrence = old?.item.occurrence ?? date;
-
-    if (paidWith != null && paidWith != was) _checkExpense(state, paidWith);
-
-    await setItemMark(
-      db,
-      id: _random.uuid(),
-      itemId: item.id,
-      occurrence: occurrence,
-      periodId: old?.carriedTo != null
-          ? old!.periodId
-          : isAhead
-          ? null
-          : period.id,
-      mark: mark.name,
-      at: _clock.now(),
-      transactionId: paidWith,
-      carriedTo: old?.carriedTo,
-    );
-
-    if (paidWith != was) {
-      if (was != null) await _assignments.undoPayment(db, was);
-
-      if (paidWith != null) {
-        await _assignments.assign(
-          db,
-          paidWith,
-          PaymentPaid(item.id, occurrence),
-        );
-      }
-    }
-
-    return null;
-  }
-
-  /// The payment of [command] with its date as it is now.
-  (PlanItem, LocalDate) _find(UserState? state, MarkPayment command) {
-    final MarkPayment(:itemId, :occurrence) = command;
-    final item = state?.planItems
-        .where((item) => item.id == itemId && !item.isArchived)
-        .firstOrNull;
-
-    if (state == null || item?.made.firstOrNull?.data is! MandatoryPayment) {
-      throw const DomainError(DomainErrorCode.notFound);
-    }
-
-    final today = state.timeZone.dateOf(_clock.now());
-    final date = CanSpendCalculator.markablePayments(state, today)
-        .where(
-          (payment) =>
-              payment.itemId == itemId &&
-              PeriodCalendar.isSameOccurrence(
-                item!,
-                payment.occurrence,
-                occurrence,
-              ),
-        )
-        .firstOrNull
-        ?.occurrence;
-
-    if (date == null) {
-      final (from, _) = CanSpendCalculator.paymentDates(state, today);
-
-      throw state.openPeriod != null && occurrence.compareTo(from) < 0
-          ? const DomainError(DomainErrorCode.closedPeriodsNotRewritten)
-          : DomainError.invalidPayload('payload.occurrence');
-    }
-
-    return (item!, date);
-  }
-
   static Transaction _transaction(UserState state, String id) =>
       state.accounts
           .expand((account) => state.transactionsOf(account.id))
           .where((transaction) => transaction.id == id)
           .firstOrNull ??
       (throw const DomainError(DomainErrorCode.notFound));
-
-  /// An expense of any account and amount that has no other meaning yet.
-  static void _checkExpense(UserState state, String id) {
-    final expense = _transaction(state, id);
-
-    if (expense.transferId != null || state.isLabelled(expense)) {
-      throw const DomainError(DomainErrorCode.alreadyReviewed);
-    }
-
-    if (!expense.amount.isNegative) {
-      throw DomainError.invalidPayload('payload.transactionId');
-    }
-  }
 }

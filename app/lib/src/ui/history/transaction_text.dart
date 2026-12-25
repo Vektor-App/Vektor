@@ -78,6 +78,10 @@ String? transactionKindText(
   Assignment? purpose,
   bool isAlone = false,
 }) => switch (purpose ?? transaction.assignment) {
+  PeopleUnexpected() => texts.transactionPeople,
+  EventSpend() => texts.eventKind.toLowerCase(),
+  PaymentPaid() => texts.paymentKind.toLowerCase(),
+  Payout() => texts.transactionPayout,
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
@@ -106,6 +110,9 @@ String purposeText(
   Assignment? assignment,
 ) => switch (assignment) {
   Everyday() => texts.transactionEveryday,
+  PeopleUnexpected() => texts.transactionPeople,
+  EventSpend() => texts.eventKind.toLowerCase(),
+  Payout() => texts.transactionPayout,
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),

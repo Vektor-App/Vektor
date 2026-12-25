@@ -358,6 +358,9 @@ Future<void> setResolved(ScopedDb db, String id) =>
 Future<void> setReviewed(ScopedDb db, String id) =>
     _setReviewStatus(db, id, 'reviewed');
 
+Future<void> setDismissed(ScopedDb db, String id) =>
+    _setReviewStatus(db, id, 'dismissed');
+
 /// Of a side of a transfer it is that of the transfer.
 Future<Assignment?> findAssignment(ScopedDb db, String transactionId) async {
   final rows = await db.query(

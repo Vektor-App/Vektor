@@ -289,6 +289,8 @@ void main() {
       CancelWithdrawal: (id) =>
           CancelWithdrawal(id, transactionId: transaction),
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
+      DismissUnrecognized: (id) =>
+          DismissUnrecognized(id, reviewItemId: reviewItem),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,

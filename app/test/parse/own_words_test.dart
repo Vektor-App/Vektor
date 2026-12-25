@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:vektor_app/src/parse/bank_words.dart';
 import 'package:vektor_app/src/parse/own_words.dart';
 import 'package:vektor_app/src/parse/template_draft.dart';
 import 'package:vektor_app/src/parse/template_preview.dart';
@@ -152,6 +153,26 @@ void main() {
         template.knownWords.single,
       );
     }
+    // The rules of the app itself have English words, such as "made" and "up".
+    for (final word in ['made', 'You', 'have', 'out', 'topped', 'up']) {
+      for (final meaning in WordMeaning.values) {
+        final template = OwnWords.add(draft, word, meaning);
+        final portable = OwnWords.without(template);
+
+        expect(
+          OwnWords.leftIn(portable, of: template),
+          isNull,
+          reason: '$word, $meaning',
+        );
+      }
+    }
+    expect(
+      OwnWords.leftIn(
+        byHand(expenseIf: '$expenseRule|kauf made'),
+        of: byHand(words: ['made']),
+      ),
+      'made',
+    );
     // The words of the banks are nobody's name.
     final known = OwnWords.add(
       TemplateDraft.fromText('Purchase 5.00 EUR'),

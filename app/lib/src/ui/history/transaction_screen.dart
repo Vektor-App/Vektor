@@ -8,6 +8,8 @@ import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../assign/assign_screen.dart';
+import '../assign/assign_subject.dart';
 import '../assign/taken_card.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
@@ -127,8 +129,13 @@ class TransactionScreen extends StatelessWidget {
               shown.accounts,
             );
             final debit = transaction.minor < 0 ? transaction : otherSide;
-            final wasInReview =
-                items.data?.any((item) => item.transactionId == id) ?? false;
+            final reviewItems = (items.data ?? const []).where(
+              (item) => item.transactionId == id,
+            );
+            final wasInReview = reviewItems.isNotEmpty;
+            final waitingItem = reviewItems
+                .where((item) => item.isWaiting)
+                .firstOrNull;
 
             final isClosed = isOfClosedGoal(
               purpose ?? debit?.assignment,
@@ -222,12 +229,30 @@ class TransactionScreen extends StatelessWidget {
                   savings: shown.feed?.savings,
                   isOffline: shown.offlineSince != null,
                 ),
+                if (transfers.hasData && !isClosed)
+                  _ChangePurpose(
+                    data: data,
+                    subject: (items) => AssignSubject(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      transaction: transaction,
+                      transfer: transfer,
+                      all: all,
+                      items: items,
+                      shown: shown,
+                      itemId: waitingItem?.id,
+                    ),
+                    isOffline: shown.offlineSince != null,
+                  ),
                 if (wasInReview &&
-                    (transaction.isWaiting || canUndoReview(transaction)))
+                    (transaction.isWaiting ||
+                        canUndoReview(transaction, transfer)))
                   BackToReview(
                     key: const ValueKey('review'),
                     data: data,
                     transaction: transaction,
+                    transfer: transfer,
                     currency: currency,
                     isOffline: shown.offlineSince != null,
                   ),
@@ -280,6 +305,49 @@ class TransactionScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Says what the transaction was, or something else than before.
+class _ChangePurpose extends StatelessWidget {
+  const _ChangePurpose({
+    required this.data,
+    required this.subject,
+    required this.isOffline,
+  });
+
+  final UserData data;
+
+  /// With the items of the plan.
+  final AssignSubject Function(List<PlanItem> items) subject;
+  final bool isOffline;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.planItems,
+    builder: (context, items) {
+      final texts = AppLocalizations.of(context);
+      final subject = this.subject(items.data ?? const []);
+
+      return !subject.canChange
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpace.inline,
+              children: [
+                SecondaryButton(
+                  label: subject.itemId == null
+                      ? texts.assignChange
+                      : texts.assignSay,
+                  // Else the buttons under it would move.
+                  onPressed: isOffline || !items.hasData
+                      ? null
+                      : () => openAssign(context, subject),
+                ),
+                if (isOffline) ButtonNote(texts.connectionNeeded),
+              ],
+            );
+    },
+  );
 }
 
 /// Where a payout is corrected: on its page, while its period is open.

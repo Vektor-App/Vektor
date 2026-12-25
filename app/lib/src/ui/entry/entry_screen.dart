@@ -337,7 +337,7 @@ class _EntryScreenState extends State<EntryScreen> {
                 dayText(context, before, today: dayOf(now)),
               );
         final isOffline = shown.offlineSince != null;
-        final to = isTransfer ? _to ?? _firstTo(shown.accounts, account) : null;
+        final to = isTransfer ? _to ?? firstTo(shown.accounts, account) : null;
         final isToGone =
             to != null && shown.accounts.every((other) => other.id != to.id);
         final savings = shown.feed?.savings ?? const <SavingsView>[];
@@ -675,7 +675,7 @@ List<SavingsView> _potsOn(Account? account, List<SavingsView> savings) => [
 
 /// Where a transfer from [from] goes without a choice: to the savings, from them
 /// to an everyday account. Null when there is no other account.
-Account? _firstTo(List<Account> accounts, Account from) {
+Account? firstTo(List<Account> accounts, Account from) {
   final others = accounts.where((account) => account.id != from.id);
 
   return others.where((account) => account.type != from.type).firstOrNull ??

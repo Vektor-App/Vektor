@@ -12,6 +12,7 @@ import '../store/ledger_store.dart';
 import '../store/period_store.dart';
 import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
+import 'payment_marker.dart';
 import 'threshold.dart';
 import 'transfer_matcher.dart';
 
@@ -63,11 +64,38 @@ class AssignmentService {
     final isMeant = switch (assignment) {
       LargeOther() => transaction.amount < 0,
       OtherIncome() => transaction.amount > 0,
+      // The plan is in the primary currency.
+      PeopleUnexpected() || EventSpend() || PaymentPaid() =>
+        transaction.amount < 0 && await _isPrimary(db, transaction.accountId),
       _ => false,
     };
     if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
 
-    if (!isSame(was, assignment)) await _replace(db, id, assignment);
+    if (isSame(was, assignment)) return;
+
+    if (assignment is PaymentPaid) {
+      return PaymentMarker(_clock, _random).pay(db, id, assignment);
+    }
+
+    if (assignment is EventSpend) await _checkEvent(db, assignment.itemId);
+
+    await _replace(db, id, assignment);
+  }
+
+  static Future<bool> _isPrimary(ScopedDb db, String accountId) async =>
+      (await findAccount(db, accountId))!.currencyRole ==
+      CurrencyRole.primary.name;
+
+  static Future<void> _checkEvent(ScopedDb db, String itemId) async {
+    final state = await StateLoader.load(db);
+    final isEvent = state?.planItems.any(
+      (item) =>
+          item.id == itemId &&
+          !item.isArchived &&
+          item.made.firstOrNull?.data is YearlyEvent,
+    );
+
+    if (isEvent != true) throw const DomainError(DomainErrorCode.notFound);
   }
 
   /// Undoes what the transaction was for. A transfer with both sides stays one
@@ -195,7 +223,9 @@ class AssignmentService {
   static bool canChange(Assignment? assignment) => switch (assignment) {
     null ||
     Everyday() ||
+    PeopleUnexpected() ||
     LargeOther() ||
+    EventSpend() ||
     OtherIncome() ||
     PaymentPaid() => true,
     _ => _isOfTransfer(assignment),
@@ -580,8 +610,11 @@ class AssignmentService {
     for (final MapEntry(key: side, value: old) in was.entries) {
       await _remember(db, side, old, assignment);
 
-      // Not when the mark has another transaction by now.
-      if (old is PaymentPaid) await deleteItemMarkOf(db, side);
+      // Not when the mark has another transaction by now, or is of the payment
+      // that this one pays instead.
+      if (old is PaymentPaid && assignment is! PaymentPaid) {
+        await deleteItemMarkOf(db, side);
+      }
     }
   }
 

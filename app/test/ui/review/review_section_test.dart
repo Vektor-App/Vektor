@@ -113,9 +113,9 @@ void main() {
       expect(card(amount, 'Mark as everyday'), findsOneWidget, reason: amount);
     }
 
-    expect(card('-240.00', 'Keep as large'), findsOneWidget);
-    expect(card('-500.00', 'Keep as large'), findsOneWidget);
-    expect(card('+320.00', 'Keep as large'), findsNothing);
+    expect(card('-240.00', 'Other large'), findsOneWidget);
+    expect(card('-500.00', 'Other large'), findsOneWidget);
+    expect(card('+320.00', 'Other large'), findsNothing);
     expect(card('+320.00', 'Other income'), findsOneWidget);
   });
 
@@ -173,7 +173,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Mark as everyday'), findsNothing);
-    expect(find.text('Keep as large'), findsNothing);
+    expect(find.text('Other large'), findsNothing);
     expect(find.text('Edit'), findsNothing);
 
     await app.tap(find.text('Keep as a transfer'));
@@ -197,7 +197,7 @@ void main() {
         'markEveryday',
         '-240.00: marked as everyday',
       ),
-      ('large', '-240.00', 'Keep as large', 'assign', '-240.00: kept as large'),
+      ('large', '-240.00', 'Other large', 'assign', '-240.00: other large'),
       (
         'other income',
         '+320.00',
@@ -208,9 +208,9 @@ void main() {
       (
         'large, of a difference',
         '-500.00',
-        'Keep as large',
+        'Other large',
         'assign',
-        '-500.00: kept as large',
+        '-500.00: other large',
       ),
     ]) {
       testApp('"$name" is sent and takes the card away', (tester, app) async {
@@ -259,10 +259,10 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final (amount, done) in [
-        ('-240.00', '-240.00: kept as large'),
-        ('-500.00', '-500.00: kept as large'),
+        ('-240.00', '-240.00: other large'),
+        ('-500.00', '-500.00: other large'),
       ]) {
-        await app.tap(card(amount, 'Keep as large'));
+        await app.tap(card(amount, 'Other large'));
         await app.waitFor(find.text(done));
         await waitForChoices(app);
         expect(find.text(done).hitTestable(), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
       final answer = Completer<void>();
       final sync = Completer<void>();
       await openReview(app);
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.waitFor(card('-240.00', 'Undo'));
       await waitForChoices(app);
       app.server
@@ -296,7 +296,7 @@ void main() {
         expect(buttons().where((button) => button.enabled), isEmpty);
 
         for (final (amount, action) in [
-          ('-500.00', 'Keep as large'),
+          ('-500.00', 'Other large'),
           ('+320.00', 'Mark as everyday'),
           ('-240.00', 'Undo'),
         ]) {
@@ -338,7 +338,7 @@ void main() {
       // The app does not know it yet.
       app.server.review(waiting.expense, const Everyday());
 
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.settle();
       expect(app.server.applied, isEmpty);
       expect(find.byType(WarningBlock), findsNothing);
@@ -367,7 +367,7 @@ void main() {
     });
 
     for (final (again, done) in [
-      ('Keep as large', '-240.00: kept as large'),
+      ('Other large', '-240.00: other large'),
       // The first one stays, and it can be undone.
       ('Mark as everyday', '-240.00: already reviewed'),
     ]) {
@@ -380,7 +380,7 @@ void main() {
         app.server
           ..losesAnswerTo = _command
           ..syncHeld = sync.future;
-        await app.tap(card('-240.00', 'Keep as large'));
+        await app.tap(card('-240.00', 'Other large'));
         await app.waitFor(find.text('Server unavailable'));
 
         await app.tap(card('-240.00', again));
@@ -391,7 +391,7 @@ void main() {
         await waitForChoices(app);
         expect(app.server.applied, hasLength(1));
         await app.tap(card('-240.00', 'Undo'));
-        await app.waitFor(card('-240.00', 'Keep as large'));
+        await app.waitFor(card('-240.00', 'Other large'));
         expect(app.server.applied, hasLength(2));
       });
     }
@@ -406,13 +406,13 @@ void main() {
         ..losesAnswerTo = _command
         ..syncHeld = sync.future;
 
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.waitFor(find.text('Server unavailable'));
       expect(card('-240.00', 'Server unavailable'), findsOneWidget);
       expect(find.text('Server unavailable').hitTestable(), findsOneWidget);
       sync.complete();
 
-      await app.waitFor(find.text('-240.00: kept as large'));
+      await app.waitFor(find.text('-240.00: other large'));
       expect(find.text('Server unavailable'), findsNothing);
       expect(app.server.applied, hasLength(1));
     });
@@ -439,7 +439,7 @@ void main() {
         expect(focused(tester), 'Undo');
         await tab(tester);
 
-        expect(focused(tester), 'Mark as everyday');
+        expect(focused(tester), 'Payout');
         expect(isFocusIn(tester, '+320.00'), isTrue);
       });
     }
@@ -447,7 +447,7 @@ void main() {
 
   group('"Undo"', () {
     for (final (amount, action, assignment) in [
-      ('-240.00', 'Keep as large', 'largeOther'),
+      ('-240.00', 'Other large', 'largeOther'),
       ('-500.00', 'Mark as everyday', 'everyday'),
       ('+320.00', 'Other income', 'otherIncome'),
     ]) {
@@ -502,7 +502,7 @@ void main() {
 
     testApp('waits for the connection', (tester, app) async {
       await openReview(app);
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.waitFor(card('-240.00', 'Undo'));
       await waitForChoices(app);
 
@@ -552,7 +552,7 @@ void main() {
     testApp('whose answer was lost can be repeated', (tester, app) async {
       final sync = Completer<void>();
       await openReview(app);
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.waitFor(card('-240.00', 'Undo'));
       await waitForChoices(app);
       app.server
@@ -564,7 +564,7 @@ void main() {
       await app.tap(card('-240.00', 'Undo'));
       sync.complete();
 
-      await app.waitFor(card('-240.00', 'Keep as large'));
+      await app.waitFor(card('-240.00', 'Other large'));
       expect(find.text('Server unavailable'), findsNothing);
       expect(find.text('3 things to review'), findsOneWidget);
     });
@@ -574,7 +574,7 @@ void main() {
       app,
     ) async {
       final waiting = await openReview(app);
-      await app.tap(card('-240.00', 'Keep as large'));
+      await app.tap(card('-240.00', 'Other large'));
       await app.waitFor(card('-240.00', 'Undo'));
       await waitForChoices(app);
       app.server.review(waiting.expense, const Everyday());
@@ -629,7 +629,8 @@ void main() {
   ) async {
     final waiting = await openReview(app);
     const forNow =
-        'It is in your everyday spending now. "Keep as large" takes it out.';
+        'It is in your everyday spending now, until you say that it was '
+        'something else.';
     const refund =
         'It lowers your everyday spending now, like a refund. "Other income" '
         'stops that.';
@@ -778,7 +779,7 @@ void main() {
     for (final amount in ['-500.00', '+320.00', '-240.00']) {
       expect(find.text(amount), findsOneWidget);
     }
-    for (final action in ['Mark as everyday', 'Keep as large', 'Edit']) {
+    for (final action in ['Mark as everyday', 'Other large', 'Edit']) {
       expect(find.text(action), findsNothing);
     }
 
@@ -868,19 +869,25 @@ void main() {
     await tester.pumpAndSettle();
     final seen = <String?>[];
 
-    for (var i = 0; i < 20 && !seen.contains('Feed'); i++) {
+    for (var i = 0; i < 30 && !seen.contains('Feed'); i++) {
       await tab(tester);
       seen.add(focused(tester));
     }
 
-    expect(seen.sublist(seen.indexOf('Mark as everyday')), [
+    expect(seen.sublist(seen.indexOf('People / unexpected')), [
+      'People / unexpected',
+      'Other large',
       'Mark as everyday',
-      'Keep as large',
-      'Mark as everyday',
+      'Something else',
+      'Payout',
       'Other income',
-      'Edit',
       'Mark as everyday',
-      'Keep as large',
+      'Something else',
+      'Edit',
+      'People / unexpected',
+      'Other large',
+      'Mark as everyday',
+      'Something else',
       'Edit',
       'Feed',
     ]);
@@ -895,7 +902,7 @@ void main() {
 
     await app.tap(find.text('3 things to review'));
 
-    await app.waitFor(find.text('Keep as large'));
+    await app.waitFor(find.text('Other large'));
   });
 
   testApp('the buttons of the cards are told apart by ear', (
@@ -907,7 +914,7 @@ void main() {
 
     for (final label in [
       'Mark as everyday, -500.00',
-      'Keep as large, -500.00',
+      'Other large, -500.00',
       'Other income, +320.00',
       'Edit, -240.00',
     ]) {

@@ -32,7 +32,8 @@ abstract final class Hints {
 
     return HintsView(
       everyday: _average([
-        for (final period in last) EverydaySpending.actual(state, period),
+        for (final period in last)
+          EverydaySpending.actual(state, period, withWaiting: false),
       ]),
       line: people.every((amounts) => amounts.isEmpty)
           ? const Hint()

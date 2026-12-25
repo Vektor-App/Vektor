@@ -146,7 +146,7 @@ void main() {
       find.text('Now record the purchase itself on Card.'),
       findsOneWidget,
     );
-    expect(find.text('Then choose "Keep as large" in Review.'), findsOneWidget);
+    expect(find.text('Then choose "Other large" in Review.'), findsOneWidget);
     expect(find.textContaining('The cushion is full again'), findsNothing);
     expect(
       tester.widget<TextField>(app.field('Amount')).controller!.text,

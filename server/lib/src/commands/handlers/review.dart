@@ -17,6 +17,7 @@ class ReviewHandler implements CommandHandler {
     Unassign() => _unassign(db, command),
     CancelWithdrawal() => _cancelWithdrawal(db, command),
     MarkEveryday() => _markEveryday(db, command),
+    DismissUnrecognized() => _dismiss(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
 
@@ -122,6 +123,20 @@ class ReviewHandler implements CommandHandler {
       item.transactionId,
       transaction.isJoined ? const OwnTransfer() : const Everyday(),
     );
+
+    return null;
+  }
+
+  Future<Object?> _dismiss(ScopedDb db, DismissUnrecognized command) async {
+    final id = command.reviewItemId;
+    final status = await findUnrecognizedStatus(db, id);
+    if (status == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (status != 'waiting') {
+      throw const DomainError(DomainErrorCode.alreadyReviewed);
+    }
+
+    await setDismissed(db, id);
 
     return null;
   }

@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
+import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../money_text.dart';
 import '../refusal_block.dart';
@@ -21,6 +22,7 @@ class BackToReview extends StatefulWidget {
   const BackToReview({
     required this.data,
     required this.transaction,
+    required this.transfer,
     required this.currency,
     required this.isOffline,
     super.key,
@@ -30,6 +32,9 @@ class BackToReview extends StatefulWidget {
 
   /// One from the review: it waits, or its decision can be undone.
   final AccountTransaction transaction;
+
+  /// The one that it is a side of.
+  final Transfer? transfer;
 
   /// Of the account.
   final Currency currency;
@@ -44,10 +49,13 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
   /// What the last try was to undo.
   Assignment? _undone;
 
+  Assignment? get _purpose =>
+      widget.transfer?.assignment ?? widget.transaction.assignment;
+
   void _handlePressed() {
     final BackToReview(:data, :transaction) = widget;
     final id = data.newCommandId();
-    final assignment = transaction.assignment!;
+    final assignment = _purpose!;
 
     _undone = assignment;
     start(
@@ -118,12 +126,12 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     // Another device has decided since.
     if (!isRunning &&
         undone != null &&
-        undone.runtimeType != transaction.assignment.runtimeType) {
+        undone.runtimeType != _purpose.runtimeType) {
       return _block(
         title: texts.reviewDoneBefore(
           signedText(context, Money(transaction.minor, currency)),
         ),
-        text: transactionKindText(texts, transaction),
+        text: transactionKindText(texts, transaction, purpose: _purpose),
       );
     }
 

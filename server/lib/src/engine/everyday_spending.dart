@@ -6,16 +6,25 @@ import 'user_state.dart';
 abstract final class EverydaySpending {
   /// What went from the everyday accounts in [period] without a label
   /// (UC-4.6): balance at the start + labelled inflows − labelled outflows −
-  /// balance at the end.
-  static Money actual(UserState state, PeriodRef period) {
+  /// balance at the end. What waits in the "review" queue counts until the user
+  /// says what it was, but not in a hint: [withWaiting] is false there.
+  static Money actual(
+    UserState state,
+    PeriodRef period, {
+    bool withWaiting = true,
+  }) {
     SnapshotMoment startOf(LocalDate date) =>
         SnapshotMoment(state.timeZone.startOf(date), 0);
 
     final start = startOf(period.start);
     final end = period.end == null ? null : startOf(period.end!);
+    final waiting = {
+      if (!withWaiting)
+        for (final item in state.reviewItems) item.transactionId,
+    };
 
     return state.everydayAccounts
-        .map((account) => _ofAccount(state, account.id, start, end))
+        .map((account) => _ofAccount(state, account.id, start, end, waiting))
         .fold(Money(0, state.currency), (sum, spent) => sum + spent);
   }
 
@@ -24,6 +33,7 @@ abstract final class EverydaySpending {
     String accountId,
     SnapshotMoment start,
     SnapshotMoment? end,
+    Set<String?> waiting,
   ) {
     final zero = Money(0, state.currency);
     final endBalance = end == null
@@ -53,7 +63,7 @@ abstract final class EverydaySpending {
         .transactionsOf(accountId)
         .where(
           (t) =>
-              state.isLabelled(t) &&
+              (state.isLabelled(t) || waiting.contains(t.id)) &&
               !isAtStart(t) &&
               (end == null || BalanceCalculator.isBefore(state, t, end)),
         )

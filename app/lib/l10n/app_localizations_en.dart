@@ -1079,7 +1079,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewEveryday => 'Mark as everyday';
 
   @override
-  String get reviewKeepLarge => 'Keep as large';
+  String get reviewKeepLarge => 'Other large';
 
   @override
   String get reviewKeepIncome => 'Other income';
@@ -1112,7 +1112,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewExpenseNow =>
-      'It is in your everyday spending now. \"Keep as large\" takes it out.';
+      'It is in your everyday spending now, until you say that it was something else.';
 
   @override
   String get reviewIncomeNow =>
@@ -1140,7 +1140,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewDoneLarge(String amount) {
-    return '$amount: kept as large';
+    return '$amount: other large';
   }
 
   @override
@@ -1968,7 +1968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionLockedOther =>
-      'That is only for what is everyday, \"other large\", \"other income\" or still to review.';
+      'That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.';
 
   @override
   String get transactionWrongExpense =>
@@ -4204,7 +4204,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewSavedFor =>
-      'Saved up for it? Choose \"Keep as large\", then take the money from the savings pot.';
+      'Saved up for it? Choose \"Other large\", then take the money from the savings pot.';
 
   @override
   String get reviewTakeSaved => 'Take from savings';
@@ -4341,7 +4341,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get purchaseSkipNote => 'Then choose \"Keep as large\" in Review.';
+  String get purchaseSkipNote => 'Then choose \"Other large\" in Review.';
 
   @override
   String cushionFullAgain(String date) {
@@ -4608,7 +4608,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templatePlaceHint =>
-      'The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.';
+      'The sign of the currency, for example: in “Purchase 5.00 EUR” it is “EUR” after the amount. Leave it empty if there is none. It is the same for the balance.';
 
   @override
   String get templateWhichBalance => 'Which balance';
@@ -4815,4 +4815,124 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templateSaveTitle => 'Save the template?';
+
+  @override
+  String get assignTitle => 'What was it?';
+
+  @override
+  String get assignPeople => 'People / unexpected';
+
+  @override
+  String assignPeopleLeft(String amount) {
+    return '$amount left in this period';
+  }
+
+  @override
+  String get assignOwn => 'Between own accounts';
+
+  @override
+  String get assignPayout => 'Payout';
+
+  @override
+  String get assignPayoutNote => 'Opens the confirmation';
+
+  @override
+  String get assignIncomeNote => 'Becomes part of “can spend”';
+
+  @override
+  String get assignSavings => 'To a savings pot or the cushion';
+
+  @override
+  String get assignElse => 'Something else';
+
+  @override
+  String get assignChange => 'Change what it was';
+
+  @override
+  String get assignSay => 'Say what it was';
+
+  @override
+  String get assignSaved => 'Saved';
+
+  @override
+  String assignReserveBecomes(String amount) {
+    return 'The reserve becomes $amount.';
+  }
+
+  @override
+  String get assignWhichEvent => 'Which event?';
+
+  @override
+  String get assignWhichPayment => 'Which payment?';
+
+  @override
+  String assignEventEffect(String planned, String spent) {
+    return 'Expected $planned, spent $spent';
+  }
+
+  @override
+  String get assignPaid => 'The payment becomes paid';
+
+  @override
+  String get assignPaidText => 'Even if the amount differs from the plan.';
+
+  @override
+  String get assignMissing => 'Choose what it was.';
+
+  @override
+  String get assignOneSide => 'Only one side is visible';
+
+  @override
+  String get assignCameTo => 'Came to the account';
+
+  @override
+  String get assignLeft => 'Left the account';
+
+  @override
+  String get assignOtherLater =>
+      'If the other side arrives later, both are merged into one transfer.';
+
+  @override
+  String get assignRefused => 'It could not be saved';
+
+  @override
+  String get assignRefusedText =>
+      'The plan or the transaction has changed since. Go back and choose again.';
+
+  @override
+  String get assignClosed => 'It has paid a payment of a closed period';
+
+  @override
+  String get assignClosedText => 'What a closed period has counted stays.';
+
+  @override
+  String get transactionPeople => 'for people / unexpected';
+
+  @override
+  String get transactionPayout => 'payout';
+
+  @override
+  String reviewDoneAs(String amount, String what) {
+    return '$amount: $what';
+  }
+
+  @override
+  String assignFromLine(String amount) {
+    return '$amount from the line';
+  }
+
+  @override
+  String assignFromReserve(String amount) {
+    return '$amount from the reserve';
+  }
+
+  @override
+  String assignUncovered(String amount) {
+    return '$amount not covered';
+  }
+
+  @override
+  String wordIsName(String word) {
+    return '“$word” is a name: enter such transactions by hand, or paste another sample.';
+  }
 }

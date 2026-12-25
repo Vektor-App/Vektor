@@ -40,7 +40,13 @@ void main() {
         await (other ?? file).delete();
       },
     );
-    await db.load();
+
+    try {
+      await db.load();
+    } on Object {
+      await db.close();
+      rethrow;
+    }
 
     return db;
   }
@@ -168,6 +174,52 @@ void main() {
     expect(await second.countUnsent(), 0);
     await first.close();
     await second.close();
+  });
+
+  group('while another program holds the file', () {
+    late Database other;
+
+    Future<void> hold() async {
+      other = sqlite3.open(file.path)..execute('BEGIN EXCLUSIVE');
+    }
+
+    test('it does not open, and does after that', () async {
+      await (await open()).enqueueAndClose(record());
+      await stopShared(file);
+      await hold();
+
+      final failures = await Future.wait([
+        for (var i = 0; i < 2; i++)
+          open().then<Object?>((_) => null, onError: (Object error) => error),
+      ]);
+      expect(failures, everyElement(isNotNull));
+      await expectLater(open(), throwsA(anything));
+
+      other
+        ..execute('ROLLBACK')
+        ..close();
+      final db = await open();
+      expect(await db.countUnsent(), 1);
+      await db.close();
+    });
+
+    test('an engine that has it open already goes on', () async {
+      final ui = await open();
+      await ui.enqueue(record());
+      await hold();
+
+      await expectLater(open(), throwsA(anything));
+
+      other
+        ..execute('ROLLBACK')
+        ..close();
+      expect(await ui.countUnsent(), 1);
+      final capture = await open();
+      await capture.enqueue(record());
+      expect(await ui.countUnsent(), 2);
+      await ui.close();
+      await capture.close();
+    });
   });
 
   test('an isolate that is gone is replaced', () async {

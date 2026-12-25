@@ -6,6 +6,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
 import android.database.sqlite.SQLiteOpenHelper
 
+/**
+ * In milliseconds: a new notification comes here a moment after its time, and a
+ * phone corrects its clock by itself.
+ */
+private const val CLOCK_SLACK = 10_000L
+
 /** A notification as it is in the inbox. */
 class RawRow(
     val id: Long,
@@ -30,6 +36,8 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
+        // That does not clean the journal, which a phone can keep as it is.
+        db.rawQuery("PRAGMA journal_mode = TRUNCATE", null).use { it.moveToFirst() }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -74,7 +82,12 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         now: Long = System.currentTimeMillis(),
     ): Boolean = inTransaction {
         // The system gives an old one again when it groups them.
-        if (!isAfter("since", packageName, caughtAt, now)) return@inTransaction false
+        val since = choiceOf(packageName, now) ?: return@inTransaction false
+        execSQL(
+            "UPDATE watched SET since = ? WHERE package = ? AND since <> ?",
+            arrayOf<Any>(since, packageName, since),
+        )
+        if (caughtAt !in since..now + CLOCK_SLACK) return@inTransaction false
 
         val row = ContentValues().apply {
             put("package", packageName)
@@ -104,12 +117,19 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         packageName: String,
         caughtAt: Long,
         now: Long = System.currentTimeMillis(),
-    ): Boolean = readableDatabase.isAfter(
-        "MAX(since, COALESCE(last_caught_at, 0))",
-        packageName,
-        caughtAt,
-        now,
-    )
+    ): Boolean {
+        val since = readableDatabase.choiceOf(packageName, now) ?: return false
+
+        return caughtAt in since..now + CLOCK_SLACK && readableDatabase.has(
+            // One that is still to come is from before the clock was put back.
+            "SELECT 1 FROM watched WHERE package = ? " +
+                "AND (COALESCE(last_caught_at, 0) <= CAST(? AS INTEGER) " +
+                "OR last_caught_at > CAST(? AS INTEGER))",
+            packageName,
+            "$caughtAt",
+            "$now",
+        )
+    }
 
     /** Deletes the row [done] and gives the oldest one that is left. */
     fun next(done: Long?): RawRow? = inTransaction {
@@ -152,19 +172,18 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
             buildSet { while (it.moveToNext()) add(it.getString(0)) }
         }
 
-    /** A [start] that is still to come says that the clock was put back. */
-    private fun SQLiteDatabase.isAfter(
-        start: String,
-        packageName: String,
-        caughtAt: Long,
-        now: Long,
-    ): Boolean = has(
-        "SELECT 1 FROM watched WHERE package = ? " +
-            "AND ($start <= CAST(? AS INTEGER) OR $start > CAST(? AS INTEGER))",
-        packageName,
-        "$caughtAt",
-        "$now",
-    )
+    /**
+     * Since when the package is watched, null when it is not. When the clock was
+     * put back before the choice, that counts from now on. What is still to come
+     * then is from before that too.
+     */
+    private fun SQLiteDatabase.choiceOf(packageName: String, now: Long): Long? =
+        rawQuery("SELECT since FROM watched WHERE package = ?", arrayOf(packageName)).use {
+            if (!it.moveToFirst()) return null
+            val since = it.getLong(0)
+
+            if (since > now + CLOCK_SLACK) now - CLOCK_SLACK else since
+        }
 
     private fun SQLiteDatabase.has(sql: String, vararg args: String): Boolean =
         rawQuery(sql, args).use { it.moveToFirst() }

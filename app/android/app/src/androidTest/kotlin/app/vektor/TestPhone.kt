@@ -107,7 +107,7 @@ object TestPhone {
         return result!!.getOrThrow()
     }
 
-    private fun isInInbox(text: String): Boolean = inbox.readableDatabase
+    fun isInInbox(text: String): Boolean = inbox.readableDatabase
         .rawQuery("SELECT 1 FROM inbox WHERE text LIKE ?", arrayOf("%$text"))
         .use { it.moveToFirst() }
 

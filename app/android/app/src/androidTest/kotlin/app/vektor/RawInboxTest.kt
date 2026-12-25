@@ -1,5 +1,6 @@
 package app.vektor
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
@@ -134,9 +135,50 @@ class RawInboxTest {
         assertFalse(inbox.save(BANK, "key", "old", 1, caughtAt = 4999, now = 5000))
         assertTrue(inbox.save(BANK, "key", "new", 1, caughtAt = 5000, now = 5000))
         assertFalse(inbox.canBeMissed(BANK, 4999, now = 5000))
-        // The clock was put back after the choice.
-        assertTrue(inbox.save(BANK, "key", "next", 1, caughtAt = 4000, now = 4000))
-        assertTrue(inbox.canBeMissed(BANK, 4000, now = 4000))
+    }
+
+    @Test
+    fun startsAnewWhenTheClockWasPutBack() {
+        val hour = 3_600_000L
+        inbox.setWatched(listOf(BANK), 5 * hour)
+        val now = 3 * hour
+
+        // Shown before the choice, one of them at a time that comes again.
+        for (caughtAt in listOf(hour, 4 * hour)) {
+            assertFalse(inbox.canBeMissed(BANK, caughtAt, now))
+            assertFalse(inbox.save(BANK, "key", "old", 1, caughtAt, now))
+        }
+        // The system gives a new one a moment later.
+        assertTrue(inbox.save(BANK, "key", "new", 1, caughtAt = now - 100, now = now))
+        assertTrue(inbox.canBeMissed(BANK, now, now))
+        assertFalse(inbox.save(BANK, "key", "old", 1, caughtAt = hour, now = 6 * hour))
+    }
+
+    @Test
+    fun aSmallCorrectionOfTheClockLosesNothing() {
+        inbox.setWatched(listOf(BANK), 0)
+
+        assertTrue(inbox.save(BANK, "key", "new", 1, caughtAt = 50_000, now = 49_900))
+    }
+
+    @Test
+    fun knowsWhatWasMissedWhenTheClockWasPutBack() {
+        val hour = 3_600_000L
+        inbox.setWatched(listOf(BANK), hour)
+        inbox.save(BANK, "key", "paid 30", 1, caughtAt = 5 * hour, now = 5 * hour)
+
+        assertTrue(inbox.canBeMissed(BANK, 2 * hour, now = 3 * hour))
+    }
+
+    @Test
+    fun keepsNoTextsInAJournal() {
+        fun mode(db: SQLiteDatabase) = db.rawQuery("PRAGMA journal_mode", null).use {
+            it.moveToFirst()
+            it.getString(0)
+        }
+
+        assertEquals("truncate", mode(inbox.readableDatabase))
+        assertEquals("truncate", mode(inbox.writableDatabase))
     }
 
     @Test

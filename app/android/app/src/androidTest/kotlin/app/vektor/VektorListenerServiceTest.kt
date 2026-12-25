@@ -1,6 +1,8 @@
 package app.vektor
 
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.res.Resources
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
@@ -100,6 +102,46 @@ class VektorListenerServiceTest {
         TestPhone.setAccess(true)
 
         TestPhone.waitFor("engine") { TestPhone.onMain { CaptureEngine.isRunning } }
+    }
+
+    /** The shell cannot group, so they are of this app. */
+    @Test
+    fun takesASummaryOnlyWhenItIsAlone() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        TestPhone.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        manager.createNotificationChannel(
+            NotificationChannel("test", "Test", NotificationManager.IMPORTANCE_LOW),
+        )
+        fun show(id: Int, group: String, text: String, isSummary: Boolean) = manager.notify(
+            id,
+            Notification.Builder(context, "test")
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Bank")
+                .setContentText(text)
+                .setGroup(group)
+                .setGroupSummary(isSummary)
+                .build(),
+        )
+        inbox.setWatched(listOf(context.packageName), System.currentTimeMillis())
+        TestPhone.setAccess(true)
+
+        try {
+            show(1, "alone", "paid 30", isSummary = true)
+            show(2, "both", "paid 31", isSummary = false)
+            TestPhone.waitFor("row") { TestPhone.isInInbox("paid 31") }
+            show(3, "both", "1 new: paid 31", isSummary = true)
+            // They come one after the other.
+            show(4, "last", "paid 32", isSummary = false)
+            TestPhone.waitFor("row") { TestPhone.isInInbox("paid 32") }
+
+            assertEquals(
+                listOf("Bank\npaid 30", "Bank\npaid 31", "Bank\npaid 32"),
+                takeAll(),
+            )
+        } finally {
+            manager.cancelAll()
+            manager.deleteNotificationChannel("test")
+        }
     }
 
     @Test

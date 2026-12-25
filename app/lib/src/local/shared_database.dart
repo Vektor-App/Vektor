@@ -13,7 +13,8 @@ const _timeout = Duration(seconds: 10);
 
 /// The database of the [file] in one isolate for all Flutter engines of the
 /// process, so a change of one is seen by the streams of the others. The isolate
-/// stays until [stopShared] or the end of the process.
+/// stays until [stopShared] or the end of the process, or until the file cannot
+/// be opened.
 Future<DatabaseConnection> connectShared(File file) async {
   final name = _nameOf(file);
 
@@ -67,8 +68,14 @@ void _serve((String name, String path, SendPort started) message) {
   final port = ReceivePort();
 
   if (IsolateNameServer.registerPortWithName(port.sendPort, name)) {
-    DriftIsolate.inCurrent(
-      () => NativeDatabase(File(path)),
+    late final DriftIsolate isolate;
+    isolate = DriftIsolate.inCurrent(
+      () => NativeDatabase(File(path)).interceptWith(
+        _Opening(() {
+          _forget(name, port.sendPort);
+          unawaited(isolate.shutdownAll());
+        }),
+      ),
       port: port,
       killIsolateWhenDone: true,
     );
@@ -78,4 +85,35 @@ void _serve((String name, String path, SendPort started) message) {
   }
 
   started.send(null);
+}
+
+/// drift keeps the error of the first opening for good, so another try needs
+/// another isolate. Nobody has a database open that has never been open.
+class _Opening extends QueryInterceptor {
+  _Opening(this._onFailure);
+
+  final void Function() _onFailure;
+  var _isOpen = false;
+  var _hasFailed = false;
+
+  @override
+  Future<bool> ensureOpen(
+    QueryExecutor executor,
+    QueryExecutorUser user,
+  ) async {
+    try {
+      final result = await executor.ensureOpen(user);
+      _isOpen = true;
+
+      return result;
+    } on Object {
+      if (!_isOpen && !_hasFailed) {
+        _hasFailed = true;
+        // The next one must not wait for this hold on the file.
+        await executor.close();
+        _onFailure();
+      }
+      rethrow;
+    }
+  }
 }

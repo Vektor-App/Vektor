@@ -30,6 +30,7 @@ class VektorListenerService : NotificationListenerService() {
 
     private fun save(shown: StatusBarNotification): Boolean {
         val text = textOf(shown.notification) ?: return false
+        if (isSummaryOfOthers(shown)) return false
 
         return try {
             RawInbox.of(this).save(
@@ -47,6 +48,18 @@ class VektorListenerService : NotificationListenerService() {
         }
     }
 }
+
+/**
+ * The others are saved themselves. A bank can also send a summary alone: that is
+ * not lost.
+ */
+private fun NotificationListenerService.isSummaryOfOthers(shown: StatusBarNotification) =
+    shown.isSummary && activeNotifications.orEmpty().any {
+        it.groupKey == shown.groupKey && !it.isSummary && textOf(it.notification) != null
+    }
+
+private val StatusBarNotification.isSummary: Boolean
+    get() = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
 
 /** The title and the text, null when there is none or the system has hidden it. */
 fun textOf(notification: Notification): String? {

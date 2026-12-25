@@ -12,6 +12,7 @@ import 'date_field.dart';
 import 'income_fields.dart';
 import 'income_input.dart';
 import 'reason_field.dart';
+import 'plan_note.dart';
 
 /// Another expected income from some day on (UC-3).
 class IncomeScreen extends StatefulWidget {
@@ -92,12 +93,17 @@ class _IncomeScreenState extends State<IncomeScreen> {
               reason: reason,
             ),
       missing: missing,
-      header: (_) =>
-          BackHeader(title: texts.incomeExpected, subtitle: texts.planChange),
+      header: (_) => BackHeader(
+        onBack: () => Navigator.of(context).maybePop(),
+        title: texts.incomeExpected,
+        subtitle: texts.planChange,
+      ),
       label: texts.planChangeSave,
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      unconfirmedText: planUnconfirmed(texts, isNew: false),
+      unconfirmedLeave: planLeave(texts, isNew: false),
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
         AppCard(

@@ -18,6 +18,7 @@ import 'date_field.dart';
 import 'plan_effect.dart';
 import 'plan_item_name.dart';
 import 'reason_field.dart';
+import 'plan_note.dart';
 
 /// An amount that every period has once.
 enum PeriodAmount { everyday, line }
@@ -167,6 +168,8 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
     PlanItemData content(Money amount) =>
         isLine ? PeopleLine(amount) : EverydaySpending(amount);
 
+    final isNew = item == null && reserve == null;
+
     return CommandForm(
       data: data,
       command: missing != null
@@ -182,12 +185,10 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
                   ),
       missing: missing,
       send: reserve == null ? null : _send,
-      unconfirmedText: reserve != null
-          ? texts.transactionUnconfirmed
-          : item == null
-          ? texts.planUnconfirmed
-          : null,
+      unconfirmedText: planUnconfirmed(texts, isNew: isNew),
+      unconfirmedLeave: planLeave(texts, isNew: isNew),
       header: (_) => BackHeader(
+        onBack: () => Navigator.of(context).maybePop(),
         title: isLine ? texts.payoutLine : texts.payoutEveryday,
         subtitle: item != null
             ? texts.planChange

@@ -15,6 +15,7 @@ void main() {
   Future<List<Command>> openForm(
     AppHarness app, {
     String? unconfirmedText,
+    ValueNotifier<bool>? isUnchanged,
   }) async {
     final sent = <Command>[];
     app.server.addAccount('Cash');
@@ -31,25 +32,29 @@ void main() {
     unawaited(
       Navigator.of(app.tester.element(find.byType(MainScreen))).push(
         MaterialPageRoute<void>(
-          builder: (_) => CommandForm(
-            data: app.session.data,
-            send: (command) async {
-              sent.add(command);
-              if (sent.length == 1) throw const ServerUnavailable();
-            },
-            command: (id) => record(id, -3000),
-            others: [
-              (
-                label: 'Another',
-                command: (id) => record(id, -5000),
-                isFilled: false,
-              ),
-            ],
-            unconfirmedText: unconfirmedText,
-            header: (_) => const BackHeader(title: 'Form'),
-            label: 'Save',
-            runningLabel: 'Saving',
-            builder: (_, _) => const [],
+          builder: (_) => ValueListenableBuilder(
+            valueListenable: isUnchanged ?? ValueNotifier(false),
+            builder: (_, isUnchanged, _) => CommandForm(
+              data: app.session.data,
+              send: (command) async {
+                sent.add(command);
+                if (sent.length == 1) throw const ServerUnavailable();
+              },
+              command: isUnchanged ? null : (id) => record(id, -3000),
+              missing: isUnchanged ? 'Nothing has changed' : null,
+              others: [
+                (
+                  label: 'Another',
+                  command: (id) => record(id, -5000),
+                  isFilled: false,
+                ),
+              ],
+              unconfirmedText: unconfirmedText,
+              header: (_) => const BackHeader(title: 'Form'),
+              label: 'Save',
+              runningLabel: 'Saving',
+              builder: (_, _) => const [],
+            ),
           ),
         ),
       ),
@@ -72,6 +77,29 @@ void main() {
     expect(sent, hasLength(2));
     expect(sent.last, same(sent.first));
   });
+
+  testApp(
+    'a locked form can send it again also when there is nothing to change '
+    'any more',
+    (tester, app) async {
+      final isUnchanged = ValueNotifier(false);
+      addTearDown(isUnchanged.dispose);
+      final sent = await openForm(
+        app,
+        unconfirmedText: 'Maybe saved',
+        isUnchanged: isUnchanged,
+      );
+      await app.submit();
+      await app.waitFor(find.text('Maybe saved'));
+      isUnchanged.value = true;
+      await tester.pump();
+
+      expect(find.text('Nothing has changed'), findsNothing);
+      await app.submit();
+      expect(sent, hasLength(2));
+      expect(sent.last, same(sent.first));
+    },
+  );
 
   testApp('fields that can be changed make another command', (
     tester,

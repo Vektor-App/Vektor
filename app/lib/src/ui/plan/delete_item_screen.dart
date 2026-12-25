@@ -121,13 +121,18 @@ class _DeleteItemScreenState extends State<DeleteItemScreen> {
                   reason: reason,
                 ),
           missing: reason.isEmpty ? texts.planReasonMissing : null,
-          header: (_) =>
-              BackHeader(title: texts.planDeleteTitle, subtitle: text),
+          header: (_) => BackHeader(
+            onBack: () => Navigator.of(context).maybePop(),
+            title: texts.planDeleteTitle,
+            subtitle: text,
+          ),
           label: texts.deleteAction,
           runningLabel: texts.deleteRunning,
           isDestructive: true,
           staysAboveKeyboard: true,
           fieldErrors: {'reason': texts.planReasonRefused},
+          unconfirmedText: planUnconfirmed(texts, isNew: false),
+          unconfirmedLeave: planLeave(texts, isNew: false),
           // Its answer closes the screen.
           onSubmit: () => setState(() => _isUnconfirmed = false),
           onFailed: ({required isUnconfirmed}) =>

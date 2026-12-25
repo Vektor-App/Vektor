@@ -14,7 +14,6 @@ import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
 import '../labeled_field.dart';
-import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_item_name.dart';
@@ -189,13 +188,8 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
             'reason': texts.planReasonRefused,
             'opening': texts.potOpeningRefused,
           },
-          unconfirmedText: item == null ? texts.planUnconfirmed : null,
-          unconfirmedLeave: item == null
-              ? (_) => LeaveFormScreen(
-                  warning: texts.potLeaveWarning,
-                  text: texts.accountLeaveWarningText,
-                )
-              : null,
+          unconfirmedText: planUnconfirmed(texts, isNew: item == null),
+          unconfirmedLeave: planLeave(texts, isNew: item == null),
           finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [

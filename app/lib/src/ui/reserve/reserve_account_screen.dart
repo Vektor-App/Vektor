@@ -95,12 +95,17 @@ class _ReserveAccountScreenState extends State<ReserveAccountScreen> {
                     reason: reason,
                   ),
       missing: missing,
-      header: (_) =>
-          BackHeader(title: texts.breakdownReserve, subtitle: texts.planChange),
+      header: (_) => BackHeader(
+        onBack: () => Navigator.of(context).maybePop(),
+        title: texts.breakdownReserve,
+        subtitle: texts.planChange,
+      ),
       label: texts.planChangeSave,
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
+      unconfirmedText: planUnconfirmed(texts, isNew: item == null),
+      unconfirmedLeave: planLeave(texts, isNew: item == null),
       finalRefusal: (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [

@@ -127,7 +127,8 @@ class PotHistory extends StatelessWidget {
     final from = debit?.accountId ?? otherAccountId;
     final to = savings.firstWhere((view) => view.target == target).accountId;
     final isWhole = debitId != null && creditId != null;
-    final other = debit == null ? otherAccountId : to;
+    // The pot may have moved to another account since.
+    final other = debit == null ? otherAccountId : otherAccountId ?? to;
     final day = dayText(context, side.occurredOn, today: dayOf(shown.now));
 
     return (
@@ -150,12 +151,10 @@ class PotHistory extends StatelessWidget {
                       fromName: from == null
                           ? null
                           : accountName(texts, shown.accounts, from),
+                      toId: to,
                       toName: accountName(texts, shown.accounts, to),
                       day: side.occurredOn,
-                      pots: [
-                        for (final view in savings)
-                          if (view.accountId == to) view,
-                      ],
+                      savings: savings,
                       splits: {
                         for (final Split(:target, :amount) in assignment.splits)
                           target: amount,

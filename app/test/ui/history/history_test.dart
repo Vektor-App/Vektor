@@ -591,7 +591,7 @@ void main() {
           'accounts and came to another one within three days. If they are '
           'different transactions, delete them and enter both again with the '
           'same amount and date. If the amount or an account is wrong, delete '
-          'them and enter both correctly.',
+          'them and record the transfer again.',
         ),
         findsOneWidget,
       );

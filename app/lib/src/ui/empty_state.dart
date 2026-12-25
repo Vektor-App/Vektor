@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_card.dart';
+import 'screen_layout.dart';
 import 'theme.dart';
 import 'tone.dart';
 import 'whole_words.dart';
@@ -49,7 +50,7 @@ class EmptyState extends StatelessWidget {
             ),
           ),
           if (action case (:final label, :final onPressed))
-            FilledButton(onPressed: onPressed, child: Text(label)),
+            MainButton(label: label, onPressed: onPressed),
         ],
       ),
     );

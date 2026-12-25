@@ -83,6 +83,7 @@ void main() {
     await waitFor(tester, find.text('Where does it go?'));
     await tap(find.text('Save'));
 
+    await waitFor(tester, find.text('The transfer is saved'));
     while (find.text('Laptop: not set aside yet').evaluate().isNotEmpty) {
       await tester.pump(const Duration(milliseconds: 50));
     }

@@ -9,9 +9,11 @@ import '../amount_field.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../done_message.dart';
+import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_item_name.dart';
+import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -146,6 +148,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
                       ),
           missing: missing,
           header: (_) => BackHeader(
+            onBack: () => Navigator.of(context).maybePop(),
             title: item == null ? texts.savingsCushion : texts.cushionEditTitle,
             subtitle: texts.cushionWhat,
           ),
@@ -157,7 +160,13 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
             'opening': texts.potOpeningRefused,
           },
           unconfirmedText: item == null ? texts.planUnconfirmed : null,
-          finalRefusal: (error) => contributionRefusal(texts, error),
+          unconfirmedLeave: item == null
+              ? (_) => LeaveFormScreen(
+                  warning: texts.potLeaveWarning,
+                  text: texts.accountLeaveWarningText,
+                )
+              : null,
+          finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
             SunBlock(

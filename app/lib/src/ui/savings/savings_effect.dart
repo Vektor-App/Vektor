@@ -72,7 +72,15 @@ class SavingsEffect extends StatelessWidget {
     final first = isNow ? texts.potEffectNow : texts.potEffectLater;
     final contribution = this.contribution;
     final date = this.date;
-    if (dates.isEmpty || missing.minor <= 0) return const SizedBox.shrink();
+    if (missing.minor <= 0) {
+      return WarningBlock(
+        tone: Tone.ok,
+        icon: Icons.flag_outlined,
+        title: isCushion ? texts.cushionFull : texts.potReached,
+        text: isCushion ? texts.cushionFullText : texts.potReachedNew,
+      );
+    }
+    if (dates.isEmpty) return const SizedBox.shrink();
 
     if (contribution == null) {
       final each = contributionByDate(missing, date!, payouts);

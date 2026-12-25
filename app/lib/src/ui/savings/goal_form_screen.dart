@@ -13,9 +13,11 @@ import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
 import '../labeled_field.dart';
+import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_item_name.dart';
+import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -31,6 +33,8 @@ class GoalFormScreen extends StatefulWidget {
     required this.timeZone,
     this.item,
     this.kind,
+    this.date,
+    this.isAmountFirst = false,
     super.key,
   });
 
@@ -48,6 +52,12 @@ class GoalFormScreen extends StatefulWidget {
   /// Is chosen first. By default that of the [item], else "by a date".
   final GoalKind? kind;
 
+  /// The new one of the [item]. Null: it stays.
+  final LocalDate? date;
+
+  /// Begins with the amount, to change that.
+  final bool isAmountFirst;
+
   @override
   State<GoalFormScreen> createState() => _GoalFormScreenState();
 }
@@ -62,7 +72,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   final _opening = TextEditingController();
   final _reason = TextEditingController();
   late var _kind = widget.kind ?? _was?.kind ?? GoalKind.byDate;
-  late var _date = _was?.date;
+  late var _date = widget.date ?? _was?.date;
 
   /// Null: the first savings account, for a change that of the goal.
   Account? _account;
@@ -168,6 +178,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       ),
           missing: missing,
           header: (_) => BackHeader(
+            onBack: () => Navigator.of(context).maybePop(),
             title: item == null ? texts.potNew : texts.potEditTitle,
           ),
           label: item == null ? texts.potAddIt : texts.planChangeSave,
@@ -178,7 +189,13 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
             'opening': texts.potOpeningRefused,
           },
           unconfirmedText: item == null ? texts.planUnconfirmed : null,
-          finalRefusal: (error) => contributionRefusal(texts, error),
+          unconfirmedLeave: item == null
+              ? (_) => LeaveFormScreen(
+                  warning: texts.potLeaveWarning,
+                  text: texts.accountLeaveWarningText,
+                )
+              : null,
+          finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
             SunBlock(
@@ -187,6 +204,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                 controller: _target,
                 currency: currency,
                 isLarge: true,
+                autofocus: widget.isAmountFirst,
                 hint: was == null || was.target == target
                     ? null
                     : texts.planWas(moneyText(context, was.target)),

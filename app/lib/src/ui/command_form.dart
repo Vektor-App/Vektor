@@ -283,7 +283,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           ? null
           : MainButton(
               label: mainAction.label,
-              onPressed: isRunning ? null : mainAction.onPressed,
+              onPressed: isLocked ? null : mainAction.onPressed,
             );
       final note = missing == null ? null : ButtonNote(missing);
 

@@ -126,6 +126,50 @@ void main() {
     });
   }
 
+  testApp('a plain transfer that may be saved is not entered again', (
+    tester,
+    app,
+  ) async {
+    add(app);
+    await openSavings(app, isFeed: true);
+    await openEntry(app);
+    await app.tap(find.text('Transfer'));
+    await type(app, {'Amount': '290'});
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.tap(find.text('Just a transfer, not for savings'));
+    await app.waitFor(find.textContaining('will not be saved twice'));
+
+    // "Continue" would record another one.
+    expect(app.canSubmit, isFalse);
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The transfer may have been saved already'));
+    await app.tap(find.text('Stay'));
+    await app.waitFor(find.textContaining('will not be saved twice'));
+  });
+
+  testApp('a shared out transfer that may be saved is not entered again', (
+    tester,
+    app,
+  ) async {
+    add(app);
+    await openSavings(app, isFeed: true);
+    await openEntry(app);
+    await app.tap(find.text('Transfer'));
+    await type(app, {'Amount': '290'});
+    await app.tap(find.text('Continue'));
+    await app.waitFor(find.text('Where does it go?'));
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('Try again'));
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The transfer may have been saved already'));
+    await app.tap(find.text('Leave'));
+
+    // Not back to the entry, where the same one could be sent again.
+    await app.waitFor(find.text('You can spend'));
+    expect(find.byType(EntryScreen), findsNothing);
+  });
+
   testApp('a transfer needs two different accounts', (tester, app) async {
     add(app);
     await openSavings(app, isFeed: true);
@@ -169,7 +213,11 @@ void main() {
     await app.tap(find.text('Transfer'));
 
     expect(app.canSubmit, isFalse);
-    expect(find.text('A transfer needs a connection'), findsOneWidget);
+    // Once.
+    expect(
+      find.textContaining('A transfer needs a connection'),
+      findsOneWidget,
+    );
     expect(find.text('Saved on this device, sent later'), findsNothing);
   });
 

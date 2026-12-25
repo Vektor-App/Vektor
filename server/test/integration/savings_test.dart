@@ -1336,6 +1336,42 @@ void main() {
       await deposit(_pot(car), 50);
       await refuses(() => undo(car), 'undoUnavailable');
     });
+
+    test('stays when something else has made it the same', () async {
+      final car =
+          ((await open(goal('Car'), _money(100))).json!['result']!
+                  as Json)['itemId']!
+              as String;
+      final purchase = await record(savings, -100);
+      await applied(assign(purchase, _fromGoal(car)));
+      await refuses(() => undo(car), 'undoUnavailable');
+      await deposit(_pot(car), 100);
+      expect(await savedIn(car), 100);
+
+      await refuses(() => undo(car), 'undoUnavailable');
+    });
+
+    test('is money, so the pot is deleted from today only', () async {
+      final car =
+          ((await open(goal('Car'), _money(100))).json!['result']!
+                  as Json)['itemId']!
+              as String;
+      Future<Reply> delete(String from) =>
+          server.command(token, 'deletePlanItem', {
+            'itemId': car,
+            'effectiveFrom': from,
+            'reason': 'x',
+            'moveTo': {'kind': 'goal', 'goalId': bike},
+          });
+
+      await refuses(
+        () => delete('2026-12-25'),
+        'invalidPayload',
+        _field('effectiveFrom'),
+      );
+      await applied(delete('2026-12-24'));
+      expect(await savedIn(bike), 100);
+    });
   });
 
   group('a goal with money', () {

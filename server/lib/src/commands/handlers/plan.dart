@@ -207,7 +207,7 @@ class PlanHandler implements CommandHandler {
             .contentFrom(last.effectiveFrom)
             .any((content) => _accountError(state!, content) != null) ||
         _overlapsAnother(state!, before) ||
-        before.made.isEmpty && _hasMoney(state, item)) {
+        before.made.isEmpty && _isUsed(state, item)) {
       throw _undoUnavailable;
     }
 
@@ -392,14 +392,25 @@ class PlanHandler implements CommandHandler {
     }
   }
 
-  /// Without the item its money would be nowhere. The opening amount goes with
-  /// it.
+  /// Without the item its money would be nowhere.
   static bool _hasMoney(UserState state, PlanItem item) {
     final target = _targetOf(item);
 
+    return target != null && SavingsLedger.accumulated(state, target).minor > 0;
+  }
+
+  /// Something besides the opening amount, which goes with the item, has
+  /// changed its money, also when that is the same again.
+  static bool _isUsed(UserState state, PlanItem item) {
+    final target = _targetOf(item);
+
     return target != null &&
-        SavingsLedger.accumulated(state, target) !=
-            SavingsLedger.openingOf(state, target);
+        (state.deposits.any((deposit) => deposit.amountFor(target) != null) ||
+            state.savingsEvents.any(
+              (event) =>
+                  event.target == target &&
+                  event.kind != SavingsEventKind.opening,
+            ));
   }
 
   static SavingsTarget? _targetOf(PlanItem item) =>

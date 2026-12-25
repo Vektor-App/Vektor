@@ -3277,7 +3277,7 @@ abstract class AppLocalizations {
   /// No description provided for @transferLockedText.
   ///
   /// In en, this message translates to:
-  /// **'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.'**
+  /// **'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.'**
   String get transferLockedText;
 
   /// No description provided for @transferLockedAlone.
@@ -4134,13 +4134,13 @@ abstract class AppLocalizations {
   /// No description provided for @savingsReachedOn.
   ///
   /// In en, this message translates to:
-  /// **'Reached: {dates}'**
+  /// **'Expected: {dates}'**
   String savingsReachedOn(String dates);
 
   /// No description provided for @savingsFullOn.
   ///
   /// In en, this message translates to:
-  /// **'Full: {dates}'**
+  /// **'Expected full: {dates}'**
   String savingsFullOn(String dates);
 
   /// No description provided for @savingsDateBoth.
@@ -4230,7 +4230,7 @@ abstract class AppLocalizations {
   /// No description provided for @potReachedText.
   ///
   /// In en, this message translates to:
-  /// **'Contributions have stopped. The money waits for the purchase.'**
+  /// **'Contributions have stopped. The money waits for the purchase. Spending from a savings pot cannot be recorded yet, it will come later.'**
   String get potReachedText;
 
   /// No description provided for @potDeadline.
@@ -4296,13 +4296,13 @@ abstract class AppLocalizations {
   /// No description provided for @potReachedOn.
   ///
   /// In en, this message translates to:
-  /// **'Reached'**
+  /// **'Expected'**
   String get potReachedOn;
 
   /// No description provided for @cushionFullOn.
   ///
   /// In en, this message translates to:
-  /// **'Full'**
+  /// **'Expected full'**
   String get cushionFullOn;
 
   /// No description provided for @potRecord.
@@ -4446,7 +4446,7 @@ abstract class AppLocalizations {
   /// No description provided for @potOpeningHint.
   ///
   /// In en, this message translates to:
-  /// **'What is on this account for it now. It does not change “can spend”.'**
+  /// **'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.'**
   String get potOpeningHint;
 
   /// No description provided for @potOpeningRefused.
@@ -4530,13 +4530,13 @@ abstract class AppLocalizations {
   /// No description provided for @potEffectReached.
   ///
   /// In en, this message translates to:
-  /// **'Reached: {date}'**
+  /// **'Expected: {date}'**
   String potEffectReached(String date);
 
   /// No description provided for @cushionEffectFull.
   ///
   /// In en, this message translates to:
-  /// **'Full: {date}'**
+  /// **'Expected full: {date}'**
   String cushionEffectFull(String date);
 
   /// No description provided for @potEffectIf.
@@ -4653,18 +4653,6 @@ abstract class AppLocalizations {
   /// **'Vektor does not move money: record what you have moved in your bank.'**
   String get entryTransferNote;
 
-  /// No description provided for @entryTransferOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'A transfer needs a connection'**
-  String get entryTransferOffline;
-
-  /// No description provided for @entryTransferOfflineText.
-  ///
-  /// In en, this message translates to:
-  /// **'An expense or an income can be saved without it.'**
-  String get entryTransferOfflineText;
-
   /// No description provided for @entryTransferOnline.
   ///
   /// In en, this message translates to:
@@ -4698,7 +4686,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedAboveBalanceText.
   ///
   /// In en, this message translates to:
-  /// **'{account}: enter its balance, or record a transfer to it.'**
+  /// **'{account}: enter its balance, or record a transfer to it. If the money was spent from a savings pot, that cannot be recorded yet, it will come later.'**
   String feedAboveBalanceText(String account);
 
   /// No description provided for @payoutGoalReached.
@@ -4754,6 +4742,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'as early as possible, {amount} with each payout'**
   String planPotAsap(String amount);
+
+  /// No description provided for @potReachedNew.
+  ///
+  /// In en, this message translates to:
+  /// **'No contributions are needed.'**
+  String get potReachedNew;
+
+  /// No description provided for @potDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the savings pot'**
+  String get potDelete;
+
+  /// No description provided for @cushionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the cushion'**
+  String get cushionDelete;
+
+  /// No description provided for @potDeleteLater.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be deleted yet, and its opening amount cannot be corrected. It will come later.'**
+  String get potDeleteLater;
+
+  /// No description provided for @potOpeningFix.
+  ///
+  /// In en, this message translates to:
+  /// **'To correct the opening amount, delete this and add it again.'**
+  String get potOpeningFix;
+
+  /// No description provided for @potLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been added already'**
+  String get potLeaveWarning;
+
+  /// No description provided for @transferLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer may have been saved already'**
+  String get transferLeaveWarning;
+
+  /// No description provided for @transferLeaveWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the history of the account when there is a connection.'**
+  String get transferLeaveWarningText;
 }
 
 class _AppLocalizationsDelegate

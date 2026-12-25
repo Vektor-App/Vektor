@@ -78,7 +78,9 @@ class PlanHistoryScreen extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final isLoaded = data.isLoaded;
     // Until then the closed periods are not known.
-    final undoable = isLoaded ? _undoable(rows, periods) : const <String>{};
+    final undoable = isLoaded
+        ? undoableVersions(rows, periods)
+        : const <String>{};
     final known = [
       for (final row in rows)
         if (planDataName(texts, row.version.data ?? row.was) case final name?)
@@ -176,17 +178,17 @@ class PlanHistoryScreen extends StatelessWidget {
 
     return null;
   }
+}
 
-  /// The ids of the versions that can be undone: the last one of each item, when
-  /// no period was closed after it.
-  static Set<String> _undoable(List<PlanRow> rows, List<Period> periods) {
-    final closings = [for (final period in periods) ?period.closedAt]..sort();
-    final madeAt = {for (final row in rows) row.version.id: row.madeAt};
+/// The ids of the versions that can be undone: the last one of each item, when
+/// no period was closed after it.
+Set<String> undoableVersions(List<PlanRow> rows, List<Period> periods) {
+  final closings = [for (final period in periods) ?period.closedAt]..sort();
+  final madeAt = {for (final row in rows) row.version.id: row.madeAt};
 
-    return {
-      for (final item in planItemsOf(rows))
-        if (item.made.lastOrNull case PlanVersion(:final id))
-          if (closings.isEmpty || madeAt[id]!.isAfter(closings.last)) id,
-    };
-  }
+  return {
+    for (final item in planItemsOf(rows))
+      if (item.made.lastOrNull case PlanVersion(:final id))
+        if (closings.isEmpty || madeAt[id]!.isAfter(closings.last)) id,
+  };
 }

@@ -1992,7 +1992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferLockedText =>
-      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.';
+      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.';
 
   @override
   String get transferLockedAlone =>
@@ -2542,12 +2542,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String savingsReachedOn(String dates) {
-    return 'Reached: $dates';
+    return 'Expected: $dates';
   }
 
   @override
   String savingsFullOn(String dates) {
-    return 'Full: $dates';
+    return 'Expected full: $dates';
   }
 
   @override
@@ -2606,7 +2606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potReachedText =>
-      'Contributions have stopped. The money waits for the purchase.';
+      'Contributions have stopped. The money waits for the purchase. Spending from a savings pot cannot be recorded yet, it will come later.';
 
   @override
   String potDeadline(String amount, String size) {
@@ -2645,10 +2645,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get potPayoutsLeft => 'Payouts left';
 
   @override
-  String get potReachedOn => 'Reached';
+  String get potReachedOn => 'Expected';
 
   @override
-  String get cushionFullOn => 'Full';
+  String get cushionFullOn => 'Expected full';
 
   @override
   String get potRecord => 'Record the transfer';
@@ -2727,7 +2727,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potOpeningHint =>
-      'What is on this account for it now. It does not change “can spend”.';
+      'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.';
 
   @override
   String get potOpeningRefused =>
@@ -2780,12 +2780,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String potEffectReached(String date) {
-    return 'Reached: $date';
+    return 'Expected: $date';
   }
 
   @override
   String cushionEffectFull(String date) {
-    return 'Full: $date';
+    return 'Expected full: $date';
   }
 
   @override
@@ -2859,13 +2859,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Vektor does not move money: record what you have moved in your bank.';
 
   @override
-  String get entryTransferOffline => 'A transfer needs a connection';
-
-  @override
-  String get entryTransferOfflineText =>
-      'An expense or an income can be saved without it.';
-
-  @override
   String get entryTransferOnline => 'A transfer needs a connection.';
 
   @override
@@ -2888,7 +2881,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String feedAboveBalanceText(String account) {
-    return '$account: enter its balance, or record a transfer to it.';
+    return '$account: enter its balance, or record a transfer to it. If the money was spent from a savings pot, that cannot be recorded yet, it will come later.';
   }
 
   @override
@@ -2926,4 +2919,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String planPotAsap(String amount) {
     return 'as early as possible, $amount with each payout';
   }
+
+  @override
+  String get potReachedNew => 'No contributions are needed.';
+
+  @override
+  String get potDelete => 'Delete the savings pot';
+
+  @override
+  String get cushionDelete => 'Delete the cushion';
+
+  @override
+  String get potDeleteLater =>
+      'This cannot be deleted yet, and its opening amount cannot be corrected. It will come later.';
+
+  @override
+  String get potOpeningFix =>
+      'To correct the opening amount, delete this and add it again.';
+
+  @override
+  String get potLeaveWarning => 'It may have been added already';
+
+  @override
+  String get transferLeaveWarning => 'The transfer may have been saved already';
+
+  @override
+  String get transferLeaveWarningText =>
+      'Check the history of the account when there is a connection.';
 }

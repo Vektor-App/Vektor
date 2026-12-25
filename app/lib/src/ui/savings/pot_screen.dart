@@ -12,6 +12,7 @@ import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
+import '../plan/date_field.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -20,6 +21,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'cushion_form_screen.dart';
 import 'goal_form_screen.dart';
+import 'pot_deletion.dart';
 import 'pot_history.dart';
 import 'savings_bar.dart';
 import 'savings_text.dart';
@@ -99,7 +101,11 @@ class PotScreen extends StatelessWidget {
     final isCushion = view.target.itemId == null;
     final item = items.where((item) => item.id == itemId).firstOrNull;
     final deletedFrom = item?.deletedFrom;
-    void handleEdit({GoalKind? kind}) => Navigator.of(context).push(
+    void handleEdit({
+      GoalKind? kind,
+      LocalDate? date,
+      bool isAmountFirst = false,
+    }) => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => isCushion
             ? CushionFormScreen(
@@ -114,9 +120,22 @@ class PotScreen extends StatelessWidget {
                 timeZone: timeZone,
                 item: item,
                 kind: kind,
+                date: date,
+                isAmountFirst: isAmountFirst,
               ),
       ),
     );
+    Future<void> handleMoveDate() async {
+      final date = await pickDay(
+        context,
+        initial: view.date!,
+        today: today,
+        first: today,
+      );
+
+      if (date != null && context.mounted) handleEdit(date: date);
+    }
+
     Future<void> handleRecord() => openTransfer(
       context,
       data: data,
@@ -163,13 +182,27 @@ class PotScreen extends StatelessWidget {
         else
           SecondaryButton(label: texts.potRecord, onPressed: record),
         TextButton(onPressed: edit, child: Text(texts.potEdit)),
+        if (deletedFrom == null)
+          PotDeletion(
+            data: data,
+            timeZone: timeZone,
+            itemId: itemId,
+            target: view.target,
+            isOffline: isOffline,
+          ),
       ],
       children: [
         if (isOffline) OfflineMark(shown: shown),
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
         _Accumulated(view: view),
-        ?_state(context, view, today, edit),
+        ?_state(
+          context,
+          view,
+          today,
+          onMoveDate: edit == null ? null : handleMoveDate,
+          onReduce: edit == null ? null : () => handleEdit(isAmountFirst: true),
+        ),
         _Facts(
           view: view,
           accountName: accountName(texts, shown.accounts, view.accountId),
@@ -191,9 +224,10 @@ class PotScreen extends StatelessWidget {
   Widget? _state(
     BuildContext context,
     SavingsView view,
-    LocalDate today,
-    VoidCallback? onEdit,
-  ) {
+    LocalDate today, {
+    required VoidCallback? onMoveDate,
+    required VoidCallback? onReduce,
+  }) {
     final texts = AppLocalizations.of(context);
     final SavingsView(:status, :date, :accumulated, :size) = view;
     final day = date == null ? '' : dayText(context, date, today: today);
@@ -207,8 +241,8 @@ class PotScreen extends StatelessWidget {
         title: texts.potNotOnTrack(day),
         text: shortfallText(context, view.shortfall, today: today),
         actions: [
-          for (final label in [texts.potMoveDate, texts.potReduce])
-            TextButton(onPressed: onEdit, child: Text(label)),
+          TextButton(onPressed: onMoveDate, child: Text(texts.potMoveDate)),
+          TextButton(onPressed: onReduce, child: Text(texts.potReduce)),
         ],
       ),
       SavingsStatus.reached => WarningBlock(

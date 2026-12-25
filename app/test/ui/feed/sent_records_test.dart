@@ -175,6 +175,8 @@ void main() {
 
     await app.waitFor(find.text('Отправлено 40 записей'));
     expect(brokenWords(tester), isEmpty);
+    // The colours of a button change over some frames.
+    await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   });
 }

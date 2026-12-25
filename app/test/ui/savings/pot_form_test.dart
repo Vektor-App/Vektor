@@ -73,7 +73,7 @@ void main() {
     });
 
     // Now, on January 15 and on February 15.
-    expect(find.text('Reached: Feb 15, 2027'), findsOneWidget);
+    expect(find.text('Expected: Feb 15, 2027'), findsOneWidget);
     await app.submit();
     await app.waitFor(find.text('The plan is saved'));
 
@@ -238,6 +238,56 @@ void main() {
     await app.waitFor(find.text('The plan is saved'));
 
     expect(app.server.planVersions, hasLength(1));
+  });
+
+  testApp('leaving a form that may be saved warns first', (tester, app) async {
+    addPillow(app);
+    await openSavings(app);
+
+    for (final isCushion in [false, true]) {
+      await app.tap(
+        find.text(
+          isCushion ? 'Set up the emergency cushion' : 'Add a savings pot',
+        ),
+      );
+      await app.waitFor(find.text('Set aside already'));
+      if (!isCushion) await app.tap(find.text('As early as possible'));
+      await type(app, {
+        if (isCushion) 'Size': '900' else 'How much you need': '900',
+        if (!isCushion) 'Name': 'Laptop',
+        'With each payout': '100',
+      });
+      app.server.losesAnswerTo = 'POST /v1/commands';
+      await app.submit();
+      await app.waitFor(find.text('Try again'));
+      await app.tap(find.byTooltip('Back'));
+      await app.waitFor(find.text('It may have been added already'));
+      await app.tap(find.text('Leave'));
+      await app.waitUntil(() => find.text('Try again').evaluate().isEmpty);
+    }
+  });
+
+  testApp('an opening amount that is enough says that the pot is full', (
+    tester,
+    app,
+  ) async {
+    addPillow(app);
+    await openSavings(app);
+    await app.tap(find.text('Add a savings pot'));
+    await app.waitFor(find.text('How much you need'));
+    await app.tap(find.text('As early as possible'));
+    await type(app, {
+      'How much you need': '900',
+      'Name': 'Laptop',
+      'With each payout': '100',
+      'Set aside already': '900',
+    });
+
+    expect(find.text('The savings pot is full'), findsOneWidget);
+    expect(
+      find.textContaining('It can be corrected only until the first transfer'),
+      findsOneWidget,
+    );
   });
 
   for (final locale in const [Locale('en'), Locale('ru')]) {

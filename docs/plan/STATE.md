@@ -264,6 +264,9 @@
 - [ ] Two unrelated entries by hand of the same amount are joined without a question and leave the everyday spending; asking about them changes the spec ("Contribution deposited", item 3) (to whom: user)
 - [x] Phase 35: a deposit whose money was spent or moved can be undone; the amount below 0 is shown as 0 (to whom: orchestrator). Closed 2026-12-25: `savingsUsed`, no pot can be below 0
 - [ ] The release after v0.6.0: after the first row of `savings_events` or `transfer_rules` the server cannot go back to v0.6.0 or older, its `/v1/sync` fails on them (to whom: orchestrator)
+- [ ] Phase 37: spending from a pot can be recorded: take away "cannot be recorded yet" (`potReachedText`, `feedAboveBalanceText`) (to whom: orchestrator)
+- [ ] Phase 60: a pot with money, and the cushion, can be closed: `PotDeletion` and `potDeleteLater` go, the opening amount can be corrected (to whom: orchestrator)
+- [ ] A transfer to an account with pots of which a part is "not for savings": now all of it has to be shared out (to whom: user)
 - [x] Phase 35: the event "starting amount" of a pot, in the spec and on the server (to whom: orchestrator). Closed 2026-12-25: `AddPlanItem.opening`, UC-6.3; after the first of them do not roll the server back below the release with migration 009
 - [ ] Phase 38: the fixed contribution of `periods.allocation` goes into `SavingsLedger._pot` (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)

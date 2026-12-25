@@ -12,11 +12,13 @@ import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
 import '../feed/can_spend.dart';
+import '../leave_form_screen.dart';
 import '../money_text.dart';
+import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
-import 'savings_form.dart';
+import 'savings_used.dart';
 import 'savings_text.dart';
 
 /// Which goals a transfer to the savings is for. Closes with true when that is
@@ -27,13 +29,15 @@ class SplitScreen extends StatefulWidget {
     required this.timeZone,
     required this.amount,
     required this.fromName,
+    required this.toId,
     required this.toName,
     required this.day,
-    required this.pots,
+    required this.savings,
     required this.splits,
     required this.command,
     this.canBePlain = false,
     this.onOpen,
+    this.onMayBeSaved,
     super.key,
   });
 
@@ -47,11 +51,14 @@ class SplitScreen extends StatefulWidget {
 
   /// Null when it is not known.
   final String? fromName;
+
+  /// The account it goes to. Only the pots there can get a part.
+  final String toId;
   final String toName;
   final LocalDate day;
 
-  /// Those on the account it goes to.
-  final List<SavingsView> pots;
+  /// Of every account.
+  final List<SavingsView> savings;
 
   /// What is filled in at first.
   final Map<SavingsTarget, Money> splits;
@@ -65,15 +72,24 @@ class SplitScreen extends StatefulWidget {
   /// Opens the transaction of a transfer that is recorded already.
   final VoidCallback? onOpen;
 
+  /// Whether a new transfer may be recorded: a try runs, or its answer was lost.
+  /// Null: it is there already, and nothing can be there twice.
+  final ValueChanged<bool>? onMayBeSaved;
+
   @override
   State<SplitScreen> createState() => _SplitScreenState();
 }
 
 class _SplitScreenState extends State<SplitScreen> {
+  late final _pots = [
+    for (final view in widget.savings)
+      if (view.accountId == widget.toId) view,
+  ];
+
   /// Also of what has left the account since.
   late final _amounts = {
     for (final target in {
-      for (final view in widget.pots) view.target,
+      for (final view in _pots) view.target,
       ...widget.splits.keys,
     })
       target: TextEditingController(
@@ -102,9 +118,10 @@ class _SplitScreenState extends State<SplitScreen> {
       :fromName,
       :toName,
       :day,
-      :pots,
+      :savings,
       :command,
       :onOpen,
+      :onMayBeSaved,
     ) = widget;
     final Money(:currency) = amount;
     final parts = [
@@ -138,6 +155,7 @@ class _SplitScreenState extends State<SplitScreen> {
               ? texts.splitMissing(money(left))
               : texts.splitOver(money(-left)),
           header: (_) => BackHeader(
+            onBack: () => Navigator.of(context).maybePop(),
             title: texts.splitTitle,
             subtitle: texts.splitTo(toName),
           ),
@@ -145,7 +163,22 @@ class _SplitScreenState extends State<SplitScreen> {
           runningLabel: texts.saving,
           staysAboveKeyboard: true,
           unconfirmedText: texts.splitUnconfirmed,
-          finalRefusal: (error) => contributionRefusal(texts, error),
+          unconfirmedLeave: onMayBeSaved == null
+              ? null
+              : (_) => LeaveFormScreen(
+                  warning: texts.transferLeaveWarning,
+                  text: texts.transferLeaveWarningText,
+                ),
+          onSubmit: () => onMayBeSaved?.call(true),
+          onFailed: ({required isUnconfirmed}) =>
+              onMayBeSaved?.call(isUnconfirmed),
+          finalRefusal: (error) => error.code == DomainErrorCode.savingsUsed
+              ? SavingsUsedBlock(
+                  data: data,
+                  ids: error.params['list'],
+                  savings: savings,
+                )
+              : planRefusal(texts, error),
           onDone: () => closeWith(context, texts.splitSaved, true),
           others: [
             if (widget.canBePlain)
@@ -197,7 +230,7 @@ class _SplitScreenState extends State<SplitScreen> {
                       label: targetName(texts, items, target),
                       controller: controller,
                       currency: currency,
-                      hint: switch (pots
+                      hint: switch (_pots
                           .where((view) => view.target == target)
                           .firstOrNull) {
                         SavingsView(:final left) when left.minor > 0 =>

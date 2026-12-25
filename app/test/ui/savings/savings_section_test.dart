@@ -68,7 +68,7 @@ void main() {
     expect(find.text('250.00 this period'), findsOneWidget);
     expect(find.text('not set aside yet'), findsOneWidget);
     expect(
-      find.text('Full: Feb 15, 2027, also if income is cautious'),
+      find.text('Expected full: Feb 15, 2027, also if income is cautious'),
       findsOneWidget,
     );
     expect(find.text('not on track'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
     expect(find.text('Needed by Jul 1, 2027'), findsOneWidget);
     expect(find.text('40.00 left to set aside'), findsOneWidget);
     expect(
-      find.text('Reached: Jun 15, 2027, if income is cautious Aug 15, 2027'),
+      find.text('Expected: Jun 15, 2027, if income is cautious Aug 15, 2027'),
       findsOneWidget,
     );
     expect(find.text('Contingency reserve'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
     await openSavings(app);
 
     expect(
-      find.text('Reached: not earlier than in 12 payouts'),
+      find.text('Expected: not earlier than in 12 payouts'),
       findsOneWidget,
     );
   });
@@ -118,6 +118,14 @@ void main() {
 
     expect(
       find.text('Set aside more than is in the account: 200.00'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Pillow: enter its balance, or record a transfer to it. If the money '
+        'was spent from a savings pot, that cannot be recorded yet, it will '
+        'come later.',
+      ),
       findsOneWidget,
     );
     await app.tap(find.text('Enter a balance'));
@@ -192,6 +200,17 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(brokenWords(tester), isEmpty);
+
+      app.server.addAccount('Pillow', type: 'savings');
+      app.server.change();
+      final add = find.text(
+        locale.languageCode == 'ru' ? 'Добавить копилку' : 'Add a savings pot',
+      );
+      await app.waitFor(add);
+      final label = tester.getRect(add);
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(label.top - button.top, greaterThanOrEqualTo(8));
+      expect(button.bottom - label.bottom, greaterThanOrEqualTo(8));
     });
   }
 }

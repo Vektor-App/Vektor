@@ -12,6 +12,7 @@ import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../done_message.dart';
+import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../savings/split_screen.dart';
 import '../screen_layout.dart';
@@ -121,11 +122,13 @@ class _EntryScreenState extends State<EntryScreen> {
     Account to,
     Money amount,
     DateTime moment,
-    List<SavingsView> pots,
+    List<SavingsView> savings,
   ) async {
     final EntryScreen(:data, :timeZone, :transfer) = widget;
     final navigator = Navigator.of(context);
     final target = transfer?.to.id == to.id ? transfer?.target : null;
+    final pots = _potsOn(to, savings);
+    var mayBeSaved = false;
     final isSaved = await navigator.push(
       MaterialPageRoute<bool>(
         builder: (_) => SplitScreen(
@@ -133,9 +136,10 @@ class _EntryScreenState extends State<EntryScreen> {
           timeZone: timeZone,
           amount: amount,
           fromName: from.name,
+          toId: to.id,
           toName: to.name,
           day: dayOf(moment),
-          pots: pots,
+          savings: savings,
           splits: proposeSplit(amount, pots, target: target),
           command: (id, assignment) => RecordTransaction(
             id,
@@ -145,11 +149,13 @@ class _EntryScreenState extends State<EntryScreen> {
             intent: EntryIntent.everyday,
             assignment: assignment,
           ),
+          onMayBeSaved: (value) => mayBeSaved = value,
         ),
       ),
     );
 
-    if (mounted && isSaved == true) navigator.pop();
+    // Else the same transfer could be entered again.
+    if (mounted && (isSaved == true || mayBeSaved)) navigator.pop();
   }
 
   @override
@@ -175,10 +181,7 @@ class _EntryScreenState extends State<EntryScreen> {
         final to = isTransfer ? _to ?? _firstTo(shown.accounts, account) : null;
         final isToGone =
             to != null && shown.accounts.every((other) => other.id != to.id);
-        final pots = [
-          for (final view in shown.feed?.savings ?? const <SavingsView>[])
-            if (view.accountId == to?.id) view,
-        ];
+        final savings = shown.feed?.savings ?? const <SavingsView>[];
         final missing = isTransfer && isOffline
             ? texts.entryTransferOnline
             : isTransfer && to == null
@@ -192,8 +195,8 @@ class _EntryScreenState extends State<EntryScreen> {
             : isFuture
             ? texts.entryFutureMissing
             : null;
-        final handleSplit = missing == null && pots.isNotEmpty
-            ? () => _handleSplit(account, to!, amount!, moment, pots)
+        final handleSplit = missing == null && _potsOn(to, savings).isNotEmpty
+            ? () => _handleSplit(account, to!, amount!, moment, savings)
             : null;
 
         return CommandForm(
@@ -230,6 +233,12 @@ class _EntryScreenState extends State<EntryScreen> {
               : texts.save,
           runningLabel: texts.saving,
           unconfirmedText: isTransfer ? texts.splitUnconfirmed : null,
+          unconfirmedLeave: isTransfer
+              ? (_) => LeaveFormScreen(
+                  warning: texts.transferLeaveWarning,
+                  text: texts.transferLeaveWarningText,
+                )
+              : null,
           onDone: isTransfer
               ? () => closeWith(context, texts.splitSaved)
               : null,
@@ -305,18 +314,9 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             ),
             if (isClosed) const ClosedPeriodNote(),
-            if (isTransfer)
-              isOffline
-                  ? WarningBlock(
-                      tone: Tone.warn,
-                      title: texts.entryTransferOffline,
-                      text: texts.entryTransferOfflineText,
-                    )
-                  : WarningBlock(
-                      tone: Tone.info,
-                      title: texts.entryTransferNote,
-                    )
-            else if (isOffline)
+            if (isTransfer && !isOffline)
+              WarningBlock(tone: Tone.info, title: texts.entryTransferNote)
+            else if (!isTransfer && isOffline)
               OfflineNote(text: texts.entryTransferOnline),
           ],
         );
@@ -390,6 +390,11 @@ class OfflineNote extends StatelessWidget {
     text: text,
   );
 }
+
+List<SavingsView> _potsOn(Account? account, List<SavingsView> savings) => [
+  for (final view in savings)
+    if (view.accountId == account?.id) view,
+];
 
 /// Where a transfer from [from] goes without a choice: to the savings. Null
 /// when there is no other account.

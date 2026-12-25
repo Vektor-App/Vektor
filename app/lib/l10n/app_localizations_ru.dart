@@ -1994,7 +1994,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transferLockedText =>
-      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и введите обе правильно.';
+      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и запишите перевод заново.';
 
   @override
   String get transferLockedAlone =>
@@ -2606,7 +2606,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get potReached => 'Копилка собрана';
 
   @override
-  String get potReachedText => 'Взносы остановлены. Деньги ждут покупки.';
+  String get potReachedText =>
+      'Взносы остановлены. Деньги ждут покупки. Отметить трату из копилки пока нельзя, это появится позже.';
 
   @override
   String potDeadline(String amount, String size) {
@@ -2725,7 +2726,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get potOpeningHint =>
-      'Сколько на этом счёте уже лежит для неё. «Можно потратить» от этого не меняется.';
+      'Сколько на этом счёте уже лежит для неё. «Можно потратить» от этого не меняется. Исправить её можно только до первого перевода: удалить и добавить заново.';
 
   @override
   String get potOpeningRefused => 'На этом счёте нет столько свободных денег.';
@@ -2855,13 +2856,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Vektor не переводит деньги: запишите то, что уже перевели в банке.';
 
   @override
-  String get entryTransferOffline => 'Для перевода нужно соединение';
-
-  @override
-  String get entryTransferOfflineText =>
-      'Расход или доход можно сохранить и без него.';
-
-  @override
   String get entryTransferOnline => 'Для перевода нужно соединение с сервером.';
 
   @override
@@ -2884,7 +2878,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String feedAboveBalanceText(String account) {
-    return '$account: введите остаток или запишите перевод на него.';
+    return '$account: введите остаток или запишите перевод на него. Если деньги потрачены из копилки, отметить это пока нельзя, это появится позже.';
   }
 
   @override
@@ -2922,4 +2916,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String planPotAsap(String amount) {
     return 'как можно раньше, $amount с каждой выплаты';
   }
+
+  @override
+  String get potReachedNew => 'Взносы не нужны.';
+
+  @override
+  String get potDelete => 'Удалить копилку';
+
+  @override
+  String get cushionDelete => 'Удалить подушку';
+
+  @override
+  String get potDeleteLater =>
+      'Удалить её и исправить начальную сумму пока нельзя, это появится позже.';
+
+  @override
+  String get potOpeningFix =>
+      'Чтобы исправить начальную сумму, удалите и добавьте заново.';
+
+  @override
+  String get potLeaveWarning => 'Возможно, уже добавлено';
+
+  @override
+  String get transferLeaveWarning => 'Возможно, перевод уже сохранён';
+
+  @override
+  String get transferLeaveWarningText =>
+      'Проверьте историю счёта, когда появится связь.';
 }

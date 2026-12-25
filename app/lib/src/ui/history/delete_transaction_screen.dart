@@ -11,7 +11,7 @@ import '../screen_layout.dart';
 import '../seen_whole.dart';
 import '../tone.dart';
 import '../warning_block.dart';
-import '../plan/plan_item_name.dart';
+import '../savings/savings_used.dart';
 import 'balance_effect.dart';
 import 'transaction_summary.dart';
 import 'transaction_text.dart';
@@ -92,7 +92,7 @@ class DeleteTransactionScreen extends StatelessWidget {
         // Another device has joined it, and this one does not know it yet.
         fieldErrors: {'otherSideId': texts.transferChanged},
         finalRefusal: (error) => error.code == DomainErrorCode.savingsUsed
-            ? _SavingsUsed(
+            ? SavingsUsedBlock(
                 data: data,
                 ids: error.params['list'],
                 savings: shown?.feed?.savings,
@@ -159,63 +159,6 @@ class DeleteTransactionScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// The goals or the cushion that do not have the money of a transfer any more.
-class _SavingsUsed extends StatelessWidget {
-  const _SavingsUsed({
-    required this.data,
-    required this.ids,
-    required this.savings,
-  });
-
-  final UserData data;
-
-  /// Of the plan items, as the server has sent them.
-  final Object? ids;
-
-  /// The goals and the cushion of the plan. Null when there is no feed.
-  final List<SavingsView>? savings;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-    final _SavingsUsed(:ids, :savings) = this;
-
-    return StreamBuilder(
-      stream: data.planItems,
-      builder: (_, items) {
-        final spent = <String>[];
-        final gone = <String>[];
-
-        if (ids is List && savings != null) {
-          for (final item in items.data ?? const <PlanItem>[]) {
-            if (!ids.contains(item.id)) continue;
-
-            final isInPlan = savings.any((view) => view.itemId == item.id);
-            if (planItemName(texts, item) case final name?) {
-              (isInPlan ? spent : gone).add(name);
-            }
-          }
-        }
-
-        final reasons = [
-          if (spent.isNotEmpty) texts.savingsUsedSpent(spent.join(', ')),
-          if (gone.isNotEmpty) texts.savingsUsedGone(gone.join(', ')),
-        ];
-
-        return Semantics(
-          liveRegion: true,
-          child: WarningBlock(
-            tone: Tone.bad,
-            title: texts.savingsUsed,
-            // Null while this device does not have the items yet.
-            text: reasons.isEmpty ? null : reasons.join('\n'),
-          ),
-        );
-      },
     );
   }
 }

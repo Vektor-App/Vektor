@@ -163,7 +163,7 @@ void main() {
     );
     expect(
       find.text(
-        'Reached: Jun 15, 2027, also if income is cautious \uFFFC '
+        'Expected: Jun 15, 2027, also if income is cautious \uFFFC '
         'not earlier than in 12 payouts',
         findRichText: true,
       ),

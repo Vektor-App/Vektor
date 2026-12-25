@@ -84,9 +84,27 @@ void main() {
     );
     expect(find.text('Payouts left'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
+    // The day is asked first.
     await app.tap(find.text('Move the date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15').last);
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     await app.waitFor(find.text('Edit the savings pot'));
-    expect(find.text('Needed by'), findsOneWidget);
+    expect(find.text('Jul 15, 2027'), findsOneWidget);
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('Reduce the amount'));
+    await app.tap(find.text('Reduce the amount'));
+    await app.waitFor(find.text('Edit the savings pot'));
+    expect(
+      tester
+          .state<EditableTextState>(find.byType(EditableText).first)
+          .widget
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
   });
 
   testApp('S-7d a passed deadline asks what to do next', (tester, app) async {
@@ -164,7 +182,9 @@ void main() {
     await openPot(app, 'Laptop');
     expect(
       find.text(
-        'Contributions have stopped. The money waits for the purchase.',
+        'Contributions have stopped. The money waits for the purchase. '
+        'Spending from a savings pot cannot be recorded yet, it will come '
+        'later.',
       ),
       findsOneWidget,
     );
@@ -218,6 +238,98 @@ void main() {
     expect(payloadOf(app)['assignment'], const OwnTransfer().toJson());
     expect(payloadOf(app)['otherAccountId'], ids.pillow);
     await app.waitFor(find.text('Nothing has been set aside yet.'));
+  });
+
+  testApp('a transfer stays on its account when the pot has moved', (
+    tester,
+    app,
+  ) async {
+    late final String vault;
+    final ids = add(
+      app,
+      laptop: (ids) => savingsOf(ids.laptop, vault, accumulated: 60),
+    );
+    vault = app.server.addAccount('Vault', type: 'savings');
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+    await app.tap(find.text('Just a transfer, not for savings'));
+    await app.waitUntil(() => find.text('+60.00').evaluate().isEmpty);
+
+    expect(payloadOf(app)['otherAccountId'], ids.pillow);
+  });
+
+  testApp('money that is spent already cannot be shared out again', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+    app.server.commandRefusal = (
+      'savingsUsed',
+      {
+        'list': [ids.laptop],
+      },
+    );
+    await type(app, {'Laptop': '20', 'Emergency cushion': '80'});
+    await app.submit();
+
+    await app.waitFor(
+      find.text(
+        'Laptop: the money has been spent already. First delete the '
+        'transaction it was spent on.',
+      ),
+    );
+  });
+
+  testApp('a pot without transfers is deleted by undoing its creation', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    app.server.addOpening(SavingsTarget.goal(ids.laptop), 24000);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+
+    expect(
+      find.text('To correct the opening amount, delete this and add it again.'),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Delete the savings pot'));
+    await app.waitFor(find.text('Undo the change?'));
+    await app.submit();
+    await app.waitFor(find.text('The change is undone'));
+
+    expect(payloadOf(app)['itemId'], ids.laptop);
+  });
+
+  testApp('a pot with transfers says that it cannot be deleted yet', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    transfer(app, ids);
+    await openSavings(app);
+
+    for (final name in ['Laptop', 'Emergency cushion']) {
+      await openPot(app, name);
+      expect(
+        find.text(
+          'This cannot be deleted yet, and its opening amount cannot be '
+          'corrected. It will come later.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Delete the'), findsNothing);
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+    }
   });
 
   testApp('the refusal of a change says why', (tester, app) async {

@@ -7,7 +7,6 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../entry/entry_builder.dart';
 import '../feed/feed_builder.dart';
-import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import 'savings_effect.dart';
 
@@ -108,8 +107,3 @@ Money setAsideBy(
       ? view.accumulated - view.deposited
       : view.accumulated + view.left;
 }
-
-/// Why a goal, the cushion or a contribution cannot be changed. Every screen
-/// that changes one asks here.
-Widget? contributionRefusal(AppLocalizations texts, DomainError error) =>
-    planRefusal(texts, error);

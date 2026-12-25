@@ -9,10 +9,10 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../labeled_field.dart';
+import '../leave_form_screen.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
-import 'leave_account_screen.dart';
 
 class AccountFormScreen extends StatefulWidget {
   const AccountFormScreen({
@@ -83,7 +83,10 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
         'name': texts.accountNameRefused,
       },
       unconfirmedText: texts.accountUnconfirmed,
-      unconfirmedLeave: (_) => const LeaveAccountScreen(),
+      unconfirmedLeave: (_) => LeaveFormScreen(
+        warning: texts.accountLeaveWarning,
+        text: texts.accountLeaveWarningText,
+      ),
       builder: (errorOf, submit) => [
         SunBlock(
           child: AmountField(

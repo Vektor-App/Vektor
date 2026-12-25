@@ -9,10 +9,11 @@ import 'user_state.dart';
 abstract final class StateLoader {
   /// The accounts of [role]: the engine computes in one currency. Null until the
   /// user has set this currency and the time zone: before that nothing can be
-  /// computed.
+  /// computed. The transactions [without] are as if not recorded yet.
   static Future<UserState?> load(
     ScopedDb db, {
     CurrencyRole role = CurrencyRole.primary,
+    Set<String> without = const {},
   }) async {
     final user = await loadFeedUser(db);
     final timeZone = user.timeZone;
@@ -31,6 +32,13 @@ abstract final class StateLoader {
     final accountIds = {for (final account in accounts) account.id};
     bool isLoaded(Row row) => accountIds.contains(row['account_id']);
 
+    final unseen = <Object?, Map<String, String>>{};
+
+    for (final row in rows.unseenRecords) {
+      (unseen[row['snapshot_id']] ??= {})[row['transaction_id']! as String] =
+          row['instead_id']! as String;
+    }
+
     final versions = <Object?, List<PlanVersion>>{};
 
     for (final row in rows.planVersions) {
@@ -44,11 +52,11 @@ abstract final class StateLoader {
       accounts: accounts,
       snapshots: [
         for (final row in rows.snapshots.where(isLoaded))
-          _snapshot(row, currency),
+          _snapshot(row, currency, unseen[row['id']]),
       ],
       transactions: [
         for (final row in rows.transactions.where(isLoaded))
-          _transaction(row, currency),
+          if (!without.contains(row['id'])) _transaction(row, currency),
       ],
       transfers: [
         for (final row in rows.transfers)
@@ -64,6 +72,7 @@ abstract final class StateLoader {
       reviewItems: [
         for (final row in rows.reviewItems)
           ReviewItem(
+            id: row['id']! as String,
             kind: ReviewItemKind.values.byName(row['kind']! as String),
             transactionId: row['transaction_id'] as String?,
             otherTransactionId: row['other_transaction_id'] as String?,
@@ -122,6 +131,10 @@ abstract final class StateLoader {
             after: {...?(row['after_transactions'] as List<Object?>?)?.cast()},
           ),
       ],
+      dismissedPairs: [
+        for (final row in rows.dismissedPairs)
+          (row['tx_a']! as String, row['tx_b']! as String),
+      ],
       // The reserve is in the primary currency.
       reserveEntries: [
         if (role == CurrencyRole.primary)
@@ -166,20 +179,25 @@ abstract final class StateLoader {
     isActive: row['status'] == 'active',
   );
 
-  static BalanceSnapshot _snapshot(Row row, Currency currency) =>
-      BalanceSnapshot(
-        id: row['id']! as String,
-        accountId: row['account_id']! as String,
-        amount: Money(row['amount']! as int, currency),
-        isPosted: row['kind'] == 'posted',
-        source: BalanceSource.values.byName(row['source']! as String),
-        moment: SnapshotMoment(
-          row['moment']! as DateTime,
-          row['moment_rank']! as int,
-        ),
-        recordedAt: row['recorded_at']! as DateTime,
-        transactionId: row['transaction_id'] as String?,
-      );
+  static BalanceSnapshot _snapshot(
+    Row row,
+    Currency currency,
+    Map<String, String>? unseen,
+  ) => BalanceSnapshot(
+    id: row['id']! as String,
+    accountId: row['account_id']! as String,
+    amount: Money(row['amount']! as int, currency),
+    isPosted: row['kind'] == 'posted',
+    source: BalanceSource.values.byName(row['source']! as String),
+    moment: SnapshotMoment(
+      row['moment']! as DateTime,
+      row['moment_rank']! as int,
+    ),
+    recordedAt: row['recorded_at']! as DateTime,
+    transactionId: row['transaction_id'] as String?,
+    rev: row['rev']! as int,
+    unseen: unseen ?? const {},
+  );
 
   static Transaction _transaction(Row row, Currency currency) => Transaction(
     id: row['id']! as String,
@@ -196,6 +214,17 @@ abstract final class StateLoader {
     discrepancyOf: row['discrepancy_of_snapshot'] as String?,
     notificationKey: row['notification_key'] as String?,
     statementKey: row['statement_key'] as String?,
+    deviceId: row['device_id'] as String?,
+    ownAmount: switch (row['own_amount']) {
+      final int minor => Money(minor, currency),
+      _ => null,
+    },
+    ownStatus: switch (row['own_status']) {
+      final String status => TransactionStatus.values.byName(status),
+      _ => null,
+    },
+    recordedRev: row['recorded_rev']! as int,
+    difference: Money(row['difference']! as int, currency),
   );
 
   static PlanVersion _version(Row row) => PlanVersion(

@@ -80,6 +80,17 @@ Future<List<(Entity, String)>> _addRows(
       '${ids[Entity.transactions]}')
     ''',
     '''
+    INSERT INTO dismissed_pairs (user_id, tx_a, tx_b, at)
+    VALUES ('$user', '${ids[Entity.transactions]}',
+      '${ids[Entity.transactions]}', now())
+    ''',
+    '''
+    INSERT INTO unseen_records
+      (user_id, snapshot_id, transaction_id, instead_id)
+    VALUES ('$user', '${ids[Entity.balanceSnapshots]}',
+      '${ids[Entity.transactions]}', '${ids[Entity.transactions]}')
+    ''',
+    '''
     INSERT INTO plan_items (user_id, id, kind, status)
     VALUES (${key(Entity.planItems)}, 'peopleLine', 'active')
     ''',
@@ -291,6 +302,17 @@ void main() {
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
       DismissUnrecognized: (id) =>
           DismissUnrecognized(id, reviewItemId: reviewItem),
+      ResolveDuplicate: (id) => ResolveDuplicate(
+        id,
+        reviewItemId: reviewItem,
+        decision: DuplicateDecision.merge,
+      ),
+      Unmerge: (id) => Unmerge(id, transactionId: transaction),
+      ResolveHold: (id) => ResolveHold(
+        id,
+        transactionId: transaction,
+        decision: HoldDecision.cancelled,
+      ),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,
@@ -434,7 +456,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(27));
+    expect(references, hasLength(32));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

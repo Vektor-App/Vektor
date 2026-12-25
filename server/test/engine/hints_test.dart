@@ -112,8 +112,13 @@ void main() {
         ],
         reviewItems: [
           if (isWaiting) ...const [
-            ReviewItem(kind: ReviewItemKind.large, transactionId: 'large'),
             ReviewItem(
+              id: 'a',
+              kind: ReviewItemKind.large,
+              transactionId: 'large',
+            ),
+            ReviewItem(
+              id: 'b',
               kind: ReviewItemKind.discrepancy,
               transactionId: 'inflow',
             ),

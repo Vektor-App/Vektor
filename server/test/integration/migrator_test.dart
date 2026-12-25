@@ -56,6 +56,58 @@ void main() {
     expect(await items(), ['a', 'b', 'c']);
   });
 
+  test('014: an old difference starts from what was left of it', () async {
+    void copy(bool Function(String name) isWanted) {
+      for (final file in Directory('migrations').listSync().whereType<File>()) {
+        final name = file.uri.pathSegments.last;
+        if (isWanted(name)) file.copySync('${directory.path}/$name');
+      }
+    }
+
+    copy((name) => name.compareTo('014') < 0);
+    await migrate();
+    const user = '00000000-0000-4000-8000-000000000001';
+    await db.transaction((tx) async {
+      await tx.execute('''
+        INSERT INTO users (id, login, password_hash, password_temporary)
+        VALUES ('$user', 'anna', '', false)
+      ''');
+      await tx.execute('''
+        INSERT INTO accounts
+          (user_id, id, name, type, currency_role, status)
+        VALUES ('$user', '$user', 'Card', 'everyday', 'primary', 'active')
+      ''');
+      for (final (id, amount, kind, remaining) in [
+        (1, -30000, 'discrepancy', '-20000'),
+        (2, -40000, 'discrepancy', '0'),
+        (3, -50000, 'discrepancy', '-50000'),
+        (4, -10000, 'everyday', 'NULL'),
+      ]) {
+        await tx.execute('''
+          INSERT INTO transactions (user_id, id, account_id, amount,
+            occurred_on, source, status, kind, remaining)
+          VALUES ('$user', '00000000-0000-4000-8000-00000000000$id', '$user',
+            $amount, '2026-12-24', 'manual', 'posted', '$kind', $remaining)
+        ''');
+      }
+    });
+
+    copy((name) => name.startsWith('014'));
+    await migrate();
+
+    final rows = await db.transaction(
+      (tx) => tx.execute(
+        'SELECT amount, remaining, recorded_rev FROM transactions ORDER BY id',
+      ),
+    );
+    expect(rows, [
+      [-20000, -20000, 0],
+      [0, 0, 0],
+      [-50000, -50000, 0],
+      [-10000, null, 0],
+    ]);
+  });
+
   test('two servers that start at once apply each migration once', () async {
     final other = Db(testDatabaseUrl());
     addTearDown(other.close);

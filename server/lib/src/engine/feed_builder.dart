@@ -100,6 +100,12 @@ class FeedBuilder {
       payouts: payouts,
       savings: savings,
       warnings: [
+        if ([
+              for (final item in state.reviewItems)
+                if (item.kind == ReviewItemKind.duplicate) item.id,
+            ]
+            case final ids when ids.isNotEmpty)
+          DuplicatesWaiting(ids),
         for (final view in savings)
           if (view.status == SavingsStatus.notOnTrack) NotOnTrack(view.itemId),
         ...SavingsLedger.aboveBalance(state, savings, reserve),

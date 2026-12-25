@@ -29,6 +29,7 @@ Future<void> insertTransaction(
   required String source,
   String? sourceRef,
   String? notificationKey,
+  String? deviceId,
   String? merchant,
   bool isHold = false,
   required String kind,
@@ -38,10 +39,10 @@ Future<void> insertTransaction(
     r'''
     INSERT INTO transactions (user_id, id, account_id, amount, occurred_at,
       occurred_on, source, source_ref, status, kind, discrepancy_of_snapshot,
-      remaining, notification_key, merchant)
+      remaining, notification_key, merchant, device_id, recorded_rev)
     VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::text::date, $7, $8::uuid,
       $11, $9, $10::uuid, CASE WHEN $10::uuid IS NOT NULL THEN $4 END, $12,
-      $13)
+      $13, $14::uuid, (SELECT rev FROM users WHERE id = $1::uuid))
     ''',
     [
       db.userId.value,
@@ -57,6 +58,7 @@ Future<void> insertTransaction(
       isHold ? 'hold' : 'posted',
       notificationKey,
       merchant,
+      deviceId,
     ],
   );
   await db.record(Entity.transactions, id, ChangeOp.upsert);
@@ -75,11 +77,13 @@ typedef StoredTransaction = ({
   String kind,
   Object? assignment,
 
-  /// A side of a transfer, merged into another one or with others in it.
-  bool isJoined,
-
   /// Merged into another one or with others in it.
   bool isMerged,
+
+  /// Not merged into another one, nor a possible duplicate that waits.
+  bool isCounted,
+  bool isInTransfer,
+  bool isHold,
 });
 
 /// Null if the user has no such transaction or has deleted it.
@@ -91,7 +95,11 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
       transfer_id IS NOT NULL, merged_into IS NOT NULL OR EXISTS (
         SELECT 1 FROM transactions
         WHERE user_id = $1::uuid AND merged_into = $2::uuid
-      )
+      ), merged_into IS NULL AND NOT EXISTS (
+        SELECT 1 FROM review_items
+        WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+          AND kind = 'duplicate' AND status = 'waiting'
+      ), status = 'hold'
     FROM transactions
     WHERE user_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
     ''',
@@ -109,8 +117,10 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
           isPosted: row[4]! as bool,
           kind: row[5]! as String,
           assignment: row[6],
-          isJoined: row[7]! as bool || row[8]! as bool,
           isMerged: row[8]! as bool,
+          isCounted: row[9]! as bool,
+          isInTransfer: row[7]! as bool,
+          isHold: row[10]! as bool,
         );
 }
 
@@ -202,19 +212,41 @@ Future<void> insertReviewItem(
   await db.record(Entity.reviewItems, id, ChangeOp.upsert);
 }
 
-/// Sets what is left of the discrepancy [transactionId]. At 0 its review item
-/// leaves the queue.
+/// The currency roles with an unknown transaction of a balance.
+Future<Set<String>> findUnknownRoles(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    SELECT DISTINCT a.currency_role
+    FROM transactions t JOIN accounts a
+      ON a.user_id = t.user_id AND a.id = t.account_id
+    WHERE t.user_id = $1::uuid AND t.discrepancy_of_snapshot IS NOT NULL
+    ''',
+    [db.userId.value],
+  );
+
+  return {for (final row in rows) row.single! as String};
+}
+
+/// Sets what is left of the discrepancy [transactionId], and with [isWhole] also
+/// the whole of it. At 0 its review item leaves the queue.
 Future<void> setRemaining(
   ScopedDb db,
   String transactionId,
-  int remaining,
-) async {
+  int remaining, {
+  bool isWhole = false,
+}) async {
   await db.query(
     r'''
-    UPDATE transactions SET remaining = $3
+    UPDATE transactions SET remaining = $3,
+      amount = CASE WHEN $4 THEN $3 ELSE amount END
     WHERE user_id = $1::uuid AND id = $2::uuid
     ''',
-    [db.userId.value, transactionId, remaining],
+    [
+      db.userId.value,
+      transactionId,
+      TypedValue(Type.bigInteger, remaining),
+      isWhole,
+    ],
   );
   await db.record(Entity.transactions, transactionId, ChangeOp.upsert);
   if (remaining == 0) await resolveReviewItems(db, transactionId);
@@ -241,14 +273,15 @@ Future<void> resolveReviewItems(ScopedDb db, String transactionId) async {
   }
 }
 
-/// The item of the unrecognized notification [sourceRef], null if there is none.
-Future<({String id, String status})?> findUnrecognized(
+/// The item of the unrecognized notification [sourceRef], with the transaction
+/// that was entered by hand instead. Null if there is none.
+Future<({String id, String status, String? enteredId})?> findUnrecognized(
   ScopedDb db,
   String sourceRef,
 ) async {
   final rows = await db.query(
     r'''
-    SELECT id::text, status FROM review_items
+    SELECT id::text, status, transaction_id::text FROM review_items
     WHERE user_id = $1::uuid AND source_ref = $2::uuid
     ''',
     [db.userId.value, sourceRef],
@@ -257,7 +290,11 @@ Future<({String id, String status})?> findUnrecognized(
 
   return row == null
       ? null
-      : (id: row[0]! as String, status: row[1]! as String);
+      : (
+          id: row[0]! as String,
+          status: row[1]! as String,
+          enteredId: row[2] as String?,
+        );
 }
 
 /// Puts the notification [sourceRef] into the queue. It is there once: while it
@@ -354,6 +391,22 @@ Future<bool> isInReview(
 /// The unrecognized notification has its transaction now.
 Future<void> setResolved(ScopedDb db, String id) =>
     _setReviewStatus(db, id, 'resolved');
+
+/// The transaction was entered by hand instead of the notification [id].
+Future<void> setEntered(
+  ScopedDb db,
+  String id, {
+  required String transactionId,
+}) async {
+  await db.query(
+    r'''
+    UPDATE review_items SET transaction_id = $3::uuid
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, transactionId],
+  );
+  await setReviewed(db, id);
+}
 
 Future<void> setReviewed(ScopedDb db, String id) =>
     _setReviewStatus(db, id, 'reviewed');

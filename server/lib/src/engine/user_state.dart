@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import 'purchase.dart';
 import 'time_zone.dart';
 
 /// All data of one user that the engine computes from. Nothing here is computed
@@ -71,11 +72,18 @@ class UserState {
   /// The transactions that change a balance, by account.
   late final Map<String, List<Transaction>> _countedTransactions = _count();
 
+  /// By the id of the transaction that counts, when it has other records.
+  late final Map<String, Purchase> _purchases = _merge();
+
   /// The transfers to the goals and the cushion.
   late final List<Deposit> deposits = _deposits();
 
   late final Map<String, Transfer> _transfers = {
     for (final transfer in transfers) transfer.id: transfer,
+  };
+
+  late final Map<String, Transaction> byId = {
+    for (final transaction in transactions) transaction.id: transaction,
   };
 
   late final Map<String, SnapshotMoment> _moments = {
@@ -89,6 +97,23 @@ class UserState {
 
   List<Transaction> transactionsOf(String? accountId) =>
       _countedTransactions[accountId] ?? const [];
+
+  /// What is known of [transaction], one that counts or a new one.
+  Purchase purchaseOf(Transaction transaction) =>
+      _purchases[transaction.id] ?? Purchase(transaction);
+
+  /// The records of an account that do not count, with those that count instead of
+  /// them.
+  Map<String, String> uncountedOf(String accountId) => {
+    for (final t in transactions)
+      if (t.accountId == accountId && !t.isCancelled && !t.isDeleted)
+        if (t.mergedInto ?? _undecided[t.id] case final first?)
+          t.id: _undecided[first] ?? first,
+  };
+
+  /// Whether the user has to say if something is the same as [transaction].
+  bool isAwaited(Transaction transaction) =>
+      _undecided.containsValue(transaction.id);
 
   bool isDismissed(String a, String b) =>
       dismissedPairs.any((pair) => pair == (a, b) || pair == (b, a));
@@ -191,20 +216,48 @@ class UserState {
         if (transaction.isEffective) transaction.id,
     };
     final undecided = {
-      for (final item in reviewItems)
-        if (item.kind == ReviewItemKind.duplicate &&
-            existing.contains(item.otherTransactionId))
-          item.transactionId,
+      for (final MapEntry(:key, :value) in _undecided.entries)
+        if (existing.contains(value)) key,
     };
     final counted = <String, List<Transaction>>{};
 
     for (final transaction in transactions) {
       if (transaction.isEffective && !undecided.contains(transaction.id)) {
-        (counted[transaction.accountId] ??= []).add(transaction);
+        final purchase = _purchases[transaction.id];
+        (counted[transaction.accountId] ??= []).add(
+          purchase == null
+              ? transaction
+              : transaction.withStatus(purchase.status),
+        );
       }
     }
 
     return counted;
+  }
+
+  /// The possible duplicates that wait for the user, with the one that counts.
+  late final Map<String?, String?> _undecided = {
+    for (final item in reviewItems)
+      if (item.kind == ReviewItemKind.duplicate)
+        item.transactionId: item.otherTransactionId,
+  };
+
+  Map<String, Purchase> _merge() {
+    final others = <String, List<Transaction>>{};
+
+    for (final transaction in transactions) {
+      if (transaction.mergedInto ?? _undecided[transaction.id]
+          case final first?) {
+        // The first one can wait with all that is merged into it.
+        (others[_undecided[first] ?? first] ??= []).add(transaction.own);
+      }
+    }
+
+    return {
+      for (final transaction in transactions)
+        if (others[transaction.id] case final records?)
+          transaction.id: Purchase(transaction, records),
+    };
   }
 }
 
@@ -226,6 +279,8 @@ class BalanceSnapshot {
     required this.moment,
     required this.recordedAt,
     this.transactionId,
+    this.rev = 0,
+    this.unseen = const {},
   });
 
   final String id;
@@ -240,6 +295,13 @@ class BalanceSnapshot {
 
   /// The transaction of the same notification.
   final String? transactionId;
+
+  /// The one of its record. A transaction with a lower one was known then.
+  final int rev;
+
+  /// The records that were known and were not in its calculation, with those that
+  /// counted instead of them, or with themselves when they were after it.
+  final Map<String, String> unseen;
 }
 
 enum TransactionStatus { hold, posted, cancelled }
@@ -261,7 +323,12 @@ class Transaction {
     this.notificationKey,
     this.statementKey,
     this.importId,
-  });
+    this.deviceId,
+    this.ownAmount,
+    this.ownStatus,
+    this.recordedRev = 0,
+    Money? difference,
+  }) : difference = difference ?? amount;
 
   final String id;
   final String accountId;
@@ -293,8 +360,54 @@ class Transaction {
   final String? statementKey;
   final String? importId;
 
-  bool get isEffective =>
-      status != TransactionStatus.cancelled && mergedInto == null && !isDeleted;
+  /// The phone that caught the notification.
+  final String? deviceId;
+
+  /// What this record itself says, when those merged into it have changed it.
+  final Money? ownAmount;
+  final TransactionStatus? ownStatus;
+
+  /// The rev of the user before it was recorded.
+  final int recordedRev;
+
+  /// Of an unknown one the whole difference of the balance, [amount] is what is
+  /// left of it.
+  final Money difference;
+
+  bool get isHold => status == TransactionStatus.hold;
+
+  bool get isCancelled => status == TransactionStatus.cancelled;
+
+  /// As it was recorded.
+  Transaction get own => ownAmount == null && ownStatus == null
+      ? this
+      : _copy(ownAmount ?? amount, ownStatus ?? status);
+
+  Transaction withStatus(TransactionStatus status) =>
+      status == this.status ? this : _copy(amount, status);
+
+  Transaction _copy(Money amount, TransactionStatus status) => Transaction(
+    id: id,
+    accountId: accountId,
+    amount: amount,
+    source: source,
+    occurredAt: occurredAt,
+    occurredOn: occurredOn,
+    status: status,
+    assignment: assignment,
+    transferId: transferId,
+    mergedInto: mergedInto,
+    isDeleted: isDeleted,
+    discrepancyOf: discrepancyOf,
+    notificationKey: notificationKey,
+    statementKey: statementKey,
+    importId: importId,
+    deviceId: deviceId,
+    recordedRev: recordedRev,
+    difference: difference,
+  );
+
+  bool get isEffective => !isCancelled && mergedInto == null && !isDeleted;
 }
 
 class Transfer {
@@ -323,11 +436,13 @@ enum ReviewItemKind { large, unrecognized, duplicate, discrepancy }
 
 class ReviewItem {
   const ReviewItem({
+    required this.id,
     required this.kind,
     this.transactionId,
     this.otherTransactionId,
   });
 
+  final String id;
   final ReviewItemKind kind;
 
   /// Of a possible duplicate, the one that came later.

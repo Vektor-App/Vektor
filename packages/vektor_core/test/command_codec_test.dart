@@ -154,6 +154,14 @@ void main() {
       _command('cancelWithdrawal', {'transactionId': _id}),
       _command('markEveryday', {'reviewItemId': _id}),
       _command('dismissUnrecognized', {'reviewItemId': _id}),
+      for (final decision in ['merge', 'different'])
+        _command('resolveDuplicate', {
+          'reviewItemId': _id,
+          'decision': decision,
+        }),
+      _command('unmerge', {'transactionId': _id}),
+      for (final decision in ['cancelled', 'keep'])
+        _command('resolveHold', {'transactionId': _id, 'decision': decision}),
       _command('archiveGoal', {'goalId': _id}),
       for (final moveTo in [
         {'kind': 'goal', 'goalId': _id},
@@ -508,6 +516,24 @@ void main() {
           }),
         ),
         reason: '$json',
+      );
+    }
+  });
+
+  test('CommandCodec refuses an unknown decision', () {
+    for (final (type, target, decision) in [
+      ('resolveDuplicate', 'reviewItemId', 'cancelled'),
+      ('resolveHold', 'transactionId', 'merge'),
+    ]) {
+      expect(
+        () => CommandCodec.decode(
+          _command(type, {target: _id, 'decision': decision}),
+        ),
+        throwsA(
+          isA<DomainError>().having((error) => error.params, 'params', {
+            'field': 'payload.decision',
+          }),
+        ),
       );
     }
   });

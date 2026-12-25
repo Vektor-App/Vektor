@@ -218,6 +218,7 @@ void main() {
       bool isFirstDeleted = false,
       List<ReviewItem> reviewItems = const [
         ReviewItem(
+          id: 'item',
           kind: ReviewItemKind.duplicate,
           transactionId: 'second',
           otherTransactionId: 'first',
@@ -232,13 +233,70 @@ void main() {
       reviewItems: reviewItems,
     );
 
-    test('counts once, the first one, until the user decides', () {
+    test('S-19b: counts once, the first one, until the user decides', () {
       expect(_available(with_()), eur(955));
       expect(_available(with_(reviewItems: [])), eur(908));
     });
 
     test('counts when the first one is no longer there', () {
       expect(_available(with_(isFirstDeleted: true)), eur(953));
+    });
+
+    test('is in a balance that has any of its records', () {
+      // The user looks at the clock later than the bank.
+      UserState entered({String? mergedInto}) => state(
+        snapshots: [balance(955, '12-15 10:00')],
+        transactions: [
+          tx(-45, '12-15 10:20', id: 'first', source: BalanceSource.manual),
+          tx(-45, '12-15 10:00', id: 'second', mergedInto: mergedInto),
+        ],
+        reviewItems: [
+          if (mergedInto == null)
+            const ReviewItem(
+              id: 'item',
+              kind: ReviewItemKind.duplicate,
+              transactionId: 'second',
+              otherTransactionId: 'first',
+            ),
+        ],
+      );
+
+      expect(_available(entered()), eur(955));
+      expect(_available(entered(mergedInto: 'first')), eur(955));
+      expect(_available(entered(mergedInto: 'other')), eur(910));
+    });
+
+    test('a line of another day says when it was', () {
+      UserState on(String line) => state(
+        snapshots: [balance(955, '12-15 10:00')],
+        transactions: [
+          tx(-45, '12-15 12:00', id: 'first', source: BalanceSource.manual),
+          tx(
+            -45,
+            line,
+            id: 'line',
+            source: BalanceSource.statement,
+            mergedInto: 'first',
+          ),
+        ],
+      );
+
+      expect(_available(on('12-14')), eur(955));
+      expect(_available(on('12-15')), eur(910));
+      expect(_available(on('12-16')), eur(910));
+    });
+
+    test('a hold with its posting is not in the posted balance between', () {
+      UserState posted(String moment) => state(
+        snapshots: [balance(1000, moment, isPosted: true)],
+        transactions: [
+          tx(-45, '12-15 10:00', id: 'a', status: TransactionStatus.hold),
+          tx(-45, '12-15 12:00', id: 'b', mergedInto: 'a'),
+        ],
+      );
+
+      expect(_available(posted('12-15 11:00')), eur(955));
+      expect(_available(posted('12-15 12:00')), eur(1000));
     });
   });
 

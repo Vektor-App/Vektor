@@ -973,7 +973,7 @@ void main() {
       await refuses(() => unassign(large, _largeOther), 'alreadyReviewed');
     });
 
-    test('is not a side of a transfer', () async {
+    test('is not of one merged into another', () async {
       final large = await record(-250);
       await applied(assign(large, _largeOther));
       final other = await record(-10, intent: 'everyday');
@@ -982,10 +982,11 @@ void main() {
       );
 
       await refuses(
-        () => unassign(large, _largeOther),
+        () => unassign(other, _largeOther),
         'invalidPayload',
         'payload.transactionId',
       );
+      await applied(unassign(large, _largeOther));
     });
 
     test('is not of a deleted transaction or of another user', () async {

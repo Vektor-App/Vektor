@@ -213,12 +213,37 @@ void main() {
     expect(feed.current.balances, isEmpty);
   });
 
+  test('the possible duplicates that wait are a warning', () {
+    List<List<String>> waiting(List<ReviewItem> items) => [
+      for (final warning in FeedBuilder.build(
+        state(reviewItems: items),
+        at('12-03 12:00'),
+      ).warnings)
+        if (warning case DuplicatesWaiting(:final reviewItemIds)) reviewItemIds,
+    ];
+
+    expect(
+      waiting(const [
+        ReviewItem(id: 'a', kind: ReviewItemKind.duplicate),
+        ReviewItem(id: 'b', kind: ReviewItemKind.large),
+        ReviewItem(id: 'c', kind: ReviewItemKind.duplicate),
+      ]),
+      [
+        ['a', 'c'],
+      ],
+    );
+    expect(
+      waiting(const [ReviewItem(id: 'b', kind: ReviewItemKind.large)]),
+      isEmpty,
+    );
+  });
+
   test('the queue is counted', () {
     final feed = FeedBuilder.build(
       state(
         reviewItems: const [
-          ReviewItem(kind: ReviewItemKind.large),
-          ReviewItem(kind: ReviewItemKind.unrecognized),
+          ReviewItem(id: 'a', kind: ReviewItemKind.large),
+          ReviewItem(id: 'b', kind: ReviewItemKind.unrecognized),
         ],
       ),
       at('12-03 12:00'),
@@ -628,7 +653,8 @@ void main() {
         transactions: transactions,
         transfers: const [Transfer(id: 'transfer')],
         reviewItems: [
-          for (final id in waiting) ReviewItem(kind: kind, transactionId: id),
+          for (final id in waiting)
+            ReviewItem(id: 'item', kind: kind, transactionId: id),
         ],
         planItems: [
           item('schedule', const IncomeSchedule(day: 15, accountId: card)),

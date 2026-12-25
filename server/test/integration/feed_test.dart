@@ -277,7 +277,8 @@ void main() {
     final feed = (await sync()).feed!;
     final balance = feed.current.balances.single;
     expect(balance.available.toJson(), _eur(95500));
-    expect(balance.holds.toJson(), _eur(-4500));
+    // The line is its posting, also while the user has not said so.
+    expect(balance.holds.toJson(), _eur(0));
     expect(feed.current.reviewCount, 1);
     expect(feed.canSpend.untilPayout.toJson(), _eur(65500));
 

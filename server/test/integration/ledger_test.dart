@@ -161,8 +161,9 @@ void main() {
 
   /// Not entered by hand.
   Future<String> ingest(String sourceRef, {int amount = -20000}) =>
-      inTransaction(
-        (db) => Ingestor(server.clock, server.random).recordTransaction(
+      inTransaction((db) async {
+        final ingestor = Ingestor(server.clock, server.random);
+        final id = await ingestor.recordTransaction(
           db,
           Incoming(
             accountId: card,
@@ -172,8 +173,12 @@ void main() {
             source: BalanceSource.notification,
             sourceRef: sourceRef,
           ),
-        ),
-      );
+        );
+        // As every command does at its end.
+        await ingestor.resolveUnknown(db);
+
+        return id;
+      });
 
   Future<int> everydaySpending() => inTransaction((db) async {
     final state = (await StateLoader.load(db))!;
@@ -1069,7 +1074,8 @@ void main() {
       await record(transaction(-4500, replaces: _itemId));
 
       expect(await reviewItems(), [
-        ['unrecognized', 'reviewed', null],
+        // With the entry, for a re-run of the notification.
+        ['unrecognized', 'reviewed', -4500],
       ]);
       expect(await numbers(), (95500, 95500, 0));
       final changes = SyncBatch.fromJson(

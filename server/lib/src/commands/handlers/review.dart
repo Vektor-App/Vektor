@@ -1,15 +1,18 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../ledger/assignment_service.dart';
+import '../../ledger/duplicate_service.dart';
 import '../../store/ledger_store.dart';
 import '../../store/scoped_db.dart';
 import '../command_handler.dart';
 
 class ReviewHandler implements CommandHandler {
   ReviewHandler(Clock clock, RandomSource random)
-    : _assignments = AssignmentService(clock, random);
+    : _assignments = AssignmentService(clock, random),
+      _duplicates = DuplicateService(clock, random);
 
   final AssignmentService _assignments;
+  final DuplicateService _duplicates;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
@@ -18,8 +21,19 @@ class ReviewHandler implements CommandHandler {
     CancelWithdrawal() => _cancelWithdrawal(db, command),
     MarkEveryday() => _markEveryday(db, command),
     DismissUnrecognized() => _dismiss(db, command),
+    ResolveDuplicate(:final reviewItemId, :final decision) => _done(
+      _duplicates.resolve(db, reviewItemId, decision),
+    ),
+    Unmerge(:final transactionId) => _done(
+      _duplicates.unmerge(db, transactionId),
+    ),
+    ResolveHold(:final transactionId, :final decision) => _done(
+      _duplicates.resolveHold(db, transactionId, decision),
+    ),
     _ => throw ArgumentError.value(command, 'command'),
   };
+
+  static Future<Object?> _done(Future<void> change) => change.then((_) => null);
 
   Future<Object?> _assign(ScopedDb db, Assign command) async {
     final Assign(transactionId: id, :assignment, :expectStatus) = command;
@@ -52,7 +66,7 @@ class ReviewHandler implements CommandHandler {
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
 
-    if (transaction.isMerged) {
+    if (!transaction.isCounted) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
@@ -86,7 +100,7 @@ class ReviewHandler implements CommandHandler {
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
 
-    if (transaction.isMerged) {
+    if (!transaction.isCounted) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
@@ -113,7 +127,7 @@ class ReviewHandler implements CommandHandler {
 
     final transaction = await findTransaction(db, item.transactionId);
 
-    if (transaction == null || transaction.isMerged) {
+    if (transaction == null) {
       throw DomainError.invalidPayload('payload.reviewItemId');
     }
 
@@ -121,7 +135,7 @@ class ReviewHandler implements CommandHandler {
     await _assignments.assign(
       db,
       item.transactionId,
-      transaction.isJoined ? const OwnTransfer() : const Everyday(),
+      transaction.isInTransfer ? const OwnTransfer() : const Everyday(),
     );
 
     return null;

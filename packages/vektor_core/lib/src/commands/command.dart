@@ -501,6 +501,42 @@ class DismissUnrecognized extends Command {
   final String reviewItemId;
 }
 
+enum DuplicateDecision { merge, different }
+
+/// Says whether the two transactions of an item in the "review" queue are one
+/// (UC-18).
+class ResolveDuplicate extends Command {
+  const ResolveDuplicate(
+    super.id, {
+    required this.reviewItemId,
+    required this.decision,
+  });
+
+  final String reviewItemId;
+  final DuplicateDecision decision;
+}
+
+/// Takes a transaction out of the one it was merged into: they are different.
+class Unmerge extends Command {
+  const Unmerge(super.id, {required this.transactionId});
+
+  final String transactionId;
+}
+
+enum HoldDecision { cancelled, keep }
+
+/// Says what became of a hold without a posting.
+class ResolveHold extends Command {
+  const ResolveHold(
+    super.id, {
+    required this.transactionId,
+    required this.decision,
+  });
+
+  final String transactionId;
+  final HoldDecision decision;
+}
+
 /// A new parsing template, or another content of the one [templateId].
 class SaveTemplate extends Command {
   const SaveTemplate(super.id, {this.templateId, required this.template});

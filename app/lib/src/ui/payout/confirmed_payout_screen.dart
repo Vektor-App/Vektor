@@ -15,6 +15,7 @@ import '../history/became_text.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_expense.dart';
+import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
 import '../savings/priority_text.dart';
 import '../savings/savings_text.dart';
@@ -201,7 +202,14 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
             onPart: (isPart) => setState(() => _isPart = isPart),
             onChanged: () => setState(() {}),
           ),
-        AllocationCard(allocation: allocation, plan: items),
+        OneOffBuilder(
+          data: user,
+          builder: (_, oneOffs) => AllocationCard(
+            allocation: allocation,
+            plan: items,
+            oneOffs: oneOffs,
+          ),
+        ),
       ],
       AppCard(
         child: Column(
@@ -298,10 +306,7 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
       ),
       onFailed: ({required isUnconfirmed}) =>
           setState(() => _isUnconfirmed = isUnconfirmed),
-      onDone: () => closeWith(
-        context,
-        cuts.isNotEmpty ? texts.payoutCutSaved : texts.payoutAdded,
-      ),
+      onDone: () => closeWith(context, _doneText(context, items)),
       secondary: ({required mayBeApplied}) => IgnorePointer(
         ignoring: mayBeApplied,
         child: Column(
@@ -312,6 +317,19 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
       ),
       builder: (_, _) => children,
     );
+  }
+
+  /// The feed can be of after the change already, so what was sent counts.
+  String _doneText(BuildContext context, List<PlanItem> items) {
+    final texts = AppLocalizations.of(context);
+    final SetDeviation(:item, :change) = _sent!;
+
+    return change is ExtraContribution
+        ? texts.payoutAdded(
+            moneyText(context, change.amount),
+            potName(texts, items, item.itemId),
+          )
+        : texts.payoutCutSaved;
   }
 
   SetDeviation _cut(CommandId id, String periodId, AllocationCut cut) =>

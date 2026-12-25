@@ -93,12 +93,14 @@ final _changes = <String, _Change>{
     await _openSavings(app);
     await openPot(app, 'Laptop');
     await app.tap(find.text('Edit'));
+    await app.tap(find.text('From the next payout'));
     await type(app, {'How much you need': '950'});
   },
   'cushion': (app) async {
     await _openSavings(app);
     await openPot(app, 'Emergency cushion');
     await app.tap(find.text('Edit'));
+    await app.tap(find.text('From the next payout'));
     await type(app, {'Size': '3500'});
   },
   'priorities': (app) async {
@@ -154,6 +156,26 @@ Future<void> _openSavings(AppHarness app) async {
 void main() {
   const maybeSaved =
       'The change may have been saved already. Try again to find out.';
+
+  testApp('after a lost answer the form of the plan does not turn into the one '
+      'of this period', (tester, app) async {
+    await _changes['goal']!(app);
+    await tester.pumpAndSettle();
+    await type(app, {'Reason': 'First'});
+    loseAnswer(app);
+    await app.submit();
+    await app.waitFor(find.text('Server unavailable'));
+
+    final once = find.text('Only for this period');
+    await tester.ensureVisible(once);
+    await tester.pumpAndSettle();
+    await tester.tap(once, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(app.field('How much you need'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text(maybeSaved), findsOneWidget);
+  });
 
   for (final MapEntry(key: name, value: open) in _changes.entries) {
     Future<void> lose(AppHarness app) async {

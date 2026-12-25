@@ -9,8 +9,9 @@ import '../day_text.dart';
 import '../entry.dart';
 import '../money_text.dart';
 import '../payment/payment_screen.dart';
+import '../plan/one_off_screen.dart';
+import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
-import '../plan/plan_item_text.dart';
 import '../reserve/reserve_screen.dart';
 import '../savings/pot_screen.dart';
 import '../savings/savings_text.dart';
@@ -46,131 +47,147 @@ class BreakdownScreen extends StatelessWidget {
 
     return StreamBuilder(
       stream: data.planItems,
-      builder: (_, planItems) => FeedDataBuilder(
+      builder: (_, planItems) => OneOffBuilder(
         data: data,
-        timeZone: timeZone,
-        builder: (context, shown) {
-          if (shown == null) {
-            return ScreenLayout(
-              header: BackHeader(title: texts.feedMadeOf),
-              children: [AppCard(child: Text(texts.devicesLoading))],
-            );
-          }
+        builder: (_, oneOffs) => FeedDataBuilder(
+          data: data,
+          timeZone: timeZone,
+          builder: (context, shown) {
+            if (shown == null) {
+              return ScreenLayout(
+                header: BackHeader(title: texts.feedMadeOf),
+                children: [AppCard(child: Text(texts.devicesLoading))],
+              );
+            }
 
-          final feed = shown.feed;
-          final offline = shown.offlineSince == null
-              ? null
-              : OfflineMark(shown: shown);
-          if (feed == null) {
+            final feed = shown.feed;
+            final offline = shown.offlineSince == null
+                ? null
+                : OfflineMark(shown: shown);
+            if (feed == null) {
+              return ScreenLayout(
+                header: BackHeader(title: texts.feedMadeOf),
+                children: [
+                  ?offline,
+                  NoFeedBlock(
+                    isUnreadable: shown.isUnreadable,
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                  ),
+                ],
+              );
+            }
+
+            final today = dayOf(shown.now);
+            final canSpend = feed.canSpend;
+            final payout = canSpend.nextExpectedPayout;
+            final day = PayoutDay.of(canSpend, today);
+            final payoutText = payout == null
+                ? ''
+                : dayText(context, payout, today: today);
+
             return ScreenLayout(
-              header: BackHeader(title: texts.feedMadeOf),
+              header: BackHeader(
+                title: texts.feedMadeOf,
+                subtitle: switch (day) {
+                  PayoutDay.none => null,
+                  PayoutDay.ahead =>
+                    (feed.current.kind == PeriodKind.initial
+                        ? texts.breakdownPerDayInitial
+                        : texts.breakdownPerDay)(
+                      moneyText(context, canSpend.perDay(today)!),
+                      today.daysUntil(payout!),
+                    ),
+                  PayoutDay.today => texts.feedPayoutToday,
+                  PayoutDay.delayed => texts.breakdownDelayed(payoutText),
+                },
+              ),
               children: [
                 ?offline,
-                NoFeedBlock(
-                  isUnreadable: shown.isUnreadable,
-                  data: data,
-                  currency: currency,
-                  timeZone: timeZone,
+                _Total(
+                  canSpend: canSpend,
+                  label: day == PayoutDay.none
+                      ? texts.feedCanSpend
+                      : texts.breakdownUntilPayout,
+                  isProvisional: feed.provisional,
+                  today: today,
+                  balanceAsOf: shown.balanceAsOf,
                 ),
+                AppCard(
+                  hasRows: true,
+                  child: _Terms(
+                    feed: feed,
+                    names: {
+                      for (final account in shown.accounts)
+                        account.id: account.name,
+                    },
+                    plan: planItems.data ?? const [],
+                    oneOffs: oneOffs,
+                    onEvent: (itemId, occurrence) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => OneOffScreen(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                          itemId: itemId,
+                          occurrence: occurrence,
+                        ),
+                      ),
+                    ),
+                    onPayment: (itemId, occurrence) =>
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PaymentScreen(
+                              data: data,
+                              currency: currency,
+                              timeZone: timeZone,
+                              itemId: itemId,
+                              occurrence: occurrence,
+                            ),
+                          ),
+                        ),
+                    onReserve: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ReserveScreen(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                        ),
+                      ),
+                    ),
+                    onPot: (itemId) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PotScreen(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                          itemId: itemId,
+                        ),
+                      ),
+                    ),
+                    today: today,
+                  ),
+                ),
+                day == PayoutDay.delayed
+                    ? WarningBlock(
+                        tone: Tone.info,
+                        icon: Icons.flag_outlined,
+                        title: texts.breakdownNextPeriod(payoutText),
+                        text: texts.breakdownNextPeriodText,
+                      )
+                    : WarningBlock(
+                        tone: Tone.info,
+                        icon: Icons.shield_outlined,
+                        title: texts.breakdownNotCounted,
+                        text: day == PayoutDay.none
+                            ? texts.breakdownNotCountedNoIncome
+                            : texts.breakdownNotCountedText,
+                      ),
               ],
             );
-          }
-
-          final today = dayOf(shown.now);
-          final canSpend = feed.canSpend;
-          final payout = canSpend.nextExpectedPayout;
-          final day = PayoutDay.of(canSpend, today);
-          final payoutText = payout == null
-              ? ''
-              : dayText(context, payout, today: today);
-
-          return ScreenLayout(
-            header: BackHeader(
-              title: texts.feedMadeOf,
-              subtitle: switch (day) {
-                PayoutDay.none => null,
-                PayoutDay.ahead =>
-                  (feed.current.kind == PeriodKind.initial
-                      ? texts.breakdownPerDayInitial
-                      : texts.breakdownPerDay)(
-                    moneyText(context, canSpend.perDay(today)!),
-                    today.daysUntil(payout!),
-                  ),
-                PayoutDay.today => texts.feedPayoutToday,
-                PayoutDay.delayed => texts.breakdownDelayed(payoutText),
-              },
-            ),
-            children: [
-              ?offline,
-              _Total(
-                canSpend: canSpend,
-                label: day == PayoutDay.none
-                    ? texts.feedCanSpend
-                    : texts.breakdownUntilPayout,
-                isProvisional: feed.provisional,
-                today: today,
-                balanceAsOf: shown.balanceAsOf,
-              ),
-              AppCard(
-                hasRows: true,
-                child: _Terms(
-                  feed: feed,
-                  names: {
-                    for (final account in shown.accounts)
-                      account.id: account.name,
-                  },
-                  plan: planItems.data ?? const [],
-                  onPayment: (itemId, occurrence) => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PaymentScreen(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
-                        itemId: itemId,
-                        occurrence: occurrence,
-                      ),
-                    ),
-                  ),
-                  onReserve: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReserveScreen(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
-                      ),
-                    ),
-                  ),
-                  onPot: (itemId) => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PotScreen(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
-                        itemId: itemId,
-                      ),
-                    ),
-                  ),
-                  today: today,
-                ),
-              ),
-              day == PayoutDay.delayed
-                  ? WarningBlock(
-                      tone: Tone.info,
-                      icon: Icons.flag_outlined,
-                      title: texts.breakdownNextPeriod(payoutText),
-                      text: texts.breakdownNextPeriodText,
-                    )
-                  : WarningBlock(
-                      tone: Tone.info,
-                      icon: Icons.shield_outlined,
-                      title: texts.breakdownNotCounted,
-                      text: day == PayoutDay.none
-                          ? texts.breakdownNotCountedNoIncome
-                          : texts.breakdownNotCountedText,
-                    ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -223,7 +240,9 @@ class _Terms extends StatelessWidget {
     required this.feed,
     required this.names,
     required this.plan,
+    required this.oneOffs,
     required this.today,
+    required this.onEvent,
     required this.onPayment,
     required this.onReserve,
     required this.onPot,
@@ -234,7 +253,13 @@ class _Terms extends StatelessWidget {
   /// Of the accounts by their ids.
   final Map<String, String> names;
   final List<PlanItem> plan;
+
+  /// Null until they are read.
+  final OneOffs? oneOffs;
   final LocalDate today;
+
+  /// Changes an event of this period.
+  final void Function(String itemId, LocalDate occurrence) onEvent;
 
   /// Opens a payment.
   final void Function(String itemId, LocalDate occurrence) onPayment;
@@ -274,8 +299,57 @@ class _Terms extends StatelessWidget {
           ),
           for (final item in items) ?_item(context, kind, item, itemStyle),
         ],
+        if (_left(context) case final left when left.isNotEmpty) ...[
+          const _Row(child: Divider(height: AppSpace.cardPadding)),
+          _Row(
+            child: Text(
+              texts.breakdownNotSubtracted,
+              style: textTheme.titleMedium,
+            ),
+          ),
+          ...left,
+        ],
       ],
     );
+  }
+
+  /// The contributions that are skipped in this period, and the events that are
+  /// skipped or moved to a later one.
+  List<Widget> _left(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final oneOffs = this.oneOffs;
+    if (oneOffs == null) return const [];
+
+    final payout = feed.canSpend.nextExpectedPayout;
+    Widget entry(String name, ItemRef ref, Money planned, VoidCallback onTap) =>
+        Entry(
+          title: name,
+          text: oneOffText(context, oneOffs, ref, planned, today: today),
+          onTap: onTap,
+        );
+
+    return [
+      for (final ref in oneOffs.changed)
+        if (ref.occurrence case final occurrence?) ...[
+          if (eventOn(plan, ref.itemId, occurrence) case final event?)
+            if (oneOffs.changeOf(ref)?.change is Skip ||
+                payout != null && oneOffs.dayOf(ref).compareTo(payout) >= 0)
+              entry(
+                event.name,
+                ref,
+                event.amount,
+                () => onEvent(ref.itemId, occurrence),
+              ),
+        ] else
+          for (final view in feed.savings)
+            if (view.itemId == ref.itemId && view.contribution.minor == 0)
+              entry(
+                potName(texts, plan, view.itemId),
+                ref,
+                view.planned ?? view.contribution,
+                () => onPot(view.itemId),
+              ),
+    ];
   }
 
   /// Null when the line of the term says it all.
@@ -310,7 +384,13 @@ class _Terms extends StatelessWidget {
         );
       case CanSpendTermKind.events:
         final event = eventOn(plan, id, occurrence!);
-        final day = occurrenceText(context, event, occurrence, today: today);
+        final day = eventDayText(
+          context,
+          oneOffs,
+          ItemRef(id, occurrence),
+          event,
+          today: today,
+        );
 
         return Entry(
           title: event?.name ?? texts.eventKind,
@@ -322,7 +402,7 @@ class _Terms extends StatelessWidget {
                 )
               : day,
           value: size,
-          onTap: null,
+          onTap: () => onEvent(id, occurrence),
         );
       case CanSpendTermKind.reserve:
         return Entry(
@@ -332,6 +412,14 @@ class _Terms extends StatelessWidget {
       case CanSpendTermKind.contributions:
         return Entry(
           title: potName(texts, plan, id),
+          // A goal that needs less than its contribution has other numbers.
+          text:
+              hasSpent && planned - spent == Money(0, amount.currency) - amount
+              ? texts.breakdownSetAside(
+                  moneyText(context, spent),
+                  moneyText(context, planned),
+                )
+              : null,
           value: size,
           onTap: () => onPot(id),
         );

@@ -254,6 +254,7 @@ abstract final class Forecaster {
           _ => null,
         },
         contribution: pot.contribution,
+        planned: pot.planned,
         deposited: pot.deposited,
         left: pot.left,
         payoutsLeft: pot.payoutsLeft,

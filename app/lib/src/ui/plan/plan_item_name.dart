@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/time_zone.dart';
 import '../day_text.dart';
 
 export 'plan_items.dart' show planItemOf;
@@ -67,4 +68,20 @@ LocalDate changeFrom(PlanItem item, LocalDate? next, LocalDate today) {
   final start = item.versions.first.effectiveFrom;
 
   return start.compareTo(from) > 0 ? start : from;
+}
+
+/// From when a change of the plan counts, see [changeFrom].
+String planScopeText(AppLocalizations texts, FeedView? feed) =>
+    feed?.canSpend.nextExpectedPayout == null ? texts.inPlan : texts.scopeNext;
+
+/// The day whose plan the open period has [today]. As on the server: until a
+/// late payout is confirmed, the one before it.
+LocalDate planDay(FeedView? feed, LocalDate today) {
+  final payout = feed?.canSpend.nextExpectedPayout;
+  final start = feed?.current.start;
+  final day = payout == null || today.compareTo(payout) < 0
+      ? today
+      : dayOf(DateTime(payout.year, payout.month, payout.day - 1));
+
+  return start != null && day.compareTo(start) < 0 ? start : day;
 }

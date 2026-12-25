@@ -7,13 +7,24 @@ import 'package:vektor_server/src/store/db.dart';
 String testDatabaseUrl() {
   final url = Platform.environment['TEST_DATABASE_URL'];
 
-  if (url == null || !Uri.parse(url).path.endsWith('_test')) {
+  if (url == null || !isTestDatabase(url)) {
     throw StateError(
       'TEST_DATABASE_URL must name a database that ends with _test',
     );
   }
 
   return url;
+}
+
+/// Whether the name of the database in [url], as the driver takes it, ends with
+/// `_test`: its `database` parameter would win over the path, and of a longer
+/// path it takes only the first part.
+bool isTestDatabase(String url) {
+  final uri = Uri.parse(url);
+
+  return !uri.queryParameters.containsKey('database') &&
+      uri.pathSegments.length == 1 &&
+      uri.pathSegments.single.endsWith('_test');
 }
 
 /// Leaves an empty `public` schema.

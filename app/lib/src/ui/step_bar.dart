@@ -29,6 +29,8 @@ class StepBar extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final rail = AppColors.of(context).rail;
     final muted = colorScheme.onSurfaceVariant;
+    // Else the title takes most of a small screen.
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 12, 2),
@@ -51,13 +53,19 @@ class StepBar extends StatelessWidget {
                       header: true,
                       child: WholeWords(
                         title,
-                        style: textTheme.headlineMedium!,
+                        style: isLarge
+                            ? textTheme.titleLarge!
+                            : textTheme.headlineMedium!,
                       ),
                     ),
                     if (subtitle case final subtitle?)
                       Text(
                         subtitle,
-                        style: textTheme.bodyMedium?.copyWith(color: muted),
+                        style:
+                            (isLarge
+                                    ? textTheme.bodySmall
+                                    : textTheme.bodyMedium)
+                                ?.copyWith(color: muted),
                       ),
                   ],
                 ),

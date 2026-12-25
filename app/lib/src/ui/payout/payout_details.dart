@@ -6,8 +6,8 @@ import '../app_card.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
 import '../money_text.dart';
+import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
-import '../plan/plan_item_text.dart';
 import '../savings/savings_text.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -23,6 +23,7 @@ class PayoutDetails extends StatelessWidget {
     required this.today,
     required this.isDelayed,
     required this.plan,
+    this.oneOffs,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class PayoutDetails extends StatelessWidget {
   final bool isDelayed;
 
   final List<PlanItem> plan;
+
+  /// Null until they are read.
+  final OneOffs? oneOffs;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +130,7 @@ class PayoutDetails extends StatelessWidget {
               child: _Deductions(
                 deductions: deductions,
                 plan: plan,
+                oneOffs: oneOffs,
                 today: today,
               ),
             ),
@@ -179,11 +184,13 @@ class _Deductions extends StatelessWidget {
   const _Deductions({
     required this.deductions,
     required this.plan,
+    required this.oneOffs,
     required this.today,
   });
 
   final List<PayoutDeduction> deductions;
   final List<PlanItem> plan;
+  final OneOffs? oneOffs;
   final LocalDate today;
 
   @override
@@ -243,7 +250,13 @@ class _Deductions extends StatelessWidget {
 
     if (kind == PayoutDeductionKind.events) {
       final event = eventOn(plan, id, date);
-      final day = occurrenceText(context, event, date, today: date);
+      final day = eventDayText(
+        context,
+        oneOffs,
+        ItemRef(id, date),
+        event,
+        today: date,
+      );
 
       return '${event?.name ?? texts.eventKind}, $day';
     }

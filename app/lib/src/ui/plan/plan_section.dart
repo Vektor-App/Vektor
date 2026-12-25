@@ -21,6 +21,7 @@ import 'events_card.dart';
 import 'everyday_card.dart';
 import 'income_screen.dart';
 import 'line_card.dart';
+import 'one_offs.dart';
 import 'payments_card.dart';
 import 'payout_setup_screen.dart';
 import 'plan_history_screen.dart';
@@ -57,154 +58,167 @@ class PlanSection extends StatelessWidget {
 
     return StreamBuilder(
       stream: data.planItems,
-      builder: (_, planItems) => FeedDataBuilder(
+      builder: (_, planItems) => OneOffBuilder(
         data: data,
-        timeZone: timeZone,
-        builder: (context, shown) {
-          final items = planItems.data;
-          if (shown == null || items == null) return Section(title: texts.plan);
+        builder: (_, oneOffs) => FeedDataBuilder(
+          data: data,
+          timeZone: timeZone,
+          builder: (context, shown) {
+            final items = planItems.data;
+            // Without them a form that is opened now would not offer a change for
+            // this period only.
+            if (shown == null || items == null || oneOffs == null) {
+              return Section(title: texts.plan);
+            }
 
-          final feed = shown.feed;
-          final today = dayOf(shown.now);
-          final schedule = planItemOf<IncomeSchedule>(items, today);
-          final income = planItemOf<ExpectedIncome>(items, today);
+            final feed = shown.feed;
+            final today = dayOf(shown.now);
+            final schedule = planItemOf<IncomeSchedule>(items, today);
+            final income = planItemOf<ExpectedIncome>(items, today);
 
-          // The next payout is the first one that a change can still reach.
-          final next = feed?.canSpend.nextExpectedPayout;
-          final total = PlanTotal.of(
-            items,
-            next == null || next.compareTo(today) < 0 ? today : next,
-          );
-          final start = schedule == null || income == null
-              ? EmptyState(
-                  title: texts.planStart,
-                  text: texts.planStartText,
-                  action: (
-                    label: texts.payoutsSetUp,
-                    onPressed: () => _open(
-                      context,
-                      PayoutSetupScreen(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
+            // The next payout is the first one that a change can still reach.
+            final next = feed?.canSpend.nextExpectedPayout;
+            final total = PlanTotal.of(
+              items,
+              next == null || next.compareTo(today) < 0 ? today : next,
+            );
+            final start = schedule == null || income == null
+                ? EmptyState(
+                    title: texts.planStart,
+                    text: texts.planStartText,
+                    action: (
+                      label: texts.payoutsSetUp,
+                      onPressed: () => _open(
+                        context,
+                        PayoutSetupScreen(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              : null;
-          final payouts = schedule == null && income == null
-              ? null
-              : AppCard(
-                  hasRows: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpace.inline,
-                    children: [
-                      if (schedule != null)
-                        _schedule(context, schedule, shown, today),
-                      if (income != null)
-                        _income(context, income, shown, today),
-                    ],
-                  ),
-                );
-          final payments = [
-            if (feed != null && feed.current.payments.isNotEmpty)
-              PeriodPayments(
-                feed: feed,
-                items: items,
-                today: today,
-                onOpen: (payment) => _open(
-                  context,
-                  PaymentScreen(
-                    data: data,
-                    currency: currency,
-                    timeZone: timeZone,
-                    itemId: payment.itemId,
-                    occurrence: payment.occurrence,
+                  )
+                : null;
+            final payouts = schedule == null && income == null
+                ? null
+                : AppCard(
+                    hasRows: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpace.inline,
+                      children: [
+                        if (schedule != null)
+                          _schedule(context, schedule, shown, today),
+                        if (income != null)
+                          _income(context, income, shown, today),
+                      ],
+                    ),
+                  );
+            final payments = [
+              if (feed != null && feed.current.payments.isNotEmpty)
+                PeriodPayments(
+                  feed: feed,
+                  items: items,
+                  today: today,
+                  onOpen: (payment) => _open(
+                    context,
+                    PaymentScreen(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      itemId: payment.itemId,
+                      occurrence: payment.occurrence,
+                    ),
                   ),
                 ),
+              PaymentsCard(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                items: items,
+                shown: shown,
               ),
-            PaymentsCard(
-              data: data,
-              currency: currency,
-              items: items,
-              shown: shown,
-            ),
-          ];
-          final amounts = [
-            EverydayCard(
-              data: data,
-              currency: currency,
-              item: planItemOf<EverydaySpending>(items, today),
-              shown: shown,
-            ),
-            LineCard(
+            ];
+            final amounts = [
+              EverydayCard(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                item: planItemOf<EverydaySpending>(items, today),
+                shown: shown,
+                oneOffs: oneOffs,
+              ),
+              LineCard(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                items: items,
+                shown: shown,
+                oneOffs: oneOffs,
+              ),
+            ];
+            final events = EventsCard(
               data: data,
               currency: currency,
               timeZone: timeZone,
               items: items,
               shown: shown,
-            ),
-          ];
-          final events = EventsCard(
-            data: data,
-            currency: currency,
-            items: items,
-            shown: shown,
-          );
-          final history = _HistoryCard(
-            data: data,
-            timeZone: timeZone,
-            today: today,
-          );
+              oneOffs: oneOffs,
+            );
+            final history = _HistoryCard(
+              data: data,
+              timeZone: timeZone,
+              today: today,
+            );
 
-          return LayoutBuilder(
-            builder: (context, constraints) =>
-                constraints.maxWidth < _twoColumnsFrom
-                ? Section(
-                    title: texts.plan,
-                    child: _Blocks([
-                      const _Note(),
-                      ?start,
-                      ?total,
-                      ?payouts,
-                      ...payments,
-                      ...amounts,
-                      events,
-                      history,
-                    ]),
-                  )
-                : Section(
-                    title: texts.plan,
-                    maxWidth: _twoColumnsFrom,
-                    child: _Blocks([
-                      const _Note(),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpace.cardPadding,
-                        children: [
-                          Expanded(
-                            child: ReadWhole(
-                              child: _Blocks([
-                                ?start,
-                                ?total,
-                                ?payouts,
-                                ...amounts,
-                                history,
-                              ]),
+            return LayoutBuilder(
+              builder: (context, constraints) =>
+                  constraints.maxWidth < _twoColumnsFrom
+                  ? Section(
+                      title: texts.plan,
+                      child: _Blocks([
+                        const _Note(),
+                        ?start,
+                        ?total,
+                        ?payouts,
+                        ...payments,
+                        ...amounts,
+                        events,
+                        history,
+                      ]),
+                    )
+                  : Section(
+                      title: texts.plan,
+                      maxWidth: _twoColumnsFrom,
+                      child: _Blocks([
+                        const _Note(),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpace.cardPadding,
+                          children: [
+                            Expanded(
+                              child: ReadWhole(
+                                child: _Blocks([
+                                  ?start,
+                                  ?total,
+                                  ?payouts,
+                                  ...amounts,
+                                  history,
+                                ]),
+                              ),
                             ),
-                          ),
-                          Expanded(
-                            child: ReadWhole(
-                              child: _Blocks([...payments, events]),
+                            Expanded(
+                              child: ReadWhole(
+                                child: _Blocks([...payments, events]),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ]),
-                  ),
-          );
-        },
+                          ],
+                        ),
+                      ]),
+                    ),
+            );
+          },
+        ),
       ),
     );
   }

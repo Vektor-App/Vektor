@@ -9,11 +9,13 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 import '../../support/payout.dart';
+import '../../support/savings.dart';
 import '../plan/plan_support.dart';
 import 'payout_support.dart';
 
 const _close = 'Close the period';
-const _added = 'It is planned for this period. Now make the transfer.';
+String _added(num amount, String name) =>
+    'Transfer ${amount.toStringAsFixed(2)} to “$name”';
 const _share = 'Share out the payout';
 
 /// Today is December 24, the payday. The plan of the new period needs 2,542.50.
@@ -78,6 +80,30 @@ void main() {
     expect(payload.containsKey('surplusTo'), isFalse);
     // The feed does not ask any more.
     expect(find.text('Confirm the payout'), findsNothing);
+  });
+
+  testApp('S-10 S-11 an event that was moved has its new day in the dialog', (
+    tester,
+    app,
+  ) async {
+    final (:ids, card: _) = addPayoutPlan(app.server, open: true);
+    app.server.setDeviation(
+      app.server.periods.single['id']! as String,
+      ItemRef(ids.gift, LocalDate(2026, 12, 9)),
+      MoveDate(LocalDate(2026, 12, 12)),
+    );
+    await app.show();
+    await app.signIn();
+    await app.tap(find.text('Confirm the payout'));
+    await app.waitFor(find.text('Received'));
+    await type(app, {'Received': '2500'});
+    await next(app, _close);
+    expect(find.text('Yearly event, Dec 12'), findsOneWidget);
+    await app.tap(inCard('Birthday gift', 'Carry over to the new period'));
+
+    await next(app, _share);
+    await app.waitFor(find.text('Birthday gift, Dec 12'));
+    expect(find.text('Birthday gift, Dec 9'), findsNothing);
   });
 
   testApp('S-10a AC-92 a dialog that is left changes nothing', (
@@ -244,7 +270,7 @@ void main() {
     expect(find.text('Enter how much to set aside.'), findsOneWidget);
     await type(app, {'How much to set aside': '50'});
     await app.tap(find.text('Add 50.00 to “Laptop” and confirm'));
-    await app.waitFor(find.text(_added));
+    await app.waitFor(find.text(_added(50, 'Laptop')));
     expect(find.text('The payout is confirmed'), findsNothing);
 
     expect(
@@ -572,7 +598,9 @@ void main() {
       await app.settle();
       await app.tap(find.text('Try again'));
       await app.waitFor(
-        find.text(hasSurplus ? _added : 'The payout is confirmed'),
+        hasSurplus
+            ? find.textContaining('Transfer 157.50 to')
+            : find.text('The payout is confirmed'),
       );
 
       expect(ids, hasLength(1));
@@ -581,6 +609,64 @@ void main() {
       expect(payload['surplusTo'], hasSurplus ? isNotNull : isNull);
     });
   }
+
+  testApp('S-10 AC-28 what a goal has paid for on the payday can be set aside '
+      'again', (tester, app) async {
+    final server = app.server;
+    final (:ids, card: _) = addPayoutPlan(server, open: true, inflow: 2700);
+    final laptop = SavingsTarget.goal(ids.laptop);
+    // 860 of 900 were there, and 200 of them paid for something today.
+    server.addOpening(laptop, 86000);
+    final spent = server.addTransaction(
+      ids.pillow,
+      -20000,
+      at: '2026-12-24T08:00:00.000Z',
+      on: '2026-12-24',
+    );
+    server
+      ..addTransfer(spent, FromGoal(ids.laptop))
+      ..take(spent, FromGoal(ids.laptop));
+    final usual = server.editFeed!;
+    server.editFeed = (feed) {
+      final view = usual(feed);
+
+      return FeedView(
+        rev: view.rev,
+        computedFor: view.computedFor,
+        current: view.current,
+        canSpend: view.canSpend,
+        payouts: view.payouts,
+        savings: [
+          for (final pot in view.savings)
+            pot.target == laptop
+                ? savingsOf(
+                    ids.laptop,
+                    ids.pillow,
+                    accumulated: 660,
+                    contribution: 100,
+                  )
+                : pot,
+        ],
+        suggestions: view.suggestions,
+      );
+    };
+    await app.show();
+    await app.signIn();
+    await app.tap(find.text('Confirm the payout'));
+    await app.waitFor(find.text('Received'));
+
+    // The period that closes had to add 40 only.
+    await next(app, _close);
+    expect(inCard('Laptop', '40.00'), findsOneWidget);
+    await next(app, _share);
+    // The plan of the new one adds the same 40, and there is room for 200 more.
+    expect(find.text('198.75 not allocated'), findsOneWidget);
+    await app.tap(find.text('Laptop').first);
+    await app.tap(find.text('Add 198.75 to “Laptop” and confirm'));
+    await app.waitFor(find.text(_added(198.75, 'Laptop')));
+
+    expect(payloadOf(app)['surplusTo'], Split(laptop, euros(198.75)).toJson());
+  });
 
   testApp('S-10 its own payout is not that of another device', (
     tester,
@@ -600,7 +686,7 @@ void main() {
     await type(app, {'Amount': '80'});
     await app.tap(find.text('Use this amount'));
     await app.tap(find.text('Add 177.50 to “Emergency cushion” and confirm'));
-    await app.waitFor(find.text(_added));
+    await app.waitFor(find.text(_added(177.5, 'Emergency cushion')));
 
     expect(find.textContaining('Another device'), findsNothing);
   });
@@ -629,7 +715,7 @@ void main() {
     await app.waitFor(
       find.text('Another device has confirmed this payout first'),
     );
-    expect(find.text(_added), findsNothing);
+    expect(find.textContaining('Transfer 157.50 to'), findsNothing);
   });
 
   Map<String, Object?> elsewhere(num amount) => {
@@ -745,6 +831,11 @@ void main() {
   ) async {
     await openDialog(app, open: true, inflow: 2500);
     await next(app, _close);
+    // Of three contributions only the first one says it.
+    expect(
+      find.text('The transfer is recorded with a day before Dec 24.'),
+      findsOneWidget,
+    );
     await app.tap(
       inCard('Emergency cushion', 'The transfer happened: enter it'),
     );
@@ -756,7 +847,7 @@ void main() {
     );
     // Today is of the new period already.
     expect(find.text('Dec 23, 12:00'), findsOneWidget);
-    expect(find.textContaining('a day before Dec 24'), findsWidgets);
+    expect(find.textContaining('a day before Dec 24'), findsOneWidget);
     await app.tap(find.text('Continue'));
     await app.tap(find.text('Save'));
     await app.waitFor(find.text(_close));

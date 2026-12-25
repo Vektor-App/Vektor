@@ -8,6 +8,7 @@ import '../app_card.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../plan/one_offs.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -103,12 +104,16 @@ class PayoutScreen extends StatelessWidget {
               else if (index < 0)
                 WarningBlock(tone: Tone.info, title: texts.payoutGone)
               else
-                PayoutDetails(
-                  feed: feed,
-                  index: index,
-                  today: today,
-                  isDelayed: index == 0 && day == PayoutDay.delayed,
-                  plan: planItems.data ?? const [],
+                OneOffBuilder(
+                  data: data,
+                  builder: (_, oneOffs) => PayoutDetails(
+                    feed: feed,
+                    index: index,
+                    today: today,
+                    isDelayed: index == 0 && day == PayoutDay.delayed,
+                    plan: planItems.data ?? const [],
+                    oneOffs: oneOffs,
+                  ),
                 ),
             ],
           );

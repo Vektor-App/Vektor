@@ -19,6 +19,7 @@ import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_expense.dart';
 import '../plan/date_field.dart';
+import '../plan/one_offs.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../step_bar.dart';
@@ -256,6 +257,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
   /// says.
   Future<void> _handleDone() async {
     final payouts = await widget.data.payouts.first;
+    final items = await widget.data.planItems.first;
     if (!mounted) return;
 
     if (payouts.any(_isMine)) {
@@ -263,12 +265,22 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
 
       return closeWith(
         context,
-        _sent!.surplusTo == null ? texts.payoutConfirmed : texts.payoutAdded,
+        _addedText(texts, items) ?? texts.payoutConfirmed,
       );
     }
 
     setState(() => _isSending = false);
   }
+
+  /// The transfer that is to make for the surplus. Null without one.
+  String? _addedText(AppLocalizations texts, List<PlanItem> items) =>
+      switch (_sent?.surplusTo) {
+        Split(:final target, :final amount) => texts.payoutAdded(
+          moneyText(context, amount),
+          targetName(texts, items, target),
+        ),
+        null => null,
+      };
 
   /// It was confirmed from this dialog.
   bool _isMine(ConfirmedPayout payout) =>
@@ -304,7 +316,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           payout: confirmed,
           today: dayOf(feedData.now),
           isMine: _isMine(confirmed),
-          hasSurplus: _sent?.surplusTo != null,
+          surplus: _addedText(texts, shown.items),
         );
       }
 
@@ -350,8 +362,14 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           child: switch (_step) {
             _Step.income => _buildIncome(shown, feed),
             _Step.none => _buildNone(shown, feed),
-            _Step.close => _buildClose(shown, feed),
-            _Step.share => _buildShare(shown, feed),
+            _Step.close => OneOffBuilder(
+              data: widget.data,
+              builder: (_, oneOffs) => _buildClose(shown, feed, oneOffs),
+            ),
+            _Step.share => OneOffBuilder(
+              data: widget.data,
+              builder: (_, oneOffs) => _buildShare(shown, feed, oneOffs),
+            ),
           },
         ),
       );
@@ -533,7 +551,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
   }
 
   /// What the period leaves (UC-9.2).
-  Widget _buildClose(PayoutData data, FeedView feed) {
+  Widget _buildClose(PayoutData data, FeedView feed, OneOffs? oneOffs) {
     final texts = AppLocalizations.of(context);
     final PayoutData(:shown, :items) = data;
     final ConfirmPayoutScreen(:currency, :timeZone) = widget;
@@ -545,6 +563,9 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
     final last = dayBefore(actual);
     String text(LocalDate day) => dayText(context, day, today: today);
     final views = {for (final view in feed.savings) view.itemId: view};
+    final firstContribution = open
+        .where((item) => item.kind == PayoutDeductionKind.contributions)
+        .firstOrNull;
 
     return ScreenLayout(
       header: _header(
@@ -590,10 +611,12 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
             key: ValueKey(item.ref),
             item: item,
             plan: items,
+            oneOffs: oneOffs,
             view: views[item.ref.itemId],
             mark: _marks[item.ref],
             today: today,
             actual: actual,
+            hasHint: item == firstContribution,
             onMark: (mark) => setState(
               () => mark == null
                   ? _marks.remove(item.ref)
@@ -629,7 +652,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
   }
 
   /// Where the money goes (UC-9.3), and the only button that saves.
-  Widget _buildShare(PayoutData data, FeedView feed) {
+  Widget _buildShare(PayoutData data, FeedView feed, OneOffs? oneOffs) {
     final texts = AppLocalizations.of(context);
     final PayoutData(:shown, :items) = data;
     final today = dayOf(shown.now);
@@ -801,6 +824,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
             AllocationCard(
               allocation: allocation,
               plan: items,
+              oneOffs: oneOffs,
               onEdit: _handleEdit,
             ),
           ],
@@ -960,7 +984,7 @@ class _Confirmed extends StatelessWidget {
     required this.payout,
     required this.today,
     required this.isMine,
-    required this.hasSurplus,
+    required this.surplus,
   });
 
   final UserData data;
@@ -972,8 +996,8 @@ class _Confirmed extends StatelessWidget {
   /// It says what was sent from here.
   final bool isMine;
 
-  /// It sets something aside, which has to be transferred.
-  final bool hasSurplus;
+  /// What has to be transferred for it.
+  final String? surplus;
 
   @override
   Widget build(BuildContext context) {
@@ -1014,10 +1038,7 @@ class _Confirmed extends StatelessWidget {
                       moneyText(context, amount),
                       day,
                     ),
-              if (!isMine)
-                texts.payoutElsewhereText
-              else if (hasSurplus)
-                texts.payoutAdded,
+              if (!isMine) texts.payoutElsewhereText else ?surplus,
             ].join(' '),
           ),
         ),

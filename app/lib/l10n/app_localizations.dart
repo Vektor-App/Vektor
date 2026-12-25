@@ -135,6 +135,12 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get tryAgain;
 
+  /// No description provided for @tryAgainOther.
+  ///
+  /// In en, this message translates to:
+  /// **'It sends “{action}” again.'**
+  String tryAgainOther(String action);
+
   /// No description provided for @back.
   ///
   /// In en, this message translates to:
@@ -3909,6 +3915,12 @@ abstract class AppLocalizations {
   /// **'{day}, spent {spent} of {planned}'**
   String breakdownSpentOf(String day, String spent, String planned);
 
+  /// No description provided for @breakdownSetAside.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside {done} of {planned}'**
+  String breakdownSetAside(String done, String planned);
+
   /// No description provided for @breakdownLine.
   ///
   /// In en, this message translates to:
@@ -5370,7 +5382,7 @@ abstract class AppLocalizations {
   /// No description provided for @payoutTransferHint.
   ///
   /// In en, this message translates to:
-  /// **'Give it a day before {date}: from that day on it counts for the new period.'**
+  /// **'The transfer is recorded with a day before {date}.'**
   String payoutTransferHint(String date);
 
   /// No description provided for @payoutCatchUp.
@@ -5850,8 +5862,14 @@ abstract class AppLocalizations {
   /// No description provided for @payoutAdded.
   ///
   /// In en, this message translates to:
-  /// **'It is planned for this period. Now make the transfer.'**
-  String get payoutAdded;
+  /// **'Transfer {amount} to “{name}”'**
+  String payoutAdded(String amount, String name);
+
+  /// No description provided for @payoutCutsUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'The cuts are taken back'**
+  String get payoutCutsUndone;
 
   /// No description provided for @payoutChangeLeave.
   ///
@@ -6140,6 +6158,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Later changes of the plan do not change this page.'**
   String get closedNote;
+
+  /// No description provided for @scopeWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What to change?'**
+  String get scopeWhat;
+
+  /// No description provided for @scopeNext.
+  ///
+  /// In en, this message translates to:
+  /// **'From the next payout'**
+  String get scopeNext;
+
+  /// No description provided for @inPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'In the plan'**
+  String get inPlan;
+
+  /// No description provided for @scopeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {date}'**
+  String scopeOnly(String date);
+
+  /// No description provided for @scopeShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it'**
+  String get scopeShow;
+
+  /// No description provided for @eventMovedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'This time it is moved to {date}'**
+  String eventMovedNow(String date);
+
+  /// No description provided for @eventSkippedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'This time it is skipped'**
+  String get eventSkippedNow;
+
+  /// No description provided for @oneOffBackToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the plan: {amount}'**
+  String oneOffBackToPlan(String amount);
+
+  /// No description provided for @potSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped'**
+  String get potSkipped;
+
+  /// No description provided for @breakdownNotSubtracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not subtracted in this period'**
+  String get breakdownNotSubtracted;
+
+  /// No description provided for @oneOffPeriodOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for this period'**
+  String get oneOffPeriodOnly;
+
+  /// No description provided for @oneOffTimeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this time'**
+  String get oneOffTimeOnly;
+
+  /// No description provided for @oneOffFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for {from} – {to}'**
+  String oneOffFor(String from, String to);
+
+  /// No description provided for @oneOffUntilPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Only until the next payout comes'**
+  String get oneOffUntilPayout;
+
+  /// No description provided for @oneOffPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'This period'**
+  String get oneOffPeriod;
+
+  /// No description provided for @oneOffTime.
+  ///
+  /// In en, this message translates to:
+  /// **'This time'**
+  String get oneOffTime;
+
+  /// No description provided for @oneOffMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get oneOffMove;
+
+  /// No description provided for @oneOffSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get oneOffSkip;
+
+  /// No description provided for @oneOffAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Another amount'**
+  String get oneOffAmount;
+
+  /// No description provided for @oneOffNewDay.
+  ///
+  /// In en, this message translates to:
+  /// **'New date'**
+  String get oneOffNewDay;
+
+  /// No description provided for @oneOffReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason, if you like'**
+  String get oneOffReason;
+
+  /// No description provided for @oneOffMoveEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the event'**
+  String get oneOffMoveEvent;
+
+  /// No description provided for @oneOffSkipPot.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this contribution'**
+  String get oneOffSkipPot;
+
+  /// No description provided for @oneOffSkipThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip it this time'**
+  String get oneOffSkipThis;
+
+  /// No description provided for @oneOffMovesTo.
+  ///
+  /// In en, this message translates to:
+  /// **'It moves to the period from {date}'**
+  String oneOffMovesTo(String date);
+
+  /// No description provided for @oneOffMovesLater.
+  ///
+  /// In en, this message translates to:
+  /// **'It moves to a later period'**
+  String get oneOffMovesLater;
+
+  /// No description provided for @oneOffStays.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays in this period'**
+  String get oneOffStays;
+
+  /// No description provided for @oneOffYears.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan for the next years does not change.'**
+  String get oneOffYears;
+
+  /// No description provided for @oneOffPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan does not change'**
+  String get oneOffPlan;
+
+  /// No description provided for @oneOffNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is kept for it in this period'**
+  String get oneOffNothing;
+
+  /// No description provided for @oneOffAgainFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {date} it is as in the plan: {amount}.'**
+  String oneOffAgainFrom(String date, String amount);
+
+  /// No description provided for @oneOffAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'After the next payout it is as in the plan: {amount}.'**
+  String oneOffAgain(String amount);
+
+  /// No description provided for @oneOffNextPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'The next payments stay as they are in the plan.'**
+  String get oneOffNextPayments;
+
+  /// No description provided for @oneOffNextContributions.
+  ///
+  /// In en, this message translates to:
+  /// **'The next contributions stay as they are in the plan.'**
+  String get oneOffNextContributions;
+
+  /// No description provided for @oneOffGoalLater.
+  ///
+  /// In en, this message translates to:
+  /// **'The goal may be reached later.'**
+  String get oneOffGoalLater;
+
+  /// No description provided for @oneOffCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The next contributions get larger, to be in time.'**
+  String get oneOffCatchUp;
+
+  /// No description provided for @oneOffLighter.
+  ///
+  /// In en, this message translates to:
+  /// **'The next contributions get smaller.'**
+  String get oneOffLighter;
+
+  /// No description provided for @oneOffDeposited.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is set aside already, it stays there.'**
+  String oneOffDeposited(String amount);
+
+  /// No description provided for @oneOffTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} more than is left of the payout'**
+  String oneOffTooMuch(String amount);
+
+  /// No description provided for @oneOffTooMuchText.
+  ///
+  /// In en, this message translates to:
+  /// **'Then there is less to spend.'**
+  String get oneOffTooMuchText;
+
+  /// No description provided for @oneOffNowSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'It is skipped in this period'**
+  String get oneOffNowSkipped;
+
+  /// No description provided for @oneOffNowAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Now {amount}, in the plan {planned}'**
+  String oneOffNowAmount(String amount, String planned);
+
+  /// No description provided for @oneOffMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved from {from} to {to}'**
+  String oneOffMoved(String from, String to);
+
+  /// No description provided for @oneOffBackTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move it back to {date}'**
+  String oneOffBackTo(String date);
+
+  /// No description provided for @oneOffSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, only for this period'**
+  String get oneOffSaved;
+
+  /// No description provided for @oneOffGone.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be changed in this period now'**
+  String get oneOffGone;
+
+  /// No description provided for @oneOffGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is paid or skipped already, or a new period has begun. Go back and look again.'**
+  String get oneOffGoneText;
+
+  /// No description provided for @oneOffRowSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped in this period'**
+  String get oneOffRowSkipped;
+
+  /// No description provided for @oneOffRowAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'in this period {amount}'**
+  String oneOffRowAmount(String amount);
+
+  /// No description provided for @oneOffRowMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'moved to {date}'**
+  String oneOffRowMoved(String date);
 
   /// No description provided for @ruleAnyHint.
   ///

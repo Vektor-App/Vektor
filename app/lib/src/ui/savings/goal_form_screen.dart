@@ -35,6 +35,7 @@ class GoalFormScreen extends StatefulWidget {
     this.kind,
     this.date,
     this.isAmountFirst = false,
+    this.scope,
     super.key,
   });
 
@@ -57,6 +58,9 @@ class GoalFormScreen extends StatefulWidget {
 
   /// Begins with the amount, to change that.
   final bool isAmountFirst;
+
+  /// The question what to change, see `ChangeScope`. Null: it was not asked.
+  final Widget? scope;
 
   @override
   State<GoalFormScreen> createState() => _GoalFormScreenState();
@@ -193,6 +197,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
           finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
+            ?widget.scope,
             SunBlock(
               child: AmountField(
                 label: texts.potAmount,

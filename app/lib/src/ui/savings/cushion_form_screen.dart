@@ -30,6 +30,7 @@ class CushionFormScreen extends StatefulWidget {
     required this.currency,
     required this.timeZone,
     this.item,
+    this.scope,
     super.key,
   });
 
@@ -43,6 +44,9 @@ class CushionFormScreen extends StatefulWidget {
 
   /// The cushion to change, with all its versions. Null: there is none yet.
   final PlanItem? item;
+
+  /// The question what to change, see `ChangeScope`. Null: it was not asked.
+  final Widget? scope;
 
   @override
   State<CushionFormScreen> createState() => _CushionFormScreenState();
@@ -163,6 +167,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
           finalRefusal: (error) => planRefusal(texts, error),
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
+            ?widget.scope,
             SunBlock(
               child: AmountField(
                 label: texts.cushionSize,

@@ -278,6 +278,30 @@ void main() {
     await app.waitFor(find.text('Nothing has been set aside yet.'));
   });
 
+  testApp('after a lost answer "just a transfer" is what is sent again', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    transfer(app, ids);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Change where it goes'));
+    await app.waitFor(find.text('Where does it go?'));
+    await type(app, {'Laptop': '70', 'Emergency cushion': '30'});
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.tap(find.text('Just a transfer, not for savings'));
+    await app.waitFor(find.text('Try again'));
+    app.clock.advance(const Duration(minutes: 7));
+    app.server.change();
+    await app.settle();
+    await app.tap(find.text('Try again'));
+    await app.waitFor(find.text('The transfer is saved'));
+
+    expect(app.server.applied, hasLength(1));
+    expect(payloadOf(app)['assignment'], const OwnTransfer().toJson());
+  });
+
   testApp('a transfer stays on its account when the pot has moved', (
     tester,
     app,

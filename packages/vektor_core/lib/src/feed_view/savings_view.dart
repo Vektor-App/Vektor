@@ -25,6 +25,7 @@ class SavingsView {
     required this.size,
     this.date,
     required this.contribution,
+    this.planned,
     required this.deposited,
     required this.left,
     this.payoutsLeft,
@@ -47,6 +48,7 @@ class SavingsView {
       size: fields.required('size', readTotal),
       date: fields.optional('date', readDate),
       contribution: fields.required('contribution', readTotal),
+      planned: fields.optional('planned', readTotal),
       deposited: fields.required('deposited', readTotal),
       left: fields.required('left', readTotal),
       payoutsLeft: fields.optional('payoutsLeft', readInt),
@@ -72,6 +74,10 @@ class SavingsView {
 
   /// Planned for the current period. The initial one has none: 0.
   final Money contribution;
+
+  /// [contribution] without the changes of this period only. An older server
+  /// does not send it.
+  final Money? planned;
 
   /// The transfers of the current period.
   final Money deposited;
@@ -99,6 +105,7 @@ class SavingsView {
     'size': size.toJson(),
     'date': ?date?.toString(),
     'contribution': contribution.toJson(),
+    'planned': ?planned?.toJson(),
     'deposited': deposited.toJson(),
     'left': left.toJson(),
     'payoutsLeft': ?payoutsLeft,

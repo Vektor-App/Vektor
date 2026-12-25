@@ -36,6 +36,57 @@ void main() {
     return plan;
   }
 
+  testApp('S-10 S-11 an event that was moved has its new day on the page', (
+    tester,
+    app,
+  ) async {
+    final plan = addPayoutPlan(app.server);
+    final server = app.server;
+    final gift = ItemRef(plan.ids.gift, LocalDate(2026, 12, 9));
+    server
+      ..setDeviation(
+        server.periods.single['id']! as String,
+        gift,
+        MoveDate(LocalDate(2026, 12, 12)),
+      )
+      ..editFeed = (feed) {
+        final view = withAllocation(feed, plan.ids, euros(2600));
+
+        return FeedView(
+          rev: view.rev,
+          computedFor: view.computedFor,
+          current: CurrentPeriodView(
+            kind: view.current.kind,
+            start: view.current.start,
+            allocation: AllocationView(
+              payout: euros(2600),
+              deductions: [
+                PayoutDeduction(
+                  kind: PayoutDeductionKind.events,
+                  amount: euros(-150),
+                  items: [
+                    CanSpendItem(
+                      id: gift.itemId,
+                      amount: euros(-150),
+                      occurrence: gift.occurrence,
+                    ),
+                  ],
+                ),
+              ],
+              free: euros(2450),
+            ),
+          ),
+          canSpend: view.canSpend,
+          payouts: view.payouts,
+          savings: view.savings,
+        );
+      };
+    await app.show();
+    await app.signIn();
+    await app.tap(find.text('Payout on Nov 24'));
+    await app.waitFor(find.text('Birthday gift, Dec 12'));
+  });
+
   testApp('S-10 the cuts can be accepted later, each once', (
     tester,
     app,
@@ -70,9 +121,7 @@ void main() {
     app.server.losesSync = false;
     await app.goOnline();
     await app.tap(find.text('Try again'));
-    await app.waitFor(
-      find.text('It is planned for this period. Now make the transfer.'),
-    );
+    await app.waitFor(find.text('Transfer 157.50 to “Emergency cushion”'));
 
     expect(sent.toSet(), hasLength(1));
     expect(app.server.applied, hasLength(1));
@@ -216,9 +265,19 @@ void main() {
   }
 
   /// "No payout" on November 24, 1,900 came today.
-  Future<String> openDelayed(AppHarness app) async {
+  /// [hasCuts]: the food was cut for it.
+  Future<String> openDelayed(AppHarness app, {bool hasCuts = false}) async {
     final (:ids, :card) = addPayoutPlan(app.server);
     final server = app.server;
+    if (hasCuts) {
+      server.setDeviation(
+        server.periods.last['id']! as String,
+        ItemRef(ids.everyday),
+        SetAmount(euros(400)),
+        isCut: true,
+      );
+    }
+
     server.payouts.single
       ..['amount'] = 0
       ..['no_payout'] = true;
@@ -260,7 +319,37 @@ void main() {
 
     expect(payloadOf(app), {'transactionId': inflow, 'isPayout': true});
     expect(find.text('Short by 642.50'), findsOneWidget);
+    expect(find.text('The cuts are taken back'), findsNothing);
   });
+
+  for (final isLost in [false, true]) {
+    final how = isLost ? ', also after a lost answer' : '';
+    testApp('S-10 AC-91 a late payout says that the cuts are taken back$how', (
+      tester,
+      app,
+    ) async {
+      await openDelayed(app, hasCuts: true);
+      if (isLost) loseAnswer(app);
+      await app.submit();
+
+      if (isLost) {
+        await app.waitFor(find.text('Server unavailable'));
+        // The rows have no cuts any more.
+        app.clock.advance(const Duration(minutes: 7));
+        app.server
+          ..losesSync = false
+          ..change();
+        await app.goOnline();
+        await app.settle();
+        await app.submit();
+      }
+
+      await app.waitFor(find.text('The cuts are taken back'));
+
+      expect(find.text('Correct the amount'), findsOneWidget);
+      expect(app.server.applied, hasLength(1));
+    });
+  }
 
   testApp('S-10 AC-93 a payout that came after all is corrected from 0', (
     tester,

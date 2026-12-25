@@ -35,6 +35,7 @@ class PaymentFormScreen extends StatefulWidget {
     required this.feed,
     required this.from,
     this.item,
+    this.scope,
     super.key,
   });
 
@@ -57,6 +58,9 @@ class PaymentFormScreen extends StatefulWidget {
 
   /// The payment to change, with all its versions. Null: a new one.
   final PlanItem? item;
+
+  /// The question what to change, see `ChangeScope`. Null: it was not asked.
+  final Widget? scope;
 
   @override
   State<PaymentFormScreen> createState() => _PaymentFormScreenState();
@@ -206,6 +210,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
               ),
             ),
       builder: (errorOf, _) => [
+        ?widget.scope,
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
         SunBlock(

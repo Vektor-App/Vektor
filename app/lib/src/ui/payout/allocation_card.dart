@@ -9,8 +9,8 @@ import '../control.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
 import '../money_text.dart';
+import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
-import '../plan/plan_item_text.dart';
 import '../savings/savings_text.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -118,12 +118,16 @@ class AllocationCard extends StatefulWidget {
   const AllocationCard({
     required this.allocation,
     required this.plan,
+    required this.oneOffs,
     this.onEdit,
     super.key,
   });
 
   final AllocationView allocation;
   final List<PlanItem> plan;
+
+  /// Null until they are read.
+  final OneOffs? oneOffs;
 
   /// Null: the amounts are only shown.
   final void Function(CanSpendItem item, String name)? onEdit;
@@ -179,7 +183,13 @@ class _AllocationCardState extends State<AllocationCard> {
               for (final item in items)
                 _row(
                   item,
-                  allocationItemName(context, widget.plan, kind, item),
+                  allocationItemName(
+                    context,
+                    widget.plan,
+                    kind,
+                    item,
+                    oneOffs: widget.oneOffs,
+                  ),
                   offers[ItemRef(item.id, item.occurrence)],
                   onEdit,
                 ),
@@ -220,13 +230,14 @@ const _rowPadding = EdgeInsets.symmetric(
   vertical: 4,
 );
 
-/// `Laptop`, `Gym, Dec 10`.
+/// `Laptop`, `Gym, Dec 10`. An event that was moved has the day of [oneOffs].
 String allocationItemName(
   BuildContext context,
   List<PlanItem> plan,
   PayoutDeductionKind kind,
-  CanSpendItem item,
-) {
+  CanSpendItem item, {
+  OneOffs? oneOffs,
+}) {
   final texts = AppLocalizations.of(context);
   final date = item.occurrence;
 
@@ -241,7 +252,7 @@ String allocationItemName(
     },
     PayoutDeductionKind.events when date != null =>
       '${eventOn(plan, item.id, date)?.name ?? texts.eventKind}, '
-          '${occurrenceText(context, eventOn(plan, item.id, date), date, today: date)}',
+          '${eventDayText(context, oneOffs, ItemRef(item.id, date), eventOn(plan, item.id, date), today: date)}',
     PayoutDeductionKind.contributions => potName(texts, plan, item.id),
     _ => deductionText(texts, kind),
   };

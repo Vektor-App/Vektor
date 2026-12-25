@@ -15,6 +15,7 @@ import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../history/history_builder.dart';
 import '../money_text.dart';
+import '../plan/one_off_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -217,6 +218,18 @@ class _PaymentFormState extends State<_PaymentForm> {
     if (chosen != null && mounted) setState(() => _chosen = chosen);
   }
 
+  void _handleAmount() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => OneOffScreen(
+        data: widget.data,
+        currency: widget.currency,
+        timeZone: widget.timeZone,
+        itemId: payment.itemId,
+        occurrence: payment.occurrence,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -279,6 +292,12 @@ class _PaymentFormState extends State<_PaymentForm> {
         ),
         _ => null,
       },
+      secondary: isUnpaid && !isAhead
+          ? ({required mayBeApplied}) => TextButton(
+              onPressed: mayBeApplied ? null : _handleAmount,
+              child: Text(texts.oneOffAmount),
+            )
+          : null,
       builder: (_, _) => [
         ?offline,
         _State(

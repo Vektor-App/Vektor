@@ -36,6 +36,7 @@ class PeriodAmountScreen extends StatefulWidget {
     this.item,
     this.amount,
     this.reserve,
+    this.scope,
     super.key,
   });
 
@@ -63,6 +64,9 @@ class PeriodAmountScreen extends StatefulWidget {
   /// Where the reserve is kept, asked together with the first amount of the
   /// line.
   final ReserveChoice? reserve;
+
+  /// The question what to change, see `ChangeScope`. Null: it was not asked.
+  final Widget? scope;
 
   @override
   State<PeriodAmountScreen> createState() => _PeriodAmountScreenState();
@@ -149,6 +153,7 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
       :feed,
       :item,
       :reserve,
+      :scope,
     ) = widget;
     final isLine = kind == PeriodAmount.line;
     final amount = AmountField.parse(_amount.text, currency);
@@ -202,6 +207,7 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
       fieldErrors: {'reason': texts.planReasonRefused},
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, submit) => [
+        ?scope,
         SunBlock(
           child: AmountField(
             label: texts.everydayEach,

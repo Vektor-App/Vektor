@@ -2817,7 +2817,15 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String splitToAlone(String account) {
+    return 'На счёт $account';
+  }
+
+  @override
   String get splitMoved => 'Переведено в накопления';
+
+  @override
+  String get splitAside => 'Отложено';
 
   @override
   String splitFrom(String account, String date) {
@@ -2839,7 +2847,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String splitOver(String amount) {
-    return 'Это на $amount больше перевода.';
+    return 'Это на $amount больше, чем есть.';
   }
 
   @override
@@ -2847,6 +2855,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get splitSaved => 'Перевод сохранён';
+
+  @override
+  String get splitSavedAlone => 'Сохранено';
 
   @override
   String get splitUnconfirmed =>
@@ -2929,6 +2940,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get originOwn => 'Перевод со своего счёта';
+
+  @override
+  String get originOwnHint => 'Засчитается как взнос этого периода.';
 
   @override
   String get originOutside => 'Деньги извне';

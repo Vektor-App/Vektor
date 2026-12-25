@@ -21,13 +21,14 @@ String _addCredit(
   SavingsIds ids, {
   MoneyOrigin? from,
   bool isByRule = false,
+  String on = '2026-12-20',
 }) {
   final server = app.server;
   final id = server.addTransaction(
     ids.pillow,
     10000,
-    at: '2026-12-20T10:00:00.000Z',
-    on: '2026-12-20',
+    at: '${on}T10:00:00.000Z',
+    on: on,
   );
   final transfer = server.addTransfer(
     id,
@@ -90,6 +91,11 @@ void main() {
     expect(_chosen(_outside), findsNothing);
     expect(app.canSubmit, isFalse);
     expect(find.text('Say where the money is from.'), findsOneWidget);
+    // Whether it is a transfer is not said yet.
+    expect(find.text('To Pillow'), findsOneWidget);
+    expect(find.text('Set aside'), findsOneWidget);
+    expect(find.textContaining('ransfer to'), findsNothing);
+    expect(find.text('Moved to savings'), findsNothing);
 
     await app.tap(find.text(_outside));
     expect(
@@ -100,7 +106,7 @@ void main() {
       findsOneWidget,
     );
     await app.submit();
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
     expect(payloadOf(app), {
       'transactionId': id,
       'assignment': assignment(ids, MoneyOrigin.outside),
@@ -113,7 +119,7 @@ void main() {
     expect(_chosen(_outside), findsOneWidget);
     await app.tap(find.text(_own));
     await app.submit();
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
     expect(payloadOf(app)['assignment'], assignment(ids, MoneyOrigin.own));
     await app.waitFor(find.text('Transfer'));
     expect(find.text(_outside), findsNothing);
@@ -129,7 +135,7 @@ void main() {
 
     await app.tap(find.text(_outside));
     await app.submit();
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
     expect(payloadOf(app)['assignment'], assignment(ids, MoneyOrigin.outside));
   });
 
@@ -151,11 +157,59 @@ void main() {
     );
     await openSplit(app);
     expect(find.text('Where is the money from?'), findsNothing);
+    expect(find.text('Transfer to Pillow'), findsOneWidget);
+    expect(find.text('Moved to savings'), findsOneWidget);
     expect(app.canSubmit, isTrue);
 
     await app.tap(find.text('Open the transaction'));
     await app.waitFor(find.text('Source'));
     expect(find.text('Money from'), findsNothing);
+  });
+
+  group('S-7k a transfer from an own account counts as a contribution', () {
+    final hint = find.text('It counts as a contribution of this period.');
+
+    testApp('of the open period', (tester, app) async {
+      _addCredit(app, add(app));
+      await openSplit(app);
+      expect(hint, findsNothing);
+
+      await app.tap(find.text(_own));
+      expect(hint, findsOneWidget);
+
+      await app.tap(find.text(_outside));
+      expect(hint, findsNothing);
+    });
+
+    testApp('but not in a closed one', (tester, app) async {
+      _addCredit(app, add(app), on: '2026-11-14');
+      await openSplit(app);
+      await app.tap(find.text(_own));
+      expect(_chosen(_own), findsOneWidget);
+      expect(hint, findsNothing);
+    });
+
+    testApp('and not when a part has no contribution', (tester, app) async {
+      final ids = add(app);
+      app.server.editFeed = (feed) => withSavings(withForecast(feed), [
+        for (final view in viewsOf(ids))
+          if (view.itemId == ids.laptop)
+            savingsOf(ids.laptop, ids.pillow, accumulated: 900)
+          else
+            view,
+      ]);
+      _addCredit(app, ids);
+      await openSplit(app);
+      await app.tap(find.text(_own));
+      expect(_chosen(_own), findsOneWidget);
+      expect(hint, findsNothing);
+
+      await type(app, {'Laptop': '60', 'Emergency cushion': '40'});
+      expect(hint, findsNothing);
+
+      await type(app, {'Laptop': '', 'Emergency cushion': '100'});
+      expect(hint, findsOneWidget);
+    });
   });
 
   testApp('S-7k after a lost answer the same one is sent again', (
@@ -181,7 +235,7 @@ void main() {
     await app.goOnline();
     await app.settle();
     await app.tap(find.text('Try again'));
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
     expect(app.server.applied, hasLength(1));
     expect(payloadOf(app)['assignment'], assignment(ids, MoneyOrigin.outside));
   });
@@ -204,7 +258,15 @@ void main() {
       );
       expect(
         find.textContaining('transfer between your accounts'),
-        from == MoneyOrigin.outside ? findsNothing : findsWidgets,
+        answer == 'my own account' ? findsWidgets : findsNothing,
+      );
+      expect(
+        find.text('Set aside'),
+        from == null ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Transfer'),
+        from == MoneyOrigin.own ? findsOneWidget : findsNothing,
       );
 
       final next = from == MoneyOrigin.outside ? _own : _outside;
@@ -303,7 +365,7 @@ void main() {
     await openSplit(app);
     await type(app, {'Laptop': '60', 'Emergency cushion': '40'});
     await app.submit();
-    await app.waitFor(find.text('The transfer is saved'));
+    await app.waitFor(find.text('Saved'));
     expect((payloadOf(app)['assignment']! as Map)['from'], 'outside');
   });
 

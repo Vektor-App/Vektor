@@ -4587,11 +4587,23 @@ abstract class AppLocalizations {
   /// **'Transfer to {account}'**
   String splitTo(String account);
 
+  /// No description provided for @splitToAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'To {account}'**
+  String splitToAlone(String account);
+
   /// No description provided for @splitMoved.
   ///
   /// In en, this message translates to:
   /// **'Moved to savings'**
   String get splitMoved;
+
+  /// No description provided for @splitAside.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside'**
+  String get splitAside;
 
   /// No description provided for @splitFrom.
   ///
@@ -4620,7 +4632,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitOver.
   ///
   /// In en, this message translates to:
-  /// **'It is {amount} more than the transfer.'**
+  /// **'It is {amount} more than there is.'**
   String splitOver(String amount);
 
   /// No description provided for @splitPlain.
@@ -4634,6 +4646,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The transfer is saved'**
   String get splitSaved;
+
+  /// No description provided for @splitSavedAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get splitSavedAlone;
 
   /// No description provided for @splitUnconfirmed.
   ///
@@ -4766,6 +4784,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A transfer from my own account'**
   String get originOwn;
+
+  /// No description provided for @originOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts as a contribution of this period.'**
+  String get originOwnHint;
 
   /// No description provided for @originOutside.
   ///

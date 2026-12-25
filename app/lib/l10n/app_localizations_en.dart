@@ -2821,7 +2821,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String splitToAlone(String account) {
+    return 'To $account';
+  }
+
+  @override
   String get splitMoved => 'Moved to savings';
+
+  @override
+  String get splitAside => 'Set aside';
 
   @override
   String splitFrom(String account, String date) {
@@ -2843,7 +2851,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String splitOver(String amount) {
-    return 'It is $amount more than the transfer.';
+    return 'It is $amount more than there is.';
   }
 
   @override
@@ -2851,6 +2859,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitSaved => 'The transfer is saved';
+
+  @override
+  String get splitSavedAlone => 'Saved';
 
   @override
   String get splitUnconfirmed =>
@@ -2933,6 +2944,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get originOwn => 'A transfer from my own account';
+
+  @override
+  String get originOwnHint => 'It counts as a contribution of this period.';
 
   @override
   String get originOutside => 'Money from outside';

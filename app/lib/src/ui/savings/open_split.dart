@@ -51,6 +51,7 @@ Future<void> openSplit(
         },
         asksOrigin: isAlone(transfer),
         origin: originOf(transfer),
+        isOfOpenPeriod: isOfOpenPeriod(shown.feed!, side.occurredOn),
         command: (id, assignment) => Assign(
           id,
           transactionId: side.id,
@@ -63,3 +64,11 @@ Future<void> openSplit(
     ),
   );
 }
+
+/// Whether what was set aside on [day] is of the open period, and that one has
+/// contributions.
+bool isOfOpenPeriod(FeedView feed, LocalDate day) => switch (feed.current) {
+  CurrentPeriodView(kind: PeriodKind.regular, :final start?) =>
+    day.compareTo(start) >= 0,
+  _ => false,
+};

@@ -2052,7 +2052,16 @@
       }
     }
   },
+  "splitToAlone": "To {account}",
+  "@splitToAlone": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "splitMoved": "Moved to savings",
+  "splitAside": "Set aside",
   "splitFrom": "From {account}, {date}",
   "@splitFrom": {
     "placeholders": {
@@ -2081,7 +2090,7 @@
       }
     }
   },
-  "splitOver": "It is {amount} more than the transfer.",
+  "splitOver": "It is {amount} more than there is.",
   "@splitOver": {
     "placeholders": {
       "amount": {
@@ -2091,6 +2100,7 @@
   },
   "splitPlain": "Just a transfer, not for savings",
   "splitSaved": "The transfer is saved",
+  "splitSavedAlone": "Saved",
   "splitUnconfirmed": "It may have been saved already. Try again to find out: it will not be saved twice.",
   "entryTransfer": "Transfer",
   "entryFrom": "From account",
@@ -2155,6 +2165,7 @@
   "savingsUnnamed": "Savings pot",
   "originAsk": "Where is the money from?",
   "originOwn": "A transfer from my own account",
+  "originOwnHint": "It counts as a contribution of this period.",
   "originOutside": "Money from outside",
   "originOutsideHint": "It does not replace the contribution from the payout: that one stays until the goal is reached.",
   "originMissing": "Say where the money is from.",

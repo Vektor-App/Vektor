@@ -255,7 +255,9 @@ class TransactionScreen extends StatelessWidget {
                               ? isTaken(purpose)
                                     ? texts.spentLocked
                                     : purpose is ToSavings &&
-                                          purpose.isFromOutside
+                                          transfer != null &&
+                                          isAlone(transfer) &&
+                                          originOf(transfer) != MoneyOrigin.own
                                     ? texts.transactionOutsideLocked
                                     : texts.transferLockedAlone
                               : texts.transferLockedText
@@ -433,7 +435,12 @@ class _Facts extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final kind = transaction.isWaiting
         ? texts.transactionToReview
-        : transactionKindText(texts, transaction, purpose: purpose);
+        : transactionKindText(
+            texts,
+            transaction,
+            purpose: purpose,
+            isAlone: otherSide == null,
+          );
 
     return AppCard(
       child: Column(

@@ -248,7 +248,7 @@ void main() {
       '60.00',
     );
     await type(app, {'Laptop': '100'});
-    expect(find.text('It is 40.00 more than the transfer.'), findsOneWidget);
+    expect(find.text('It is 40.00 more than there is.'), findsOneWidget);
     expect(app.canSubmit, isFalse);
     await type(app, {'Emergency cushion': ''});
     await app.submit();

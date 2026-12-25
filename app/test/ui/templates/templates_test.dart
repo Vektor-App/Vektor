@@ -618,8 +618,16 @@ void main() {
 
     await app.tap(find.text('The name of a shop or a person'));
     await app.tap(find.text('Back to the template'));
-    await app.waitFor(find.widgetWithText(Chip, 'grocery'));
+    await app.waitFor(
+      find.text(
+        '“grocery” is a name: enter such transactions by hand, or paste '
+        'another sample.',
+      ),
+    );
     expect(find.byType(TemplateScreen), findsOneWidget);
+    // It is not asked about again.
+    expect(find.widgetWithText(Chip, 'grocery'), findsNothing);
+    expect(find.textContaining('Tap a word'), findsNothing);
     expect(find.text('Your words'), findsNothing);
     await typeIn(app, 'App', 'com.bank');
     await app.tap(find.text('Save the template'));

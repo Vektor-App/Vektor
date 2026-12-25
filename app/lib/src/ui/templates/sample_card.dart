@@ -23,6 +23,7 @@ class SampleCard extends StatelessWidget {
     required this.sample,
     required this.currency,
     required this.words,
+    required this.names,
     required this.onWord,
     required this.onRemoveWord,
     required this.onShop,
@@ -37,6 +38,9 @@ class SampleCard extends StatelessWidget {
 
   /// The own ones of the template that are in this text.
   final List<OwnWord> words;
+
+  /// The words that the user has called names, in small letters.
+  final Set<String> names;
 
   /// Null: the template cannot be changed here now.
   final ValueChanged<String>? onWord;
@@ -58,6 +62,16 @@ class SampleCard extends StatelessWidget {
       :shop,
     ) = sample.preview;
 
+    bool isName(String word) => names.contains(word.toLowerCase());
+    final toExplain = [
+      for (final word in unknown)
+        if (!isName(word)) word,
+    ];
+    final named = [
+      for (final word in unknown)
+        if (isName(word)) texts.wordIsName(word),
+    ];
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,19 +82,24 @@ class SampleCard extends StatelessWidget {
               child: WarningBlock(
                 tone: Tone.warn,
                 title: texts.unreadTitle,
-                text: _reasonText(texts, reason),
+                text: [
+                  // It asks to tap a word.
+                  if (named.isEmpty || toExplain.isNotEmpty)
+                    _reasonText(texts, reason),
+                  ...named,
+                ].join('\n'),
               ),
             ),
           _MarkedText(text: text, marks: marks),
           if (words.isNotEmpty)
             OwnWordRows(words: words, onRemove: onRemoveWord),
           if (parsed != null) _Parsed(parsed: parsed),
-          if (unknown.isNotEmpty)
+          if (toExplain.isNotEmpty)
             Wrap(
               spacing: AppSpace.inline,
               runSpacing: AppSpace.inline,
               children: [
-                for (final word in unknown)
+                for (final word in toExplain)
                   Chip(
                     label: word,
                     isSelected: false,

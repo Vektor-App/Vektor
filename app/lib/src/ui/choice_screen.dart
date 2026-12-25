@@ -128,6 +128,7 @@ class ChoiceOption extends StatelessWidget {
     required this.note,
     required this.isSelected,
     required this.onTap,
+    this.isStep = false,
     super.key,
   });
 
@@ -136,10 +137,13 @@ class ChoiceOption extends StatelessWidget {
   final bool isSelected;
   final VoidCallback? onTap;
 
+  /// It opens another screen.
+  final bool isStep;
+
   @override
   Widget build(BuildContext context) => Control(
     onTap: onTap,
-    isSelected: isSelected,
+    isSelected: isStep && !isSelected ? null : isSelected,
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpace.cardPadding,
       vertical: AppSpace.inline,
@@ -167,6 +171,7 @@ class ChoiceOption extends StatelessWidget {
           ),
         ),
         if (isSelected) const Icon(Icons.check_rounded),
+        if (isStep) const Icon(Icons.chevron_right_rounded),
       ],
     ),
   );

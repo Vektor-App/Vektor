@@ -78,6 +78,9 @@ class _TemplateScreenState extends State<TemplateScreen> {
   /// One that is not saved yet.
   var _isSampleAdded = false;
 
+  /// The words that the user has called names, in small letters.
+  final _names = <String>{};
+
   /// What is wrong in the text. Then [_template] is the last right one.
   String? _jsonError;
 
@@ -176,6 +179,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
             template: _template,
             isSignMissing: sample.preview.reason == UnreadReason.noSign,
             shop: sample.preview.shop,
+            onName: () => setState(() => _names.add(word.toLowerCase())),
           ),
         ),
       ),
@@ -431,6 +435,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
             sample: sample,
             currency: widget.currency,
             words: OwnWords.inText(_template, sample.text),
+            names: _names,
             onRemoveWord: _jsonError == null
                 ? (word) => _handleExplained(OwnWords.remove(_template, word))
                 : null,

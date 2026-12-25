@@ -6,6 +6,7 @@ import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../day_text.dart';
 import '../history/transaction_text.dart';
+import '../money_text.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -22,8 +23,9 @@ class DecidedCard extends StatelessWidget {
     required this.isRunning,
     required this.onUndo,
     required this.today,
-    this.purpose,
-    this.savedIn,
+    this.transfer,
+    this.what,
+    this.byReserve,
     this.recoveryDate,
     this.onTakeSaved,
     this.refusal,
@@ -36,7 +38,7 @@ class DecidedCard extends StatelessWidget {
   final Currency currency;
 
   /// Of the user. What the transaction is can be another decision, made before.
-  final ReviewChoice choice;
+  final Assignment choice;
 
   /// Decided last: it is scrolled to.
   final bool isLast;
@@ -50,11 +52,15 @@ class DecidedCard extends StatelessWidget {
   /// Of the user.
   final LocalDate today;
 
-  /// Of its transfer.
-  final Assignment? purpose;
+  /// The one that it is a side of.
+  final Transfer? transfer;
 
-  /// The name of the savings pot that it was paid from.
-  final String? savedIn;
+  /// The name of the savings pot that it was paid from, of the event or of the
+  /// payment.
+  final String? what;
+
+  /// What the line for people did not cover.
+  final Money? byReserve;
 
   /// When the cushion that it was paid from is full again.
   final LocalDate? recoveryDate;
@@ -69,19 +75,25 @@ class DecidedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final amount = signedText(context, Money(transaction.minor, currency));
-    final title = switch ((choice, transaction.assignment)) {
-      (ReviewChoice.everyday, Everyday()) => texts.reviewDoneEveryday(amount),
-      (ReviewChoice.keep, LargeOther()) => texts.reviewDoneLarge(amount),
-      (ReviewChoice.keep, OtherIncome()) => texts.reviewDoneIncome(amount),
-      (ReviewChoice.savings, _) when savedIn != null => texts.reviewDoneSaved(
-        amount,
-        savedIn!,
-      ),
-      (ReviewChoice.keep, null)
-          when transaction.isTransfer && !isTaken(purpose) =>
-        texts.reviewDoneTransfer(amount),
-      _ => null,
-    };
+    final purpose = transfer?.assignment;
+    final now =
+        purpose ??
+        transaction.assignment ??
+        (transaction.isTransfer ? const OwnTransfer() : null);
+    final title = now.runtimeType != choice.runtimeType
+        ? null
+        : switch (now) {
+            Everyday() => texts.reviewDoneEveryday(amount),
+            LargeOther() => texts.reviewDoneLarge(amount),
+            OtherIncome() => texts.reviewDoneIncome(amount),
+            OwnTransfer() => texts.reviewDoneTransfer(amount),
+            FromGoal() || FromCushion() => texts.reviewDoneSaved(amount, what!),
+            EventSpend() || PaymentPaid() => texts.reviewDoneAs(amount, what!),
+            _ => texts.reviewDoneAs(
+              amount,
+              purposeText(texts, transaction, now),
+            ),
+          };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,14 +109,16 @@ class DecidedCard extends StatelessWidget {
               title: title ?? texts.reviewDoneBefore(amount),
               text: title == null
                   ? transactionKindText(texts, transaction, purpose: purpose)
-                  : switch (recoveryDate) {
-                      null => null,
-                      final day => texts.potRecovery(
+                  : switch ((recoveryDate, byReserve)) {
+                      (final day?, _) => texts.potRecovery(
                         dayText(context, day, today: today),
                       ),
+                      (_, final byReserve?) when byReserve.minor > 0 =>
+                        texts.assignFromReserve(moneyText(context, byReserve)),
+                      _ => null,
                     },
               actions: [
-                if (canUndoReview(transaction) || isTaken(purpose))
+                if (canUndoReview(transaction, transfer) || isTaken(purpose))
                   TextButton(
                     onPressed: onUndo,
                     child: Text(
@@ -129,11 +143,19 @@ class DecidedCard extends StatelessWidget {
   }
 }
 
-/// The rule of `Unassign` for what was in the queue.
-bool canUndoReview(AccountTransaction transaction) =>
-    !transaction.isTransfer &&
+/// The rule of `Unassign` for what was in the queue. What was taken from the
+/// savings and what a rule has set aside have their own ways back.
+bool canUndoReview(AccountTransaction transaction, Transfer? transfer) =>
     !transaction.isMerged &&
-    switch (transaction.assignment) {
-      Everyday() || LargeOther() || OtherIncome() => true,
+    !(transfer?.isByRule ?? false) &&
+    switch (transfer?.assignment ?? transaction.assignment) {
+      Everyday() ||
+      PeopleUnexpected() ||
+      LargeOther() ||
+      EventSpend() ||
+      PaymentPaid() ||
+      OwnTransfer() ||
+      ToSavings() ||
+      OtherIncome() => true,
       _ => false,
     };

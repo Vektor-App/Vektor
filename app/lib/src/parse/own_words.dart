@@ -78,7 +78,7 @@ abstract final class OwnWords {
   }
 
   /// The first own word [of] a template that is still in a rule of the
-  /// [portable] one.
+  /// [portable] one. What the rules of the app say is nobody's name.
   static String? leftIn(
     NotificationTemplate portable, {
     required NotificationTemplate of,
@@ -94,11 +94,14 @@ abstract final class OwnWords {
         portable.skipIf,
       ].nonNulls)
         // `\b` is not a letter, `\.` is a dot.
-        rule.replaceAllMapped(
-          RegExp(r'\\(.)', dotAll: true),
-          (match) =>
-              RegExp('[A-Za-z0-9]').hasMatch(match[1]!) ? ' ' : match[1]!,
-        ),
+        rule
+            .replaceAll(expenseRule, ' ')
+            .replaceAll(incomeRule, ' ')
+            .replaceAllMapped(
+              RegExp(r'\\(.)', dotAll: true),
+              (match) =>
+                  RegExp('[A-Za-z0-9]').hasMatch(match[1]!) ? ' ' : match[1]!,
+            ),
     ];
 
     return _ofUser(of)

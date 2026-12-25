@@ -371,6 +371,15 @@ class UserData {
         DeletePlanItem() ||
         DeleteTemplate() ||
         DeleteTransferRule() => code == DomainErrorCode.notFound,
+        // Not found can be what it was for.
+        Assign(
+          expectStatus: ExpectedStatus.waiting,
+          assignment: EventSpend() || PaymentPaid() || ToSavings(),
+        ) ||
+        Assign(
+          expectStatus: ExpectedStatus.waiting,
+          otherAccountId: String(),
+        ) => code == DomainErrorCode.alreadyReviewed,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
         Unassign() ||

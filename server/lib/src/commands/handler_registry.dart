@@ -53,7 +53,11 @@ class HandlerRegistry {
     ReplacePayoutTransaction() ||
     AnswerDelayedPayout() => _payout,
     SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
-    Assign() || Unassign() || CancelWithdrawal() || MarkEveryday() => _review,
+    Assign() ||
+    Unassign() ||
+    CancelWithdrawal() ||
+    MarkEveryday() ||
+    DismissUnrecognized() => _review,
     SaveTemplate() ||
     DeleteTemplate() ||
     SaveNotificationSource() ||

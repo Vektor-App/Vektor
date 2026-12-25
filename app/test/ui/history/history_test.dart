@@ -515,8 +515,8 @@ void main() {
           'occurrence': '2026-12-20',
         },
       },
-      'It is a paid payment. If that is wrong, mark it as unpaid in the Plan '
-          'section.',
+      'It is a paid payment. Change what it was first: the payment becomes '
+          'unpaid then.',
     ),
     (
       'a side of a transfer of the bank',
@@ -530,7 +530,7 @@ void main() {
         'assignment': {'type': 'peopleUnexpected'},
       },
       'That is only for what is everyday, "other large", "other income" or '
-          'still to review.',
+          'still to review. Change what it was first.',
     ),
   ]) {
     testApp('UC-25: $name can be read only, and it says why', (

@@ -13,10 +13,8 @@ import '../seen_whole.dart';
 import '../theme.dart';
 import '../whole_words.dart';
 
-/// What the user can say about a transaction. [keep]: it is a large expense,
-/// another income or a transfer between own accounts.
-/// [savings]: its money came from a savings pot or from the cushion.
-enum ReviewChoice { everyday, keep, savings }
+/// Something that the user can say about a transaction, or do with it.
+typedef ReviewAction = ({String label, VoidCallback onPressed, bool isRunning});
 
 /// `−240.00`, an inflow with a plus.
 String signedText(BuildContext context, Money amount) =>
@@ -33,14 +31,11 @@ class ReviewCard extends StatelessWidget {
   const ReviewCard({
     required this.summary,
     required this.isBusy,
-    required this.onChoose,
+    required this.actions,
     required this.onEdit,
-    this.onSeparate,
-    this.onSpend,
     this.isSavedFor = false,
     this.threshold,
     this.isAgain = false,
-    this.running,
     this.refusal,
     super.key,
   });
@@ -55,23 +50,13 @@ class ReviewCard extends StatelessWidget {
 
   /// An action of any card is on its way.
   final bool isBusy;
-
-  /// The one of this card that is.
-  final ReviewChoice? running;
+  final List<ReviewAction> actions;
 
   /// Why the last choice was not taken.
   final Widget? refusal;
-  final ValueChanged<ReviewChoice> onChoose;
 
   /// Null: it cannot be corrected.
   final VoidCallback? onEdit;
-
-  /// The sides of the transfer are two transactions. Null: it is none, or it
-  /// cannot be deleted.
-  final VoidCallback? onSeparate;
-
-  /// Says which savings pot it was paid from. Null: it left another account.
-  final VoidCallback? onSpend;
 
   /// The money for it can still be in the savings, on another account.
   final bool isSavedFor;
@@ -79,11 +64,9 @@ class ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final transaction = summary.transaction;
-    final isExpense = transaction.minor < 0;
     final amount = signedText(
       context,
-      Money(transaction.minor, summary.currency),
+      Money(summary.transaction.minor, summary.currency),
     );
 
     return AppCard(
@@ -112,34 +95,11 @@ class ReviewCard extends StatelessWidget {
               spacing: AppSpace.inline,
               runSpacing: AppSpace.inline,
               children: [
-                for (final (choice, label) in [
-                  if (!transaction.isTransfer)
-                    (ReviewChoice.everyday, texts.reviewEveryday),
-                  (
-                    ReviewChoice.keep,
-                    transaction.isTransfer
-                        ? texts.reviewKeepTransfer
-                        : isExpense
-                        ? texts.reviewKeepLarge
-                        : texts.reviewKeepIncome,
-                  ),
-                ])
+                for (final (:label, :onPressed, :isRunning) in actions)
                   SecondaryButton(
-                    label: choice == running ? texts.saving : label,
+                    label: isRunning ? texts.saving : label,
                     semanticsLabel: '$label, $amount',
-                    onPressed: isBusy ? null : () => onChoose(choice),
-                  ),
-                if (onSpend != null)
-                  SecondaryButton(
-                    label: texts.entryFromPot,
-                    semanticsLabel: '${texts.entryFromPot}, $amount',
-                    onPressed: isBusy ? null : onSpend,
-                  ),
-                if (onSeparate != null)
-                  SecondaryButton(
-                    label: texts.reviewSeparate,
-                    semanticsLabel: '${texts.reviewSeparate}, $amount',
-                    onPressed: isBusy ? null : onSeparate,
+                    onPressed: isBusy ? null : onPressed,
                   ),
               ],
             ),

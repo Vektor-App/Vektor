@@ -51,6 +51,9 @@ void main() {
   for (final (assignment, minor, type) in [
     (const Everyday(), -24000, 'everyday'),
     (const LargeOther(), -24000, 'largeOther'),
+    (const PeopleUnexpected(), -24000, 'peopleUnexpected'),
+    (const EventSpend(_other), -24000, 'eventSpend'),
+    (PaymentPaid(_other, LocalDate(2026, 12, 20)), -24000, 'paymentPaid'),
     (const OtherIncome(), 32000, 'otherIncome'),
   ]) {
     testApp('a decision is undone after the review is left: $type', (
@@ -66,7 +69,7 @@ void main() {
       expect(app.server.applied.single['type'], 'unassign');
       expect(app.server.applied.single['payload'], {
         'transactionId': id,
-        'assignment': {'type': type},
+        'assignment': assignment.toJson(),
       });
       expect(find.text('to review'), findsWidgets);
       expect(button, findsNothing);
@@ -128,21 +131,12 @@ void main() {
     });
   }
 
-  for (final (name, assignment, columns) in [
-    (
-      'a paid payment',
-      PaymentPaid(_other, LocalDate.parse('2026-12-20')),
-      const <String, Object?>{},
-    ),
-    ('a side of a transfer', const LargeOther(), const {'transfer_id': _other}),
-  ]) {
-    testApp('is not offered for $name', (tester, app) async {
-      await openReviewed(app, assignment, columns: columns);
+  testApp('is not offered for a payout', (tester, app) async {
+    await openReviewed(app, const Payout(_other), minor: 32000);
 
-      expect(button, findsNothing);
-      expect(find.text('Waits for review'), findsNothing);
-    });
-  }
+    expect(button, findsNothing);
+    expect(find.text('Waits for review'), findsNothing);
+  });
 
   for (final (name, columns) in [
     ('everyday', const <String, Object?>{}),

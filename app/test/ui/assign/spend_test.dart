@@ -321,12 +321,12 @@ void main() {
     await openReviewTab(app);
     await app.waitFor(
       find.text(
-        'Saved up for it? Choose "Keep as large", then take the money from the '
+        'Saved up for it? Choose "Other large", then take the money from the '
         'savings pot.',
       ),
     );
     expect(find.text('From a savings pot or the cushion'), findsNothing);
-    await app.tap(find.text('Keep as large'));
+    await app.tap(find.text('Other large'));
     await app.waitFor(find.text('Take from savings'));
     await app.settle();
     await app.tap(find.text('Take from savings'));
@@ -347,7 +347,7 @@ void main() {
     expect(find.textContaining('record the purchase itself'), findsNothing);
     await app.submit();
     await app.tap(find.text('Keep saving'));
-    await app.waitFor(find.text('-300.00: kept as large'));
+    await app.waitFor(find.text('-300.00: other large'));
     await tester.pumpAndSettle();
 
     final debit = payloadOf(app, last: 1);
@@ -356,7 +356,7 @@ void main() {
     expect(debit['assignment'], FromGoal(ids.laptop).toJson());
     expect(credit['accountId'], ids.card);
     // Not a second time.
-    expect(find.text('-300.00: kept as large'), findsOneWidget);
+    expect(find.text('-300.00: other large'), findsOneWidget);
     expect(find.text('Take from savings'), findsNothing);
   });
 

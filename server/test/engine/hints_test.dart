@@ -101,6 +101,49 @@ void main() {
     expect(everydayLeft, eur(650));
   });
 
+  test('S-15f, AC-191: what waits is spent, but not in the hints', () {
+    FeedView feed({required bool isWaiting}) => FeedBuilder.build(
+      state(
+        snapshots: [balance(1000, '01-15 10:00')],
+        transactions: [
+          tx(-100, '02-20 12:00', id: 'coffee'),
+          tx(-200, '02-21 12:00', id: 'large'),
+          tx(300, '02-22 12:00', id: 'inflow'),
+        ],
+        reviewItems: [
+          if (isWaiting) ...const [
+            ReviewItem(kind: ReviewItemKind.large, transactionId: 'large'),
+            ReviewItem(
+              kind: ReviewItemKind.discrepancy,
+              transactionId: 'inflow',
+            ),
+          ],
+        ],
+        periods: [
+          for (final (i, start) in _starts.take(3).indexed)
+            PeriodRef(
+              id: '$i',
+              kind: i == 0 ? PeriodKind.initial : PeriodKind.regular,
+              start: start,
+              end: i == 2 ? null : _starts[i + 1],
+            ),
+        ],
+      ),
+      at('03-25 12:00'),
+    );
+
+    final waiting = feed(isWaiting: true);
+    expect(waiting.canSpend.untilPayout, eur(1000));
+    expect(waiting.current.balances.single.available, eur(1000));
+    expect(waiting.hints.everyday.amount, eur(100));
+    expect(waiting.hints.line.amount, isNull);
+
+    // Marked as everyday.
+    final reviewed = feed(isWaiting: false);
+    expect(reviewed.canSpend.untilPayout, eur(1000));
+    expect(reviewed.hints.everyday.amount, eur(0));
+  });
+
   /// After the initial period, in which 999 was spent on people, and a closed
   /// one for each of [spent].
   FeedView people(List<List<num>> spent, {PlanItem? planned}) {

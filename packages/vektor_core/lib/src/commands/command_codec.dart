@@ -49,6 +49,7 @@ abstract final class CommandCodec {
           'unassign' => _unassign,
           'cancelWithdrawal' => _cancelWithdrawal,
           'markEveryday' => _markEveryday,
+          'dismissUnrecognized' => _dismissUnrecognized,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -273,6 +274,10 @@ abstract final class CommandCodec {
       ),
       MarkEveryday() => (
         'markEveryday',
+        {'reviewItemId': command.reviewItemId},
+      ),
+      DismissUnrecognized() => (
+        'dismissUnrecognized',
         {'reviewItemId': command.reviewItemId},
       ),
       SaveTemplate() => (
@@ -551,6 +556,12 @@ Command _cancelWithdrawal(CommandId id, JsonFields payload) => CancelWithdrawal(
 
 Command _markEveryday(CommandId id, JsonFields payload) =>
     MarkEveryday(id, reviewItemId: payload.required('reviewItemId', readUuid));
+
+Command _dismissUnrecognized(CommandId id, JsonFields payload) =>
+    DismissUnrecognized(
+      id,
+      reviewItemId: payload.required('reviewItemId', readUuid),
+    );
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   id,

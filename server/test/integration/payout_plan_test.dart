@@ -269,13 +269,10 @@ void main() {
       Future<void> live() async {
         if (chance(60)) await record(-(1 + random.nextInt(120)));
 
-        // There is no command for it yet.
         if (chance(40)) {
-          final id = await record(-(1 + random.nextInt(250)));
-          await server.rows(
-            'UPDATE transactions SET assignment = '
-            "'${jsonEncode(const PeopleUnexpected().toJson())}' "
-            "WHERE id = '$id'",
+          await record(
+            -(1 + random.nextInt(250)),
+            as: const PeopleUnexpected(),
           );
         }
 

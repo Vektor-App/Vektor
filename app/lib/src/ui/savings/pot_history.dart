@@ -258,7 +258,9 @@ class PotHistory extends StatelessWidget {
         title: assignment.isFromOutside
             ? texts.originOutside
             : from == null
-            ? texts.potTransfer
+            ? originOf(transfer) == null
+                  ? texts.splitAside
+                  : texts.potTransfer
             : texts.potTransferFrom(accountName(texts, shown.accounts, from)),
         time: day,
         value: _signed(context, part.amount.minor),

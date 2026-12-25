@@ -153,6 +153,7 @@ void main() {
       }),
       _command('cancelWithdrawal', {'transactionId': _id}),
       _command('markEveryday', {'reviewItemId': _id}),
+      _command('dismissUnrecognized', {'reviewItemId': _id}),
       _command('archiveGoal', {'goalId': _id}),
       for (final moveTo in [
         {'kind': 'goal', 'goalId': _id},

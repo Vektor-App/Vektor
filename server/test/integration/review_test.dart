@@ -14,6 +14,7 @@ typedef Json = Map<String, Object?>;
 const _largeOther = {'type': 'largeOther'};
 const _otherIncome = {'type': 'otherIncome'};
 const _everyday = {'type': 'everyday'};
+const _people = {'type': 'peopleUnexpected'};
 
 Json _money(int euros) => {'minor': euros * 100, 'currency': 'EUR'};
 
@@ -284,20 +285,35 @@ void main() {
     expect((await itemOf(large)).last, 'waiting');
   });
 
-  test('only a decision of this phase is accepted', () async {
+  test('what does not suit it is refused', () async {
     final large = await record(-250);
+    final inflow = await record(250);
 
-    for (final assignment in [
-      _everyday,
-      _otherIncome,
-      {'type': 'peopleUnexpected'},
-      {'type': 'paymentPaid', 'itemId': _otherId, 'occurrence': '2026-12-08'},
+    for (final (transaction, assignment) in [
+      (large, _everyday),
+      (large, _otherIncome),
+      (large, {'type': 'payout', 'payoutId': _otherId}),
+      (large, {'type': 'debt', 'recordId': _otherId}),
+      (inflow, _largeOther),
+      (inflow, _people),
+      (inflow, {'type': 'eventSpend', 'itemId': _otherId}),
+      (
+        inflow,
+        {'type': 'paymentPaid', 'itemId': _otherId, 'occurrence': '2026-12-08'},
+      ),
     ]) {
       await refuses(
-        () => assign(large, assignment),
+        () => assign(transaction, assignment),
         'invalidPayload',
         'payload.assignment',
       );
+    }
+
+    for (final assignment in [
+      {'type': 'eventSpend', 'itemId': _otherId},
+      {'type': 'paymentPaid', 'itemId': _otherId, 'occurrence': '2026-12-08'},
+    ]) {
+      await refuses(() => assign(large, assignment), 'notFound');
     }
   });
 
@@ -385,8 +401,8 @@ void main() {
     final large = await record(-250);
 
     for (final purpose in [
-      {'type': 'peopleUnexpected'},
-      {'type': 'eventSpend', 'itemId': _otherId},
+      {'type': 'debt', 'recordId': _otherId},
+      {'type': 'shared', 'expenseId': _otherId},
     ]) {
       await server.rows(
         "UPDATE transactions SET assignment = '${jsonEncode(purpose)}' "
@@ -495,6 +511,370 @@ void main() {
     });
   });
 
+  group('in a regular period', () {
+    /// Of the plan.
+    late String rent;
+    late String gym;
+    late String gift;
+    late String savings;
+
+    setUp(() async {
+      await server.rows('''
+        INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+          no_payout)
+        SELECT id, '$_unknownId', '2026-12-01', '2026-12-01', 100000, false
+        FROM users
+      ''');
+      await server.rows(
+        "UPDATE periods SET kind = 'regular', payout_id = '$_unknownId', "
+        "start_date = '2026-12-01'",
+      );
+
+      Future<String> add(Json data) async {
+        final added = await send('addPlanItem', {
+          'kind': data['type'],
+          'data': data,
+          'effectiveFrom': '2026-12-01',
+        });
+
+        return (added! as Json)['itemId']! as String;
+      }
+
+      Future<String> payment(String name, int amount, int day) => add({
+        'type': 'mandatoryPayment',
+        'name': name,
+        'amount': _money(amount),
+        'frequency': {'type': 'everyPeriod', 'day': day},
+        'accountId': card,
+      });
+
+      savings =
+          ((await send('createAccount', {
+                    'name': 'Savings',
+                    'type': 'savings',
+                    'currencyRole': 'primary',
+                    'balance': _money(500),
+                  }))!
+                  as Json)['accountId']!
+              as String;
+      await add({'type': 'incomeSchedule', 'day': 28, 'accountId': card});
+      await add({'type': 'peopleLine', 'amount': _money(180)});
+      rent = await payment('Rent', 300, 8);
+      gym = await payment('Gym', 40, 10);
+      gift = await add({
+        'type': 'yearlyEvent',
+        'name': 'Gift',
+        'amount': _money(150),
+        'date': '2026-12-20',
+        'repeats': true,
+      });
+    });
+
+    Json paid(String item, String day) => {
+      'type': 'paymentPaid',
+      'itemId': item,
+      'occurrence': '2026-12-$day',
+    };
+
+    /// The marks of the rent and of the gym.
+    Future<List<(PaymentMark, String?)>> payments() async => [
+      for (final PaymentView(:mark, :transactionId)
+          in (await feed()).current.payments)
+        (mark, transactionId),
+    ];
+
+    const unpaid = (PaymentMark.unpaid, null);
+
+    test('S-15: "for people" uses the line and then the reserve', () async {
+      final large = await record(-250);
+      expect((await feed()).current.reserve!.lineLeft.minor, 18000);
+
+      await applied(assign(large, _people));
+
+      final CurrentPeriodView(:reserve, :reviewCount, :everydaySpent) =
+          (await feed()).current;
+      expect(reviewCount, 0);
+      expect(everydaySpent!.minor, 0);
+      expect(reserve!.lineLeft.minor, 0);
+      expect(reserve.expenses.single.transactionId, large);
+      expect((await itemOf(large)).last, 'reviewed');
+      expect(await history(large), [
+        ['assignment', null, _people],
+      ]);
+
+      await applied(unassign(large, _people));
+
+      expect((await feed()).current.reserve!.lineLeft.minor, 18000);
+      expect((await itemOf(large)).last, 'waiting');
+    });
+
+    test('an expense of an event lowers what is expected for it', () async {
+      Json spent() => {'type': 'eventSpend', 'itemId': gift};
+      Future<int> expected() async => (await feed()).canSpend.terms
+          .firstWhere((term) => term.kind == CanSpendTermKind.events)
+          .amount
+          .minor;
+      final large = await record(-100);
+      expect(await expected(), -15000);
+
+      await applied(assign(large, spent()));
+
+      expect(await expected(), -5000);
+      expect((await itemOf(large)).last, 'reviewed');
+
+      await applied(assign(large, _largeOther, isReview: false));
+
+      expect(await expected(), -15000);
+      expect((await history(large)).last, ['assignment', spent(), _largeOther]);
+      // A payment is not an event.
+      await refuses(
+        () => assign(large, {
+          'type': 'eventSpend',
+          'itemId': rent,
+        }, isReview: false),
+        'notFound',
+      );
+    });
+
+    test('a payment becomes paid, whatever it was for before', () async {
+      final large = await record(-300);
+      await applied(assign(large, paid(rent, '08')));
+
+      expect(await payments(), [(PaymentMark.paid, large), unpaid]);
+      expect((await itemOf(large)).last, 'reviewed');
+
+      // The same one again changes nothing.
+      final rev = (await feed()).rev;
+      await applied(assign(large, paid(rent, '08'), isReview: false));
+      expect((await feed()).rev, rev);
+
+      await applied(assign(large, _people, isReview: false));
+      expect(await payments(), [unpaid, unpaid]);
+
+      await applied(assign(large, paid(gym, '10'), isReview: false));
+      expect(await payments(), [unpaid, (PaymentMark.paid, large)]);
+
+      await applied(assign(large, paid(rent, '08'), isReview: false));
+      expect(await payments(), [(PaymentMark.paid, large), unpaid]);
+      expect(await history(large), [
+        ['assignment', null, paid(rent, '08')],
+        ['assignment', paid(rent, '08'), _people],
+        ['assignment', _people, paid(gym, '10')],
+        ['assignment', paid(gym, '10'), paid(rent, '08')],
+      ]);
+    });
+
+    test('a payment takes the place of a transfer with one side', () async {
+      final large = await record(-300);
+      final reply = await server.command(token, 'assign', {
+        'transactionId': large,
+        'assignment': {'type': 'ownTransfer'},
+        'otherAccountId': savings,
+        'expectStatus': 'waiting',
+      });
+      expect(reply.status, 200);
+      expect(await server.rows('SELECT 1 FROM transfers'), hasLength(1));
+
+      await applied(assign(large, paid(rent, '08'), isReview: false));
+
+      expect(await server.rows('SELECT 1 FROM transfers'), isEmpty);
+      expect(await payments(), [(PaymentMark.paid, large), unpaid]);
+    });
+
+    test('another transaction for the same payment takes its place', () async {
+      final first = await record(-300);
+      final second = await record(-310);
+      await applied(assign(first, paid(rent, '08')));
+
+      await applied(assign(second, paid(rent, '08')));
+
+      expect(await payments(), [(PaymentMark.paid, second), unpaid]);
+      expect((await itemOf(first)).last, 'waiting');
+    });
+
+    group('a payment that is undone', () {
+      late String trip;
+
+      /// What an expense of [account] was before it became the payment.
+      Future<List<(String, Json, {String? other})>> purposes() async => [
+        (card, _largeOther, other: null),
+        (card, _people, other: null),
+        (card, {'type': 'eventSpend', 'itemId': gift}, other: null),
+        (card, paid(gym, '10'), other: null),
+        (card, {'type': 'ownTransfer'}, other: savings),
+        (savings, {'type': 'fromGoal', 'goalId': trip}, other: null),
+      ];
+
+      setUp(() async {
+        final added = await send('addPlanItem', {
+          'kind': 'goal',
+          'data': {
+            'type': 'goal',
+            'name': 'Trip',
+            'accountId': savings,
+            'target': _money(2000),
+            'kind': 'asap',
+            'contribution': _money(10),
+          },
+          'effectiveFrom': '2026-12-01',
+          'opening': _money(400),
+        });
+        trip = (added! as Json)['itemId']! as String;
+      });
+
+      // Neither of them has ever been in the queue.
+      for (final euros in [-30, -300]) {
+        test('sends an expense of $euros with another purpose to the '
+            'review', () async {
+          for (final (account, purpose, :other) in await purposes()) {
+            for (final isReplaced in [false, true]) {
+              final reason = '$purpose, $isReplaced';
+              server.clock.advance(const Duration(minutes: 1));
+              await send('recordTransaction', {
+                'accountId': account,
+                'amount': _money(euros),
+                'occurredAt': server.clock.now().toIso8601String(),
+                'intent': 'everyday',
+              });
+              final id = await lastTransaction();
+              final reply = await server.command(token, 'assign', {
+                'transactionId': id,
+                'assignment': purpose,
+                'otherAccountId': ?other,
+              });
+              expect(reply.status, 200, reason: '$reason ${reply.json}');
+              await applied(assign(id, paid(rent, '08'), isReview: false));
+
+              if (isReplaced) {
+                await applied(
+                  assign(
+                    await record(-310, intent: 'everyday'),
+                    paid(rent, '08'),
+                    isReview: false,
+                  ),
+                );
+              }
+              await send('markPayment', {
+                'itemId': rent,
+                'occurrence': '2026-12-08',
+                'mark': 'unpaid',
+              });
+
+              // Nothing is lost without a word.
+              expect((await itemOf(id)).last, 'waiting', reason: reason);
+              expect(await assignmentOf(id), isNull, reason: reason);
+              expect(await history(id), [
+                ['assignment', null, purpose],
+                ['assignment', purpose, paid(rent, '08')],
+                ['assignment', paid(rent, '08'), null],
+              ], reason: reason);
+              expect(await payments(), [unpaid, unpaid], reason: reason);
+            }
+          }
+        });
+      }
+
+      test('leaves one that had no purpose as it was', () async {
+        for (final euros in [-30, -300]) {
+          final id = await record(euros, intent: 'everyday');
+          await applied(assign(id, paid(rent, '08'), isReview: false));
+
+          await applied(unassign(id, paid(rent, '08')));
+
+          expect(await assignmentOf(id), isNull);
+          expect(await server.rows('SELECT 1 FROM review_items'), isEmpty);
+        }
+      });
+    });
+
+    test('an expense in the second currency is nothing of the plan', () async {
+      await send('updateSettings', {
+        'modules': ['secondCurrency'],
+        'secondCurrency': 'USD',
+      });
+      Json dollars(int amount) => {..._money(amount), 'currency': 'USD'};
+      final created = await send('createAccount', {
+        'name': 'Dollars',
+        'type': 'everyday',
+        'currencyRole': 'second',
+        'balance': dollars(1000),
+      });
+      server.clock.advance(const Duration(minutes: 1));
+      await send('recordTransaction', {
+        'accountId': (created! as Json)['accountId'],
+        'amount': dollars(-300),
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'everyday',
+      });
+      final id = await lastTransaction();
+
+      for (final assignment in [
+        _people,
+        {'type': 'eventSpend', 'itemId': gift},
+        paid(rent, '08'),
+      ]) {
+        await refuses(
+          () => assign(id, assignment, isReview: false),
+          'invalidPayload',
+          'payload.assignment',
+        );
+      }
+
+      await applied(assign(id, _largeOther, isReview: false));
+    });
+
+    test('only a payment of the period can be paid', () async {
+      final large = await record(-300);
+
+      await refuses(
+        () => assign(large, {...paid(rent, '08'), 'occurrence': '2026-11-08'}),
+        'closedPeriodsNotRewritten',
+      );
+      await refuses(
+        () => assign(large, {...paid(rent, '08'), 'occurrence': '2027-03-08'}),
+        'invalidPayload',
+        'payload.assignment',
+      );
+      await refuses(() => assign(large, paid(gift, '20')), 'notFound');
+    });
+
+    test('a new expense can be recorded as paid', () async {
+      server.clock.advance(const Duration(minutes: 1));
+      final result = await send('recordTransaction', {
+        'accountId': card,
+        'amount': _money(-300),
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'review',
+        'assignment': paid(rent, '08'),
+      });
+
+      final id = (result! as Json)['transactionId'] as String?;
+      expect(await payments(), [(PaymentMark.paid, id), unpaid]);
+    });
+
+    test('an inflow from the queue is the payout', () async {
+      final inflow = await record(2000);
+
+      await send('confirmPayout', {
+        'expectedDate': '2026-12-28',
+        'amount': _money(2000),
+        'actualDate': '2026-12-24',
+        'transactionId': inflow,
+        'closingMarks': [
+          for (final (item, day) in [(rent, '08'), (gym, '10'), (gift, '20')])
+            {
+              'item': {'itemId': item, 'occurrence': '2026-12-$day'},
+              'mark': 'skipped',
+            },
+        ],
+        'deviations': <Object?>[],
+      });
+
+      expect((await itemOf(inflow)).last, 'reviewed');
+      expect(((await assignmentOf(inflow))! as Json)['type'], 'payout');
+    });
+  });
+
   group('a decision that is undone', () {
     test('waits again, whatever it was', () async {
       final large = await record(-250);
@@ -579,14 +959,14 @@ void main() {
       );
 
       final large = await record(-250);
-      const people = {'type': 'peopleUnexpected'};
-      await server.rows('''
-        UPDATE transactions SET assignment = '{"type": "peopleUnexpected"}'
-        WHERE id = '$large'
-      ''');
+      const debt = {'type': 'debt', 'recordId': _otherId};
+      await server.rows(
+        "UPDATE transactions SET assignment = '${jsonEncode(debt)}' "
+        "WHERE id = '$large'",
+      );
       await server.rows("UPDATE review_items SET status = 'reviewed'");
       await refuses(
-        () => unassign(large, people),
+        () => unassign(large, debt),
         'invalidPayload',
         'payload.transactionId',
       );

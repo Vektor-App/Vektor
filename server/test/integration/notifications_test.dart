@@ -455,6 +455,44 @@ void main() {
       expect(await numbers(), (95500, 95500, 0));
     });
 
+    test('S-15d: dismissed on a device without its text it is gone', () async {
+      final sourceRef = server.random.uuid();
+      await notify(null, sourceRef: sourceRef);
+      final [[id]] = await server.rows('SELECT id::text FROM review_items');
+      final desktop = await server.token('anna', _password, deviceId: deviceB);
+
+      Future<Reply> dismiss(Object? id) =>
+          server.command(desktop, 'dismissUnrecognized', {'reviewItemId': id});
+      expect((await dismiss(id)).status, 200);
+
+      expect(await items(), [
+        ['unrecognized', 'notParsed', 'dismissed'],
+      ]);
+      expect(await transactions(), isEmpty);
+      expect(await numbers(), (100000, 100000, 0));
+
+      // A second tap, and what is not there.
+      expect(await dismiss(id), isError(422, 'alreadyReviewed'));
+      expect(await dismiss(server.random.uuid()), isError(422, 'notFound'));
+
+      // The phone sends it again, now it is recognized.
+      await notify(parsed(-4500), sourceRef: sourceRef);
+      expect(await transactions(), isEmpty);
+      expect(await numbers(), (100000, 100000, 0));
+    });
+
+    test('only what is unrecognized is dismissed', () async {
+      await notify(parsed(-30000));
+      final [[id]] = await server.rows('SELECT id::text FROM review_items');
+
+      expect(
+        await server.command(token, 'dismissUnrecognized', {
+          'reviewItemId': id,
+        }),
+        isError(422, 'notFound'),
+      );
+    });
+
     test('a clock that is ahead does not put it in the future', () async {
       await send('recordNotification', {
         ...notification(null),

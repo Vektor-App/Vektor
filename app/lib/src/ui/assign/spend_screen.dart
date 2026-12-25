@@ -530,8 +530,8 @@ bool canBeTaken(
     };
 
 /// Asks where the money of [debit] came from, and after that whether to close the
-/// goal that it has emptied. Gives true when it is saved.
-Future<bool> openSpend(
+/// goal that it has emptied. Gives what is saved.
+Future<Assignment?> openSpend(
   BuildContext context, {
   required UserData data,
   required Currency currency,
@@ -541,10 +541,14 @@ Future<bool> openSpend(
   required FeedData shown,
   required Assignment? assignment,
 
+  /// The account that the money left, when only the other side is known.
+  String? fromId,
+
   /// Not when another device was faster.
   bool isReview = false,
 }) async {
   final navigator = Navigator.of(context);
+  final accountId = fromId ?? debit.accountId;
   final saved = await navigator.push(
     MaterialPageRoute<SavedSpending>(
       builder: (context) => SpendScreen(
@@ -553,12 +557,12 @@ Future<bool> openSpend(
         spending: (
           id: debit.id,
           name: name,
-          amount: Money(-debit.minor, currency),
-          accountId: debit.accountId,
+          amount: Money(debit.minor.abs(), currency),
+          accountId: accountId,
           accountName: accountName(
             AppLocalizations.of(context),
             shown.accounts,
-            debit.accountId,
+            accountId,
           ),
           day: debit.occurredOn,
         ),
@@ -576,5 +580,5 @@ Future<bool> openSpend(
   );
   if (saved != null) await offerClosing(navigator, data, saved.assignment);
 
-  return saved != null;
+  return saved?.assignment;
 }

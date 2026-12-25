@@ -588,6 +588,32 @@ class FakeServer {
     return id;
   }
 
+  /// As [addTransfer], also of the side that came in.
+  void _addSide(String id, Assignment assignment, String? otherAccountId) {
+    final transfer = addTransfer(
+      id,
+      assignment,
+      otherAccountId: otherAccountId,
+    );
+
+    if (transactions[id]!['amount']! as int > 0) {
+      transfers[transfer] = {
+        ...transfers[transfer]!,
+        'debit_tx': null,
+        'credit_tx': id,
+      };
+    }
+  }
+
+  void _removeTransferOf(String id) {
+    final transfer = transactions[id]!['transfer_id'] as String?;
+    if (transfer == null) return;
+
+    transfers.remove(transfer);
+    _deletedTransfers.add(transfer);
+    transactions[id]!['transfer_id'] = null;
+  }
+
   /// What was in the savings at the start, in minor units.
   void addOpening(
     SavingsTarget target,
@@ -1218,16 +1244,22 @@ class FakeServer {
         giveBack(id);
         review(id, assignment);
 
-        if (_isTaken(assignment)) {
-          if (transactions[id]!['transfer_id'] == null) {
-            addTransfer(id, assignment);
-          }
+        final isOfTransfer =
+            _isTaken(assignment) ||
+            assignment is OwnTransfer ||
+            assignment is ToSavings;
 
-          take(id, assignment);
+        if (isOfTransfer && transactions[id]!['transfer_id'] == null) {
+          _addSide(id, assignment, payload['otherAccountId'] as String?);
+        } else if (!isOfTransfer) {
+          _removeTransferOf(id);
         }
+
+        if (_isTaken(assignment)) take(id, assignment);
 
         // That of a side is in its transfer.
         if (transactions[id]!['transfer_id'] case final transferId?) {
+          transfers[transferId]?['other_account'] = payload['otherAccountId'];
           transactions[id]!['assignment'] = null;
           transfers[transferId]?['assignment'] = assignment.toJson();
         }
@@ -1243,13 +1275,16 @@ class FakeServer {
           review(id, null);
         } else if (transfer['debit_tx'] != null &&
             transfer['credit_tx'] != null) {
+          final isDecided = reviewItems.values.any(
+            (row) => row['transaction_id'] == id,
+          );
           transfer
-            ..['assignment'] = const OwnTransfer().toJson()
+            ..['assignment'] = isDecided ? null : const OwnTransfer().toJson()
             ..['by_rule'] = false;
+          if (isDecided) review(id, null);
         } else {
-          transfers.remove(transferId);
-          _deletedTransfers.add(transferId! as String);
-          transactions[id]!['transfer_id'] = null;
+          _removeTransferOf(id);
+          review(id, null);
         }
         change();
 

@@ -1576,6 +1576,16 @@
      "level": "integration",
      "ac": [],
      "expect": "goalDateInPast, nothing saved"
+    },
+    {
+     "id": "S-7k",
+     "after": 5,
+     "if": "the money is from outside",
+     "level": "integration",
+     "ac": [
+      "AC-200"
+     ],
+     "expect": "accumulated +500, contribution of 300 still undeposited, \"can spend\" and \"not allocated\" unchanged; the later debit waits in the review; the answer can be changed and changed back"
     }
    ]
   },

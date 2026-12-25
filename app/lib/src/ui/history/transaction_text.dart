@@ -26,6 +26,8 @@ String transactionName(
         // It can be a purchase as well.
         null when transaction.minor < 0 && isTaken(purpose) =>
           texts.entryExpense,
+        null when purpose is ToSavings && purpose.isFromOutside =>
+          texts.originOutside,
         null => texts.transferName,
         final name when transaction.minor < 0 => texts.transferTo(name),
         final name => texts.transferFrom(name),
@@ -76,6 +78,7 @@ String? transactionKindText(
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
+  ToSavings(isFromOutside: true) => texts.transactionOutside,
   OwnTransfer() || ToSavings() => texts.transactionTransfer,
   // What it was for is in the transfer.
   null when transaction.isTransfer => texts.transactionTransfer,
@@ -95,7 +98,11 @@ String purposeText(
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
-  ToSavings() => texts.transactionToSavings,
+  ToSavings(:final from) => switch (from) {
+    null => texts.transactionToSavings,
+    MoneyOrigin.own => texts.transactionToSavingsOwn,
+    MoneyOrigin.outside => texts.transactionToSavingsOutside,
+  },
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
   null when transaction.kind == TransactionKind.everyday =>

@@ -2925,6 +2925,49 @@ class AppLocalizationsRu extends AppLocalizations {
   String get savingsUnnamed => 'Копилка';
 
   @override
+  String get originAsk => 'Откуда деньги?';
+
+  @override
+  String get originOwn => 'Перевод со своего счёта';
+
+  @override
+  String get originOutside => 'Деньги извне';
+
+  @override
+  String get originOutsideHint =>
+      'Это не заменяет взнос из выплаты: он остаётся, пока цель не набрана.';
+
+  @override
+  String get originMissing => 'Укажите, откуда деньги.';
+
+  @override
+  String get originRow => 'Откуда деньги';
+
+  @override
+  String get originUnsaid => 'не указано';
+
+  @override
+  String get originRowOwn => 'свой счёт';
+
+  @override
+  String get originRowOutside => 'извне';
+
+  @override
+  String get originSay => 'Указать';
+
+  @override
+  String get originChange => 'Изменить';
+
+  @override
+  String get transactionOutside => 'деньги извне';
+
+  @override
+  String get transactionToSavingsOwn => 'отложено, со своего счёта';
+
+  @override
+  String get transactionToSavingsOutside => 'отложено, деньги извне';
+
+  @override
   String get splitOpen => 'Открыть операцию';
 
   @override

@@ -143,6 +143,8 @@ class UserState {
       for (final transactions in sides.values)
         Deposit(
           splits: (_assignmentOf(transactions.first)! as ToSavings).splits,
+          isFromOutside:
+              (_assignmentOf(transactions.first)! as ToSavings).isFromOutside,
           date:
               (transactions
                           .where((side) => side.amount.isNegative)
@@ -432,10 +434,11 @@ class Deviation {
   final Set<String> after;
 }
 
-/// A transfer to goals and the cushion.
+/// Money for goals and the cushion.
 class Deposit {
   const Deposit({
     required this.splits,
+    required this.isFromOutside,
     required this.date,
     required this.isCredited,
     required this.transactionIds,
@@ -443,6 +446,9 @@ class Deposit {
   });
 
   final List<Split> splits;
+
+  /// Then it is not a contribution.
+  final bool isFromOutside;
 
   /// Of the debit, when it is visible: from then on the money is not on the
   /// everyday account.

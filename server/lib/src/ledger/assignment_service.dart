@@ -36,12 +36,13 @@ class AssignmentService {
   Future<void> choose(
     ScopedDb db,
     String id,
-    Assignment assignment, {
+    Assignment chosen, {
     String? otherAccountId,
   }) async {
     final transaction = (await findTransaction(db, id))!;
     final transfer = await findTransferOf(db, id);
     final was = await findAssignment(db, id);
+    final assignment = withAnswerOf(was, chosen);
 
     if (transaction.isMerged ||
         !canChange(was) ||
@@ -168,14 +169,24 @@ class AssignmentService {
     final transfer = (await findTransferOf(db, to))!;
     final was = await findAssignment(db, id);
 
+    final assignment = switch (transfer.assignment) {
+      // Both sides are visible now.
+      ToSavings(:final splits, isFromOutside: true) => ToSavings(
+        splits,
+        from: MoneyOrigin.own,
+      ),
+      final other => other,
+    };
+
     await _save(
       db,
       transfer.id,
       [...transfer.sides, id],
-      transfer.assignment,
+      assignment,
       isByRule: transfer.isByRule,
     );
-    await _remember(db, id, was, transfer.assignment);
+    await _remember(db, to, transfer.assignment, assignment);
+    await _remember(db, id, was, assignment);
     if (was is PaymentPaid) await deleteItemMarkOf(db, id);
   }
 
@@ -189,6 +200,15 @@ class AssignmentService {
     PaymentPaid() => true,
     _ => _isOfTransfer(assignment),
   };
+
+  /// An app that does not ask where the money is from sends no answer: then the
+  /// one of [was] stays in [chosen].
+  static Assignment withAnswerOf(Assignment? was, Assignment chosen) =>
+      switch ((was, chosen)) {
+        (ToSavings(:final from), ToSavings(:final splits, from: null)) =>
+          ToSavings(splits, from: from),
+        _ => chosen,
+      };
 
   static bool isSame(Assignment? a, Assignment? b) =>
       jsonEncode(a?.toJson()) == jsonEncode(b?.toJson());
@@ -248,6 +268,11 @@ class AssignmentService {
         ? _accountOf(state, assignment)
         : null;
 
+    final isOutside = assignment is ToSavings && assignment.isFromOutside;
+    if (isOutside && (own.amount.isNegative || sides.length > 1)) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+
     if (assignment is! OwnTransfer) {
       _checkPots(state, own.amount, sides, assignment);
     }
@@ -255,7 +280,8 @@ class AssignmentService {
     if (isSame(was, assignment) && transfer?.otherAccountId == other) return;
 
     // It can be there already, with another purpose of this one until now.
-    final pair = transfer != null
+    final wasOutside = was is ToSavings && was.isFromOutside;
+    var pair = transfer != null && !wasOutside || isOutside
         ? null
         : TransferMatcher.pair(
             state,
@@ -267,7 +293,11 @@ class AssignmentService {
               occurredOn: own.occurredOn,
             ),
             otherAccountId: other,
+            withoutEveryday: wasOutside,
+            withOutside: assignment is OwnTransfer || assignment is ToSavings,
           );
+    // It has a transfer of its own by now.
+    if (wasOutside && pair?.transferId != null) pair = null;
 
     // The other side says more than "own transfer".
     if (assignment is OwnTransfer && pair?.transferId != null) {
@@ -280,7 +310,11 @@ class AssignmentService {
     await _replace(
       db,
       id,
-      assignment,
+      pair != null &&
+              assignment is ToSavings &&
+              TransferMatcher.isFromOutside(state, pair)
+          ? ToSavings(assignment.splits, from: MoneyOrigin.own)
+          : assignment,
       pairId: pair?.id,
       otherAccountId: pair == null ? other : null,
     );

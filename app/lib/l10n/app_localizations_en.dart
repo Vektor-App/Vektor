@@ -2929,6 +2929,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savingsUnnamed => 'Savings pot';
 
   @override
+  String get originAsk => 'Where is the money from?';
+
+  @override
+  String get originOwn => 'A transfer from my own account';
+
+  @override
+  String get originOutside => 'Money from outside';
+
+  @override
+  String get originOutsideHint =>
+      'It does not replace the contribution from the payout: that one stays until the goal is reached.';
+
+  @override
+  String get originMissing => 'Say where the money is from.';
+
+  @override
+  String get originRow => 'Money from';
+
+  @override
+  String get originUnsaid => 'not said';
+
+  @override
+  String get originRowOwn => 'my own account';
+
+  @override
+  String get originRowOutside => 'outside';
+
+  @override
+  String get originSay => 'Say it';
+
+  @override
+  String get originChange => 'Change';
+
+  @override
+  String get transactionOutside => 'money from outside';
+
+  @override
+  String get transactionToSavingsOwn => 'set aside, from my own account';
+
+  @override
+  String get transactionToSavingsOutside => 'set aside, money from outside';
+
+  @override
   String get splitOpen => 'Open the transaction';
 
   @override

@@ -241,6 +241,7 @@ void main() {
       await send('updateSettings', {'setupStep': 'done'});
 
       final taken = <String>[];
+      final gifts = <(String, List<Split>)>[];
 
       Future<String> record(num amount, {Assignment? as, String? from}) async {
         server.clock.advance(const Duration(minutes: 1));
@@ -289,6 +290,29 @@ void main() {
             amounts.fold(0, (sum, split) => sum - split.amount.minor ~/ 100),
             as: ToSavings(amounts),
           );
+        }
+
+        // A gift, and another answer about one of them. The money of an earlier
+        // one can be spent by now.
+        if (chance(35)) {
+          final pot = Split(pick(pots), euros(1 + random.nextInt(400)));
+          final id = await record(
+            pot.amount.minor ~/ 100,
+            from: savings,
+            as: ToSavings([pot], from: MoneyOrigin.outside),
+          );
+          gifts.add((id, [pot]));
+        }
+
+        if (gifts.isNotEmpty && chance(40)) {
+          final (id, splits) = pick(gifts);
+          await command('assign', {
+            'transactionId': id,
+            'assignment': ToSavings(
+              splits,
+              from: pick(MoneyOrigin.values),
+            ).toJson(),
+          });
         }
 
         // A purchase takes what is there, the rest is a large expense.

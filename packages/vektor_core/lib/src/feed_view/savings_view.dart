@@ -27,6 +27,7 @@ class SavingsView {
     required this.contribution,
     this.planned,
     required this.deposited,
+    this.fromOutside,
     required this.left,
     this.payoutsLeft,
     this.forecast,
@@ -50,6 +51,7 @@ class SavingsView {
       contribution: fields.required('contribution', readTotal),
       planned: fields.optional('planned', readTotal),
       deposited: fields.required('deposited', readTotal),
+      fromOutside: fields.optional('fromOutside', readTotal),
       left: fields.required('left', readTotal),
       payoutsLeft: fields.optional('payoutsLeft', readInt),
       forecast: fields.optional('forecast', ForecastDates.fromJson),
@@ -79,8 +81,12 @@ class SavingsView {
   /// does not send it.
   final Money? planned;
 
-  /// The transfers of the current period.
+  /// The transfers of the current period, without [fromOutside].
   final Money deposited;
+
+  /// The money of the current period that is not from an own account. It is in
+  /// [accumulated] and does not lower [left]. Null: there is none.
+  final Money? fromOutside;
 
   /// The undeposited part of [contribution]. "Can spend" is without it.
   final Money left;
@@ -107,6 +113,7 @@ class SavingsView {
     'contribution': contribution.toJson(),
     'planned': ?planned?.toJson(),
     'deposited': deposited.toJson(),
+    'fromOutside': ?fromOutside?.toJson(),
     'left': left.toJson(),
     'payoutsLeft': ?payoutsLeft,
     'forecast': ?forecast?.toJson(),

@@ -30,6 +30,16 @@ Transfer? transferOf(
     )
     .firstOrNull;
 
+/// Only the credit is known, so it can be money from outside.
+bool isAlone(Transfer transfer) =>
+    transfer.debitId == null && transfer.creditId != null;
+
+/// Where the money of [transfer] is from. Null: the user has not said it.
+MoneyOrigin? originOf(Transfer transfer) => switch (transfer.assignment) {
+  ToSavings(:final from?) => from,
+  _ => transfer.isByRule ? MoneyOrigin.own : null,
+};
+
 /// The money was taken from a savings pot or from the cushion.
 bool isTaken(Assignment? assignment) =>
     assignment is FromGoal || assignment is FromCushion;

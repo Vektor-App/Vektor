@@ -77,11 +77,17 @@ How we will know it worked (checked manually by the user after 3 periods of real
 **Contribution deposited.**
 1. A contribution to a savings pot or the emergency cushion counts as deposited (the accumulated amount grows) only when a transfer transaction to the account of that savings pot or cushion is visible and is assigned to it.
 2. The transfer can come from a notification, from a statement or from manual entry. The assignment is made by the user during review (UC-14) or by a transfer rule the user set in advance (UC-6).
+   - A single credit to a savings account can also be **money from outside**: a gift, interest. When the user assigns such a credit to a savings pot or the cushion, the app asks where the money is from: "a transfer from my own account" or "money from outside". Without an answer nothing is saved. Money from outside increases the accumulated amount, but it is not a contribution (item 4).
+   - A credit that was assigned before the app asked has no answer: it counts as a transfer from an own account. The answer can be given or changed later, also in a closed period, whose snapshot does not change.
+   - A credit that a transfer rule has assigned is a transfer from an own account. The user can change that.
+   - A transfer with both sides visible is always from an own account.
 3. **A transfer between own accounts is one event.** A debit from one own account and a credit to another with the same amount within a ± 3 day window are merged into one transfer automatically, before review and before transfer rules are applied. The assignment (to a savings pot, the emergency cushion, etc.) is applied to the transfer once, no matter how many sides arrived. If the second side arrives after the assignment, it is attached to the already assigned transfer and does not change the accumulated amount.
    - A merged transfer (both sides visible) immediately gets the assignment "transfer between own accounts", regardless of the large-transaction threshold, and does not count as everyday spending. If one of the sides was recorded as everyday before the merge or sat in the "review" queue, it becomes part of the transfer, and the queue item goes away.
    - Exception: if one of the sides is a savings account and the transfer rule did not fire, a merged transfer not below the threshold sits in the "review" queue so that the user picks a savings pot or the emergency cushion (UC-6, UC-14). Below the threshold — it is visible in the account history, and can be assigned from there.
    - A single side without a pair is recorded by the general rule: below the threshold — everyday, not below — into the "review" queue.
+   - Exception: a debit that fits a credit answered with "money from outside" is not merged with it and no transfer rule is applied to it. It waits in the "review" queue, also below the threshold, unless the user has entered it as everyday. If the user says there that it is a transfer to that account, the two sides are merged, and the money is from an own account.
 4. Undeposited contribution of the period = the period's planned contribution (with one-off deviations) − the sum of transfers assigned to that savings pot or cushion in this period. If the result is below 0, it is taken as 0. A transfer above the contribution is an additional contribution of this period.
+   - Money from outside is not in this sum: the contribution from the payout stays, and neither "can spend" nor "not allocated" changes. But a savings pot never needs more than is missing to its goal: when the money from outside fills it, there is nothing left to set aside.
 
 **Belonging to a period.**
 - A plan item (a mandatory payment, a yearly event) belongs to the period that the payout opens if its date is not earlier than the earlier of two dates of this payout — expected and actual (until the payout is confirmed — the expected one). So with a delayed and with an early payout, the items between the two dates fall into the new period and do not fall into the old one's closing list. Examples: the payout was expected on the 15th, confirmed on the 18th — a payment on the 16th is in the new period; expected on the 15th, confirmed on the 13th — a payment on the 14th is in the new period.
@@ -220,7 +226,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - The accumulated amount is subtracted from "can spend" if the account is everyday (that is, for the reserve).
      - If the accumulated amount on an account is greater than its available balance, the account shows "set aside more than is in the account: N".
      - **Opening amount.** When a savings pot or the cushion is created, the user can say how much of what is on its account is set aside for it already. It is not a contribution: "can spend" and the everyday spending do not change. It is not more than the balance of the account less what is set aside there. It stands in the history of the savings pot.
-  4. **Set aside a contribution** — make a transfer to a savings account and assign it to a savings pot or the emergency cushion (the "Contribution deposited" rule, UC-14). One transfer can be split between several savings pots.
+  4. **Set aside a contribution** — make a transfer to a savings account and assign it to a savings pot or the emergency cushion (the "Contribution deposited" rule, UC-14). One transfer can be split between several savings pots. For a single credit the user also says whether the money is from an own account or from outside.
   5. **Transfer rule** — the user sets: "transfer to account A (optionally — from account B) for amount S → savings pot K / emergency cushion".
      - The amount must match S exactly.
      - The rule is applied to a transfer after its sides are merged (the "Contribution deposited" rule, item 3) and only once.
@@ -304,7 +310,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   2. **Closing the previous period.** For the first payout this step is skipped: the initial period closes without a list (General rules, "Initial period"). Otherwise a list of what remained open is shown:
      - unmarked mandatory payments;
      - events with no linked expense;
-     - undeposited contributions (the "Contribution deposited" rule);
+     - undeposited contributions (the "Contribution deposited" rule); money from outside does not deposit them;
      - the unspent remainder of the "for people and the unexpected" line with the mark "will go to the reserve" (UC-5).
 
      For payments and events the user chooses:
@@ -422,7 +428,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - an ordinary large expense: "for people / unexpected" (uses up the line and the reserve, goes into the UC-5 hint) or "other large";
      - a yearly event (linking, UC-5);
      - payment of a mandatory payment (UC-4);
-     - a transfer between own accounts; if a transfer to a savings account — "to savings pot X / emergency cushion", if from it — "from savings pot X / from the cushion with a reason" (UC-6, UC-11);
+     - a transfer between own accounts; if a transfer to a savings account — "to savings pot X / emergency cushion", if from it — "from savings pot X / from the cushion with a reason" (UC-6, UC-11). For a single credit "to savings pot X / emergency cushion" also asks "where is the money from": from an own account or from outside (the "Contribution deposited" rule, item 2);
      - spending from a savings pot or the cushion with a reason (UC-11);
      - a debt or loan (UC-20, if the module is enabled);
      - a shared expense with a chosen joint payer (UC-23, if the module is enabled);
@@ -1077,6 +1083,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-197 (UC-4): a payment of 24 skipped in the current period and then brought back is unpaid and is subtracted from "can spend" again. After the period is closed a skipped payment cannot be brought back.
 - AC-199 (UC-25): before confirmation the account deletion screen says that the deletion cannot be undone and that server backups keep a copy for up to 15 days, in the user's language.
 - AC-198 (UC-23): A records a shared expense of 100 with "what for" = "Groceries": both see the text. B changes it to "Dinner": both see "Dinner" and a history line "B, <time>, Groceries → Dinner", the balance does not change. A record without "what for" is saved too.
+- AC-200 (rule "Contribution deposited", UC-6, UC-9, UC-14): the contribution of a regular period to a savings pot is 300 and nothing is set aside yet. A single credit of 500 to its savings account is assigned to the pot. Without an answer to "where is the money from" it is not saved. With "money from outside" the accumulated amount grows by 500, the undeposited contribution stays 300, "can spend" and "not allocated" do not change. With "a transfer from my own account" the contribution is deposited. Changing the answer and changing it back gives the first numbers again; in a closed period it does not change its snapshot. A debit of 500 that arrives after "money from outside" waits in the "review" queue and changes nothing in the pot; named a transfer to that account there, it becomes one transfer with the credit, from an own account. When money from outside fills the pot, its undeposited contribution is 0.
 
 ## 9. Out of scope
 

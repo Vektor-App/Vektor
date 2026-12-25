@@ -16,6 +16,7 @@ import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../payout/confirmed_payout_screen.dart';
 import '../savings/by_rule.dart';
+import '../savings/open_split.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
@@ -110,10 +111,11 @@ class TransactionScreen extends StatelessWidget {
 
             final otherSide = transaction.otherSideIn(all);
             final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
-            final purpose = transferOf(
+            final transfer = transferOf(
               transfers.data ?? const [],
               transaction,
-            )?.assignment;
+            );
+            final purpose = transfer?.assignment;
             final otherAccount = otherAccountName(
               transaction,
               all,
@@ -166,6 +168,26 @@ class TransactionScreen extends StatelessWidget {
                   accounts: shown.accounts,
                   now: shown.now,
                 ),
+                if (transfer != null &&
+                    purpose is ToSavings &&
+                    isAlone(transfer))
+                  _Origin(
+                    origin: originOf(transfer),
+                    isClosed: isClosed,
+                    onChange: shown.offlineSince != null || shown.feed == null
+                        ? null
+                        : () => openSplit(
+                            context,
+                            data: data,
+                            timeZone: timeZone,
+                            shown: shown,
+                            transfer: transfer,
+                            assignment: purpose,
+                            side: transaction,
+                            fromId: transfer.otherAccountId,
+                            toId: transaction.accountId,
+                          ),
+                  ),
                 if (debit != null)
                   TakenCard(
                     data: data,
@@ -432,6 +454,62 @@ class _Facts extends StatelessWidget {
                 route: routeOf(texts, accounts, transaction, otherSide),
                 day: dayText(context, otherSide.occurredOn, today: dayOf(now)),
                 style: textTheme.bodyLarge!,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the money of a credit to the savings is from.
+class _Origin extends StatelessWidget {
+  const _Origin({
+    required this.origin,
+    required this.isClosed,
+    required this.onChange,
+  });
+
+  /// Null: the user has not said it.
+  final MoneyOrigin? origin;
+
+  /// Its goal is closed: nothing can be changed.
+  final bool isClosed;
+
+  /// Null without a connection.
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final action = origin == null ? texts.originSay : texts.originChange;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.inline,
+        children: [
+          EndLine(
+            label: texts.originRow,
+            style: textTheme.bodyMedium!.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+            end: Text(switch (origin) {
+              null => texts.originUnsaid,
+              MoneyOrigin.own => texts.originRowOwn,
+              MoneyOrigin.outside => texts.originRowOutside,
+            }, style: textTheme.bodyLarge),
+          ),
+          if (!isClosed)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onChange,
+                child: Text(
+                  action,
+                  semanticsLabel: '$action: ${texts.originRow}',
+                ),
               ),
             ),
         ],

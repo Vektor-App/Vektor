@@ -18,7 +18,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
 import 'savings_text.dart';
-import 'split_screen.dart';
+import 'open_split.dart';
 
 /// What came to a goal or to the cushion, the last one first.
 class PotHistory extends StatelessWidget {
@@ -246,8 +246,6 @@ class PotHistory extends StatelessWidget {
         byId[creditId]?.accountId ??
         otherAccountId ??
         savings.firstWhere((view) => view.target == target).accountId;
-    final isWhole = debitId != null && creditId != null;
-    final other = debit == null ? otherAccountId : otherAccountId ?? to;
     final day = dayText(context, side.occurredOn, today: dayOf(shown.now));
 
     return (
@@ -257,7 +255,9 @@ class PotHistory extends StatelessWidget {
           atClock(side.occurredOn, timeZone, hour: 0, minute: 0),
       spent: 0,
       event: RoadEvent(
-        title: from == null
+        title: assignment.isFromOutside
+            ? texts.originOutside
+            : from == null
             ? texts.potTransfer
             : texts.potTransferFrom(accountName(texts, shown.accounts, from)),
         time: day,
@@ -265,41 +265,23 @@ class PotHistory extends StatelessWidget {
         action: TextButton(
           onPressed: shown.offlineSince != null
               ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SplitScreen(
-                      data: data,
-                      timeZone: timeZone,
-                      amount: Money(side.minor.abs(), currency),
-                      fromName: from == null
-                          ? null
-                          : accountName(texts, shown.accounts, from),
-                      toId: to,
-                      toName: accountName(texts, shown.accounts, to),
-                      day: side.occurredOn,
-                      savings: savings,
-                      splits: {
-                        for (final Split(:target, :amount) in assignment.splits)
-                          target: amount,
-                      },
-                      command: (id, assignment) => Assign(
-                        id,
-                        transactionId: side.id,
-                        assignment: assignment,
-                        otherAccountId: assignment is OwnTransfer && !isWhole
-                            ? other
-                            : null,
-                      ),
-                      canBePlain: isWhole || other != null,
-                      onOpen: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TransactionScreen(
-                            data: data,
-                            currency: currency,
-                            timeZone: timeZone,
-                            id: side.id,
-                          ),
-                        ),
+              : () => openSplit(
+                  context,
+                  data: data,
+                  timeZone: timeZone,
+                  shown: shown,
+                  transfer: transfer,
+                  assignment: assignment,
+                  side: side,
+                  fromId: from,
+                  toId: to,
+                  onOpen: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TransactionScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        id: side.id,
                       ),
                     ),
                   ),

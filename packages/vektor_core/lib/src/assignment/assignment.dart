@@ -23,7 +23,10 @@ sealed class Assignment {
         fields.required('occurrence', readDate),
       ),
       'ownTransfer' => const OwnTransfer(),
-      'toSavings' => ToSavings(fields.required('splits', _readSplits)),
+      'toSavings' => ToSavings(
+        fields.required('splits', _readSplits),
+        from: fields.optional('from', readEnum(MoneyOrigin.values)),
+      ),
       'fromGoal' => FromGoal(fields.required('goalId', readUuid)),
       'fromCushion' => FromCushion(fields.required('reason', readReason)),
       'debt' => Debt(fields.required('recordId', readUuid)),
@@ -47,9 +50,10 @@ sealed class Assignment {
       'occurrence': '$occurrence',
     },
     OwnTransfer() => {'type': 'ownTransfer'},
-    ToSavings(:final splits) => {
+    ToSavings(:final splits, :final from) => {
       'type': 'toSavings',
       'splits': [for (final split in splits) split.toJson()],
+      'from': ?from?.name,
     },
     FromGoal(:final goalId) => {'type': 'fromGoal', 'goalId': goalId},
     FromCushion(:final reason) => {'type': 'fromCushion', 'reason': reason},
@@ -98,10 +102,19 @@ class OwnTransfer extends Assignment {
 }
 
 class ToSavings extends Assignment {
-  const ToSavings(this.splits);
+  const ToSavings(this.splits, {this.from});
 
   final List<Split> splits;
+
+  /// Null: the user has not said it. Then it counts as [MoneyOrigin.own].
+  final MoneyOrigin? from;
+
+  bool get isFromOutside => from == MoneyOrigin.outside;
 }
+
+/// Where a credit to a savings account is from. Money from [outside], such as a
+/// gift, is not a contribution.
+enum MoneyOrigin { own, outside }
 
 class FromGoal extends Assignment {
   const FromGoal(this.goalId);

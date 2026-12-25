@@ -121,6 +121,30 @@ class NoFeedBlock extends StatelessWidget {
   }
 }
 
+/// Some transactions wait for the user to say if they are repeats.
+class DuplicatesNote extends StatelessWidget {
+  const DuplicatesNote({required this.count, required this.onOpen, super.key});
+
+  final int count;
+
+  /// Opens the "review" queue.
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+
+    return WarningBlock(
+      tone: Tone.warn,
+      title: texts.duplicatesWaiting(count),
+      text: texts.duplicatesWaitingText,
+      actions: [
+        TextButton(onPressed: onOpen, child: Text(texts.duplicatesOpen)),
+      ],
+    );
+  }
+}
+
 /// Some records are only on this device.
 class ProvisionalMark extends StatelessWidget {
   const ProvisionalMark({super.key});

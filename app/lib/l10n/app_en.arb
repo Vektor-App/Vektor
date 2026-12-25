@@ -691,6 +691,121 @@
       }
     }
   },
+  "duplicateTitle": "Looks like the same transaction",
+  "duplicateHold": "Looks like a hold and its posting",
+  "duplicateWhyHold": "First the bank held the money, then it posted it.",
+  "duplicateWhyUnknown": "The first one is a difference in the balance that you have already sorted. The second one can be what was missing.",
+  "duplicateWhyPhones": "Two of your phones have caught it.",
+  "duplicateWhyStatements": "The bank has written it differently in another statement.",
+  "duplicateWhySources": "The account, the amount and the day are the same or close.",
+  "duplicateCounted": "counted",
+  "duplicateNotCounted": "not counted yet",
+  "duplicateMerge": "Merge",
+  "duplicateDifferent": "These are different",
+  "duplicateMergeSame": "“Merge”: it is one transaction and counts once, as now.",
+  "duplicateMergeKeeps": "“Merge”: it is one transaction and counts once. The amounts differ: {amount} stays.",
+  "@duplicateMergeKeeps": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateMergeAmount": "“Merge”: it is one transaction and counts once. The amounts differ: it becomes {amount}.",
+  "@duplicateMergeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicatePurposeStays": "What it was for stays: {purpose}.",
+  "@duplicatePurposeStays": {
+    "placeholders": {
+      "purpose": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateDifferentText": "“These are different”: the second one counts too. This cannot be undone.",
+  "duplicateMerged": "{amount}: one transaction",
+  "@duplicateMerged": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateMergedText": "It counts once. If you take it apart, both count and you will not be asked again.",
+  "duplicateSeparate": "Take apart",
+  "duplicateKept": "{amount}: two transactions",
+  "@duplicateKept": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateKeptText": "Both count.",
+  "duplicateKeptWaits": "Both count. Say below what the second one was.",
+  "duplicateMoved": "It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.",
+  "duplicateMovedApart": "It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.",
+  "duplicatesWaiting": "{count, plural, =1{1 transaction looks like a repeat} other{{count} transactions look like repeats}}",
+  "@duplicatesWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "duplicatesWaitingText": "Until you decide, only the first of the two is counted and shown.",
+  "duplicatesOpen": "Open the review",
+  "reviewLateExpense": "You have already sorted {amount} of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.",
+  "@reviewLateExpense": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateIncome": "You have already sorted {amount} of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.",
+  "@reviewLateIncome": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHold": "not posted for a long time",
+  "staleHoldSince": "hold since {date}",
+  "@staleHoldSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHoldText": "“Cancelled by the bank”: the money is yours again, this cannot be undone. “Keep”: nothing changes and you will not be asked again.",
+  "staleHoldCancel": "Cancelled by the bank",
+  "staleHoldKeep": "Keep",
+  "staleHoldCancelled": "{amount}: cancelled by the bank",
+  "@staleHoldCancelled": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHoldKept": "{amount}: the hold stays",
+  "@staleHoldKept": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHoldUsed": "Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.",
+  "staleHoldClosed": "It has paid for something in a closed period. You can only keep it.",
   "paymentAdd": "Add a payment",
   "paymentNew": "New payment",
   "paymentKind": "Mandatory payment",

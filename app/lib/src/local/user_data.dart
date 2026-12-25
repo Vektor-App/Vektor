@@ -9,6 +9,7 @@ import 'account.dart';
 import 'account_transaction.dart';
 import 'confirmed_payout.dart';
 import 'deviation.dart';
+import 'duplicate.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
 import 'original_notification.dart';
@@ -155,10 +156,35 @@ class UserData {
       .watchRows(_db.notificationSources, readNotificationSource);
 
   /// Of all accounts, the last one first. The records of this device that the
-  /// server does not have yet are not there.
-  late final Stream<List<AccountTransaction>> transactions = _db
-      .watchRows(_db.transactions, readTransaction)
-      .map(transactionsOf);
+  /// server does not have yet are not there, and neither are those that may be
+  /// the same as another one, until the user decides about them.
+  late final Stream<List<AccountTransaction>> transactions = _both(
+    _db.watchRows(_db.transactions, readTransaction).map(transactionsOf),
+    duplicates,
+    (transactions, duplicates) {
+      final undecided = {
+        for (final item in duplicates)
+          if (item.isWaiting) item.laterId,
+      };
+
+      return [
+        for (final transaction in transactions)
+          if (!undecided.contains(transaction.id)) transaction,
+      ];
+    },
+  );
+
+  /// Of all transactions, also those that do not count, in no order.
+  late final Stream<List<TransactionRecord>> records = _db.watchRows(
+    _db.transactions,
+    TransactionRecord.fromJson,
+  );
+
+  /// The possible duplicates, also those that are decided, in no order.
+  late final Stream<List<DuplicateItem>> duplicates = _db.watchRows(
+    _db.reviewItems,
+    readDuplicate,
+  );
 
   /// Of all transactions, in no order.
   late final Stream<List<TransactionChange>> transactionChanges = _db.watchRows(
@@ -534,6 +560,9 @@ class UserData {
           otherAccountId: String(),
         ) ||
         DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
+        ResolveDuplicate() ||
+        Unmerge() ||
+        ResolveHold() ||
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
         Unassign() ||
@@ -579,6 +608,43 @@ class UserData {
     }
   }
 }
+
+/// The last values of both.
+Stream<R> _both<A, B, R>(
+  Stream<A> first,
+  Stream<B> second,
+  R Function(A a, B b) join,
+) => Stream.multi((out) {
+  (A,)? a;
+  (B,)? b;
+  var open = 2;
+  void add() {
+    if ((a, b) case ((final a,), (final b,))) out.add(join(a, b));
+  }
+
+  void close() {
+    if (--open == 0) out.close();
+  }
+
+  final ofFirst = first.listen(
+    (value) {
+      a = (value,);
+      add();
+    },
+    onError: out.addError,
+    onDone: close,
+  );
+  final ofSecond = second.listen(
+    (value) {
+      b = (value,);
+      add();
+    },
+    onError: out.addError,
+    onDone: close,
+  );
+  out.onCancel = () =>
+      Future.wait([ofFirst.cancel(), ofSecond.cancel()]).then((_) {});
+});
 
 int _byName(Account a, Account b) {
   final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());

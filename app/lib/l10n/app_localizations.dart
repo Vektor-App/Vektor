@@ -1911,6 +1911,234 @@ abstract class AppLocalizations {
   /// **'{amount}: already reviewed'**
   String reviewDoneBefore(String amount);
 
+  /// No description provided for @duplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like the same transaction'**
+  String get duplicateTitle;
+
+  /// No description provided for @duplicateHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like a hold and its posting'**
+  String get duplicateHold;
+
+  /// No description provided for @duplicateWhyHold.
+  ///
+  /// In en, this message translates to:
+  /// **'First the bank held the money, then it posted it.'**
+  String get duplicateWhyHold;
+
+  /// No description provided for @duplicateWhyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The first one is a difference in the balance that you have already sorted. The second one can be what was missing.'**
+  String get duplicateWhyUnknown;
+
+  /// No description provided for @duplicateWhyPhones.
+  ///
+  /// In en, this message translates to:
+  /// **'Two of your phones have caught it.'**
+  String get duplicateWhyPhones;
+
+  /// No description provided for @duplicateWhyStatements.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank has written it differently in another statement.'**
+  String get duplicateWhyStatements;
+
+  /// No description provided for @duplicateWhySources.
+  ///
+  /// In en, this message translates to:
+  /// **'The account, the amount and the day are the same or close.'**
+  String get duplicateWhySources;
+
+  /// No description provided for @duplicateCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'counted'**
+  String get duplicateCounted;
+
+  /// No description provided for @duplicateNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'not counted yet'**
+  String get duplicateNotCounted;
+
+  /// No description provided for @duplicateMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get duplicateMerge;
+
+  /// No description provided for @duplicateDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'These are different'**
+  String get duplicateDifferent;
+
+  /// No description provided for @duplicateMergeSame.
+  ///
+  /// In en, this message translates to:
+  /// **'“Merge”: it is one transaction and counts once, as now.'**
+  String get duplicateMergeSame;
+
+  /// No description provided for @duplicateMergeKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'“Merge”: it is one transaction and counts once. The amounts differ: {amount} stays.'**
+  String duplicateMergeKeeps(String amount);
+
+  /// No description provided for @duplicateMergeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'“Merge”: it is one transaction and counts once. The amounts differ: it becomes {amount}.'**
+  String duplicateMergeAmount(String amount);
+
+  /// No description provided for @duplicatePurposeStays.
+  ///
+  /// In en, this message translates to:
+  /// **'What it was for stays: {purpose}.'**
+  String duplicatePurposeStays(String purpose);
+
+  /// No description provided for @duplicateDifferentText.
+  ///
+  /// In en, this message translates to:
+  /// **'“These are different”: the second one counts too. This cannot be undone.'**
+  String get duplicateDifferentText;
+
+  /// No description provided for @duplicateMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: one transaction'**
+  String duplicateMerged(String amount);
+
+  /// No description provided for @duplicateMergedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts once. If you take it apart, both count and you will not be asked again.'**
+  String get duplicateMergedText;
+
+  /// No description provided for @duplicateSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Take apart'**
+  String get duplicateSeparate;
+
+  /// No description provided for @duplicateKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: two transactions'**
+  String duplicateKept(String amount);
+
+  /// No description provided for @duplicateKeptText.
+  ///
+  /// In en, this message translates to:
+  /// **'Both count.'**
+  String get duplicateKeptText;
+
+  /// No description provided for @duplicateKeptWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'Both count. Say below what the second one was.'**
+  String get duplicateKeptWaits;
+
+  /// No description provided for @duplicateMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.'**
+  String get duplicateMoved;
+
+  /// No description provided for @duplicateMovedApart.
+  ///
+  /// In en, this message translates to:
+  /// **'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.'**
+  String get duplicateMovedApart;
+
+  /// No description provided for @duplicatesWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction looks like a repeat} other{{count} transactions look like repeats}}'**
+  String duplicatesWaiting(int count);
+
+  /// No description provided for @duplicatesWaitingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Until you decide, only the first of the two is counted and shown.'**
+  String get duplicatesWaitingText;
+
+  /// No description provided for @duplicatesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the review'**
+  String get duplicatesOpen;
+
+  /// No description provided for @reviewLateExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already sorted {amount} of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.'**
+  String reviewLateExpense(String amount);
+
+  /// No description provided for @reviewLateIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already sorted {amount} of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.'**
+  String reviewLateIncome(String amount);
+
+  /// No description provided for @staleHold.
+  ///
+  /// In en, this message translates to:
+  /// **'not posted for a long time'**
+  String get staleHold;
+
+  /// No description provided for @staleHoldSince.
+  ///
+  /// In en, this message translates to:
+  /// **'hold since {date}'**
+  String staleHoldSince(String date);
+
+  /// No description provided for @staleHoldText.
+  ///
+  /// In en, this message translates to:
+  /// **'“Cancelled by the bank”: the money is yours again, this cannot be undone. “Keep”: nothing changes and you will not be asked again.'**
+  String get staleHoldText;
+
+  /// No description provided for @staleHoldCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled by the bank'**
+  String get staleHoldCancel;
+
+  /// No description provided for @staleHoldKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get staleHoldKeep;
+
+  /// No description provided for @staleHoldCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: cancelled by the bank'**
+  String staleHoldCancelled(String amount);
+
+  /// No description provided for @staleHoldKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: the hold stays'**
+  String staleHoldKept(String amount);
+
+  /// No description provided for @staleHoldUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.'**
+  String get staleHoldUsed;
+
+  /// No description provided for @staleHoldClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'It has paid for something in a closed period. You can only keep it.'**
+  String get staleHoldClosed;
+
   /// No description provided for @paymentAdd.
   ///
   /// In en, this message translates to:

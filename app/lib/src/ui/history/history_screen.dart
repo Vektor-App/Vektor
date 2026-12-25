@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/duplicate.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
@@ -17,6 +18,7 @@ import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../read_whole.dart';
+import '../review/review_section.dart';
 import '../screen_layout.dart';
 import '../section.dart';
 import '../sun_block.dart';
@@ -25,6 +27,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'history_builder.dart';
 import 'joined_notes.dart';
+import 'stale_hold_card.dart';
 import 'transaction_line.dart';
 import 'transaction_screen.dart';
 import 'transaction_text.dart';
@@ -63,8 +66,20 @@ class HistoryScreen extends StatelessWidget {
       valueListenable: data.joined,
       builder: (_, _, _) => StreamBuilder(
         stream: data.transfers,
-        builder: (context, transfers) =>
-            _build(context, shown, all, transfers.data ?? const []),
+        builder: (_, transfers) => StreamBuilder(
+          stream: data.records,
+          builder: (_, records) => StreamBuilder(
+            stream: data.duplicates,
+            builder: (context, duplicates) => _build(
+              context,
+              shown,
+              all,
+              transfers.data ?? const [],
+              records.data ?? const [],
+              duplicates.data ?? const [],
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -74,6 +89,8 @@ class HistoryScreen extends StatelessWidget {
     FeedData shown,
     List<AccountTransaction> all,
     List<Transfer> transfers,
+    List<TransactionRecord> records,
+    List<DuplicateItem> duplicates,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -110,6 +127,14 @@ class HistoryScreen extends StatelessWidget {
 
       (days[transaction.occurredOn] ??= []).add(transaction);
     }
+
+    final undecided = pairsOf(duplicates, records)
+        .where(
+          (pair) =>
+              pair.item.isWaiting &&
+              pair.later.transaction.accountId == account.id,
+        )
+        .length;
 
     final top = [
       BackHeader(
@@ -166,6 +191,32 @@ class HistoryScreen extends StatelessWidget {
           tone: Tone.info,
           title: texts.historyUnsent,
           text: texts.historyUnsentText,
+        ),
+      if (undecided > 0)
+        DuplicatesNote(
+          count: undecided,
+          onOpen: () => open(
+            ReviewSection(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              isScreen: true,
+            ),
+          ),
+        ),
+      for (final hold in staleHoldsOf(
+        records,
+        all,
+        accountId: account.id,
+        today: dayOf(shown.now),
+      ))
+        StaleHoldCard(
+          key: ValueKey(hold.id),
+          data: data,
+          hold: hold,
+          currency: currency,
+          today: dayOf(shown.now),
+          isOffline: shown.offlineSince != null,
         ),
       if (days.isEmpty && !data.isLoaded)
         WarningBlock(

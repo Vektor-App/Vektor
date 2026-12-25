@@ -1159,6 +1159,154 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get duplicateTitle => 'Похоже, это одна и та же операция';
+
+  @override
+  String get duplicateHold => 'Похоже на блокировку и её списание';
+
+  @override
+  String get duplicateWhyHold =>
+      'Сначала банк заблокировал деньги, потом провёл операцию.';
+
+  @override
+  String get duplicateWhyUnknown =>
+      'Первая — разница в остатке, которую вы уже разобрали. Вторая может быть тем, чего не хватало.';
+
+  @override
+  String get duplicateWhyPhones => 'Её увидели два ваших телефона.';
+
+  @override
+  String get duplicateWhyStatements => 'В другой выписке банк описал её иначе.';
+
+  @override
+  String get duplicateWhySources => 'Счёт, сумма и день совпадают или близки.';
+
+  @override
+  String get duplicateCounted => 'учтена';
+
+  @override
+  String get duplicateNotCounted => 'пока не учтена';
+
+  @override
+  String get duplicateMerge => 'Объединить';
+
+  @override
+  String get duplicateDifferent => 'Это разные';
+
+  @override
+  String get duplicateMergeSame =>
+      '«Объединить»: это одна операция, она учтена один раз, как сейчас.';
+
+  @override
+  String duplicateMergeKeeps(String amount) {
+    return '«Объединить»: это одна операция, она учтена один раз. Суммы отличаются: останется $amount.';
+  }
+
+  @override
+  String duplicateMergeAmount(String amount) {
+    return '«Объединить»: это одна операция, она учтена один раз. Суммы отличаются: станет $amount.';
+  }
+
+  @override
+  String duplicatePurposeStays(String purpose) {
+    return 'То, на что она была, останется: $purpose.';
+  }
+
+  @override
+  String get duplicateDifferentText =>
+      '«Это разные»: вторая тоже будет учтена. Отменить это нельзя.';
+
+  @override
+  String duplicateMerged(String amount) {
+    return '$amount: одна операция';
+  }
+
+  @override
+  String get duplicateMergedText =>
+      'Она учтена один раз. Если разъединить, учтены будут обе, и вопроса больше не будет.';
+
+  @override
+  String get duplicateSeparate => 'Разъединить';
+
+  @override
+  String duplicateKept(String amount) {
+    return '$amount: две операции';
+  }
+
+  @override
+  String get duplicateKeptText => 'Учтены обе.';
+
+  @override
+  String get duplicateKeptWaits =>
+      'Учтены обе. Скажите ниже, что это была за вторая операция.';
+
+  @override
+  String get duplicateMoved =>
+      'Она уже переместила деньги в накоплениях или между счетами, с той суммой, что есть сейчас. Сначала измените, на что она была, или скажите, что это разные.';
+
+  @override
+  String get duplicateMovedApart =>
+      'Она уже переместила деньги в накоплениях или между счетами, с той суммой, что есть сейчас. Сначала измените, на что она была.';
+
+  @override
+  String duplicatesWaiting(int count) {
+    return 'Похожи на повтор: $count';
+  }
+
+  @override
+  String get duplicatesWaitingText =>
+      'Пока вы не решили, учтена и видна только первая из двух.';
+
+  @override
+  String get duplicatesOpen => 'Открыть разбор';
+
+  @override
+  String reviewLateExpense(String amount) {
+    return 'Вы уже разобрали $amount из разницы этого остатка. Позже добавилась трата, которая была до остатка, и вместе это больше, чем не хватало. Либо деньги правда пришли, либо та трата — часть этих $amount. Если часть и вы внесли её вручную, удалите её: тогда это исчезнет.';
+  }
+
+  @override
+  String reviewLateIncome(String amount) {
+    return 'Вы уже разобрали $amount из разницы этого остатка. Позже добавился доход, который был до остатка, и вместе это больше, чем оказалось лишним. Либо деньги правда потрачены, либо тот доход — часть этих $amount. Если часть и вы внесли его вручную, удалите его: тогда это исчезнет.';
+  }
+
+  @override
+  String get staleHold => 'давно не проведено';
+
+  @override
+  String staleHoldSince(String date) {
+    return 'заблокировано с $date';
+  }
+
+  @override
+  String get staleHoldText =>
+      '«Банк отменил»: деньги снова ваши, отменить это нельзя. «Оставить»: ничего не изменится, и вопроса больше не будет.';
+
+  @override
+  String get staleHoldCancel => 'Банк отменил';
+
+  @override
+  String get staleHoldKeep => 'Оставить';
+
+  @override
+  String staleHoldCancelled(String amount) {
+    return '$amount: отменено банком';
+  }
+
+  @override
+  String staleHoldKept(String amount) {
+    return '$amount: блокировка остаётся';
+  }
+
+  @override
+  String get staleHoldUsed =>
+      'От неё зависит что-то ещё: выплата, перевод или накопления. Сначала измените это или оставьте блокировку.';
+
+  @override
+  String get staleHoldClosed =>
+      'Ею оплачено что-то в закрытом периоде. Её можно только оставить.';
+
+  @override
   String get paymentAdd => 'Добавить платёж';
 
   @override

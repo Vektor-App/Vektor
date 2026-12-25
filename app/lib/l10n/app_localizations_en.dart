@@ -1154,6 +1154,162 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get duplicateTitle => 'Looks like the same transaction';
+
+  @override
+  String get duplicateHold => 'Looks like a hold and its posting';
+
+  @override
+  String get duplicateWhyHold =>
+      'First the bank held the money, then it posted it.';
+
+  @override
+  String get duplicateWhyUnknown =>
+      'The first one is a difference in the balance that you have already sorted. The second one can be what was missing.';
+
+  @override
+  String get duplicateWhyPhones => 'Two of your phones have caught it.';
+
+  @override
+  String get duplicateWhyStatements =>
+      'The bank has written it differently in another statement.';
+
+  @override
+  String get duplicateWhySources =>
+      'The account, the amount and the day are the same or close.';
+
+  @override
+  String get duplicateCounted => 'counted';
+
+  @override
+  String get duplicateNotCounted => 'not counted yet';
+
+  @override
+  String get duplicateMerge => 'Merge';
+
+  @override
+  String get duplicateDifferent => 'These are different';
+
+  @override
+  String get duplicateMergeSame =>
+      '“Merge”: it is one transaction and counts once, as now.';
+
+  @override
+  String duplicateMergeKeeps(String amount) {
+    return '“Merge”: it is one transaction and counts once. The amounts differ: $amount stays.';
+  }
+
+  @override
+  String duplicateMergeAmount(String amount) {
+    return '“Merge”: it is one transaction and counts once. The amounts differ: it becomes $amount.';
+  }
+
+  @override
+  String duplicatePurposeStays(String purpose) {
+    return 'What it was for stays: $purpose.';
+  }
+
+  @override
+  String get duplicateDifferentText =>
+      '“These are different”: the second one counts too. This cannot be undone.';
+
+  @override
+  String duplicateMerged(String amount) {
+    return '$amount: one transaction';
+  }
+
+  @override
+  String get duplicateMergedText =>
+      'It counts once. If you take it apart, both count and you will not be asked again.';
+
+  @override
+  String get duplicateSeparate => 'Take apart';
+
+  @override
+  String duplicateKept(String amount) {
+    return '$amount: two transactions';
+  }
+
+  @override
+  String get duplicateKeptText => 'Both count.';
+
+  @override
+  String get duplicateKeptWaits =>
+      'Both count. Say below what the second one was.';
+
+  @override
+  String get duplicateMoved =>
+      'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.';
+
+  @override
+  String get duplicateMovedApart =>
+      'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.';
+
+  @override
+  String duplicatesWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions look like repeats',
+      one: '1 transaction looks like a repeat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get duplicatesWaitingText =>
+      'Until you decide, only the first of the two is counted and shown.';
+
+  @override
+  String get duplicatesOpen => 'Open the review';
+
+  @override
+  String reviewLateExpense(String amount) {
+    return 'You have already sorted $amount of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the $amount. If it is a part and you entered it by hand, delete it: then this goes away.';
+  }
+
+  @override
+  String reviewLateIncome(String amount) {
+    return 'You have already sorted $amount of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the $amount. If it is a part and you entered it by hand, delete it: then this goes away.';
+  }
+
+  @override
+  String get staleHold => 'not posted for a long time';
+
+  @override
+  String staleHoldSince(String date) {
+    return 'hold since $date';
+  }
+
+  @override
+  String get staleHoldText =>
+      '“Cancelled by the bank”: the money is yours again, this cannot be undone. “Keep”: nothing changes and you will not be asked again.';
+
+  @override
+  String get staleHoldCancel => 'Cancelled by the bank';
+
+  @override
+  String get staleHoldKeep => 'Keep';
+
+  @override
+  String staleHoldCancelled(String amount) {
+    return '$amount: cancelled by the bank';
+  }
+
+  @override
+  String staleHoldKept(String amount) {
+    return '$amount: the hold stays';
+  }
+
+  @override
+  String get staleHoldUsed =>
+      'Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.';
+
+  @override
+  String get staleHoldClosed =>
+      'It has paid for something in a closed period. You can only keep it.';
+
+  @override
   String get paymentAdd => 'Add a payment';
 
   @override

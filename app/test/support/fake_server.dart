@@ -245,6 +245,16 @@ class FakeServer {
     return id;
   }
 
+  /// [laterId] may be the same as [firstId]. Gives the id of the item.
+  String addDuplicate(String laterId, String firstId, {Assignment? purpose}) {
+    final id = addToReview(laterId, kind: 'duplicate');
+    reviewItems[id]!
+      ..['other_transaction_id'] = firstId
+      ..['purpose'] = purpose == null ? null : {'assignment': purpose.toJson()};
+
+    return id;
+  }
+
   /// Everything of a notification is done once.
   void _recordNotification(Map<String, Object?> payload) {
     final ref = payload['sourceRef']! as String;
@@ -276,6 +286,15 @@ class FakeServer {
         'merchant': parsed['merchant'],
       },
     );
+  }
+
+  /// This device or another one has decided about the pair [itemId].
+  void resolveDuplicate(String itemId, {required bool isOne}) {
+    final item = reviewItems[itemId]!..['status'] = 'reviewed';
+    if (isOne) {
+      transactions[item['transaction_id']]!['merged_into'] =
+          item['other_transaction_id'];
+    }
   }
 
   /// This device or another one has decided what the transaction was.
@@ -1028,7 +1047,7 @@ class FakeServer {
 
   /// Another decision was made before.
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
-    'markEveryday' || 'dismissUnrecognized' =>
+    'resolveDuplicate' || 'markEveryday' || 'dismissUnrecognized' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
     'assign' =>
       payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
@@ -1036,6 +1055,9 @@ class FakeServer {
       !_isInReview(payload['transactionId']) &&
           '${_assignmentOf(transactions[payload['transactionId']]!)}' !=
               '${payload['assignment']}',
+    'unmerge' => transactions[payload['transactionId']]!['merged_into'] == null,
+    'resolveHold' =>
+      transactions[payload['transactionId']]!['status'] != 'hold',
     'cancelWithdrawal' => !_isTaken(switch (_assignmentOf(
       transactions[payload['transactionId']]!,
     )) {
@@ -1293,6 +1315,29 @@ class FakeServer {
         return null;
       case 'dismissUnrecognized':
         reviewItems[payload['reviewItemId']]!['status'] = 'dismissed';
+        change();
+
+        return null;
+      case 'resolveDuplicate':
+        resolveDuplicate(
+          payload['reviewItemId']! as String,
+          isOne: payload['decision'] == 'merge',
+        );
+        change();
+
+        return null;
+      case 'unmerge':
+        transactions[payload['transactionId']]!['merged_into'] = null;
+        change();
+
+        return null;
+      case 'resolveHold':
+        final row = transactions[payload['transactionId']]!;
+        if (payload['decision'] == 'keep') {
+          row['hold_kept_at'] = '2026-12-24T12:00:00.000Z';
+        } else {
+          row['status'] = 'cancelled';
+        }
         change();
 
         return null;

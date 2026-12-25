@@ -34,6 +34,7 @@ class ReviewCard extends StatelessWidget {
     required this.actions,
     required this.onEdit,
     this.isSavedFor = false,
+    this.sorted,
     this.threshold,
     this.isAgain = false,
     this.refusal,
@@ -57,6 +58,10 @@ class ReviewCard extends StatelessWidget {
 
   /// Null: it cannot be corrected.
   final VoidCallback? onEdit;
+
+  /// Of the same balance, with the other sign: it was decided before, and this one
+  /// is what does not fit it.
+  final AccountTransaction? sorted;
 
   /// The money for it can still be in the savings, on another account.
   final bool isSavedFor;
@@ -127,6 +132,15 @@ class ReviewCard extends StatelessWidget {
     );
   }
 
+  String _whyLate(BuildContext context, AccountTransaction sorted) {
+    final texts = AppLocalizations.of(context);
+    final amount = signedText(context, Money(sorted.minor, summary.currency));
+
+    return sorted.minor < 0
+        ? texts.reviewLateExpense(amount)
+        : texts.reviewLateIncome(amount);
+  }
+
   /// Why it is here, and what a choice changes.
   List<String> _why(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -150,7 +164,9 @@ class ReviewCard extends StatelessWidget {
       else if (account != null)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
       if (isSavedFor) texts.reviewSavedFor,
-      if (isDifference && account != null)
+      if (sorted case final sorted?)
+        _whyLate(context, sorted)
+      else if (isDifference && account != null)
         isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
     ];
   }

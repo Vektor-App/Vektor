@@ -31,6 +31,7 @@ class CommandForm extends StatefulWidget {
     this.finalRefusal,
     this.unconfirmedText,
     this.unconfirmedLeave,
+    this.leave,
     this.onSubmit,
     this.onDone,
     this.onFailed,
@@ -89,6 +90,9 @@ class CommandForm extends StatefulWidget {
   /// Closes with true to leave.
   final WidgetBuilder? unconfirmedLeave;
 
+  /// The one that asks before the form is left at any other moment.
+  final WidgetBuilder? leave;
+
   /// A try starts.
   final VoidCallback? onSubmit;
 
@@ -146,6 +150,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   /// The last one that was sent.
   Command? _last;
 
+  /// Of the button that sent [_last]: null is the main one.
+  String? _lastOther;
+
   /// What the fields held when [_last] was sent, also by one of the others.
   String? _sentFields;
 
@@ -174,13 +181,25 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     if (widget.command case final next?) _send(next, widget.onDone);
   }
 
-  /// [onDone] is that of the button as it was when it was pressed.
-  void _send(Command Function(CommandId id) next, VoidCallback? onDone) {
+  /// [onDone] is that of the button as it was when it was pressed, [other] is its
+  /// label when it is one of the others.
+  void _send(
+    Command Function(CommandId id) next,
+    VoidCallback? onDone, {
+    String? other,
+  }) {
+    // The fields are locked: a difference would come from the clock or the sync,
+    // not from the user.
+    final isRepeat =
+        _isUnconfirmed && widget.unconfirmedText != null && other == _lastOther;
     // With the same id the server does not apply it again.
-    final command = _isLast(next) ? _last! : next(widget.data.newCommandId());
+    final command = isRepeat || _isLast(next)
+        ? _last!
+        : next(widget.data.newCommandId());
 
     start(() async {
       _last = command;
+      _lastOther = other;
       _sentFields = _fields;
       widget.onSubmit?.call();
 
@@ -256,7 +275,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final finalRefusal = isCorrected ? null : refusal;
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
-          : null;
+          : widget.leave;
       // Only together with the block that says why.
       final canRepeat =
           unconfirmedText != null ||
@@ -313,6 +332,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                         : () => _send(
                             command,
                             widget.onOtherDone ?? widget.onDone,
+                            other: label,
                           ),
                   )
                 : TextButton(
@@ -321,6 +341,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                         : () => _send(
                             command,
                             widget.onOtherDone ?? widget.onDone,
+                            other: label,
                           ),
                     child: Text(label),
                   ),

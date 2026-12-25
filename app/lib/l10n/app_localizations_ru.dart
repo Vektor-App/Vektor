@@ -3437,7 +3437,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String purchaseNextText(String account) {
-    return 'Теперь запишите саму покупку со счёта «$account». Если она там уже есть, например из уведомления, пропустите этот шаг и нажмите «Оставить крупной» в «Разборе».';
+    return 'Теперь запишите саму покупку со счёта «$account».';
   }
 
   @override
@@ -3452,8 +3452,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get spentClosed =>
-      'Этой копилки больше нет в плане, вернуть в неё деньги нельзя.';
+  String get spentClosed => 'Эта копилка закрыта';
 
   @override
   String get potClose => 'Закрыть копилку';
@@ -3467,7 +3466,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get potCloseHistory =>
-      'История останется. Пока копилка закрыта, отменить её покупки нельзя.';
+      'Операции останутся в истории счёта. Пока копилка закрыта, их нельзя отменить, изменить или удалить.';
 
   @override
   String get potCloseLater =>
@@ -3502,4 +3501,32 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get withdrawalTransferStaysText =>
       'Деньги остаются там. Если переведёте их обратно в банке, запишите и этот перевод.';
+
+  @override
+  String get purchaseNotSaved => 'Перевод сохранён, покупка не записана';
+
+  @override
+  String get purchaseLeave => 'Покупка не записана';
+
+  @override
+  String purchaseLeaveText(String account, String amount) {
+    return 'Сохранён только перевод: на счёте «$account» на $amount больше, чем в банке.';
+  }
+
+  @override
+  String get purchaseSkipNote =>
+      'Тогда выберите «Оставить крупной» в «Разборе».';
+
+  @override
+  String cushionFullAgain(String date) {
+    return 'Подушка снова будет полной: $date.';
+  }
+
+  @override
+  String get spentClosedText =>
+      'Вернуть в неё деньги нельзя, поэтому операцию нельзя изменить или удалить. Открыть копилку снова можно будет в одной из следующих версий.';
+
+  @override
+  String get potCloseGone =>
+      'Эта копилка уже закрыта, или запланировано её удаление';
 }

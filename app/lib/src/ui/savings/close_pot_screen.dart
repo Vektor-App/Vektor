@@ -41,18 +41,34 @@ class ClosePotScreen extends StatelessWidget {
         header: (_) => BackHeader(title: texts.potCloseTitle, subtitle: name),
         label: texts.potClose,
         runningLabel: texts.saving,
-        finalRefusal: (error) => error.code == DomainErrorCode.moveToRequired
-            ? WarningBlock(
-                tone: Tone.bad,
-                title: texts.potCloseMoney,
-                text: texts.potCloseEmptyOnly,
+        finalRefusal: (error) => switch (error.code) {
+          DomainErrorCode.moveToRequired => WarningBlock(
+            tone: Tone.bad,
+            title: texts.potCloseMoney,
+            text: texts.potCloseEmptyOnly,
+          ),
+          DomainErrorCode.notFound => WarningBlock(
+            tone: Tone.bad,
+            title: texts.potCloseGone,
+          ),
+          _ => null,
+        },
+        onDone: () => closeWith(context, texts.potClosed, true),
+        // Nobody has asked to close it, and it cannot be opened again yet.
+        mainAction: isSpent
+            ? (
+                label: texts.potCloseKeep,
+                onPressed: () => Navigator.of(context).pop(),
               )
             : null,
-        onDone: () => closeWith(context, texts.potClosed, true),
-        secondary: ({required mayBeApplied}) => TextButton(
-          onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
-          child: Text(texts.potCloseKeep),
-        ),
+        secondary: isSpent
+            ? null
+            : ({required mayBeApplied}) => TextButton(
+                onPressed: mayBeApplied
+                    ? null
+                    : () => Navigator.of(context).pop(),
+                child: Text(texts.potCloseKeep),
+              ),
         builder: (_, _) => [
           if (isSpent)
             WarningBlock(

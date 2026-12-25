@@ -12,6 +12,7 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
+import '../day_text.dart';
 import '../done_message.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
@@ -55,6 +56,20 @@ typedef SpendPlan = ({
   bool isRecorded,
 });
 
+/// A purchase whose money was moved from the savings a moment ago.
+typedef PurchasePlan = ({
+  Money amount,
+
+  /// Of the transfer, on the clocks of the user. Null: the moment of saving.
+  DateTime? moment,
+
+  /// When the cushion that has paid is full again.
+  LocalDate? fullOn,
+
+  /// Whether it may have been recorded, though the form does not say so.
+  ValueChanged<bool> onMayBeSaved,
+});
+
 /// A transaction that is entered by hand (UC-15). An expense or an income is
 /// saved on the device first, so it needs no connection. A transfer does.
 class EntryScreen extends StatefulWidget {
@@ -84,9 +99,9 @@ class EntryScreen extends StatefulWidget {
   final TransferPlan? transfer;
   final SpendPlan? spend;
 
-  /// Of a purchase whose money was moved from the savings a moment ago: a large
-  /// expense.
-  final Money? purchase;
+  /// A large expense. Closes with true when it is recorded, with false when it is
+  /// there already.
+  final PurchasePlan? purchase;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -96,7 +111,7 @@ class _EntryScreenState extends State<EntryScreen> {
   late final _amount = TextEditingController(
     text: switch (widget.transfer?.amount ??
         widget.spend?.amount ??
-        widget.purchase) {
+        widget.purchase?.amount) {
       final amount? when amount.minor > 0 => moneyInputText(context, amount),
       _ => '',
     },
@@ -117,9 +132,10 @@ class _EntryScreenState extends State<EntryScreen> {
   late var _to = widget.transfer?.to ?? widget.spend?.to;
 
   /// On the clocks of the user. Null: the moment of saving.
-  DateTime? _moment;
+  late var _moment = widget.purchase?.moment;
 
-  /// Of a transfer without a [_moment]: the same one when it is sent again.
+  /// Of a transfer or a large expense without a [_moment]: the same one when it is
+  /// sent again.
   late final _openedAt = widget.data.now();
 
   @override
@@ -218,7 +234,7 @@ class _EntryScreenState extends State<EntryScreen> {
         to?.type == AccountType.everyday && spend?.isRecorded != true;
     var mayBeSaved = false;
     final saved = await navigator.push(
-      MaterialPageRoute<Assignment>(
+      MaterialPageRoute<SavedSpending>(
         builder: (_) => SpendScreen(
           data: data,
           timeZone: timeZone,
@@ -252,20 +268,35 @@ class _EntryScreenState extends State<EntryScreen> {
     );
 
     if (mounted && saved != null && isPurchaseNext) {
-      await navigator.push(
+      var mayBeRecorded = false;
+      final isDone = await navigator.push(
         MaterialPageRoute<bool>(
           builder: (_) => EntryScreen(
             data: data,
             currency: currency,
             timeZone: timeZone,
             account: to!,
-            purchase: amount,
+            purchase: (
+              amount: amount,
+              moment: _moment,
+              fullOn: saved.fullOn,
+              onMayBeSaved: (value) => mayBeRecorded = value,
+            ),
           ),
         ),
       );
+      if (!mounted) return;
+
+      if (isDone == null) {
+        return mayBeRecorded
+            ? navigator.pop(true)
+            : closeWith(context, texts.purchaseNotSaved, true);
+      }
     }
 
-    if (mounted && saved != null) await offerClosing(navigator, data, saved);
+    if (mounted && saved != null) {
+      await offerClosing(navigator, data, saved.assignment);
+    }
 
     // Else the same purchase could be entered again.
     if (mounted && (saved != null || mayBeSaved)) navigator.pop(true);
@@ -339,7 +370,9 @@ class _EntryScreenState extends State<EntryScreen> {
                   amount: _kind == _EntryKind.income
                       ? amount!
                       : Money(0 - amount!.minor, currency),
-                  occurredAt: _moment ?? (isTransfer ? _openedAt : data.now()),
+                  occurredAt:
+                      _moment ??
+                      (isTransfer || isLarge ? _openedAt : data.now()),
                   intent: isTransfer
                       ? EntryIntent.everyday
                       : isLarge
@@ -389,23 +422,45 @@ class _EntryScreenState extends State<EntryScreen> {
                   text: texts.transferLeaveWarningText,
                 )
               : null,
+          leave: purchase == null
+              ? null
+              : (context) => LeaveFormScreen(
+                  warning: texts.purchaseLeave,
+                  text: texts.purchaseLeaveText(
+                    widget.account.name,
+                    moneyText(context, purchase.amount),
+                  ),
+                ),
+          onSubmit: () => purchase?.onMayBeSaved(true),
+          onFailed: ({required isUnconfirmed}) =>
+              purchase?.onMayBeSaved(isUnconfirmed),
           onDone: isTransfer
               ? () => closeWith(context, texts.splitSaved)
-              : isLarge
-              ? () => closeWith(context, texts.spendSaved)
+              : purchase != null
+              ? () => closeWith(context, texts.spendSaved, true)
               : null,
           staysAboveKeyboard: true,
-          secondary: ({required mayBeApplied}) => TextButton(
-            onPressed: mayBeApplied
-                ? null
-                : purchase == null
-                ? () => _handleBalance(account)
-                : () => Navigator.of(context).pop(),
-            child: Text(
-              purchase == null ? texts.entryBalanceInstead : texts.purchaseSkip,
-              textAlign: TextAlign.center,
-            ),
-          ),
+          secondary: ({required mayBeApplied}) {
+            final button = TextButton(
+              onPressed: mayBeApplied
+                  ? null
+                  : purchase == null
+                  ? () => _handleBalance(account)
+                  : () => Navigator.of(context).pop(false),
+              child: Text(
+                purchase == null
+                    ? texts.entryBalanceInstead
+                    : texts.purchaseSkip,
+                textAlign: TextAlign.center,
+              ),
+            );
+
+            return purchase == null
+                ? button
+                : Column(
+                    children: [button, ButtonNote(texts.purchaseSkipNote)],
+                  );
+          },
           builder: (_, submit) => [
             if (purchase == null)
               _Kinds(
@@ -416,7 +471,13 @@ class _EntryScreenState extends State<EntryScreen> {
               WarningBlock(
                 tone: Tone.ok,
                 title: texts.splitSaved,
-                text: texts.purchaseNextText(account.name),
+                text: [
+                  texts.purchaseNextText(account.name),
+                  if (purchase.fullOn case final day?)
+                    texts.cushionFullAgain(
+                      dayText(context, day, today: dayOf(now)),
+                    ),
+                ].join(' '),
               ),
             if (spend?.to != null && isTransfer)
               WarningBlock(

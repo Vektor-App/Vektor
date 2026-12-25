@@ -95,11 +95,7 @@ class TakenCard extends StatelessWidget {
       shown: shown,
       assignment: assignment,
     );
-    final isGone = switch (assignment) {
-      FromGoal(:final goalId) =>
-        shown.feed?.savings.every((view) => view.itemId != goalId) ?? false,
-      _ => false,
-    };
+    final isClosed = isOfClosedGoal(assignment, shown.feed);
     final saved =
         debit.assignment is LargeOther && !isPaidBack(debit, transfers, all)
         ? savedFor(debit, shown)
@@ -217,9 +213,7 @@ class TakenCard extends StatelessWidget {
             ],
           ),
         ),
-        if (isGone)
-          ButtonNote(texts.spentClosed)
-        else
+        if (!isClosed)
           Wrap(
             spacing: AppSpace.inline,
             runSpacing: AppSpace.inline,
@@ -242,7 +236,7 @@ class TakenCard extends StatelessWidget {
               ),
             ],
           ),
-        if (!isGone) ?offline,
+        if (!isClosed) ?offline,
       ],
     );
   }

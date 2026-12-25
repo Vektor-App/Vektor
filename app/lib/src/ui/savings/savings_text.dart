@@ -36,6 +36,21 @@ bool isClosedGoal(PlanItem item, FeedView? feed) =>
     item.deletedFrom == null &&
     feed.savings.every((view) => view.itemId != item.id);
 
+/// Whether one of the goals of [assignment] is closed: then the server refuses to
+/// change it.
+bool isOfClosedGoal(Assignment? assignment, FeedView? feed) {
+  final goals = switch (assignment) {
+    FromGoal(:final goalId) => [goalId],
+    ToSavings(:final splits) => [
+      for (final split in splits) ?split.target.itemId,
+    ],
+    _ => const <String>[],
+  };
+
+  return feed != null &&
+      goals.any((id) => feed.savings.every((view) => view.itemId != id));
+}
+
 /// `Aug 15, also if income is cautious`.
 String forecastText(
   BuildContext context,

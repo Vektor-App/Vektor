@@ -5574,7 +5574,7 @@ abstract class AppLocalizations {
   /// No description provided for @purchaseNextText.
   ///
   /// In en, this message translates to:
-  /// **'Now record the purchase itself on {account}. If it is there already, for example from a notification, skip this and choose \"Keep as large\" in Review.'**
+  /// **'Now record the purchase itself on {account}.'**
   String purchaseNextText(String account);
 
   /// No description provided for @purchaseSkip.
@@ -5598,7 +5598,7 @@ abstract class AppLocalizations {
   /// No description provided for @spentClosed.
   ///
   /// In en, this message translates to:
-  /// **'This savings pot is not in the plan any more, so nothing can be put back into it.'**
+  /// **'This savings pot is closed'**
   String get spentClosed;
 
   /// No description provided for @potClose.
@@ -5622,7 +5622,7 @@ abstract class AppLocalizations {
   /// No description provided for @potCloseHistory.
   ///
   /// In en, this message translates to:
-  /// **'Its history stays. While it is closed, its purchases cannot be cancelled.'**
+  /// **'Its transactions stay in the history of the account. While it is closed, they cannot be cancelled, edited or deleted.'**
   String get potCloseHistory;
 
   /// No description provided for @potCloseLater.
@@ -5678,6 +5678,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The money is still there. If you move it back in your bank, record that transfer too.'**
   String get withdrawalTransferStaysText;
+
+  /// No description provided for @purchaseNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer is saved, the purchase is not recorded'**
+  String get purchaseNotSaved;
+
+  /// No description provided for @purchaseLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase is not recorded'**
+  String get purchaseLeave;
+
+  /// No description provided for @purchaseLeaveText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the transfer is saved: {account} has {amount} more than in the bank.'**
+  String purchaseLeaveText(String account, String amount);
+
+  /// No description provided for @purchaseSkipNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Then choose \"Keep as large\" in Review.'**
+  String get purchaseSkipNote;
+
+  /// No description provided for @cushionFullAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The cushion is full again: {date}.'**
+  String cushionFullAgain(String date);
+
+  /// No description provided for @spentClosedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be put back into it, so this transaction cannot be edited or deleted. Opening the pot again will come in a later version.'**
+  String get spentClosedText;
+
+  /// No description provided for @potCloseGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This savings pot is closed already, or its deletion is planned'**
+  String get potCloseGone;
 }
 
 class _AppLocalizationsDelegate

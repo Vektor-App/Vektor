@@ -262,6 +262,7 @@
 | 2026-12-25 | An empty goal can be closed in v0.7.0 already (`ArchiveGoal` without `moveTo`), from its screen and right after the purchase that emptied it; a goal with money and opening it again stay in phase 60 | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | A purchase from a closed goal cannot be cancelled, changed or deleted (`savingsUsed`): the money would have nowhere to go. The question before closing says so; after the goal is opened again (phase 60) it can | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | "Record the purchase" first asks which account paid; with an everyday account it records the transfer and then offers the purchase itself as a large expense | orchestrator, to be confirmed by the user | docs/ui.md |
+| 2026-12-25 | A transfer rule with "From account" takes every debit of exactly its amount from that account, an ordinary purchase too; the form of the rule warns of it | user | design.md §4.5, ui.md |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions

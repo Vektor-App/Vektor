@@ -15,6 +15,7 @@ import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../savings/by_rule.dart';
+import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -121,15 +122,20 @@ class TransactionScreen extends StatelessWidget {
             final wasInReview =
                 items.data?.any((item) => item.transactionId == id) ?? false;
 
+            final isClosed = isOfClosedGoal(
+              purpose ?? debit?.assignment,
+              shown.feed,
+            );
+
             return ScreenLayout(
               header: BackHeader(title: texts.entryTransaction),
               actions: [
-                if (transaction.canBeCorrected)
+                if (transaction.canBeCorrected && !isClosed)
                   MainButton(
                     label: texts.transactionEdit,
                     onPressed: () => _handleEdit(context, transaction),
                   ),
-                if (transaction.canBeCorrected || isDeletedWhole)
+                if ((transaction.canBeCorrected || isDeletedWhole) && !isClosed)
                   TextButton(
                     onPressed: () =>
                         _handleDelete(context, transaction, otherSide),
@@ -197,7 +203,13 @@ class TransactionScreen extends StatelessWidget {
                     currency: currency,
                     isOffline: shown.offlineSince != null,
                   ),
-                if (!transaction.canBeCorrected)
+                if (isClosed)
+                  WarningBlock(
+                    tone: Tone.info,
+                    title: texts.spentClosed,
+                    text: texts.spentClosedText,
+                  )
+                else if (!transaction.canBeCorrected)
                   WarningBlock(
                     tone: Tone.info,
                     title: isDeletedWhole

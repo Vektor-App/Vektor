@@ -143,13 +143,11 @@ void main() {
     await moveToCard(app);
     expect(find.text('The transfer is saved'), findsWidgets);
     expect(
-      find.text(
-        'Now record the purchase itself on Card. If it is there already, for '
-        'example from a notification, skip this and choose "Keep as large" in '
-        'Review.',
-      ),
+      find.text('Now record the purchase itself on Card.'),
       findsOneWidget,
     );
+    expect(find.text('Then choose "Keep as large" in Review.'), findsOneWidget);
+    expect(find.textContaining('The cushion is full again'), findsNothing);
     expect(
       tester.widget<TextField>(app.field('Amount')).controller!.text,
       '900.00',
@@ -174,6 +172,149 @@ void main() {
     expect(find.text('Which account did you pay with?'), findsNothing);
   });
 
+  testApp('to leave the purchase says that it is not recorded', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, laptop: 90000);
+    await moveToCard(app);
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The purchase is not recorded'));
+    expect(
+      find.text(
+        'Only the transfer is saved: Card has 900.00 more than in the bank.',
+      ),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Stay'));
+    await app.waitFor(find.text('Skip, it is there already'));
+
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The purchase is not recorded'));
+    await app.tap(find.text('Leave'));
+    await app.waitFor(
+      find.text('The transfer is saved, the purchase is not recorded'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PotScreen), findsOneWidget);
+    expect(find.text('Close the savings pot?'), findsNothing);
+    expect(find.text('The spending is saved'), findsNothing);
+    expect(app.server.applied, hasLength(2));
+  });
+
+  testApp('a purchase that may be saved is not called lost', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, laptop: 90000);
+    await moveToCard(app);
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitFor(find.text('Try again'));
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The spending may have been saved already'));
+    await app.tap(find.text('Leave'));
+    await app.waitUntil(() => find.byType(EntryScreen).evaluate().isEmpty);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PotScreen), findsOneWidget);
+    expect(find.textContaining('is not recorded'), findsNothing);
+    expect(find.text('Close the savings pot?'), findsNothing);
+  });
+
+  testApp('to leave the purchase while it is sent does not call it lost', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, laptop: 90000);
+    await moveToCard(app);
+    final held = Completer<void>();
+    app.server.beforeAnswer = (request) async {
+      if (request == 'POST /v1/commands') await held.future;
+    };
+    await app.submit();
+    await app.waitFor(find.text('Saving'));
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The spending may have been saved already'));
+    await app.tap(find.text('Leave'));
+    await app.waitUntil(() => find.byType(EntryScreen).evaluate().isEmpty);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('is not recorded'), findsNothing);
+    held.complete();
+    await app.settle();
+    expect(app.server.applied, hasLength(3));
+  });
+
+  testApp('a purchase that is recorded for the review is not called lost', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, laptop: 90000);
+    await moveToCard(app);
+    await app.tap(find.text('Review later'));
+    await app.submit();
+
+    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Laptop is empty now.'));
+  });
+
+  testApp('the purchase has the day of its transfer', (tester, app) async {
+    addFilled(app, laptop: 90000);
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Record the purchase'));
+    await app.tap(find.text('With another one, for example Card'));
+    await app.waitFor(find.text('Continue'));
+    await app.tap(find.textContaining(RegExp('^Today, ')));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('23').hitTestable());
+    await app.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('Continue'));
+    await app.waitFor(find.byType(ChoiceOption));
+    await app.submit();
+    await app.waitFor(find.text('Skip, it is there already'));
+    await app.submit();
+    await app.waitFor(find.text('Close the savings pot?'));
+
+    final moments = {
+      for (final [_, payload] in sentOf(app))
+        (payload! as Map<String, Object?>)['occurredAt'],
+    };
+    expect(moments.single, startsWith('2026-12-23T'));
+  });
+
+  testApp('the purchase paid from the cushion says when it is full again', (
+    tester,
+    app,
+  ) async {
+    addFilled(app, cushionSize: 2400);
+    await openSavings(app);
+    await openPot(app, 'Emergency cushion');
+    await app.tap(find.text('Take money out'));
+    await app.tap(find.text('With another one, for example Card'));
+    await app.waitFor(find.byType(EntryScreen));
+    await app.waitFor(find.text('To account'));
+    await type(app, {'Amount': '50'});
+    await app.tap(find.text('Continue'));
+    await app.waitFor(find.text('Reason'));
+    await type(app, {'Reason': 'Dentist'});
+    await app.submit();
+    await app.waitFor(find.text('Skip, it is there already'));
+
+    expect(
+      find.text(
+        'Now record the purchase itself on Card. The cushion is full again: '
+        'Jun 15, 2027.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testApp('a purchase whose answer is lost is not recorded twice', (
     tester,
     app,
@@ -192,6 +333,10 @@ void main() {
     await app.waitFor(find.text('The spending may have been saved already'));
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('Try again'));
+    // The sync has drawn the form again, at another moment.
+    app.clock.advance(const Duration(seconds: 5));
+    app.server.change();
+    await app.settle();
     await app.submit();
     await app.waitFor(find.text('Close the savings pot?'));
 
@@ -352,14 +497,16 @@ void main() {
 
     for (final consequence in [
       'Contributions stop and are not subtracted from “can spend” any more.',
-      'Its history stays. While it is closed, its purchases cannot be '
-          'cancelled.',
+      'Its transactions stay in the history of the account. While it is '
+          'closed, they cannot be cancelled, edited or deleted.',
       'Opening it again will come in a later version.',
     ]) {
       expect(find.text(consequence), findsOneWidget);
     }
+    // It cannot be opened again yet, so that is not the main button.
+    expect(find.widgetWithText(FilledButton, 'Keep saving'), findsOneWidget);
 
-    await app.submit();
+    await app.tap(find.text(_close));
     await app.waitFor(find.text('The savings pot is closed'));
     await tester.pumpAndSettle();
 
@@ -452,17 +599,33 @@ void main() {
     await app.tap(find.byIcon(Icons.notes_rounded));
     await openTransaction(app, 'Pillow', '-300.00');
     await app.waitFor(find.text('Taken from there'));
-    await app.waitFor(
-      find.text(
-        'This savings pot is not in the plan any more, so nothing can be put '
-        'back into it.',
-      ),
-    );
+    await app.waitFor(find.text('This savings pot is closed'));
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('It cannot be edited'), findsNothing);
     expect(find.text('Put the money back'), findsNothing);
     expect(find.text('Change where it came from'), findsNothing);
   });
 
-  testApp('a pot that another device has closed is closed', (
+  testApp('a contribution to a closed pot cannot be deleted either', (
+    tester,
+    app,
+  ) async {
+    final ids = addFilled(app);
+    // Of a goal that the feed does not have.
+    app.server.addTransfer(
+      app.server.addTransaction(ids.card, -30000),
+      ToSavings([Split(const SavingsTarget.goal(annaDevice), euros(300))]),
+    );
+    await openSavings(app);
+    await app.tap(find.byIcon(Icons.notes_rounded));
+    await openTransaction(app, 'Card', '-300.00');
+    await app.waitFor(find.text('This savings pot is closed'));
+
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('It cannot be edited'), findsNothing);
+  });
+
+  testApp('a pot that cannot be closed any more is not called closed', (
     tester,
     app,
   ) async {
@@ -479,7 +642,13 @@ void main() {
     app.server.commandRefusal = ('notFound', const {});
     await app.submit();
 
-    await app.waitFor(find.text('The savings pot is closed'));
+    await app.waitFor(
+      find.text(
+        'This savings pot is closed already, or its deletion is planned',
+      ),
+    );
+    expect(find.text('The savings pot is closed'), findsNothing);
+    expect(app.canSubmit, isFalse);
   });
 
   testApp('a large expense takes its money from the savings later too', (

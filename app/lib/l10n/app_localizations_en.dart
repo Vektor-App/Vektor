@@ -3441,7 +3441,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String purchaseNextText(String account) {
-    return 'Now record the purchase itself on $account. If it is there already, for example from a notification, skip this and choose \"Keep as large\" in Review.';
+    return 'Now record the purchase itself on $account.';
   }
 
   @override
@@ -3456,8 +3456,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get spentClosed =>
-      'This savings pot is not in the plan any more, so nothing can be put back into it.';
+  String get spentClosed => 'This savings pot is closed';
 
   @override
   String get potClose => 'Close the savings pot';
@@ -3471,7 +3470,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potCloseHistory =>
-      'Its history stays. While it is closed, its purchases cannot be cancelled.';
+      'Its transactions stay in the history of the account. While it is closed, they cannot be cancelled, edited or deleted.';
 
   @override
   String get potCloseLater => 'Opening it again will come in a later version.';
@@ -3506,4 +3505,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get withdrawalTransferStaysText =>
       'The money is still there. If you move it back in your bank, record that transfer too.';
+
+  @override
+  String get purchaseNotSaved =>
+      'The transfer is saved, the purchase is not recorded';
+
+  @override
+  String get purchaseLeave => 'The purchase is not recorded';
+
+  @override
+  String purchaseLeaveText(String account, String amount) {
+    return 'Only the transfer is saved: $account has $amount more than in the bank.';
+  }
+
+  @override
+  String get purchaseSkipNote => 'Then choose \"Keep as large\" in Review.';
+
+  @override
+  String cushionFullAgain(String date) {
+    return 'The cushion is full again: $date.';
+  }
+
+  @override
+  String get spentClosedText =>
+      'Nothing can be put back into it, so this transaction cannot be edited or deleted. Opening the pot again will come in a later version.';
+
+  @override
+  String get potCloseGone =>
+      'This savings pot is closed already, or its deletion is planned';
 }

@@ -45,8 +45,11 @@ typedef Spending = ({
   LocalDate day,
 });
 
+/// What was said and saved, and when the cushion is full again after it.
+typedef SavedSpending = ({Assignment assignment, LocalDate? fullOn});
+
 /// Which savings pot the money of an expense or of a transfer was taken from, or
-/// that it was the cushion, with the reason. Closes with that when it is saved
+/// that it was the cushion, with the reason. Closes with a [SavedSpending]
 /// (UC-11).
 class SpendScreen extends StatefulWidget {
   const SpendScreen({
@@ -154,9 +157,13 @@ class _SpendScreenState extends State<SpendScreen> {
   Future<void> _handleDone(Assignment saved, List<SavingsEvent> before) async {
     final SpendScreen(:data, :timeZone, :done) = widget;
     final texts = AppLocalizations.of(context);
-    if (done == null) return Navigator.of(context).pop(saved);
+    if (saved is! FromCushion) {
+      final result = (assignment: saved, fullOn: null);
 
-    if (saved is! FromCushion) return closeWith(context, done, saved);
+      return done == null
+          ? Navigator.of(context).pop<SavedSpending>(result)
+          : closeWith(context, done, result);
+    }
 
     final known = {for (final event in before) event.id};
     final events = await data.savingsEvents.first;
@@ -167,13 +174,15 @@ class _SpendScreenState extends State<SpendScreen> {
         .firstOrNull
         ?.recoveryDate;
     final today = dayOf(inTimeZone(data.now(), timeZone));
+    final result = (assignment: saved, fullOn: day);
+    if (done == null) return Navigator.of(context).pop<SavedSpending>(result);
 
     closeWith(
       context,
       day == null
           ? done
           : texts.spendSavedFull(dayText(context, day, today: today)),
-      saved,
+      result,
     );
   }
 
@@ -534,7 +543,7 @@ Future<bool> openSpend(
 }) async {
   final navigator = Navigator.of(context);
   final saved = await navigator.push(
-    MaterialPageRoute<Assignment>(
+    MaterialPageRoute<SavedSpending>(
       builder: (context) => SpendScreen(
         data: data,
         timeZone: timeZone,
@@ -562,7 +571,7 @@ Future<bool> openSpend(
       ),
     ),
   );
-  if (saved != null) await offerClosing(navigator, data, saved);
+  if (saved != null) await offerClosing(navigator, data, saved.assignment);
 
   return saved != null;
 }

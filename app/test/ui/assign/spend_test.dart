@@ -505,7 +505,7 @@ void main() {
     await app.tap(find.text('Open'));
     await app.waitFor(find.byType(TransactionScreen));
     await app.waitFor(find.text('from a savings pot'));
-    expect(find.text('Large expense'), findsOneWidget);
+    await app.waitFor(find.text('Large expense'));
     expect(find.text('200.00'), findsOneWidget);
     expect(
       find.text(

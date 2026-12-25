@@ -16,6 +16,7 @@ typedef StateRows = ({
   List<Row> itemMarks,
   List<Row> deviations,
   List<Row> reserveEntries,
+  List<Row> savingsEvents,
 });
 
 /// The values of a row by column.
@@ -122,6 +123,12 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     reserveEntries: _rows(
       await db.query(r'''
       SELECT amount FROM reserve_entries WHERE user_id = $1::uuid
+      ''', user),
+    ),
+    savingsEvents: _rows(
+      await db.query(r'''
+      SELECT kind, target, amount, at, transaction_id::text FROM savings_events
+      WHERE user_id = $1::uuid
       ''', user),
     ),
   );

@@ -313,6 +313,9 @@ class _Terms extends StatelessWidget {
           title: texts.breakdownOn(names[id] ?? texts.transactionNoAccount),
           onTap: onReserve,
         );
+      case CanSpendTermKind.contributions:
+        // The names come with the savings (phase 35).
+        return null;
       case CanSpendTermKind.line:
         return hasSpent
             ? _Row(

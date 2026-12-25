@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:vektor_core/vektor_core.dart';
 
@@ -57,15 +57,59 @@ abstract final class PeriodCalendar {
       dates.length < count && month < last + count;
       month++
     ) {
-      final inMonth = [
-        for (final item in schedules) ..._occurrencesIn(item, month),
-      ]..sort();
-
-      if (inMonth.isNotEmpty) dates.add(inMonth.first);
+      if (_payoutIn(schedules, month) case final date?) dates.add(date);
     }
 
     return dates;
   }
+
+  /// How many expected payouts there are from [from] to [to], both included:
+  /// [next] keeps its date, the later ones follow the schedule of [items], one
+  /// in each month. A goal can be thousands of years ahead, so the months without
+  /// a change are not looked at one by one.
+  static int countPayouts(
+    Iterable<PlanItem> items,
+    LocalDate next, {
+    required LocalDate from,
+    required LocalDate to,
+  }) {
+    bool isCounted(LocalDate date) =>
+        date.compareTo(from) >= 0 && date.compareTo(to) <= 0;
+
+    final schedules = [
+      for (final item in items)
+        if (item.versions.firstOrNull?.data is IncomeSchedule) item,
+    ];
+    final last = _monthOf(to);
+    // Only in these the day matters.
+    final special = {
+      _monthOf(from),
+      last,
+      for (final item in schedules)
+        for (final version in item.versions) _monthOf(version.effectiveFrom),
+    };
+    var count = isCounted(next) ? 1 : 0;
+    var month = max(_monthOf(next) + 1, _monthOf(from));
+
+    while (month <= last) {
+      final date = _payoutIn(schedules, month);
+
+      if (special.contains(month)) {
+        if (date != null && isCounted(date)) count++;
+        month++;
+      } else {
+        final end = special.where((other) => other > month).reduce(min);
+        if (date != null) count += end - month;
+        month = end;
+      }
+    }
+
+    return count;
+  }
+
+  static LocalDate? _payoutIn(List<PlanItem> schedules, int month) => ([
+    for (final item in schedules) ..._occurrencesIn(item, month),
+  ]..sort()).firstOrNull;
 
   /// The period that a transaction of [date] belongs to. Null before the first
   /// one.

@@ -1028,6 +1028,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get breakdownReserve => 'Резерв на непредвиденное';
 
   @override
+  String get breakdownContributions => 'Ещё не отложенные взносы';
+
+  @override
   String get breakdownPayments => 'Неоплаченные платежи';
 
   @override
@@ -1716,7 +1719,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Прогноз без резерва на непредвиденное, скорее всего завышен';
 
   @override
-  String get roadOverstatedText => 'Копилки и долги пока не вычитаются.';
+  String get roadOverstatedText => 'Долги пока не вычитаются.';
 
   @override
   String get roadUnsent => 'В прогнозе нет записей, которые ещё не отправлены.';
@@ -1759,6 +1762,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get payoutLine => 'Для людей и на непредвиденное';
+
+  @override
+  String get payoutContributions => 'Взносы в копилки';
 
   @override
   String payoutOn(String date) {

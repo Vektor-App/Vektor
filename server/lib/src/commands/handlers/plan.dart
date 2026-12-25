@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../../engine/feed_builder.dart';
 import '../../engine/period_calendar.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/user_state.dart';
@@ -55,7 +56,13 @@ class PlanHandler implements CommandHandler {
     }
 
     await insertPlanItem(db, id: item.id, kind: data.type);
-    await _insertVersion(db, item.id, version, reason: command.reason);
+    await _insertVersion(
+      db,
+      item.id,
+      version,
+      reason: command.reason,
+      goalDates: _goalDates(state, item),
+    );
 
     if (data is IncomeSchedule) await _updateNextPayout(db, state, item);
 
@@ -96,6 +103,7 @@ class PlanHandler implements CommandHandler {
       version,
       reason: command.reason,
       was: was,
+      goalDates: _goalDates(state, revised),
     );
 
     if (data is IncomeSchedule) await _updateNextPayout(db, state, revised);
@@ -129,6 +137,7 @@ class PlanHandler implements CommandHandler {
       version,
       reason: command.reason,
       was: was,
+      goalDates: _goalDates(state, _with(item, version)),
     );
     await setPlanItemStatus(db, item.id, 'deleted');
 
@@ -179,6 +188,7 @@ class PlanHandler implements CommandHandler {
         data: before.at(last.effectiveFrom),
       ),
       was: item.at(last.effectiveFrom),
+      goalDates: _goalDates(state, before),
     );
     await setPlanItemStatus(
       db,
@@ -237,6 +247,7 @@ class PlanHandler implements CommandHandler {
     PlanVersion version, {
     String? reason,
     PlanItemData? was,
+    GoalDates? goalDates,
   }) => insertPlanVersion(
     db,
     id: version.id,
@@ -246,8 +257,35 @@ class PlanHandler implements CommandHandler {
     reason: reason,
     was: was,
     data: version.data,
+    goalDates: goalDates,
     at: _clock.now(),
   );
+
+  /// The forecast of a goal or of the cushion before and after the change to
+  /// [changed] (UC-10.4). Null for other items and without a forecast.
+  GoalDates? _goalDates(UserState state, PlanItem changed) {
+    final before = _forecast(state, changed.id);
+    final after = _forecast(state.withPlanItem(changed), changed.id);
+
+    return before == null && after == null
+        ? null
+        : GoalDates(before: before, after: after);
+  }
+
+  ForecastDates? _forecast(UserState state, String itemId) {
+    final data = _item(state, itemId)?.made.firstOrNull?.data;
+    if (data is! Goal && data is! Cushion) return null;
+
+    try {
+      return FeedBuilder.build(
+        state,
+        _clock.now(),
+      ).savings.where((view) => view.itemId == itemId).firstOrNull?.forecast;
+    } on MoneyOutOfRange {
+      // The feed has no numbers either, the plan is saved all the same.
+      return null;
+    }
+  }
 
   static const _undoUnavailable = DomainError(DomainErrorCode.undoUnavailable);
 

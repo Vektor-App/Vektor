@@ -216,6 +216,9 @@
 | 2026-12-24 | A large difference of a balance has "Save and review" and "Save, review later"; without a connection there is only "Save" | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | A decided card shrinks to a line with "Undo" in its place, until the user leaves the section: keeping its height left large empty blocks. A second fast tap is not stopped after the decision is sent, "Undo" is enough; without a connection the queue can only be read | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-24 | `Unassign` names the assignment that the user undoes, so a decision of another device is not undone unseen; an undone decision waits again whatever its amount | orchestrator, to be confirmed by the user | docs/design.md §4.1 |
+| 2026-12-25 | The date of a goal: a contribution is made only as far as there is money, by priority, the free balance included; Fₖ subtracts the whole contributions. "Not on track" looks only at the cautious income of the payout itself (AC-27) | orchestrator, to be confirmed by the user | docs/design.md §4.5 |
+| 2026-12-25 | S-7b: by the formula of UC-6 the second contribution to a goal of 1,000 in 3 payouts is 333.33; 333.32 at the end comes after two deposits of 333.34 | orchestrator, to be confirmed by the user | docs/spec.md AC-146 |
+| 2026-12-25 | A pot gets an event "starting amount" before its screens (phase 35), as in the picture: without it what is already saved cannot be entered | orchestrator, to be confirmed by the user | docs/ui.md |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -239,6 +242,9 @@
 - [ ] Phase 39: `MoveDate` of an event is not counted in `yearly_events.dart` yet (to whom: orchestrator)
 - [ ] Phase 39: `unpaid` does not delete the deviation `Skip`, the feed shows such a payment as `skipped` (to whom: orchestrator)
 - [ ] Phase 34: an assignment to a savings pot, the cushion or an own transfer must create a transfer with one side, or its second side will not join it ("Contribution deposited", item 3) (to whom: orchestrator)
+- [ ] Phase 34: the parts of `ToSavings` must add up to the transfer in the primary currency, also after an edit of its amount; a transfer rule needs two different accounts, and an account of a rule cannot be deleted (a foreign key, 500 without a check) (to whom: orchestrator)
+- [ ] Phase 35: the event "starting amount" of a pot, in the spec and on the server (to whom: orchestrator)
+- [ ] Phase 38: the fixed contribution of `periods.allocation` goes into `SavingsLedger._pot` (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
 - [ ] Phase 54: load `importId`, without it a reissued statement is not recognised (to whom: orchestrator)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
@@ -326,3 +332,4 @@
 | 30 — UC-4: mandatory payments and everyday spending | ✅ | all local commands green, 1 review round without blocker or major and a UX review, all major findings fixed; S-5 and S-8 in a window are run by CI | the deletion of a payment comes in phase 32, until then it is ended by a date | 2026-12-24 |
 | 31 — events of the year, the unexpected and the reserve (server) | ✅ | all local commands green, 1 review round: no error in the sums, the missing tests added | the tests of the engine were written after the code and proven by breaking it; released together with phase 32: until then the app says that the events are not deducted | 2026-12-24 |
 | 32 — UC-10 and UC-5: plan screens and history | ✅ | all local commands green, 1 review round and a UX review without blocker, all findings fixed (the sum that each payout has to cover counted ended payments; an undo of the payout day did not say that the forecast goes); S-6 and S-11 in a window on a real server | the local schema 6 has also `periods`: it says when an undo is not possible any more; one local run of `plan_test` in a window hung without frames, three after it passed | 2026-12-24 |
+| 33 — UC-6 engine: savings pots and cushion | ✅ | all local commands green, the review is in the row of the PR | a by-date contribution is not frozen until `ConfirmPayout` (phase 38): until then a change of a goal inside a period changes the contribution of this period too | 2026-12-25 |

@@ -163,6 +163,25 @@ abstract final class ReplicaCodec {
       'became',
       'at',
     ],
+    Entity.savingsEvents => const [
+      'id',
+      'target',
+      'kind',
+      'amount',
+      'reason',
+      'was',
+      'became',
+      'recovery_date',
+      'transaction_id',
+      'at',
+    ],
+    Entity.transferRules => const [
+      'id',
+      'to_account',
+      'from_account',
+      'amount',
+      'target',
+    ],
   };
 
   static const _dates = {
@@ -174,6 +193,7 @@ abstract final class ReplicaCodec {
     'expected_date',
     'actual_date',
     'occurrence',
+    'recovery_date',
   };
 
   /// A date without a time comes from the database as its midnight in UTC.

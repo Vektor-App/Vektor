@@ -118,6 +118,16 @@ Future<List<(Entity, String)>> _addRows(
     VALUES (${key(Entity.reserveEntries)}, 'replenish', 1,
       '${ids[Entity.periods]}', 0, 1, now())
     ''',
+    '''
+    INSERT INTO savings_events (user_id, id, target, kind, amount, was, became,
+      recovery_date, transaction_id, at)
+    VALUES (${key(Entity.savingsEvents)}, '{"type": "cushion"}', 'withdrawal',
+      -1, 1, 0, '2027-02-15', '${ids[Entity.transactions]}', now())
+    ''',
+    '''
+    INSERT INTO transfer_rules (user_id, id, to_account, amount, target)
+    VALUES (${key(Entity.transferRules)}, '$account', 1, '{"type": "cushion"}')
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -317,6 +327,7 @@ void main() {
         ('periods', 'next_expected_date', '2027-01-15'),
         ('item_marks', 'occurrence', '2026-12-20'),
         ('deviations', 'occurrence', '2026-12-20'),
+        ('savings_events', 'recovery_date', '2027-02-15'),
       ]) {
         final change = changes.singleWhere((c) => c.entity == table);
         expect(change.row, containsPair(column, date), reason: table);
@@ -340,7 +351,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(21));
+    expect(references, hasLength(24));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

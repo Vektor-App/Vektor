@@ -233,10 +233,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(
-      find.text('Savings and debts are not subtracted yet.'),
-      findsOneWidget,
-    );
+    expect(find.text('Debts are not subtracted yet.'), findsOneWidget);
   });
 
   testWidgets('says that it does not have the records that are not sent', (

@@ -1020,6 +1020,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get breakdownReserve => 'Contingency reserve';
 
   @override
+  String get breakdownContributions => 'Contributions not set aside';
+
+  @override
   String get breakdownPayments => 'Unpaid payments';
 
   @override
@@ -1711,7 +1714,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Forecast without a contingency reserve, most likely overstated';
 
   @override
-  String get roadOverstatedText => 'Savings and debts are not subtracted yet.';
+  String get roadOverstatedText => 'Debts are not subtracted yet.';
 
   @override
   String get roadUnsent =>
@@ -1755,6 +1758,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payoutLine => 'For people and the unexpected';
+
+  @override
+  String get payoutContributions => 'Contributions to savings';
 
   @override
   String payoutOn(String date) {

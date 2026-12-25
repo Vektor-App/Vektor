@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/period_calendar.dart';
@@ -531,5 +533,45 @@ void main() {
         }
       });
     });
+  });
+
+  test('the payouts are counted as they are listed', () {
+    final random = Random(1);
+    LocalDate date() => LocalDate(
+      2026 + random.nextInt(3),
+      1 + random.nextInt(12),
+      1 + random.nextInt(28),
+    );
+    PlanItem schedule(String id) => PlanItem(
+      id: id,
+      versions: [
+        for (var i = 0; i < 1 + random.nextInt(3); i++)
+          i > 0 && random.nextInt(4) == 0
+              ? PlanVersion(
+                  id: '$i',
+                  kind: PlanVersionKind.deleted,
+                  effectiveFrom: date(),
+                )
+              : changed(
+                  IncomeSchedule(day: 1 + random.nextInt(31), accountId: card),
+                  from: '${date()}',
+                ),
+      ],
+    );
+
+    for (var i = 0; i < 1000; i++) {
+      final items = [schedule('a'), if (random.nextBool()) schedule('b')];
+      final (next, from, to) = (date(), date(), date());
+      // 60 months are beyond every date here.
+      final listed = PeriodCalendar.expectedDates(items, next, 60).where(
+        (payout) => payout.compareTo(from) >= 0 && payout.compareTo(to) <= 0,
+      );
+
+      expect(
+        PeriodCalendar.countPayouts(items, next, from: from, to: to),
+        listed.length,
+        reason: '$next, from $from to $to',
+      );
+    }
   });
 }

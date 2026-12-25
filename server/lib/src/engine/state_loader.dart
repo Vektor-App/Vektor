@@ -113,6 +113,18 @@ abstract final class StateLoader {
           for (final row in rows.reserveEntries)
             Money(row['amount']! as int, currency),
       ],
+      // So are the goals and the cushion.
+      savingsEvents: [
+        if (role == CurrencyRole.primary)
+          for (final row in rows.savingsEvents)
+            SavingsEvent(
+              kind: _savingsEventKinds[row['kind']]!,
+              target: SavingsTarget.fromJson(row['target']),
+              amount: Money(row['amount']! as int, currency),
+              at: row['at']! as DateTime,
+              transactionId: row['transaction_id'] as String?,
+            ),
+      ],
     );
   }
 
@@ -122,6 +134,14 @@ abstract final class StateLoader {
     'outside': MarkKind.outside,
     'carried': MarkKind.carried,
     'not_marked': MarkKind.notMarked,
+  };
+
+  static const _savingsEventKinds = {
+    'spent': SavingsEventKind.spent,
+    'withdrawal': SavingsEventKind.withdrawal,
+    'cancel': SavingsEventKind.cancel,
+    'move': SavingsEventKind.move,
+    'deadline_passed': SavingsEventKind.deadlinePassed,
   };
 
   static Account _account(Row row) => Account(

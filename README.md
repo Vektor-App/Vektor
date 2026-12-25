@@ -123,7 +123,11 @@ Tests are named after the scenarios (`S-n`) in `docs/scenarios.json`; where they
 
 GitHub Actions tests every change; a `v*` tag builds the signed server image, the signed APK and the desktop builds (the iOS app is built by hand). The homelab deploys the image by digest with a manual job, checks `/health`, and returns to the previous image if the check fails. The server applies database migrations at start and serves the web build itself. The database is dumped every night and kept for 14 days. Details, restore steps and accepted risks: `docs/deploy.md`.
 
-The SHA-256 fingerprint of the certificate that signs the APK will be here from the first release with an APK. Check it before the first installation: `apksigner verify --print-certs vektor-<version>.apk`.
+The SHA-256 fingerprint of the certificate that signs the APK:
+
+    1e33dc9626cba8186e74e3c3af56b5684af4c7ff3622f64384d100bca9a19fea
+
+Check it before the first installation: `apksigner verify --print-certs vektor-<version>.apk`.
 
 ## 7. Project structure
 

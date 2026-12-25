@@ -5,21 +5,16 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/auth.dart';
 import '../../local/template_row.dart';
-import '../../parse/parse_runner.dart';
-import '../../parse/template_draft.dart';
-import '../../parse/template_preview.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../empty_state.dart';
 import '../entry.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
-import '../tone.dart';
-import '../warning_block.dart';
 import 'import_screen.dart';
+import 'open_template.dart';
 import 'sample_screen.dart';
-import 'template_screen.dart';
-import 'tried_sample.dart';
+import 'saved_notifications.dart';
 
 /// The templates of the user (UC-17).
 class TemplatesScreen extends StatelessWidget {
@@ -27,6 +22,7 @@ class TemplatesScreen extends StatelessWidget {
     required this.session,
     required this.currency,
     required this.appLabels,
+    required this.onReview,
     super.key,
   });
 
@@ -37,6 +33,9 @@ class TemplatesScreen extends StatelessWidget {
 
   /// Of the apps of this phone, by the package.
   final Future<Map<String, String>> appLabels;
+
+  /// Opens the "review" queue.
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +108,18 @@ class TemplatesScreen extends StatelessWidget {
           own.firstOrNull;
     }
 
+    String labelOfApp(String package) =>
+        sources
+            .where(
+              (source) =>
+                  source.package == package &&
+                  source.deviceId == session.deviceId.value,
+            )
+            .firstOrNull
+            ?.appLabel ??
+        labels[package] ??
+        package;
+
     String? labelOf(SavedTemplate saved) =>
         sourceOf(saved.id)?.appLabel ?? labels[saved.template.package];
 
@@ -121,7 +132,7 @@ class TemplatesScreen extends StatelessWidget {
         if (isOffline) ButtonNote(texts.templatesOffline),
         MainButton(
           label: texts.templateNew,
-          onPressed: isOffline ? null : () => _handleNew(context),
+          onPressed: isOffline ? null : () => _handleNew(context, labelOfApp),
         ),
         SecondaryButton(
           label: texts.templateImport,
@@ -155,11 +166,6 @@ class TemplatesScreen extends StatelessWidget {
               ],
             ),
           ),
-        WarningBlock(
-          tone: Tone.info,
-          title: texts.templatesNotYet,
-          text: texts.templatesNotYetText,
-        ),
       ],
     );
   }
@@ -168,75 +174,47 @@ class TemplatesScreen extends StatelessWidget {
     BuildContext context,
     SavedTemplate saved,
     String? appLabel,
+  ) => openTemplate(
+    context,
+    session: session,
+    currency: currency,
+    saved: saved,
+    appLabel: appLabel,
+    onReview: onReview,
+  );
+
+  void _handleNew(
+    BuildContext context,
+    String Function(String package) labelOf,
   ) {
-    final samples = session.data.samplesOf(saved.id);
-    final tried = trySamples(
-      AppScope.of(context).parser,
-      saved.template,
-      samples,
-      currency,
-    );
-
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TemplateScreen(
-          data: session.data,
-          currency: currency,
-          id: saved.id,
-          appLabel: appLabel,
-          template: saved.template,
-          samples: samples,
-          tried: tried,
-        ),
-      ),
-    );
-  }
-
-  void _handleNew(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final parser = AppScope.of(context).parser;
+    final saved = savedTexts(session.data);
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SampleScreen(
           title: texts.sampleTitle,
           text: texts.sampleText,
-          onUse: (context, sample) async {
-            final template = await _draft(parser, sample);
-            if (!context.mounted) return;
-
-            final samples = Future.value([sample]);
-            final tried = trySamples(parser, template, samples, currency);
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute<void>(
-                builder: (_) => TemplateScreen(
-                  data: session.data,
-                  currency: currency,
-                  template: template,
-                  samples: samples,
-                  tried: tried,
-                ),
-              ),
+          saved: saved,
+          labelOf: labelOf,
+          onUse: (context, sample, package) async {
+            final route = await draftRoute(
+              context,
+              session: session,
+              currency: currency,
+              sample: sample,
+              package: package,
+              appLabel: package == null ? null : labelOf(package),
+              onReview: onReview,
             );
+
+            if (context.mounted && route != null) {
+              Navigator.of(context).pushReplacement(route);
+            }
           },
         ),
       ),
     );
-  }
-
-  Future<NotificationTemplate> _draft(ParseRunner parser, String sample) async {
-    try {
-      final draft = await parser.run(
-        DraftTask(sample, package: ''),
-        previewTimeout,
-      );
-
-      return draft.amount.isEmpty ? TemplateDraft.anyNumber() : draft;
-    } on ParseTimeout {
-      return TemplateDraft.anyNumber();
-    } on ParseFailed {
-      return TemplateDraft.anyNumber();
-    }
   }
 
   Future<void> _handleImport(BuildContext context) async {

@@ -33,7 +33,8 @@ class AssignmentService {
 
   /// What the user has chosen for the transaction [id], which exists. A side of
   /// a transfer changes the whole of it. [otherAccountId] is the account of the
-  /// side of an own transfer that is not visible.
+  /// side of an own transfer that is not visible, or the one that a deposit has
+  /// left.
   Future<void> choose(
     ScopedDb db,
     String id,
@@ -51,7 +52,13 @@ class AssignmentService {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
-    if (otherAccountId != null && assignment is! OwnTransfer) {
+    final canName = switch (assignment) {
+      OwnTransfer() => true,
+      ToSavings(:final isFromOutside) =>
+        !isFromOutside && transaction.amount > 0,
+      _ => false,
+    };
+    if (otherAccountId != null && !canName) {
       throw DomainError.invalidPayload('payload.otherAccountId');
     }
 
@@ -296,15 +303,19 @@ class AssignmentService {
     }
 
     final sides = all.where((t) => (transfer?.sides ?? [id]).contains(t.id));
+    final isDeposit = assignment is ToSavings;
+    final isOutside = isDeposit && assignment.isFromOutside;
     final other = transfer != null && transfer.isWhole
         ? null
-        : assignment is OwnTransfer
+        : assignment is OwnTransfer || otherAccountId != null
         ? _checkOther(state, own, otherAccountId)
         : own.amount.isNegative == assignment is ToSavings
         ? _accountOf(state, assignment)
+        : isDeposit && !isOutside
+        // The user has named it before.
+        ? transfer?.otherAccountId
         : null;
 
-    final isOutside = assignment is ToSavings && assignment.isFromOutside;
     if (isOutside && (own.amount.isNegative || sides.length > 1)) {
       throw DomainError.invalidPayload('payload.assignment');
     }

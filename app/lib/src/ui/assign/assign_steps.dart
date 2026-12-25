@@ -225,8 +225,8 @@ Future<Assignment?> openAloneSplit(
   subject,
   fromName: subject.isExpense ? subject.account!.name : other.name,
   to: subject.isExpense ? other : subject.account!,
-  // The user has just said it.
-  isOwn: !subject.isExpense,
+  // A deposit from it. The server knows where an expense went to.
+  fromId: subject.isExpense ? null : other.id,
 );
 
 /// Nothing is known about the other side, so it is asked where the money is from.
@@ -257,7 +257,7 @@ Future<Assignment?> _openSplit(
   AssignSubject subject, {
   required String? fromName,
   required Account to,
-  bool isOwn = false,
+  String? fromId,
 }) async {
   final AssignSubject(
     :data,
@@ -290,9 +290,10 @@ Future<Assignment?> _openSplit(
         isOfOpenPeriod: isOfOpenPeriod(shown.feed!, transaction.occurredOn),
         command: (id, assignment) => subject.command(
           id,
-          isOwn && assignment is ToSavings
+          fromId != null && assignment is ToSavings
               ? ToSavings(assignment.splits, from: MoneyOrigin.own)
               : assignment,
+          otherAccountId: fromId,
         ),
       ),
     ),

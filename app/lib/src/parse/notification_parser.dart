@@ -4,6 +4,7 @@ import 'amount_text.dart';
 import 'bank_reading.dart';
 import 'bank_text.dart';
 import 'bank_words.dart';
+import 'one_time_code.dart';
 import 'template_draft.dart';
 import 'template_preview.dart';
 
@@ -85,7 +86,7 @@ abstract final class NotificationParser {
     }
 
     final plain = bank.plain;
-    if (_has(template.skipIf, plain)) {
+    if (skips(template, text)) {
       return SamplePreview(text: plain, reason: UnreadReason.skipped);
     }
     if (notDone.firstMatch(plain) case final match?) {
@@ -173,7 +174,7 @@ abstract final class NotificationParser {
 
   /// Whether the [text] is not about a transaction, such as one with a code.
   static bool skips(NotificationTemplate template, String text) =>
-      _has(template.skipIf, plainBankText(text));
+      hasOneTimeCode(text) || _has(template.skipIf, plainBankText(text));
 
   /// The words of the [text] because of which it is not read: the user can add
   /// them to the template.

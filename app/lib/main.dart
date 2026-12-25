@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import 'l10n/app_localizations.dart';
+import 'src/capture/capture_port.dart'
+    if (dart.library.js_interop) 'src/capture/no_capture.dart';
 import 'src/capture/notification_channel.dart';
 import 'src/import/file_access.dart';
 import 'src/local/auth.dart';
@@ -19,18 +21,26 @@ import 'src/ui/done_message.dart';
 import 'src/ui/theme.dart';
 
 // The entrypoint is in the build only when something here leads to it.
-export 'capture_main.dart' show captureMain;
+export 'capture_main.dart'
+    if (dart.library.js_interop) 'src/capture/no_capture.dart'
+    show captureMain;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   loadTimeZones();
 
   const files = PlatformFileAccess();
+  final notifications =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? NotificationChannel()
+      : null;
   final auth = Auth(
     http.Client(),
     const SystemClock(),
     SecureRandomSource(),
     files.deleteCopies,
+    capture: openCaptureControl(),
+    clearCaught: notifications?.clear,
   );
   await auth.open();
   final deviceTimeZone = await readDeviceTimeZone();
@@ -44,9 +54,7 @@ Future<void> main() async {
       theme: theme,
       parser: openParseRunner(),
       files: files,
-      notifications: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-          ? NotificationChannel()
-          : null,
+      notifications: notifications,
       child: AuthView(
         app: (key, locale, home) => VektorApp(
           key: key,

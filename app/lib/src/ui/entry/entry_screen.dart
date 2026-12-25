@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/review_item.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
@@ -85,6 +86,8 @@ class EntryScreen extends StatefulWidget {
     this.transfer,
     this.spend,
     this.purchase,
+    this.instead,
+    this.insteadText,
     super.key,
   });
 
@@ -106,6 +109,12 @@ class EntryScreen extends StatefulWidget {
   /// A large expense. Closes with true when it is recorded, with false when it is
   /// there already.
   final PurchasePlan? purchase;
+
+  /// What this is entered instead of. Closes with true when it is.
+  final UnrecognizedItem? instead;
+
+  /// Of that notification, when it is on this device. It is only shown.
+  final String? insteadText;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -137,13 +146,19 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// On the clocks of the user. Null: the moment of saving.
   late DateTime? _moment = switch (widget.transfer?.before) {
-    null => widget.purchase?.moment,
+    null => switch (widget.instead) {
+      final item? => inTimeZone(item.postedAt, widget.timeZone),
+      null => widget.purchase?.moment,
+    },
     final day => atClock(dayBefore(day), widget.timeZone, hour: 12, minute: 0),
   };
 
   /// Of a transfer or a large expense without a [_moment]: the same one when it is
   /// sent again.
   late final _openedAt = widget.data.now();
+
+  /// Only the one that has opened this from a notification wants to know it.
+  bool? _isEntered(bool isSaved) => widget.instead == null ? null : isSaved;
 
   @override
   void dispose() {
@@ -201,6 +216,7 @@ class _EntryScreenState extends State<EntryScreen> {
             occurredAt: _moment ?? _openedAt,
             intent: EntryIntent.everyday,
             assignment: assignment,
+            replacesReviewItemId: widget.instead?.id,
           ),
           onMayBeSaved: (value) => mayBeSaved = value,
         ),
@@ -208,7 +224,9 @@ class _EntryScreenState extends State<EntryScreen> {
     );
 
     // Else the same transfer could be entered again.
-    if (mounted && (isSaved == true || mayBeSaved)) navigator.pop();
+    if (mounted && (isSaved == true || mayBeSaved)) {
+      navigator.pop(_isEntered(isSaved == true));
+    }
   }
 
   /// Asks which of the pots on the account [from] the [amount] is taken from. With
@@ -265,6 +283,7 @@ class _EntryScreenState extends State<EntryScreen> {
             occurredAt: at,
             intent: EntryIntent.everyday,
             assignment: assignment,
+            replacesReviewItemId: widget.instead?.id,
           ),
           after: after,
           note: isPurchaseNext ? texts.spendTransferNote(to!.name) : null,
@@ -306,7 +325,9 @@ class _EntryScreenState extends State<EntryScreen> {
     }
 
     // Else the same purchase could be entered again.
-    if (mounted && (saved != null || mayBeSaved)) navigator.pop(true);
+    if (mounted && (saved != null || mayBeSaved)) {
+      navigator.pop(widget.instead == null || saved != null);
+    }
   }
 
   @override
@@ -400,6 +421,7 @@ class _EntryScreenState extends State<EntryScreen> {
                       ? const LargeOther()
                       : null,
                   otherAccountId: to?.id,
+                  replacesReviewItemId: widget.instead?.id,
                 ),
           missing: missing,
           header: (_) => BackHeader(
@@ -451,9 +473,11 @@ class _EntryScreenState extends State<EntryScreen> {
           onFailed: ({required isUnconfirmed}) =>
               purchase?.onMayBeSaved(isUnconfirmed),
           onDone: isTransfer
-              ? () => closeWith(context, texts.splitSaved)
+              ? () => closeWith(context, texts.splitSaved, _isEntered(true))
               : purchase != null
               ? () => closeWith(context, texts.spendSaved, true)
+              : widget.instead != null
+              ? () => Navigator.of(context).pop(true)
               : null,
           staysAboveKeyboard: true,
           secondary: ({required mayBeApplied}) {
@@ -478,6 +502,22 @@ class _EntryScreenState extends State<EntryScreen> {
                   );
           },
           builder: (_, submit) => [
+            if (widget.insteadText case final text?)
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.inline,
+                  children: [
+                    Text(text),
+                    Text(
+                      texts.unrecognizedHere,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (purchase == null)
               _Kinds(
                 kind: _kind,

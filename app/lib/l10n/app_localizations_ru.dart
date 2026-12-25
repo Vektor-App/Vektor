@@ -2970,7 +2970,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get originSay => 'Указать';
 
   @override
-  String get originChange => 'Изменить';
+  String get originChange => 'Изменить источник';
+
+  @override
+  String get depositLocked => 'Сумму и дату изменить нельзя';
+
+  @override
+  String reviewDoneSetAside(String amount, String name) {
+    return '$amount: отложено, $name';
+  }
 
   @override
   String get transactionOutsideLocked =>
@@ -4363,13 +4371,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Шаблон говорит приложению, где в уведомлениях вашего банка сумма, магазин и остаток. Вставьте одно из них, и Vektor сделает по нему шаблон.';
 
   @override
-  String get templatesNotYet => 'Уведомления пока не читаются';
-
-  @override
-  String get templatesNotYetText =>
-      'Vektor начнёт читать их в одной из следующих версий. Шаблон, который вы сделаете сейчас, будет готов к этому.';
-
-  @override
   String get templatesOffline =>
       'Шаблоны можно менять только при соединении с сервером.';
 
@@ -4950,4 +4951,147 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assignNothingToChoose => 'Выбирать не из чего.';
+
+  @override
+  String get sampleChoose => 'Выберите уведомление';
+
+  @override
+  String get samplePaste => 'Или вставьте текст';
+
+  @override
+  String get savedTitle => 'Сохранённые на этом устройстве';
+
+  @override
+  String get savedDays => 'За последние 90 дней.';
+
+  @override
+  String get savedMore => 'Показать ещё';
+
+  @override
+  String get templateRerun =>
+      'Сохранить и повторить на сохранённых уведомлениях';
+
+  @override
+  String get rerunTitle => 'Повторный прогон';
+
+  @override
+  String get rerunRunning => 'Читаю сохранённые уведомления';
+
+  @override
+  String rerunNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count новых операций',
+      few: '$count новые операции',
+      one: '$count новая операция',
+      zero: 'Новых операций нет',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rerunText =>
+      'Из уведомлений, сохранённых на этом устройстве за последние 90 дней.';
+
+  @override
+  String get rerunWaiting => 'Отправятся, когда появится соединение';
+
+  @override
+  String get rerunLeft => 'Ушли из «Разбора»';
+
+  @override
+  String get rerunKnown => 'Записаны раньше, не изменены';
+
+  @override
+  String get rerunDismissed => 'Отклонены раньше, не изменены';
+
+  @override
+  String get rerunUnread => 'Всё ещё не распознаны';
+
+  @override
+  String get rerunReview => 'Перейти в «Разбор»';
+
+  @override
+  String get rerunDone => 'Готово';
+
+  @override
+  String get rerunBack => 'Вернуться к шаблону';
+
+  @override
+  String get rerunNone => 'На этом устройстве нет сохранённых уведомлений';
+
+  @override
+  String get rerunNoneText => 'Повторите на телефоне, который их поймал.';
+
+  @override
+  String get rerunNotChosen => 'Это устройство больше не читает это приложение';
+
+  @override
+  String get rerunNotChosenText =>
+      'Шаблон сохранён. Из сохранённых уведомлений ничего не запишется, пока приложение снова не читается.';
+
+  @override
+  String get rerunNoAccount => 'У этого приложения нет счёта';
+
+  @override
+  String get rerunNoAccountText =>
+      'Шаблон сохранён. Выбор счёта появится в одной из следующих версий, тогда и повторите. А пока вводите операции вручную.';
+
+  @override
+  String get rerunFailed => 'Прочитано не всё';
+
+  @override
+  String get rerunFailedText =>
+      'Что уже записано, останется, и дважды ничего не запишется.';
+
+  @override
+  String get unrecognizedTitle => 'Нераспознанное уведомление';
+
+  @override
+  String get unrecognizedUnbound =>
+      'Не привязано к счёту. Выбор счёта появится в одной из следующих версий.';
+
+  @override
+  String get unrecognizedHere => 'Текст есть только на этом устройстве.';
+
+  @override
+  String get unrecognizedGone => 'Текста уже нет на этом устройстве.';
+
+  @override
+  String unrecognizedElsewhere(String name) {
+    return 'Текст на устройстве $name';
+  }
+
+  @override
+  String get unrecognizedCreate => 'Создать шаблон из этого текста';
+
+  @override
+  String get unrecognizedCorrect => 'Исправить шаблон';
+
+  @override
+  String get unrecognizedDismiss => 'Отклонить';
+
+  @override
+  String get unrecognizedEnter => 'Ввести вручную';
+
+  @override
+  String get unrecognizedDismissed => 'Отклонено, ничего не записано';
+
+  @override
+  String get unrecognizedEntered => 'Введено вручную';
+
+  @override
+  String get unrecognizedRun => 'Сохранить и повторить';
+
+  @override
+  String get unrecognizedDismissTitle => 'Отклонить уведомление?';
+
+  @override
+  String get unrecognizedDismissExpense =>
+      'Расход не будет записан, вернуть нельзя.';
+
+  @override
+  String get unrecognizedDismissText =>
+      'Ничего не будет записано, вернуть нельзя.';
 }

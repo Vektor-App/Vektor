@@ -40,7 +40,8 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) => ReviewBuilder(
     data: widget.session.data,
-    builder: (context, review) => _build(context, review?.waiting.length ?? 0),
+    builder: (context, review) =>
+        _build(context, review == null ? 0 : waitingCount(review)),
   );
 
   Widget _build(BuildContext context, int reviewCount) {
@@ -78,7 +79,11 @@ class _MainScreenState extends State<MainScreen> {
           currency: settings.primaryCurrency!,
           timeZone: settings.timeZone!,
         ),
-        _ => MoreSection(session: session, settings: settings),
+        _ => MoreSection(
+          session: session,
+          settings: settings,
+          onReview: () => _handleSelect(1),
+        ),
       },
     );
 

@@ -116,6 +116,28 @@ void main() {
         expect(asked, [null, 7, 8]);
       },
     );
+
+    test('a time that no date can have does not stop the queue', () async {
+      final times = [0x7fffffffffffffff, 1000];
+      answer((call) async {
+        if (times.isEmpty) return null;
+
+        return {
+          'id': 1,
+          'package': 'com.example.bank',
+          'key': 'key',
+          'text': 'paid 30',
+          'postedAt': times.removeAt(0),
+        };
+      });
+
+      final [far, near] = await NotificationChannel().drain().toList();
+
+      // Later than any clock, and still a time to count with.
+      expect(far.postedAt.year, greaterThan(9000));
+      expect(far.postedAt.add(const Duration(days: 1)).isUtc, isTrue);
+      expect(near.postedAt, DateTime.utc(1970, 1, 1, 0, 0, 1));
+    });
   });
 }
 

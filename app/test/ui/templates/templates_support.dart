@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/parse/isolate_parse_runner.dart';
+import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/parse/template_draft.dart';
 import 'package:vektor_app/src/ui/templates/template_screen.dart';
 
@@ -13,6 +15,15 @@ const purchase = 'Purchase 23.60 EUR at Grocery Store. Available 1,684.20 EUR';
 
 Map<String, Object?> templateOf(String text, {String package = 'com.bank'}) =>
     TemplateDraft.fromText(text, package: package).toJson();
+
+/// The clock of a widget test does not wait for the isolate.
+class PatientRunner implements ParseRunner {
+  const PatientRunner();
+
+  @override
+  Future<T> run<T>(ParseTask<T> task, Duration timeout) =>
+      const IsolateParseRunner().run(task, const Duration(hours: 1));
+}
 
 Future<void> openTemplates(
   AppHarness app, {

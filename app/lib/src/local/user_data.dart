@@ -11,6 +11,7 @@ import 'confirmed_payout.dart';
 import 'deviation.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
+import 'original_notification.dart';
 import 'period.dart';
 import 'plan_row.dart';
 import 'reserve_entry.dart';
@@ -18,6 +19,7 @@ import 'review_item.dart';
 import 'savings_event.dart';
 import 'settings.dart';
 import 'template_row.dart';
+import 'time_zone.dart';
 import 'transfer.dart';
 import 'transfer_rule.dart';
 
@@ -170,6 +172,20 @@ class UserData {
     readReviewItem,
   );
 
+  /// The notifications that were not recognized, the last one first.
+  late final Stream<List<UnrecognizedItem>> unrecognized = _db
+      .watchRows(_db.reviewItems, readUnrecognizedItem)
+      .map((items) => items..sort((a, b) => b.postedAt.compareTo(a.postedAt)));
+
+  /// The ids of those that were entered by hand here, not sent yet.
+  late final Stream<Set<String>> replaced = _db.watchFeed().map(
+    (cached) => {
+      for (final command in cached.unsent)
+        if (command case RecordTransaction(:final replacesReviewItemId?))
+          replacesReviewItemId,
+    },
+  );
+
   /// As the server has computed it last, with the records of this device that it
   /// does not have yet.
   late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
@@ -311,6 +327,107 @@ class UserData {
     return result;
   }
 
+  /// The caught notifications that are on this device, the last one first. Of the
+  /// app [package] or of all.
+  Future<List<OriginalNotification>> originals({String? package}) async =>
+      _db.watchOriginals(from: await _oldestOriginal(), package: package).first;
+
+  /// By the [OriginalNotification.sourceRef]. Those that are too old to be shown
+  /// can wait here for [purgeOriginals].
+  Future<OriginalNotification?> original(String sourceRef) async =>
+      (await originals())
+          .where((original) => original.sourceRef == sourceRef)
+          .firstOrNull;
+
+  Future<void> purgeOriginals() async => _db.purgeOriginals(
+    from: await _oldestOriginal(),
+    until: now().add(const Duration(days: originalsKeptDays)),
+  );
+
+  /// What became of the [originals] on the server: the [OriginalNotification
+  /// .sourceRef] of those with a transaction, also a deleted one, and of those
+  /// that wait for the user or were dismissed. [unsent] are the ones with an
+  /// amount that the server does not have yet.
+  Future<
+    ({
+      Set<String> transactions,
+      Set<String> waiting,
+      Set<String> dismissed,
+      Set<String> unsent,
+    })
+  >
+  recordedOf(List<OriginalNotification> originals) async {
+    final refs = {for (final original in originals) original.sourceRef};
+    Set<String> known(Iterable<String> found) => refs.intersection({...found});
+
+    final cached = await _db.watchFeed().first;
+    final transactions = await _db
+        .watchRows(_db.transactions, _readSourceRef)
+        .first;
+    final items = await _db
+        .watchRows(
+          _db.reviewItems,
+          (row) => (ref: _readSourceRef(row), status: row['status']),
+        )
+        .first;
+
+    return (
+      transactions: known(transactions),
+      waiting: known([
+        for (final (:ref, :status) in items)
+          if (status == 'waiting') ref,
+      ]),
+      dismissed: known([
+        for (final (:ref, :status) in items)
+          if (status == 'dismissed') ref,
+      ]),
+      unsent: known([
+        for (final command in cached.unsent)
+          if (command case RecordNotification(
+            :final sourceRef,
+            parsed: != null,
+          ))
+            sourceRef,
+      ]),
+    );
+  }
+
+  /// Completes when the server has every record and the screens show it, or when
+  /// that has to wait for a connection.
+  Future<void> sent() async {
+    await Future.any<void>([
+      allSent(),
+      engine.status.firstWhere((status) => !status.online),
+    ]).timeout(_syncTimeout, onTimeout: () {});
+  }
+
+  /// Completes when the server has every record that it can take.
+  Future<void> allSent() =>
+      _db.watchFeed().firstWhere((cached) => cached.unsent.isEmpty);
+
+  /// The first moment of the last day that is kept.
+  Future<DateTime> _oldestOriginal() async {
+    final timeZone = await this.timeZone();
+    final today = dayOf(inTimeZone(now(), timeZone));
+
+    return atClock(
+      dayOf(
+        DateTime.utc(today.year, today.month, today.day - originalsKeptDays),
+      ),
+      timeZone,
+      hour: 0,
+      minute: 0,
+    );
+  }
+
+  /// Empty before the setup, then the one of the device counts.
+  Future<String> timeZone() async =>
+      (await _db.readRows(
+        _db.users,
+        Settings.fromJson,
+      )).firstOrNull?.timeZone ??
+      '';
+
   /// The texts that the template [id] was tried on. Only on this device.
   Future<List<String>> samplesOf(String id) => _db.samplesOf(id);
 
@@ -318,9 +435,51 @@ class UserData {
   Future<void> removeSample(String id, String sample) =>
       _db.removeSample(id, sample);
 
-  /// Throws what [submit] throws. The [samples] stay on this device.
-  Future<void> saveTemplate(SaveTemplate command, List<String> samples) async =>
-      _db.saveSamples(await _saveTemplate(command), samples);
+  /// Gives the id of the template. Throws what [submit] throws. The [samples]
+  /// stay on this device.
+  Future<String> saveTemplate(
+    SaveTemplate command,
+    List<String> samples,
+  ) async {
+    final id = await _saveTemplate(command);
+    await _db.saveSamples(id, samples);
+
+    return id;
+  }
+
+  /// The app [package] is read with the template [templateId] on this device from
+  /// now on. Its account and what else the user has set for it stay. An app that
+  /// is not read here is left alone. Throws what [submit] throws.
+  Future<void> useTemplate(
+    String templateId, {
+    required String package,
+    required DeviceId device,
+  }) async {
+    final source = await _sourceOf(package, device);
+    if (source == null || source.templateId == templateId) return;
+
+    await submit(
+      SaveNotificationSource(
+        newCommandId(),
+        package: package,
+        appLabel: source.appLabel,
+        templateId: templateId,
+        accountId: source.accountId,
+        silenceDays: source.silenceDays,
+        warningHidden: source.warningHidden,
+      ),
+    );
+  }
+
+  Future<NotificationSource?> _sourceOf(
+    String package,
+    DeviceId device,
+  ) async => (await notificationSources.first)
+      .where(
+        (source) =>
+            source.deviceId == device.value && source.package == package,
+      )
+      .firstOrNull;
 
   /// Saves a template from a file and reads the app with it on this device, for
   /// the account [accountId]. What else the user has set for the app stays.
@@ -334,13 +493,7 @@ class UserData {
     final package = (command.template as NotificationTemplate).package;
     final templateId = await _saveTemplate(command);
     // Only now the replica is as new as the server.
-    final sources = await notificationSources.first;
-    final was = sources
-        .where(
-          (source) =>
-              source.deviceId == device.value && source.package == package,
-        )
-        .firstOrNull;
+    final was = await _sourceOf(package, device);
 
     await submit(
       SaveNotificationSource(
@@ -379,7 +532,8 @@ class UserData {
         Assign(
           expectStatus: ExpectedStatus.waiting,
           otherAccountId: String(),
-        ) => code == DomainErrorCode.alreadyReviewed,
+        ) ||
+        DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
         Unassign() ||
@@ -431,6 +585,11 @@ int _byName(Account a, Account b) {
 
   return byName == 0 ? a.id.compareTo(b.id) : byName;
 }
+
+String _readSourceRef(Map<String, Object?> row) => switch (row['source_ref']) {
+  final String ref => ref,
+  _ => throw const FormatException('Not from a notification'),
+};
 
 SavedFeed _readFeed(CachedFeed cached) {
   final (feed: json, :unsent) = cached;

@@ -279,9 +279,9 @@ void main() {
 
   for (final (from, isByRule, answer, action) in [
     (null, false, 'not said', 'Say it'),
-    (null, true, 'my own account', 'Change'),
-    (MoneyOrigin.own, false, 'my own account', 'Change'),
-    (MoneyOrigin.outside, false, 'outside', 'Change'),
+    (null, true, 'my own account', 'Change the source'),
+    (MoneyOrigin.own, false, 'my own account', 'Change the source'),
+    (MoneyOrigin.outside, false, 'outside', 'Change the source'),
   ]) {
     testApp('S-7k the page of the transaction says where the money is from: '
         '$answer${isByRule ? ', by a rule' : ''}', (tester, app) async {
@@ -304,6 +304,11 @@ void main() {
       expect(
         find.text('Transfer'),
         from == MoneyOrigin.own ? findsOneWidget : findsNothing,
+      );
+
+      expect(
+        find.text('The amount and the date cannot be changed'),
+        findsOneWidget,
       );
 
       final next = from == MoneyOrigin.outside ? _own : _outside;

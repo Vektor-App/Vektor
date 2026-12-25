@@ -37,7 +37,8 @@ void main() {
       clock,
       deleteFile: () async {
         await stopShared(other ?? file);
-        await (other ?? file).delete();
+        final own = other ?? file;
+        if (own.existsSync()) await own.delete();
       },
     );
 
@@ -144,6 +145,17 @@ void main() {
       await next.close();
     },
   );
+
+  test('an engine whose file the other one has deleted wipes too', () async {
+    final ui = await open();
+    final capture = await open();
+    await ui.enqueue(record());
+    await ui.wipe();
+
+    await capture.wipe();
+
+    expect(directory.listSync(), isEmpty);
+  });
 
   test('engines that start at the same time share one connection', () async {
     final all = await Future.wait([for (var i = 0; i < 10; i++) open()]);

@@ -273,7 +273,12 @@ class TransactionScreen extends StatelessWidget {
                   WarningBlock(
                     tone: Tone.info,
                     title: isDeletedWhole
-                        ? texts.transferLocked
+                        ? purpose is ToSavings &&
+                                  transfer != null &&
+                                  isAlone(transfer)
+                              // The source can be.
+                              ? texts.depositLocked
+                              : texts.transferLocked
                         : texts.transactionLocked,
                     text: isDeletedWhole
                         ? otherSide == null

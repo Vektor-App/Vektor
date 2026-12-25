@@ -75,6 +75,22 @@ class RawInboxTest {
     }
 
     @Test
+    fun clearsEverythingAndCatchesNothingFromBefore() {
+        val now = System.currentTimeMillis()
+        inbox.setWatched(listOf(BANK), now - 1000)
+        assertTrue(save("paid 30", caughtAt = now - 500))
+
+        inbox.clear(now)
+
+        assertTrue(inbox.isEmpty())
+        assertTrue(inbox.isWatched(BANK))
+        // It is still shown.
+        assertFalse(inbox.canBeMissed(BANK, now - 500))
+        assertFalse(save("paid 30", caughtAt = now - 500))
+        assertTrue(save("paid 31", caughtAt = now))
+    }
+
+    @Test
     fun hasARepeatedNotificationOnce() {
         inbox.setWatched(listOf(BANK), 0)
 

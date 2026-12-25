@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
@@ -8,7 +9,9 @@ import 'package:vektor_sync/vektor_sync.dart';
 import 'open_native.dart'
     if (dart.library.js_interop) 'open_web.dart'
     as storage;
+import 'original_notification.dart';
 import 'server_url.dart';
+import 'time_zone.dart';
 
 part 'local_db.g.dart';
 
@@ -138,6 +141,46 @@ class TemplateSamples extends Table {
   Set<Column> get primaryKey => {templateId, sample};
 }
 
+/// See [OriginalNotification].
+@DataClassName('OriginalNotificationRow')
+class OriginalNotifications extends Table {
+  TextColumn get id => text()();
+  TextColumn get package => text()();
+  TextColumn get key => text()();
+  TextColumn get textHash => text()();
+  TextColumn get original => text().named('text')();
+
+  /// In milliseconds. As the bank has set it, so that a repeated one is found.
+  IntColumn get postedAt => integer()();
+
+  /// When it was saved: nothing is later than this, whatever the bank says.
+  IntColumn get receivedAt => integer()();
+  TextColumn get parseStatus => textEnum<ParseStatus>()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {package, key, textHash, postedAt},
+  ];
+}
+
+/// How many texts of an app were not kept, by the day of the user: there was a
+/// one-time code in them, or the words of the template that skip one. Nothing of
+/// a text is here.
+@DataClassName('DroppedTextsRow')
+class DroppedTexts extends Table {
+  TextColumn get package => text()();
+  TextColumn get day => text()();
+  IntColumn get count => integer()();
+
+  @override
+  Set<Column> get primaryKey => {package, day};
+}
+
+enum ParseStatus { recognized, unrecognized }
+
 /// The last feed of the server as JSON, and the commands of this device that it
 /// does not have yet, in the order of their creation.
 typedef CachedFeed = ({Map<String, Object?>? feed, List<Command> unsent});
@@ -171,6 +214,8 @@ const _start = (rev: 0, lastSyncAt: null);
     Outbox,
     LastAccount,
     TemplateSamples,
+    OriginalNotifications,
+    DroppedTexts,
   ],
 )
 class LocalDb extends _$LocalDb implements ReplicaStore {
@@ -240,14 +285,19 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   /// emptied it since: [applyBatch] compares.
   _SyncPoint _syncPoint = _start;
 
+  /// The moment of an original notification.
+  static const _postedAt = CustomExpression<int>('MIN(posted_at, received_at)');
+
   Future<void>? _wiping;
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    // A deleted text is not left in the free pages of the file.
+    beforeOpen: (_) => customStatement('PRAGMA secure_delete = ON'),
     // The next sync loads the replica again. Until then the old one and its feed
     // are shown. `createAll` does not touch a table that is there; those of the
     // replica never change, another one is migrated here.
@@ -462,6 +512,123 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
         });
       });
 
+  Future<bool> hasOriginal({
+    required String package,
+    required String key,
+    required String text,
+    required DateTime postedAt,
+  }) async {
+    final row =
+        await (select(originalNotifications)..where(
+              (row) =>
+                  row.package.equals(package) &
+                  row.key.equals(key) &
+                  row.textHash.equals(OriginalNotification.hashOf(text)) &
+                  row.postedAt.equals(postedAt.millisecondsSinceEpoch),
+            ))
+            .getSingleOrNull();
+
+    return row != null;
+  }
+
+  /// Together with the [command] that sends what was found in it: one without
+  /// the other would lose the payment or record it twice.
+  Future<void> saveOriginal(OriginalNotification original, Command command) =>
+      transaction(() async {
+        await into(originalNotifications).insert(
+          OriginalNotificationsCompanion.insert(
+            id: original.sourceRef,
+            package: original.package,
+            key: original.key,
+            textHash: OriginalNotification.hashOf(original.text),
+            original: original.text,
+            postedAt: original.postedAt.millisecondsSinceEpoch,
+            receivedAt: _clock.now().millisecondsSinceEpoch,
+            parseStatus: _statusOf(original.isRecognized),
+          ),
+        );
+        await enqueue(command);
+      });
+
+  Future<void> markRecognized(String sourceRef) =>
+      (update(
+        originalNotifications,
+      )..where((row) => row.id.equals(sourceRef))).write(
+        const OriginalNotificationsCompanion(
+          parseStatus: Value(ParseStatus.recognized),
+        ),
+      );
+
+  /// Those of [from] and later, the last one first. Of one app or of all.
+  Stream<List<OriginalNotification>> watchOriginals({
+    required DateTime from,
+    DateTime? until,
+    String? package,
+  }) =>
+      (select(originalNotifications)
+            ..where(
+              (row) => Expression.and([
+                _postedAt.isBiggerOrEqualValue(from.millisecondsSinceEpoch),
+                if (until != null)
+                  _postedAt.isSmallerOrEqualValue(until.millisecondsSinceEpoch),
+                if (package != null) row.package.equals(package),
+              ]),
+            )
+            ..orderBy([
+              (row) => OrderingTerm.desc(_postedAt),
+              (row) => OrderingTerm.desc(row.rowId),
+            ]))
+          .watch()
+          .map((rows) => [for (final row in rows) _originalOf(row)]);
+
+  Future<void> countDropped(String package, LocalDate day) => customUpdate(
+    'INSERT INTO dropped_texts (package, day, count) VALUES (?, ?, 1) '
+    'ON CONFLICT (package, day) DO UPDATE SET count = count + 1',
+    variables: [Variable(package), Variable('$day')],
+    updates: {droppedTexts},
+  );
+
+  Future<void> deleteOriginal(String sourceRef) => (delete(
+    originalNotifications,
+  )..where((row) => row.id.equals(sourceRef))).go();
+
+  /// Also the counters of the dropped texts, by the same days. The originals are
+  /// those from before [from], and those that a wrong clock has put after
+  /// [until]: they would never be old.
+  Future<void> purgeOriginals({
+    required DateTime from,
+    required DateTime until,
+  }) async {
+    await (delete(originalNotifications)..where(
+          (row) => _postedAt
+              .isBetweenValues(
+                from.millisecondsSinceEpoch,
+                until.millisecondsSinceEpoch,
+              )
+              .not(),
+        ))
+        .go();
+    await (delete(
+      droppedTexts,
+    )..where((row) => row.day.isSmallerThanValue('${dayOf(from)}'))).go();
+  }
+
+  static OriginalNotification _originalOf(OriginalNotificationRow row) =>
+      OriginalNotification(
+        sourceRef: row.id,
+        package: row.package,
+        key: row.key,
+        text: row.original,
+        postedAt: DateTime.fromMillisecondsSinceEpoch(
+          min(row.postedAt, row.receivedAt),
+          isUtc: true,
+        ),
+        isRecognized: row.parseStatus == ParseStatus.recognized,
+      );
+
+  static ParseStatus _statusOf(bool isRecognized) =>
+      isRecognized ? ParseStatus.recognized : ParseStatus.unrecognized;
+
   /// The rows of a replica [table], built by [read]. A row that makes it throw
   /// an [Exception], such as the `invalidPayload` of the readers of vektor_core,
   /// comes from a newer server and is left out. Call it once and keep the
@@ -469,11 +636,18 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   Stream<List<T>> watchRows<T extends Object>(
     TableInfo<ReplicaTable, ReplicaRow> table,
     T Function(Map<String, Object?> row) read,
-  ) => select(table).watch().map(
-    (rows) => [
-      for (final row in rows) ?_tryRead(() => read(_decode(row.json))),
-    ],
-  );
+  ) => select(table).watch().map((rows) => _readRows(rows, read));
+
+  /// The same once.
+  Future<List<T>> readRows<T extends Object>(
+    TableInfo<ReplicaTable, ReplicaRow> table,
+    T Function(Map<String, Object?> row) read,
+  ) async => _readRows(await select(table).get(), read);
+
+  static List<T> _readRows<T extends Object>(
+    List<ReplicaRow> rows,
+    T Function(Map<String, Object?> row) read,
+  ) => [for (final row in rows) ?_tryRead(() => read(_decode(row.json)))];
 
   /// Deletes everything of the user, also the outbox. The database cannot be
   /// used afterwards. After an error some data is still on the disk, and it can
@@ -484,31 +658,12 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   });
 
   Future<void> _wipe() async {
-    if (!_isEmptied) {
-      // First at once: a crash before the file is gone leaves an empty database.
-      await transaction(() async {
-        // Also the tables of a newer version of the app.
-        final tables = await customSelect(
-          "SELECT name FROM sqlite_schema WHERE type = 'table' "
-          r"AND name NOT LIKE 'sqlite\_%' ESCAPE '\'",
-        ).get();
-
-        for (final table in tables) {
-          final name = table.read<String>('name').replaceAll('"', '""');
-          await customStatement('DELETE FROM "$name"');
-        }
-      });
-      notifyUpdates({
-        for (final table in allTables) TableUpdate.onTable(table),
-      });
-      _syncPoint = _start;
-      _isEmptied = true;
-    }
-
-    // Deleted rows are still in the free pages of the file. It is enough that
-    // one works, this or the deletion of the file.
+    // It is enough that one works, this or the deletion of the file. Both fail
+    // here when the other engine has closed the file for its own sign-out.
     var isClean = true;
     try {
+      await _empty();
+      // Deleted rows are still in the free pages of the file.
       await customStatement('VACUUM');
     } on Object {
       if (_deleteFile == null) rethrow;
@@ -523,6 +678,27 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     } on Object {
       if (!isClean) rethrow;
     }
+  }
+
+  Future<void> _empty() async {
+    if (_isEmptied) return;
+
+    // At once: a crash before the file is gone leaves an empty database.
+    await transaction(() async {
+      // Also the tables of a newer version of the app.
+      final tables = await customSelect(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' "
+        r"AND name NOT LIKE 'sqlite\_%' ESCAPE '\'",
+      ).get();
+
+      for (final table in tables) {
+        final name = table.read<String>('name').replaceAll('"', '""');
+        await customStatement('DELETE FROM "$name"');
+      }
+    });
+    notifyUpdates({for (final table in allTables) TableUpdate.onTable(table)});
+    _syncPoint = _start;
+    _isEmptied = true;
   }
 
   void Function(Change) _applyTo(Batch statements) => (change) {

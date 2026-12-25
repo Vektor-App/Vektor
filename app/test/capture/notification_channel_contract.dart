@@ -118,6 +118,19 @@ notificationChannelContract = {
 
     expect(await _drain(phone), ['Bank\npaid_30']);
   },
+  'what is cleared does not come, what is posted after it does': (phone) async {
+    await phone.setAccess(isGranted: true);
+    await phone.channel.setWatchedPackages([phone.package]);
+    await phone.post('one', title: 'Bank', text: 'paid_30');
+    await phone.settle();
+
+    await phone.channel.clear();
+    expect(await _drain(phone), isEmpty);
+
+    await phone.post('two', title: 'Bank', text: 'paid_5');
+    await phone.settle();
+    expect(await _drain(phone), ['Bank\npaid_5']);
+  },
   'the access is what the user has set': (phone) async {
     expect(await phone.channel.isAccessGranted(), isFalse);
     expect(await phone.channel.accessGranted.first, isFalse);

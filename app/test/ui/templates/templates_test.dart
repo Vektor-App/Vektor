@@ -26,7 +26,6 @@ void main() {
     await openTemplates(app);
 
     expect(find.text('No templates yet'), findsOneWidget);
-    expect(find.text('Notifications are not read yet'), findsOneWidget);
   });
 
   testApp('S-18 a pasted text shows at once what is recognized, and only the '

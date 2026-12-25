@@ -39,6 +39,7 @@ private class NotificationMethods(private val context: Context) {
         "isAccessGranted",
         "openAccessSettings",
         "listApps",
+        "clear",
         "setWatchedPackages",
         "setSilenceConfig",
     )
@@ -54,6 +55,7 @@ private class NotificationMethods(private val context: Context) {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             "listApps" -> return listApps()
+            "clear" -> inbox.clear(System.currentTimeMillis())
             "setWatchedPackages" -> setWatchedPackages(call.arguments<List<String>>()!!)
             "setSilenceConfig" -> inbox.setSilenceConfig(call.arguments<String>()!!)
         }

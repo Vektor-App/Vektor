@@ -20,11 +20,14 @@ import '../money_text.dart';
 import '../payment/payment_expense.dart';
 import '../payment/payment_screen.dart';
 import '../payment/suggested_payment.dart';
+import '../payout/delayed_payout_screen.dart';
+import '../payout/payout_card.dart';
 import '../payout/payout_screen.dart';
 import '../plan/line_card.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../read_whole.dart';
+import '../screen_layout.dart';
 import '../history/transaction_screen.dart';
 import '../savings/by_rule.dart';
 import '../savings/pot_screen.dart';
@@ -277,6 +280,10 @@ class FeedSection extends StatelessWidget {
           ?sent,
           ?joined,
           ...reviewed,
+          ?_payout(context, feed, day, transactions, shown),
+          for (final suggestion in feed.suggestions)
+            if (suggestion case DelayedPayoutCandidate(:final transactionId))
+              ?_delayed(context, transactionId, transactions, shown, open),
           for (final payment in current.payments)
             ?_offer(context, payment, items, transactions, shown),
           for (final warning in feed.warnings)
@@ -334,12 +341,6 @@ class FeedSection extends StatelessWidget {
                     ),
                   ],
                 ),
-          if (day == PayoutDay.today)
-            WarningBlock(
-              tone: Tone.info,
-              icon: Icons.flag_outlined,
-              title: texts.feedPayoutToday,
-            ),
           if (day == PayoutDay.ahead && current.kind == PeriodKind.initial)
             WarningBlock(
               tone: Tone.info,
@@ -444,10 +445,20 @@ class FeedSection extends StatelessWidget {
                 ),
               );
 
+        final links = PeriodLinks(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          today: today,
+          allocation: current.allocation,
+        );
+
         return LayoutBuilder(
           builder: (context, constraints) =>
               constraints.maxWidth < _twoColumnsFrom
-              ? Section(child: _Blocks([...top, forecast, balances, ?road]))
+              ? Section(
+                  child: _Blocks([...top, forecast, balances, ?road, links]),
+                )
               : Section(
                   maxWidth: 3 * Section.width,
                   child: Row(
@@ -459,7 +470,9 @@ class FeedSection extends StatelessWidget {
                         child: ReadWhole(child: _Blocks([...top, balances])),
                       ),
                       Expanded(
-                        child: ReadWhole(child: _Blocks([forecast, ?road])),
+                        child: ReadWhole(
+                          child: _Blocks([forecast, ?road, links]),
+                        ),
                       ),
                     ],
                   ),
@@ -468,6 +481,85 @@ class FeedSection extends StatelessWidget {
       },
     );
   }
+
+  /// The payout that can be confirmed now: from the payday on always, before it
+  /// only with a transaction that looks like it.
+  Widget? _payout(
+    BuildContext context,
+    FeedView feed,
+    PayoutDay day,
+    List<AccountTransaction> transactions,
+    FeedData shown,
+  ) {
+    final expected = feed.canSpend.nextExpectedPayout;
+    if (expected == null) return null;
+
+    final inflow = suggestedInflow(feed, expected, transactions);
+    if (inflow == null && day == PayoutDay.ahead) return null;
+
+    return PayoutCard(
+      data: data,
+      currency: currency,
+      timeZone: timeZone,
+      expected: expected,
+      income: feed.payouts.firstOrNull?.income,
+      today: dayOf(shown.now),
+      inflow: inflow == null ? null : _inflow(inflow, shown),
+    );
+  }
+
+  /// A late inflow after "there will be no payout". Null while this device does
+  /// not have it.
+  Widget? _delayed(
+    BuildContext context,
+    String transactionId,
+    List<AccountTransaction> transactions,
+    FeedData shown,
+    void Function(Widget screen) open,
+  ) {
+    final texts = AppLocalizations.of(context);
+    final inflow = transactions
+        .where((transaction) => transaction.id == transactionId)
+        .firstOrNull;
+    if (inflow == null) return null;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          Semantics(
+            header: true,
+            child: WholeWords(
+              texts.payoutDelayedAsk,
+              style: Theme.of(context).textTheme.titleLarge!,
+            ),
+          ),
+          _inflow(inflow, shown),
+          MainButton(
+            label: texts.payoutDelayedAnswer,
+            onPressed: () => open(
+              DelayedPayoutScreen(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                transactionId: transactionId,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  PaymentExpense _inflow(AccountTransaction inflow, FeedData shown) =>
+      PaymentExpense(
+        transaction: inflow,
+        accounts: shown.accounts,
+        currency: currency,
+        now: shown.now,
+        timeZone: timeZone,
+      );
 
   /// The transaction that looks like [payment], or in the same place that it was
   /// confirmed just now. Null also when this device does not have the payment or

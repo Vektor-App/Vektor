@@ -1527,6 +1527,12 @@ abstract class AppLocalizations {
   /// **'Choose the present time or an earlier one.'**
   String get entryFutureMissing;
 
+  /// No description provided for @entryEarlierMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an earlier day.'**
+  String get entryEarlierMissing;
+
   /// No description provided for @entryKind.
   ///
   /// In en, this message translates to:
@@ -3189,6 +3195,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It is a payout: the plan is counted from it.'**
   String get transactionLockedPayout;
+
+  /// No description provided for @transactionLockedPayoutOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the payout of this period. Its amount and its transaction are corrected on its page.'**
+  String get transactionLockedPayoutOpen;
+
+  /// No description provided for @transactionLockedPayoutClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the payout of a closed period: it cannot be corrected any more.'**
+  String get transactionLockedPayoutClosed;
 
   /// No description provided for @transactionLockedPayment.
   ///
@@ -5198,6 +5216,930 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another rule has this amount and these accounts already.'**
   String get ruleAmountTaken;
+
+  /// No description provided for @payoutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the payout'**
+  String get payoutConfirm;
+
+  /// No description provided for @payoutReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get payoutReceived;
+
+  /// No description provided for @payoutExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected {amount}'**
+  String payoutExpected(String amount);
+
+  /// No description provided for @payoutInflow.
+  ///
+  /// In en, this message translates to:
+  /// **'Which transaction it is'**
+  String get payoutInflow;
+
+  /// No description provided for @payoutInflowNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No income that fits is recorded yet. You can confirm without it. The balance changes only when the income itself is recorded.'**
+  String get payoutInflowNone;
+
+  /// No description provided for @payoutInflowNotChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the transaction if it is already in the records. You can confirm without it too.'**
+  String get payoutInflowNotChosen;
+
+  /// No description provided for @payoutInflowDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount of this transaction is different. The balance follows the transaction.'**
+  String get payoutInflowDiffers;
+
+  /// No description provided for @payoutInflowRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not this one'**
+  String get payoutInflowRemove;
+
+  /// No description provided for @payoutArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived on'**
+  String get payoutArrived;
+
+  /// No description provided for @payoutArrivedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The new period begins on this day.'**
+  String get payoutArrivedHint;
+
+  /// No description provided for @payoutArrivedFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'This day has not come yet.'**
+  String get payoutArrivedFuture;
+
+  /// No description provided for @payoutArrivedMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose today or an earlier day.'**
+  String get payoutArrivedMissing;
+
+  /// No description provided for @payoutNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There will be no payout'**
+  String get payoutNone;
+
+  /// No description provided for @payoutNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is recorded as 0'**
+  String get payoutNoneTitle;
+
+  /// No description provided for @payoutNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'This period closes, and the new one begins on {date}. If the money comes later, the app asks whether it is this payout.'**
+  String payoutNoneText(String date);
+
+  /// No description provided for @payoutNoneContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without a payout'**
+  String get payoutNoneContinue;
+
+  /// No description provided for @payoutNoneBack.
+  ///
+  /// In en, this message translates to:
+  /// **'The money has come'**
+  String get payoutNoneBack;
+
+  /// No description provided for @payoutDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String payoutDays(String from, String to);
+
+  /// No description provided for @payoutClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the period'**
+  String get payoutClose;
+
+  /// No description provided for @payoutCloseNote.
+  ///
+  /// In en, this message translates to:
+  /// **'What you leave without an answer stays “not marked” and is not carried over.'**
+  String get payoutCloseNote;
+
+  /// No description provided for @payoutMarkOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid outside the records'**
+  String get payoutMarkOutside;
+
+  /// No description provided for @payoutMarkHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'Happened outside the records'**
+  String get payoutMarkHappened;
+
+  /// No description provided for @payoutMarkSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get payoutMarkSkipped;
+
+  /// No description provided for @payoutMarkCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry over to the new period'**
+  String get payoutMarkCarried;
+
+  /// No description provided for @payoutTransferDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer happened: enter it'**
+  String get payoutTransferDone;
+
+  /// No description provided for @payoutTransferHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a day before {date}: from that day on it counts for the new period.'**
+  String payoutTransferHint(String date);
+
+  /// No description provided for @payoutCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The next contributions catch up by themselves.'**
+  String get payoutCatchUp;
+
+  /// No description provided for @payoutNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set aside'**
+  String get payoutNotSet;
+
+  /// No description provided for @payoutNotSetBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set aside, by {date}'**
+  String payoutNotSetBy(String date);
+
+  /// No description provided for @payoutToReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} will go to the reserve'**
+  String payoutToReserve(String amount);
+
+  /// No description provided for @payoutToReserveText.
+  ///
+  /// In en, this message translates to:
+  /// **'The unspent part of “for people and the unexpected”.'**
+  String get payoutToReserveText;
+
+  /// No description provided for @payoutAllMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is marked'**
+  String get payoutAllMarked;
+
+  /// No description provided for @payoutAllMarkedText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to decide about this period.'**
+  String get payoutAllMarkedText;
+
+  /// No description provided for @payoutListChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The list has changed'**
+  String get payoutListChanged;
+
+  /// No description provided for @payoutListChangedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Something was marked meanwhile, nothing is confirmed yet. Your other answers are kept: check them and continue.'**
+  String get payoutListChangedText;
+
+  /// No description provided for @payoutShareOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Share out the payout'**
+  String get payoutShareOut;
+
+  /// No description provided for @payoutPeriodFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Period from {date}'**
+  String payoutPeriodFrom(String date);
+
+  /// No description provided for @payoutYouReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'You received'**
+  String get payoutYouReceived;
+
+  /// No description provided for @payoutFits.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything fits'**
+  String get payoutFits;
+
+  /// No description provided for @payoutFitsText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout covers the whole plan of the period.'**
+  String get payoutFitsText;
+
+  /// No description provided for @payoutPlanNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan needs {amount}.'**
+  String payoutPlanNeeds(String amount);
+
+  /// No description provided for @payoutCutText.
+  ///
+  /// In en, this message translates to:
+  /// **'Below is what can be less this time, from the end of your priorities. The plan itself does not change.'**
+  String get payoutCutText;
+
+  /// No description provided for @payoutNoCutText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing here to cut. The app does not cut payments: you can change their amounts under “Mandatory payments”.'**
+  String get payoutNoCutText;
+
+  /// No description provided for @payoutStillShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Even with these, {amount} is missing. The app does not cut payments: you can change their amounts under “Mandatory payments”.'**
+  String payoutStillShort(String amount);
+
+  /// No description provided for @payoutOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'can be {amount}'**
+  String payoutOffered(String amount);
+
+  /// No description provided for @payoutLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} not allocated'**
+  String payoutLeft(String amount);
+
+  /// No description provided for @payoutLeftText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is part of “can spend”. You can also set it aside, for this period only.'**
+  String get payoutLeftText;
+
+  /// No description provided for @payoutPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside only a part'**
+  String get payoutPart;
+
+  /// No description provided for @payoutWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside all of it'**
+  String get payoutWhole;
+
+  /// No description provided for @payoutPartAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'How much to set aside'**
+  String get payoutPartAmount;
+
+  /// No description provided for @payoutPartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {amount}.'**
+  String payoutPartHint(String amount);
+
+  /// No description provided for @payoutPartMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how much to set aside.'**
+  String get payoutPartMissing;
+
+  /// No description provided for @payoutAddConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {amount} to “{name}” and confirm'**
+  String payoutAddConfirm(String amount, String name);
+
+  /// No description provided for @payoutLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it to spend and confirm'**
+  String get payoutLeaveConfirm;
+
+  /// No description provided for @payoutCutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the cuts and confirm'**
+  String get payoutCutConfirm;
+
+  /// No description provided for @payoutNoCuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm without cuts'**
+  String get payoutNoCuts;
+
+  /// No description provided for @payoutEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap an amount to change it for this period only.'**
+  String get payoutEditHint;
+
+  /// No description provided for @payoutItemOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for this period, the plan does not change'**
+  String get payoutItemOnly;
+
+  /// No description provided for @payoutItemUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this amount'**
+  String get payoutItemUse;
+
+  /// No description provided for @payoutItemMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount, 0 is fine.'**
+  String get payoutItemMissing;
+
+  /// No description provided for @payoutItemPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'As in the plan: {amount}'**
+  String payoutItemPlanned(String amount);
+
+  /// No description provided for @payoutItemPlannedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} in the plan'**
+  String payoutItemPlannedHint(String amount);
+
+  /// No description provided for @payoutNoForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'The new plan is counted after you confirm'**
+  String get payoutNoForecast;
+
+  /// No description provided for @payoutNoForecastText.
+  ///
+  /// In en, this message translates to:
+  /// **'Without your expected income the app cannot compare the payout with the plan in advance.'**
+  String get payoutNoForecastText;
+
+  /// No description provided for @payoutConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is confirmed'**
+  String get payoutConfirmed;
+
+  /// No description provided for @payoutUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been confirmed already. “Try again” sends the same again, “{action}”, and it will not be confirmed twice.'**
+  String payoutUnconfirmed(String action);
+
+  /// No description provided for @payoutLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout may have been confirmed already'**
+  String get payoutLeaveWarning;
+
+  /// No description provided for @payoutLeaveWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at the feed when there is a connection.'**
+  String get payoutLeaveWarningText;
+
+  /// No description provided for @payoutAnswersLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answers will not be saved'**
+  String get payoutAnswersLost;
+
+  /// No description provided for @payoutAnswersLostText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is not confirmed yet. You can start again from the feed.'**
+  String get payoutAnswersLostText;
+
+  /// No description provided for @payoutElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has confirmed this payout first'**
+  String get payoutElsewhere;
+
+  /// No description provided for @payoutNoneElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has recorded that there was no payout'**
+  String get payoutNoneElsewhere;
+
+  /// No description provided for @payoutElsewhereNone.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is 0, the period begins on {date}.'**
+  String payoutElsewhereNone(String date);
+
+  /// No description provided for @payoutElsewhereAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'It is {amount}, the period begins on {date}.'**
+  String payoutElsewhereAmount(String amount, String date);
+
+  /// No description provided for @payoutElsewhereText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have chosen here is not saved. You can correct the amount on the page of the payout.'**
+  String get payoutElsewhereText;
+
+  /// No description provided for @payoutOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the payout'**
+  String get payoutOpen;
+
+  /// No description provided for @payoutOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'You can fill everything in now. To confirm it, you need a connection.'**
+  String get payoutOffline;
+
+  /// No description provided for @payoutRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'This payout has changed meanwhile'**
+  String get payoutRefused;
+
+  /// No description provided for @payoutRefusedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is confirmed. Go back and check the amount and the day, or open the payout from the feed again.'**
+  String get payoutRefusedText;
+
+  /// No description provided for @payoutMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'This payout does not wait any more'**
+  String get payoutMoved;
+
+  /// No description provided for @payoutMovedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout day was changed. The feed shows the next payout.'**
+  String get payoutMovedText;
+
+  /// No description provided for @payoutInflowUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction cannot be the payout'**
+  String get payoutInflowUsed;
+
+  /// No description provided for @payoutInflowUsedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was changed or used for something else meanwhile. Choose another one or go on without it.'**
+  String get payoutInflowUsedText;
+
+  /// No description provided for @payoutSurplusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'There is less left over now'**
+  String get payoutSurplusChanged;
+
+  /// No description provided for @payoutSurplusChangedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is confirmed. Set aside a smaller part or leave it to spend.'**
+  String get payoutSurplusChangedText;
+
+  /// No description provided for @payoutWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout awaiting confirmation'**
+  String get payoutWaits;
+
+  /// No description provided for @payoutIsThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the payout?'**
+  String get payoutIsThis;
+
+  /// No description provided for @payoutWaitsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today is the payday.'**
+  String get payoutWaitsToday;
+
+  /// No description provided for @payoutWaitsSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected on {date}.'**
+  String payoutWaitsSince(String date);
+
+  /// No description provided for @payoutWaitsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is expected on {date}.'**
+  String payoutWaitsOn(String date);
+
+  /// No description provided for @payoutWaitsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it when the money is there.'**
+  String get payoutWaitsText;
+
+  /// No description provided for @payoutThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout of this period'**
+  String get payoutThis;
+
+  /// No description provided for @payoutThisNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This period has no payout yet'**
+  String get payoutThisNone;
+
+  /// No description provided for @payoutThisNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It appears here when you confirm it.'**
+  String get payoutThisNoneText;
+
+  /// No description provided for @payoutWasNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There was no payout'**
+  String get payoutWasNone;
+
+  /// No description provided for @payoutCorrections.
+  ///
+  /// In en, this message translates to:
+  /// **'What was corrected'**
+  String get payoutCorrections;
+
+  /// No description provided for @payoutCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the amount'**
+  String get payoutCorrect;
+
+  /// No description provided for @payoutReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the transaction'**
+  String get payoutReplace;
+
+  /// No description provided for @payoutLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link a transaction'**
+  String get payoutLink;
+
+  /// No description provided for @payoutLinkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Link this transaction'**
+  String get payoutLinkAction;
+
+  /// No description provided for @payoutNoInflow.
+  ///
+  /// In en, this message translates to:
+  /// **'No transaction is linked. The balance changes only when the income is recorded.'**
+  String get payoutNoInflow;
+
+  /// No description provided for @payoutInflowMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have the transaction yet.'**
+  String get payoutInflowMissing;
+
+  /// No description provided for @payoutCutAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the cuts'**
+  String get payoutCutAccept;
+
+  /// No description provided for @payoutAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {amount} to “{name}”'**
+  String payoutAdd(String amount, String name);
+
+  /// No description provided for @payoutCutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The cuts are saved, only for this period'**
+  String get payoutCutSaved;
+
+  /// No description provided for @payoutAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'It is planned for this period. Now make the transfer.'**
+  String get payoutAdded;
+
+  /// No description provided for @payoutChangeLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'The change may have been saved already'**
+  String get payoutChangeLeave;
+
+  /// No description provided for @payoutSameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter another amount.'**
+  String get payoutSameMissing;
+
+  /// No description provided for @payoutWas.
+  ///
+  /// In en, this message translates to:
+  /// **'It was {amount}'**
+  String payoutWas(String amount);
+
+  /// No description provided for @payoutAfterShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {amount} after this'**
+  String payoutAfterShort(String amount);
+
+  /// No description provided for @payoutAfterLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} not allocated after this'**
+  String payoutAfterLeft(String amount);
+
+  /// No description provided for @payoutAfterText.
+  ///
+  /// In en, this message translates to:
+  /// **'The shares do not change by themselves: you decide on the page of the payout.'**
+  String get payoutAfterText;
+
+  /// No description provided for @payoutCorrectNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the amount of the payout changes, the plan is counted from it. The transaction and the balance stay as they are.'**
+  String get payoutCorrectNote;
+
+  /// No description provided for @payoutCutsBack.
+  ///
+  /// In en, this message translates to:
+  /// **'If you cut amounts because there was no payout, they are put back. What you changed later stays.'**
+  String get payoutCutsBack;
+
+  /// No description provided for @payoutCorrected.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout is corrected'**
+  String get payoutCorrected;
+
+  /// No description provided for @payoutReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction is linked'**
+  String get payoutReplaced;
+
+  /// No description provided for @payoutNoOther.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no other income to choose'**
+  String get payoutNoOther;
+
+  /// No description provided for @payoutNoOtherText.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the income first, then choose it here.'**
+  String get payoutNoOtherText;
+
+  /// No description provided for @payoutChooseMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a transaction.'**
+  String get payoutChooseMissing;
+
+  /// No description provided for @payoutLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'linked now'**
+  String get payoutLinked;
+
+  /// No description provided for @payoutAmountDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount is different'**
+  String get payoutAmountDiffers;
+
+  /// No description provided for @payoutAmountDiffersText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout becomes {became} instead of {was}. Say why.'**
+  String payoutAmountDiffersText(String became, String was);
+
+  /// No description provided for @payoutDelayedAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the delayed payout?'**
+  String get payoutDelayedAsk;
+
+  /// No description provided for @payoutDelayedAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get payoutDelayedAnswer;
+
+  /// No description provided for @payoutDelayedYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, the delayed payout'**
+  String get payoutDelayedYes;
+
+  /// No description provided for @payoutDelayedYesText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout of this period becomes {amount} instead of 0.'**
+  String payoutDelayedYesText(String amount);
+
+  /// No description provided for @payoutDelayedNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No, other income'**
+  String get payoutDelayedNo;
+
+  /// No description provided for @payoutDelayedNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payout stays 0. The money is part of “can spend”.'**
+  String get payoutDelayedNoText;
+
+  /// No description provided for @payoutDelayedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'It is other income now'**
+  String get payoutDelayedOther;
+
+  /// No description provided for @closedPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed periods'**
+  String get closedPeriods;
+
+  /// No description provided for @closedPeriodsText.
+  ///
+  /// In en, this message translates to:
+  /// **'What was expected and what came'**
+  String get closedPeriodsText;
+
+  /// No description provided for @closedNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No closed periods yet'**
+  String get closedNone;
+
+  /// No description provided for @closedNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'A period closes when you confirm the next payout.'**
+  String get closedNoneText;
+
+  /// No description provided for @closedInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial period, no forecast'**
+  String get closedInitial;
+
+  /// No description provided for @closedNoForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'First payout, no forecast'**
+  String get closedNoForecast;
+
+  /// No description provided for @closedForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Forecast {amount}'**
+  String closedForecast(String amount);
+
+  /// No description provided for @closedUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed period, until {date}'**
+  String closedUntil(String date);
+
+  /// No description provided for @closedHow.
+  ///
+  /// In en, this message translates to:
+  /// **'How it went'**
+  String get closedHow;
+
+  /// No description provided for @closedPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'paid'**
+  String get closedPaid;
+
+  /// No description provided for @closedOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'paid outside the records'**
+  String get closedOutside;
+
+  /// No description provided for @closedHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'happened outside the records'**
+  String get closedHappened;
+
+  /// No description provided for @closedSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped'**
+  String get closedSkipped;
+
+  /// No description provided for @closedCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'carried over to the next period'**
+  String get closedCarried;
+
+  /// No description provided for @closedNotMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'not marked'**
+  String get closedNotMarked;
+
+  /// No description provided for @closedSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'spent {amount}'**
+  String closedSpent(String amount);
+
+  /// No description provided for @closedSet.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside'**
+  String get closedSet;
+
+  /// No description provided for @closedSetPart.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside {amount}'**
+  String closedSetPart(String amount);
+
+  /// No description provided for @closedNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'not set aside'**
+  String get closedNotSet;
+
+  /// No description provided for @closedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{spent} of {planned}'**
+  String closedOf(String spent, String planned);
+
+  /// No description provided for @closedToReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Went to the reserve'**
+  String get closedToReserve;
+
+  /// No description provided for @closedFromReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the reserve'**
+  String get closedFromReserve;
+
+  /// No description provided for @closedSpentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending is counted from the recorded transactions.'**
+  String get closedSpentNote;
+
+  /// No description provided for @closedFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'A closed period cannot be corrected.'**
+  String get closedFinal;
+
+  /// No description provided for @closedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Later changes of the plan do not change this page.'**
+  String get closedNote;
 
   /// No description provided for @ruleAnyHint.
   ///

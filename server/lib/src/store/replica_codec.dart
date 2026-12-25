@@ -136,6 +136,7 @@ abstract final class ReplicaCodec {
       'expected_at_confirm',
       'forecast_at_prev_open',
       'no_payout',
+      'command_id',
       'history',
     ],
     Entity.itemMarks => const [
@@ -156,6 +157,7 @@ abstract final class ReplicaCodec {
       'change',
       'reason',
       'after_transactions',
+      'cut_from',
     ],
     Entity.reserveEntries => const [
       'id',

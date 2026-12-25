@@ -28,14 +28,6 @@ String potName(AppLocalizations texts, List<PlanItem> items, String itemId) {
   return planDataName(texts, data) ?? texts.savingsUnnamed;
 }
 
-/// Whether the goal [item] is closed. This device knows it only from the feed,
-/// which has the goals of the plan.
-bool isClosedGoal(PlanItem item, FeedView? feed) =>
-    feed != null &&
-    item.made.firstOrNull?.data is Goal &&
-    item.deletedFrom == null &&
-    feed.savings.every((view) => view.itemId != item.id);
-
 /// Whether one of the goals of [assignment] is closed: then the server refuses to
 /// change it.
 bool isOfClosedGoal(Assignment? assignment, FeedView? feed) {

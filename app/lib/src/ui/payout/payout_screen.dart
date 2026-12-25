@@ -11,6 +11,7 @@ import '../feed/feed_notes.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'payout_card.dart';
 import 'payout_details.dart';
 import 'payout_text.dart';
 
@@ -62,7 +63,28 @@ class PayoutScreen extends StatelessWidget {
           String text(LocalDate day) =>
               payoutDayText(context, day, today: today);
 
+          final day = feed == null
+              ? PayoutDay.none
+              : PayoutDay.of(feed.canSpend, today);
+          final canConfirm =
+              index == 0 &&
+              (day == PayoutDay.today || day == PayoutDay.delayed);
+
           return ScreenLayout(
+            actions: [
+              if (canConfirm)
+                MainButton(
+                  label: texts.payoutConfirm,
+                  onPressed: () => openConfirmPayout(
+                    context,
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    expected: date,
+                    today: today,
+                  ),
+                ),
+            ],
             header: BackHeader(
               title: texts.payoutOn(text(date)),
               subtitle: next == null
@@ -85,9 +107,7 @@ class PayoutScreen extends StatelessWidget {
                   feed: feed,
                   index: index,
                   today: today,
-                  isDelayed:
-                      index == 0 &&
-                      PayoutDay.of(feed.canSpend, today) == PayoutDay.delayed,
+                  isDelayed: index == 0 && day == PayoutDay.delayed,
                   plan: planItems.data ?? const [],
                 ),
             ],

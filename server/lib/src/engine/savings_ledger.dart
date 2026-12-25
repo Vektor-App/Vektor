@@ -155,11 +155,15 @@ abstract final class SavingsLedger {
 
       planned =
           fixed ?? contributionOf(data, atStart, payoutsLeft: payoutsLeft ?? 0);
-      contribution = _changed(state, itemId, target, planned);
+      final missing = data is Goal ? data.target - atStart : null;
+      contribution = _changed(state, itemId, target, planned, missing);
       if (data is Goal) {
+        // What was taken out since can be set aside again, see
+        // `addToContribution`. It does not depend on [before], nor on whether
+        // the money is back: the user has decided about the contribution.
         contribution = ContributionPolicy.asap(
           contribution,
-          data.target - atStart,
+          missing! + _takenSince(state, target, period.start),
         );
       }
     }
@@ -298,12 +302,14 @@ abstract final class SavingsLedger {
     _ => throw ArgumentError.value(data, 'data'),
   };
 
-  /// [contribution] with the deviations of the open period.
+  /// [contribution] with the deviations of the open period. A goal gets no more
+  /// than was [missing] when the period began, but for what was added to it.
   static Money _changed(
     UserState state,
     String itemId,
     SavingsTarget target,
     Money contribution,
+    Money? missing,
   ) => state.deviations
       .where(
         (deviation) =>
@@ -311,10 +317,10 @@ abstract final class SavingsLedger {
             deviation.item.itemId == itemId,
       )
       .fold(
-        contribution,
+        _atMost(contribution, missing),
         (sum, deviation) => switch (deviation.change) {
           Skip() => Money(0, state.currency),
-          SetAmount(:final amount) => amount,
+          SetAmount(:final amount) => _atMost(amount, missing),
           ExtraContribution(:final amount) =>
             _larger(
                   sum,
@@ -329,6 +335,24 @@ abstract final class SavingsLedger {
           MoveDate() => sum,
         },
       );
+
+  /// What was taken out of [target] on the day [start] or later, above zero.
+  static Money _takenSince(
+    UserState state,
+    SavingsTarget target,
+    LocalDate start,
+  ) => state.savingsEvents
+      .where(
+        (event) =>
+            event.target == target &&
+            event.amount.isNegative &&
+            state.timeZone.dateOf(event.at).compareTo(start) >= 0,
+      )
+      .fold(Money(0, state.currency), (sum, event) => sum - event.amount);
+
+  static Money _atMost(Money contribution, Money? missing) => missing == null
+      ? contribution
+      : ContributionPolicy.asap(contribution, missing);
 
   /// The status of [pot]. [shortfall] is that of its contributions.
   static SavingsStatus status(

@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/period.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
@@ -301,6 +302,8 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     );
   }
 
+  /// The goal by a date keeps the contribution that the open period has
+  /// allocated to it: a change counts from the next payout.
   Widget _effect(
     FeedView feed,
     Goal next,
@@ -308,20 +311,44 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     LocalDate from,
     LocalDate today,
     Money? opening,
-  ) {
-    final payouts = payoutsFrom(feed, from);
-    final there = setAsideBy(feed, widget.item?.id, payouts, opening);
-    final wasDate = was?.date;
+  ) => StreamBuilder(
+    stream: widget.data.periods,
+    builder: (context, periods) {
+      if (widget.item != null && !periods.hasData) {
+        return const SizedBox.shrink();
+      }
 
-    return SavingsEffect(
-      missing: next.target - there,
-      contribution: next.contribution,
-      date: next.date,
-      payouts: payouts,
-      today: today,
-      was: wasDate == null
-          ? null
-          : contributionByDate(was!.target - there, wasDate, payouts),
-    );
+      final (:dates, :isNow) = payoutsFrom(feed, from);
+      final payouts = (
+        dates: dates,
+        isNow:
+            isNow &&
+            !(next.date != null && _isAllocated(periods.data ?? const [])),
+      );
+      final there = setAsideBy(feed, widget.item?.id, payouts, opening);
+      final wasDate = was?.date;
+
+      return SavingsEffect(
+        missing: next.target - there,
+        contribution: next.contribution,
+        date: next.date,
+        payouts: payouts,
+        today: today,
+        was: wasDate == null
+            ? null
+            : contributionByDate(was!.target - there, wasDate, payouts),
+      );
+    },
+  );
+
+  bool _isAllocated(List<Period> periods) {
+    final open = periods.where((period) => period.end == null).firstOrNull;
+
+    return open?.allocation.any(
+          (group) =>
+              group.kind == PayoutDeductionKind.contributions &&
+              group.items.any((item) => item.id == widget.item?.id),
+        ) ??
+        false;
   }
 }

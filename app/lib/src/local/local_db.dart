@@ -51,6 +51,12 @@ class TransactionHistory extends ReplicaTable {}
 class Periods extends ReplicaTable {}
 
 @UseRowClass(ReplicaRow)
+class Payouts extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
+class ItemMarks extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
 class ReserveEntries extends ReplicaTable {}
 
 @UseRowClass(ReplicaRow)
@@ -130,6 +136,8 @@ const _start = (rev: 0, lastSyncAt: null);
     Transactions,
     TransactionHistory,
     Periods,
+    Payouts,
+    ItemMarks,
     ReserveEntries,
     Transfers,
     SavingsEvents,
@@ -190,6 +198,8 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       transactions,
       transactionHistory,
       periods,
+      payouts,
+      itemMarks,
       reserveEntries,
       transfers,
       savingsEvents,
@@ -207,7 +217,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

@@ -488,6 +488,7 @@
   },
   "entryFuture": "This time has not come yet. For the future there is the plan.",
   "entryFutureMissing": "Choose the present time or an earlier one.",
+  "entryEarlierMissing": "Choose an earlier day.",
   "entryKind": "What it is",
   "entryEveryday": "Everyday",
   "entryReview": "Review later",
@@ -1277,6 +1278,8 @@
   "historyNotLoadedText": "They appear as soon as there is a connection.",
   "transactionLockedHold": "The bank has not posted it yet.",
   "transactionLockedPayout": "It is a payout: the plan is counted from it.",
+  "transactionLockedPayoutOpen": "It is the payout of this period. Its amount and its transaction are corrected on its page.",
+  "transactionLockedPayoutClosed": "It is the payout of a closed period: it cannot be corrected any more.",
   "transactionLockedPayment": "It is a paid payment. If that is wrong, mark it as unpaid in the Plan section.",
   "transactionLockedTransfer": "It is one side of a transfer between your accounts.",
   "transactionLockedMerged": "Other records of the same transaction are joined with it.",
@@ -2344,6 +2347,395 @@
   "prioritiesChoose": "First choose which order stays.",
   "prioritiesRace": "Another device has just saved an order. It will be here in a moment.",
   "ruleAmountTaken": "Another rule has this amount and these accounts already.",
+  "payoutConfirm": "Confirm the payout",
+  "payoutReceived": "Received",
+  "payoutExpected": "Expected {amount}",
+  "@payoutExpected": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutInflow": "Which transaction it is",
+  "payoutInflowNone": "No income that fits is recorded yet. You can confirm without it. The balance changes only when the income itself is recorded.",
+  "payoutInflowNotChosen": "Choose the transaction if it is already in the records. You can confirm without it too.",
+  "payoutInflowDiffers": "The amount of this transaction is different. The balance follows the transaction.",
+  "payoutInflowRemove": "It is not this one",
+  "payoutArrived": "Arrived on",
+  "payoutArrivedHint": "The new period begins on this day.",
+  "payoutArrivedFuture": "This day has not come yet.",
+  "payoutArrivedMissing": "Choose today or an earlier day.",
+  "payoutNone": "There will be no payout",
+  "payoutNoneTitle": "The payout is recorded as 0",
+  "payoutNoneText": "This period closes, and the new one begins on {date}. If the money comes later, the app asks whether it is this payout.",
+  "@payoutNoneText": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNoneContinue": "Continue without a payout",
+  "payoutNoneBack": "The money has come",
+  "payoutDays": "{from} – {to}",
+  "@payoutDays": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutClose": "Close the period",
+  "payoutCloseNote": "What you leave without an answer stays “not marked” and is not carried over.",
+  "payoutMarkOutside": "Paid outside the records",
+  "payoutMarkHappened": "Happened outside the records",
+  "payoutMarkSkipped": "Skipped",
+  "payoutMarkCarried": "Carry over to the new period",
+  "payoutTransferDone": "The transfer happened: enter it",
+  "payoutTransferHint": "Give it a day before {date}: from that day on it counts for the new period.",
+  "@payoutTransferHint": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutCatchUp": "The next contributions catch up by themselves.",
+  "payoutNotSet": "Not set aside",
+  "payoutNotSetBy": "Not set aside, by {date}",
+  "@payoutNotSetBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutToReserve": "{amount} will go to the reserve",
+  "@payoutToReserve": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutToReserveText": "The unspent part of “for people and the unexpected”.",
+  "payoutAllMarked": "Everything is marked",
+  "payoutAllMarkedText": "There is nothing to decide about this period.",
+  "payoutListChanged": "The list has changed",
+  "payoutListChangedText": "Something was marked meanwhile, nothing is confirmed yet. Your other answers are kept: check them and continue.",
+  "payoutShareOut": "Share out the payout",
+  "payoutPeriodFrom": "Period from {date}",
+  "@payoutPeriodFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutYouReceived": "You received",
+  "payoutFits": "Everything fits",
+  "payoutFitsText": "The payout covers the whole plan of the period.",
+  "payoutPlanNeeds": "The plan needs {amount}.",
+  "@payoutPlanNeeds": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutCutText": "Below is what can be less this time, from the end of your priorities. The plan itself does not change.",
+  "payoutNoCutText": "There is nothing here to cut. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
+  "payoutStillShort": "Even with these, {amount} is missing. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
+  "@payoutStillShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutOffered": "can be {amount}",
+  "@payoutOffered": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutLeft": "{amount} not allocated",
+  "@payoutLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutLeftText": "It is part of “can spend”. You can also set it aside, for this period only.",
+  "payoutPart": "Set aside only a part",
+  "payoutWhole": "Set aside all of it",
+  "payoutPartAmount": "How much to set aside",
+  "payoutPartHint": "At most {amount}.",
+  "@payoutPartHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutPartMissing": "Enter how much to set aside.",
+  "payoutAddConfirm": "Add {amount} to “{name}” and confirm",
+  "@payoutAddConfirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutLeaveConfirm": "Leave it to spend and confirm",
+  "payoutCutConfirm": "Accept the cuts and confirm",
+  "payoutNoCuts": "Confirm without cuts",
+  "payoutEditHint": "Tap an amount to change it for this period only.",
+  "payoutItemOnly": "Only for this period, the plan does not change",
+  "payoutItemUse": "Use this amount",
+  "payoutItemMissing": "Enter an amount, 0 is fine.",
+  "payoutItemPlanned": "As in the plan: {amount}",
+  "@payoutItemPlanned": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutItemPlannedHint": "{amount} in the plan",
+  "@payoutItemPlannedHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutNoForecast": "The new plan is counted after you confirm",
+  "payoutNoForecastText": "Without your expected income the app cannot compare the payout with the plan in advance.",
+  "payoutConfirmed": "The payout is confirmed",
+  "payoutUnconfirmed": "It may have been confirmed already. “Try again” sends the same again, “{action}”, and it will not be confirmed twice.",
+  "@payoutUnconfirmed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutLeaveWarning": "The payout may have been confirmed already",
+  "payoutLeaveWarningText": "Look at the feed when there is a connection.",
+  "payoutAnswersLost": "Your answers will not be saved",
+  "payoutAnswersLostText": "The payout is not confirmed yet. You can start again from the feed.",
+  "payoutElsewhere": "Another device has confirmed this payout first",
+  "payoutNoneElsewhere": "Another device has recorded that there was no payout",
+  "payoutElsewhereNone": "The payout is 0, the period begins on {date}.",
+  "@payoutElsewhereNone": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutElsewhereAmount": "It is {amount}, the period begins on {date}.",
+  "@payoutElsewhereAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutElsewhereText": "What you have chosen here is not saved. You can correct the amount on the page of the payout.",
+  "payoutOpen": "Open the payout",
+  "payoutOffline": "You can fill everything in now. To confirm it, you need a connection.",
+  "payoutRefused": "This payout has changed meanwhile",
+  "payoutRefusedText": "Nothing is confirmed. Go back and check the amount and the day, or open the payout from the feed again.",
+  "payoutMoved": "This payout does not wait any more",
+  "payoutMovedText": "The payout day was changed. The feed shows the next payout.",
+  "payoutInflowUsed": "This transaction cannot be the payout",
+  "payoutInflowUsedText": "It was changed or used for something else meanwhile. Choose another one or go on without it.",
+  "payoutSurplusChanged": "There is less left over now",
+  "payoutSurplusChangedText": "Nothing is confirmed. Set aside a smaller part or leave it to spend.",
+  "payoutWaits": "Payout awaiting confirmation",
+  "payoutIsThis": "Is this the payout?",
+  "payoutWaitsToday": "Today is the payday.",
+  "payoutWaitsSince": "Expected on {date}.",
+  "@payoutWaitsSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutWaitsOn": "The payout is expected on {date}.",
+  "@payoutWaitsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutWaitsText": "Confirm it when the money is there.",
+  "payoutThis": "Payout of this period",
+  "payoutThisNone": "This period has no payout yet",
+  "payoutThisNoneText": "It appears here when you confirm it.",
+  "payoutWasNone": "There was no payout",
+  "payoutCorrections": "What was corrected",
+  "payoutCorrect": "Correct the amount",
+  "payoutReplace": "Replace the transaction",
+  "payoutLink": "Link a transaction",
+  "payoutLinkAction": "Link this transaction",
+  "payoutNoInflow": "No transaction is linked. The balance changes only when the income is recorded.",
+  "payoutInflowMissing": "This device does not have the transaction yet.",
+  "payoutCutAccept": "Accept the cuts",
+  "payoutAdd": "Add {amount} to “{name}”",
+  "@payoutAdd": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutCutSaved": "The cuts are saved, only for this period",
+  "payoutAdded": "It is planned for this period. Now make the transfer.",
+  "payoutChangeLeave": "The change may have been saved already",
+  "payoutSameMissing": "Enter another amount.",
+  "payoutWas": "It was {amount}",
+  "@payoutWas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutAfterShort": "Short by {amount} after this",
+  "@payoutAfterShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutAfterLeft": "{amount} not allocated after this",
+  "@payoutAfterLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutAfterText": "The shares do not change by themselves: you decide on the page of the payout.",
+  "payoutCorrectNote": "Only the amount of the payout changes, the plan is counted from it. The transaction and the balance stay as they are.",
+  "payoutCutsBack": "If you cut amounts because there was no payout, they are put back. What you changed later stays.",
+  "payoutCorrected": "The payout is corrected",
+  "payoutReplaced": "The transaction is linked",
+  "payoutNoOther": "There is no other income to choose",
+  "payoutNoOtherText": "Record the income first, then choose it here.",
+  "payoutChooseMissing": "Choose a transaction.",
+  "payoutLinked": "linked now",
+  "payoutAmountDiffers": "The amount is different",
+  "payoutAmountDiffersText": "The payout becomes {became} instead of {was}. Say why.",
+  "@payoutAmountDiffersText": {
+    "placeholders": {
+      "became": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDelayedAsk": "Is this the delayed payout?",
+  "payoutDelayedAnswer": "Answer",
+  "payoutDelayedYes": "Yes, the delayed payout",
+  "payoutDelayedYesText": "The payout of this period becomes {amount} instead of 0.",
+  "@payoutDelayedYesText": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDelayedNo": "No, other income",
+  "payoutDelayedNoText": "The payout stays 0. The money is part of “can spend”.",
+  "payoutDelayedOther": "It is other income now",
+  "closedPeriods": "Closed periods",
+  "closedPeriodsText": "What was expected and what came",
+  "closedNone": "No closed periods yet",
+  "closedNoneText": "A period closes when you confirm the next payout.",
+  "closedInitial": "Initial period, no forecast",
+  "closedNoForecast": "First payout, no forecast",
+  "closedForecast": "Forecast {amount}",
+  "@closedForecast": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "closedUntil": "Closed period, until {date}",
+  "@closedUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "closedHow": "How it went",
+  "closedPaid": "paid",
+  "closedOutside": "paid outside the records",
+  "closedHappened": "happened outside the records",
+  "closedSkipped": "skipped",
+  "closedCarried": "carried over to the next period",
+  "closedNotMarked": "not marked",
+  "closedSpent": "spent {amount}",
+  "@closedSpent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "closedSet": "set aside",
+  "closedSetPart": "set aside {amount}",
+  "@closedSetPart": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "closedNotSet": "not set aside",
+  "closedOf": "{spent} of {planned}",
+  "@closedOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "planned": {
+        "type": "String"
+      }
+    }
+  },
+  "closedToReserve": "Went to the reserve",
+  "closedFromReserve": "Taken from the reserve",
+  "closedSpentNote": "Spending is counted from the recorded transactions.",
+  "closedFinal": "A closed period cannot be corrected.",
+  "closedNote": "Later changes of the plan do not change this page.",
   "ruleAnyHint": "It works when the money is seen on {to}. Choose an account only if {to} sends no notifications.",
   "@ruleAnyHint": {
     "placeholders": {

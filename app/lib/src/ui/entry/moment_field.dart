@@ -13,6 +13,8 @@ class MomentField extends StatelessWidget {
     required this.now,
     required this.timeZone,
     required this.isFuture,
+    this.hint,
+    this.error,
     required this.onChanged,
     super.key,
   });
@@ -26,6 +28,10 @@ class MomentField extends StatelessWidget {
 
   /// Only the past can be entered.
   final bool isFuture;
+  final String? hint;
+
+  /// Of a day in the past.
+  final String? error;
   final ValueChanged<DateTime> onChanged;
 
   Future<void> _handleTap(BuildContext context) async {
@@ -74,7 +80,8 @@ class MomentField extends StatelessWidget {
     return LabeledField.choice(
       label: texts.entryWhen,
       value: dayAndTimeText(texts, moment, now),
-      error: isFuture ? texts.entryFuture : null,
+      hint: hint,
+      error: isFuture ? texts.entryFuture : error,
       onTap: () => _handleTap(context),
     );
   }

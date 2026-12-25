@@ -198,7 +198,7 @@ void main() {
     );
     expect(find.text('You can spend'), findsOneWidget);
     expect(find.text('Payout delayed'), findsNothing);
-    expect(find.text('The payout is expected today'), findsOneWidget);
+    expect(find.textContaining('Today is the payday'), findsOneWidget);
     expect(find.text('1,620.20'), findsOneWidget);
     expect(find.text('until payout'), findsOneWidget);
     expect(find.textContaining('per day'), findsNothing);
@@ -213,7 +213,7 @@ void main() {
     expect(find.text('1,620.20'), findsOneWidget);
     expect(find.text('until payout'), findsOneWidget);
     expect(find.textContaining('per day'), findsNothing);
-    expect(find.text('The payout is expected today'), findsNothing);
+    expect(find.textContaining('Today is the payday'), findsNothing);
   });
 
   testApp('without a connection: how old the data is, and the days go on', (
@@ -234,7 +234,7 @@ void main() {
     for (final (days, shown) in [
       // The last day before the payout.
       (1, 'per day,\n1 day left'),
-      (1, 'The payout is expected today'),
+      (1, 'Today is the payday'),
       (1, 'Payout delayed'),
     ]) {
       app.clock.advance(Duration(days: days));
@@ -244,7 +244,7 @@ void main() {
           ..pause()
           ..resume();
       });
-      await app.waitFor(find.text(shown));
+      await app.waitFor(find.textContaining(shown));
       expect(find.text('Data as of Dec 24, 13:00'), findsOneWidget);
     }
     expect(find.text('1,620.20'), findsOneWidget);
@@ -339,7 +339,7 @@ void main() {
     // Midnight in Tokyo, 16:00 in Berlin.
     app.clock.advance(const Duration(hours: 12));
     app.server.change();
-    await app.waitFor(find.text('The payout is expected today'));
+    await app.waitFor(find.textContaining('Today is the payday'));
     // 09:00 UTC on December 24.
     expect(find.text('by hand, Dec 24'), findsOneWidget);
   });

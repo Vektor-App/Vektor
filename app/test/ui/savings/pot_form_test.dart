@@ -220,6 +220,64 @@ void main() {
     expect((payload['data']! as Map)['target'], euros(1050).toJson());
   });
 
+  for (final isAllocated in [true, false]) {
+    testApp(
+      isAllocated
+          ? 'S-7b a goal by a date that is changed from today gets the new '
+                'contribution from the next payout'
+          : 'S-7b a goal by a date that was added in this period gets the new '
+                'contribution now',
+      (tester, app) async {
+        final ids = addSavings(app);
+        app.server
+          ..addOpenPeriod(
+            '2026-12-15',
+            allocation: [
+              PayoutDeduction(
+                kind: PayoutDeductionKind.contributions,
+                amount: euros(-75),
+                items: [
+                  CanSpendItem(
+                    id: isAllocated ? ids.trip : ids.laptop,
+                    amount: euros(-75),
+                  ),
+                ],
+              ),
+            ],
+          )
+          ..editFeed = (feed) => withSavings(withForecast(feed), viewsOf(ids));
+        await openSavings(app);
+        await openPot(app, 'Summer trip');
+        await app.tap(find.text('Edit'));
+        await app.waitFor(find.text('Edit the savings pot'));
+        await type(app, {'How much you need': '1050', 'Reason': 'Cheaper'});
+        await app.tap(choiceOf('From'));
+        await app.waitFor(find.byTooltip('Previous month'));
+        await tester.tap(find.byTooltip('Previous month'));
+        await app.waitFor(find.text('December 2026'));
+        await tester.tap(find.text('24').last);
+        await tester.tap(find.text('OK'));
+        await app.settle();
+
+        expect(
+          find.text(
+            isAllocated
+                ? 'The first contribution comes from the next payout.'
+                : 'The first contribution is subtracted from “can spend” now.',
+          ),
+          findsOneWidget,
+        );
+        // 1,050 less 750 for 6 payouts, or less 637.50 for this one too.
+        expect(
+          find.textContaining(
+            '${isAllocated ? '50.00' : '58.93'} with each payout',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
   testApp('a lost answer is not another pot', (tester, app) async {
     addPillow(app);
     await openSavings(app);

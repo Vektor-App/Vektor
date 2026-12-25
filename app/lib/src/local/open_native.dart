@@ -5,10 +5,15 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'shared_database.dart';
+
 Future<(QueryExecutor, Future<void> Function()? delete)> openDatabase(
   String name,
 ) async {
   final file = await _file(name);
+  if (Platform.isAndroid) {
+    return (await connectShared(file), () => deleteDatabase(name));
+  }
 
   Future<void> delete() async {
     if (file.existsSync()) await file.delete();
@@ -20,9 +25,10 @@ Future<(QueryExecutor, Future<void> Function()? delete)> openDatabase(
 /// Only a browser can lack one.
 Future<void> checkStorage() async {}
 
-/// For a database that is not open.
+/// For a database that is not open here. The capture engine can still have it.
 Future<void> deleteDatabase(String name) async {
   final file = await _file(name);
+  if (Platform.isAndroid) await stopShared(file);
 
   // SQLite leaves the journal of a change that was cut off.
   for (final path in [file.path, '${file.path}-journal']) {

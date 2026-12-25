@@ -84,14 +84,16 @@ Future<void> insertSavingsEvent(
   required Money amount,
   required Money was,
   String? reason,
+  LocalDate? recoveryDate,
   String? transactionId,
   required DateTime at,
 }) async {
   await db.query(
     r'''
     INSERT INTO savings_events (user_id, id, target, kind, amount, reason, was,
-      became, transaction_id, at)
-    VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::uuid, $10)
+      became, recovery_date, transaction_id, at)
+    VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8,
+      $9::text::date, $10::uuid, $11)
     ''',
     [
       db.userId.value,
@@ -102,6 +104,7 @@ Future<void> insertSavingsEvent(
       reason,
       TypedValue(Type.bigInteger, was.minor),
       TypedValue(Type.bigInteger, (was + amount).minor),
+      recoveryDate?.toString(),
       transactionId,
       at,
     ],

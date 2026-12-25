@@ -133,13 +133,16 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
     final RuleFormScreen(:data, :currency, :rule) = widget;
     final accounts = shown.accounts;
     final amount = AmountField.parse(_amount.text, currency);
+    // Another account in its place would send the transfers elsewhere.
+    final isToGone = rule != null && to.id != _toId;
     final pots = [
-      for (final view in shown.feed?.savings ?? const <SavingsView>[])
-        if (view.accountId == to.id) view.target,
+      if (!isToGone)
+        for (final view in shown.feed?.savings ?? const <SavingsView>[])
+          if (view.accountId == to.id) view.target,
     ];
     final target = pots.contains(_target)
         ? _target
-        : pots.length == 1
+        : rule == null && pots.length == 1
         ? pots.single
         : null;
     final fromError = _fromId == null
@@ -171,6 +174,8 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
     final idle = rule == null ? null : ruleIdleText(texts, rule, shown);
     final missing = amount == null || amount.minor == 0
         ? texts.ruleAmountMissing
+        : isToGone
+        ? texts.entryAccountGone
         : fromError ??
               (pots.isEmpty
                   ? texts.ruleNoPots
@@ -279,8 +284,18 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
                   for (final account in accounts)
                     if (account.type == AccountType.savings) account,
                 ],
-                value: to,
-                error: errorOf('toAccountId'),
+                value: isToGone
+                    ? Account(
+                        id: rule.toAccountId,
+                        name: accountName(texts, accounts, rule.toAccountId),
+                        type: AccountType.savings,
+                        isPrimary: true,
+                        isArchived: true,
+                      )
+                    : to,
+                error: isToGone
+                    ? texts.entryAccountGone
+                    : errorOf('toAccountId'),
                 onChanged: (account) => setState(() => _toId = account.id),
               ),
               _FromField(
@@ -293,12 +308,24 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
                   null => texts.ruleAnyAccount,
                   final id => accountName(texts, accounts, id),
                 },
+                hint: _fromId == null && !isToGone
+                    ? texts.ruleAnyHint(to.name)
+                    : null,
                 error: fromError ?? errorOf('fromAccountId'),
                 onChanged: (id) => setState(() => _fromId = id),
               ),
-              if (pots.isEmpty)
+              if (_fromId case final from? when fromError == null && !isToGone)
+                WarningBlock(
+                  tone: Tone.warn,
+                  title: texts.ruleFromAll(accountName(texts, accounts, from)),
+                  text: texts.ruleFromWhen(
+                    accountName(texts, accounts, from),
+                    to.name,
+                  ),
+                ),
+              if (pots.isEmpty && !isToGone)
                 Text(texts.ruleNoPots)
-              else
+              else if (!isToGone)
                 ChipField(
                   label: texts.ruleFor,
                   chips: [
@@ -325,6 +352,7 @@ class _FromField extends StatelessWidget {
     required this.accounts,
     required this.value,
     required this.name,
+    required this.hint,
     required this.error,
     required this.onChanged,
   });
@@ -334,6 +362,7 @@ class _FromField extends StatelessWidget {
   /// The id. Null: any account.
   final String? value;
   final String name;
+  final String? hint;
   final String? error;
   final ValueChanged<String?> onChanged;
 
@@ -367,7 +396,7 @@ class _FromField extends StatelessWidget {
     return LabeledField.choice(
       label: texts.ruleFrom,
       value: name,
-      hint: texts.ruleFromHint,
+      hint: hint,
       error: error,
       onTap: () => _handleTap(context),
     );

@@ -207,6 +207,12 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
             child: WarningBlock(
               tone: Tone.warn,
               title: texts.prioritiesChanged,
+              text: texts.prioritiesThere(
+                [
+                  for (final (index, ref) in saved.indexed)
+                    '${index + 1}. ${names[ref]}',
+                ].join(', '),
+              ),
               actions: [
                 TextButton(
                   onPressed: _handleTheirs,
@@ -223,6 +229,12 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
           Semantics(
             liveRegion: true,
             child: WarningBlock(tone: Tone.warn, title: error),
+          )
+        else
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.prioritiesCalm,
+            text: texts.prioritiesCut,
           ),
         AppCard(
           hasRows: true,

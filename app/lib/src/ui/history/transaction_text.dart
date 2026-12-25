@@ -6,21 +6,26 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
+import '../../local/transfer.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
 
 /// Where it was, else what it is. [otherAccount] is of the other side of a
-/// transfer.
+/// transfer, [purpose] of the transfer that the [transaction] is a side of.
 String transactionName(
   AppLocalizations texts,
   AccountTransaction transaction, {
   String? otherAccount,
+  Assignment? purpose,
 }) =>
     transaction.merchant ??
     switch (transaction) {
       AccountTransaction(kind: TransactionKind.discrepancy) =>
         texts.transactionUnknown,
       AccountTransaction(isTransfer: true) => switch (otherAccount) {
+        // It can be a purchase as well.
+        null when transaction.minor < 0 && isTaken(purpose) =>
+          texts.entryExpense,
         null => texts.transferName,
         final name when transaction.minor < 0 => texts.transferTo(name),
         final name => texts.transferFrom(name),
@@ -60,15 +65,18 @@ String? otherAccountName(
 }
 
 /// What the user has said about it. Null while that waits, and for what this
-/// version does not know.
+/// version does not know. [purpose] is that of its transfer.
 String? transactionKindText(
   AppLocalizations texts,
-  AccountTransaction transaction,
-) => switch (transaction.assignment) {
+  AccountTransaction transaction, {
+  Assignment? purpose,
+}) => switch (purpose ?? transaction.assignment) {
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
-  OwnTransfer() => texts.transactionTransfer,
+  FromGoal() => texts.transactionFromPot,
+  FromCushion() => texts.transactionFromCushion,
+  OwnTransfer() || ToSavings() => texts.transactionTransfer,
   // What it was for is in the transfer.
   null when transaction.isTransfer => texts.transactionTransfer,
   null when transaction.kind == TransactionKind.everyday =>
@@ -88,6 +96,8 @@ String purposeText(
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
   ToSavings() => texts.transactionToSavings,
+  FromGoal() => texts.transactionFromPot,
+  FromCushion() => texts.transactionFromCushion,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   null => texts.transactionToReview,

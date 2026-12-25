@@ -127,6 +127,11 @@ Future<void> pickDay(
 
 Future<void> type(AppHarness app, Map<String, String> values) async {
   for (final MapEntry(key: label, :value) in values.entries) {
+    // The form can still read the database.
+    await app.waitUntil(
+      () => app.field(label).evaluate().isNotEmpty,
+      reason: label,
+    );
     await app.tester.enterText(app.field(label), value);
   }
   await app.tester.pump();

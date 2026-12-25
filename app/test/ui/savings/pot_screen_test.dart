@@ -185,9 +185,7 @@ void main() {
     await openPot(app, 'Laptop');
     expect(
       find.text(
-        'Contributions have stopped. The money waits for the purchase. '
-        'Spending from a savings pot cannot be recorded yet, it will come '
-        'later.',
+        'Contributions have stopped. The money waits for the purchase.',
       ),
       findsOneWidget,
     );
@@ -285,8 +283,8 @@ void main() {
 
     await app.waitFor(
       find.text(
-        'Laptop: the money has been spent already. First delete the '
-        'transaction it was spent on.',
+        'Laptop: the money has been spent already. First cancel that '
+        'spending: it is in the history of the savings pot.',
       ),
     );
   });

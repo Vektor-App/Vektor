@@ -146,10 +146,35 @@ class PotScreen extends StatelessWidget {
       amount: view.left,
     );
 
+    final account = shown.accounts
+        .where((account) => account.id == view.accountId)
+        .firstOrNull;
+    final isReached = view.status == SavingsStatus.reached;
+    void handleSpend() => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EntryScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account!,
+          spend: (
+            target: view.target,
+            amount: isReached ? view.accumulated : null,
+            to: null,
+          ),
+        ),
+      ),
+    );
+
     final edit = isOffline || item == null || deletedFrom != null
         ? null
         : handleEdit;
     final record = isOffline || deletedFrom != null ? null : handleRecord;
+    final spend = isOffline || account == null || deletedFrom != null
+        ? null
+        : handleSpend;
+    final spendLabel = isCushion ? texts.potTakeOut : texts.potPurchase;
+    final hasMoney = view.accumulated.minor > 0;
     final isDue = view.left.minor > 0;
     final isPast = view.status == SavingsStatus.deadlinePassed;
 
@@ -179,8 +204,12 @@ class PotScreen extends StatelessWidget {
           ),
         ] else if (isDue)
           MainButton(label: texts.potRecord, onPressed: record)
-        else
+        else ...[
+          if (isReached) MainButton(label: spendLabel, onPressed: spend),
           SecondaryButton(label: texts.potRecord, onPressed: record),
+        ],
+        if (hasMoney && !isReached)
+          SecondaryButton(label: spendLabel, onPressed: spend),
         TextButton(onPressed: edit, child: Text(texts.potEdit)),
         if (deletedFrom == null)
           PotDeletion(

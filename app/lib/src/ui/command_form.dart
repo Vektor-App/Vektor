@@ -133,7 +133,7 @@ typedef OtherCommand = ({
 });
 
 /// They say nothing about whether the command was applied before.
-const _isUndecided = {
+const undecidedCodes = {
   DomainErrorCode.connectionNeeded,
   DomainErrorCode.loginBusy,
   DomainErrorCode.loginLocked,
@@ -192,7 +192,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       } on DomainError catch (error) {
-        if (!_isUndecided.contains(error.code)) _isUnconfirmed = false;
+        if (!undecidedCodes.contains(error.code)) _isUnconfirmed = false;
         widget.onFailed?.call(isUnconfirmed: _isUnconfirmed);
         rethrow;
       }

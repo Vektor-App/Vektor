@@ -58,11 +58,11 @@ void main() {
   testApp('S-7g a first rule is added', (tester, app) async {
     final ids = add(app);
     await openRules(app);
-    expect(find.text('No rules yet'), findsOneWidget);
+    await app.waitFor(find.text('No rules yet'));
 
     await app.tap(find.text('Add a rule'));
     await app.waitFor(find.text('New rule'));
-    expect(find.text('Enter the amount.'), findsOneWidget);
+    await app.waitFor(find.text('Enter the amount.'));
     expect(find.text('Any account'), findsOneWidget);
     expect(
       find.text(
@@ -100,12 +100,44 @@ void main() {
     await app.waitFor(find.text('New rule'));
     await type(app, {'Exact amount': '100'});
     await app.tap(chip('Emergency cushion'));
+    expect(
+      find.text(
+        'It works when the money is seen on Pillow. Choose an account only if '
+        'Pillow sends no notifications.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('even a purchase'), findsNothing);
     await choose(app, 'From account, if you like', 'Card');
+    expect(
+      find.text(
+        'Every expense of exactly this amount from Card will be set aside, '
+        'even a purchase',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'It works as soon as the money leaves Card. Choose it only if Pillow '
+        'sends no notifications.',
+      ),
+      findsOneWidget,
+    );
     await app.submit();
     await app.waitFor(find.text('The rule is saved'));
 
     expect(payloadOf(app)['fromAccountId'], ids.card);
     expect(find.text('From Card to Pillow'), findsOneWidget);
+  });
+
+  testApp('the section says that a rule does nothing', (tester, app) async {
+    final ids = add(app);
+    app.server
+      ..addRule(ids.pillow, 10000, SavingsTarget.cushion)
+      ..addRule(ids.pillow, 5000, SavingsTarget.goal(ids.card));
+    await openSavings(app);
+
+    expect(find.text('2 rules, 1 does nothing'), findsOneWidget);
   });
 
   testApp('a rule is changed, only the changed one can be saved', (
@@ -122,7 +154,7 @@ void main() {
     await openRules(app);
     await app.tap(rule('100.00', 'Emergency cushion'));
     await app.waitFor(find.byType(RuleFormScreen));
-    expect(find.text('Nothing has changed yet.'), findsOneWidget);
+    await app.waitFor(find.text('Nothing has changed yet.'));
     expect(isChosen(app, 'Emergency cushion'), isTrue);
 
     await app.tap(chip('Laptop'));
@@ -272,7 +304,7 @@ void main() {
       final id = edit(app, add(app));
       await openRules(app);
 
-      expect(find.text('This rule does nothing'), findsOneWidget);
+      await app.waitFor(find.text('This rule does nothing'));
       expect(find.textContaining(reason), findsOneWidget);
       expect(find.byType(RuleText), findsNothing);
       await app.tap(find.text('Delete the rule'));
@@ -299,6 +331,7 @@ void main() {
     await openRules(app);
     await app.tap(find.text('Change'));
     await app.waitFor(find.byType(RuleFormScreen));
+    await app.waitFor(find.text('This account was deleted or archived.'));
 
     expect(
       find.text('This account was deleted or archived.'),
@@ -308,6 +341,52 @@ void main() {
     await choose(app, 'From account, if you like', 'Any account');
     await app.submit();
     await app.waitFor(rule('100.00', 'Emergency cushion'));
+  });
+
+  testApp('a rule that does nothing gets no other goal or account by itself', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    final vault = app.server.addAccount('Vault', type: 'savings');
+    app.server
+      ..accounts[vault]!['status'] = 'archived'
+      ..addRule(vault, 10000, SavingsTarget.cushion)
+      ..addRule(
+        ids.pillow,
+        20000,
+        const SavingsTarget.goal('00000000-0000-4000-a000-000000000099'),
+      )
+      // One is left.
+      ..editFeed = (feed) =>
+          withSavings(withForecast(feed), [viewsOf(ids).first]);
+    await openRules(app);
+    await app.waitUntil(() => find.text('Change').evaluate().length == 2);
+
+    await app.tap(find.text('Change').last);
+    await app.waitFor(find.byType(RuleFormScreen));
+    await app.waitFor(chip('Emergency cushion'));
+    expect(isChosen(app, 'Emergency cushion'), isFalse);
+    expect(find.text('Choose what to set it aside for.'), findsOneWidget);
+    expect(app.canSubmit, isFalse);
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await app.tap(find.text('Change').first);
+    await app.waitFor(find.byType(RuleFormScreen));
+    await tester.pumpAndSettle();
+    await app.waitFor(find.text('This account was deleted or archived.'));
+    expect(find.text('Pillow'), findsNothing);
+    expect(
+      find.text('This account was deleted or archived.'),
+      findsNWidgets(2),
+    );
+    expect(app.canSubmit, isFalse);
+    await choose(app, 'To account', 'Pillow');
+    expect(isChosen(app, 'Emergency cushion'), isTrue);
+    await app.submit();
+    await app.waitFor(find.text('The rule is saved'));
+    expect(payloadOf(app)['toAccountId'], ids.pillow);
   });
 
   testApp('without a connection the rules are only read', (tester, app) async {
@@ -355,13 +434,14 @@ void main() {
         textScale: 2,
         brightness: brightness,
       );
+      await app.waitFor(find.byType(RuleText));
       expect(tester.takeException(), isNull);
       expect(brokenWords(tester), isEmpty);
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
       await app.tap(find.byType(RuleText).first);
       await app.waitFor(find.byType(RuleFormScreen));
-      await tester.pumpAndSettle();
+      await app.waitFor(find.byType(Chip));
       expect(tester.takeException(), isNull);
       expect(brokenWords(tester), isEmpty);
     });

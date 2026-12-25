@@ -18,6 +18,7 @@ import 'package:vektor_app/src/ui/savings/rules_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/savings.dart';
 import '../entry/entry_support.dart';
 import 'history_support.dart';
 
@@ -647,6 +648,9 @@ void main() {
         String accountOf(String id) =>
             app.server.transactions[id]!['account_id']! as String;
         app.server
+          ..editFeed = ((feed) => withSavings(feed, [
+            savingsOf(_other, accountOf(credit), isCushion: true),
+          ]))
           ..addRule(
             accountOf(credit),
             fits ? 3000 : 3100,
@@ -670,6 +674,49 @@ void main() {
 
         await app.tap(find.text('Open the rules'));
         await app.waitFor(find.byType(RulesScreen));
+      });
+    }
+
+    for (final (name, edit) in [
+      (
+        'that does nothing',
+        (AppHarness app, String debit, String credit) {
+          app.server.addRule(
+            app.server.transactions[credit]!['account_id']! as String,
+            3000,
+            const SavingsTarget.goal('00000000-0000-4000-a000-000000000099'),
+          );
+        },
+      ),
+      (
+        'of another currency',
+        (AppHarness app, String debit, String credit) {
+          for (final id in [debit, credit]) {
+            app.server.accounts[app
+                    .server
+                    .transactions[id]!['account_id']]!['currency_role'] =
+                'second';
+          }
+          app.server.addRule(
+            app.server.transactions[credit]!['account_id']! as String,
+            3000,
+            SavingsTarget.cushion,
+          );
+        },
+      ),
+    ]) {
+      testApp('that a rule $name joins again is not said', (tester, app) async {
+        final (debit, credit) = await addTransfer(app);
+        final server = app.server;
+        final account = server.transactions[credit]!['account_id']! as String;
+        server.editFeed = (feed) =>
+            withSavings(feed, [savingsOf(_other, account, isCushion: true)]);
+        edit(app, debit, credit);
+        server.change();
+        await openDelete(app, '-30.00');
+        await app.settle();
+
+        expect(find.text('Open the rules'), findsNothing);
       });
     }
 
@@ -852,8 +899,8 @@ void main() {
       await app.waitFor(find.text('These savings cannot be changed any more'));
       expect(
         find.text(
-          'Trip: the money has been spent already. First delete the '
-          'transaction it was spent on.\n'
+          'Trip: the money has been spent already. First cancel that '
+          'spending: it is in the history of the savings pot.\n'
           'Bike: not in the plan any more, its money was moved. This transfer '
           'stays as it is.',
         ),

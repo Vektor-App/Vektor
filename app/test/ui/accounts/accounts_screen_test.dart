@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
+import 'package:vektor_app/src/ui/savings/rules_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -365,6 +366,8 @@ void main() {
         'cushion, 100.00 for Emergency cushion.',
       ),
     );
+    await app.tap(find.text('Open the rules'));
+    await app.waitFor(find.byType(RulesScreen));
   });
 
   testApp('an item that this device does not have yet has no name', (

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:vektor_core/vektor_core.dart';
 
+import '../engine/feed_builder.dart';
 import '../engine/period_calendar.dart';
 import '../engine/savings_ledger.dart';
 import '../engine/state_loader.dart';
@@ -113,6 +114,17 @@ class AssignmentService {
   ) async {
     if (was is PaymentPaid && await hasPaidInClosedPeriod(db, transactionId)) {
       throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+  }
+
+  /// Puts back what [transactionId] has taken out of a goal or the cushion. It
+  /// waits in the "review" queue then, whatever its amount.
+  Future<void> cancelWithdrawal(ScopedDb db, String transactionId) async {
+    await _replace(db, transactionId, null);
+
+    // A transfer with both sides is there already.
+    if (await findTransferOf(db, transactionId) == null) {
+      await putInReview(db, [transactionId], newId: _random.uuid());
     }
   }
 
@@ -377,17 +389,52 @@ class AssignmentService {
       amount.minor.abs(),
     ].reduce((a, b) => a < b ? a : b);
 
+    final taken = Money(-covered, state.currency);
+    final at = occurredAt ?? state.timeZone.startOf(occurredOn);
+
     await insertSavingsEvent(
       db,
       id: _random.uuid(),
       target: target,
       kind: kind,
-      amount: Money(-covered, state.currency),
+      amount: taken,
       was: then,
       reason: reason,
+      recoveryDate: assignment is FromCushion
+          ? _recoveryDate(
+              state,
+              SavingsEvent(
+                kind: SavingsEventKind.withdrawal,
+                target: target,
+                amount: taken,
+                at: at,
+                transactionId: id,
+              ),
+            )
+          : null,
       transactionId: id,
-      at: occurredAt ?? state.timeZone.startOf(occurredOn),
+      at: at,
     );
+  }
+
+  /// When the cushion is full again after the [withdrawal], as it is expected
+  /// now (UC-11). Null when it still is, and when that is too far away.
+  LocalDate? _recoveryDate(UserState state, SavingsEvent withdrawal) {
+    final cushion = state.planItems.firstWhere(
+      (item) => item.deletedFrom == null && item.made.first.data is Cushion,
+    );
+
+    try {
+      final SavingsView(:status, :forecast) = FeedBuilder.build(
+        state.withPlanItem(cushion, withdrawal),
+        _clock.now(),
+      ).savings.firstWhere((view) => view.itemId == cushion.id);
+
+      return status == SavingsStatus.recovering ? forecast?.usual : null;
+    } on MoneyOutOfRange {
+      // The feed has no numbers either.
+      return null;
+    }
   }
 
   /// Takes the effect of the transfer of [id] on the goals and the cushion

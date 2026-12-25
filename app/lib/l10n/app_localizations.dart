@@ -3372,7 +3372,7 @@ abstract class AppLocalizations {
   /// No description provided for @savingsUsedSpent.
   ///
   /// In en, this message translates to:
-  /// **'{items}: the money has been spent already. First delete the transaction it was spent on.'**
+  /// **'{items}: the money has been spent already. First cancel that spending: it is in the history of the savings pot.'**
   String savingsUsedSpent(String items);
 
   /// No description provided for @savingsUsedGone.
@@ -4230,7 +4230,7 @@ abstract class AppLocalizations {
   /// No description provided for @potReachedText.
   ///
   /// In en, this message translates to:
-  /// **'Contributions have stopped. The money waits for the purchase. Spending from a savings pot cannot be recorded yet, it will come later.'**
+  /// **'Contributions have stopped. The money waits for the purchase.'**
   String get potReachedText;
 
   /// No description provided for @potDeadline.
@@ -4686,7 +4686,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedAboveBalanceText.
   ///
   /// In en, this message translates to:
-  /// **'{account}: enter its balance, or record a transfer to it. If the money was spent from a savings pot, that cannot be recorded yet, it will come later.'**
+  /// **'{account}: enter its balance, or record a transfer to it. If the money was spent from a savings pot, record the purchase in that pot.'**
   String feedAboveBalanceText(String account);
 
   /// No description provided for @payoutGoalReached.
@@ -4917,12 +4917,6 @@ abstract class AppLocalizations {
   /// **'Any account'**
   String get ruleAnyAccount;
 
-  /// No description provided for @ruleFromHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Needed if the savings account sends no notifications.'**
-  String get ruleFromHint;
-
   /// No description provided for @ruleFor.
   ///
   /// In en, this message translates to:
@@ -5130,7 +5124,7 @@ abstract class AppLocalizations {
   /// No description provided for @prioritiesNote.
   ///
   /// In en, this message translates to:
-  /// **'When a payout is short, cuts start from the end of the list. Drag a line or use the arrows.'**
+  /// **'Drag a line or use the arrows.'**
   String get prioritiesNote;
 
   /// No description provided for @priorityUp.
@@ -5178,7 +5172,7 @@ abstract class AppLocalizations {
   /// No description provided for @prioritiesTheirs.
   ///
   /// In en, this message translates to:
-  /// **'Show that order'**
+  /// **'Take that order'**
   String get prioritiesTheirs;
 
   /// No description provided for @prioritiesMine.
@@ -5204,6 +5198,336 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another rule has this amount and these accounts already.'**
   String get ruleAmountTaken;
+
+  /// No description provided for @ruleAnyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It works when the money is seen on {to}. Choose an account only if {to} sends no notifications.'**
+  String ruleAnyHint(String to);
+
+  /// No description provided for @ruleFromAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every expense of exactly this amount from {from} will be set aside, even a purchase'**
+  String ruleFromAll(String from);
+
+  /// No description provided for @ruleFromWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'It works as soon as the money leaves {from}. Choose it only if {to} sends no notifications.'**
+  String ruleFromWhen(String from, String to);
+
+  /// No description provided for @rulesIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 does nothing} other{{count} do nothing}}'**
+  String rulesIdle(int count);
+
+  /// No description provided for @byRuleFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{moment}, from {account}'**
+  String byRuleFrom(String moment, String account);
+
+  /// No description provided for @byRuleTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{moment}, to {account}'**
+  String byRuleTo(String moment, String account);
+
+  /// No description provided for @prioritiesCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'While there is enough money, the order changes nothing'**
+  String get prioritiesCalm;
+
+  /// No description provided for @prioritiesCut.
+  ///
+  /// In en, this message translates to:
+  /// **'When a payout is short, you will be offered to cut amounts from the end of the list, such as contributions to savings pots. Mandatory payments are not cut.'**
+  String get prioritiesCut;
+
+  /// No description provided for @prioritiesThere.
+  ///
+  /// In en, this message translates to:
+  /// **'There: {order}'**
+  String prioritiesThere(String order);
+
+  /// No description provided for @spendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where did the money come from?'**
+  String get spendTitle;
+
+  /// No description provided for @spendAccumulated.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} accumulated'**
+  String spendAccumulated(String amount);
+
+  /// No description provided for @spendTargetMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where the money comes from.'**
+  String get spendTargetMissing;
+
+  /// No description provided for @spendReasonMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Write why you take money from the cushion.'**
+  String get spendReasonMissing;
+
+  /// No description provided for @spendWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw {amount}'**
+  String spendWithdraw(String amount);
+
+  /// No description provided for @spendStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get spendStatus;
+
+  /// No description provided for @spendFullLater.
+  ///
+  /// In en, this message translates to:
+  /// **'After saving you will see when it is full again.'**
+  String get spendFullLater;
+
+  /// No description provided for @spendAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings pot will go to 0, {amount} will become a large expense'**
+  String spendAbove(String amount);
+
+  /// No description provided for @spendAboveCushion.
+  ///
+  /// In en, this message translates to:
+  /// **'The cushion will go to 0, {amount} will become a large expense'**
+  String spendAboveCushion(String amount);
+
+  /// No description provided for @spendLate.
+  ///
+  /// In en, this message translates to:
+  /// **'On {date} only {taken} was there to take, {amount} will become a large expense'**
+  String spendLate(String date, String taken, String amount);
+
+  /// No description provided for @spendLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The spending may have been saved already'**
+  String get spendLeaveWarning;
+
+  /// No description provided for @spendSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The spending is saved'**
+  String get spendSaved;
+
+  /// No description provided for @withdrawalCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the withdrawal'**
+  String get withdrawalCancel;
+
+  /// No description provided for @withdrawalCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the withdrawal?'**
+  String get withdrawalCancelTitle;
+
+  /// No description provided for @withdrawalCancelText.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction goes back to review. The cancellation stays in the history.'**
+  String get withdrawalCancelText;
+
+  /// No description provided for @withdrawalCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The withdrawal is cancelled'**
+  String get withdrawalCancelled;
+
+  /// No description provided for @withdrawalLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave as it is'**
+  String get withdrawalLeave;
+
+  /// No description provided for @spendUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the money back'**
+  String get spendUndo;
+
+  /// No description provided for @spendUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the money back?'**
+  String get spendUndoTitle;
+
+  /// No description provided for @spendUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'The money is back in the savings pot'**
+  String get spendUndone;
+
+  /// No description provided for @potSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent as intended, {amount}'**
+  String potSpent(String amount);
+
+  /// No description provided for @potSpentText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions go on for the same goal. Closing a savings pot will come later.'**
+  String get potSpentText;
+
+  /// No description provided for @potSpentEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent as intended'**
+  String get potSpentEvent;
+
+  /// No description provided for @potWithdrawal.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawal'**
+  String get potWithdrawal;
+
+  /// No description provided for @potBack.
+  ///
+  /// In en, this message translates to:
+  /// **'The money is back'**
+  String get potBack;
+
+  /// No description provided for @potRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Full again: {date}, as counted on that day'**
+  String potRecovery(String date);
+
+  /// No description provided for @potRest.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} more was a large expense'**
+  String potRest(String amount);
+
+  /// No description provided for @potPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the purchase'**
+  String get potPurchase;
+
+  /// No description provided for @potTakeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Take money out'**
+  String get potTakeOut;
+
+  /// No description provided for @transactionFromPot.
+  ///
+  /// In en, this message translates to:
+  /// **'from a savings pot'**
+  String get transactionFromPot;
+
+  /// No description provided for @transactionFromCushion.
+  ///
+  /// In en, this message translates to:
+  /// **'from the cushion'**
+  String get transactionFromCushion;
+
+  /// No description provided for @spentFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get spentFrom;
+
+  /// No description provided for @spentTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from there'**
+  String get spentTaken;
+
+  /// No description provided for @spentRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Large expense'**
+  String get spentRest;
+
+  /// No description provided for @spentReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get spentReason;
+
+  /// No description provided for @spentFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full again, as counted then'**
+  String get spentFull;
+
+  /// No description provided for @spentChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change where it came from'**
+  String get spentChange;
+
+  /// No description provided for @spentLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'To correct the amount, the date or the account, delete it and record it again.'**
+  String get spentLocked;
+
+  /// No description provided for @reviewSavedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved up for it? Choose \"Keep as large\", then take the money from the savings pot.'**
+  String get reviewSavedFor;
+
+  /// No description provided for @reviewTakeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Take from savings'**
+  String get reviewTakeSaved;
+
+  /// No description provided for @reviewDoneSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: from savings, {name}'**
+  String reviewDoneSaved(String amount, String name);
+
+  /// No description provided for @entryFromPot.
+  ///
+  /// In en, this message translates to:
+  /// **'From a savings pot or the cushion'**
+  String get entryFromPot;
+
+  /// No description provided for @entryNotFromPot.
+  ///
+  /// In en, this message translates to:
+  /// **'Just a transfer, not from a savings pot'**
+  String get entryNotFromPot;
+
+  /// No description provided for @entryPaidElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid with another account?'**
+  String get entryPaidElsewhere;
+
+  /// No description provided for @entryPaidElsewhereText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose \"Transfer\": the money goes from {account} to the account you paid with.'**
+  String entryPaidElsewhereText(String account);
+
+  /// No description provided for @spendTransferNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase itself stays on {account}: keep it as a large expense there, and it is not counted twice.'**
+  String spendTransferNote(String account);
 }
 
 class _AppLocalizationsDelegate

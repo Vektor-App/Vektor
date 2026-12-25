@@ -15,6 +15,7 @@ class ReviewHandler implements CommandHandler {
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
     Assign() => _assign(db, command),
     Unassign() => _unassign(db, command),
+    CancelWithdrawal() => _cancelWithdrawal(db, command),
     MarkEveryday() => _markEveryday(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
@@ -69,6 +70,31 @@ class ReviewHandler implements CommandHandler {
     }
 
     await _assignments.unassign(db, id);
+
+    return null;
+  }
+
+  Future<Object?> _cancelWithdrawal(
+    ScopedDb db,
+    CancelWithdrawal command,
+  ) async {
+    final id = command.transactionId;
+    final transaction = await findTransaction(db, id);
+    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (transaction.isMerged) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    switch (await findAssignment(db, id)) {
+      case FromGoal() || FromCushion():
+        await _assignments.cancelWithdrawal(db, id);
+      // It was cancelled before.
+      case null when await AssignmentService.isEventInReview(db, id):
+        break;
+      default:
+        throw const DomainError(DomainErrorCode.alreadyReviewed);
+    }
 
     return null;
   }

@@ -286,6 +286,8 @@ void main() {
         transactionId: transaction,
         assignment: const LargeOther(),
       ),
+      CancelWithdrawal: (id) =>
+          CancelWithdrawal(id, transactionId: transaction),
       MarkEveryday: (id) => MarkEveryday(id, reviewItemId: reviewItem),
       SaveTemplate: (id) => SaveTemplate(
         id,

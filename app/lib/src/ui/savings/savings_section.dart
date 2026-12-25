@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/time_zone.dart';
+import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../app_card.dart';
@@ -25,6 +26,7 @@ import 'cushion_form_screen.dart';
 import 'goal_form_screen.dart';
 import 'pot_card.dart';
 import 'pot_screen.dart';
+import 'rule_text.dart';
 import 'rules_screen.dart';
 import 'savings_text.dart';
 
@@ -63,7 +65,7 @@ class SavingsSection extends StatelessWidget {
             return Section(title: AppLocalizations.of(context).savings);
           }
 
-          return _build(context, shown, items, rules.data?.length ?? 0);
+          return _build(context, shown, items, rules.data ?? const []);
         },
       ),
     ),
@@ -73,7 +75,7 @@ class SavingsSection extends StatelessWidget {
     BuildContext context,
     FeedData shown,
     List<PlanItem> items,
-    int ruleCount,
+    List<TransferRule> rules,
   ) {
     final texts = AppLocalizations.of(context);
     final FeedData(:feed, :accounts) = shown;
@@ -84,6 +86,9 @@ class SavingsSection extends StatelessWidget {
     );
     final views = feed?.savings ?? const <SavingsView>[];
     final reserve = feed?.current.reserve;
+    final idleRules = rules
+        .where((rule) => ruleIdleText(texts, rule, shown) != null)
+        .length;
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -180,10 +185,13 @@ class SavingsSection extends StatelessWidget {
             ReserveScreen(data: data, currency: currency, timeZone: timeZone),
           ),
         ),
-      if (views.isNotEmpty || ruleCount > 0)
+      if (views.isNotEmpty || rules.isNotEmpty)
         Entry(
           title: texts.rules,
-          text: texts.rulesCount(ruleCount),
+          text: [
+            texts.rulesCount(rules.length),
+            if (idleRules > 0) texts.rulesIdle(idleRules),
+          ].join(', '),
           onTap: () => open(
             RulesScreen(data: data, currency: currency, timeZone: timeZone),
           ),

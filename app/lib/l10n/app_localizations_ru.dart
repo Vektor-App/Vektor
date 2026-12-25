@@ -2059,7 +2059,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String savingsUsedSpent(String items) {
-    return '$items: деньги уже потрачены. Сначала удалите операцию, на которую они ушли.';
+    return '$items: деньги уже потрачены. Сначала отмените эту трату: она в истории копилки.';
   }
 
   @override
@@ -2606,8 +2606,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get potReached => 'Копилка собрана';
 
   @override
-  String get potReachedText =>
-      'Взносы остановлены. Деньги ждут покупки. Отметить трату из копилки пока нельзя, это появится позже.';
+  String get potReachedText => 'Взносы остановлены. Деньги ждут покупки.';
 
   @override
   String potDeadline(String amount, String size) {
@@ -2878,7 +2877,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String feedAboveBalanceText(String account) {
-    return '$account: введите остаток или запишите перевод на него. Если деньги потрачены из копилки, отметить это пока нельзя, это появится позже.';
+    return '$account: введите остаток или запишите перевод на этот счёт. Если деньги потрачены из копилки, запишите покупку в этой копилке.';
   }
 
   @override
@@ -3029,10 +3028,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleAnyAccount => 'Любой счёт';
 
   @override
-  String get ruleFromHint =>
-      'Нужен, если накопительный счёт не присылает уведомлений.';
-
-  @override
   String get ruleFor => 'Куда отложить';
 
   @override
@@ -3153,8 +3148,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get prioritiesText => 'Что урезать последним, если выплаты не хватает';
 
   @override
-  String get prioritiesNote =>
-      'Если выплаты не хватает, урезание идёт с конца списка. Перетащите строку или нажмите стрелку.';
+  String get prioritiesNote => 'Перетащите строку или нажмите стрелку.';
 
   @override
   String priorityUp(String name) {
@@ -3184,7 +3178,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get prioritiesChanged => 'Порядок изменили на другом устройстве';
 
   @override
-  String get prioritiesTheirs => 'Показать тот порядок';
+  String get prioritiesTheirs => 'Взять тот порядок';
 
   @override
   String get prioritiesMine => 'Оставить мой';
@@ -3199,4 +3193,218 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get ruleAmountTaken =>
       'С этой суммой и этими счетами уже есть другое правило.';
+
+  @override
+  String ruleAnyHint(String to) {
+    return 'Срабатывает, когда деньги видны на счёте «$to». Выбирайте счёт, только если «$to» не присылает уведомлений.';
+  }
+
+  @override
+  String ruleFromAll(String from) {
+    return 'Любое списание ровно на эту сумму со счёта «$from» будет отложено, даже если это покупка';
+  }
+
+  @override
+  String ruleFromWhen(String from, String to) {
+    return 'Срабатывает, как только деньги ушли со счёта «$from». Выбирайте его, только если «$to» не присылает уведомлений.';
+  }
+
+  @override
+  String rulesIdle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count не действуют',
+      one: '$count не действует',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String byRuleFrom(String moment, String account) {
+    return '$moment, со счёта «$account»';
+  }
+
+  @override
+  String byRuleTo(String moment, String account) {
+    return '$moment, на счёт «$account»';
+  }
+
+  @override
+  String get prioritiesCalm => 'Пока денег хватает, порядок ничего не меняет';
+
+  @override
+  String get prioritiesCut =>
+      'Если выплаты не хватит, мы предложим урезать суммы с конца списка, например взносы в копилки. Обязательные платежи не урезаются.';
+
+  @override
+  String prioritiesThere(String order) {
+    return 'Там: $order';
+  }
+
+  @override
+  String get spendTitle => 'Откуда взяты деньги?';
+
+  @override
+  String spendAccumulated(String amount) {
+    return 'накоплено $amount';
+  }
+
+  @override
+  String get spendTargetMissing => 'Выберите, откуда деньги.';
+
+  @override
+  String get spendReasonMissing =>
+      'Напишите, зачем вы берёте деньги из подушки.';
+
+  @override
+  String spendWithdraw(String amount) {
+    return 'Снять $amount';
+  }
+
+  @override
+  String get spendStatus => 'Статус';
+
+  @override
+  String get spendFullLater =>
+      'После сохранения вы увидите, когда она снова будет полной.';
+
+  @override
+  String spendAbove(String amount) {
+    return 'Копилка станет 0, $amount станет крупной тратой';
+  }
+
+  @override
+  String spendAboveCushion(String amount) {
+    return 'Подушка станет 0, $amount станет крупной тратой';
+  }
+
+  @override
+  String spendLate(String date, String taken, String amount) {
+    return 'На $date оттуда можно взять только $taken, $amount станет крупной тратой';
+  }
+
+  @override
+  String get spendLeaveWarning => 'Возможно, трата уже сохранена';
+
+  @override
+  String get spendSaved => 'Трата сохранена';
+
+  @override
+  String get withdrawalCancel => 'Отменить снятие';
+
+  @override
+  String get withdrawalCancelTitle => 'Отменить снятие?';
+
+  @override
+  String get withdrawalCancelText =>
+      'Операция вернётся в разбор. Отмена останется в истории.';
+
+  @override
+  String get withdrawalCancelled => 'Снятие отменено';
+
+  @override
+  String get withdrawalLeave => 'Оставить как есть';
+
+  @override
+  String get spendUndo => 'Вернуть деньги в копилку';
+
+  @override
+  String get spendUndoTitle => 'Вернуть деньги в копилку?';
+
+  @override
+  String get spendUndone => 'Деньги снова в копилке';
+
+  @override
+  String potSpent(String amount) {
+    return 'Потрачено по назначению, $amount';
+  }
+
+  @override
+  String get potSpentText =>
+      'Взносы на ту же цель продолжаются. Закрыть копилку можно будет позже.';
+
+  @override
+  String get potSpentEvent => 'Потрачено по назначению';
+
+  @override
+  String get potWithdrawal => 'Снятие';
+
+  @override
+  String get potBack => 'Деньги вернулись';
+
+  @override
+  String potRecovery(String date) {
+    return 'Снова полная: $date, по расчёту на тот день';
+  }
+
+  @override
+  String potRest(String amount) {
+    return 'Ещё $amount стало крупной тратой';
+  }
+
+  @override
+  String get potPurchase => 'Записать покупку';
+
+  @override
+  String get potTakeOut => 'Снять деньги';
+
+  @override
+  String get transactionFromPot => 'из копилки';
+
+  @override
+  String get transactionFromCushion => 'из подушки';
+
+  @override
+  String get spentFrom => 'Откуда';
+
+  @override
+  String get spentTaken => 'Взято оттуда';
+
+  @override
+  String get spentRest => 'Крупная трата';
+
+  @override
+  String get spentReason => 'Причина';
+
+  @override
+  String get spentFull => 'Снова полная, по расчёту тогда';
+
+  @override
+  String get spentChange => 'Изменить, откуда деньги';
+
+  @override
+  String get spentLocked =>
+      'Чтобы исправить сумму, дату или счёт, удалите её и запишите снова.';
+
+  @override
+  String get reviewSavedFor =>
+      'Копили на это? Нажмите «Оставить крупной», затем возьмите деньги из копилки.';
+
+  @override
+  String get reviewTakeSaved => 'Взять из накоплений';
+
+  @override
+  String reviewDoneSaved(String amount, String name) {
+    return '$amount: из накоплений, $name';
+  }
+
+  @override
+  String get entryFromPot => 'Из копилки или подушки';
+
+  @override
+  String get entryNotFromPot => 'Просто перевод, не из копилки';
+
+  @override
+  String get entryPaidElsewhere => 'Платили с другого счёта?';
+
+  @override
+  String entryPaidElsewhereText(String account) {
+    return 'Выберите «Перевод»: деньги уйдут со счёта «$account» на тот, с которого вы платили.';
+  }
+
+  @override
+  String spendTransferNote(String account) {
+    return 'Сама покупка остаётся на счёте «$account»: оставьте её там крупной тратой, тогда она не посчитается дважды.';
+  }
 }

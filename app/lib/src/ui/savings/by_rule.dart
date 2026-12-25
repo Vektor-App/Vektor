@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../history/transaction_text.dart';
 import '../money_text.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
@@ -21,17 +23,25 @@ class SetAsideByRuleBlock extends StatefulWidget {
   const SetAsideByRuleBlock({
     required this.data,
     required this.byRule,
+    required this.origin,
     required this.savings,
     required this.isOffline,
+    this.onOpen,
     super.key,
   });
 
   final UserData data;
   final SetAsideByRule byRule;
 
+  /// Which transaction it is, see [byRuleOrigin].
+  final String origin;
+
   /// The goals and the cushion of the plan. Null when there is no feed.
   final List<SavingsView>? savings;
   final bool isOffline;
+
+  /// Opens the transaction. Null when it is open.
+  final VoidCallback? onOpen;
 
   @override
   State<SetAsideByRuleBlock> createState() => _SetAsideByRuleBlockState();
@@ -47,7 +57,14 @@ class _SetAsideByRuleBlockState extends State<SetAsideByRuleBlock>
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final SetAsideByRuleBlock(:data, :byRule, :savings, :isOffline) = widget;
+    final SetAsideByRuleBlock(
+      :data,
+      :byRule,
+      :origin,
+      :savings,
+      :isOffline,
+      :onOpen,
+    ) = widget;
 
     return StreamBuilder(
       stream: data.planItems,
@@ -79,15 +96,23 @@ class _SetAsideByRuleBlockState extends State<SetAsideByRuleBlock>
               WarningBlock(
                 tone: Tone.info,
                 title: texts.byRule,
-                text: rule,
+                text: onOpen == null ? rule : '$rule\n$origin',
                 actions: [
+                  if (onOpen != null)
+                    TextButton(
+                      onPressed: onOpen,
+                      child: Text(
+                        texts.transferOpen,
+                        semanticsLabel: '${texts.transferOpen}: $rule, $origin',
+                      ),
+                    ),
                   TextButton(
                     onPressed: isRunning || isOffline ? null : _handleUndo,
                     child: Text(
                       isRunning ? texts.saving : texts.byRuleUndo,
                       semanticsLabel: isRunning
                           ? null
-                          : texts.byRuleUndoOf(rule),
+                          : texts.byRuleUndoOf('$rule, $origin'),
                     ),
                   ),
                 ],
@@ -157,14 +182,23 @@ class TakenBackBlock extends StatelessWidget {
   );
 }
 
-/// The one that the [transaction] is a side of.
-Transfer? transferOf(
-  List<Transfer> transfers,
+/// `Dec 24, 14:20, from Card · Bank`: when the [transaction] was, on which
+/// account and what it is called. [now] is on the clocks of [timeZone].
+String byRuleOrigin(
+  BuildContext context,
   AccountTransaction transaction,
-) => transfers
-    .where(
-      (transfer) =>
-          transfer.debitId == transaction.id ||
-          transfer.creditId == transaction.id,
-    )
-    .firstOrNull;
+  List<Account> accounts,
+  DateTime now,
+  String timeZone,
+) {
+  final texts = AppLocalizations.of(context);
+  final moment = transactionMomentText(context, transaction, now, timeZone);
+  final account = accountName(texts, accounts, transaction.accountId);
+
+  return [
+    transaction.minor < 0
+        ? texts.byRuleFrom(moment, account)
+        : texts.byRuleTo(moment, account),
+    ?transaction.merchant,
+  ].join(' · ');
+}

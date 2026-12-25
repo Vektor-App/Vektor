@@ -191,6 +191,15 @@ class Ingestor {
 
     var rule = await _ruleFor(db, state, t, pair, role);
 
+    // What the user has answered in the review is stronger than a rule.
+    if (rule != null &&
+        pair != null &&
+        pair.amount.isNegative &&
+        pair.assignment is Everyday) {
+      pair = null;
+      rule = await _ruleFor(db, state, t, null, role);
+    }
+
     if (pair == null && rule != null) {
       final to = rule.toAccountId;
       if (isSpent && apart.any((side) => side.$1 == to)) return false;

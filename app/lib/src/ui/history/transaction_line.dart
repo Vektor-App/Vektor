@@ -20,6 +20,7 @@ class TransactionLine extends StatelessWidget {
     required this.timeZone,
     required this.onTap,
     this.otherAccount,
+    this.purpose,
     super.key,
   });
 
@@ -27,6 +28,9 @@ class TransactionLine extends StatelessWidget {
 
   /// Of the other side of a transfer.
   final String? otherAccount;
+
+  /// Of its transfer.
+  final Assignment? purpose;
 
   /// Of the account.
   final Currency currency;
@@ -42,7 +46,7 @@ class TransactionLine extends StatelessWidget {
     final amount = Money(transaction.minor, currency);
     final isIncome = amount.minor > 0;
     final note = [
-      ?transactionKindText(texts, transaction),
+      ?transactionKindText(texts, transaction, purpose: purpose),
       ?transactionTimeText(context, transaction, timeZone),
     ].join(', ');
 
@@ -67,6 +71,7 @@ class TransactionLine extends StatelessWidget {
                     texts,
                     transaction,
                     otherAccount: otherAccount,
+                    purpose: purpose,
                   ),
                   style: textTheme.bodyLarge!,
                 ),

@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
+import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
@@ -60,7 +61,11 @@ class HistoryScreen extends StatelessWidget {
     title: account.name,
     builder: (_, shown, all) => ValueListenableBuilder(
       valueListenable: data.joined,
-      builder: (context, _, _) => _build(context, shown, all),
+      builder: (_, _, _) => StreamBuilder(
+        stream: data.transfers,
+        builder: (context, transfers) =>
+            _build(context, shown, all, transfers.data ?? const []),
+      ),
     ),
   );
 
@@ -68,6 +73,7 @@ class HistoryScreen extends StatelessWidget {
     BuildContext context,
     FeedData shown,
     List<AccountTransaction> all,
+    List<Transfer> transfers,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -183,6 +189,8 @@ class HistoryScreen extends StatelessWidget {
           transactions: transactions,
           otherAccountOf: (transaction) =>
               otherAccountName(transaction, all, shown.accounts),
+          purposeOf: (transaction) =>
+              transferOf(transfers, transaction)?.assignment,
           currency: currency,
           timeZone: timeZone,
           onOpen: (transaction) => open(
@@ -305,6 +313,7 @@ class _Day extends StatelessWidget {
     required this.title,
     required this.transactions,
     required this.otherAccountOf,
+    required this.purposeOf,
     required this.currency,
     required this.timeZone,
     required this.onOpen,
@@ -313,6 +322,7 @@ class _Day extends StatelessWidget {
   final String title;
   final List<AccountTransaction> transactions;
   final String? Function(AccountTransaction transaction) otherAccountOf;
+  final Assignment? Function(AccountTransaction transaction) purposeOf;
   final Currency currency;
   final String timeZone;
   final ValueChanged<AccountTransaction> onOpen;
@@ -348,6 +358,7 @@ class _Day extends StatelessWidget {
                 TransactionLine(
                   transaction: transaction,
                   otherAccount: otherAccountOf(transaction),
+                  purpose: purposeOf(transaction),
                   currency: currency,
                   timeZone: timeZone,
                   onTap: () => onOpen(transaction),

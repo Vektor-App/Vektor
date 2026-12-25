@@ -281,13 +281,32 @@ class FeedSection extends StatelessWidget {
             ?_offer(context, payment, items, transactions, shown),
           for (final warning in feed.warnings)
             if (warning is SetAsideByRule)
-              SetAsideByRuleBlock(
-                key: ValueKey(warning.transactionId),
-                data: data,
-                byRule: warning,
-                savings: feed.savings,
-                isOffline: offlineSince != null,
-              ),
+              if (transactions
+                      .where((other) => other.id == warning.transactionId)
+                      .firstOrNull
+                  case final transaction?)
+                SetAsideByRuleBlock(
+                  key: ValueKey(warning.transactionId),
+                  data: data,
+                  byRule: warning,
+                  origin: byRuleOrigin(
+                    context,
+                    transaction,
+                    accounts,
+                    now,
+                    timeZone,
+                  ),
+                  savings: feed.savings,
+                  isOffline: offlineSince != null,
+                  onOpen: () => open(
+                    TransactionScreen(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      id: transaction.id,
+                    ),
+                  ),
+                ),
           ?takenBack,
           // Until the queue is here too, there is nothing to open.
           if (current.reviewCount > 0 && data.isLoaded)

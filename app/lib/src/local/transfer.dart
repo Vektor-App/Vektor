@@ -1,5 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import 'account_transaction.dart';
+
 /// A row of `transfers` in the replica: money that stays with the user.
 typedef Transfer = ({
   /// The ids of the transactions. At least one of them is known.
@@ -15,6 +17,22 @@ typedef Transfer = ({
   /// A rule has set it aside.
   bool isByRule,
 });
+
+/// The one that the [transaction] is a side of.
+Transfer? transferOf(
+  List<Transfer> transfers,
+  AccountTransaction transaction,
+) => transfers
+    .where(
+      (transfer) =>
+          transfer.debitId == transaction.id ||
+          transfer.creditId == transaction.id,
+    )
+    .firstOrNull;
+
+/// The money was taken from a savings pot or from the cushion.
+bool isTaken(Assignment? assignment) =>
+    assignment is FromGoal || assignment is FromCushion;
 
 /// Throws an [Exception] if the row cannot be read.
 Transfer readTransfer(Map<String, Object?> json) => switch (json) {

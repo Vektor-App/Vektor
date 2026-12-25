@@ -233,6 +233,7 @@ class _AccountsStep extends StatelessWidget {
                   DeleteAccountScreen(
                     data: data,
                     currency: currency,
+                    timeZone: timeZone,
                     account: account,
                   ),
                 ),

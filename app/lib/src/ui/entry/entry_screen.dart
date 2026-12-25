@@ -7,6 +7,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../assign/spend_screen.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -37,6 +38,19 @@ typedef TransferPlan = ({
   SavingsTarget target,
 });
 
+/// What a purchase is paid from, when the entry begins as one.
+typedef SpendPlan = ({
+  /// Null: it is asked.
+  SavingsTarget? target,
+
+  /// Null: it is typed.
+  Money? amount,
+
+  /// The account it was paid with, when that is another one: then it begins as a
+  /// transfer.
+  Account? to,
+});
+
 /// A transaction that is entered by hand (UC-15). An expense or an income is
 /// saved on the device first, so it needs no connection. A transfer does.
 class EntryScreen extends StatefulWidget {
@@ -46,6 +60,7 @@ class EntryScreen extends StatefulWidget {
     required this.timeZone,
     required this.account,
     this.transfer,
+    this.spend,
     super.key,
   });
 
@@ -62,6 +77,7 @@ class EntryScreen extends StatefulWidget {
 
   /// Null: an expense comes first.
   final TransferPlan? transfer;
+  final SpendPlan? spend;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -69,22 +85,22 @@ class EntryScreen extends StatefulWidget {
 
 class _EntryScreenState extends State<EntryScreen> {
   late final _amount = TextEditingController(
-    text: switch (widget.transfer) {
-      TransferPlan(:final amount) when amount.minor > 0 => moneyInputText(
-        context,
-        amount,
-      ),
+    text: switch (widget.transfer?.amount ?? widget.spend?.amount) {
+      final amount? when amount.minor > 0 => moneyInputText(context, amount),
       _ => '',
     },
   );
-  late var _kind = widget.transfer == null
+  late var _kind = widget.transfer == null && widget.spend?.to == null
       ? _EntryKind.expense
       : _EntryKind.transfer;
   var _intent = EntryIntent.everyday;
+
+  /// Of an expense: it was paid from a savings pot or from the cushion.
+  late var _isFromPot = widget.spend != null;
   late var _account = widget.account;
 
   /// Of a transfer. Null: the first one that fits.
-  late var _to = widget.transfer?.to;
+  late var _to = widget.transfer?.to ?? widget.spend?.to;
 
   /// On the clocks of the user. Null: the moment of saving.
   DateTime? _moment;
@@ -158,10 +174,75 @@ class _EntryScreenState extends State<EntryScreen> {
     if (mounted && (isSaved == true || mayBeSaved)) navigator.pop();
   }
 
+  /// Asks which of the pots on the account [from] the [amount] is taken from. With
+  /// [to] it is a transfer: both sides are recorded, because the purchase was
+  /// paid with the other account.
+  Future<void> _handleSpend(
+    Account from,
+    Account? to,
+    Money amount,
+    DateTime moment,
+    List<SavingsView> savings,
+  ) async {
+    final EntryScreen(:data, :timeZone, :spend) = widget;
+    final texts = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final at = _moment ?? _openedAt;
+    // The same one when it is sent again.
+    final after = to == null
+        ? null
+        : RecordTransaction(
+            data.newCommandId(),
+            accountId: to.id,
+            amount: amount,
+            occurredAt: at,
+            intent: EntryIntent.everyday,
+            assignment: const OwnTransfer(),
+            otherAccountId: from.id,
+          );
+    var mayBeSaved = false;
+    final isSaved = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => SpendScreen(
+          data: data,
+          timeZone: timeZone,
+          spending: (
+            id: null,
+            name: to == null ? texts.entryExpense : texts.transferTo(to.name),
+            amount: amount,
+            accountId: from.id,
+            accountName: from.name,
+            day: dayOf(moment),
+          ),
+          savings: savings,
+          target: _potsOn(
+            from,
+            savings,
+          ).where((view) => view.target == spend?.target).firstOrNull?.target,
+          command: (id, assignment) => RecordTransaction(
+            id,
+            accountId: from.id,
+            amount: Money(0 - amount.minor, amount.currency),
+            occurredAt: at,
+            intent: EntryIntent.everyday,
+            assignment: assignment,
+          ),
+          after: after,
+          note: to == null ? null : texts.spendTransferNote(to.name),
+          done: texts.spendSaved,
+          onMayBeSaved: (value) => mayBeSaved = value,
+        ),
+      ),
+    );
+
+    // Else the same purchase could be entered again.
+    if (mounted && (isSaved == true || mayBeSaved)) navigator.pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final EntryScreen(:data, :currency, :timeZone) = widget;
+    final EntryScreen(:data, :currency, :timeZone, :spend) = widget;
 
     return EntryBuilder(
       data: data,
@@ -182,8 +263,13 @@ class _EntryScreenState extends State<EntryScreen> {
         final isToGone =
             to != null && shown.accounts.every((other) => other.id != to.id);
         final savings = shown.feed?.savings ?? const <SavingsView>[];
+        final ownPots = _potsOn(account, savings);
+        final isPurchase =
+            _kind == _EntryKind.expense && _isFromPot && ownPots.isNotEmpty;
         final missing = isTransfer && isOffline
             ? texts.entryTransferOnline
+            : isPurchase && isOffline
+            ? texts.savingsOffline
             : isTransfer && to == null
             ? texts.entryOneAccount
             : !hasAmount
@@ -198,6 +284,13 @@ class _EntryScreenState extends State<EntryScreen> {
         final handleSplit = missing == null && _potsOn(to, savings).isNotEmpty
             ? () => _handleSplit(account, to!, amount!, moment, savings)
             : null;
+        final handleSpend =
+            missing == null &&
+                handleSplit == null &&
+                (isPurchase || isTransfer && ownPots.isNotEmpty)
+            ? () => _handleSpend(account, to, amount!, moment, savings)
+            : null;
+        final handleContinue = handleSplit ?? handleSpend;
 
         return CommandForm(
           data: data,
@@ -221,10 +314,16 @@ class _EntryScreenState extends State<EntryScreen> {
             subtitle: texts.entryTransaction,
             onBack: () => Navigator.of(context).maybePop(),
           ),
-          mainAction: handleSplit == null
+          mainAction: handleContinue == null
               ? null
-              : (label: texts.continueAction, onPressed: handleSplit),
-          label: handleSplit != null
+              : (label: texts.continueAction, onPressed: handleContinue),
+          label: isPurchase
+              ? handleContinue == null
+                    ? texts.continueAction
+                    : null
+              : handleSpend != null
+              ? texts.entryNotFromPot
+              : handleSplit != null
               ? texts.splitPlain
               : isClosed
               ? texts.entrySaveClosed
@@ -258,10 +357,10 @@ class _EntryScreenState extends State<EntryScreen> {
                 controller: _amount,
                 currency: currency,
                 isLarge: true,
-                autofocus: widget.transfer == null,
+                autofocus: widget.transfer == null && spend?.amount == null,
                 textInputAction: TextInputAction.done,
                 onChanged: (_) => setState(() {}),
-                onSubmitted: handleSplit ?? submit,
+                onSubmitted: handleContinue ?? submit,
               ),
             ),
             AppCard(
@@ -305,14 +404,29 @@ class _EntryScreenState extends State<EntryScreen> {
                         ])
                           Chip(
                             label: label,
-                            isSelected: intent == _intent,
-                            onTap: () => setState(() => _intent = intent),
+                            isSelected: !isPurchase && intent == _intent,
+                            onTap: () => setState(() {
+                              _intent = intent;
+                              _isFromPot = false;
+                            }),
+                          ),
+                        if (_kind == _EntryKind.expense && ownPots.isNotEmpty)
+                          Chip(
+                            label: texts.entryFromPot,
+                            isSelected: isPurchase,
+                            onTap: () => setState(() => _isFromPot = true),
                           ),
                       ],
                     ),
                 ],
               ),
             ),
+            if (isPurchase)
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.entryPaidElsewhere,
+                text: texts.entryPaidElsewhereText(account.name),
+              ),
             if (isClosed) const ClosedPeriodNote(),
             if (isTransfer && !isOffline)
               WarningBlock(tone: Tone.info, title: texts.entryTransferNote)
@@ -396,14 +510,12 @@ List<SavingsView> _potsOn(Account? account, List<SavingsView> savings) => [
     if (view.accountId == account?.id) view,
 ];
 
-/// Where a transfer from [from] goes without a choice: to the savings. Null
-/// when there is no other account.
+/// Where a transfer from [from] goes without a choice: to the savings, from them
+/// to an everyday account. Null when there is no other account.
 Account? _firstTo(List<Account> accounts, Account from) {
   final others = accounts.where((account) => account.id != from.id);
 
-  return others
-          .where((account) => account.type == AccountType.savings)
-          .firstOrNull ??
+  return others.where((account) => account.type != from.type).firstOrNull ??
       others.firstOrNull;
 }
 

@@ -455,6 +455,51 @@ void main() {
   });
 
   group('S-7g: a rule', () {
+    Future<List<List<Object?>>> sides() =>
+        server.rows('SELECT debit_tx, credit_tx FROM transfers');
+
+    test('that was changed meanwhile leaves what is set aside', () async {
+      final id = await saveRule();
+      await record(savings, 100);
+      await saveRule(id: id, target: _pot(trip));
+
+      await record(card, -100);
+
+      expect(await saved(), [100, 0, 0]);
+      expect((await sides()).single, [isNotNull, isNotNull]);
+    });
+
+    for (final isForAny in [true, false]) {
+      test('is weaker than "everyday" in the review: '
+          '${isForAny ? 'any account' : 'its account'}', () async {
+        final debit = await record(card, -100);
+        final [[item]] = await server.rows(
+          "SELECT id::text FROM review_items WHERE status = 'waiting'",
+        );
+        await send('markEveryday', {'reviewItemId': item});
+        // Before the answer, one that names the account would take the expense.
+        await saveRule(from: isForAny ? null : card);
+
+        await record(savings, 100);
+
+        // The inflow alone fits the first one.
+        expect(await saved(), [if (isForAny) 100 else 0, 0, 0]);
+        expect(
+          [for (final transfer in await sides()) transfer.first],
+          [if (isForAny) isNull],
+        );
+        expect((await numbers())[3], 100);
+        expect(
+          await server.rows(
+            "SELECT transfer_id FROM transactions WHERE id = '$debit'",
+          ),
+          [
+            [isNull],
+          ],
+        );
+      });
+    }
+
     final splits = _toSavings([(_cushion, 100)]);
 
     test('assigns a merged transfer once', () async {
@@ -1104,6 +1149,279 @@ void main() {
       await applied(assign(await record(card, 270), _fromGoal(trip)));
       expect(await saved(), [0, 130, 0]);
     });
+  });
+
+  test('S-12a: a purchase lowers its pot and nothing else', () async {
+    await deposit(_pot(trip), 800);
+    final versions = await server.rows('SELECT id FROM plan_versions');
+    final expense = await record(savings, -500);
+
+    await applied(assign(expense, _fromGoal(trip), isReview: true));
+
+    expect(await saved(), [0, 300, 0]);
+    expect(await events(), [
+      ['spent', -500, 800, 300],
+    ]);
+    expect(await server.rows('SELECT id FROM plan_versions'), versions);
+    expect((await numbers()).skip(2), [1300, 0, 0]);
+  });
+
+  test('S-12b: above what is in the pot the rest is a large expense', () async {
+    await deposit(_pot(trip), 800);
+    final expense = await record(savings, -1000);
+
+    await applied(assign(expense, _fromGoal(trip), isReview: true));
+
+    expect(await savedIn(trip), 0);
+    // 200 of the transaction have come from no pot, and are not everyday.
+    expect(
+      await server.rows('''
+        SELECT t.amount / 100, e.amount / 100, e.became, t.kind
+        FROM transactions t JOIN savings_events e ON e.transaction_id = t.id
+      '''),
+      [
+        [-1000, -800, 0, 'large'],
+      ],
+    );
+    expect((await numbers()).skip(3), [0, 0]);
+    expect((await history(expense)).last, [null, _fromGoal(trip)]);
+  });
+
+  group('a withdrawal from the cushion', () {
+    late String income;
+
+    Json withdrawal([String reason = 'The car']) => {
+      'type': 'fromCushion',
+      'reason': reason,
+    };
+    Json salary(int euros) => {
+      'type': 'expectedIncome',
+      for (final kind in ['usual', 'cautious'])
+        kind: {'type': 'incomeAmount', 'value': _money(euros)},
+    };
+    Future<SavingsView> view() async =>
+        (await feed()).savings.singleWhere((view) => view.itemId == cushion);
+    Future<Reply> cancel(String transaction, {String? by}) => server.command(
+      by ?? token,
+      'cancelWithdrawal',
+      {'transactionId': transaction},
+    );
+    Future<List<List<Object?>>> frozen() => server.rows(
+      'SELECT kind, reason, was / 100, became / 100, recovery_date::text '
+      'FROM savings_events ORDER BY rev',
+    );
+
+    /// 500 in a cushion of 500, which gets 100 with each payout.
+    setUp(() async {
+      await added({'type': 'incomeSchedule', 'day': 15, 'accountId': card});
+      income = await added(salary(2000));
+      await send('revisePlanItem', {
+        'itemId': cushion,
+        'data': {...cushionData(), 'size': _money(500)},
+        'effectiveFrom': '2026-12-24',
+        'reason': 'Enough',
+      });
+      await server.rows('''
+        INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+          no_payout)
+        SELECT id, '$_unknownId', '2026-12-15', '2026-12-15', 200000, false
+        FROM users
+      ''');
+      await server.rows('''
+        UPDATE periods SET kind = 'regular', payout_id = '$_unknownId',
+          start_date = '2026-12-15', next_expected_date = '2027-01-15'
+      ''');
+      await deposit(_cushion, 500);
+    });
+
+    test('S-12c: needs a reason, and its numbers are kept', () async {
+      final expense = await record(savings, -250);
+      final before = await view();
+      expect(before.status, SavingsStatus.full);
+
+      for (final reason in ['', ' \n']) {
+        await refuses(
+          () => assign(expense, withdrawal(reason), isReview: true),
+          'reasonRequired',
+        );
+      }
+
+      await applied(assign(expense, withdrawal(), isReview: true));
+
+      final after = await view();
+      expect(after.status, SavingsStatus.recovering);
+      expect(after.accumulated.minor, 25000);
+      expect(after.contribution, before.contribution);
+      expect(after.contribution.minor, 10000);
+      expect(after.forecast!.usual, LocalDate(2027, 3, 15));
+      const kept = [
+        ['withdrawal', 'The car', 500, 250, '2027-03-15'],
+      ];
+      expect(await frozen(), kept);
+
+      // What changes later does not change what was expected then.
+      await send('revisePlanItem', {
+        'itemId': income,
+        'data': salary(50),
+        'effectiveFrom': '2026-12-24',
+        'reason': 'Another job',
+      });
+      await send('revisePlanItem', {
+        'itemId': cushion,
+        'data': {
+          ...cushionData(),
+          'size': _money(500),
+          'contribution': _money(50),
+        },
+        'effectiveFrom': '2026-12-24',
+        'reason': 'Another job',
+      });
+      expect((await view()).forecast?.usual, isNot(LocalDate(2027, 3, 15)));
+      expect(await frozen(), kept);
+    });
+
+    test('that leaves the cushion full has no date', () async {
+      await deposit(_cushion, 300);
+      await applied(assign(await record(savings, -250), withdrawal()));
+
+      expect((await view()).status, SavingsStatus.full);
+      expect(await frozen(), [
+        ['withdrawal', 'The car', 800, 550, null],
+      ]);
+    });
+
+    test('S-12d: that is cancelled gives everything back', () async {
+      final expense = await record(savings, -300);
+      await applied(assign(expense, withdrawal(), isReview: true));
+      expect((await view()).status, SavingsStatus.recovering);
+      expect((await numbers()).last, 0);
+
+      await applied(cancel(expense));
+
+      final after = await view();
+      expect(after.accumulated.minor, 50000);
+      expect(after.status, SavingsStatus.full);
+      expect((await numbers()).last, 1);
+      expect(await frozen(), [
+        ['withdrawal', 'The car', 500, 200, '2027-03-15'],
+        ['cancel', null, 200, 500, null],
+      ]);
+      expect((await history(expense)).last, [withdrawal(), null]);
+
+      // It waits like any other.
+      await applied(assign(expense, _largeOther, isReview: true));
+      expect((await numbers()).last, 0);
+    });
+
+    test(
+      'a small one that never waited waits after its cancellation',
+      () async {
+        final expense = await spend(savings, -30);
+        await applied(assign(expense, withdrawal()));
+
+        await applied(cancel(expense));
+
+        expect((await view()).accumulated.minor, 50000);
+        expect((await numbers()).last, 1);
+      },
+    );
+
+    test('with both sides stays a transfer and waits', () async {
+      final debit = await spend(savings, -300);
+      final credit = await spend(card, 300);
+      await applied(assign(debit, withdrawal()));
+      expect((await view()).accumulated.minor, 20000);
+
+      await applied(cancel(credit));
+
+      expect((await view()).accumulated.minor, 50000);
+      expect((await transfers()).last, [debit, credit, null, false]);
+      expect((await numbers()).last, 1);
+    });
+
+    test('is cancelled once, also by two devices', () async {
+      final other = await server.token('anna', _password, deviceId: deviceB);
+      final expense = await record(savings, -300);
+      await applied(assign(expense, withdrawal()));
+
+      final replies = await Future.wait([
+        cancel(expense),
+        cancel(expense, by: other),
+      ]);
+
+      expect([for (final reply in replies) reply.status], [200, 200]);
+      expect((await view()).accumulated.minor, 50000);
+      expect(await events(), hasLength(2));
+
+      // Another purpose by now stays.
+      await applied(assign(expense, _largeOther));
+      await refuses(() => cancel(expense), 'alreadyReviewed');
+    });
+
+    test('of a purchase from a pot is the same', () async {
+      await deposit(_pot(trip), 400);
+      final expense = await record(savings, -250);
+      await applied(assign(expense, _fromGoal(trip)));
+
+      await applied(cancel(expense));
+
+      expect(await savedIn(trip), 400);
+      expect((await numbers()).last, 1);
+    });
+
+    test('is not of another user, nor of what is unknown', () async {
+      final boris = await newUser('boris');
+      final expense = await record(savings, -300);
+      await applied(assign(expense, withdrawal()));
+
+      await refuses(() => cancel(expense, by: boris), 'notFound');
+      await refuses(() => cancel(_unknownId), 'notFound');
+    });
+
+    test('that took nothing does not start a recovery', () async {
+      final bigger = await record(savings, -600);
+      await applied(assign(bigger, withdrawal()));
+      final late = await record(savings, -100);
+      await applied(assign(late, withdrawal()));
+      await applied(cancel(late));
+      await applied(cancel(bigger));
+      await applied(assign(await record(savings, -50), _own, other: card));
+
+      await send('revisePlanItem', {
+        'itemId': cushion,
+        'data': {...cushionData(), 'size': _money(900)},
+        'effectiveFrom': '2026-12-24',
+        'reason': 'More',
+      });
+      expect((await view()).status, SavingsStatus.building);
+    });
+  });
+
+  test('a purchase from the card and its transfer are not counted '
+      'twice', () async {
+    await deposit(_pot(trip), 500);
+    final [onCard, _, onSavings, everyday, _] = await numbers();
+    final purchase = await record(card, -400);
+    await applied(assign(purchase, _largeOther, isReview: true));
+
+    // The money leaves the savings and comes to the card.
+    final at = server.clock.now().toIso8601String();
+    await send('recordTransaction', {
+      ...entry(savings, -400, 'everyday'),
+      'occurredAt': at,
+      'assignment': _fromGoal(trip),
+    });
+    await send('recordTransaction', {
+      ...entry(card, 400, 'everyday'),
+      'occurredAt': at,
+      'assignment': _own,
+      'otherAccountId': savings,
+    });
+
+    expect(await savedIn(trip), 100);
+    expect(await numbers(), [onCard, 500, onSavings - 400, everyday, 0]);
+    expect((await transfers()).last.skip(2), [_fromGoal(trip), false]);
+    expect((await feed()).warnings, isEmpty);
   });
 
   group('Unassign', () {
@@ -1907,10 +2225,11 @@ void main() {
               ]),
             },
           ),
-          9 || 10 || 11 => (
+          9 || 10 => (
             'unassign',
             {'transactionId': id, 'assignment': purpose ?? _own},
           ),
+          11 => ('cancelWithdrawal', {'transactionId': id}),
           12 || 13 || 14 => (
             'deleteTransaction',
             {'transactionId': id, 'otherSideId': ?other},
@@ -1966,6 +2285,8 @@ void main() {
           expect(sum, shown[pot] ?? 0, reason: '$step $type $payload');
         }
       }
+
+      expect(done, contains('cancelWithdrawal'));
 
       for (final type in ['assign', 'unassign', 'deleteTransaction']) {
         expect(done[type], greaterThan(3), reason: '$done $refused');
@@ -2366,6 +2687,8 @@ void main() {
       ),
       ('assign', {'transactionId': expense, 'assignment': _fromGoal(trip)}),
       ('unassign', {'transactionId': expense, 'assignment': _fromGoal(trip)}),
+      ('assign', {'transactionId': expense, 'assignment': _fromGoal(trip)}),
+      ('cancelWithdrawal', {'transactionId': expense}),
       (
         'recordTransaction',
         {

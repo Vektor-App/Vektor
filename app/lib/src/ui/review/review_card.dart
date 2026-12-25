@@ -15,7 +15,8 @@ import '../whole_words.dart';
 
 /// What the user can say about a transaction. [keep]: it is a large expense,
 /// another income or a transfer between own accounts.
-enum ReviewChoice { everyday, keep }
+/// [savings]: its money came from a savings pot or from the cushion.
+enum ReviewChoice { everyday, keep, savings }
 
 /// `−240.00`, an inflow with a plus.
 String signedText(BuildContext context, Money amount) =>
@@ -35,6 +36,8 @@ class ReviewCard extends StatelessWidget {
     required this.onChoose,
     required this.onEdit,
     this.onSeparate,
+    this.onSpend,
+    this.isSavedFor = false,
     this.threshold,
     this.isAgain = false,
     this.running,
@@ -66,6 +69,12 @@ class ReviewCard extends StatelessWidget {
   /// The sides of the transfer are two transactions. Null: it is none, or it
   /// cannot be deleted.
   final VoidCallback? onSeparate;
+
+  /// Says which savings pot it was paid from. Null: it left another account.
+  final VoidCallback? onSpend;
+
+  /// The money for it can still be in the savings, on another account.
+  final bool isSavedFor;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +128,12 @@ class ReviewCard extends StatelessWidget {
                     label: choice == running ? texts.saving : label,
                     semanticsLabel: '$label, $amount',
                     onPressed: isBusy ? null : () => onChoose(choice),
+                  ),
+                if (onSpend != null)
+                  SecondaryButton(
+                    label: texts.entryFromPot,
+                    semanticsLabel: '${texts.entryFromPot}, $amount',
+                    onPressed: isBusy ? null : onSpend,
                   ),
                 if (onSeparate != null)
                   SecondaryButton(
@@ -174,6 +189,7 @@ class ReviewCard extends StatelessWidget {
       // One in the archive is not in the everyday spending.
       else if (account != null)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
+      if (isSavedFor) texts.reviewSavedFor,
       if (isDifference && account != null)
         isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
     ];

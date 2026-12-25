@@ -13,6 +13,11 @@ void main() {
       'target': {'type': 'goal', 'itemId': _goal},
       'kind': kind,
       'amount': 60000,
+      'was': 0,
+      'became': 60000,
+      'reason': null,
+      'recovery_date': null,
+      'transaction_id': null,
       'at': '2026-12-24T09:00:00.000Z',
     };
     final opening = readSavingsEvent(row('opening'));

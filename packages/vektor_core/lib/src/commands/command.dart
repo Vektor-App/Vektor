@@ -478,6 +478,14 @@ class Unassign extends Command {
   final Assignment assignment;
 }
 
+/// Puts back what was taken out of a goal or the cushion. The transaction waits
+/// in the "review" queue again (UC-11).
+class CancelWithdrawal extends Command {
+  const CancelWithdrawal(super.id, {required this.transactionId});
+
+  final String transactionId;
+}
+
 /// Takes a large transaction or a difference out of the "review" queue.
 class MarkEveryday extends Command {
   const MarkEveryday(super.id, {required this.reviewItemId});

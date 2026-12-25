@@ -16,6 +16,7 @@ class TransactionSummary extends StatelessWidget {
     required this.now,
     required this.timeZone,
     this.otherAccount,
+    this.purpose,
     super.key,
   });
 
@@ -24,6 +25,9 @@ class TransactionSummary extends StatelessWidget {
 
   /// Of the other side of a transfer.
   final String? otherAccount;
+
+  /// Of its transfer.
+  final Assignment? purpose;
 
   /// Of the account.
   final Currency currency;
@@ -47,6 +51,7 @@ class TransactionSummary extends StatelessWidget {
                   AppLocalizations.of(context),
                   transaction,
                   otherAccount: otherAccount,
+                  purpose: purpose,
                 ),
                 style: textTheme.bodyLarge,
               ),

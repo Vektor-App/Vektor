@@ -15,11 +15,15 @@ class TransactionSummary extends StatelessWidget {
     required this.currency,
     required this.now,
     required this.timeZone,
+    this.otherAccount,
     super.key,
   });
 
   final AccountTransaction transaction;
   final String accountName;
+
+  /// Of the other side of a transfer.
+  final String? otherAccount;
 
   /// Of the account.
   final Currency currency;
@@ -39,7 +43,11 @@ class TransactionSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                transactionName(AppLocalizations.of(context), transaction),
+                transactionName(
+                  AppLocalizations.of(context),
+                  transaction,
+                  otherAccount: otherAccount,
+                ),
                 style: textTheme.bodyLarge,
               ),
               MainNumber(

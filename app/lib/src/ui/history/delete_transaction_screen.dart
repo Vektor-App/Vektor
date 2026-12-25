@@ -8,11 +8,13 @@ import '../command_form.dart';
 import '../entry/closed_period.dart';
 import '../feed/feed_builder.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../plan/plan_item_name.dart';
 import 'balance_effect.dart';
 import 'transaction_summary.dart';
+import 'transaction_text.dart';
 
 /// Asks before a transaction is deleted, or a whole transfer. Closes with true when it is.
 class DeleteTransactionScreen extends StatelessWidget {
@@ -87,8 +89,14 @@ class DeleteTransactionScreen extends StatelessWidget {
               ? texts.transferDeleteTitle
               : texts.transactionDeleteTitle,
         ),
+        // Another device has joined it, and this one does not know it yet.
+        fieldErrors: {'otherSideId': texts.transferChanged},
         finalRefusal: (error) => error.code == DomainErrorCode.savingsUsed
-            ? _SavingsUsed(data: data, ids: error.params['list'])
+            ? _SavingsUsed(
+                data: data,
+                ids: error.params['list'],
+                savings: shown?.feed?.savings,
+              )
             : null,
         label: texts.deleteAction,
         runningLabel: texts.deleteRunning,
@@ -98,7 +106,19 @@ class DeleteTransactionScreen extends StatelessWidget {
           onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
           child: Text(texts.endDeviceKeep),
         ),
-        builder: (_, _) => [
+        builder: (errorOf, _) => [
+          if (errorOf('otherSideId') != null ||
+              otherSide?.id != this.otherSide?.id)
+            SeenWhole(
+              child: Semantics(
+                liveRegion: true,
+                child: WarningBlock(
+                  tone: Tone.warn,
+                  title: texts.transferChanged,
+                  text: texts.transferChangedText,
+                ),
+              ),
+            ),
           if (shown != null) ...[
             for (final side in sides)
               TransactionSummary(
@@ -109,6 +129,7 @@ class DeleteTransactionScreen extends StatelessWidget {
                         .firstOrNull
                         ?.name ??
                     texts.transactionNoAccount,
+                otherAccount: otherAccountName(side, sides, shown.accounts),
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
@@ -144,25 +165,45 @@ class DeleteTransactionScreen extends StatelessWidget {
 
 /// The goals or the cushion that do not have the money of a transfer any more.
 class _SavingsUsed extends StatelessWidget {
-  const _SavingsUsed({required this.data, required this.ids});
+  const _SavingsUsed({
+    required this.data,
+    required this.ids,
+    required this.savings,
+  });
 
   final UserData data;
 
   /// Of the plan items, as the server has sent them.
   final Object? ids;
 
+  /// The goals and the cushion of the plan. Null when there is no feed.
+  final List<SavingsView>? savings;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final ids = this.ids;
+    final _SavingsUsed(:ids, :savings) = this;
 
     return StreamBuilder(
       stream: data.planItems,
       builder: (_, items) {
-        final names = [
-          if (ids is List)
-            for (final item in items.data ?? const <PlanItem>[])
-              if (ids.contains(item.id)) ?planItemName(texts, item),
+        final spent = <String>[];
+        final gone = <String>[];
+
+        if (ids is List && savings != null) {
+          for (final item in items.data ?? const <PlanItem>[]) {
+            if (!ids.contains(item.id)) continue;
+
+            final isInPlan = savings.any((view) => view.itemId == item.id);
+            if (planItemName(texts, item) case final name?) {
+              (isInPlan ? spent : gone).add(name);
+            }
+          }
+        }
+
+        final reasons = [
+          if (spent.isNotEmpty) texts.savingsUsedSpent(spent.join(', ')),
+          if (gone.isNotEmpty) texts.savingsUsedGone(gone.join(', ')),
         ];
 
         return Semantics(
@@ -171,9 +212,7 @@ class _SavingsUsed extends StatelessWidget {
             tone: Tone.bad,
             title: texts.savingsUsed,
             // Null while this device does not have the items yet.
-            text: names.isEmpty
-                ? null
-                : texts.savingsUsedText(names.join(', ')),
+            text: reasons.isEmpty ? null : reasons.join('\n'),
           ),
         );
       },

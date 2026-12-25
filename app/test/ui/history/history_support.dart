@@ -6,6 +6,7 @@ import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/history/transfer_route.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -15,6 +16,14 @@ import '../entry/entry_support.dart';
 Finder became(String was, String became) => find.byWidgetPredicate(
   (widget) =>
       widget is BecameText && widget.was == was && widget.became == became,
+);
+
+/// `from → to`, with a day after it.
+Finder route(String from, String to, [String? day]) => find.byWidgetPredicate(
+  (widget) =>
+      widget is TransferRoute &&
+      widget.route == (from: from, to: to) &&
+      widget.day == day,
 );
 
 const historyLooks = [

@@ -142,7 +142,7 @@ class Ingestor {
     Transaction t,
     CurrencyRole role,
   ) async {
-    final pair = TransferMatcher.pair(
+    var pair = TransferMatcher.pair(
       state,
       t,
       apart: await findKeptApart(
@@ -159,7 +159,20 @@ class Ingestor {
       return true;
     }
 
-    final rule = await _ruleFor(db, state, t, pair, role);
+    var rule = await _ruleFor(db, state, t, pair, role);
+
+    if (pair == null && rule != null) {
+      // For a rule it is a transfer, also when the user has kept its sides apart:
+      // the money must not count on both of them.
+      pair = TransferMatcher.pair(
+        state,
+        t,
+        otherAccountId: t.amount.isNegative ? rule.toAccountId : null,
+      );
+      if (pair != null) rule = await _ruleFor(db, state, t, pair, role);
+      if (rule == null) return false;
+    }
+
     if (pair == null && rule == null) return false;
 
     final accounts = {t.accountId, ?pair?.accountId};

@@ -19,10 +19,14 @@ class TransactionLine extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.onTap,
+    this.otherAccount,
     super.key,
   });
 
   final AccountTransaction transaction;
+
+  /// Of the other side of a transfer.
+  final String? otherAccount;
 
   /// Of the account.
   final Currency currency;
@@ -59,7 +63,11 @@ class TransactionLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 WholeWords(
-                  transactionName(texts, transaction),
+                  transactionName(
+                    texts,
+                    transaction,
+                    otherAccount: otherAccount,
+                  ),
                   style: textTheme.bodyLarge!,
                 ),
                 if (note.isNotEmpty)

@@ -574,17 +574,33 @@ void main() {
     }
 
     testApp('is deleted with both sides, and says so', (tester, app) async {
-      final (debit, credit) = await addTransfer(app);
+      final (debit, credit) = await addTransfer(
+        app,
+        credit: {
+          'occurred_on': '2026-12-23',
+          'occurred_at': '2026-12-24T10:00:00.000Z',
+        },
+      );
       await openTransaction(app, '-30.00');
 
       expect(find.text('Edit'), findsNothing);
       expect(find.text('It cannot be edited'), findsOneWidget);
       expect(
         find.text(
-          'It is one side of a transfer between your accounts. If something '
-          'is wrong, delete the transfer and add it again.',
+          'They were joined automatically: the same amount left one of your '
+          'accounts and came to another one within three days. If they are '
+          'different transactions, delete them and enter both again with the '
+          'same amount and date. If the amount or an account is wrong, delete '
+          'them and enter both correctly.',
         ),
         findsOneWidget,
+      );
+      expect(find.text('Transfer to Cash'), findsOneWidget);
+      expect(find.text('Other side'), findsOneWidget);
+      expect(route('Card', 'Cash', 'Dec 23'), findsOneWidget);
+      expect(
+        tester.getSemantics(route('Card', 'Cash', 'Dec 23')).label,
+        contains('from Card to Cash, Dec 23'),
       );
 
       await app.tap(find.text('Delete'));
@@ -592,6 +608,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Delete the transfer?'), findsOneWidget);
+      expect(find.text('Transfer to Cash'), findsOneWidget);
+      expect(find.text('Transfer from Card'), findsOneWidget);
+      expect(find.text('Expense'), findsNothing);
+      expect(find.text('Income'), findsNothing);
+      expect(find.textContaining('The transfer was changed'), findsNothing);
       expect(find.textContaining('Card\n'), findsOneWidget);
       expect(find.textContaining('Cash\n'), findsOneWidget);
       expect(became('1,000.00', '1,030.00'), findsOneWidget);
@@ -616,7 +637,19 @@ void main() {
       final (:card, cash: _, savings: _) = await openFeed(app);
       final id = app.server.addTransaction(card, -3000, columns: columns);
       app.server.change();
-      await openDelete(app, '-30.00');
+      await openTransaction(app, '-30.00');
+      expect(find.text('Transfer'), findsOneWidget);
+      expect(find.text('Other side'), findsNothing);
+      expect(
+        find.text(
+          'It is one side of a transfer between your accounts. If something '
+          'is wrong, delete it and enter it correctly.',
+        ),
+        findsOneWidget,
+      );
+      await app.tap(find.text('Delete'));
+      await app.waitFor(find.byType(DeleteTransactionScreen));
+      await tester.pumpAndSettle();
 
       expect(find.text('Delete the transfer?'), findsOneWidget);
       expect(find.text('It cannot be brought back.'), findsOneWidget);
@@ -657,6 +690,63 @@ void main() {
       expect(find.text('Delete'), findsNothing);
     });
 
+    testApp('whose balances have it already says so once', (tester, app) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      for (final (account, minor) in [(card, -3000), (cash, 3000)]) {
+        app.server.addTransaction(
+          account,
+          minor,
+          at: _before,
+          columns: columns,
+        );
+      }
+      app.server.change();
+      await openDelete(app, '-30.00');
+
+      expect(find.text('Card stays 1,000.00'), findsOneWidget);
+      expect(find.text('Cash stays 200.00'), findsOneWidget);
+      expect(
+        find.text(
+          'The balance of Card is from today 10:00, that of Cash from today '
+          '10:00. Transactions before that time are in them already and do not '
+          'change them.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('in it already'), findsNothing);
+    });
+
+    testApp('that this device does not know yet: the refusal says so, then the '
+        'other side comes', (tester, app) async {
+      final (:card, :cash, savings: _) = await openFeed(app);
+      final server = app.server;
+      final debit = server.addTransaction(card, -3000);
+      server
+        ..commandRefusal = ('invalidPayload', {'field': 'payload.otherSideId'})
+        ..change();
+      await openDelete(app, '-30.00');
+      await app.tap(find.byType(FilledButton));
+
+      const changed = 'The transfer was changed on another device';
+      await app.waitFor(find.text(changed));
+      expect(find.textContaining('did not accept'), findsNothing);
+      expect(app.canSubmit, isTrue);
+
+      final credit = server.addTransaction(cash, 3000);
+      server
+        ..join(debit, credit)
+        ..commandRefusal = null
+        ..change();
+      await app.waitFor(find.text('Delete the transfer?'));
+      await tester.pumpAndSettle();
+      expect(find.text(changed), findsOneWidget);
+      expect(find.text('Transfer from Card'), findsOneWidget);
+      await app.tap(find.byType(FilledButton));
+      await app.waitFor(find.byType(HistoryScreen));
+
+      expect(payload(app), {'transactionId': debit, 'otherSideId': credit});
+    });
+
     testApp('is not deleted without a connection', (tester, app) async {
       await addTransfer(app);
       await openTransaction(app, '-30.00');
@@ -671,26 +761,48 @@ void main() {
       expect(app.server.requests, isNot(contains(_command)));
     });
 
-    testApp('whose money is spent already stays, and it says of which goal', (
+    testApp('whose money is not there any more stays, and it says why', (
       tester,
       app,
     ) async {
       await addTransfer(app);
       final euros = currencies['EUR']!;
-      final goal = app.server.addPlanVersion(
-        Goal(
-          name: 'Trip',
-          accountId: _other,
-          kind: GoalKind.asap,
-          target: Money(100000, euros),
-          contribution: Money(1000, euros),
-        ),
+      final [goal, old] = [
+        for (final name in ['Trip', 'Bike'])
+          app.server.addPlanVersion(
+            Goal(
+              name: name,
+              accountId: _other,
+              kind: GoalKind.asap,
+              target: Money(100000, euros),
+              contribution: Money(1000, euros),
+            ),
+          ),
+      ];
+      app.server.editFeed = (feed) => FeedView(
+        rev: feed.rev,
+        computedFor: feed.computedFor,
+        current: feed.current,
+        canSpend: feed.canSpend,
+        savings: [
+          SavingsView(
+            itemId: goal,
+            target: SavingsTarget.goal(goal),
+            accountId: _other,
+            accumulated: Money(0, euros),
+            size: Money(100000, euros),
+            contribution: Money(1000, euros),
+            deposited: Money(0, euros),
+            left: Money(1000, euros),
+            status: SavingsStatus.building,
+          ),
+        ],
       );
       app.server
         ..commandRefusal = (
           'savingsUsed',
           {
-            'list': [goal],
+            'list': [goal, old],
           },
         )
         ..change();
@@ -700,8 +812,10 @@ void main() {
       await app.waitFor(find.text('These savings cannot be changed any more'));
       expect(
         find.text(
-          'Trip: the money was spent or moved, or the goal is not in the plan '
-          'any more. If it was spent, undo that first.',
+          'Trip: the money has been spent already. First delete the '
+          'transaction it was spent on.\n'
+          'Bike: not in the plan any more, its money was moved. This transfer '
+          'stays as it is.',
         ),
         findsOneWidget,
       );
@@ -724,6 +838,10 @@ void main() {
       server.change();
       await app.waitFor(find.text('Delete the transfer?'));
       await tester.pumpAndSettle();
+      expect(
+        find.text('The transfer was changed on another device'),
+        findsOneWidget,
+      );
       await app.tap(find.byType(FilledButton));
       await app.waitFor(find.byType(HistoryScreen));
 

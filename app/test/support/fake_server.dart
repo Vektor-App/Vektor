@@ -59,6 +59,9 @@ class FakeServer {
   /// The rows of the first sync.
   var rows = <Map<String, Object?>>[];
 
+  /// The next recorded transaction becomes a transfer with this one.
+  String? joinWith;
+
   /// The refusal of every command.
   (String code, Map<String, Object?> params)? commandRefusal;
 
@@ -501,6 +504,14 @@ class FakeServer {
     _ => false,
   };
 
+  /// Makes a transfer of two transactions.
+  void join(String id, String otherId) {
+    for (final side in [id, otherId]) {
+      transactions[side]!['transfer_id'] =
+          '00000000-0000-4000-b009-000000000001';
+    }
+  }
+
   Object? _apply(String type, Map<String, Object?> payload) {
     switch (type) {
       case 'terminateSession':
@@ -621,9 +632,13 @@ class FakeServer {
           columns: {if (isLarge) 'kind': 'large'},
         );
         if (isLarge) addToReview(transactionId);
+
+        final otherSide = joinWith;
+        if (otherSide != null) join(transactionId, otherSide);
+        joinWith = null;
         change();
 
-        return null;
+        return {'transactionId': transactionId, 'otherSideId': ?otherSide};
       // Only the amount and the account, as if the balances were older.
       case 'editTransaction':
         final id = payload['transactionId']! as String;

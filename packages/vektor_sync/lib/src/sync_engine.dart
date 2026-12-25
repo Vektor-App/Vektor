@@ -58,6 +58,7 @@ class SyncEngine {
     required this._onWipe,
     required this._onError,
     this._onFlushed,
+    this._onSent,
   });
 
   final ApiClient _api;
@@ -76,6 +77,10 @@ class SyncEngine {
   /// Gets the report of every flush that was not ended by [stop], also of one
   /// started by [record].
   final void Function(FlushReport report)? _onFlushed;
+
+  /// Gets the answer to every command of the outbox that was applied, also while
+  /// a [stop] waits for it.
+  final void Function(Command command, CommandResult result)? _onSent;
 
   Job<void>? _syncing;
   Job<FlushReport>? _flushing;
@@ -268,6 +273,7 @@ class SyncEngine {
   Future<void> _send(Command command) async {
     final result = await _api.command(command);
     await _store.markSent(command.id, result.rev);
+    _onSent?.call(command, result);
   }
 
   Future<void> _syncAll(Job<void> job) async {

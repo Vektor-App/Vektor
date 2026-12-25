@@ -1791,6 +1791,13 @@ void main() {
     Future<void> delete(String id, [String? other]) =>
         send('deleteTransaction', {'transactionId': id, 'otherSideId': ?other});
 
+    /// The [transfers] that are not deleted.
+    Future<List<List<Object?>>> alive() => server.rows('''
+      SELECT debit_tx::text, credit_tx::text, assignment, by_rule
+      FROM transfers r WHERE EXISTS (SELECT 1 FROM transactions t
+        WHERE t.transfer_id = r.id AND t.deleted_at IS NULL)
+    ''');
+
     test('to a pot lowers it by its amount', () async {
       final debit = await record(card, -500);
       final credit = await record(savings, 500);
@@ -1862,6 +1869,174 @@ void main() {
       await spend(savings, 100);
       expect(await saved(), [100, 0, 0]);
     });
+
+    for (final isCreditFirst in [false, true]) {
+      final order = isCreditFirst ? 'the inflow first' : 'the expense first';
+
+      /// The transfer of 100 is entered, deleted and entered again; [first] is
+      /// done between the deletion and the new entry.
+      Future<List<String>> enteredAgain(Future<void> Function() first) async {
+        final debit = await record(card, -100);
+        await delete(debit, await record(savings, 100));
+        await first();
+
+        return [
+          for (final (account, euros) in [
+            if (isCreditFirst) (savings, 100),
+            (card, -100),
+            if (!isCreditFirst) (savings, 100),
+          ])
+            await record(account, euros),
+        ];
+      }
+
+      Future<void> isOne(List<int> inPots) async {
+        expect(await saved(), inPots);
+        expect(await alive(), [
+          [isNotNull, isNotNull, isNotNull, isTrue],
+        ]);
+        expect(await numbers(), [900, 500, 1100, 0, 0]);
+      }
+
+      group('and entered again, $order,', () {
+        test('is one for a rule for any account', () async {
+          await enteredAgain(saveRule);
+
+          await isOne([100, 0, 0]);
+        });
+
+        test('is one for a rule for this account', () async {
+          await enteredAgain(() => saveRule(from: card));
+
+          await isOne([100, 0, 0]);
+        });
+
+        test('is set aside once by two rules', () async {
+          await enteredAgain(() async {
+            await saveRule();
+            await saveRule(from: card, target: _pot(trip));
+          });
+
+          // As with a transfer that was never deleted.
+          await isOne(isCreditFirst ? [100, 0, 0] : [0, 100, 0]);
+        });
+
+        test('takes the side that the user has set aside', () async {
+          final debit = await record(card, -100);
+          await delete(debit, await record(savings, 100));
+          if (isCreditFirst) await record(savings, 100);
+          await recording(
+            () => send('recordTransaction', {
+              ...entry(card, -100, 'everyday'),
+              'assignment': _toSavings([(_cushion, 100)]),
+            }),
+          );
+          if (!isCreditFirst) await record(savings, 100);
+
+          expect(await saved(), [100, 0, 0]);
+          expect(await alive(), [
+            [isNotNull, isNotNull, isNotNull, isFalse],
+          ]);
+          expect(await numbers(), [900, 500, 1100, 0, 0]);
+        });
+
+        test('stays two without a rule', () async {
+          await enteredAgain(() async {});
+
+          expect(await alive(), isEmpty);
+          expect((await numbers()).last, 2);
+        });
+      });
+    }
+
+    test('and entered again is one with the account of the rule', () async {
+      Future<String> yesterday(int euros, String account) => recording(
+        () => send('recordTransaction', {
+          ...entry(account, euros, 'everyday'),
+          'occurredAt': '2026-12-23T12:00:00Z',
+        }),
+      );
+
+      await delete(await spend(card, -100), await yesterday(100, savings));
+      await delete(await spend(card, -100), await spend(cash, 100));
+      await saveRule(from: card);
+      final credit = await yesterday(100, savings);
+      // Nearer, but the rule is for another account.
+      await spend(cash, 100);
+      final debit = await spend(card, -100);
+
+      expect(await saved(), [100, 0, 0]);
+      expect((await alive()).single.sublist(0, 2), [debit, credit]);
+    });
+
+    test('and entered again takes no rule after a cancelled one', () async {
+      await saveRule(from: card);
+      await delete(await spend(card, -100), await spend(savings, 100));
+      final debit = await spend(card, -100);
+      final [[assignment]] = await server.rows(
+        "SELECT assignment FROM transfers WHERE debit_tx = '$debit'",
+      );
+      await applied(unassign(debit, assignment! as Json));
+      await delete(debit);
+      expect(await saved(), [0, 0, 0]);
+      await server.rows('DELETE FROM transfer_rules');
+      await saveRule();
+
+      // The rule for any account needs only the inflow.
+      final credit = await spend(savings, 100);
+      final [[again]] = await server.rows(
+        "SELECT assignment FROM transfers WHERE credit_tx = '$credit'",
+      );
+      await applied(unassign(credit, again! as Json));
+      await server.rows('DELETE FROM transfer_rules');
+      await saveRule(from: card);
+
+      await spend(card, -100);
+      expect(await saved(), [0, 0, 0]);
+      expect(await alive(), isEmpty);
+    });
+  });
+
+  test('a spend that took nothing from a goal that is gone can be '
+      'undone', () async {
+    final spent = await record(savings, -100);
+    await applied(assign(spent, _fromGoal(trip)));
+    expect((await events()).single, ['spent', 0, 0, 0]);
+    await send('deletePlanItem', {
+      'itemId': trip,
+      'reason': 'x',
+      'effectiveFrom': '2026-12-24',
+    });
+
+    await applied(unassign(spent, _fromGoal(trip)));
+
+    expect(await transfers(), isEmpty);
+    expect(await events(), hasLength(1));
+  });
+
+  test('a recorded transaction says which one it was joined with', () async {
+    Future<Json> result(String account, int euros, [Json more = const {}]) =>
+        send('recordTransaction', {
+          ...entry(account, euros, 'everyday'),
+          ...more,
+        }).then((result) => result! as Json);
+
+    final debit = await result(card, -30);
+    expect(debit, {'transactionId': (await transactions()).single});
+
+    final credit = await result(cash, 30);
+    expect(credit, {
+      'transactionId': isNot(debit['transactionId']),
+      'otherSideId': debit['transactionId'],
+    });
+
+    // One side that waits for the other is not joined yet.
+    final own = await result(card, -40, {
+      'assignment': _own,
+      'otherAccountId': cash,
+    });
+    expect(own.keys, ['transactionId']);
+    expect((await result(cash, 40))['otherSideId'], own['transactionId']);
   });
 
   group('two devices', () {

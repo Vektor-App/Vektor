@@ -23,8 +23,10 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'history_builder.dart';
+import 'joined_notes.dart';
 import 'transaction_line.dart';
 import 'transaction_screen.dart';
+import 'transaction_text.dart';
 
 /// Two columns: the second one is at least as wide as a phone.
 const _twoColumnsFrom =
@@ -56,7 +58,10 @@ class HistoryScreen extends StatelessWidget {
     data: data,
     timeZone: timeZone,
     title: account.name,
-    builder: _build,
+    builder: (_, shown, all) => ValueListenableBuilder(
+      valueListenable: data.joined,
+      builder: (context, _, _) => _build(context, shown, all),
+    ),
   );
 
   Widget _build(
@@ -109,6 +114,13 @@ class HistoryScreen extends StatelessWidget {
         },
       ),
       if (shown.offlineSince != null) OfflineMark(shown: shown),
+      ?joinedNotes(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        accounts: shown.accounts,
+        all: all,
+      ),
       if (shown.feed == null)
         NoFeedBlock(
           isUnreadable: shown.isUnreadable,
@@ -169,6 +181,8 @@ class HistoryScreen extends StatelessWidget {
               ? texts.today
               : dayText(context, day, today: dayOf(shown.now)),
           transactions: transactions,
+          otherAccountOf: (transaction) =>
+              otherAccountName(transaction, all, shown.accounts),
           currency: currency,
           timeZone: timeZone,
           onOpen: (transaction) => open(
@@ -290,6 +304,7 @@ class _Day extends StatelessWidget {
   const _Day({
     required this.title,
     required this.transactions,
+    required this.otherAccountOf,
     required this.currency,
     required this.timeZone,
     required this.onOpen,
@@ -297,6 +312,7 @@ class _Day extends StatelessWidget {
 
   final String title;
   final List<AccountTransaction> transactions;
+  final String? Function(AccountTransaction transaction) otherAccountOf;
   final Currency currency;
   final String timeZone;
   final ValueChanged<AccountTransaction> onOpen;
@@ -331,6 +347,7 @@ class _Day extends StatelessWidget {
               for (final transaction in transactions)
                 TransactionLine(
                   transaction: transaction,
+                  otherAccount: otherAccountOf(transaction),
                   currency: currency,
                   timeZone: timeZone,
                   onTap: () => onOpen(transaction),

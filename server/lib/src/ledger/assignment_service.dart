@@ -388,7 +388,11 @@ class AssignmentService {
           _ => 0,
         };
     final spending = {
-      for (final side in transfer.sides) side: ?await findSpending(db, side),
+      for (final side in transfer.sides)
+        if (await findSpending(db, side) case final spending?
+            // Nothing was there to take.
+            when spending.amount != 0)
+          side: spending,
     };
     final used = {
       if (transfer.assignment case ToSavings(:final splits))

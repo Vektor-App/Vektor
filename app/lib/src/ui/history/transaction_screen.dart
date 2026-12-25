@@ -7,6 +7,7 @@ import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
@@ -25,6 +26,7 @@ import 'history_road.dart';
 import 'transaction_gone.dart';
 import 'transaction_summary.dart';
 import 'transaction_text.dart';
+import 'transfer_route.dart';
 
 /// One transaction, and what was corrected in it (UC-25).
 class TransactionScreen extends StatelessWidget {
@@ -129,11 +131,21 @@ class TransactionScreen extends StatelessWidget {
                   shown.accounts,
                   transaction.accountId,
                 ),
+                otherAccount: otherAccountName(
+                  transaction,
+                  all,
+                  shown.accounts,
+                ),
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
               ),
-              _Facts(transaction: transaction),
+              _Facts(
+                transaction: transaction,
+                otherSide: otherSide,
+                accounts: shown.accounts,
+                now: shown.now,
+              ),
               if (wasInReview &&
                   (transaction.isWaiting || canUndoReview(transaction)))
                 BackToReview(
@@ -150,7 +162,9 @@ class TransactionScreen extends StatelessWidget {
                       ? texts.transferLocked
                       : texts.transactionLocked,
                   text: isDeletedWhole
-                      ? texts.transferLockedText
+                      ? otherSide == null
+                            ? texts.transferLockedAlone
+                            : texts.transferLockedText
                       : transactionLockText(texts, transaction),
                 ),
               StreamBuilder(
@@ -183,9 +197,21 @@ String _sourceText(AppLocalizations texts, BalanceSource source) =>
     };
 
 class _Facts extends StatelessWidget {
-  const _Facts({required this.transaction});
+  const _Facts({
+    required this.transaction,
+    required this.otherSide,
+    required this.accounts,
+    required this.now,
+  });
 
   final AccountTransaction transaction;
+
+  /// Of a transfer. Null when it is not known.
+  final AccountTransaction? otherSide;
+  final List<Account> accounts;
+
+  /// On the clocks of the user.
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +238,18 @@ class _Facts extends StatelessWidget {
                 ),
                 end: Text(value, style: textTheme.bodyLarge),
               ),
+          if (otherSide case final otherSide?)
+            EndLine(
+              label: texts.transferOtherSide,
+              style: textTheme.bodyMedium!.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              end: TransferRoute(
+                route: routeOf(texts, accounts, transaction, otherSide),
+                day: dayText(context, otherSide.occurredOn, today: dayOf(now)),
+                style: textTheme.bodyLarge!,
+              ),
+            ),
         ],
       ),
     );

@@ -129,6 +129,9 @@ class _Harness {
 
   /// Given to `onFlushed`.
   final reports = <FlushReport>[];
+
+  /// Given to `onSent`: the id of the command and the result.
+  final answers = <(String, Object?)>[];
   Future<void> Function() onWipe = () async {};
 
   late final store = _DiskStore(_AsyncClock(async));
@@ -161,6 +164,7 @@ class _Harness {
     },
     onError: (error, _) => errors.add(error),
     onFlushed: reports.add,
+    onSent: (command, result) => answers.add(('${command.id}', result.result)),
   );
 
   List<int> get commandTimes => [for (final (seconds, _) in commands) seconds];
@@ -565,6 +569,35 @@ void main() {
       h.async.elapse(_second);
 
       expect(h.reports.single.sent, 2);
+    });
+
+    _test('the results of the applied commands go to onSent once, also of one '
+        'that ends after a stop', (h) {
+      final replies = [
+        http.Response('{"rev": 1, "result": 1}', 200),
+        _refusal(422, 'zeroAmount'),
+        http.Response('{"rev": 2, "result": 2}', 200),
+      ];
+      h
+        ..enqueue(3)
+        ..onCommand = () async => replies.removeAt(0);
+      h.settle(h.engine.flush());
+
+      expect(h.answers, [
+        ('${testCommand(0).id}', 1),
+        ('${testCommand(2).id}', 2),
+      ]);
+
+      h.onCommand = _after(
+        _second,
+        http.Response('{"rev": 3, "result": 3}', 200),
+      );
+      unawaited(h.engine.record(testCommand(3)));
+      h.async.flushMicrotasks();
+      unawaited(h.engine.stop());
+      h.async.elapse(_second);
+
+      expect(h.answers.last, ('${testCommand(3).id}', 3));
     });
 
     _test('the report of a stopped flush does not go to onFlushed', (h) {

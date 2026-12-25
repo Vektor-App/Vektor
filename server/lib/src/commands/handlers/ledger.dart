@@ -77,7 +77,12 @@ class LedgerHandler implements CommandHandler {
       );
     }
 
-    return null;
+    final transfer = await findTransferOf(db, id);
+
+    return {
+      'transactionId': id,
+      'otherSideId': ?transfer?.sides.where((side) => side != id).firstOrNull,
+    };
   }
 
   Future<Object?> _editTransaction(ScopedDb db, EditTransaction command) async {

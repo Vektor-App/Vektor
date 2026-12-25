@@ -114,6 +114,10 @@ class UserData {
   /// else.
   final confirmedPayment = ValueNotifier<MarkPayment?>(null);
 
+  /// The transactions that were entered here and that the server has joined with
+  /// another one into a transfer, until [hideJoined].
+  final joined = ValueNotifier<List<String>>(const []);
+
   /// The records that the server has refused, until [discard].
   late final Stream<List<OutboxEntry>> refused = _db.watchRefused();
 
@@ -152,6 +156,23 @@ class UserData {
   void addSent(FlushReport report) {
     if (report.wasLongOffline) sentAfterLongOffline.value += report.sent;
   }
+
+  /// Not when the user has said that it is a transfer.
+  void addResult(Command command, CommandResult result) {
+    if (command is! RecordTransaction || command.assignment != null) return;
+
+    if (result.result case {
+      'transactionId': final String id,
+      'otherSideId': String(),
+    }) {
+      joined.value = [...joined.value, id];
+    }
+  }
+
+  void hideJoined(String id) => joined.value = [
+    for (final other in joined.value)
+      if (other != id) other,
+  ];
 
   CommandId newCommandId() => CommandId.random(_random);
 

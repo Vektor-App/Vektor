@@ -1999,7 +1999,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferLockedText =>
-      'It is one side of a transfer between your accounts. If something is wrong, delete the transfer and add it again.';
+      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.';
+
+  @override
+  String get transferLockedAlone =>
+      'It is one side of a transfer between your accounts. If something is wrong, delete it and enter it correctly.';
+
+  @override
+  String get transferName => 'Transfer';
+
+  @override
+  String transferTo(String account) {
+    return 'Transfer to $account';
+  }
+
+  @override
+  String transferFrom(String account) {
+    return 'Transfer from $account';
+  }
+
+  @override
+  String transferRoute(String from, String to) {
+    return 'from $from to $to';
+  }
+
+  @override
+  String get transferOtherSide => 'Other side';
+
+  @override
+  String transferJoined(String amount) {
+    return 'Joined into a transfer: $amount';
+  }
+
+  @override
+  String transferJoinedText(String from, String to) {
+    return 'From $from to $to. The app has found the other side by itself.';
+  }
+
+  @override
+  String get transferOpen => 'Open';
+
+  @override
+  String get transferHide => 'Hide';
+
+  @override
+  String get transferChanged => 'The transfer was changed on another device';
+
+  @override
+  String get transferChangedText =>
+      'Check what will be deleted, then press the button again.';
+
+  @override
+  String get reviewSeparate => 'They are different transactions';
+
+  @override
+  String transactionIncludedBoth(
+    String first,
+    String firstMoment,
+    String second,
+    String secondMoment,
+  ) {
+    return 'The balance of $first is from $firstMoment, that of $second from $secondMoment. Transactions before that time are in them already and do not change them.';
+  }
+
+  @override
+  String savingsUsedSpent(String items) {
+    return '$items: the money has been spent already. First delete the transaction it was spent on.';
+  }
+
+  @override
+  String savingsUsedGone(String items) {
+    return '$items: not in the plan any more, its money was moved. This transfer stays as it is.';
+  }
 
   @override
   String get transferDeleteTitle => 'Delete the transfer?';
@@ -2018,11 +2089,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savingsUsed => 'These savings cannot be changed any more';
-
-  @override
-  String savingsUsedText(String items) {
-    return '$items: the money was spent or moved, or the goal is not in the plan any more. If it was spent, undo that first.';
-  }
 
   @override
   String get transactionDeleteTitle => 'Delete the transaction?';

@@ -49,7 +49,7 @@ class BalanceEffect extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final lines = <Widget>[];
-    final notes = <String>[];
+    final included = <(String, String)>[];
 
     for (final id in {
       for (final place in was) place.accountId,
@@ -101,12 +101,10 @@ class BalanceEffect extends StatelessWidget {
       }
 
       if (hasIncluded) {
-        notes.add(
-          texts.transactionIncluded(
-            account.name,
-            momentText(context, inTimeZone(balance.asOf, timeZone), shown.now),
-          ),
-        );
+        included.add((
+          account.name,
+          momentText(context, inTimeZone(balance.asOf, timeZone), shown.now),
+        ));
       }
     }
 
@@ -122,9 +120,21 @@ class BalanceEffect extends StatelessWidget {
             child: Text(texts.transactionEffect, style: textTheme.titleMedium),
           ),
           ...lines,
-          for (final note in notes)
+          if (included.isNotEmpty)
             Text(
-              note,
+              switch (included) {
+                [(final account, final moment)] => texts.transactionIncluded(
+                  account,
+                  moment,
+                ),
+                // A transaction has one account, or two before and after.
+                _ => texts.transactionIncludedBoth(
+                  included.first.$1,
+                  included.first.$2,
+                  included.last.$1,
+                  included.last.$2,
+                ),
+              },
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),

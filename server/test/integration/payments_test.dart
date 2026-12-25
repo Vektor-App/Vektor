@@ -192,6 +192,7 @@ void main() {
       'mark': 'paid',
       'transaction_id': null,
       'carried_to': null,
+      'marked_at': '2026-12-24T12:00:00.000Z',
     });
 
     await marked('unpaid');

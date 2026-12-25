@@ -2874,7 +2874,7 @@ void main() {
             'accountId': account,
             'amount': _money(euros),
             'occurredAt': '2027-01-15T15:00:00Z',
-            'intent': 'everyday',
+            'intent': 'review',
           },
           null,
         ),

@@ -10,7 +10,6 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../feed/feed_builder.dart';
-import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_item_name.dart';
@@ -191,13 +190,8 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
       onSubmit: () => setState(() => _isUnconfirmed = false),
       onFailed: ({required isUnconfirmed}) =>
           setState(() => _isUnconfirmed = isUnconfirmed),
-      unconfirmedText: item == null ? texts.planUnconfirmed : null,
-      unconfirmedLeave: item == null
-          ? (_) => LeaveFormScreen(
-              warning: texts.potLeaveWarning,
-              text: texts.accountLeaveWarningText,
-            )
-          : null,
+      unconfirmedText: planUnconfirmed(texts, isNew: item == null),
+      unconfirmedLeave: planLeave(texts, isNew: item == null),
       finalRefusal: (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.prioritiesSaved),
       builder: (errorOf, _) => [

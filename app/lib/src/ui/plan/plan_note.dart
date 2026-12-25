@@ -6,6 +6,7 @@ import '../day_text.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../leave_form_screen.dart';
 
 /// The refusal of a change of something that another device has deleted.
 Widget? planRefusal(AppLocalizations texts, DomainError error) =>
@@ -19,6 +20,18 @@ Widget? planRefusal(AppLocalizations texts, DomainError error) =>
         ),
       )
     : null;
+
+/// After a lost answer to something new or to a change, see
+/// [CommandForm.unconfirmedText].
+String planUnconfirmed(AppLocalizations texts, {required bool isNew}) =>
+    isNew ? texts.planUnconfirmed : texts.transactionUnconfirmed;
+
+/// See [CommandForm.unconfirmedLeave].
+WidgetBuilder planLeave(AppLocalizations texts, {required bool isNew}) =>
+    (_) => LeaveFormScreen(
+      warning: isNew ? texts.potLeaveWarning : texts.payoutChangeLeave,
+      text: texts.accountLeaveWarningText,
+    );
 
 /// An item that is deleted on [day].
 class PlannedDeletion extends StatelessWidget {

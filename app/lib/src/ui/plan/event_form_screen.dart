@@ -187,14 +187,17 @@ class _EventFormScreenState extends State<EventFormScreen> {
                     reason: reason,
                   ),
       missing: missing,
-      header: (_) => item == null
-          ? BackHeader(title: texts.eventNew, subtitle: texts.eventKind)
-          : BackHeader(title: texts.eventKind, subtitle: texts.planChange),
+      header: (_) => BackHeader(
+        onBack: () => Navigator.of(context).maybePop(),
+        title: item == null ? texts.eventNew : texts.eventKind,
+        subtitle: item == null ? texts.eventKind : texts.planChange,
+      ),
       label: item == null ? texts.eventAddIt : texts.planChangeSave,
       runningLabel: item == null ? texts.accountAdding : texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
-      unconfirmedText: item == null ? texts.planUnconfirmed : null,
+      unconfirmedText: planUnconfirmed(texts, isNew: item == null),
+      unconfirmedLeave: planLeave(texts, isNew: item == null),
       finalRefusal: item == null ? null : (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.planSaved),
       secondary: item == null || deletedFrom != null

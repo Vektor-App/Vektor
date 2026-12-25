@@ -177,8 +177,15 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     final last => _payload(next(last.id)) == _payload(last),
   };
 
+  /// The main button sends [_last] again: the fields are locked, whatever they
+  /// say after a sync.
+  Command Function(CommandId id)? get _repeat =>
+      _isUnconfirmed && widget.unconfirmedText != null && _lastOther == null
+      ? (_) => _last!
+      : null;
+
   void _handleSubmit() {
-    if (widget.command case final next?) _send(next, widget.onDone);
+    if (_repeat ?? widget.command case final next?) _send(next, widget.onDone);
   }
 
   /// [onDone] is that of the button as it was when it was pressed, [other] is its
@@ -295,7 +302,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           ? texts.tryAgain
           : label;
       final onSubmit =
-          isRunning || finalRefusal != null || widget.command == null
+          isRunning ||
+              finalRefusal != null ||
+              (_repeat ?? widget.command) == null
           ? null
           : _handleSubmit;
 
@@ -315,7 +324,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
               label: mainAction.label,
               onPressed: isLocked ? null : mainAction.onPressed,
             );
-      final note = missing == null ? null : ButtonNote(missing);
+      final note = missing == null || _repeat != null
+          ? null
+          : ButtonNote(missing);
 
       final screen = ScreenLayout(
         header: widget.header(isRunning),

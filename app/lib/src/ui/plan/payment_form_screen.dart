@@ -175,14 +175,17 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                     reason: reason,
                   ),
       missing: missing,
-      header: (_) => item == null
-          ? BackHeader(title: texts.paymentNew, subtitle: texts.paymentKind)
-          : BackHeader(title: texts.paymentKind, subtitle: texts.planChange),
+      header: (_) => BackHeader(
+        onBack: () => Navigator.of(context).maybePop(),
+        title: item == null ? texts.paymentNew : texts.paymentKind,
+        subtitle: item == null ? texts.paymentKind : texts.planChange,
+      ),
       label: item == null ? texts.paymentAddIt : texts.planChangeSave,
       runningLabel: item == null ? texts.accountAdding : texts.saving,
       staysAboveKeyboard: true,
       fieldErrors: {'reason': texts.planReasonRefused},
-      unconfirmedText: item == null ? texts.planUnconfirmed : null,
+      unconfirmedText: planUnconfirmed(texts, isNew: item == null),
+      unconfirmedLeave: planLeave(texts, isNew: item == null),
       finalRefusal: item == null ? null : (error) => planRefusal(texts, error),
       onDone: () => closeWith(context, texts.planSaved),
       secondary: item == null || deletedFrom != null

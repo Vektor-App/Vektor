@@ -30,6 +30,8 @@ sealed class Template {
         skipIf: fields.optional('skipIf', readString),
         knownWords:
             fields.optional('knownWords', readList(readString)) ?? const [],
+        merchantInAnyCase:
+            fields.optional('merchantInAnyCase', readBool) ?? false,
       ),
       _ => throw fields.invalid('kind'),
     },
@@ -52,6 +54,7 @@ class NotificationTemplate extends Template {
     this.holdIf,
     this.skipIf,
     this.knownWords = const [],
+    this.merchantInAnyCase = false,
   });
 
   /// Of the banking app.
@@ -75,6 +78,11 @@ class NotificationTemplate extends Template {
   /// a word of a text can be a name.
   final List<String> knownWords;
 
+  /// The user has marked where the name of the shop is, so there it needs no
+  /// capital letters. Then a refusal that the app does not know is also taken
+  /// for a shop: only the user can accept that.
+  final bool merchantInAnyCase;
+
   @override
   Map<String, Object?> toJson() => {
     'kind': 'notification',
@@ -88,6 +96,7 @@ class NotificationTemplate extends Template {
     'holdIf': ?holdIf,
     'skipIf': ?skipIf,
     if (knownWords.isNotEmpty) 'knownWords': knownWords,
+    if (merchantInAnyCase) 'merchantInAnyCase': true,
   };
 }
 

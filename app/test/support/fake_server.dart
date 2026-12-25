@@ -16,6 +16,9 @@ class FakeServer {
 
   final users = <String, _User>{};
 
+  /// Of the last sign-in.
+  String? deviceId;
+
   /// The tokens of open sessions with their logins.
   final sessions = <String, String>{};
 
@@ -103,6 +106,10 @@ class FakeServer {
   /// The rows of the transfer rules by id.
   final transferRules = <String, Map<String, Object?>>{};
 
+  /// The rows of the templates by id, and of the apps that are read.
+  final templates = <String, Map<String, Object?>>{};
+  final notificationSources = <Map<String, Object?>>[];
+
   /// The rows of the "review" queue by id, see [addToReview].
   final reviewItems = <String, Map<String, Object?>>{};
 
@@ -125,6 +132,7 @@ class FakeServer {
   final _deletedAccounts = <String>{};
   final _deletedRules = <String>{};
   final _deletedTransfers = <String>{};
+  final _deletedTemplates = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -444,6 +452,61 @@ class FakeServer {
     };
 
     return rule;
+  }
+
+  /// Another one, or another content of the one with this [id].
+  String addTemplate(Map<String, Object?> body, {String? id}) {
+    final template =
+        id ??
+        '00000000-0000-4000-b005-${'${templates.length + _deletedTemplates.length}'.padLeft(12, '0')}';
+    templates[template] = {
+      'id': template,
+      'kind': body['kind'],
+      'body': body,
+      'version': 1,
+    };
+
+    return template;
+  }
+
+  void deleteTemplate(String id) {
+    templates.remove(id);
+    _deletedTemplates.add(id);
+
+    for (final row in notificationSources) {
+      if (row['template_id'] == id) row['template_id'] = null;
+    }
+    change();
+  }
+
+  /// The app [package] is read on a device of the user.
+  void addSource(
+    String package, {
+    required String deviceId,
+    String? appLabel,
+    String? templateId,
+    String? accountId,
+    int silenceDays = 3,
+    bool warningHidden = false,
+  }) {
+    notificationSources
+      ..removeWhere(
+        (row) => row['package'] == package && row['device_id'] == deviceId,
+      )
+      ..add({
+        'id':
+            '00000000-0000-4000-b006-${'$package$deviceId'.hashCode.toRadixString(16).padLeft(12, '0')}',
+        'device_id': deviceId,
+        'device_name': 'Phone',
+        'package': package,
+        'app_label': appLabel ?? package,
+        'template_id': templateId,
+        'account_id': accountId,
+        'chosen_at': '2026-12-24T12:00:00.000Z',
+        'last_notification_at': null,
+        'silence_days': silenceDays,
+        'warning_hidden': warningHidden,
+      });
   }
 
   /// A rule has set the amount of the transaction [id] aside, which is the only
@@ -769,10 +832,15 @@ class FakeServer {
           _upsert('review_items', id, row),
         for (final MapEntry(key: id, value: row) in transferRules.entries)
           _upsert('transfer_rules', id, row),
+        for (final MapEntry(key: id, value: row) in templates.entries)
+          _upsert('templates', id, row),
+        for (final row in notificationSources)
+          _upsert('notification_sources', row['id']! as String, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
           ('transfer_rules', _deletedRules),
+          ('templates', _deletedTemplates),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1230,6 +1298,31 @@ class FakeServer {
         change();
 
         return null;
+      case 'saveTemplate':
+        final id = addTemplate(
+          payload['template']! as Map<String, Object?>,
+          id: payload['templateId'] as String?,
+        );
+        change();
+
+        return {'templateId': id};
+      case 'deleteTemplate':
+        deleteTemplate(payload['templateId']! as String);
+
+        return null;
+      case 'saveNotificationSource':
+        addSource(
+          payload['package']! as String,
+          deviceId: deviceId!,
+          appLabel: payload['appLabel']! as String,
+          templateId: payload['templateId'] as String?,
+          accountId: payload['accountId'] as String?,
+          silenceDays: payload['silenceDays']! as int,
+          warningHidden: payload['warningHidden']! as bool,
+        );
+        change();
+
+        return null;
       default:
         throw ArgumentError.value(type, 'type');
     }
@@ -1262,6 +1355,7 @@ class FakeServer {
       return _error(401, 'wrongCredentials');
     }
 
+    deviceId = body['deviceId'] as String?;
     final token = 'token-${ended.length}-${sessions.length}-$login';
     sessions[token] = login;
 

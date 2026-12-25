@@ -105,6 +105,84 @@ void main() {
     hasMore: false,
   );
 
+  SyncBatch templates(int rev, Set<String> ids, {bool hasMore = false}) =>
+      SyncBatch(
+        rev: rev,
+        changes: [
+          for (final id in ids)
+            Change(
+              entity: 'templates',
+              id: id,
+              op: ChangeOp.upsert,
+              row: {'id': id},
+            ),
+        ],
+        hasMore: hasMore,
+      );
+
+  group('samples of a template', () {
+    test('stay in their order, each once, instead of the old ones', () async {
+      final db = await openFile();
+      await db.saveSamples(_anna, ['old']);
+      await db.saveSamples(_boris, ['other']);
+
+      await db.saveSamples(_anna, ['second', 'first', 'second']);
+
+      expect(await db.samplesOf(_anna), ['second', 'first']);
+      expect(await db.samplesOf(_boris), ['other']);
+    });
+
+    test('go with their template', () async {
+      final db = await openFile();
+      await db.applyBatch(templates(7, {_anna, _boris}));
+      await db.saveSamples(_anna, ['a']);
+      await db.saveSamples(_boris, ['b']);
+
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 8,
+          changes: [
+            Change(entity: 'templates', id: _anna, op: ChangeOp.delete),
+          ],
+          hasMore: false,
+        ),
+      );
+
+      expect(await db.samplesOf(_anna), isEmpty);
+      expect(await db.samplesOf(_boris), ['b']);
+    });
+
+    test('wait for the end of a full load', () async {
+      final db = await openFile();
+      await db.applyBatch(templates(7, {_anna, _boris}));
+      await db.saveSamples(_boris, ['b']);
+      await db.close();
+      // As after an update of the app.
+      sqlite3.open(file.path)
+        ..execute('UPDATE sync_state SET rev = 0')
+        ..close();
+
+      final again = await openFile();
+      await again.applyBatch(templates(5, {_anna}, hasMore: true));
+      expect(await again.samplesOf(_boris), ['b']);
+      await again.applyBatch(templates(7, {_boris}));
+
+      expect(await again.samplesOf(_boris), ['b']);
+    });
+
+    test('are deleted at a sign-out', () async {
+      final db = await openFile();
+      await db.saveSamples(_anna, ['a']);
+
+      await db.wipe();
+
+      expect(file.readAsStringSync(encoding: latin1), isNot(contains('_anna')));
+      final rows = sqlite3.open(file.path)..select('SELECT 1');
+      expect(rows.select('SELECT * FROM template_samples'), isEmpty);
+      rows.close();
+    });
+  });
+
   group('contract', () {
     testReplicaStore((clock) async {
       final db = await load(LocalDb(NativeDatabase.memory(), clock));
@@ -553,6 +631,41 @@ void main() {
       );
       expect(await db.select(db.transferRules).get(), hasLength(1));
     });
+
+    // 7 is v0.6.0, 10 is v0.7.0.
+    const paidOut = ['payouts', 'item_marks'];
+    for (final (version, missing) in [
+      (7, ['transfers', 'savings_events', 'transfer_rules', ...paidOut]),
+      (9, paidOut),
+      (10, <String>[]),
+    ]) {
+      test('from version $version, without the templates', () async {
+        await fill();
+        final old = sqlite3.open(file.path);
+        for (final table in [
+          ...missing,
+          'templates',
+          'notification_sources',
+          'template_samples',
+        ]) {
+          old.execute('DROP TABLE $table');
+        }
+        old
+          ..execute('PRAGMA user_version = $version')
+          ..close();
+
+        final db = await openFile();
+
+        await expectUpgraded(db);
+        await db.applyBatch(templates(7, {_anna}));
+        expect(await db.select(db.templates).get(), hasLength(1));
+        await db.saveSamples(_anna, ['Purchase 5.00']);
+        expect(await db.samplesOf(_anna), ['Purchase 5.00']);
+        for (final table in db.allTables) {
+          await db.customSelect('SELECT * FROM ${table.actualTableName}').get();
+        }
+      });
+    }
 
     test('from the version without the transactions', () async {
       await fill();

@@ -5,6 +5,8 @@ allprojects {
     }
 
     // After a dependency change: ./gradlew :app:dependencies --write-locks
+    // It leaves out releaseRuntimeClasspath of kotlin-stdlib-common, without which
+    // the release APK does not build: add it to that line by hand.
     dependencyLocking {
         lockAllConfigurations()
         // The Flutter version pins the engine; its set depends on the target platform.

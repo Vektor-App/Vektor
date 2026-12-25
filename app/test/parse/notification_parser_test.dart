@@ -1,5 +1,7 @@
 import 'package:test/test.dart';
+import 'package:vektor_app/src/parse/bank_reading.dart';
 import 'package:vektor_app/src/parse/notification_parser.dart';
+import 'package:vektor_app/src/parse/template_draft.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 final _eur = currencies['EUR']!;
@@ -293,6 +295,53 @@ void main() {
       final parsed = _parse(text, template);
       expect(parsed?.amount.minor, -500, reason: text);
       expect(parsed?.balance?.minor, 50000, reason: text);
+    }
+  });
+
+  test('a balance after the operation is not a payment', () {
+    for (final (text, amount, balance) in [
+      ('Purchase €5.00 at Grocery. Balance after payment €95.00', -500, 9500),
+      ('Card payment €5.00. Balance after payment: €95.00', -500, 9500),
+      ('Refund €5.00. New balance after refund €95.00', 500, 9500),
+      ('Покупка 500,00 €. Остаток после оплаты 95,00 €', -50000, 9500),
+      ('Оплата 500,00 €. Залишок після списання 95,00 €', -50000, 9500),
+      ('Płatność 5,00 €. Saldo po zakupu 95,00 €', -500, 9500),
+      ('Zahlung 5,00 €. Kontostand nach Zahlung 95,00 €', -500, 9500),
+    ]) {
+      final parsed = _parse(text, TemplateDraft.fromText(text));
+
+      expect(parsed?.amount.minor, amount, reason: text);
+      expect(parsed?.balance?.minor, balance, reason: text);
+    }
+
+    // Not surely the balance: a wrong sum is worse than none.
+    for (final text in [
+      'Balance after payment €95.00',
+      'Purchase. Balance after payment €95.00',
+      // The sum of the payment again, and then the balance.
+      'Purchase €5.00. Balance after payment €5.00: €95.00',
+      'Purchase €5.00. Balance after payment €5.00',
+      'Purchase €5.00. Balance after payment of €95.00',
+      'Purchase €5.00. Balance after payment €6.00, €95.00',
+      'Purchase €5.00. Fee €1.00. Balance after payment €95.00',
+      'Purchase 5. Balance after payment €95.00',
+      // What is left to spend, not what is there.
+      'Purchase €5.00. Available after payment €95.00',
+      'Purchase €5.00. Balance available for payment €95.00',
+    ]) {
+      expect(
+        _parse(
+          text,
+          const NotificationTemplate(
+            package: 'com.example.bank',
+            amount: '(?<amount>$amountRule)',
+            expenseIf: 'purchase|payment',
+            balance: '(?<balance>$amountRule)',
+          ),
+        ),
+        isNull,
+        reason: text,
+      );
     }
   });
 

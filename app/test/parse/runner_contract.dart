@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/parse/read_notification.dart';
+import 'package:vektor_app/src/parse/template_draft.dart';
+import 'package:vektor_app/src/parse/template_preview.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 /// Takes longer than anybody waits.
@@ -114,5 +116,44 @@ void testRunner(ParseRunner Function() create) {
       throwsA(isA<ParseTimeout>().having((e) => '$e', 'text', 'ParseTimeout')),
     );
     expect(await read(create(), broken, 'x'), isA<Unrecognized>());
+  });
+
+  test('the tasks give the same through a runner', () async {
+    final runner = create();
+    const text = 'Purchase 5.00 EUR, Grocery store. Balance 95.00 EUR';
+    final draft = await runner.run(
+      const DraftTask(text, package: 'com.example.bank'),
+      previewTimeout,
+    );
+
+    expect(
+      draft.toJson(),
+      TemplateDraft.fromText(text, package: 'com.example.bank').toJson(),
+    );
+    final previews = await previewSamples(
+      runner,
+      draft,
+      [text, 'Purchase 5.00 EUR'],
+      [eur],
+    );
+    expect(
+      [for (final preview in previews) preview.toJson()],
+      [
+        for (final sample in [text, 'Purchase 5.00 EUR'])
+          previewSample(draft, sample, [eur]).toJson(),
+      ],
+    );
+  });
+
+  test('S-18f a rule that is too slow is named, the app goes on', () async {
+    final [preview] = await previewSamples(
+      create(),
+      slowTemplate,
+      [slowText],
+      [eur],
+    );
+
+    expect(preview.reason, UnreadReason.tooSlow);
+    expect(preview.text, slowText);
   });
 }

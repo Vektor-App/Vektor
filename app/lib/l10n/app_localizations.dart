@@ -6662,6 +6662,786 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This savings pot is closed already, or its deletion is planned'**
   String get potCloseGone;
+
+  /// No description provided for @templates.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get templates;
+
+  /// No description provided for @templatesText.
+  ///
+  /// In en, this message translates to:
+  /// **'How the notifications of your bank are read'**
+  String get templatesText;
+
+  /// No description provided for @templatesSame.
+  ///
+  /// In en, this message translates to:
+  /// **'The same on all your devices'**
+  String get templatesSame;
+
+  /// No description provided for @templatesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet'**
+  String get templatesNone;
+
+  /// No description provided for @templatesNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.'**
+  String get templatesNoneText;
+
+  /// No description provided for @templatesNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are not read yet'**
+  String get templatesNotYet;
+
+  /// No description provided for @templatesNotYetText.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor will read them in one of the next versions. A template that you make now will be ready for it.'**
+  String get templatesNotYetText;
+
+  /// No description provided for @templatesOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates can be changed only with a connection.'**
+  String get templatesOffline;
+
+  /// No description provided for @templateNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'You will choose the account when you turn on the reading of notifications'**
+  String get templateNoAccount;
+
+  /// No description provided for @templateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get templateNew;
+
+  /// No description provided for @templateImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from a file'**
+  String get templateImport;
+
+  /// No description provided for @sampleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a notification'**
+  String get sampleTitle;
+
+  /// No description provided for @sampleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the text of a notification about a purchase and paste it here. Vektor shows what it understands before anything is saved.'**
+  String get sampleText;
+
+  /// No description provided for @sampleAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sample'**
+  String get sampleAnother;
+
+  /// No description provided for @sampleAnotherText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a cash withdrawal, an income or a refund: one template reads all notifications of the bank.'**
+  String get sampleAnotherText;
+
+  /// No description provided for @sampleField.
+  ///
+  /// In en, this message translates to:
+  /// **'Text of the notification'**
+  String get sampleField;
+
+  /// No description provided for @samplePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'The text stays on this device'**
+  String get samplePrivate;
+
+  /// No description provided for @samplePrivateText.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes neither to the server nor into a file. Only the rules made from it are saved.'**
+  String get samplePrivateText;
+
+  /// No description provided for @sampleUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this text'**
+  String get sampleUse;
+
+  /// No description provided for @sampleReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get sampleReading;
+
+  /// No description provided for @sampleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a text.'**
+  String get sampleMissing;
+
+  /// No description provided for @sampleTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This is longer than a notification. Paste only its text.'**
+  String get sampleTooLong;
+
+  /// No description provided for @sampleThere.
+  ///
+  /// In en, this message translates to:
+  /// **'This text is there already.'**
+  String get sampleThere;
+
+  /// No description provided for @sampleRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this sample'**
+  String get sampleRemove;
+
+  /// No description provided for @templateOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Template for notifications'**
+  String get templateOf;
+
+  /// No description provided for @templateForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Form'**
+  String get templateForm;
+
+  /// No description provided for @templateText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get templateText;
+
+  /// No description provided for @templateRecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'What is recognized'**
+  String get templateRecognized;
+
+  /// No description provided for @templateShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get templateShop;
+
+  /// No description provided for @templateBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get templateBalance;
+
+  /// No description provided for @templateNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'not found'**
+  String get templateNotFound;
+
+  /// No description provided for @templateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}, available'**
+  String templateAvailable(String amount);
+
+  /// No description provided for @templatePosted.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}, posted'**
+  String templatePosted(String amount);
+
+  /// No description provided for @templateIsHold.
+  ///
+  /// In en, this message translates to:
+  /// **'On hold: the bank has not posted it yet'**
+  String get templateIsHold;
+
+  /// No description provided for @unreadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recognized'**
+  String get unreadTitle;
+
+  /// No description provided for @unreadSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'The text has a word from “Skip if the text has”, so it is not a transaction.'**
+  String get unreadSkipped;
+
+  /// No description provided for @unreadTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is longer than a notification. Paste only its text.'**
+  String get unreadTooLong;
+
+  /// No description provided for @unreadNotDone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{word}” says that no money has moved. Such a notification is not recorded as a transaction.'**
+  String unreadNotDone(String word);
+
+  /// No description provided for @unreadNoAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no clear amount. Look below at what stands right before and right after it, or paste another notification.'**
+  String get unreadNoAmount;
+
+  /// No description provided for @unreadWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor does not know these words and does not guess. Tap a word and say what it means.'**
+  String get unreadWords;
+
+  /// No description provided for @unreadNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'There is one more number, and it is not clear what it means. You will enter such a transaction by hand.'**
+  String get unreadNumbers;
+
+  /// No description provided for @unreadCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount is not in {currency}, the currency of your accounts.'**
+  String unreadCurrency(String currency);
+
+  /// No description provided for @unreadSign.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not clear whether money was spent or came in. If a word says it, tap this word.'**
+  String get unreadSign;
+
+  /// No description provided for @unreadSignNone.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not clear whether money was spent or came in. You will enter such a transaction by hand.'**
+  String get unreadSignNone;
+
+  /// No description provided for @unreadUnclear.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything is clear, and a wrong amount is worse than none. You will enter such a transaction by hand.'**
+  String get unreadUnclear;
+
+  /// No description provided for @unreadSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'A rule takes too long. Make it simpler in “Text”.'**
+  String get unreadSlow;
+
+  /// No description provided for @unreadShop.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is the name of a shop'**
+  String unreadShop(String name);
+
+  /// No description provided for @wordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What does “{word}” mean?'**
+  String wordTitle(String word);
+
+  /// No description provided for @wordNotName.
+  ///
+  /// In en, this message translates to:
+  /// **'Not for names'**
+  String get wordNotName;
+
+  /// No description provided for @wordNotNameText.
+  ///
+  /// In en, this message translates to:
+  /// **'For the name of a person, a shop or a street choose the first answer: the word is then not saved. With any other answer it is saved on the server with the template.'**
+  String get wordNotNameText;
+
+  /// No description provided for @wordAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose only what it means in every notification of this bank.'**
+  String get wordAlways;
+
+  /// No description provided for @wordExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Money was spent'**
+  String get wordExpense;
+
+  /// No description provided for @wordIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Money came in'**
+  String get wordIncome;
+
+  /// No description provided for @wordNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing about the money'**
+  String get wordNothing;
+
+  /// No description provided for @wordsOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your words'**
+  String get wordsOwn;
+
+  /// No description provided for @wordsOwnText.
+  ///
+  /// In en, this message translates to:
+  /// **'They are saved on the server with the template, and are not in its file.'**
+  String get wordsOwnText;
+
+  /// No description provided for @wordRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{word}”'**
+  String wordRemove(String word);
+
+  /// No description provided for @shopMarkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Is it the name of a shop?'**
+  String get shopMarkTitle;
+
+  /// No description provided for @shopMarkText.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor will read any name in this place, also one that is not in capitals. The name itself is not saved in the template.'**
+  String get shopMarkText;
+
+  /// No description provided for @shopMarkWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'A refusal can be taken for a purchase'**
+  String get shopMarkWarning;
+
+  /// No description provided for @shopMarkWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank writes in this place that a payment has failed, in words that Vektor does not know, it will be recorded as a purchase.'**
+  String get shopMarkWarningText;
+
+  /// No description provided for @shopMarkUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Read it as a shop'**
+  String get shopMarkUse;
+
+  /// No description provided for @shopMarkCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not read'**
+  String get shopMarkCancel;
+
+  /// No description provided for @shopAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any name is read as a shop'**
+  String get shopAny;
+
+  /// No description provided for @shopAnyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Also one that is not in capitals. A refusal that Vektor does not know can be taken for a purchase.'**
+  String get shopAnyText;
+
+  /// No description provided for @shopAnyUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only clear names'**
+  String get shopAnyUndo;
+
+  /// No description provided for @templateApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get templateApp;
+
+  /// No description provided for @templateAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The package of the app, for example com.example.bank. On an Android phone you choose it from a list.'**
+  String get templateAppHint;
+
+  /// No description provided for @templateAppMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Say which app sends the notifications.'**
+  String get templateAppMissing;
+
+  /// No description provided for @templateBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Right before an amount'**
+  String get templateBefore;
+
+  /// No description provided for @templateAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Right after an amount'**
+  String get templateAfter;
+
+  /// No description provided for @templatePlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.'**
+  String get templatePlaceHint;
+
+  /// No description provided for @templateWhichBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Which balance'**
+  String get templateWhichBalance;
+
+  /// No description provided for @templateHoldIf.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a hold if the text has'**
+  String get templateHoldIf;
+
+  /// No description provided for @templateSkipIf.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip if the text has'**
+  String get templateSkipIf;
+
+  /// No description provided for @templateWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Several words with commas between them.'**
+  String get templateWordsHint;
+
+  /// No description provided for @templateByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Written by hand. Change it in “Text”.'**
+  String get templateByHand;
+
+  /// No description provided for @templateJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Text of the template'**
+  String get templateJson;
+
+  /// No description provided for @templateJsonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For those who know regular expressions. The form shows the same template.'**
+  String get templateJsonHint;
+
+  /// No description provided for @templateJsonWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a template: check the brackets, the quotes and the commas.'**
+  String get templateJsonWrong;
+
+  /// No description provided for @templateFieldsWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct this: {fields}.'**
+  String templateFieldsWrong(String fields);
+
+  /// No description provided for @templateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the template'**
+  String get templateSave;
+
+  /// No description provided for @templateSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is saved'**
+  String get templateSaved;
+
+  /// No description provided for @templateLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'The template may have been saved already'**
+  String get templateLeave;
+
+  /// No description provided for @templateGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This template was deleted on another device'**
+  String get templateGone;
+
+  /// No description provided for @templateExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to a file'**
+  String get templateExport;
+
+  /// No description provided for @templateExportText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has only this. Your accounts, amounts, samples and your own words are not in it.'**
+  String get templateExportText;
+
+  /// No description provided for @templateExportSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the file'**
+  String get templateExportSave;
+
+  /// No description provided for @templateExported.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is saved'**
+  String get templateExported;
+
+  /// No description provided for @templateNotExported.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not saved'**
+  String get templateNotExported;
+
+  /// No description provided for @templateNotExportedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another place and try again.'**
+  String get templateNotExportedText;
+
+  /// No description provided for @templateImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a template'**
+  String get templateImportTitle;
+
+  /// No description provided for @templateImportText.
+  ///
+  /// In en, this message translates to:
+  /// **'For notifications. The file has no accounts, amounts or texts.'**
+  String get templateImportText;
+
+  /// No description provided for @templateImportAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it for the account'**
+  String get templateImportAccount;
+
+  /// No description provided for @templateImportAccountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an account.'**
+  String get templateImportAccountMissing;
+
+  /// No description provided for @templateImportNoAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account first.'**
+  String get templateImportNoAccounts;
+
+  /// No description provided for @templateImportTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it on a notification of yours'**
+  String get templateImportTry;
+
+  /// No description provided for @templateImportTryText.
+  ///
+  /// In en, this message translates to:
+  /// **'Another person has made it. After it is added, open it and paste a text of your bank.'**
+  String get templateImportTryText;
+
+  /// No description provided for @templateImportThere.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a template for this app already'**
+  String get templateImportThere;
+
+  /// No description provided for @templateImportThereText.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device the new one will be used instead. The old one stays in the list.'**
+  String get templateImportThereText;
+
+  /// No description provided for @templateImportAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the template'**
+  String get templateImportAdd;
+
+  /// No description provided for @templateImported.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is added'**
+  String get templateImported;
+
+  /// No description provided for @templateImportBad.
+  ///
+  /// In en, this message translates to:
+  /// **'Template not read'**
+  String get templateImportBad;
+
+  /// No description provided for @templateImportBadText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged or made by another version. Nothing was changed.'**
+  String get templateImportBadText;
+
+  /// No description provided for @templateImportAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get templateImportAgain;
+
+  /// No description provided for @templateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the template'**
+  String get templateDelete;
+
+  /// No description provided for @templateDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the template?'**
+  String get templateDeleteTitle;
+
+  /// No description provided for @templateDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded transactions stay. New notifications of this app will go to review as unrecognized. The samples on this device are deleted too.'**
+  String get templateDeleteText;
+
+  /// No description provided for @templateDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is deleted'**
+  String get templateDeleted;
+
+  /// No description provided for @wordName.
+  ///
+  /// In en, this message translates to:
+  /// **'The name of a shop or a person'**
+  String get wordName;
+
+  /// No description provided for @nameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The word is not saved'**
+  String get nameTitle;
+
+  /// No description provided for @nameNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Names do not get into the template and do not go to the server.'**
+  String get nameNotSaved;
+
+  /// No description provided for @nameNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor cannot find the shop here'**
+  String get nameNotFound;
+
+  /// No description provided for @nameNotFoundText.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank puts it between other words, and it is not clear where the name ends. You will enter such transactions by hand. Try another notification of the bank: its order of words can be different.'**
+  String get nameNotFoundText;
+
+  /// No description provided for @nameBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the template'**
+  String get nameBack;
+
+  /// No description provided for @unreadConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'“{expense}” means an expense, and “{income}” means an income.'**
+  String unreadConflict(String expense, String income);
+
+  /// No description provided for @unreadConflictIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'“{expense}” means an expense, and you have marked “{income}” as an income. If that is wrong, remove the word below.'**
+  String unreadConflictIncome(String expense, String income);
+
+  /// No description provided for @unreadConflictExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'“{income}” means an income, and you have marked “{expense}” as an expense. If that is wrong, remove the word below.'**
+  String unreadConflictExpense(String expense, String income);
+
+  /// No description provided for @unreadConflictBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'You have marked “{expense}” as an expense and “{income}” as an income. Remove one of them below.'**
+  String unreadConflictBoth(String expense, String income);
+
+  /// No description provided for @templateUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This sample is not recognized} other{{count} samples are not recognized}}'**
+  String templateUnread(int count);
+
+  /// No description provided for @templateUnreadText.
+  ///
+  /// In en, this message translates to:
+  /// **'You will have to enter the transactions of such notifications by hand.'**
+  String get templateUnreadText;
+
+  /// No description provided for @templateCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the template'**
+  String get templateCorrect;
+
+  /// No description provided for @templateSaveAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get templateSaveAnyway;
+
+  /// No description provided for @templateNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is not saved'**
+  String get templateNotSaved;
+
+  /// No description provided for @templateNotSavedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have changed will be lost.'**
+  String get templateNotSavedText;
+
+  /// No description provided for @templateTextFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the text to go back to the form.'**
+  String get templateTextFirst;
+
+  /// No description provided for @templateAppWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'It must look like com.example.bank. It is easier to make a template on an Android phone: there you choose the app from a list.'**
+  String get templateAppWrong;
+
+  /// No description provided for @templateNotPortable.
+  ///
+  /// In en, this message translates to:
+  /// **'The template cannot be shared yet'**
+  String get templateNotPortable;
+
+  /// No description provided for @templateNotPortableText.
+  ///
+  /// In en, this message translates to:
+  /// **'Your word “{word}” is in a rule that is written by hand. Take it out of the rule in “Text”.'**
+  String templateNotPortableText(String word);
+
+  /// No description provided for @templateSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the template?'**
+  String get templateSaveTitle;
 }
 
 class _AppLocalizationsDelegate

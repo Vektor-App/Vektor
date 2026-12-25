@@ -306,4 +306,133 @@ void main() {
     ));
     expect(await data.balances.first, isEmpty);
   });
+
+  group('a template', () {
+    const template = NotificationTemplate(
+      package: 'com.bank',
+      amount: r'(?<amount>\d+)',
+    );
+    late UserData data;
+    late String card;
+
+    setUp(() async {
+      server.deviceId = annaDevice;
+      card = server.addAccount('Card');
+      data = UserData(db, engine, clock, SeededRandomSource(1));
+      unawaited(engine.run());
+      addTearDown(engine.stop);
+      await data.settings.firstWhere((settings) => settings != null);
+    });
+
+    Future<void> import(SaveTemplate command) => data.importTemplate(
+      command,
+      appLabel: 'Bank',
+      accountId: card,
+      device: DeviceId.parse(annaDevice),
+    );
+
+    test('is saved without its samples, which stay here', () async {
+      await data.saveTemplate(
+        SaveTemplate(data.newCommandId(), template: template),
+        ['Purchase 5.00 at Anna'],
+      );
+
+      final saved = (await data.templates.first).single;
+      expect(saved.template.toJson(), template.toJson());
+      expect(await data.samplesOf(saved.id), ['Purchase 5.00 at Anna']);
+      expect('${server.applied}', isNot(contains('Anna')));
+    });
+
+    test('that is saved again keeps its id and gets other samples', () async {
+      final id = server.addTemplate(template.toJson());
+      server.change();
+      await data.templates.firstWhere((templates) => templates.isNotEmpty);
+
+      await data.saveTemplate(
+        SaveTemplate(data.newCommandId(), templateId: id, template: template),
+        ['5.00'],
+      );
+
+      expect((await data.templates.first).single.id, id);
+      expect(await data.samplesOf(id), ['5.00']);
+    });
+
+    test('from a file is used for the app and the account', () async {
+      await import(SaveTemplate(data.newCommandId(), template: template));
+
+      final id = (await data.templates.first).single.id;
+      expect((await data.notificationSources.first).single, (
+        deviceId: annaDevice,
+        package: 'com.bank',
+        appLabel: 'Bank',
+        templateId: id,
+        accountId: card,
+        silenceDays: 3,
+        warningHidden: false,
+      ));
+    });
+
+    test('from a file keeps when to warn of the app', () async {
+      server
+        ..addSource('com.bank', deviceId: annaDevice, silenceDays: 14)
+        ..addSource('com.bank', deviceId: 'another', silenceDays: 30)
+        ..change();
+      await data.notificationSources.firstWhere((all) => all.isNotEmpty);
+
+      await import(SaveTemplate(data.newCommandId(), template: template));
+
+      final sources = await data.notificationSources.first;
+      expect(
+        {for (final source in sources) source.deviceId: source.silenceDays},
+        {annaDevice: 14, 'another': 30},
+      );
+    });
+
+    test('from a file takes nothing from another device', () async {
+      server
+        ..addSource('com.bank', deviceId: 'another', silenceDays: 30)
+        ..change();
+      await data.notificationSources.firstWhere((all) => all.isNotEmpty);
+
+      await import(SaveTemplate(data.newCommandId(), template: template));
+
+      final sources = await data.notificationSources.first;
+      expect(
+        {for (final source in sources) source.deviceId: source.silenceDays},
+        {annaDevice: defaultSilenceDays, 'another': 30},
+      );
+    });
+
+    test('from a file is added once when the first try has failed', () async {
+      final command = SaveTemplate(data.newCommandId(), template: template);
+      server.losesAnswerTo = 'POST /v1/commands';
+      await expectLater(import(command), throwsA(isA<ServerUnavailable>()));
+      await data.settings.first;
+
+      await import(command);
+
+      expect(await data.templates.first, hasLength(1));
+      expect(await data.notificationSources.first, hasLength(1));
+    });
+
+    test('that another device has deleted is deleted', () async {
+      server.commandRefusal = ('notFound', const {});
+
+      await data.submit(
+        DeleteTemplate(data.newCommandId(), templateId: annaDevice),
+      );
+    });
+
+    test('of a kind of a newer version is left out', () async {
+      server
+        ..addTemplate(const {'kind': 'statement'})
+        ..addTemplate(template.toJson())
+        ..change();
+
+      final templates = await data.templates.firstWhere(
+        (all) => all.isNotEmpty,
+      );
+      expect(templates, hasLength(1));
+    });
+  });
 }

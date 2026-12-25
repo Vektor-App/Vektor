@@ -91,6 +91,27 @@ test('a browser that keeps no data gets an explanation', async ({ page }) => {
   await expect(page.getByText('does not let Vektor keep data')).toBeVisible();
 });
 
+test('a file is read, understood in a worker and saved', async ({ page }) => {
+  await page.goto(`${url}/?files`);
+  await showText(page);
+  await expect(page.getByText('No file')).toBeVisible();
+
+  const text = 'Purchase 23.60 EUR';
+  const chooser = page.waitForEvent('filechooser');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Open' }).click();
+  await (await chooser).setFiles({
+    name: 'bank.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  });
+
+  await expect(page.getByText('Amount: -2360')).toBeVisible();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('copy.json');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe(text);
+});
+
 /** Which fonts the page loads, and which pages have a character without one. */
 const watchFonts = (page: Page) => {
   const fonts: string[] = [];

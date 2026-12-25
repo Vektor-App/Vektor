@@ -15,6 +15,7 @@ NotificationTemplate _template({
   String? holdIf = 'on hold',
   String? skipIf = 'code',
   List<String> knownWords = const ['Achat'],
+  bool merchantInAnyCase = true,
 }) => NotificationTemplate(
   package: package,
   amount: amount,
@@ -26,6 +27,7 @@ NotificationTemplate _template({
   holdIf: holdIf,
   skipIf: skipIf,
   knownWords: knownWords,
+  merchantInAnyCase: merchantInAnyCase,
 );
 
 Map<String, Object?> _save(Object? template, {Object? templateId}) => {
@@ -45,6 +47,14 @@ void main() {
     for (final (name, template, field) in [
       ('no app', _template(package: ' '), 'package'),
       ('half of a character', _template(package: 'a\uD800'), 'package'),
+      // It gets into the name of a file.
+      ('a path', _template(package: '../com.bank'), 'package'),
+      ('one part', _template(package: 'bank'), 'package'),
+      ('a line break', _template(package: 'com.bank\n'), 'package'),
+      ('a direction', _template(package: 'com.\u202Ebank'), 'package'),
+      ('a letter', _template(package: 'com.банк'), 'package'),
+      ('a digit first', _template(package: 'com.1bank'), 'package'),
+      ('a long app', _template(package: 'com.${'a' * 200}'), 'package'),
       ('no amount', _template(amount: ' '), 'amount'),
       ('not a regex', _template(amount: '(?<amount>'), 'amount'),
       ('no named group', _template(amount: r'Purchase (\d+)'), 'amount'),
@@ -64,6 +74,9 @@ void main() {
       ('half of a character', _template(knownWords: ['a\uD800']), 'knownWords'),
       ('two words', _template(knownWords: ['Anna Sample']), 'knownWords'),
       ('a number', _template(knownWords: ['A1']), 'knownWords'),
+      // It gets into the rules.
+      ('a rule', _template(knownWords: ['Anna|Bank']), 'knownWords'),
+      ('a dot', _template(knownWords: ['Anna.']), 'knownWords'),
       (
         'too many words',
         _template(knownWords: List.filled(51, 'a')),
@@ -104,6 +117,18 @@ void main() {
       expect(TemplateValidator.validate(template), isEmpty);
       expect(template.balanceKind, BalanceKind.available);
       expect(TemplateValidator.validate(_template()), isEmpty);
+    });
+
+    test('the apps and the words that there are can be saved', () {
+      expect(
+        TemplateValidator.validate(
+          _template(
+            package: 'com.Example_1.bank2',
+            knownWords: ["d'accord", 'l’or', 'top-up', 'Їжак', 'e\u0301'],
+          ),
+        ),
+        isEmpty,
+      );
     });
 
     test('a hostile regex is only read, not run', () {
@@ -160,6 +185,10 @@ void main() {
           'payload.template.knownWords[0]',
         ),
         ({...body, 'balanceKind': 'x'}, 'payload.template.balanceKind'),
+        (
+          {...body, 'merchantInAnyCase': 'yes'},
+          'payload.template.merchantInAnyCase',
+        ),
         ({...body, 'holdIf': long}, 'payload.template'),
         // The limit is in bytes.
         (
@@ -209,7 +238,10 @@ void main() {
         TemplateExport.toPortable(_template()),
       );
 
-      expect(template.toJson(), _template(knownWords: []).toJson());
+      expect(
+        template.toJson(),
+        _template(knownWords: [], merchantInAnyCase: false).toJson(),
+      );
     });
 
     test('S-18b a corrupted or incompatible file is not read', () {
@@ -231,6 +263,15 @@ void main() {
             ...good,
             'knownWords': ['Anna'],
           }),
+        ),
+        (
+          'a risk that this user has not accepted',
+          jsonEncode({...good, 'merchantInAnyCase': true}),
+        ),
+        (
+          'deep in a field',
+          jsonEncode(good)
+              .replaceFirst('"on hold"', '${'[' * 5000}${']' * 5000}'),
         ),
         ('a wrong type', jsonEncode({...good, 'amount': 5})),
         ('a broken rule', jsonEncode({...good, 'amount': '('})),

@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'bank_reading.dart';
 import 'bank_words.dart';
 import 'notification_parser.dart';
+import 'template_preview.dart';
 
 /// A template from one text of a bank. Of the text only the known words of banks
 /// get into it (T-I1), so no name and no number does. What is not found or not
@@ -43,7 +44,7 @@ abstract final class TemplateDraft {
       merchant: merchant,
       balance: _numberRule(bank, balance ?? amount, 'balance'),
       // The next text of the bank can have one.
-      holdIf: 'on hold|pending|холд',
+      holdIf: _hold,
     );
     final currency = currencies[amount.currencies?.firstOrNull ?? 'EUR']!;
     // Nothing that the user could add would make it clear.
@@ -54,6 +55,71 @@ abstract final class TemplateDraft {
 
     return isUnclear ? empty : template;
   }
+
+  /// Where [fromText] finds nothing: every number, with the known words. The
+  /// parser still reads only a text where everything is clear.
+  static NotificationTemplate anyNumber({String package = ''}) =>
+      NotificationTemplate(
+        package: package,
+        amount: '(?<amount>$amountRule)',
+        expenseIf: expenseRule,
+        incomeIf: incomeRule,
+        merchant: '(?:$_afterWord$_name',
+        balance: '(?<balance>$amountRule)',
+        holdIf: _hold,
+      );
+
+  /// The [template] that reads the name of the shop in this place of the texts,
+  /// in any letters. The place is right after the amount, or a line or a sentence
+  /// of its own. Null when no word that the app does not know is there.
+  static ShopMark? markShop(NotificationTemplate template, String text) {
+    final bank = BankText.of(text);
+    final amount = bank?.take(template.amount, 'amount', isBalance: false);
+    if (bank == null || amount == null) return null;
+
+    final sum = _sumRule(bank, amount);
+    for (final place in [
+      '$sum ',
+      '$sum[,;.]\\s+',
+      '$sum\\n',
+      r'^(?=[^\n.]+(?:\n|\. ))',
+      r'\.\s+',
+      r'\n',
+    ]) {
+      final marked = _withMerchant(
+        template,
+        _withPlace(template.merchant, place),
+      );
+      final span = bank.takeMerchant(marked.merchant!, inAnyCase: true);
+      final before = NotificationParser.unknownWords(template, text);
+
+      if (span != null &&
+          NotificationParser.unknownWords(marked, text).length <
+              before.length) {
+        return (
+          name: bank.plain.substring(span.start, span.end),
+          template: marked,
+        );
+      }
+    }
+
+    return null;
+  }
+
+  static NotificationTemplate _withMerchant(
+    NotificationTemplate template,
+    String merchant,
+  ) => Template.fromJson({
+    ...template.toJson(),
+    'merchant': merchant,
+    'merchantInAnyCase': true,
+  }) as NotificationTemplate;
+
+  /// One more place for a [rule] of this class. Any other one is replaced.
+  static String _withPlace(String? rule, String place) =>
+      rule != null && rule.startsWith('(?:') && rule.endsWith(_name)
+      ? '${rule.substring(0, rule.length - _name.length)}|$place$_name'
+      : '(?:$_afterWord|$place$_name';
 
   /// Every number with the same currency, or every one if there is none: the
   /// parser tells an amount from a balance by the words, so one template reads a
@@ -77,22 +143,33 @@ abstract final class TemplateDraft {
   /// After a word such as `at`, or else also beside the amount, if the shop of
   /// this text is there. It ends where the parser says.
   static String _merchantRule(BankText bank, BankNumber amount) {
-    String rule([String beside = '']) =>
-        '(?:\\b(?:$_beforeName)\\b:?\\s+$beside)(?<merchant>(?![\\d(]).+)';
+    String rule([String beside = '']) => '(?:$_afterWord$beside$_name';
 
     final (left, right) = _currencyOf(bank, amount);
     if (bank.takeMerchant(rule()) != null || left.isEmpty && right.isEmpty) {
       return rule();
     }
 
-    final sum =
-        '${RegExp.escape(left)}\\s*$amountRule\\s*${RegExp.escape(right)}';
+    final sum = _sumRule(bank, amount);
 
     return [
           for (final mark in [' ', r'[,;.]\s+', r'\n']) rule('|$sum$mark'),
         ].where((rule) => bank.takeMerchant(rule) != null).firstOrNull ??
         rule();
   }
+
+  static String _sumRule(BankText bank, BankNumber number) {
+    final (left, right) = _currencyOf(bank, number);
+
+    return '${RegExp.escape(left)}\\s*$amountRule\\s*${RegExp.escape(right)}';
+  }
+
+  static const _hold = 'on hold|pending|холд';
+
+  static final _afterWord = '\\b(?:$_beforeName)\\b:?\\s+';
+
+  /// The end of the rule: the group before it is closed here.
+  static const _name = r')(?<merchant>(?![\d(]).+)';
 
   static final _beforeName = [
     for (final MapEntry(key: word, value: kind) in bankWords.entries)

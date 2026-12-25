@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
 import '../../local/settings.dart';
 import '../accounts/accounts_screen.dart';
 import '../app_card.dart';
+import '../app_scope.dart';
 import '../auth/devices_screen.dart';
 import '../entry.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
 import '../theme.dart';
+import '../templates/templates_screen.dart';
 import 'sign_out_screen.dart';
 
 class MoreSection extends StatelessWidget {
@@ -17,6 +20,34 @@ class MoreSection extends StatelessWidget {
 
   final Session session;
   final Settings settings;
+
+  Future<Map<String, String>> _appLabels(
+    NotificationChannel? notifications,
+  ) async {
+    try {
+      return {
+        for (final AppInfo(:package, :appLabel)
+            in await notifications?.listApps() ?? const <AppInfo>[])
+          package: appLabel,
+      };
+    } on Exception {
+      return const {};
+    }
+  }
+
+  void _handleTemplates(BuildContext context) {
+    final appLabels = _appLabels(AppScope.of(context).notifications);
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TemplatesScreen(
+          session: session,
+          currency: settings.primaryCurrency!,
+          appLabels: appLabels,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +86,11 @@ class MoreSection extends StatelessWidget {
             child: Column(
               spacing: AppSpace.inline,
               children: [
+                Entry(
+                  title: texts.templates,
+                  text: texts.templatesText,
+                  onTap: () => _handleTemplates(context),
+                ),
                 Entry(
                   title: texts.settings,
                   onTap: () => Navigator.of(context).push(

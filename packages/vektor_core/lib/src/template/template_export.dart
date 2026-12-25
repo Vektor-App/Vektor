@@ -19,7 +19,8 @@ abstract final class TemplateExport {
   static const _version = 1;
 
   /// Only what is named here gets into the file, so a new field of a template
-  /// cannot leak (T-I5). Without `knownWords`: one of them can be a name.
+  /// cannot leak (T-I5). Without `knownWords`: one of them can be a name. Without
+  /// `merchantInAnyCase`: its risk is accepted by each user.
   static String toPortable(Template template) =>
       const JsonEncoder.withIndent('  ').convert({
         'vektorTemplate': _version,
@@ -48,7 +49,8 @@ abstract final class TemplateExport {
     try {
       final json = {...jsonDecode(text) as Map<String, Object?>};
       if (json.remove('vektorTemplate') != _version ||
-          json.containsKey('knownWords')) {
+          json.containsKey('knownWords') ||
+          json.containsKey('merchantInAnyCase')) {
         throw const TemplateUnreadable();
       }
 

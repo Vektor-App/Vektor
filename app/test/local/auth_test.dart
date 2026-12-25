@@ -11,6 +11,7 @@ import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/session_prefs.dart';
 import 'package:vektor_app/src/local/sign_out.dart';
+import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
@@ -32,6 +33,7 @@ void main() {
   late TestStorage storage;
   late FakeServer server;
   late List<String> log;
+  late FakeFileAccess files;
 
   setUp(() {
     storage = TestStorage();
@@ -39,6 +41,7 @@ void main() {
       ..users['anna'] = (password: _password, isTemporary: false)
       ..users['boris'] = (password: _password, isTemporary: false);
     log = [];
+    files = FakeFileAccess();
     final print = debugPrint;
     debugPrint = (message, {wrapWidth}) => log.add('$message');
     addTearDown(() => debugPrint = print);
@@ -51,6 +54,7 @@ void main() {
       server.client,
       FakeClock(DateTime.utc(2026, 12, 24)),
       _random,
+      files.deleteCopies,
     );
     await auth.open();
     addTearDown(() async {
@@ -139,9 +143,11 @@ void main() {
       // The record waits for the next sign-in.
       expect(storage.databases, isNotEmpty);
       server.isOnline = true;
+      expect(files.deletions, 0);
       await auth.signOut(confirmedUnsent: true);
       expect(auth.state, isA<SignedOut>());
       expect(storage.databases, isEmpty);
+      expect(files.deletions, 1);
     });
 
     // A password may have been typed into the field of the login.
@@ -250,6 +256,7 @@ void main() {
         await become<SignedOut>(await start());
 
         final isKept = reason == 'sessionExpired';
+        expect(files.deletions, isKept ? 0 : 1);
         expect(storage.databases, isKept ? isNotEmpty : isEmpty);
         expect(storage.keyring, isEmpty);
       }

@@ -126,11 +126,14 @@ class WipeFailed extends AuthState {
 
 /// Who is signed in. Opens, syncs and closes the data of one user at a time.
 class Auth {
-  Auth(this._http, this._clock, this._random);
+  Auth(this._http, this._clock, this._random, this._deleteFiles);
 
   final http.Client _http;
   final Clock _clock;
   final RandomSource _random;
+
+  /// Of the user, outside of the database.
+  final Future<void> Function() _deleteFiles;
 
   /// Null until they could be opened.
   SessionPrefs? _prefs;
@@ -354,7 +357,7 @@ class Auth {
         api: api,
         engine: engine,
         countUnsent: db.countUnsent,
-        wipe: db.wipe,
+        wipe: () => _wipeWith(db.wipe),
       ),
     );
   }
@@ -363,8 +366,14 @@ class Auth {
     prefs: prefs,
     api: _apiOf(prefs),
     countUnsent: () async => null,
-    wipe: () => LocalDb.deleteUnopened(prefs.serverUrl!, prefs.login!),
+    wipe: () =>
+        _wipeWith(() => LocalDb.deleteUnopened(prefs.serverUrl!, prefs.login!)),
   );
+
+  Future<void> _wipeWith(Future<void> Function() wipe) async {
+    await _deleteFiles();
+    await wipe();
+  }
 
   ApiClient _apiOf(SessionPrefs prefs) =>
       ApiClient(prefs.serverUrl!.uri, _http, token: prefs.token);

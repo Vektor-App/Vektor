@@ -26,6 +26,7 @@ class CommandForm extends StatefulWidget {
     required this.runningLabel,
     required this.builder,
     this.missing,
+    this.confirm,
     this.send,
     this.fieldErrors = const {},
     this.finalRefusal,
@@ -55,6 +56,10 @@ class CommandForm extends StatefulWidget {
 
   /// What to fill in before there is a [command], shown at the button.
   final String? missing;
+
+  /// Asks before the main button sends its command, but not before it sends the
+  /// same one again. False: it is not sent.
+  final Future<bool> Function()? confirm;
 
   /// [UserData.submit] by default.
   final Future<void> Function(Command command)? send;
@@ -159,6 +164,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   /// The answer to [_last] was lost: it may have been applied.
   var _isUnconfirmed = false;
   var _isDone = false;
+  var _isConfirming = false;
 
   /// The fields still hold what was sent last.
   bool get _isSame => switch (widget.command) {
@@ -184,7 +190,16 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       ? (_) => _last!
       : null;
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (widget.confirm case final confirm? when !_isUnconfirmed) {
+      if (_isConfirming) return;
+
+      _isConfirming = true;
+      final isConfirmed = await confirm();
+      _isConfirming = false;
+      if (!mounted || !isConfirmed) return;
+    }
+
     if (_repeat ?? widget.command case final next?) _send(next, widget.onDone);
   }
 

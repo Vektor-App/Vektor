@@ -22,8 +22,7 @@ abstract final class TemplateValidator {
       :final knownWords,
     ) =>
       [
-        if (!isName(package) || !_canBeStored(package))
-          const FieldError('package'),
+        if (!isPackage(package)) const FieldError('package'),
         for (final (field, rule, group) in [
           ('amount', amount, 'amount'),
           ('expenseIf', expenseIf, null),
@@ -39,8 +38,18 @@ abstract final class TemplateValidator {
       ],
   };
 
-  static bool _isWord(String word) =>
-      isName(word) && _canBeStored(word) && !word.contains(RegExp(r'\s|\d'));
+  /// The name of an Android app. It gets into the name of a file and into the
+  /// lists of the app.
+  static bool isPackage(String text) => isName(text) && _package.hasMatch(text);
+
+  static final _package = RegExp(
+    r'^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$',
+  );
+
+  /// It gets into the rules, so it has no character that means something there.
+  static bool _isWord(String word) => isName(word) && _word.hasMatch(word);
+
+  static final _word = RegExp(r"^[\p{L}\p{M}'’-]+$", unicode: true);
 
   static bool _isRule(String rule, String? group) {
     if (rule.trim().isEmpty || !_canBeStored(rule)) return false;

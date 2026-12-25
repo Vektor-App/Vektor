@@ -4093,4 +4093,467 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get potCloseGone =>
       'Эта копилка уже закрыта, или запланировано её удаление';
+
+  @override
+  String get templates => 'Шаблоны';
+
+  @override
+  String get templatesText => 'Как читать уведомления вашего банка';
+
+  @override
+  String get templatesSame => 'Одни и те же на всех ваших устройствах';
+
+  @override
+  String get templatesNone => 'Шаблонов пока нет';
+
+  @override
+  String get templatesNoneText =>
+      'Шаблон говорит приложению, где в уведомлениях вашего банка сумма, магазин и остаток. Вставьте одно из них, и Vektor сделает по нему шаблон.';
+
+  @override
+  String get templatesNotYet => 'Уведомления пока не читаются';
+
+  @override
+  String get templatesNotYetText =>
+      'Vektor начнёт читать их в одной из следующих версий. Шаблон, который вы сделаете сейчас, будет готов к этому.';
+
+  @override
+  String get templatesOffline =>
+      'Шаблоны можно менять только при соединении с сервером.';
+
+  @override
+  String get templateNoAccount =>
+      'Счёт выберете, когда включите чтение уведомлений';
+
+  @override
+  String get templateNew => 'Новый шаблон';
+
+  @override
+  String get templateImport => 'Загрузить из файла';
+
+  @override
+  String get sampleTitle => 'Вставьте уведомление';
+
+  @override
+  String get sampleText =>
+      'Скопируйте текст уведомления о покупке и вставьте сюда. Vektor покажет, что он понял, до того как что-то сохранить.';
+
+  @override
+  String get sampleAnother => 'Другой пример';
+
+  @override
+  String get sampleAnotherText =>
+      'Вставьте снятие наличных, поступление или возврат: один шаблон читает все уведомления банка.';
+
+  @override
+  String get sampleField => 'Текст уведомления';
+
+  @override
+  String get samplePrivate => 'Текст остаётся на этом устройстве';
+
+  @override
+  String get samplePrivateText =>
+      'Он не уходит ни на сервер, ни в файл. Сохраняются только правила, сделанные по нему.';
+
+  @override
+  String get sampleUse => 'Взять этот текст';
+
+  @override
+  String get sampleReading => 'Читаю';
+
+  @override
+  String get sampleMissing => 'Вставьте текст.';
+
+  @override
+  String get sampleTooLong =>
+      'Это длиннее уведомления. Вставьте только его текст.';
+
+  @override
+  String get sampleThere => 'Этот текст уже есть.';
+
+  @override
+  String get sampleRemove => 'Убрать этот пример';
+
+  @override
+  String get templateOf => 'Шаблон для уведомлений';
+
+  @override
+  String get templateForm => 'Форма';
+
+  @override
+  String get templateText => 'Текст';
+
+  @override
+  String get templateRecognized => 'Что распознано';
+
+  @override
+  String get templateShop => 'Магазин';
+
+  @override
+  String get templateBalance => 'Остаток';
+
+  @override
+  String get templateNotFound => 'не найден';
+
+  @override
+  String templateAvailable(String amount) {
+    return '$amount, доступно';
+  }
+
+  @override
+  String templatePosted(String amount) {
+    return '$amount, проведено';
+  }
+
+  @override
+  String get templateIsHold => 'Заблокировано: банк ещё не провёл операцию';
+
+  @override
+  String get unreadTitle => 'Не распознано';
+
+  @override
+  String get unreadSkipped =>
+      'В тексте есть слово из поля «Пропускать, если в тексте есть», поэтому это не операция.';
+
+  @override
+  String get unreadTooLong =>
+      'Текст длиннее уведомления. Вставьте только его текст.';
+
+  @override
+  String unreadNotDone(String word) {
+    return '«$word» говорит, что деньги не списаны и не зачислены. Такое уведомление операцией не станет.';
+  }
+
+  @override
+  String get unreadNoAmount =>
+      'Нет понятной суммы. Проверьте ниже, что стоит прямо перед ней и сразу после неё, или вставьте другое уведомление.';
+
+  @override
+  String get unreadWords =>
+      'Vektor не знает этих слов и не угадывает. Нажмите на слово и скажите, что оно значит.';
+
+  @override
+  String get unreadNumbers =>
+      'Есть ещё одно число, и непонятно, что оно значит. Такую операцию вы введёте вручную.';
+
+  @override
+  String unreadCurrency(String currency) {
+    return 'Сумма не в валюте ваших счетов ($currency).';
+  }
+
+  @override
+  String get unreadSign =>
+      'Непонятно, это расход или поступление. Если об этом говорит какое-то слово, нажмите на него.';
+
+  @override
+  String get unreadSignNone =>
+      'Непонятно, это расход или поступление. Такую операцию вы введёте вручную.';
+
+  @override
+  String get unreadUnclear =>
+      'Понятно не всё, а неверная сумма хуже никакой. Такую операцию вы введёте вручную.';
+
+  @override
+  String get unreadSlow =>
+      'Правило работает слишком долго. Упростите его в «Тексте».';
+
+  @override
+  String unreadShop(String name) {
+    return '«$name» — название магазина';
+  }
+
+  @override
+  String wordTitle(String word) {
+    return 'Что значит «$word»?';
+  }
+
+  @override
+  String get wordNotName => 'Не для имён';
+
+  @override
+  String get wordNotNameText =>
+      'Для имени человека, названия магазина или улицы выберите первый ответ: тогда слово не сохранится. С любым другим ответом оно сохранится на сервере вместе с шаблоном.';
+
+  @override
+  String get wordAlways =>
+      'Выбирайте только то, что слово значит в каждом уведомлении этого банка.';
+
+  @override
+  String get wordExpense => 'Деньги потрачены';
+
+  @override
+  String get wordIncome => 'Деньги пришли';
+
+  @override
+  String get wordNothing => 'Ничего о деньгах';
+
+  @override
+  String get wordsOwn => 'Ваши слова';
+
+  @override
+  String get wordsOwnText =>
+      'Они сохраняются на сервере вместе с шаблоном, а в файл не попадают.';
+
+  @override
+  String wordRemove(String word) {
+    return 'Убрать «$word»';
+  }
+
+  @override
+  String get shopMarkTitle => 'Это название магазина?';
+
+  @override
+  String get shopMarkText =>
+      'Vektor будет читать на этом месте любое название, даже написанное строчными буквами. Само название в шаблоне не сохраняется.';
+
+  @override
+  String get shopMarkWarning => 'Отказ можно принять за покупку';
+
+  @override
+  String get shopMarkWarningText =>
+      'Если банк напишет на этом месте, что оплата не прошла, словами, которых Vektor не знает, она запишется как покупка.';
+
+  @override
+  String get shopMarkUse => 'Читать как магазин';
+
+  @override
+  String get shopMarkCancel => 'Не читать';
+
+  @override
+  String get shopAny => 'Любое название читается как магазин';
+
+  @override
+  String get shopAnyText =>
+      'Даже написанное строчными буквами. Отказ, которого Vektor не знает, можно принять за покупку.';
+
+  @override
+  String get shopAnyUndo => 'Читать только явные названия';
+
+  @override
+  String get templateApp => 'Приложение';
+
+  @override
+  String get templateAppHint =>
+      'Имя пакета приложения, например com.example.bank. На телефоне с Android его можно выбрать из списка.';
+
+  @override
+  String get templateAppMissing =>
+      'Укажите, какое приложение присылает уведомления.';
+
+  @override
+  String get templateBefore => 'Прямо перед суммой';
+
+  @override
+  String get templateAfter => 'Сразу после суммы';
+
+  @override
+  String get templatePlaceHint =>
+      'Например, знак валюты. В «Покупка €5,00» это «€» перед суммой, в «Покупка 5,00 EUR» это «EUR» после неё. Если его нет, оставьте пустым. Для остатка то же самое.';
+
+  @override
+  String get templateWhichBalance => 'Какой остаток';
+
+  @override
+  String get templateHoldIf => 'Сумма только заблокирована, если в тексте есть';
+
+  @override
+  String get templateSkipIf => 'Пропускать, если в тексте есть';
+
+  @override
+  String get templateWordsHint => 'Несколько слов через запятую.';
+
+  @override
+  String get templateByHand => 'Написано вручную. Меняйте в «Тексте».';
+
+  @override
+  String get templateJson => 'Текст шаблона';
+
+  @override
+  String get templateJsonHint =>
+      'Для тех, кто знает регулярные выражения. Форма показывает тот же шаблон.';
+
+  @override
+  String get templateJsonWrong =>
+      'Это не шаблон: проверьте скобки, кавычки и запятые.';
+
+  @override
+  String templateFieldsWrong(String fields) {
+    return 'Исправьте: $fields.';
+  }
+
+  @override
+  String get templateSave => 'Сохранить шаблон';
+
+  @override
+  String get templateSaved => 'Шаблон сохранён';
+
+  @override
+  String get templateLeave => 'Возможно, шаблон уже сохранён';
+
+  @override
+  String get templateGone => 'Этот шаблон удалён на другом устройстве';
+
+  @override
+  String get templateExport => 'Сохранить в файл';
+
+  @override
+  String get templateExportText =>
+      'В файле будет только это. Ваших счетов, сумм, примеров и ваших слов в нём нет.';
+
+  @override
+  String get templateExportSave => 'Сохранить файл';
+
+  @override
+  String get templateExported => 'Файл сохранён';
+
+  @override
+  String get templateNotExported => 'Файл не сохранён';
+
+  @override
+  String get templateNotExportedText => 'Выберите другое место и повторите.';
+
+  @override
+  String get templateImportTitle => 'Загрузка шаблона';
+
+  @override
+  String get templateImportText =>
+      'Для уведомлений. В файле нет счетов, сумм и текстов.';
+
+  @override
+  String get templateImportAccount => 'Для какого счёта';
+
+  @override
+  String get templateImportAccountMissing => 'Выберите счёт.';
+
+  @override
+  String get templateImportNoAccounts => 'Сначала добавьте счёт.';
+
+  @override
+  String get templateImportTry => 'Проверьте его на своём уведомлении';
+
+  @override
+  String get templateImportTryText =>
+      'Его сделал другой человек. После загрузки откройте его и вставьте текст своего банка.';
+
+  @override
+  String get templateImportThere => 'Для этого приложения уже есть шаблон';
+
+  @override
+  String get templateImportThereText =>
+      'На этом устройстве вместо него будет работать новый. Старый останется в списке.';
+
+  @override
+  String get templateImportAdd => 'Добавить шаблон';
+
+  @override
+  String get templateImported => 'Шаблон добавлен';
+
+  @override
+  String get templateImportBad => 'Шаблон не прочитан';
+
+  @override
+  String get templateImportBadText =>
+      'Файл повреждён или создан другой версией. Ничего не изменилось.';
+
+  @override
+  String get templateImportAgain => 'Выбрать другой файл';
+
+  @override
+  String get templateDelete => 'Удалить шаблон';
+
+  @override
+  String get templateDeleteTitle => 'Удалить шаблон?';
+
+  @override
+  String get templateDeleteText =>
+      'Записанные операции останутся. Новые уведомления этого приложения попадут в «Разбор» как нераспознанные. Примеры на этом устройстве тоже удалятся.';
+
+  @override
+  String get templateDeleted => 'Шаблон удалён';
+
+  @override
+  String get wordName => 'Название магазина или имя';
+
+  @override
+  String get nameTitle => 'Слово не сохраняется';
+
+  @override
+  String get nameNotSaved =>
+      'Имена и названия не попадают в шаблон и не уходят на сервер.';
+
+  @override
+  String get nameNotFound => 'Здесь Vektor не может найти магазин';
+
+  @override
+  String get nameNotFoundText =>
+      'Банк ставит его между другими словами, и непонятно, где кончается название. Такие операции вы введёте вручную. Попробуйте другое уведомление банка: порядок слов в нём может быть другим.';
+
+  @override
+  String get nameBack => 'Вернуться к шаблону';
+
+  @override
+  String unreadConflict(String expense, String income) {
+    return '«$expense» — это расход, а «$income» — поступление.';
+  }
+
+  @override
+  String unreadConflictIncome(String expense, String income) {
+    return '«$expense» — это расход, а «$income» вы отметили как поступление. Если это ошибка, уберите слово ниже.';
+  }
+
+  @override
+  String unreadConflictExpense(String expense, String income) {
+    return '«$income» — это поступление, а «$expense» вы отметили как расход. Если это ошибка, уберите слово ниже.';
+  }
+
+  @override
+  String unreadConflictBoth(String expense, String income) {
+    return 'Вы отметили «$expense» как расход, а «$income» как поступление. Уберите одно из слов ниже.';
+  }
+
+  @override
+  String templateUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count примеров не распознаются',
+      few: '$count примера не распознаются',
+      one: 'Этот пример не распознаётся',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get templateUnreadText =>
+      'Такие уведомления придётся вводить вручную.';
+
+  @override
+  String get templateCorrect => 'Исправить шаблон';
+
+  @override
+  String get templateSaveAnyway => 'Сохранить всё равно';
+
+  @override
+  String get templateNotSaved => 'Шаблон не сохранён';
+
+  @override
+  String get templateNotSavedText => 'То, что вы изменили, пропадёт.';
+
+  @override
+  String get templateTextFirst => 'Исправьте текст, чтобы вернуться к форме.';
+
+  @override
+  String get templateAppWrong =>
+      'Имя должно быть вида com.example.bank. Проще сделать шаблон на телефоне с Android: там приложение выбирают из списка.';
+
+  @override
+  String get templateNotPortable => 'Шаблоном пока нельзя поделиться';
+
+  @override
+  String templateNotPortableText(String word) {
+    return 'Ваше слово «$word» есть в правиле, написанном вручную. Уберите его из правила в «Тексте».';
+  }
+
+  @override
+  String get templateSaveTitle => 'Сохранить шаблон?';
 }

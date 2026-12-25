@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/feed_builder.dart';
 import 'package:vektor_server/src/engine/time_zone.dart';
 import 'package:vektor_server/src/engine/user_state.dart';
+import 'package:vektor_server/src/ledger/discrepancy_resolver.dart';
 import 'package:vektor_server/src/ledger/duplicate_matcher.dart';
 import 'package:vektor_server/src/ledger/transfer_matcher.dart';
 import 'package:vektor_server/src/ledger/transfer_rules.dart';
@@ -50,6 +51,7 @@ Transaction _line(
 );
 
 ReviewItem _duplicate(String later, String first) => ReviewItem(
+  id: '$later-$first',
   kind: ReviewItemKind.duplicate,
   transactionId: later,
   otherTransactionId: first,
@@ -508,6 +510,26 @@ void main() {
       }
     });
 
+    test('two phones of the user show one purchase', () {
+      Transaction shown(
+        String id,
+        String? phone, {
+        num amount = -45,
+        String on = '12-10',
+        String account = card,
+      }) => tx(amount, on, id: id, deviceId: phone, account: account);
+      final others = [shown('first', 'a')];
+
+      expect(_candidate(shown('new', 'b'), others), 'first');
+      expect(_candidate(shown('new', 'b', on: '12-13'), others), 'first');
+      expect(_candidate(shown('new', 'b', on: '12-14'), others), isNull);
+      expect(_candidate(shown('new', 'b', amount: -46), others), isNull);
+      expect(_candidate(shown('new', 'b', account: cash), others), isNull);
+      // AC-123: one phone shows a purchase once. Without a phone nobody knows.
+      expect(_candidate(shown('new', 'a', on: '12-11'), others), isNull);
+      expect(_candidate(shown('new', null), others), isNull);
+    });
+
     test('is not the transaction itself', () {
       final line = _line(-45, '12-10');
       expect(_candidate(line, [line]), isNull);
@@ -585,6 +607,41 @@ void main() {
       );
     });
 
+    test('a hold that comes after its posting finds it', () {
+      final posted = [
+        tx(-45, '12-10 12:00', id: 'posted', notificationKey: 'a'),
+      ];
+      Transaction late(String when, {num amount = -45}) => tx(
+        amount,
+        when,
+        id: 'hold',
+        status: TransactionStatus.hold,
+        notificationKey: 'a',
+      );
+
+      expect(_hold(late('12-10 11:00'), posted), 'posted');
+      expect(_hold(late('12-10 12:00'), posted), 'posted');
+      expect(_hold(late('12-10 12:01'), posted), isNull);
+      expect(_hold(late('12-10 11:00', amount: -46), posted), isNull);
+    });
+
+    test('is found in what it is merged into', () {
+      expect(
+        _hold(tx(-45, '12-12', id: 'posted', notificationKey: 'a'), [
+          tx(-45, '12-10', id: 'entered', source: _manual),
+          tx(
+            -45,
+            '12-10',
+            id: 'hold',
+            status: TransactionStatus.hold,
+            notificationKey: 'a',
+            mergedInto: 'entered',
+          ),
+        ]),
+        'entered',
+      );
+    });
+
     test('skips a hold that has a posting and one called different', () {
       final holds = [hold(-45, '12-10'), hold(-45, '12-12', id: 'next')];
       final second = _line(-45, '12-10', id: 'second');
@@ -597,6 +654,20 @@ void main() {
       final dismissed = _with(holds, dismissedPairs: [('second', 'hold')]);
       expect(DuplicateMatcher.holdFor(dismissed, second)?.id, 'next');
     });
+  });
+
+  test('an unknown income that is explained has nothing more to match', () {
+    Transaction? decided(num left) => DiscrepancyResolver.decidedArrival(
+      state(
+        accounts: _accounts,
+        snapshots: [balance(1300, '12-12 10:00', id: 'new')],
+        transactions: [tx(left, '12-12 10:00', discrepancyOf: 'new')],
+      ),
+      tx(300, '12-11 10:00', id: 'late'),
+    );
+
+    expect(decided(300)?.id, 'tx');
+    expect(decided(0), isNull);
   });
 
   group('the suggested payment', () {

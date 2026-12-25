@@ -210,6 +210,56 @@ void main() {
         as String;
   }
 
+  /// The same, from the app of the bank of the card.
+  Future<String> notified(
+    num euros, {
+    bool isHold = false,
+    String? sourceRef,
+    bool isParsed = true,
+  }) async {
+    server.clock.advance(const Duration(minutes: 1));
+    await send('saveNotificationSource', {
+      'package': 'com.example.bank',
+      'appLabel': 'Bank',
+      'accountId': card,
+      'silenceDays': 3,
+      'warningHidden': false,
+    });
+    final ref = sourceRef ?? server.random.uuid();
+    await send('recordNotification', {
+      'sourceRef': ref,
+      'notificationKey': ref.replaceAll('-', '') * 2,
+      'package': 'com.example.bank',
+      'postedAt': server.clock.now().toIso8601String(),
+      if (isParsed)
+        'parsed': {
+          'amount': _money(euros),
+          'isHold': isHold,
+          'balanceKind': 'available',
+        },
+    });
+
+    return (await rows(
+          "SELECT id::text FROM transactions WHERE source_ref = '$ref' "
+          "UNION ALL SELECT id::text FROM review_items WHERE source_ref = '$ref'",
+        )).first.single!
+        as String;
+  }
+
+  /// The possible duplicates: item, the later one, the first one.
+  Future<List<List<Object?>>> pairs() => rows(
+    'SELECT id::text, transaction_id::text, other_transaction_id::text '
+    "FROM review_items WHERE kind = 'duplicate' AND status = 'waiting'",
+  );
+
+  Future<void> decided(String later, String decision) async {
+    final item = (await pairs()).singleWhere((pair) => pair[1] == later);
+    await send('resolveDuplicate', {
+      'reviewItemId': item.first,
+      'decision': decision,
+    });
+  }
+
   /// A transfer from the card to [target]. Only its debit is visible.
   Future<String> deposit(Json target, num euros, {String? at}) async {
     final id = await record(-euros, at: at);
@@ -357,6 +407,9 @@ void main() {
 
     return SyncBatch.fromJson(reply.json).feed!;
   }
+
+  Future<num> onCard() async =>
+      _eur((await feed()).current.balances.first.available);
 
   /// "Is this the delayed payout?": the inflows.
   Future<List<String>> delayed() async => [
@@ -3689,6 +3742,203 @@ void main() {
     expect((await feed()).savings, isEmpty);
   });
 
+  group('a duplicate', () {
+    late String rent;
+
+    setUp(() async {
+      rent = await add(payment(300, 20));
+      go('2027-01-15 12:00');
+    });
+
+    test('of the inflow of a payout changes nothing of the payout', () async {
+      final inflow = await record(2000);
+      final payout = await confirmed('2027-01-15', 2000, transactionId: inflow);
+      final before = await payoutOf(payout);
+      Future<Object?> stored() =>
+          rows("SELECT to_jsonb(p) - 'rev' FROM payouts p");
+      final all = await stored();
+      final later = await notified(2000);
+      expect((await pairs()).single.skip(1), [later, inflow]);
+      expect(await delayed(), isEmpty);
+      expect(await toConfirm(), isNull);
+
+      await decided(later, 'merge');
+      expect((await onCard(), await purposeOf(inflow)), (3000, 'payout'));
+      expect(await payoutOf(payout), before);
+
+      await send('unmerge', {'transactionId': later});
+      expect((await onCard(), await purposeOf(inflow)), (5000, 'payout'));
+      expect(await purposeOf(later), null);
+      expect(await payoutOf(payout), before);
+      expect(await stored(), all);
+    });
+
+    test('that waits cannot be the payout', () async {
+      final inflow = await record(2000);
+      final later = await notified(2000);
+      expect((await toConfirm())!.transactionId, inflow);
+      await refuses(
+        () => confirm('2027-01-15', 2000, transactionId: later),
+        'notFound',
+      );
+
+      final payout = await confirmed('2027-01-15', 2000, transactionId: inflow);
+      await refuses(() => replace(payout, later), 'notFound');
+      // Now it is another inflow.
+      await decided(later, 'different');
+      expect((await replace(payout, later)).status, 200);
+      expect(
+        (await purposeOf(inflow), await purposeOf(later)),
+        (null, 'payout'),
+      );
+      expect(await onCard(), 5000);
+    });
+
+    test('of the inflow that replaces another one', () async {
+      final wrong = await record(1500);
+      final payout = await confirmed('2027-01-15', 1500, transactionId: wrong);
+      final right = await notified(2000);
+      final later = await record(2000);
+      expect((await replace(payout, right, reason: 'x')).status, 200);
+
+      await decided(later, 'merge');
+
+      expect((await payoutOf(payout)).take(2), [2000, right]);
+      expect(await purposeOf(right), 'payout');
+      expect(await onCard(), 4500);
+    });
+
+    for (final isClosed in [false, true]) {
+      final name = isClosed ? 'closed' : 'open';
+
+      test('with another amount of the bank, $name period', () async {
+        final sourceRef = server.random.uuid();
+        final item = await notified(0, sourceRef: sourceRef, isParsed: false);
+        await send('recordTransaction', {
+          'accountId': card,
+          'amount': _money(2000),
+          'occurredAt': server.clock.now().toIso8601String(),
+          'intent': 'review',
+          'replacesReviewItemId': item,
+        });
+        final [[inflow as String]] = await rows(
+          'SELECT id::text FROM transactions',
+        );
+        final payout = await confirmed(
+          '2027-01-15',
+          2000,
+          transactionId: inflow,
+        );
+
+        if (isClosed) {
+          go('2027-02-15 12:00');
+          await confirmed('2027-02-15', 100);
+        }
+
+        final before = await payoutOf(payout);
+        final snapshot = await snapshotOf('2027-01-15');
+        final later = await notified(2010, sourceRef: sourceRef);
+
+        await decided(later, 'merge');
+
+        // The balance is that of the bank, the payout is what the user said.
+        expect(await onCard(), 3010);
+        expect(await payoutOf(payout), before);
+        expect(await snapshotOf('2027-01-15'), snapshot);
+        if (!isClosed) expect((await correct(payout, 2010)).status, 200);
+      });
+    }
+
+    test('of a delayed payout is asked about once', () async {
+      await missed('2027-01-15');
+      final inflow = await notified(1800);
+      final later = await record(1800);
+      expect(await delayed(), [inflow]);
+      await refuses(() => answer(later), 'notFound');
+
+      expect((await answer(inflow)).status, 200);
+      await decided(later, 'merge');
+
+      expect(await delayed(), isEmpty);
+      expect((await allocation()).payout, Money(180000, currencies['EUR']!));
+      expect(await onCard(), 2800);
+    });
+
+    test('of a transfer keeps an extra contribution on top of it', () async {
+      final bike = await add(goal(5000, contribution: 100));
+      await confirmed('2027-01-15', 1500);
+      final transfer = await deposit(_pot(bike), 300);
+      await deviated(bike, _extra(200));
+      Future<(num, num, num)> state() async {
+        final SavingsView(:contribution, :left, :accumulated) = await pot(bike);
+
+        return (_eur(contribution), _eur(left), _eur(accumulated));
+      }
+
+      expect(await state(), (500, 200, 300));
+      final later = await notified(-300);
+      expect((await pairs()).single.skip(1), [later, transfer]);
+      expect(await state(), (500, 200, 300));
+      final spendable = await canSpend();
+
+      await decided(later, 'merge');
+      expect(await state(), (500, 200, 300));
+      expect(await canSpend(), spendable);
+
+      await send('unmerge', {'transactionId': later});
+      expect(await state(), (500, 200, 300));
+      expect(await canSpend(), spendable - 300);
+    });
+
+    test('a cancelled hold pays nothing, but in a closed period', () async {
+      final inflow = await notified(2000, isHold: true);
+      await confirmed('2027-01-15', 2000, transactionId: inflow);
+      final hold = await notified(-300, isHold: true);
+      Future<void> pay() => send('markPayment', {
+        'itemId': rent,
+        'occurrence': '2027-01-20',
+        'mark': 'paid',
+        'transactionId': hold,
+      });
+      Future<Reply> cancel(String id) => server.command(token, 'resolveHold', {
+        'transactionId': id,
+        'decision': 'cancelled',
+      });
+      await refuses(() => cancel(inflow), 'payoutLinked');
+      await pay();
+      final second = await notified(-250, isHold: true);
+      go('2027-02-15 12:00');
+      await confirmed('2027-02-15', 100);
+      final snapshot = await snapshotOf('2027-01-15');
+
+      await refuses(() => cancel(hold), 'closedPeriodsNotRewritten');
+      expect((await cancel(second)).status, 200);
+      expect(await snapshotOf('2027-01-15'), snapshot);
+      expect(await onCard(), 2700);
+    });
+
+    test('a cancelled hold opens its payment again', () async {
+      await confirmed('2027-01-15', 2000);
+      final before = await canSpend();
+      final hold = await notified(-300, isHold: true);
+      await send('markPayment', {
+        'itemId': rent,
+        'occurrence': '2027-01-20',
+        'mark': 'paid',
+        'transactionId': hold,
+      });
+      expect(await marksOf(rent), hasLength(1));
+
+      await send('resolveHold', {
+        'transactionId': hold,
+        'decision': 'cancelled',
+      });
+
+      expect(await marksOf(rent), isEmpty);
+      expect(await canSpend(), before);
+    });
+  });
+
   test('no command changes a closed period', () async {
     final rent = await add(payment(300, 20));
     final gym = await add(payment(50, 21, name: 'Gym'));
@@ -3732,6 +3982,38 @@ void main() {
       'ORDER BY seq DESC LIMIT 1',
     )).single.single!;
     await deviated(gym, _set(55), on: '2027-01-21');
+    // Unknown in its balance, then confirmed.
+    final cash = await account('Cash', 'everyday', 1000);
+    server.clock.advance(const Duration(minutes: 5));
+    await send('recordBalance', {
+      'accountId': cash,
+      'amount': _money(700),
+      'kind': 'available',
+      'at': server.clock.now().toIso8601String(),
+    });
+    final beforeBalance = server.clock.now().subtract(
+      const Duration(minutes: 2),
+    );
+    final [[unknown]] = await rows(
+      'SELECT id::text FROM transactions '
+      "WHERE account_id = '$cash'",
+    );
+    await send('assign', {
+      'transactionId': unknown,
+      'assignment': {'type': 'largeOther'},
+    });
+    Future<List<List<Object?>>> unknownNow() => rows(
+      'SELECT amount, remaining, assignment::text FROM transactions '
+      "WHERE id = '$unknown'",
+    );
+    final unknownBefore = await unknownNow();
+    // Said to be the same or not only when the period is closed.
+    final merged = await record(-81);
+    final mergedItem = await record(-82).then((_) => notified(-82));
+    final alsoMerged = await notified(-81);
+    final hold = await notified(-83, isHold: true);
+    final itemsOf = {for (final [item, later, _] in await pairs()) later: item};
+    expect(itemsOf, hasLength(2));
     final closed = await openPeriod();
     final before = await canSpend();
 
@@ -3867,6 +4149,20 @@ void main() {
         null,
       ),
       ('deleteTransaction', {'transactionId': large}, null),
+      (
+        'resolveDuplicate',
+        {'reviewItemId': itemsOf[mergedItem], 'decision': 'different'},
+        null,
+      ),
+      (
+        'resolveDuplicate',
+        {'reviewItemId': itemsOf[alsoMerged], 'decision': 'merge'},
+        null,
+      ),
+      ('unmerge', {'transactionId': merged}, 'alreadyReviewed'),
+      ('unmerge', {'transactionId': alsoMerged}, null),
+      for (final decision in ['keep', 'cancelled'])
+        ('resolveHold', {'transactionId': hold, 'decision': decision}, null),
       ('deleteTransaction', {'transactionId': saved}, null),
       // Kept apart by this, and then one transfer again by the rule.
       (
@@ -3905,6 +4201,17 @@ void main() {
         },
         null,
       ),
+      for (final intent in ['everyday', 'review'])
+        (
+          'recordTransaction',
+          {
+            'accountId': cash,
+            'amount': _money(intent == 'review' ? -260 : -250),
+            'occurredAt': beforeBalance.toIso8601String(),
+            'intent': intent,
+          },
+          null,
+        ),
       (
         'recordBalance',
         {
@@ -4004,6 +4311,7 @@ void main() {
         snapshot,
         reason: '$type $payload',
       );
+      expect(await unknownNow(), unknownBefore, reason: '$type $payload');
     }
 
     expect(
@@ -4296,13 +4604,55 @@ void main() {
         }
       }
 
+      /// The bank also shows the transaction [id], and sometimes another one of
+      /// the same amount.
+      final doubles = Random(seed + 100);
+      Future<void> double(String id, int euros, {bool isSame = true}) async {
+        if (doubles.nextInt(2) == 0) return;
+
+        final later = await notified(euros);
+        final isMerged = isSame || doubles.nextInt(2) == 0;
+
+        for (
+          var found = await pairs();
+          found.isNotEmpty;
+          found = await pairs()
+        ) {
+          final isIt = found.single.last == id && isMerged;
+          await decided(later, isIt ? 'merge' : 'different');
+          if (!isIt) continue;
+
+          // Not the same after all.
+          if (isSame || doubles.nextInt(3) > 0) return;
+
+          await send('unmerge', {'transactionId': later});
+        }
+
+        expect(isSame, isFalse);
+        balance += euros;
+        spent -= euros;
+        everyday.add((today(), -euros));
+      }
+
+      /// An expense of its own, also when the bank has shown one like it.
+      Future<String> paid(int euros) async {
+        final id = await record(-euros);
+
+        while ((await pairs()).isNotEmpty) {
+          await decided(id, 'different');
+        }
+
+        return id;
+      }
+
       Future<void> live() async {
         if (chance(60)) {
           final euros = 1 + random.nextInt(90);
-          await record(-euros, intent: 'everyday');
+          final id = await record(-euros, intent: 'everyday');
           balance -= euros;
           spent += euros;
           everyday.add((today(), euros));
+          await double(id, -euros, isSame: false);
         }
 
         if (chance(50)) {
@@ -4356,7 +4706,7 @@ void main() {
 
           final isPaid = chance(60) || view.occurrence.compareTo(next) >= 0;
           final expense = isPaid && dates[key]! > 0 && chance(60)
-              ? await record(-dates[key]!)
+              ? await paid(dates[key]!)
               : null;
           if (expense != null) {
             balance -= dates[key]!;
@@ -4370,6 +4720,9 @@ void main() {
             'transactionId': ?expense,
           });
           marks[key] = isPaid ? 'paid' : 'skipped';
+          if (expense != null) {
+            await double(expense, -dates[key]!, isSame: false);
+          }
         }
 
         if (chance(50)) {
@@ -4606,6 +4959,7 @@ void main() {
           final right = await record(other);
           expect((await replace(payoutId, right, reason: 'x')).status, 200);
           await send('deleteTransaction', {'transactionId': inflow});
+          inflow = right;
           balance += other - income;
           income = other;
         }
@@ -4614,6 +4968,13 @@ void main() {
           if (income == 0) takeCutsBack();
           income = 1 + random.nextInt(2500);
           expect((await correct(payoutId, income)).status, 200);
+        }
+
+        if (inflow != null) {
+          final [[amount]] = await rows(
+            "SELECT amount FROM transactions WHERE id = '$inflow'",
+          );
+          await double(inflow, (amount! as int) ~/ 100);
         }
 
         await check('after the corrections of $expected');

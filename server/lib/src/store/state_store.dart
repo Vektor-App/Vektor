@@ -6,9 +6,11 @@ import 'scoped_db.dart';
 typedef StateRows = ({
   List<Row> accounts,
   List<Row> snapshots,
+  List<Row> unseenRecords,
   List<Row> transactions,
   List<Row> transfers,
   List<Row> reviewItems,
+  List<Row> dismissedPairs,
   List<Row> planItems,
   List<Row> planVersions,
   List<Row> periods,
@@ -55,8 +57,14 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     snapshots: _rows(
       await db.query(r'''
       SELECT id::text, account_id::text, amount, kind, source, moment,
-        moment_rank, recorded_at, transaction_id::text
+        moment_rank, recorded_at, transaction_id::text, rev
       FROM balance_snapshots WHERE user_id = $1::uuid ORDER BY rev
+      ''', user),
+    ),
+    unseenRecords: _rows(
+      await db.query(r'''
+      SELECT snapshot_id::text, transaction_id::text, instead_id::text
+      FROM unseen_records WHERE user_id = $1::uuid ORDER BY transaction_id
       ''', user),
     ),
     transactions: _rows(
@@ -64,7 +72,9 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       SELECT id::text, account_id::text, coalesce(remaining, amount) AS amount,
         occurred_at, occurred_on, status, assignment, transfer_id::text,
         source, notification_key, statement_key, merged_into::text,
-        deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text
+        deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text,
+        device_id::text, own_amount, own_status, recorded_rev,
+        amount AS difference
       FROM transactions WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),
@@ -82,8 +92,15 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     reviewItems: _rows(
       await db.query(r'''
-      SELECT kind, transaction_id::text, other_transaction_id::text
+      SELECT id::text, kind, transaction_id::text, other_transaction_id::text
       FROM review_items WHERE user_id = $1::uuid AND status = 'waiting'
+      ORDER BY rev
+      ''', user),
+    ),
+    dismissedPairs: _rows(
+      await db.query(r'''
+      SELECT tx_a::text, tx_b::text FROM dismissed_pairs
+      WHERE user_id = $1::uuid
       ''', user),
     ),
     planItems: _rows(

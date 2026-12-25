@@ -45,7 +45,7 @@ class AssignmentService {
     final was = await findAssignment(db, id);
     final assignment = withAnswerOf(was, chosen);
 
-    if (transaction.isMerged ||
+    if (!transaction.isCounted ||
         !canChange(was) ||
         transfer != null && transfer.isWhole && !_isOfTransfer(assignment)) {
       throw DomainError.invalidPayload('payload.transactionId');

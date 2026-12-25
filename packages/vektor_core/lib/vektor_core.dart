@@ -34,6 +34,7 @@ export 'src/plan/plan_item_data.dart';
 export 'src/plan/priority_ref.dart';
 export 'src/provisional/provisional_feed.dart';
 export 'src/random/random_source.dart';
+export 'src/stale_hold.dart';
 export 'src/sync/change.dart';
 export 'src/sync/sync_batch.dart';
 export 'src/template/template.dart';

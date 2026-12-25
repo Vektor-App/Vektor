@@ -72,13 +72,39 @@ abstract final class BalanceCalculator {
     UserState state,
     BalanceSnapshot snapshot,
     Transaction transaction,
-  ) =>
-      snapshot.transactionId == transaction.id ||
-      isBefore(state, transaction, snapshot.moment);
+  ) {
+    final purchase = state.purchaseOf(transaction);
+    final posting = snapshot.isPosted ? purchase.posting : null;
 
-  /// Whether [transaction] is no later than [moment]. One with only a date
-  /// belongs to the whole day, a discrepancy to the moment of its snapshot.
+    return posting == null
+        ? purchase.has(snapshot.transactionId) ||
+              _isBefore(state, purchase.made, snapshot.moment)
+        : snapshot.transactionId == posting.id ||
+              _isBefore(state, posting, snapshot.moment);
+  }
+
+  /// Whether the posted [snapshot] lacks [transaction] because it was a hold
+  /// then.
+  static bool isHoldAt(
+    UserState state,
+    BalanceSnapshot snapshot,
+    Transaction transaction,
+  ) =>
+      snapshot.isPosted &&
+      isBefore(state, transaction, snapshot.moment) &&
+      (transaction.isHold || !isIncluded(state, snapshot, transaction));
+
+  /// Whether [transaction] was made no later than [moment], by what all its
+  /// records say.
   static bool isBefore(
+    UserState state,
+    Transaction transaction,
+    SnapshotMoment moment,
+  ) => _isBefore(state, state.purchaseOf(transaction).made, moment);
+
+  /// One with only a date belongs to the whole day, a discrepancy to the moment
+  /// of its snapshot.
+  static bool _isBefore(
     UserState state,
     Transaction transaction,
     SnapshotMoment moment,

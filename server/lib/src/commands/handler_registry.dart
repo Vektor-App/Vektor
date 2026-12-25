@@ -1,5 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../ledger/ingestor.dart';
+import '../store/scoped_db.dart';
 import 'command_handler.dart';
 import 'handlers/accounts.dart';
 import 'handlers/ledger.dart';
@@ -14,20 +16,20 @@ import 'handlers/templates.dart';
 class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
     : _accounts = AccountsHandler(clock, random),
-      _ledger = LedgerHandler(clock, random),
-      _payout = PayoutHandler(clock, random),
+      _ledger = _Resolving(LedgerHandler(clock, random), clock, random),
+      _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
-      _review = ReviewHandler(clock, random),
+      _review = _Resolving(ReviewHandler(clock, random), clock, random),
       _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
       _templates = TemplatesHandler(clock, random);
 
   final AccountsHandler _accounts;
-  final LedgerHandler _ledger;
-  final PayoutHandler _payout;
+  final CommandHandler _ledger;
+  final CommandHandler _payout;
   final PlanHandler _plan;
-  final ReviewHandler _review;
+  final CommandHandler _review;
   final SavingsHandler _savings;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
@@ -57,10 +59,30 @@ class HandlerRegistry {
     Unassign() ||
     CancelWithdrawal() ||
     MarkEveryday() ||
-    DismissUnrecognized() => _review,
+    DismissUnrecognized() ||
+    ResolveDuplicate() ||
+    Unmerge() ||
+    ResolveHold() => _review,
     SaveTemplate() ||
     DeleteTemplate() ||
     SaveNotificationSource() ||
     DeleteNotificationSource() => _templates,
   };
+}
+
+/// What these commands change can change what is unknown of a balance.
+class _Resolving implements CommandHandler {
+  _Resolving(this._handler, Clock clock, RandomSource random)
+    : _ingestor = Ingestor(clock, random);
+
+  final CommandHandler _handler;
+  final Ingestor _ingestor;
+
+  @override
+  Future<Object?> handle(ScopedDb db, Command command) async {
+    final result = await _handler.handle(db, command);
+    await _ingestor.resolveUnknown(db);
+
+    return result;
+  }
 }

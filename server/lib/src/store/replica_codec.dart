@@ -71,6 +71,10 @@ abstract final class ReplicaCodec {
       'merchant',
       'statement_line',
       'deleted_at',
+      'device_id',
+      'own_amount',
+      'own_status',
+      'recorded_rev',
     ],
     Entity.transactionHistory => const [
       'id',
@@ -100,6 +104,7 @@ abstract final class ReplicaCodec {
       'device_name',
       'source_ref',
       'posted_at',
+      'purpose',
     ],
     Entity.planItems => const ['id', 'kind', 'status', 'archived_at'],
     Entity.planVersions => const [

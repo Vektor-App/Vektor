@@ -53,8 +53,6 @@ class LedgerHandler implements CommandHandler {
       if (status != 'waiting') {
         throw const DomainError(DomainErrorCode.alreadyReviewed);
       }
-
-      await setReviewed(db, id);
     }
 
     final id = await _ingestor.recordTransaction(
@@ -66,17 +64,18 @@ class LedgerHandler implements CommandHandler {
         occurredAt: command.occurredAt,
         source: BalanceSource.manual,
         intent: command.intent,
-        hasPurpose: command.assignment != null,
+        purpose: switch (command.assignment) {
+          null => null,
+          final assignment => (
+            assignment: assignment,
+            otherAccountId: command.otherAccountId,
+          ),
+        },
       ),
     );
 
-    if (command.assignment case final assignment?) {
-      await _assignments.choose(
-        db,
-        id,
-        assignment,
-        otherAccountId: command.otherAccountId,
-      );
+    if (command.replacesReviewItemId case final itemId?) {
+      await setEntered(db, itemId, transactionId: id);
     }
 
     final transfer = await findTransferOf(db, id);
@@ -143,6 +142,10 @@ class LedgerHandler implements CommandHandler {
       await _remember(db, id, field, was, became);
     }
 
+    if (accountId != old.accountId) await insertUnseenAfterMove(db, id);
+
+    await _ingestor.release(db, id);
+
     return null;
   }
 
@@ -173,6 +176,10 @@ class LedgerHandler implements CommandHandler {
       await deleteTransaction(db, side, at: _clock.now());
       await _remember(db, side, 'deleted', false, true);
       await resolveReviewItems(db, side);
+    }
+
+    for (final side in transfer?.sides ?? [id]) {
+      await _ingestor.release(db, side, isGone: true);
     }
 
     return null;
@@ -209,7 +216,10 @@ class LedgerHandler implements CommandHandler {
       },
     };
 
-    if (!_isEnteredByHand(transaction) || transaction.isJoined || !isPlain) {
+    if (!_isEnteredByHand(transaction) ||
+        transaction.isMerged ||
+        transaction.isInTransfer ||
+        !isPlain) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
@@ -336,6 +346,8 @@ class LedgerHandler implements CommandHandler {
         notificationKey: command.notificationKey,
         merchant: parsed.merchant,
         isHold: parsed.isHold,
+        deviceId: device.id,
+        enteredId: item?.enteredId,
       ),
     );
 

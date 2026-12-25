@@ -1,4 +1,5 @@
 import 'package:postgres/postgres.dart';
+import 'package:vektor_core/vektor_core.dart' show DomainError;
 
 import '../auth/auth_log.dart';
 import '../ids.dart';
@@ -25,6 +26,30 @@ class ScopedDb {
   /// Only for the functions of `store/`, which add [userId] themselves.
   Future<Result> query(String sql, [List<Object?> params = const []]) =>
       _tx.execute(sql, parameters: params);
+
+  /// Runs [run]. Nothing of it stays when it throws a [DomainError], which is
+  /// returned, or when it is only [isTrial].
+  Future<DomainError?> attempt(
+    Future<void> Function() run, {
+    bool isTrial = false,
+  }) async {
+    DomainError? error;
+    await _tx.execute('SAVEPOINT attempt');
+
+    try {
+      await run();
+    } on DomainError catch (e) {
+      error = e;
+    }
+
+    await _tx.execute(
+      error != null || isTrial
+          ? 'ROLLBACK TO SAVEPOINT attempt'
+          : 'RELEASE SAVEPOINT attempt',
+    );
+
+    return error;
+  }
 
   Future<bool> isSessionOpen(SessionId id) =>
       AuthTx(_tx, revs).isSessionOpen(userId, id);

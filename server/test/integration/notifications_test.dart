@@ -629,16 +629,15 @@ void main() {
       ]);
     });
 
-    test('one notification on two phones is two transactions', () async {
+    test('one notification on two phones counts once', () async {
       final second = await server.token('anna', _password, deviceId: deviceB);
       await bind(by: second);
 
-      // Until the duplicates (phase 45): nothing says that it is the same one.
       await notify(parsed(-4500, balance: 95500));
       await notify(parsed(-4500, balance: 95500), by: second);
 
       expect(await transactions(), hasLength(2));
-      expect(await numbers(), (95500, 95500, 0));
+      expect(await numbers(), (95500, 95500, 1));
     });
 
     test('is changed and not added a second time', () async {

@@ -1555,6 +1555,251 @@ void main() {
     );
   });
 
+  group('a duplicate', () {
+    const package = 'com.example.bank';
+
+    setUp(() => deposit(_pot(trip), 300));
+
+    /// The bank app tells of a transaction of [account].
+    Future<String> notified(
+      String account,
+      int euros, {
+      bool isHold = false,
+    }) async {
+      await send('saveNotificationSource', {
+        'package': package,
+        'appLabel': 'Bank',
+        'accountId': account,
+        'silenceDays': 3,
+        'warningHidden': false,
+      });
+
+      return recording(
+        () => send('recordNotification', {
+          'sourceRef': server.random.uuid(),
+          'notificationKey': 'a1' * 32,
+          'package': package,
+          'postedAt': server.clock.now().toIso8601String(),
+          'parsed': {
+            'amount': _money(euros),
+            'isHold': isHold,
+            'balanceKind': 'available',
+          },
+        }),
+      );
+    }
+
+    Future<String> spent(int euros, Json assignment) => recording(
+      () => send('recordTransaction', {
+        ...entry(savings, euros, 'review'),
+        'assignment': assignment,
+      }),
+    );
+
+    Future<List<Object?>> waiting() async => [
+      for (final row in await server.rows('''
+        SELECT transaction_id::text, other_transaction_id::text
+        FROM review_items WHERE kind = 'duplicate' AND status = 'waiting'
+        ORDER BY rev
+      '''))
+        (row.first, row.last),
+    ];
+
+    Future<void> resolve(String later, String decision) async {
+      final [[item]] = await server.rows('''
+        SELECT id::text FROM review_items
+        WHERE transaction_id = '$later' AND kind = 'duplicate'
+          AND status = 'waiting'
+      ''');
+      await send('resolveDuplicate', {
+        'reviewItemId': item,
+        'decision': decision,
+      });
+    }
+
+    Future<Reply> cancel(String id) =>
+        server.command(token, 'cancelWithdrawal', {'transactionId': id});
+    Future<void> unmerge(String id) => send('unmerge', {'transactionId': id});
+
+    test('of a purchase takes its money out of the goal once', () async {
+      final first = await spent(-200, _fromGoal(trip));
+      final later = await notified(savings, -200);
+      expect(await waiting(), [(later, first)]);
+      expect(await savedIn(trip), 100);
+      await refuses(() => cancel(later), 'invalidPayload', {
+        'field': 'payload.transactionId',
+      });
+
+      await resolve(later, 'merge');
+      expect(await savedIn(trip), 100);
+      expect((await numbers())[2], 1100);
+      await refuses(() => cancel(later), 'invalidPayload', {
+        'field': 'payload.transactionId',
+      });
+
+      await unmerge(later);
+      expect(await savedIn(trip), 100);
+      expect((await numbers())[2], 900);
+    });
+
+    test('merged, the purchase can still be cancelled', () async {
+      final first = await spent(-200, _fromGoal(trip));
+      final later = await notified(savings, -200);
+      await resolve(later, 'merge');
+
+      await applied(cancel(first));
+      expect(await savedIn(trip), 300);
+      expect((await numbers()).skip(2), [1100, 0, 1]);
+      // The second tap.
+      await applied(cancel(first));
+
+      await unmerge(later);
+      expect(await savedIn(trip), 300);
+      expect((await numbers())[2], 900);
+    });
+
+    test('of money out of the cushion too', () async {
+      await deposit(_cushion, 300);
+      final first = await spent(-200, {
+        'type': 'fromCushion',
+        'reason': 'Repair',
+      });
+      final later = await notified(savings, -200);
+      await resolve(later, 'merge');
+      expect(await savedIn(cushion), 100);
+
+      await applied(cancel(first));
+      expect(await savedIn(cushion), 300);
+      await unmerge(later);
+      expect(await savedIn(cushion), 300);
+    });
+
+    test('with the purpose takes the money when it is merged', () async {
+      final first = await notified(savings, -200);
+      final later = await spent(-200, _fromGoal(trip));
+      expect(await savedIn(trip), 300);
+
+      await resolve(later, 'merge');
+      expect(await savedIn(trip), 100);
+
+      // The purpose stays with the first one.
+      await unmerge(later);
+      expect(await savedIn(trip), 100);
+      await applied(cancel(first));
+      expect(await savedIn(trip), 300);
+    });
+
+    test('called different takes no more than there is', () async {
+      final first = await spent(-200, _fromGoal(trip));
+      final later = await notified(savings, -200);
+      await resolve(later, 'different');
+      await applied(assign(later, _fromGoal(trip)));
+      expect(await savedIn(trip), 0);
+
+      await applied(cancel(first));
+      expect(await savedIn(trip), 200);
+      await applied(cancel(later));
+      expect(await savedIn(trip), 300);
+    });
+
+    test('of a purchase from a goal that is closed since', () async {
+      final first = await spent(-300, _fromGoal(trip));
+      await send('archiveGoal', {'goalId': trip});
+      final later = await notified(savings, -300);
+      await resolve(later, 'merge');
+      expect((await numbers())[2], 1000);
+
+      final used = {
+        'list': [trip],
+      };
+      await refuses(() => cancel(first), 'savingsUsed', used);
+      await unmerge(later);
+      expect((await numbers())[2], 700);
+      await refuses(() => cancel(first), 'savingsUsed', used);
+    });
+
+    test('with a purpose of a goal that is closed since is merged', () async {
+      final first = await notified(savings, -300);
+      final later = await spent(-300, _fromGoal(trip));
+      await applied(assign(first, _fromGoal(trip)));
+      await send('archiveGoal', {'goalId': trip});
+
+      await resolve(later, 'merge');
+      expect((await numbers())[2], 1000);
+    });
+
+    test(
+      'a cancelled hold gives the money back, but not to a closed goal',
+      () async {
+        Future<Reply> cancelHold(String id) => server.command(
+          token,
+          'resolveHold',
+          {'transactionId': id, 'decision': 'cancelled'},
+        );
+        final hold = await notified(savings, -200, isHold: true);
+        await applied(assign(hold, _fromGoal(trip)));
+        final later = await spent(-200, _fromGoal(trip));
+        await resolve(later, 'merge');
+        expect(await savedIn(trip), 100);
+
+        await applied(cancelHold(hold));
+        expect(await savedIn(trip), 300);
+        expect((await numbers())[2], 1300);
+
+        final second = await notified(savings, -300, isHold: true);
+        await applied(assign(second, _fromGoal(trip)));
+        await send('archiveGoal', {'goalId': trip});
+        await refuses(() => cancelHold(second), 'savingsUsed', {
+          'list': [trip],
+        });
+      },
+    );
+
+    test('of a side of a transfer is no second transfer by the rule', () async {
+      await saveRule(from: card);
+      final debit = await notified(card, -100);
+      final credit = await record(savings, 100);
+      expect(await saved(), [100, 300, 0]);
+      final later = await spend(card, -100);
+      final laterCredit = await notified(savings, 100);
+      expect(await waiting(), [(later, debit), (laterCredit, credit)]);
+      expect(await saved(), [100, 300, 0]);
+
+      await resolve(later, 'merge');
+      await resolve(laterCredit, 'merge');
+      expect(await saved(), [100, 300, 0]);
+      expect(await transfers(), hasLength(2));
+      expect((await numbers()).take(3), [900, 500, 1400]);
+
+      // Both are of another transfer.
+      await unmerge(later);
+      await unmerge(laterCredit);
+      expect(await transfers(), hasLength(3));
+      expect(await saved(), [200, 300, 0]);
+      expect((await numbers()).take(3), [800, 500, 1500]);
+    });
+
+    test('that is everyday keeps the expense from a rule', () async {
+      await saveRule(euros: 250);
+      final first = await notified(card, -250);
+      await resolve(await spend(card, -250), 'merge');
+      expect(
+        await server.rows(
+          "SELECT assignment FROM transactions WHERE id = '$first'",
+        ),
+        [
+          [_everyday],
+        ],
+      );
+
+      // The rule sets the inflow aside alone.
+      await record(savings, 250);
+      expect(await saved(), [250, 300, 0]);
+      expect(await transfers(), hasLength(2));
+      expect((await numbers())[3], 250);
+    });
+  });
+
   test('a goal that is closed after its purchase keeps the purchase', () async {
     Future<Reply> prioritize(List<String> goals) =>
         server.command(token, 'addPlanItem', {

@@ -50,6 +50,9 @@ abstract final class CommandCodec {
           'cancelWithdrawal' => _cancelWithdrawal,
           'markEveryday' => _markEveryday,
           'dismissUnrecognized' => _dismissUnrecognized,
+          'resolveDuplicate' => _resolveDuplicate,
+          'unmerge' => _unmerge,
+          'resolveHold' => _resolveHold,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -279,6 +282,21 @@ abstract final class CommandCodec {
       DismissUnrecognized() => (
         'dismissUnrecognized',
         {'reviewItemId': command.reviewItemId},
+      ),
+      ResolveDuplicate() => (
+        'resolveDuplicate',
+        {
+          'reviewItemId': command.reviewItemId,
+          'decision': command.decision.name,
+        },
+      ),
+      Unmerge() => ('unmerge', {'transactionId': command.transactionId}),
+      ResolveHold() => (
+        'resolveHold',
+        {
+          'transactionId': command.transactionId,
+          'decision': command.decision.name,
+        },
       ),
       SaveTemplate() => (
         'saveTemplate',
@@ -562,6 +580,21 @@ Command _dismissUnrecognized(CommandId id, JsonFields payload) =>
       id,
       reviewItemId: payload.required('reviewItemId', readUuid),
     );
+
+Command _resolveDuplicate(CommandId id, JsonFields payload) => ResolveDuplicate(
+  id,
+  reviewItemId: payload.required('reviewItemId', readUuid),
+  decision: payload.required('decision', readEnum(DuplicateDecision.values)),
+);
+
+Command _unmerge(CommandId id, JsonFields payload) =>
+    Unmerge(id, transactionId: payload.required('transactionId', readUuid));
+
+Command _resolveHold(CommandId id, JsonFields payload) => ResolveHold(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
+  decision: payload.required('decision', readEnum(HoldDecision.values)),
+);
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   id,

@@ -6,6 +6,9 @@ const maxTemplateBytes = 20 * 1024;
 const maxKnownWords = 50;
 const maxSilenceDays = 365;
 
+/// After more days than this a hold without a posting is marked.
+const staleHoldDays = 14;
+
 /// The largest amount in minor units, by absolute value.
 const maxAmountMinor = 1000000000000000;
 const maxImportLines = 10000;

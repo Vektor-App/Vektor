@@ -7,81 +7,109 @@ import '../limits.dart';
 /// One purchase that came from several sources (UC-18). The transaction in
 /// question may be not in the state yet.
 abstract final class DuplicateMatcher {
-  /// The transaction that may be the same as [t].
-  static Transaction? candidate(UserState state, Transaction t) => _nearest(
+  /// The one of [others], all of the account by default, that may be the same
+  /// as [t].
+  static Transaction? candidate(
+    UserState state,
+    Transaction t, {
+    List<Transaction>? others,
+  }) => _nearest(
     state,
     t,
-    (other) => other.source == t.source
-        ? _isReissued(other, t)
-        : isNear(other.occurredOn, t.occurredOn) && _isSameAmount(other, t),
+    others,
+    (own, other) =>
+        other.source == own.source &&
+            (other.source != BalanceSource.notification ||
+                !_isOtherPhone(other, own))
+        ? _isReissued(other, own)
+        : isNear(other.occurredOn, own.occurredOn) && _isSameAmount(other, own),
   );
 
-  /// The hold that [posting] of a statement or a notification settles.
-  static Transaction? holdFor(UserState state, Transaction posting) {
-    if (posting.status != TransactionStatus.posted) return null;
+  /// The hold that [t], a posting of a statement or a notification, settles. For
+  /// a hold that comes later than its posting, that posting.
+  static Transaction? holdFor(
+    UserState state,
+    Transaction t, {
+    List<Transaction>? others,
+  }) => _nearest(
+    state,
+    t,
+    others,
+    (own, other) => own.isHold ? _settles(other, own) : _settles(own, other),
+  );
 
-    return _nearest(
-      state,
-      posting,
-      (hold) =>
-          hold.status == TransactionStatus.hold &&
-          switch (posting.source) {
-            BalanceSource.statement =>
-              isNear(hold.occurredOn, posting.occurredOn) &&
-                  isWithin(maxFxDifference, hold.amount, posting.amount),
-            // The key has the package of the app in it.
-            BalanceSource.notification =>
-              posting.notificationKey != null &&
-                  hold.notificationKey == posting.notificationKey &&
-                  hold.amount == posting.amount,
-            BalanceSource.manual => false,
-          },
-    );
-  }
+  static bool _settles(Transaction posting, Transaction hold) =>
+      posting.status == TransactionStatus.posted &&
+      hold.isHold &&
+      switch (posting.source) {
+        BalanceSource.statement =>
+          isNear(hold.occurredOn, posting.occurredOn) &&
+              isWithin(maxFxDifference, hold.amount, posting.amount),
+        // The key has the package of the app in it. The app can use it again.
+        BalanceSource.notification =>
+          posting.notificationKey != null &&
+              hold.notificationKey == posting.notificationKey &&
+              hold.amount == posting.amount &&
+              !_isAfter(hold, posting),
+        BalanceSource.manual => false,
+      };
 
-  /// Of the transactions of the account that [t] can still be the same as. An
-  /// unknown one of a balance is explained by its own rule.
+  static bool _isAfter(Transaction a, Transaction b) =>
+      switch ((a.occurredAt, b.occurredAt)) {
+        (final a?, final b?) => a.isAfter(b),
+        _ => a.occurredOn.compareTo(b.occurredOn) > 0,
+      };
+
+  /// Of the transactions of the account the one that [t] can still be the same
+  /// as, by any of the records of both. An unknown one of a balance is only a
+  /// difference: it is compared by what is known to be the same.
   static Transaction? _nearest(
     UserState state,
     Transaction t,
-    bool Function(Transaction other) isMatch,
-  ) => nearestTo(
-    t,
-    state
-        .transactionsOf(t.accountId)
-        .where(
-          (other) =>
-              other.discrepancyOf == null &&
-              isMatch(other) &&
-              !state.isDismissed(other.id, t.id) &&
-              !_hasRecordLike(state, other, t),
-        ),
-  );
-
-  /// Whether [other] is merged with, or waits for a decision about, another
-  /// record from the source of [t]: two lines of a statement are two purchases.
-  static bool _hasRecordLike(
-    UserState state,
-    Transaction other,
-    Transaction t,
+    List<Transaction>? others,
+    bool Function(Transaction own, Transaction other) isMatch,
   ) {
-    final waiting = {
-      for (final item in state.reviewItems)
-        if (item.kind == ReviewItemKind.duplicate)
-          if (item.otherTransactionId == other.id)
-            item.transactionId
-          else if (item.transactionId == other.id)
-            item.otherTransactionId,
-    };
+    final own = state.purchaseOf(t).records;
+    bool isApart(Transaction other) =>
+        own.any((a) => _isLike(a, other) || state.isDismissed(a.id, other.id));
+    final firstOf = <Transaction, Transaction>{};
 
-    return state.transactions.any(
-      (record) =>
-          record.id != t.id &&
-          (record.mergedInto == other.id || waiting.contains(record.id)) &&
-          record.source == t.source &&
-          record.importId == t.importId,
-    );
+    for (final other in others ?? state.transactionsOf(t.accountId)) {
+      if (other.id == t.id) continue;
+
+      final purchase = state.purchaseOf(other);
+      final isUnknown = other.discrepancyOf != null;
+      if (isUnknown && own.any((a) => state.isDismissed(a.id, other.id))) {
+        continue;
+      }
+
+      final records = isUnknown ? purchase.others : purchase.records;
+      // First what rules most of them out.
+      final matching = records
+          .where((record) => own.any((a) => isMatch(a, record)))
+          .toList();
+
+      if (matching.isNotEmpty && !records.any(isApart)) {
+        for (final record in matching) {
+          firstOf[record] = other;
+        }
+      }
+    }
+
+    return firstOf[nearestTo(t, firstOf.keys)];
   }
+
+  /// Two records of one kind from one source are two purchases, such as two
+  /// lines of a statement.
+  static bool _isLike(Transaction a, Transaction b) =>
+      a.source == b.source &&
+      a.importId == b.importId &&
+      a.deviceId == b.deviceId &&
+      a.isHold == b.isHold;
+
+  /// Both phones of the user show the notifications of the bank.
+  static bool _isOtherPhone(Transaction a, Transaction b) =>
+      a.deviceId != null && b.deviceId != null && a.deviceId != b.deviceId;
 
   /// The same line with another description in a statement of another import.
   static bool _isReissued(Transaction a, Transaction b) =>

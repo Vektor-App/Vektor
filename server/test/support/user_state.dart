@@ -104,6 +104,7 @@ Transaction tx(
   String? notificationKey,
   String? statementKey,
   String? importId,
+  String? deviceId,
 }) => Transaction(
   id: id,
   accountId: account,
@@ -120,6 +121,7 @@ Transaction tx(
   notificationKey: notificationKey,
   statementKey: statementKey,
   importId: importId,
+  deviceId: deviceId,
 );
 
 PeriodRef initialPeriod(String start, {String? next}) => PeriodRef(

@@ -45,6 +45,7 @@ Future<void> insertSnapshot(
   required DateTime at,
   required DateTime recordedAt,
   String? transactionId,
+  Map<String, String> unseen = const {},
 }) async {
   await db.query(
     r'''
@@ -65,7 +66,43 @@ Future<void> insertSnapshot(
     ],
   );
   await db.record(Entity.balanceSnapshots, id, ChangeOp.upsert);
+
+  for (final MapEntry(key: transactionId, value: insteadId) in unseen.entries) {
+    await db.query(
+      r'''
+      INSERT INTO unseen_records
+        (user_id, snapshot_id, transaction_id, instead_id)
+      VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
+      ''',
+      [db.userId.value, id, transactionId, insteadId],
+    );
+  }
 }
+
+/// The balances of the account where the transaction is now did not know it when
+/// it was on another one then: the history says where it was. Those that knew it
+/// know it again when it is back.
+Future<void> insertUnseenAfterMove(ScopedDb db, String transactionId) =>
+    db.query(
+      r'''
+      INSERT INTO unseen_records
+        (user_id, snapshot_id, transaction_id, instead_id)
+      SELECT t.user_id, s.id, t.id, t.id
+      FROM transactions t
+      JOIN balance_snapshots s
+        ON s.user_id = t.user_id AND s.account_id = t.account_id
+      CROSS JOIN LATERAL (
+        SELECT h.was #>> '{}' AS account_id FROM transaction_history h
+        WHERE h.user_id = t.user_id AND h.transaction_id = t.id
+          AND h.field = 'accountId' AND h.rev > s.rev
+        ORDER BY h.rev LIMIT 1
+      ) then_on
+      WHERE t.user_id = $1::uuid AND t.id = $2::uuid
+        AND then_on.account_id <> t.account_id::text
+      ON CONFLICT DO NOTHING
+      ''',
+      [db.userId.value, transactionId],
+    );
 
 /// Null if the user has no such account.
 Future<({String currencyRole, bool isActive})?> findAccount(
@@ -109,6 +146,13 @@ Future<bool> accountHasTransactions(ScopedDb db, String id) async {
 /// it are not bound any more.
 Future<void> deleteAccount(ScopedDb db, String id) async {
   final params = [db.userId.value, id];
+  // A transaction that was there can be on another account by now.
+  await db.query(r'''
+    DELETE FROM unseen_records WHERE user_id = $1::uuid AND snapshot_id IN (
+      SELECT id FROM balance_snapshots
+      WHERE user_id = $1::uuid AND account_id = $2::uuid
+    )
+    ''', params);
   final snapshots = await db.query(r'''
     DELETE FROM balance_snapshots
     WHERE user_id = $1::uuid AND account_id = $2::uuid RETURNING id::text

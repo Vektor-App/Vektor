@@ -8,6 +8,9 @@ typedef PlanRow = ({
 
   /// Instead of what this version is. Null when there was nothing.
   PlanItemData? was,
+
+  /// Only of a goal and of the cushion.
+  GoalDates? goalDates,
   String? reason,
   DateTime madeAt,
 });
@@ -22,6 +25,7 @@ PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
     'effective_from': final String effectiveFrom,
     'data': final data,
     'was': final was,
+    'goal_dates': final goalDates,
     'reason': final String? reason,
     'created_at': final String madeAt,
   }
@@ -36,6 +40,7 @@ PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
         data: data == null ? null : PlanItemData.fromJson(data),
       ),
       was: was == null ? null : PlanItemData.fromJson(was),
+      goalDates: goalDates == null ? null : GoalDates.fromJson(goalDates),
       reason: reason,
       madeAt: DateTime.parse(madeAt),
     ),

@@ -382,6 +382,7 @@ void main() {
           (75, cushion, 'cancel', 6100, 8100, "'${_id(101)}'"),
           (76, cushion, 'withdrawal', 8100, 8000, "'${_id(102)}'"),
           (77, goal, 'deadline_passed', 25000, 25000, 'NULL'),
+          (78, goal, 'opening', 25000, 26000, 'NULL'),
         ])
           "'${_id(n)}', '$target', '$kind', ${became - was}, $was, $became, "
               '$transaction, now()',
@@ -397,7 +398,7 @@ void main() {
       ],
       [
         (_id(42), 8000, SavingsStatus.recovering),
-        (_id(41), 25000, SavingsStatus.building),
+        (_id(41), 26000, SavingsStatus.building),
       ],
     );
   });

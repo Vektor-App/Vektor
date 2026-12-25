@@ -109,7 +109,9 @@ class _UndoScreenState extends State<UndoScreen> {
                 child: WarningBlock(
                   tone: Tone.bad,
                   title: texts.planUndoGone,
-                  text: texts.planUndoGoneText,
+                  text: now is Goal || now is Cushion
+                      ? texts.planUndoHasMoney
+                      : texts.planUndoGoneText,
                 ),
               ),
               _ => null,

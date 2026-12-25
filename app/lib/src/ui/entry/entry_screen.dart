@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:material_ui/material_ui.dart' hide Chip, Split;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -11,6 +11,9 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
+import '../done_message.dart';
+import '../money_text.dart';
+import '../savings/split_screen.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -21,14 +24,27 @@ import 'closed_period.dart';
 import 'entry_builder.dart';
 import 'moment_field.dart';
 
-/// A transaction that is entered by hand (UC-15). It is saved on the device
-/// first, so it needs no connection.
+/// What is recorded: money that goes, comes or stays with the user.
+enum _EntryKind { expense, income, transfer }
+
+/// What to move and where to, when the entry begins as a transfer.
+typedef TransferPlan = ({
+  Account to,
+
+  /// Nothing yet: 0.
+  Money amount,
+  SavingsTarget target,
+});
+
+/// A transaction that is entered by hand (UC-15). An expense or an income is
+/// saved on the device first, so it needs no connection. A transfer does.
 class EntryScreen extends StatefulWidget {
   const EntryScreen({
     required this.data,
     required this.currency,
     required this.timeZone,
     required this.account,
+    this.transfer,
     super.key,
   });
 
@@ -43,18 +59,37 @@ class EntryScreen extends StatefulWidget {
   /// Another one can be chosen.
   final Account account;
 
+  /// Null: an expense comes first.
+  final TransferPlan? transfer;
+
   @override
   State<EntryScreen> createState() => _EntryScreenState();
 }
 
 class _EntryScreenState extends State<EntryScreen> {
-  final _amount = TextEditingController();
-  var _isIncome = false;
+  late final _amount = TextEditingController(
+    text: switch (widget.transfer) {
+      TransferPlan(:final amount) when amount.minor > 0 => moneyInputText(
+        context,
+        amount,
+      ),
+      _ => '',
+    },
+  );
+  late var _kind = widget.transfer == null
+      ? _EntryKind.expense
+      : _EntryKind.transfer;
   var _intent = EntryIntent.everyday;
   late var _account = widget.account;
 
+  /// Of a transfer. Null: the first one that fits.
+  late var _to = widget.transfer?.to;
+
   /// On the clocks of the user. Null: the moment of saving.
   DateTime? _moment;
+
+  /// Of a transfer without a [_moment]: the same one when it is sent again.
+  late final _openedAt = widget.data.now();
 
   @override
   void dispose() {
@@ -80,6 +115,43 @@ class _EntryScreenState extends State<EntryScreen> {
     if (mounted && isSaved == true) navigator.pop();
   }
 
+  /// Asks which pots on the account [to] the [amount] is for.
+  Future<void> _handleSplit(
+    Account from,
+    Account to,
+    Money amount,
+    DateTime moment,
+    List<SavingsView> pots,
+  ) async {
+    final EntryScreen(:data, :timeZone, :transfer) = widget;
+    final navigator = Navigator.of(context);
+    final target = transfer?.to.id == to.id ? transfer?.target : null;
+    final isSaved = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => SplitScreen(
+          data: data,
+          timeZone: timeZone,
+          amount: amount,
+          fromName: from.name,
+          toName: to.name,
+          day: dayOf(moment),
+          pots: pots,
+          splits: proposeSplit(amount, pots, target: target),
+          command: (id, assignment) => RecordTransaction(
+            id,
+            accountId: from.id,
+            amount: Money(0 - amount.minor, amount.currency),
+            occurredAt: _moment ?? _openedAt,
+            intent: EntryIntent.everyday,
+            assignment: assignment,
+          ),
+        ),
+      ),
+    );
+
+    if (mounted && isSaved == true) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -98,44 +170,78 @@ class _EntryScreenState extends State<EntryScreen> {
 
         final amount = AmountField.parse(_amount.text, currency);
         final hasAmount = amount != null && amount.minor > 0;
+        final isTransfer = _kind == _EntryKind.transfer;
+        final isOffline = shown.offlineSince != null;
+        final to = isTransfer ? _to ?? _firstTo(shown.accounts, account) : null;
+        final isToGone =
+            to != null && shown.accounts.every((other) => other.id != to.id);
+        final pots = [
+          for (final view in shown.feed?.savings ?? const <SavingsView>[])
+            if (view.accountId == to?.id) view,
+        ];
+        final missing = isTransfer && isOffline
+            ? texts.entryTransferOnline
+            : isTransfer && to == null
+            ? texts.entryOneAccount
+            : !hasAmount
+            ? texts.thresholdMissing
+            : isGone || isToGone
+            ? texts.entryAccountMissing
+            : to?.id == account.id
+            ? texts.entrySameAccount
+            : isFuture
+            ? texts.entryFutureMissing
+            : null;
+        final handleSplit = missing == null && pots.isNotEmpty
+            ? () => _handleSplit(account, to!, amount!, moment, pots)
+            : null;
 
         return CommandForm(
           data: data,
-          send: data.record,
-          command: !hasAmount || isGone || isFuture
+          send: isTransfer ? null : data.record,
+          command: missing != null
               ? null
               : (id) => RecordTransaction(
                   id,
                   accountId: account.id,
-                  amount: _isIncome
-                      ? amount
-                      : Money(0 - amount.minor, currency),
-                  occurredAt: _moment ?? data.now(),
-                  intent: _intent,
+                  amount: _kind == _EntryKind.income
+                      ? amount!
+                      : Money(0 - amount!.minor, currency),
+                  occurredAt: _moment ?? (isTransfer ? _openedAt : data.now()),
+                  intent: isTransfer ? EntryIntent.everyday : _intent,
+                  assignment: isTransfer ? const OwnTransfer() : null,
+                  otherAccountId: to?.id,
                 ),
-          missing: !hasAmount
-              ? texts.thresholdMissing
-              : isGone
-              ? texts.entryAccountMissing
-              : isFuture
-              ? texts.entryFutureMissing
-              : null,
+          missing: missing,
           header: (_) => BackHeader(
             title: texts.entryTitle,
             subtitle: texts.entryTransaction,
             onBack: () => Navigator.of(context).maybePop(),
           ),
-          label: isClosed ? texts.entrySaveClosed : texts.save,
+          mainAction: handleSplit == null
+              ? null
+              : (label: texts.continueAction, onPressed: handleSplit),
+          label: handleSplit != null
+              ? texts.splitPlain
+              : isClosed
+              ? texts.entrySaveClosed
+              : isTransfer
+              ? texts.entryTransferSave
+              : texts.save,
           runningLabel: texts.saving,
+          unconfirmedText: isTransfer ? texts.splitUnconfirmed : null,
+          onDone: isTransfer
+              ? () => closeWith(context, texts.splitSaved)
+              : null,
           staysAboveKeyboard: true,
           secondary: ({required mayBeApplied}) => TextButton(
             onPressed: mayBeApplied ? null : () => _handleBalance(account),
             child: Text(texts.entryBalanceInstead),
           ),
           builder: (_, submit) => [
-            _Direction(
-              isIncome: _isIncome,
-              onChanged: (isIncome) => setState(() => _isIncome = isIncome),
+            _Kinds(
+              kind: _kind,
+              onChanged: (kind) => setState(() => _kind = kind),
             ),
             SunBlock(
               child: AmountField(
@@ -143,10 +249,10 @@ class _EntryScreenState extends State<EntryScreen> {
                 controller: _amount,
                 currency: currency,
                 isLarge: true,
-                autofocus: true,
+                autofocus: widget.transfer == null,
                 textInputAction: TextInputAction.done,
                 onChanged: (_) => setState(() {}),
-                onSubmitted: submit,
+                onSubmitted: handleSplit ?? submit,
               ),
             ),
             AppCard(
@@ -155,11 +261,24 @@ class _EntryScreenState extends State<EntryScreen> {
                 spacing: AppSpace.betweenCards,
                 children: [
                   AccountField(
+                    label: isTransfer ? texts.entryFrom : null,
                     accounts: shown.accounts,
                     value: account,
                     error: isGone ? texts.entryAccountGone : null,
                     onChanged: (account) => setState(() => _account = account),
                   ),
+                  if (to != null)
+                    AccountField(
+                      label: texts.entryTo,
+                      accounts: shown.accounts,
+                      value: to,
+                      error: isToGone
+                          ? texts.entryAccountGone
+                          : to.id == account.id
+                          ? texts.entrySameAccount
+                          : null,
+                      onChanged: (account) => setState(() => _to = account),
+                    ),
                   MomentField(
                     moment: moment,
                     now: now,
@@ -167,25 +286,38 @@ class _EntryScreenState extends State<EntryScreen> {
                     isFuture: isFuture,
                     onChanged: (moment) => setState(() => _moment = moment),
                   ),
-                  ChipField(
-                    label: texts.entryKind,
-                    chips: [
-                      for (final (intent, label) in [
-                        (EntryIntent.everyday, texts.entryEveryday),
-                        (EntryIntent.review, texts.entryReview),
-                      ])
-                        Chip(
-                          label: label,
-                          isSelected: intent == _intent,
-                          onTap: () => setState(() => _intent = intent),
-                        ),
-                    ],
-                  ),
+                  if (!isTransfer)
+                    ChipField(
+                      label: texts.entryKind,
+                      chips: [
+                        for (final (intent, label) in [
+                          (EntryIntent.everyday, texts.entryEveryday),
+                          (EntryIntent.review, texts.entryReview),
+                        ])
+                          Chip(
+                            label: label,
+                            isSelected: intent == _intent,
+                            onTap: () => setState(() => _intent = intent),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
             if (isClosed) const ClosedPeriodNote(),
-            if (shown.offlineSince != null) const OfflineNote(),
+            if (isTransfer)
+              isOffline
+                  ? WarningBlock(
+                      tone: Tone.warn,
+                      title: texts.entryTransferOffline,
+                      text: texts.entryTransferOfflineText,
+                    )
+                  : WarningBlock(
+                      tone: Tone.info,
+                      title: texts.entryTransferNote,
+                    )
+            else if (isOffline)
+              OfflineNote(text: texts.entryTransferOnline),
           ],
         );
       },
@@ -193,12 +325,11 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 }
 
-/// The sign of the amount.
-class _Direction extends StatelessWidget {
-  const _Direction({required this.isIncome, required this.onChanged});
+class _Kinds extends StatelessWidget {
+  const _Kinds({required this.kind, required this.onChanged});
 
-  final bool isIncome;
-  final ValueChanged<bool> onChanged;
+  final _EntryKind kind;
+  final ValueChanged<_EntryKind> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -214,19 +345,20 @@ class _Direction extends StatelessWidget {
       child: Row(
         children: [
           for (final (value, label) in [
-            (false, texts.entryExpense),
-            (true, texts.entryIncome),
+            (_EntryKind.expense, texts.entryExpense),
+            (_EntryKind.income, texts.entryIncome),
+            (_EntryKind.transfer, texts.entryTransfer),
           ])
             Expanded(
               child: Control(
                 onTap: () => onChanged(value),
-                isSelected: value == isIncome,
+                isSelected: value == kind,
                 radius: AppRadius.chip,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpace.inline,
                   vertical: AppSpace.inline,
                 ),
-                style: value == isIncome
+                style: value == kind
                     ? controlStyle(
                         colorScheme,
                         content: colorScheme.onPrimary,
@@ -235,7 +367,8 @@ class _Direction extends StatelessWidget {
                       )
                     : controlStyle(colorScheme, content: colorScheme.primary),
                 textStyle: textTheme.labelLarge,
-                child: Text(label, textAlign: TextAlign.center),
+                // Three long words and large fonts keep one line.
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
               ),
             ),
         ],
@@ -246,11 +379,63 @@ class _Direction extends StatelessWidget {
 
 /// There is no connection: what happens to the entry.
 class OfflineNote extends StatelessWidget {
-  const OfflineNote({super.key});
+  const OfflineNote({this.text, super.key});
+
+  final String? text;
 
   @override
   Widget build(BuildContext context) => WarningBlock(
     tone: Tone.info,
     title: AppLocalizations.of(context).entryOffline,
+    text: text,
+  );
+}
+
+/// Where a transfer from [from] goes without a choice: to the savings. Null
+/// when there is no other account.
+Account? _firstTo(List<Account> accounts, Account from) {
+  final others = accounts.where((account) => account.id != from.id);
+
+  return others
+          .where((account) => account.type == AccountType.savings)
+          .firstOrNull ??
+      others.firstOrNull;
+}
+
+/// Opens the entry of a transfer to the account [toId], with [amount] of it for
+/// [target].
+Future<void> openTransfer(
+  BuildContext context, {
+  required UserData data,
+  required Currency currency,
+  required String timeZone,
+  required String toId,
+  required SavingsTarget target,
+  required Money amount,
+}) async {
+  final last = await data.entryAccount();
+  final accounts = await data.accounts.first;
+  final to = accounts.where((account) => account.id == toId).firstOrNull;
+  if (last == null || to == null || !context.mounted) return;
+  // A second quick tap: the screen is open already.
+  if (ModalRoute.isCurrentOf(context) == false) return;
+
+  final from = last.type == AccountType.everyday
+      ? last
+      : accounts
+                .where((account) => account.type == AccountType.everyday)
+                .firstOrNull ??
+            last;
+
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => EntryScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        account: from,
+        transfer: (to: to, amount: amount, target: target),
+      ),
+    ),
   );
 }

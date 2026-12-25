@@ -89,27 +89,20 @@ void main() {
       for (final name in ['Review', 'Plan', 'Savings', 'More', 'Feed']) {
         await tester.tap(find.text(name).last);
         await tester.pump();
-        final soon = find.textContaining('will be here soon');
-
         if (name == 'Feed') {
           await app.waitFor(find.text('You can spend'));
-          expect(soon, findsNothing);
           continue;
         }
 
         // The title and the tab.
         expect(find.text(name), findsNWidgets(2));
 
-        if (name == 'More') {
-          expect(soon, findsNothing);
-        } else if (name == 'Review') {
+        if (name == 'Review') {
           await app.waitFor(find.text('Nothing to review'));
-          expect(soon, findsNothing);
         } else if (name == 'Plan') {
           await app.waitFor(find.text('Mandatory payments'));
-          expect(soon, findsNothing);
-        } else {
-          await app.waitFor(soon);
+        } else if (name == 'Savings') {
+          await app.waitFor(find.text('Create a savings account'));
         }
       }
     }

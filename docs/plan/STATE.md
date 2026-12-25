@@ -230,6 +230,7 @@
 | 2026-12-25 | In phase 47 the user can mark in the sample "the name of the shop is here", with a warning that a refusal which the app does not know will be taken for a shop there. It is not done by itself: 126 of 136 such words were read as a shop in a line or a sentence of its own | orchestrator, to be confirmed by the user | docs/plan/implementation.md, phase 47 |
 | 2026-12-25 | A `.p7s` whose signature cannot be checked (DSTU 4145, SHA-1, no certificate) has its own state with the reason and is imported only with "import anyway" | orchestrator, to be confirmed by the user | docs/design.md D-13 |
 | 2026-12-25 | PDFs are read with `pdfium_dart` and `pdfium_flutter` 0.4.4 instead of `pdfrx`, which has no attachments | orchestrator, to be confirmed by the user | docs/design.md §14 |
+| 2026-12-25 | The opening amount is set only when a pot or the cushion is created, and is not more than the balance of its account less what is set aside there; an undo of the creation removes it too | orchestrator, to be confirmed by the user | docs/spec.md UC-6 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -263,7 +264,7 @@
 - [ ] Two unrelated entries by hand of the same amount are joined without a question and leave the everyday spending; asking about them changes the spec ("Contribution deposited", item 3) (to whom: user)
 - [x] Phase 35: a deposit whose money was spent or moved can be undone; the amount below 0 is shown as 0 (to whom: orchestrator). Closed 2026-12-25: `savingsUsed`, no pot can be below 0
 - [ ] The release after v0.6.0: after the first row of `savings_events` or `transfer_rules` the server cannot go back to v0.6.0 or older, its `/v1/sync` fails on them (to whom: orchestrator)
-- [ ] Phase 35: the event "starting amount" of a pot, in the spec and on the server (to whom: orchestrator)
+- [x] Phase 35: the event "starting amount" of a pot, in the spec and on the server (to whom: orchestrator). Closed 2026-12-25: `AddPlanItem.opening`, UC-6.3; after the first of them do not roll the server back below the release with migration 009
 - [ ] Phase 38: the fixed contribution of `periods.allocation` goes into `SavingsLedger._pot` (to whom: orchestrator)
 - [ ] Phase 45: load `dismissed_pairs` into `UserState.dismissedPairs`; decide what happens to an unknown operation of the balance that is already sorted when its late record comes (to whom: orchestrator)
 - [ ] Phase 54: load `importId`, without it a reissued statement is not recognised (to whom: orchestrator)
@@ -371,3 +372,4 @@
 | 34 — Transfers, assignments and savings commands | ✅ | all local commands green, 53 breaks of important lines were all seen red; 1 review round without blocker, its 3 major and the minor findings fixed; the second round found 1 major and 2 minor, the UX review 3 major and 3 minor, all fixed | a transfer entered by hand is deleted as a whole already here (a part of phase 58); the app only shows a transfer as one, keeps it as one in the review and deletes it; the screens are in phases 35, 36 and 43 | 2026-12-25 |
 | 46 — Parsers and template logic (client) | ✅ | all local commands green, `check_image.sh` and Chrome on the runner only in CI, the review is in the row of the PR | taken before 44: `SaveTemplate` is in the core, until phase 44 the server answers `invalidPayload` | 2026-12-25 |
 | 55 — UC-16 client: containers and PDF | ✅ | all local commands green; Linux runs the PDF tests only in CI, the macOS app is built by the job `macos` of `ci.yml`, not required for a merge, and by a release (the local build asked for the Keychain and was stopped), on an Android phone no PDF has been opened yet, the review is in the row of the PR | the PDF works in the Web Worker, so there is a timeout on the web too; `pdfium_dart` instead of `pdfrx`; phase 56 maps `Unreadable` and the signature to texts: `unverified` needs "import anyway" like `invalid`, `valid` must not be shown as "from the bank" | 2026-12-25 |
+| 35 — UC-6 screens: savings, pots, cushion, contributions | ✅ | all local commands green; review not done yet | no "Archive", "Delete" and "Take money out" on a pot, no transfer rules until their phases | 2026-12-25 |

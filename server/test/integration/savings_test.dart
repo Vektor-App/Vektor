@@ -1234,6 +1234,110 @@ void main() {
     });
   });
 
+  group('S-7: what is there at the start', () {
+    Future<Reply> open(Json data, Object? opening, {String? id}) =>
+        server.command(token, 'addPlanItem', {
+          'kind': data['type'],
+          'data': data,
+          'effectiveFrom': '2026-12-24',
+          'opening': opening,
+        }, id: id);
+    Future<Reply> undo(String id) async {
+      final version = (await server.rows(
+        "SELECT id::text FROM plan_versions WHERE item_id = '$id'",
+      )).single.single;
+
+      return server.command(token, 'undoPlanVersion', {
+        'itemId': id,
+        'versionId': version,
+      });
+    }
+
+    test('is in the pot and in its history, once', () async {
+      final before = (await feed()).canSpend.untilPayout;
+      final id = server.random.uuid();
+      final first = await open(goal('Car'), _money(400), id: id);
+      expect(first.status, 200, reason: '${first.json}');
+      final again = await open(goal('Car'), _money(400), id: id);
+
+      expect(again.json, first.json);
+      expect(await events(), [
+        ['opening', 400, 0, 400],
+      ]);
+      final car = (await feed()).savings.singleWhere(
+        (view) => view.itemId == (first.json!['result']! as Json)['itemId'],
+      );
+      expect((car.accumulated.minor, car.deposited.minor), (40000, 0));
+      expect((await feed()).canSpend.untilPayout, before);
+    });
+
+    test('is no more than is free on the account', () async {
+      await deposit(_pot(trip), 300);
+      // 1,300 are on the account now.
+      await applied(open(goal('Car'), _money(600)));
+      await refuses(
+        () => open(goal('Boat'), _money(401)),
+        'invalidPayload',
+        _field('opening'),
+      );
+      await applied(open(goal('Boat'), _money(400)));
+    });
+
+    test('is in the primary currency', () async {
+      await refuses(
+        () => open(goal('Car'), _money(1, 'USD')),
+        'invalidPayload',
+        _field('opening'),
+      );
+    });
+
+    test('is in the date of the first version', () async {
+      await added({'type': 'incomeSchedule', 'day': 15, 'accountId': card});
+      await added({
+        'type': 'expectedIncome',
+        'usual': {'type': 'incomeAmount', 'value': _money(2000)},
+        'cautious': {'type': 'incomeAmount', 'value': _money(2000)},
+      });
+      final car = {...goal('Car'), 'target': _money(1200)};
+      final reply = await open(car, _money(1000));
+      final id = (reply.json!['result']! as Json)['itemId'];
+
+      // Two contributions of 100 are left.
+      expect(
+        (await server.rows(
+          "SELECT goal_dates FROM plan_versions WHERE item_id = '$id'",
+        )).single.single,
+        {
+          'after': {'usual': '2027-02-15', 'cautious': '2027-02-15'},
+        },
+      );
+    });
+
+    test('goes away when the creation is undone', () async {
+      final car =
+          ((await open(goal('Car'), _money(1000))).json!['result']!
+                  as Json)['itemId']!
+              as String;
+      await applied(undo(car));
+
+      expect(await events(), [
+        ['opening', 1000, 0, 1000],
+        ['opening', -1000, 1000, 0],
+      ]);
+      // It is free again.
+      await applied(open(goal('Boat'), _money(1000)));
+    });
+
+    test('stays when there is more than that', () async {
+      final car =
+          ((await open(goal('Car'), _money(100))).json!['result']!
+                  as Json)['itemId']!
+              as String;
+      await deposit(_pot(car), 50);
+      await refuses(() => undo(car), 'undoUnavailable');
+    });
+  });
+
   group('a goal with money', () {
     Future<Reply> archive([Json? moveTo]) => server.command(
       token,
@@ -2145,6 +2249,15 @@ void main() {
     await deposit(_pot(trip), 250);
 
     for (final (type, payload) in <(String, Json)>[
+      (
+        'addPlanItem',
+        {
+          'kind': 'goal',
+          'data': goal('Car', account: foreign),
+          'effectiveFrom': '2026-12-24',
+          'opening': _money(1),
+        },
+      ),
       (
         'assign',
         {

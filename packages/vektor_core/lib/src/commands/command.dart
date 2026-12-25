@@ -194,11 +194,15 @@ class AddPlanItem extends Command {
     required this.data,
     required this.effectiveFrom,
     this.reason,
+    this.opening,
   });
 
   final PlanItemData data;
   final LocalDate effectiveFrom;
   final String? reason;
+
+  /// What is set aside already for a goal or the cushion, above 0.
+  final Money? opening;
 }
 
 class RevisePlanItem extends Command {

@@ -219,6 +219,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - If the user has no savings account at all, a savings pot or cushion cannot be created. Instead of the form, "savings pots and the cushion need a savings account" is shown with the action "create a savings account".
      - The accumulated amount is subtracted from "can spend" if the account is everyday (that is, for the reserve).
      - If the accumulated amount on an account is greater than its available balance, the account shows "set aside more than is in the account: N".
+     - **Opening amount.** When a savings pot or the cushion is created, the user can say how much of what is on its account is set aside for it already. It is not a contribution: "can spend" and the everyday spending do not change. It is not more than the balance of the account less what is set aside there. It stands in the history of the savings pot.
   4. **Set aside a contribution** — make a transfer to a savings account and assign it to a savings pot or the emergency cushion (the "Contribution deposited" rule, UC-14). One transfer can be split between several savings pots.
   5. **Transfer rule** — the user sets: "transfer to account A (optionally — from account B) for amount S → savings pot K / emergency cushion".
      - The amount must match S exactly.

@@ -19,7 +19,7 @@ const _seed = String.fromEnvironment('VEKTOR_SEED_URL');
 const _password = '10 letters';
 final eur = currencies['EUR']!;
 
-List<PlanItemData> _nothing(String card) => const [];
+List<PlanItemData> _nothing(String card, String savings) => const [];
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -64,10 +64,11 @@ void main() {
     return ApiClient(server, client, token: token);
   }
 
-  /// A user whose setup is done, with 1,000 on the card, and with [plan].
+  /// A user whose setup is done, with 1,000 on the card, an empty savings
+  /// account and [plan].
   Future<ApiClient> seed(
     http.Client client, {
-    List<PlanItemData> Function(String card) plan = _nothing,
+    List<PlanItemData> Function(String card, String savings) plan = _nothing,
   }) async {
     final reply = await client.post(
       Uri.parse('$_seed/users'),
@@ -89,18 +90,24 @@ void main() {
         setupStep: SetupStep.done,
       ),
     );
-    final CommandResult(:result) = await other.command(
-      CreateAccount(
-        id(),
-        name: 'Card',
-        type: AccountType.everyday,
-        currencyRole: CurrencyRole.primary,
-        balance: Money(100000, eur),
-      ),
-    );
-    final card = (result! as Map)['accountId'] as String;
+    Future<String> account(String name, AccountType type, int balance) async {
+      final CommandResult(:result) = await other.command(
+        CreateAccount(
+          id(),
+          name: name,
+          type: type,
+          currencyRole: CurrencyRole.primary,
+          balance: Money(balance, eur),
+        ),
+      );
 
-    for (final data in plan(card)) {
+      return (result! as Map)['accountId'] as String;
+    }
+
+    final card = await account('Card', AccountType.everyday, 100000);
+    final savings = await account('Savings', AccountType.savings, 0);
+
+    for (final data in plan(card, savings)) {
       await other.command(
         AddPlanItem(id(), data: data, effectiveFrom: todayOfUser()),
       );
@@ -193,7 +200,7 @@ void main() {
       final trip = LocalDate(day.year, day.month, day.day);
       await seed(
         client,
-        plan: (card) => [
+        plan: (card, savings) => [
           IncomeSchedule(day: 15, accountId: card),
           ExpectedIncome(
             usual: IncomeAmount(Money(280000, eur)),
@@ -214,6 +221,11 @@ void main() {
             frequency: const EveryPeriod(15),
             accountId: card,
           ),
+          Cushion(
+            accountId: savings,
+            size: Money(50000, eur),
+            contribution: Money(25000, eur),
+          ),
         ],
       );
 
@@ -231,7 +243,7 @@ void main() {
             payouts[i].expectedDate.compareTo(trip) <= 0 &&
             i + 1 < payouts.length &&
             payouts[i + 1].expectedDate.compareTo(trip) > 0;
-        final out = 90000 + 78000 + 30000 + (hasTrip ? 120000 : 0);
+        final out = 90000 + 78000 + 30000 + 25000 + (hasTrip ? 120000 : 0);
         usual += 280000 - out;
         cautious += 240000 - out;
         expect(
@@ -243,6 +255,7 @@ void main() {
             PayoutDeductionKind.payments: -78000,
             PayoutDeductionKind.everyday: -90000,
             PayoutDeductionKind.line: -30000,
+            PayoutDeductionKind.contributions: -25000,
             if (hasTrip) PayoutDeductionKind.events: -120000,
           },
         );
@@ -261,6 +274,7 @@ void main() {
       await waitFor(tester, find.text('Free after'));
       expect(find.text('Everyday spending before it'), findsOneWidget);
       expect(find.textContaining('Rent, '), findsOneWidget);
+      expect(find.text('Emergency cushion'), findsOneWidget);
 
       await close(tester);
     },

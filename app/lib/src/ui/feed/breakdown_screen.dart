@@ -12,6 +12,8 @@ import '../payment/payment_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../plan/plan_item_text.dart';
 import '../reserve/reserve_screen.dart';
+import '../savings/pot_screen.dart';
+import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -138,6 +140,16 @@ class BreakdownScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  onPot: (itemId) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PotScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        itemId: itemId,
+                      ),
+                    ),
+                  ),
                   today: today,
                 ),
               ),
@@ -214,6 +226,7 @@ class _Terms extends StatelessWidget {
     required this.today,
     required this.onPayment,
     required this.onReserve,
+    required this.onPot,
   });
 
   final FeedView feed;
@@ -226,6 +239,9 @@ class _Terms extends StatelessWidget {
   /// Opens a payment.
   final void Function(String itemId, LocalDate occurrence) onPayment;
   final VoidCallback onReserve;
+
+  /// Opens a goal or the cushion.
+  final ValueChanged<String> onPot;
 
   @override
   Widget build(BuildContext context) {
@@ -314,8 +330,11 @@ class _Terms extends StatelessWidget {
           onTap: onReserve,
         );
       case CanSpendTermKind.contributions:
-        // The names come with the savings (phase 35).
-        return null;
+        return Entry(
+          title: potName(texts, plan, id),
+          value: size,
+          onTap: () => onPot(id),
+        );
       case CanSpendTermKind.line:
         return hasSpent
             ? _Row(

@@ -68,11 +68,14 @@ String occurrenceText(
         Localizations.localeOf(context).toLanguageTag(),
       ).format(DateTime.utc(occurrence.year, occurrence.month));
 
-/// Null for what this version has no screens for: the savings and the order of
-/// priorities come with their phases.
+/// Null for what this version has no screens for: the order of priorities comes
+/// with its phase.
 String? planDataName(AppLocalizations texts, PlanItemData? data) =>
     switch (data) {
-      MandatoryPayment(:final name) || YearlyEvent(:final name) => name,
+      MandatoryPayment(:final name) ||
+      YearlyEvent(:final name) ||
+      Goal(:final name) => name,
+      Cushion() => texts.savingsCushion,
       IncomeSchedule() => texts.payoutDay,
       ExpectedIncome() => texts.incomeExpected,
       EverydaySpending() => texts.payoutEveryday,
@@ -153,6 +156,19 @@ List<String> _parts(
         eventText(context, data, today),
       ],
       ReserveAccount(:final accountId) => [account(accountId)],
+      Goal(:final target, :final date, :final contribution, :final accountId) =>
+        [
+          moneyText(context, target),
+          date == null
+              ? texts.planPotAsap(moneyText(context, contribution!))
+              : texts.planPotBy(dayText(context, date, today: today)),
+          account(accountId),
+        ],
+      Cushion(:final size, :final contribution, :final accountId) => [
+        moneyText(context, size),
+        texts.potEffect(moneyText(context, contribution)),
+        account(accountId),
+      ],
       _ => const <String>[],
     },
   ];

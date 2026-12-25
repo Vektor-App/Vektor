@@ -1,0 +1,347 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/time_zone.dart';
+import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../day_text.dart';
+import '../empty_state.dart';
+import '../entry/entry_screen.dart';
+import '../feed/can_spend.dart';
+import '../feed/feed_builder.dart';
+import '../feed/feed_notes.dart';
+import '../money_text.dart';
+import '../plan/plan_note.dart';
+import '../screen_layout.dart';
+import '../sun_block.dart';
+import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
+import 'cushion_form_screen.dart';
+import 'goal_form_screen.dart';
+import 'pot_history.dart';
+import 'savings_bar.dart';
+import 'savings_text.dart';
+
+/// A goal or the cushion: how it goes and what came to it (UC-6).
+class PotScreen extends StatelessWidget {
+  const PotScreen({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    required this.itemId,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// The primary one.
+  final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.planItems,
+    builder: (_, planItems) => FeedDataBuilder(
+      data: data,
+      timeZone: timeZone,
+      builder: (context, shown) {
+        final texts = AppLocalizations.of(context);
+        final items = planItems.data;
+        if (shown == null || items == null) {
+          return ScreenLayout(
+            header: BackHeader(title: texts.savings),
+            children: [AppCard(child: Text(texts.devicesLoading))],
+          );
+        }
+
+        final feed = shown.feed;
+        final view = feed?.savings
+            .where((view) => view.itemId == itemId)
+            .firstOrNull;
+        if (feed != null && view != null) {
+          return _build(context, shown, feed, view, items);
+        }
+
+        return ScreenLayout(
+          header: BackHeader(title: texts.savings),
+          children: [
+            if (shown.offlineSince != null) OfflineMark(shown: shown),
+            if (feed == null)
+              NoFeedBlock(
+                isUnreadable: shown.isUnreadable,
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+              )
+            else
+              EmptyState(title: texts.potGone, text: texts.planGoneText),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _build(
+    BuildContext context,
+    FeedData shown,
+    FeedView feed,
+    SavingsView view,
+    List<PlanItem> items,
+  ) {
+    final texts = AppLocalizations.of(context);
+    final today = dayOf(shown.now);
+    final isOffline = shown.offlineSince != null;
+    final isCushion = view.target.itemId == null;
+    final item = items.where((item) => item.id == itemId).firstOrNull;
+    final deletedFrom = item?.deletedFrom;
+    void handleEdit({GoalKind? kind}) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => isCushion
+            ? CushionFormScreen(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                item: item,
+              )
+            : GoalFormScreen(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                item: item,
+                kind: kind,
+              ),
+      ),
+    );
+    Future<void> handleRecord() => openTransfer(
+      context,
+      data: data,
+      currency: currency,
+      timeZone: timeZone,
+      toId: view.accountId,
+      target: view.target,
+      amount: view.left,
+    );
+
+    final edit = isOffline || item == null || deletedFrom != null
+        ? null
+        : handleEdit;
+    final record = isOffline || deletedFrom != null ? null : handleRecord;
+    final isDue = view.left.minor > 0;
+    final isPast = view.status == SavingsStatus.deadlinePassed;
+
+    return ScreenLayout(
+      header: BackHeader(
+        title: targetName(texts, items, view.target),
+        subtitle: switch (view) {
+          SavingsView(:final date?) => texts.potByDate(
+            dayText(context, date, today: today),
+          ),
+          _ when isCushion => texts.cushionWhat,
+          _ => texts.potAsap,
+        },
+      ),
+      actions: [
+        if (isOffline)
+          ButtonNote(texts.savingsOffline)
+        else if (isDue)
+          ButtonNote(texts.potRecordHint),
+        if (isPast) ...[
+          MainButton(label: texts.potNewDate, onPressed: edit),
+          SecondaryButton(
+            label: texts.potGoOn,
+            onPressed: edit == null
+                ? null
+                : () => handleEdit(kind: GoalKind.asap),
+          ),
+        ] else if (isDue)
+          MainButton(label: texts.potRecord, onPressed: record)
+        else
+          SecondaryButton(label: texts.potRecord, onPressed: record),
+        TextButton(onPressed: edit, child: Text(texts.potEdit)),
+      ],
+      children: [
+        if (isOffline) OfflineMark(shown: shown),
+        if (deletedFrom != null)
+          PlannedDeletion(day: deletedFrom, today: today),
+        _Accumulated(view: view),
+        ?_state(context, view, today, edit),
+        _Facts(
+          view: view,
+          accountName: accountName(texts, shown.accounts, view.accountId),
+          isInitial: feed.current.kind == PeriodKind.initial,
+          today: today,
+        ),
+        PotHistory(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          target: view.target,
+          shown: shown,
+        ),
+      ],
+    );
+  }
+
+  /// How it goes, and what can be done. Null when there is nothing to say.
+  Widget? _state(
+    BuildContext context,
+    SavingsView view,
+    LocalDate today,
+    VoidCallback? onEdit,
+  ) {
+    final texts = AppLocalizations.of(context);
+    final SavingsView(:status, :date, :accumulated, :size) = view;
+    final day = date == null ? '' : dayText(context, date, today: today);
+
+    return switch (status) {
+      SavingsStatus.building when date != null && view.forecast != null =>
+        WarningBlock(tone: Tone.ok, title: texts.potOnTrack(day)),
+      SavingsStatus.building || SavingsStatus.recovering => null,
+      SavingsStatus.notOnTrack => WarningBlock(
+        tone: Tone.bad,
+        title: texts.potNotOnTrack(day),
+        text: shortfallText(context, view.shortfall, today: today),
+        actions: [
+          for (final label in [texts.potMoveDate, texts.potReduce])
+            TextButton(onPressed: onEdit, child: Text(label)),
+        ],
+      ),
+      SavingsStatus.reached => WarningBlock(
+        tone: Tone.ok,
+        icon: Icons.flag_outlined,
+        title: texts.potReached,
+        text: texts.potReachedText,
+      ),
+      SavingsStatus.deadlinePassed => WarningBlock(
+        tone: Tone.warn,
+        title: texts.potDeadline(
+          moneyText(context, accumulated),
+          moneyText(context, size),
+        ),
+        text: texts.potDeadlineText,
+      ),
+      SavingsStatus.full => WarningBlock(
+        tone: Tone.ok,
+        icon: Icons.flag_outlined,
+        title: texts.cushionFull,
+        text: texts.cushionFullText,
+      ),
+    };
+  }
+}
+
+class _Accumulated extends StatelessWidget {
+  const _Accumulated({required this.view});
+
+  final SavingsView view;
+
+  @override
+  Widget build(BuildContext context) => SunBlock(
+    child: Builder(
+      builder: (context) {
+        final texts = AppLocalizations.of(context);
+        final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+        final SavingsView(:accumulated, :size) = view;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.inline,
+          children: [
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(texts.potAccumulated, style: textTheme.titleMedium),
+                  MainNumber(
+                    amount: accumulated,
+                    style: textTheme.displayMedium,
+                  ),
+                  Text(
+                    texts.savingsOf(moneyText(context, size)),
+                    style: textTheme.bodyLarge,
+                  ),
+                ],
+              ),
+            ),
+            SavingsBar(
+              accumulated: accumulated,
+              size: size,
+              color: colorScheme.onSurface,
+              rest: colorScheme.onSurface.withValues(alpha: 0.25),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _Facts extends StatelessWidget {
+  const _Facts({
+    required this.view,
+    required this.accountName,
+    required this.isInitial,
+    required this.today,
+  });
+
+  final SavingsView view;
+  final String accountName;
+
+  /// The first payout has not come yet: there are no contributions.
+  final bool isInitial;
+  final LocalDate today;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final SavingsView(:status, :contribution, :payoutsLeft, :forecast) = view;
+    final isReached = status == SavingsStatus.reached;
+    final state = contributionOf(context, view);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          for (final (label, value) in [
+            (texts.entryAccount, accountName),
+            if (!isReached)
+              (
+                texts.potPeriod,
+                isInitial
+                    ? texts.potStartsLater
+                    : state == null
+                    ? moneyText(context, contribution)
+                    : texts.potPeriodState(
+                        moneyText(context, contribution),
+                        state.label,
+                      ),
+              ),
+            if (payoutsLeft != null && !isReached)
+              (texts.potPayoutsLeft, '$payoutsLeft'),
+            if (forecast != null && !isReached && status != SavingsStatus.full)
+              (
+                view.target.itemId == null
+                    ? texts.cushionFullOn
+                    : texts.potReachedOn,
+                forecastText(context, forecast, today: today),
+              ),
+          ])
+            EndLine(
+              label: label,
+              style: textTheme.bodyMedium!.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              end: Text(value, style: textTheme.bodyLarge),
+            ),
+        ],
+      ),
+    );
+  }
+}

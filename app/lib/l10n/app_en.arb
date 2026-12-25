@@ -943,8 +943,6 @@
   "everydayUse": "Use it as the new amount",
   "everydayNoData": "Not enough data",
   "everydayNoDataText": "At least 1 closed period needed.",
-  "savingsSoon": "The savings will be here soon",
-  "savingsSoonText": "Goals, the emergency cushion and what goes into them.",
   "incomeExpected": "Expected income",
   "incomeRate": "Rate × hours",
   "incomeUsual": "Usual income",
@@ -1757,6 +1755,401 @@
   "@planUndoFrom": {
     "placeholders": {
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsNoAccount": "Savings pots and the cushion need a savings account",
+  "savingsNoAccountText": "The money for them is kept there, apart from what you spend every day.",
+  "savingsCreateAccount": "Create a savings account",
+  "savingsNoPots": "No savings pots yet",
+  "savingsNoPotsText": "Save for something by a date or as early as possible. The cushion is for what cannot be planned.",
+  "savingsAdd": "Add a savings pot",
+  "savingsCushionSetUp": "Set up the emergency cushion",
+  "savingsCushion": "Emergency cushion",
+  "savingsTotal": "Set aside",
+  "savingsTotalOn": "{amount} on {account}",
+  "@savingsTotalOn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsOf": "of {size}",
+  "@savingsOf": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsBuilding": "building",
+  "savingsNotOnTrack": "not on track",
+  "savingsReached": "reached",
+  "savingsDeadline": "deadline passed",
+  "savingsFull": "full",
+  "savingsRecovering": "recovering",
+  "savingsThisPeriod": "{amount} this period",
+  "@savingsThisPeriod": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsNotYet": "not set aside yet",
+  "savingsDone": "set aside",
+  "savingsLeft": "{amount} left to set aside",
+  "@savingsLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsNeededBy": "Needed by {date}",
+  "@savingsNeededBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsReachedOn": "Reached: {dates}",
+  "@savingsReachedOn": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsFullOn": "Full: {dates}",
+  "@savingsFullOn": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsDateBoth": "{date}, also if income is cautious",
+  "@savingsDateBoth": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsDatesApart": "{usual}, if income is cautious {cautious}",
+  "@savingsDatesApart": {
+    "placeholders": {
+      "usual": {
+        "type": "String"
+      },
+      "cautious": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsFar": "not earlier than in 12 payouts",
+  "savingsOffline": "Savings can be changed only with a connection.",
+  "potByDate": "By {date}",
+  "@potByDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "potAsap": "As early as possible",
+  "potAccumulated": "Accumulated",
+  "potOnTrack": "On track for {date}",
+  "@potOnTrack": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "potNotOnTrack": "Not on track for {date}",
+  "@potNotOnTrack": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "potShortfall": "If income is cautious, {left} of the {date} payout is left for this pot, and it needs {amount}.",
+  "@potShortfall": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "potNoPayout": "No payout comes before this date.",
+  "potMoveDate": "Move the date",
+  "potReduce": "Reduce the amount",
+  "potReached": "The savings pot is full",
+  "potReachedText": "Contributions have stopped. The money waits for the purchase.",
+  "potDeadline": "Deadline passed, {amount} of {size} reached",
+  "@potDeadline": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "potDeadlineText": "Contributions are 0 until you choose what to do next.",
+  "potNewDate": "Set a new date",
+  "potGoOn": "Continue as early as possible",
+  "cushionFull": "The cushion is full",
+  "cushionFullText": "Contributions continue, it grows without a limit.",
+  "potPeriod": "This period",
+  "potPeriodState": "{amount}, {state}",
+  "@potPeriodState": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "potStartsLater": "from the next payout on",
+  "potPayoutsLeft": "Payouts left",
+  "potReachedOn": "Reached",
+  "cushionFullOn": "Full",
+  "potRecord": "Record the transfer",
+  "potRecordHint": "First move the money in your bank, then record it here.",
+  "potEdit": "Edit",
+  "potGone": "This savings pot is not in the plan any more",
+  "potHistoryEmpty": "Nothing has been set aside yet.",
+  "potTransferFrom": "Transfer from {account}",
+  "@potTransferFrom": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "potTransfer": "Transfer",
+  "potOpeningAmount": "Opening amount",
+  "potOtherChange": "Another change",
+  "potChangeSplit": "Change where it goes",
+  "potChangeSplitOf": "Change where it goes, {date}",
+  "@potChangeSplitOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "potNew": "New savings pot",
+  "potEditTitle": "Edit the savings pot",
+  "cushionEditTitle": "Edit the cushion",
+  "potAmount": "How much you need",
+  "potKind": "Kind",
+  "potKindDate": "By a date",
+  "potDate": "Needed by",
+  "potDateMissing": "Choose the date.",
+  "potDatePassed": "This date has passed. Choose a date in the future.",
+  "potEach": "With each payout",
+  "potEachMissing": "Enter what to set aside with each payout.",
+  "potOpening": "Set aside already",
+  "potOpeningHint": "What is on this account for it now. It does not change “can spend”.",
+  "potOpeningRefused": "There is not that much free money on this account.",
+  "potAddIt": "Add the savings pot",
+  "cushionWhat": "For what cannot be planned",
+  "cushionSize": "Size",
+  "cushionSave": "Save the cushion",
+  "cushionHint": "Three periods of your plan are {amount}",
+  "@cushionHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cushionHintText": "Mandatory payments, everyday spending, people and the unexpected.",
+  "cushionUse": "Use it as the size",
+  "cushionEachHint": "It continues after the cushion is full.",
+  "potEffect": "{amount} with each payout",
+  "@potEffect": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "potEffectWas": "{amount} with each payout instead of {was}",
+  "@potEffectWas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "potEffectNow": "The first contribution is subtracted from “can spend” now.",
+  "potEffectLater": "The first contribution comes from the next payout.",
+  "potEffectReached": "Reached: {date}",
+  "@potEffectReached": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cushionEffectFull": "Full: {date}",
+  "@cushionEffectFull": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "potEffectIf": "If every payout has enough for it.",
+  "splitTitle": "Where does it go?",
+  "splitTo": "Transfer to {account}",
+  "@splitTo": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "splitMoved": "Moved to savings",
+  "splitFrom": "From {account}, {date}",
+  "@splitFrom": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "splitNotYet": "{amount} not set aside yet",
+  "@splitNotYet": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitLeft": "Left to share out",
+  "splitMissing": "Share out {amount} more.",
+  "@splitMissing": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitOver": "It is {amount} more than the transfer.",
+  "@splitOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPlain": "Just a transfer, not for savings",
+  "splitSaved": "The transfer is saved",
+  "splitUnconfirmed": "It may have been saved already. Try again to find out: it will not be saved twice.",
+  "entryTransfer": "Transfer",
+  "entryFrom": "From account",
+  "entryTo": "To account",
+  "entryTransferSave": "Save the transfer",
+  "entrySameAccount": "Choose two different accounts.",
+  "entryOneAccount": "Add another account first: a transfer needs two.",
+  "entryTransferNote": "Vektor does not move money: record what you have moved in your bank.",
+  "entryTransferOffline": "A transfer needs a connection",
+  "entryTransferOfflineText": "An expense or an income can be saved without it.",
+  "entryTransferOnline": "A transfer needs a connection.",
+  "feedNotYet": "{name}: not set aside yet",
+  "@feedNotYet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedNotOnTrack": "{name}: not on track",
+  "@feedNotOnTrack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedOpenPot": "Open the savings pot",
+  "feedAboveBalance": "Set aside more than is in the account: {amount}",
+  "@feedAboveBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedAboveBalanceText": "{account}: enter its balance, or record a transfer to it.",
+  "@feedAboveBalanceText": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutGoalReached": "{name}: reached",
+  "@payoutGoalReached": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutCushionFull": "Cushion full",
+  "payoutAccumulated": "{amount} after this payout",
+  "@payoutAccumulated": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionToSavings": "set aside",
+  "planUndoHasMoney": "The plan has changed on another device, a new period has begun, or there is money in it already.",
+  "savingsUnnamed": "Savings pot",
+  "splitOpen": "Open the transaction",
+  "planPotBy": "by {date}",
+  "@planPotBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planPotAsap": "as early as possible, {amount} with each payout",
+  "@planPotAsap": {
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

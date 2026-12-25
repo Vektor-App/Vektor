@@ -8,6 +8,7 @@ import '../../engine/user_state.dart';
 import '../../ledger/savings_move.dart';
 import '../../store/period_store.dart';
 import '../../store/plan_store.dart';
+import '../../store/savings_store.dart';
 import '../../store/scoped_db.dart';
 import '../command_handler.dart';
 
@@ -38,7 +39,7 @@ class PlanHandler implements CommandHandler {
     UserState? state,
     AddPlanItem command,
   ) async {
-    final AddPlanItem(:data, :effectiveFrom) = command;
+    final AddPlanItem(:data, :effectiveFrom, :opening) = command;
 
     // The currency or the time zone is not set yet.
     if (state == null) throw DomainError.invalidPayload('payload.data');
@@ -46,6 +47,7 @@ class PlanHandler implements CommandHandler {
     _checkDate(state, effectiveFrom);
     _checkSavings(state, data);
     _checkData(state, data);
+    if (opening != null) _checkOpening(state, data, opening);
 
     final version = PlanVersion(
       id: _random.uuid(),
@@ -59,14 +61,26 @@ class PlanHandler implements CommandHandler {
       throw DomainError.invalidPayload('payload.kind');
     }
 
+    final event = opening == null
+        ? null
+        : SavingsEvent(
+            kind: SavingsEventKind.opening,
+            target: _targetOf(item)!,
+            amount: opening,
+            at: _clock.now(),
+          );
+
     await insertPlanItem(db, id: item.id, kind: data.type);
     await _insertVersion(
       db,
       item.id,
       version,
       reason: command.reason,
-      goalDates: _goalDates(state, item),
+      goalDates: _goalDates(state, item, event),
     );
+    if (event != null) {
+      await _insertOpening(db, event, was: Money(0, state.currency));
+    }
 
     if (data is IncomeSchedule) await _updateNextPayout(db, state, item);
 
@@ -197,6 +211,24 @@ class PlanHandler implements CommandHandler {
       throw _undoUnavailable;
     }
 
+    // The money is free again, also for another cushion.
+    if (_targetOf(item) case final target? when before.made.isEmpty) {
+      final opening = SavingsLedger.openingOf(state, target);
+
+      if (opening.minor > 0) {
+        await _insertOpening(
+          db,
+          SavingsEvent(
+            kind: SavingsEventKind.opening,
+            target: target,
+            amount: Money(0, state.currency) - opening,
+            at: _clock.now(),
+          ),
+          was: opening,
+        );
+      }
+    }
+
     await _insertVersion(
       db,
       item.id,
@@ -280,11 +312,30 @@ class PlanHandler implements CommandHandler {
     at: _clock.now(),
   );
 
+  Future<void> _insertOpening(
+    ScopedDb db,
+    SavingsEvent event, {
+    required Money was,
+  }) => insertSavingsEvent(
+    db,
+    id: _random.uuid(),
+    target: event.target,
+    kind: 'opening',
+    amount: event.amount,
+    was: was,
+    at: event.at,
+  );
+
   /// The forecast of a goal or of the cushion before and after the change to
-  /// [changed] (UC-10.4). Null for other items and without a forecast.
-  GoalDates? _goalDates(UserState state, PlanItem changed) {
+  /// [changed], which comes with [event] (UC-10.4). Null for other items and
+  /// without a forecast.
+  GoalDates? _goalDates(
+    UserState state,
+    PlanItem changed, [
+    SavingsEvent? event,
+  ]) {
     final before = _forecast(state, changed.id);
-    final after = _forecast(state.withPlanItem(changed), changed.id);
+    final after = _forecast(state.withPlanItem(changed, event), changed.id);
 
     return before == null && after == null
         ? null
@@ -341,15 +392,40 @@ class PlanHandler implements CommandHandler {
     }
   }
 
-  /// Without the item its money would be nowhere.
+  /// Without the item its money would be nowhere. The opening amount goes with
+  /// it.
   static bool _hasMoney(UserState state, PlanItem item) {
-    final target = switch (item.made.first.data) {
-      Goal() => SavingsTarget.goal(item.id),
-      Cushion() => SavingsTarget.cushion,
-      _ => null,
-    };
+    final target = _targetOf(item);
 
-    return target != null && SavingsLedger.accumulated(state, target).minor > 0;
+    return target != null &&
+        SavingsLedger.accumulated(state, target) !=
+            SavingsLedger.openingOf(state, target);
+  }
+
+  static SavingsTarget? _targetOf(PlanItem item) =>
+      switch (item.made.first.data) {
+        Goal() => SavingsTarget.goal(item.id),
+        Cushion() => SavingsTarget.cushion,
+        _ => null,
+      };
+
+  /// It is on the account already and is not set aside for anything else.
+  void _checkOpening(UserState state, PlanItemData data, Money opening) {
+    final accountId = switch (data) {
+      Goal(:final accountId) || Cushion(:final accountId) => accountId,
+      _ => throw ArgumentError.value(data, 'data'),
+    };
+    final free = opening.currency == state.currency
+        ? SavingsLedger.freeOn(
+            state,
+            accountId,
+            state.timeZone.dateOf(_clock.now()),
+          )
+        : null;
+
+    if (free == null || opening.minor > free.minor) {
+      throw DomainError.invalidPayload('payload.opening');
+    }
   }
 
   /// A goal and the cushion need a savings account, and a goal a date that is

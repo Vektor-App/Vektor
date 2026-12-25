@@ -5,8 +5,10 @@ import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
+import '../money_text.dart';
 import '../plan/plan_item_name.dart';
 import '../plan/plan_item_text.dart';
+import '../savings/savings_text.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -41,8 +43,13 @@ class PayoutDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:textTheme) = Theme.of(context);
-    final PayoutView(:expectedDate, :income, :deductions, :freeBalance) =
-        feed.payouts[index];
+    final PayoutView(
+      :expectedDate,
+      :income,
+      :deductions,
+      :freeBalance,
+      :marks,
+    ) = feed.payouts[index];
     final Corridor(:usual, :cautious) = freeBalance;
     final style = textTheme.bodyLarge!;
     final start = _start(texts);
@@ -82,6 +89,19 @@ class PayoutDetails extends StatelessWidget {
                   payoutDayText(context, expectedDate, today: today),
                 ),
               ),
+            for (final mark in marks)
+              if (savingsMarkOf(texts, mark, plan) case (
+                :final label,
+                :final accumulated,
+              ))
+                WarningBlock(
+                  tone: Tone.ok,
+                  icon: Icons.flag_outlined,
+                  title: label,
+                  text: texts.payoutAccumulated(
+                    moneyText(context, accumulated),
+                  ),
+                ),
             if (feed.provisional)
               WarningBlock(tone: Tone.info, title: texts.roadUnsent),
             AppCard(
@@ -197,10 +217,11 @@ class _Deductions extends StatelessWidget {
                 ),
               ),
               if (kind == PayoutDeductionKind.payments ||
-                  kind == PayoutDeductionKind.events)
+                  kind == PayoutDeductionKind.events ||
+                  kind == PayoutDeductionKind.contributions)
                 for (final CanSpendItem(:id, :amount, :occurrence) in items)
                   AmountLine(
-                    label: _itemText(context, kind, id, occurrence!),
+                    label: _itemText(context, kind, id, occurrence),
                     amount: Money(0, amount.currency) - amount,
                     style: muted,
                   ),
@@ -214,9 +235,11 @@ class _Deductions extends StatelessWidget {
     BuildContext context,
     PayoutDeductionKind kind,
     String id,
-    LocalDate date,
+    LocalDate? date,
   ) {
     final texts = AppLocalizations.of(context);
+    // A contribution has no day of its own.
+    if (date == null) return potName(texts, plan, id);
 
     if (kind == PayoutDeductionKind.events) {
       final event = eventOn(plan, id, date);

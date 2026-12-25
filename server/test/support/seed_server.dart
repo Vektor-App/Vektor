@@ -22,6 +22,8 @@ import 'test_database.dart';
 /// `POST /users {"login": …}` → `{"temporaryPassword": …}`
 /// `POST /reserve-entries {"login": …, "amount": …}`: the reserve is empty and
 /// gets the amount in minor units.
+/// `POST /payouts {"login": …, "date": …}`: the payout of that day has come,
+/// so the period from it is a regular one.
 Future<void> main() async {
   final db = Db(testDatabaseUrl());
   final random = SecureRandomSource();
@@ -48,6 +50,16 @@ Future<void> main() async {
           random.uuid(),
           body['login'] as String,
           body['amount'] as int,
+        );
+
+        return Response.ok(null);
+      case 'payouts':
+        await _addPayout(
+          db,
+          random.uuid(),
+          random.uuid(),
+          body['login'] as String,
+          LocalDate.parse(body['date'] as String),
         );
 
         return Response.ok(null);
@@ -86,3 +98,47 @@ Future<void> _addReserveEntry(Db db, String id, String login, int amount) =>
         ChangeOp.upsert,
       );
     });
+
+/// Only a confirmed payout opens a regular period, and that comes later.
+Future<void> _addPayout(
+  Db db,
+  String payoutId,
+  String periodId,
+  String login,
+  LocalDate date,
+) => db.transaction((tx) async {
+  final closed = await tx.execute(
+    r'''
+    UPDATE periods SET start_date = LEAST(start_date, $2::text::date - 1),
+      end_date = $2::text::date, status = 'closed', closed_at = now()
+    WHERE status = 'open'
+      AND user_id = (SELECT id FROM users WHERE login = $1)
+    RETURNING user_id::text, id::text
+    ''',
+    parameters: [login, '$date'],
+  );
+  final [user as String, period as String] = closed.single;
+  await tx.execute(
+    r'''
+    INSERT INTO payouts
+      (user_id, id, expected_date, actual_date, amount, no_payout)
+    VALUES ($1::uuid, $2::uuid, $3::text::date, $3::text::date, 1, false)
+    ''',
+    parameters: [user, payoutId, '$date'],
+  );
+  await tx.execute(
+    r'''
+    INSERT INTO periods (user_id, id, kind, status, start_date, payout_id)
+    VALUES ($1::uuid, $2::uuid, 'regular', 'open', $3::text::date, $4::uuid)
+    ''',
+    parameters: [user, periodId, '$date', payoutId],
+  );
+
+  for (final (entity, id) in [
+    (Entity.periods, period),
+    (Entity.payouts, payoutId),
+    (Entity.periods, periodId),
+  ]) {
+    await ChangeLog.record(tx, [UserId(user)], entity, id, ChangeOp.upsert);
+  }
+});

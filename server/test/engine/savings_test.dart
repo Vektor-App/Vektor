@@ -586,6 +586,34 @@ void main() {
       expect(laptop.forecast!.usual, day('2027-03-15'));
     });
 
+    test('S-7: what was there at the start is not a contribution', () {
+      FeedView with_(List<SavingsEvent> events) => _feed(
+        _january(
+          plan: [
+            _income(2000),
+            item('trip', _byDate(1200, '2027-04-15')),
+            _cushionOf(3000, 100),
+          ],
+          events: events,
+        ),
+      );
+      final feed = with_([
+        _event(SavingsEventKind.opening, _trip, 400, '2027-01-20 11:00'),
+        _event(SavingsEventKind.opening, _cushion, 500, '2027-01-20 11:00'),
+      ]);
+      final trip = _view(feed, _trip);
+
+      // As if it had been there before the period: 800 for four payouts.
+      expect((trip.accumulated, trip.contribution), (eur(400), eur(200)));
+      expect((trip.deposited, trip.left), (eur(0), eur(200)));
+
+      // Nothing of it is taken from "can spend".
+      final cushion = _view(feed, _cushion);
+      expect((cushion.accumulated, cushion.left), (eur(500), eur(100)));
+      expect(feed.canSpend.untilPayout, eur(700));
+      expect(with_(const []).canSpend.untilPayout, eur(600));
+    });
+
     test('a spend does not change the contribution, the next ones do', () {
       final feed = _feed(
         _january(
@@ -1038,6 +1066,36 @@ void main() {
         null,
         '2027-04-15',
       ]);
+    });
+
+    test('a larger amount from a payout on moves the date', () {
+      FeedView with_(String from, num onStart) => _feed(
+        _january(
+          plan: [
+            _income(2000),
+            PlanItem(
+              id: 'laptop',
+              versions: [
+                added(_asap(300, 100), from: '2027-01-01'),
+                changed(_asap(500, 100), from: from),
+              ],
+            ),
+          ],
+          events: [
+            _event(SavingsEventKind.move, _laptop, onStart, '2027-01-01 10:00'),
+          ],
+        ),
+      );
+
+      // It has 300 today, and needs 200 more from the payout on.
+      final full = with_('2027-02-15', 300);
+      expect(_view(full, _laptop).forecast!.usual, day('2027-03-15'));
+      expect(_marks(full), {'2027-03-15 laptop': 500});
+
+      // It gets to 300 on February 15, before the change.
+      final later = with_('2027-04-15', 100);
+      expect(_view(later, _laptop).forecast!.usual, day('2027-05-15'));
+      expect(_marks(later), containsPair('2027-05-15 laptop', 500));
     });
 
     test('on February 29 and with the last day of a month', () {

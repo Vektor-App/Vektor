@@ -127,6 +127,7 @@ abstract final class CommandCodec {
           'data': command.data.toJson(),
           'effectiveFrom': '${command.effectiveFrom}',
           'reason': ?command.reason,
+          'opening': ?command.opening?.toJson(),
         },
       ),
       RevisePlanItem() => (
@@ -284,11 +285,17 @@ Command _addPlanItem(CommandId id, JsonFields payload) {
   final data = payload.required('data', _readPlanData);
   if (kind != data.type) throw payload.invalid('kind');
 
+  final opening = payload.optional('opening', readPositiveAmount);
+  if (opening != null && data is! Goal && data is! Cushion) {
+    throw payload.invalid('opening');
+  }
+
   return AddPlanItem(
     id,
     data: data,
     effectiveFrom: payload.required('effectiveFrom', _readPlanDate),
     reason: _reason(payload),
+    opening: opening,
   );
 }
 

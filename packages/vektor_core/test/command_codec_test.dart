@@ -16,6 +16,13 @@ Map<String, Object?> _money(Object? minor, [String currency = 'EUR']) => {
   'currency': currency,
 };
 
+final _cushion = {
+  'type': 'cushion',
+  'accountId': _id,
+  'size': _money(300000),
+  'contribution': _money(10000),
+};
+
 Map<String, Object?> _account([Map<String, Object?> changes = const {}]) =>
     _command('createAccount', {
       'name': 'Everyday card',
@@ -131,6 +138,11 @@ void main() {
         'otherAccountId': _id,
       }),
       _plan('addPlanItem', {'kind': 'everydaySpending'}, 'itemId'),
+      _plan('addPlanItem', {
+        'kind': 'cushion',
+        'data': _cushion,
+        'opening': _money(100),
+      }, 'itemId'),
       _plan('revisePlanItem'),
       _plan('deletePlanItem', {}, 'data'),
       _command('undoPlanVersion', {'itemId': _id, 'versionId': _id}),
@@ -335,6 +347,11 @@ void main() {
           },
         }),
         'data.note',
+      ),
+      (add({'opening': _money(1)}), 'opening'),
+      (
+        add({'kind': 'cushion', 'data': _cushion, 'opening': _money(0)}),
+        'opening',
       ),
       (
         _plan('deletePlanItem', {

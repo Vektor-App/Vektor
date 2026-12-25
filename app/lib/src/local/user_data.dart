@@ -12,7 +12,9 @@ import 'period.dart';
 import 'plan_row.dart';
 import 'reserve_entry.dart';
 import 'review_item.dart';
+import 'savings_event.dart';
 import 'settings.dart';
+import 'transfer.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
 /// [isUnreadable]: it is of a newer version than the app. [hasUnsent]: the server
@@ -82,6 +84,19 @@ class UserData {
   late final Stream<List<ReserveEntry>> reserveEntries = _db
       .watchRows(_db.reserveEntries, readReserveEntry)
       .map((entries) => [...entries]..sort((a, b) => b.at.compareTo(a.at)));
+
+  /// What else than the transfers has changed the goals and the cushion, in no
+  /// order.
+  late final Stream<List<SavingsEvent>> savingsEvents = _db.watchRows(
+    _db.savingsEvents,
+    readSavingsEvent,
+  );
+
+  /// In no order.
+  late final Stream<List<Transfer>> transfers = _db.watchRows(
+    _db.transfers,
+    readTransfer,
+  );
 
   /// Of all accounts, the last one first. The records of this device that the
   /// server does not have yet are not there.

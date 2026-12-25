@@ -31,6 +31,9 @@ void main() {
           ),
         );
         final line = app.server.addPlanVersion(PeopleLine(euros(300)));
+        final cushion = app.server.addPlanVersion(
+          Cushion(accountId: card, size: euros(3000), contribution: euros(110)),
+        );
         app.server.editFeed = (feed) => withPlan(
           withForecast(feed),
           warnings: warnings,
@@ -49,7 +52,7 @@ void main() {
             CanSpendTerm(
               kind: CanSpendTermKind.contributions,
               amount: euros(-70),
-              items: [CanSpendItem(id: line, amount: euros(-70))],
+              items: [CanSpendItem(id: cushion, amount: euros(-70))],
             ),
             CanSpendTerm(
               kind: CanSpendTermKind.events,
@@ -97,7 +100,7 @@ void main() {
             PayoutDeduction(
               kind: PayoutDeductionKind.contributions,
               amount: euros(-110),
-              items: [CanSpendItem(id: line, amount: euros(-110))],
+              items: [CanSpendItem(id: cushion, amount: euros(-110))],
             ),
           ],
         );

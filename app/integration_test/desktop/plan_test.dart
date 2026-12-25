@@ -181,7 +181,7 @@ void main() {
     await waitFor(tester, find.text('900.00'));
     await tap(tester, find.text('Everyday spending'));
     await waitFor(tester, find.text('What to change?'));
-    await tap(tester, find.text('From the next payout'));
+    await tap(tester, find.text('In the plan'));
     await waitFor(tester, find.text('Change of the plan'));
     await tester.enterText(field('For each period'), '870');
     await tester.pump();

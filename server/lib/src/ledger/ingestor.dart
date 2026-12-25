@@ -126,7 +126,13 @@ class Ingestor {
     );
 
     if (!incoming.hasPurpose &&
-        !await _joinTransfer(db, state, transaction, incoming.currencyRole) &&
+        !await _joinTransfer(
+          db,
+          state,
+          transaction,
+          incoming.currencyRole,
+          isEveryday: incoming.intent == EntryIntent.everyday,
+        ) &&
         isForReview) {
       await insertReviewItem(
         db,
@@ -148,26 +154,37 @@ class Ingestor {
 
   /// Whether [t], which is not in [state] yet, is a side of a transfer: with the
   /// other side, or by a rule. A transfer is one event, the rules and the
-  /// threshold are for the whole of it.
+  /// threshold are for the whole of it. [isEveryday]: the user says so.
   Future<bool> _joinTransfer(
     ScopedDb db,
     UserState state,
     Transaction t,
-    CurrencyRole role,
-  ) async {
-    var pair = TransferMatcher.pair(
-      state,
-      t,
-      apart: await findKeptApart(
-        db,
-        accountId: t.accountId,
-        amount: t.amount.minor,
-        occurredOn: '${t.occurredOn}',
-      ),
+    CurrencyRole role, {
+    required bool isEveryday,
+  }) async {
+    final apart = await findKeptApart(
+      db,
+      accountId: t.accountId,
+      amount: t.amount.minor,
+      occurredOn: '${t.occurredOn}',
     );
+    // The user has deleted the transfer of an expense and calls it everyday
+    // spending: that is stronger than a rule.
+    final isSpent = isEveryday && t.amount.isNegative;
+    var pair = TransferMatcher.pair(state, t, apart: apart);
 
     if (pair?.transferId != null) {
-      await _assignments.attach(db, t.id, to: pair!.id);
+      final transfer = (await findTransferOf(db, pair!.id))!;
+
+      if (isSpent &&
+          transfer.isByRule &&
+          apart.contains((pair.accountId, pair.occurredOn))) {
+        return false;
+      }
+
+      if (!transfer.isByRule || !await _chooseAgain(db, state, t, pair, role)) {
+        await _assignments.attach(db, t.id, to: pair.id);
+      }
 
       return true;
     }
@@ -175,6 +192,9 @@ class Ingestor {
     var rule = await _ruleFor(db, state, t, pair, role);
 
     if (pair == null && rule != null) {
+      final to = rule.toAccountId;
+      if (isSpent && apart.any((side) => side.$1 == to)) return false;
+
       // For a rule it is a transfer, also when the user has kept its sides apart:
       // the money must not count on both of them.
       pair = TransferMatcher.pair(
@@ -182,6 +202,7 @@ class Ingestor {
         t,
         otherAccountId: t.amount.isNegative ? rule.toAccountId : null,
       );
+      if (pair != null && await _isCalledEveryday(db, pair)) pair = null;
       if (pair != null) rule = await _ruleFor(db, state, t, pair, role);
       if (rule == null) return false;
     }
@@ -216,8 +237,63 @@ class Ingestor {
     return true;
   }
 
+  /// The expense [t] is the second side of the transfer of [credit], which a rule
+  /// for any account has set aside: one that names its account goes before that.
+  /// False when there is none, or when the money is spent already.
+  Future<bool> _chooseAgain(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+    Transaction credit,
+    CurrencyRole role,
+  ) async {
+    final rule = await _matching(db, state, t, credit, role);
+    if (!t.amount.isNegative || rule?.fromAccountId == null) return false;
+
+    try {
+      await _assignments.setTransfer(
+        db,
+        t.id,
+        pairId: credit.id,
+        assignment: ToSavings([Split(rule!.target, rule.amount)]),
+        isByRule: true,
+        otherAccountId: null,
+      );
+
+      return true;
+    } on DomainError catch (error) {
+      if (error.code == DomainErrorCode.savingsUsed) return false;
+
+      rethrow;
+    }
+  }
+
+  /// Entered by hand as such, or called so in the review.
+  Future<bool> _isCalledEveryday(ScopedDb db, Transaction t) async {
+    if (!t.amount.isNegative) return false;
+
+    final stored = (await findTransaction(db, t.id))!;
+
+    return t.assignment is Everyday ||
+        t.assignment == null && stored.isManual && stored.kind == 'everyday';
+  }
+
   /// Applied only once: not after its assignment was cancelled.
   Future<TransferRule?> _ruleFor(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+    Transaction? pair,
+    CurrencyRole role,
+  ) async {
+    final rule = await _matching(db, state, t, pair, role);
+
+    return rule != null && pair != null && await wasSetAside(db, pair.id)
+        ? null
+        : rule;
+  }
+
+  Future<TransferRule?> _matching(
     ScopedDb db,
     UserState state,
     Transaction t,
@@ -227,7 +303,8 @@ class Ingestor {
     if (role != CurrencyRole.primary) return null;
 
     final today = state.timeZone.dateOf(_clock.now());
-    final rule = TransferRules.match(
+
+    return TransferRules.match(
       [
         for (final (:rule, id: _) in await loadTransferRules(
           db,
@@ -241,10 +318,6 @@ class Ingestor {
       debit: t.amount.isNegative ? t : pair,
       credit: t.amount.isNegative ? pair : t,
     );
-
-    return rule != null && pair != null && await wasSetAside(db, pair.id)
-        ? null
-        : rule;
   }
 
   Future<void> recordSnapshot(ScopedDb db, IncomingSnapshot incoming) async {

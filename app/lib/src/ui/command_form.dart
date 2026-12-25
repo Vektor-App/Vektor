@@ -146,6 +146,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   /// The last one that was sent.
   Command? _last;
 
+  /// What the fields held when [_last] was sent, also by one of the others.
+  String? _sentFields;
+
   /// The answer to [_last] was lost: it may have been applied.
   var _isUnconfirmed = false;
   var _isDone = false;
@@ -154,6 +157,12 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   bool get _isSame => switch (widget.command) {
     null => false,
     final next => _isLast(next),
+  };
+
+  /// Null while they are not filled in.
+  String? get _fields => switch ((widget.command, _last)) {
+    (final next?, final last?) => _payload(next(last.id)),
+    _ => null,
   };
 
   bool _isLast(Command Function(CommandId id) next) => switch (_last) {
@@ -172,6 +181,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
     start(() async {
       _last = command;
+      _sentFields = _fields;
       widget.onSubmit?.call();
 
       try {
@@ -240,9 +250,10 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           isOnline && error?.code == DomainErrorCode.connectionNeeded;
       final code = isReconnected ? null : error?.code;
       final field = _isSame ? _refusedField(error) : null;
-      final finalRefusal = code == null
-          ? null
-          : widget.finalRefusal?.call(error!);
+      final refusal = code == null ? null : widget.finalRefusal?.call(error!);
+      // It was about what the fields held then.
+      final isCorrected = refusal != null && _fields != _sentFields;
+      final finalRefusal = isCorrected ? null : refusal;
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
           : null;
@@ -320,7 +331,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)
-          else if (code != null && _refusedField(error) == null)
+          else if (code != null && !isCorrected && _refusedField(error) == null)
             RefusalBlock(code: code, unavailableText: unconfirmedText)
           // Why the fields are still locked.
           else if (isReconnected && unconfirmedText != null)
@@ -345,8 +356,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         ],
       );
 
-      if (widget.unconfirmedLeave == null) return screen;
-
+      // Always, or the fields would be built anew when it comes or goes.
       return PopScope(
         canPop: leave == null,
         onPopInvokedWithResult: (didPop, _) {

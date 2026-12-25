@@ -12,6 +12,7 @@ import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
+import '../savings/by_rule.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -146,6 +147,13 @@ class TransactionScreen extends StatelessWidget {
                 accounts: shown.accounts,
                 now: shown.now,
               ),
+              _ByRule(
+                data: data,
+                transaction: transaction,
+                currency: currency,
+                savings: shown.feed?.savings,
+                isOffline: shown.offlineSince != null,
+              ),
               if (wasInReview &&
                   (transaction.isWaiting || canUndoReview(transaction)))
                 BackToReview(
@@ -183,6 +191,62 @@ class TransactionScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a rule has set aside of the [transaction], also when its period is
+/// closed. Nothing for any other.
+class _ByRule extends StatelessWidget {
+  const _ByRule({
+    required this.data,
+    required this.transaction,
+    required this.currency,
+    required this.savings,
+    required this.isOffline,
+  });
+
+  final UserData data;
+  final AccountTransaction transaction;
+  final Currency currency;
+  final List<SavingsView>? savings;
+  final bool isOffline;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.transfers,
+    builder: (_, transfers) => ValueListenableBuilder(
+      valueListenable: data.takenBack,
+      builder: (_, takenBack, _) {
+        final transfer = transferOf(transfers.data ?? const [], transaction);
+
+        if (transfer case (
+          isByRule: true,
+          assignment: ToSavings(splits: [final part]),
+          debitId: _,
+          creditId: _,
+          otherAccountId: _,
+        )) {
+          return SetAsideByRuleBlock(
+            data: data,
+            byRule: SetAsideByRule(
+              transactionId: transaction.id,
+              target: part.target,
+              amount: part.amount,
+            ),
+            savings: savings,
+            isOffline: isOffline,
+          );
+        }
+
+        return takenBack == null || takenBack.transactionId != transaction.id
+            ? const SizedBox.shrink()
+            : TakenBackBlock(
+                data: data,
+                byRule: takenBack,
+                transaction: transaction,
+              );
+      },
+    ),
+  );
 }
 
 String _nameOf(AppLocalizations texts, List<Account> accounts, String id) =>

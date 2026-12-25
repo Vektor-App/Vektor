@@ -185,6 +185,7 @@ class PotScreen extends StatelessWidget {
         if (deletedFrom == null)
           PotDeletion(
             data: data,
+            currency: currency,
             timeZone: timeZone,
             itemId: itemId,
             target: view.target,

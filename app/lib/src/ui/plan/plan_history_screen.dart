@@ -15,6 +15,7 @@ import '../history/history_road.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import 'plan_item_text.dart';
+import '../savings/priority_text.dart';
 import 'undo_screen.dart';
 
 /// Every change of the plan, the last one first (UC-10).
@@ -81,6 +82,7 @@ class PlanHistoryScreen extends StatelessWidget {
     final undoable = isLoaded
         ? undoableVersions(rows, periods)
         : const <String>{};
+    final items = planItemsOf(rows);
     final known = [
       for (final row in rows)
         if (planDataName(texts, row.version.data ?? row.was) case final name?)
@@ -94,6 +96,7 @@ class PlanHistoryScreen extends StatelessWidget {
           row,
           name,
           shown,
+          items,
           undoable.contains(row.version.id)
               ? TextButton(
                   onPressed: () => Navigator.of(context).push(
@@ -126,6 +129,7 @@ class PlanHistoryScreen extends StatelessWidget {
     PlanRow row,
     String name,
     FeedData shown,
+    List<PlanItem> items,
     Widget? action,
   ) {
     final texts = AppLocalizations.of(context);
@@ -155,6 +159,8 @@ class PlanHistoryScreen extends StatelessWidget {
       change: change,
       value: change != null || only == null
           ? null
+          : only is Priorities
+          ? orderText(texts, items, only)
           : planDataText(context, only, accounts, today),
       dates: _datesOf(context, goalDates, today),
       text: reason == null ? null : texts.planReasonSaid(reason),

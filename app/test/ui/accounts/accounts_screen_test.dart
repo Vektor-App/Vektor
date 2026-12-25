@@ -342,6 +342,31 @@ void main() {
     });
   }
 
+  testApp('the refusal names the transfer rules of the account', (
+    tester,
+    app,
+  ) async {
+    final pillow = app.server.addAccount('Pillow', type: 'savings');
+    app.server.commandRefusal = (
+      'accountInUse',
+      {
+        'list': [
+          app.server.addRule(pillow, 10000, SavingsTarget.cushion),
+          app.server.addRule(pillow, 5000, SavingsTarget.cushion),
+        ],
+      },
+    );
+    await openDelete(app, 'Pillow');
+    await app.submit();
+
+    await app.waitFor(
+      find.text(
+        'First delete these transfer rules in "Savings": 50.00 for Emergency '
+        'cushion, 100.00 for Emergency cushion.',
+      ),
+    );
+  });
+
   testApp('an item that this device does not have yet has no name', (
     tester,
     app,

@@ -170,6 +170,25 @@ void main() {
     expect(find.byType(EntryScreen), findsNothing);
   });
 
+  testApp('another kind of entry keeps the field and its place', (
+    tester,
+    app,
+  ) async {
+    add(app);
+    await openSavings(app, isFeed: true, size: const Size(320, 480));
+    await openEntry(app);
+    await type(app, {'Amount': '290'});
+    final field = tester.state(app.field('Amount'));
+
+    await app.tap(find.text('Transfer'));
+    await tester.pumpAndSettle();
+    expect(tester.state(app.field('Amount')), same(field));
+
+    await app.tap(find.text('Expense'));
+    await tester.pumpAndSettle();
+    expect(tester.state(app.field('Amount')), same(field));
+  });
+
   testApp('a transfer needs two different accounts', (tester, app) async {
     add(app);
     await openSavings(app, isFeed: true);

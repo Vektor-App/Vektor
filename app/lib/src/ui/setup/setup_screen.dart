@@ -229,8 +229,13 @@ class _AccountsStep extends StatelessWidget {
                 now: inTimeZone(data.now(), timeZone),
                 timeZone: timeZone,
                 onAdd: handleAdd,
-                onDelete: (account) =>
-                    open(DeleteAccountScreen(data: data, account: account)),
+                onDelete: (account) => open(
+                  DeleteAccountScreen(
+                    data: data,
+                    currency: currency,
+                    account: account,
+                  ),
+                ),
               );
 
         if (nextStep == null) {

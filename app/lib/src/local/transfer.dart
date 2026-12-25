@@ -11,6 +11,9 @@ typedef Transfer = ({
 
   /// Null while it waits for the user.
   Assignment? assignment,
+
+  /// A rule has set it aside.
+  bool isByRule,
 });
 
 /// Throws an [Exception] if the row cannot be read.
@@ -20,12 +23,14 @@ Transfer readTransfer(Map<String, Object?> json) => switch (json) {
     'credit_tx': final String? creditId,
     'other_account': final String? otherAccountId,
     'assignment': final assignment,
+    'by_rule': final bool isByRule,
   } =>
     (
       debitId: debitId,
       creditId: creditId,
       otherAccountId: otherAccountId,
       assignment: assignment == null ? null : Assignment.fromJson(assignment),
+      isByRule: isByRule,
     ),
   _ => throw const FormatException('Not a transfer'),
 };

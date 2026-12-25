@@ -25,6 +25,7 @@ import 'cushion_form_screen.dart';
 import 'goal_form_screen.dart';
 import 'pot_card.dart';
 import 'pot_screen.dart';
+import 'rules_screen.dart';
 import 'savings_text.dart';
 
 /// Two columns: each is at least as wide as a phone.
@@ -51,21 +52,29 @@ class SavingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: data.planItems,
-    builder: (_, planItems) => FeedDataBuilder(
-      data: data,
-      timeZone: timeZone,
-      builder: (context, shown) {
-        final items = planItems.data;
-        if (shown == null || items == null) {
-          return Section(title: AppLocalizations.of(context).savings);
-        }
+    builder: (_, planItems) => StreamBuilder(
+      stream: data.transferRules,
+      builder: (_, rules) => FeedDataBuilder(
+        data: data,
+        timeZone: timeZone,
+        builder: (context, shown) {
+          final items = planItems.data;
+          if (shown == null || items == null) {
+            return Section(title: AppLocalizations.of(context).savings);
+          }
 
-        return _build(context, shown, items);
-      },
+          return _build(context, shown, items, rules.data?.length ?? 0);
+        },
+      ),
     ),
   );
 
-  Widget _build(BuildContext context, FeedData shown, List<PlanItem> items) {
+  Widget _build(
+    BuildContext context,
+    FeedData shown,
+    List<PlanItem> items,
+    int ruleCount,
+  ) {
     final texts = AppLocalizations.of(context);
     final FeedData(:feed, :accounts) = shown;
     final today = dayOf(shown.now);
@@ -169,6 +178,14 @@ class SavingsSection extends StatelessWidget {
           value: moneyText(context, reserve.amount),
           onTap: () => open(
             ReserveScreen(data: data, currency: currency, timeZone: timeZone),
+          ),
+        ),
+      if (views.isNotEmpty || ruleCount > 0)
+        Entry(
+          title: texts.rules,
+          text: texts.rulesCount(ruleCount),
+          onTap: () => open(
+            RulesScreen(data: data, currency: currency, timeZone: timeZone),
           ),
         ),
     ];

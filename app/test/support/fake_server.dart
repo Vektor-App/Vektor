@@ -96,6 +96,9 @@ class FakeServer {
   final transfers = <String, Map<String, Object?>>{};
   final savingsEvents = <Map<String, Object?>>[];
 
+  /// The rows of the transfer rules by id.
+  final transferRules = <String, Map<String, Object?>>{};
+
   /// The rows of the "review" queue by id, see [addToReview].
   final reviewItems = <String, Map<String, Object?>>{};
 
@@ -116,6 +119,8 @@ class FakeServer {
 
   final _results = <String, Object?>{};
   final _deletedAccounts = <String>{};
+  final _deletedRules = <String>{};
+  final _deletedTransfers = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -265,6 +270,47 @@ class FakeServer {
       'became': was + amount,
       'at': at,
     });
+  }
+
+  /// "[minor] to [toId], from [fromId] or any account, goes to [target]". Gives
+  /// the id.
+  String addRule(
+    String toId,
+    int minor,
+    SavingsTarget target, {
+    String? fromId,
+    String? id,
+  }) {
+    final rule =
+        id ??
+        '00000000-0000-4000-b004-${'${transferRules.length}'.padLeft(12, '0')}';
+    transferRules[rule] = {
+      'id': rule,
+      'to_account': toId,
+      'from_account': fromId,
+      'amount': minor,
+      'target': target.toJson(),
+    };
+
+    return rule;
+  }
+
+  /// A rule has set the amount of the transaction [id] aside, which is the only
+  /// side that is seen. Gives the id of the transfer.
+  String setAsideByRule(String id, SavingsTarget target) {
+    final row = transactions[id]!;
+    final minor = row['amount']! as int;
+    final transfer = addTransfer(
+      id,
+      ToSavings([Split(target, Money(minor.abs(), currencies['EUR']!))]),
+    );
+    transfers[transfer] = {
+      ...transfers[transfer]!,
+      if (minor > 0) ...{'debit_tx': null, 'credit_tx': id},
+      'by_rule': true,
+    };
+
+    return transfer;
   }
 
   /// Only the side that is seen, of the transaction [debitId]. Gives the id.
@@ -483,8 +529,14 @@ class FakeServer {
           _upsert('savings_events', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in reviewItems.entries)
           _upsert('review_items', id, row),
-        for (final id in _deletedAccounts)
-          {'entity': 'accounts', 'id': id, 'op': 'delete'},
+        for (final MapEntry(key: id, value: row) in transferRules.entries)
+          _upsert('transfer_rules', id, row),
+        for (final (entity, ids) in [
+          ('accounts', _deletedAccounts),
+          ('transfers', _deletedTransfers),
+          ('transfer_rules', _deletedRules),
+        ])
+          for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
     ],
     'hasMore': false,
@@ -549,10 +601,13 @@ class FakeServer {
       payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
     'unassign' =>
       !_isInReview(payload['transactionId']) &&
-          '${transactions[payload['transactionId']]!['assignment']}' !=
+          '${_assignmentOf(transactions[payload['transactionId']]!)}' !=
               '${payload['assignment']}',
     _ => false,
   };
+
+  Object? _assignmentOf(Map<String, Object?> transaction) =>
+      (transfers[transaction['transfer_id']] ?? transaction)['assignment'];
 
   /// Makes a transfer of two transactions.
   void join(String id, String otherId) {
@@ -785,7 +840,39 @@ class FakeServer {
 
         return null;
       case 'unassign':
-        review(payload['transactionId']! as String, null);
+        final id = payload['transactionId']! as String;
+        final transferId = transactions[id]!['transfer_id'];
+        final transfer = transfers[transferId];
+
+        if (transfer == null) {
+          review(id, null);
+        } else if (transfer['debit_tx'] != null &&
+            transfer['credit_tx'] != null) {
+          transfer
+            ..['assignment'] = const OwnTransfer().toJson()
+            ..['by_rule'] = false;
+        } else {
+          transfers.remove(transferId);
+          _deletedTransfers.add(transferId! as String);
+          transactions[id]!['transfer_id'] = null;
+        }
+        change();
+
+        return null;
+      case 'saveTransferRule':
+        final id = addRule(
+          payload['toAccountId']! as String,
+          (payload['amount']! as Map)['minor'] as int,
+          SavingsTarget.fromJson(payload['target']),
+          fromId: payload['fromAccountId'] as String?,
+          id: payload['ruleId'] as String?,
+        );
+        change();
+
+        return {'ruleId': id};
+      case 'deleteTransferRule':
+        transferRules.remove(payload['ruleId']);
+        _deletedRules.add(payload['ruleId']! as String);
         change();
 
         return null;

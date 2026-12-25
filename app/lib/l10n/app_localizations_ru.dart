@@ -2726,7 +2726,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get potOpeningHint =>
-      'Сколько на этом счёте уже лежит для неё. «Можно потратить» от этого не меняется. Исправить её можно только до первого перевода: удалить и добавить заново.';
+      'Сколько на этом счёте уже лежит для неё. «Можно потратить» от этого не меняется. Исправить можно, удалив и добавив заново, пока её не меняли, не было переводов и не начался новый период.';
 
   @override
   String get potOpeningRefused => 'На этом счёте нет столько свободных денег.';
@@ -2932,7 +2932,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get potOpeningFix =>
-      'Чтобы исправить начальную сумму, удалите и добавьте заново.';
+      'Чтобы исправить начальную сумму, удалите и добавьте заново. Это можно, пока её не меняли, не было переводов и не начался новый период.';
 
   @override
   String get potLeaveWarning => 'Возможно, уже добавлено';
@@ -2943,4 +2943,260 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get transferLeaveWarningText =>
       'Проверьте историю счёта, когда появится связь.';
+
+  @override
+  String get potDeleteTitle => 'Удалить копилку?';
+
+  @override
+  String get cushionDeleteTitle => 'Удалить подушку?';
+
+  @override
+  String get potDeleteText => 'Уйдёт из плана. В истории плана это останется.';
+
+  @override
+  String potDeleteMoney(String amount) {
+    return '$amount останутся на счёте и перестанут быть отложенными.';
+  }
+
+  @override
+  String get potDeleted => 'Копилка удалена';
+
+  @override
+  String get cushionDeleted => 'Подушка удалена';
+
+  @override
+  String get potDeleteChanged =>
+      'Чтобы удалить, сначала отмените изменения в истории плана.';
+
+  @override
+  String get rules => 'Правила переводов';
+
+  @override
+  String rulesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count правил',
+      few: '$count правила',
+      one: '$count правило',
+      zero: 'Правил пока нет',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rulesNote =>
+      'Новый перевод ровно на эту сумму откладывается без вопросов.';
+
+  @override
+  String get rulesEmptyText =>
+      'Если вы всегда переводите в накопления одну и ту же сумму, правило отложит её без разбора.';
+
+  @override
+  String get ruleAdd => 'Добавить правило';
+
+  @override
+  String ruleSpoken(String amount, String name) {
+    return '$name: $amount';
+  }
+
+  @override
+  String ruleRoute(String from, String to) {
+    return 'Со счёта «$from» на «$to»';
+  }
+
+  @override
+  String ruleRouteAny(String to) {
+    return 'С любого счёта на «$to»';
+  }
+
+  @override
+  String get ruleNew => 'Новое правило';
+
+  @override
+  String get ruleTitle => 'Правило';
+
+  @override
+  String get ruleAmount => 'Точная сумма';
+
+  @override
+  String get ruleAmountMissing => 'Введите сумму.';
+
+  @override
+  String get ruleFrom => 'Со счёта, если хотите';
+
+  @override
+  String get ruleAnyAccount => 'Любой счёт';
+
+  @override
+  String get ruleFromHint =>
+      'Нужен, если накопительный счёт не присылает уведомлений.';
+
+  @override
+  String get ruleFor => 'Куда отложить';
+
+  @override
+  String get ruleTargetMissing => 'Выберите, куда отложить.';
+
+  @override
+  String get ruleNoPots => 'На этом счёте пока не на что откладывать.';
+
+  @override
+  String get ruleOnlyNew =>
+      'Правило действует только на новые операции. То, что уже записано, не изменится.';
+
+  @override
+  String ruleTaken(String name) {
+    return 'С этой суммой и этими счетами уже есть правило: $name.';
+  }
+
+  @override
+  String get ruleSimilar => 'Есть похожее правило';
+
+  @override
+  String ruleSimilarText(String route, String name) {
+    return '$route: $name. Если подходят оба, сработает то, где указан счёт, с которого уходят деньги.';
+  }
+
+  @override
+  String get ruleSaved => 'Правило сохранено';
+
+  @override
+  String get ruleLeaveWarning => 'Возможно, правило уже добавлено';
+
+  @override
+  String get ruleIdle => 'Это правило не действует';
+
+  @override
+  String get ruleIdleTarget =>
+      'То, на что оно откладывает, удалено или теперь на другом счёте.';
+
+  @override
+  String get ruleIdleAccount => 'Его счёт удалён или в архиве.';
+
+  @override
+  String get ruleChange => 'Изменить';
+
+  @override
+  String get ruleDelete => 'Удалить правило';
+
+  @override
+  String get ruleDeleteTitle => 'Удалить правило?';
+
+  @override
+  String get ruleDeleteText =>
+      'То, что оно уже отложило, останется. Новые переводы оно откладывать не будет.';
+
+  @override
+  String get ruleDeleted => 'Правило удалено';
+
+  @override
+  String get ruleGone => 'Правило не сохранить';
+
+  @override
+  String get ruleGoneText =>
+      'Правило, его счёт или то, на что оно откладывает, удалили на другом устройстве.';
+
+  @override
+  String get byRule => 'Отложено по правилу';
+
+  @override
+  String get byRuleUndo => 'Отменить назначение';
+
+  @override
+  String byRuleUndoOf(String rule) {
+    return 'Отменить назначение: $rule';
+  }
+
+  @override
+  String byRuleUndone(String amount) {
+    return '$amount больше не отложено';
+  }
+
+  @override
+  String get byRuleNowReview => 'Скажите в «Разборе», что это было.';
+
+  @override
+  String get byRuleNowTransfer =>
+      'Теперь это просто перевод между вашими счетами, ничего не потрачено.';
+
+  @override
+  String get byRuleNowSpent => 'Теперь это повседневная трата.';
+
+  @override
+  String get byRuleNowCame => 'Теперь это обычное поступление.';
+
+  @override
+  String get transferDeleteRule => 'Для этой суммы есть правило перевода';
+
+  @override
+  String get transferDeleteRuleText =>
+      'Когда будете добавлять заново, оставьте у расхода «Повседневное». Иначе правило снова склеит их в перевод.';
+
+  @override
+  String get transferDeleteRuleOpen => 'Открыть правила';
+
+  @override
+  String accountInUseRules(String rules) {
+    return 'Сначала удалите в разделе «Копилки» правила переводов: $rules.';
+  }
+
+  @override
+  String accountInUseRule(String amount, String name) {
+    return '$amount ($name)';
+  }
+
+  @override
+  String get priorities => 'Порядок приоритетов';
+
+  @override
+  String get prioritiesText => 'Что урезать последним, если выплаты не хватает';
+
+  @override
+  String get prioritiesNote =>
+      'Если выплаты не хватает, урезание идёт с конца списка. Перетащите строку или нажмите стрелку.';
+
+  @override
+  String priorityUp(String name) {
+    return '$name: выше';
+  }
+
+  @override
+  String priorityDown(String name) {
+    return '$name: ниже';
+  }
+
+  @override
+  String priorityPlace(String name, int place, int count) {
+    return '$name: место $place из $count';
+  }
+
+  @override
+  String get priorityByDate => 'по дате';
+
+  @override
+  String get prioritiesSave => 'Сохранить порядок';
+
+  @override
+  String get prioritiesSaved => 'Порядок сохранён';
+
+  @override
+  String get prioritiesChanged => 'Порядок изменили на другом устройстве';
+
+  @override
+  String get prioritiesTheirs => 'Показать тот порядок';
+
+  @override
+  String get prioritiesMine => 'Оставить мой';
+
+  @override
+  String get prioritiesChoose => 'Сначала выберите, какой порядок останется.';
+
+  @override
+  String get prioritiesRace =>
+      'Другое устройство только что сохранило порядок. Он сейчас появится здесь.';
+
+  @override
+  String get ruleAmountTaken =>
+      'С этой суммой и этими счетами уже есть другое правило.';
 }

@@ -15,6 +15,7 @@ import 'review_item.dart';
 import 'savings_event.dart';
 import 'settings.dart';
 import 'transfer.dart';
+import 'transfer_rule.dart';
 
 /// The feed on this device. Without a [view] it could not be computed, or it
 /// [isUnreadable]: it is of a newer version than the app. [hasUnsent]: the server
@@ -98,6 +99,18 @@ class UserData {
     readTransfer,
   );
 
+  /// The smallest amount first.
+  late final Stream<List<TransferRule>> transferRules = _db
+      .watchRows(_db.transferRules, readTransferRule)
+      .map(
+        (rules) => [...rules]
+          ..sort((a, b) {
+            final byAmount = a.minor.compareTo(b.minor);
+
+            return byAmount == 0 ? a.id.compareTo(b.id) : byAmount;
+          }),
+      );
+
   /// Of all accounts, the last one first. The records of this device that the
   /// server does not have yet are not there.
   late final Stream<List<AccountTransaction>> transactions = _db
@@ -128,6 +141,11 @@ class UserData {
   /// can be undone. Null again when the user leaves the app or does something
   /// else.
   final confirmedPayment = ValueNotifier<MarkPayment?>(null);
+
+  /// What a rule has set aside and the user has taken back, so that it can say
+  /// where the money is now, until [hideTakenBack]. Null again when the user
+  /// leaves the app.
+  final takenBack = ValueNotifier<SetAsideByRule?>(null);
 
   /// The transactions that were entered here and that the server has joined with
   /// another one into a transfer, until [hideJoined].
@@ -184,6 +202,23 @@ class UserData {
     }
   }
 
+  /// Throws what [submit] throws. [byRule] is the only part of its transfer.
+  Future<void> takeBack(CommandId id, SetAsideByRule byRule) async {
+    final SetAsideByRule(:transactionId, :target, :amount) = byRule;
+    // Also for a lost answer: it is said when the money is not set aside.
+    takenBack.value = byRule;
+
+    await submit(
+      Unassign(
+        id,
+        transactionId: transactionId,
+        assignment: ToSavings([Split(target, amount)]),
+      ),
+    );
+  }
+
+  void hideTakenBack() => takenBack.value = null;
+
   void hideJoined(String id) => joined.value = [
     for (final other in joined.value)
       if (other != id) other,
@@ -237,7 +272,8 @@ class UserData {
       switch (command) {
         DeleteAccount() ||
         DeleteTransaction() ||
-        DeletePlanItem() => code == DomainErrorCode.notFound,
+        DeletePlanItem() ||
+        DeleteTransferRule() => code == DomainErrorCode.notFound,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
         Unassign() =>

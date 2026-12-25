@@ -285,7 +285,9 @@ void main() {
 
     expect(find.text('The savings pot is full'), findsOneWidget);
     expect(
-      find.textContaining('It can be corrected only until the first transfer'),
+      find.textContaining(
+        'until there is a change, a transfer or a new period',
+      ),
       findsOneWidget,
     );
   });

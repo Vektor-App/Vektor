@@ -1,0 +1,438 @@
+@Tags(['harness'])
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:vektor_app/src/capture/notification_ingest.dart';
+import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/user_data.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../support/capture_harness.dart';
+
+const _minute = Duration(minutes: 1);
+
+void main() {
+  late CaptureHarness phone;
+  setUp(() async => phone = await CaptureHarness.start());
+
+  test('S-1e: a repeated notification is one transaction', () async {
+    await phone.choose();
+    phone.post(purchase);
+    phone.startCapture();
+    await phone.settled();
+    // Again while it runs, and after a restart of the phone.
+    phone.post(purchase);
+    await phone.settled();
+    await phone.stopCapture();
+    phone.post(purchase);
+    phone.startCapture();
+    await phone.settled();
+    expect(await phone.amounts(), [-2360]);
+
+    // The bank uses the key again.
+    phone.post(purchase, ago: _minute * 4);
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(await phone.itemStatuses(), isEmpty);
+  });
+
+  test('caught offline, it is sent once with the connection', () async {
+    await phone.choose();
+    phone.client.isOnline = false;
+    phone.post(purchase);
+    phone.startCapture();
+    await until(() async => phone.channel.isEmpty);
+    phone.post(purchase, ago: _minute);
+    await until(() async => phone.channel.isEmpty);
+    // The system kills the process.
+    await phone.stopCapture();
+    expect(await phone.db.countUnsent(), 2);
+    expect(await phone.amounts(), isEmpty);
+
+    phone.client.isOnline = true;
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(phone.client.notifications, hasLength(2));
+  });
+
+  test('S-1h: a text is kept for 90 days, its transaction longer', () async {
+    await phone.choose();
+    phone.post(purchase, ago: _minute);
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+    final data = phone.session.data;
+
+    phone.clock.advance(const Duration(days: 90));
+    await data.purgeOriginals();
+    expect((await data.originals()).single.text, purchase);
+    final report = await phone.ingest.rerun(
+      CaptureHarness.templateOf(purchase),
+    );
+    expect(report.known, 1);
+
+    phone.clock.advance(const Duration(days: 1));
+    // Not shown also before it is deleted.
+    expect(await data.originals(), isEmpty);
+    expect(await phone.db.select(phone.db.originalNotifications).get(), [
+      anything,
+    ]);
+    phone.startCapture();
+    await until(
+      () async =>
+          (await phone.db.select(phone.db.originalNotifications).get()).isEmpty,
+    );
+    expect(await phone.amounts(), [-2360]);
+  });
+
+  test('S-18c: without the template the next one is unrecognized', () async {
+    await phone.choose();
+    phone.post(purchase);
+    phone.startCapture();
+    await phone.settled();
+
+    final data = phone.session.data;
+    await data.submit(
+      DeleteTemplate(data.newCommandId(), templateId: await phone.templateId),
+    );
+    phone.post(purchase, ago: _minute);
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360]);
+    expect(await phone.itemStatuses(), ['waiting']);
+  });
+
+  group('S-18d: a re-run with the corrected template', () {
+    const other = 'Shopping 45.00 EUR at SPICE HOUSE';
+    late UserData data;
+
+    /// Reads [purchase] and [other].
+    NotificationTemplate corrected() {
+      final template = CaptureHarness.templateOf(purchase);
+
+      return Template.fromJson({
+        ...template.toJson(),
+        'knownWords': ['shopping'],
+        'expenseIf': 'purchase|shopping',
+      }) as NotificationTemplate;
+    }
+
+    setUp(() async {
+      await phone.choose();
+      phone.post(purchase);
+      phone.post(other, ago: _minute * 4);
+      phone.startCapture();
+      await phone.settled();
+      data = phone.session.data;
+      expect(await phone.amounts(), [-2360]);
+      expect(await phone.itemStatuses(), ['waiting']);
+    });
+
+    test('records only what has no transaction', () async {
+      final report = await phone.ingest.rerun(corrected());
+
+      expect(await phone.amounts(), [-2360, -4500]);
+      expect(await phone.itemStatuses(), ['resolved']);
+      expect(
+        (report.recorded, report.leftReview, report.known, report.waiting),
+        (1, 1, 1, 0),
+      );
+
+      final again = await phone.ingest.rerun(corrected());
+      expect((again.recorded, again.known), (0, 2));
+      expect(await phone.amounts(), [-2360, -4500]);
+    });
+
+    test('a manual entry instead of it stays, both are there', () async {
+      final item = (await phone.serverRows('review_items')).single;
+      await data.record(
+        RecordTransaction(
+          data.newCommandId(),
+          accountId: await phone.card,
+          amount: Money(-4500, eur),
+          occurredAt: phone.now.subtract(_minute * 3),
+          intent: EntryIntent.everyday,
+          replacesReviewItemId: item['id']! as String,
+        ),
+      );
+      await phone.settled();
+      expect(await phone.itemStatuses(), ['reviewed']);
+
+      await phone.ingest.rerun(corrected());
+
+      expect(await phone.amounts(), [-2360, -4500, -4500]);
+    });
+
+    test('a dismissed one does not come back', () async {
+      final item = (await phone.serverRows('review_items')).single;
+      await data.submit(
+        DismissUnrecognized(
+          data.newCommandId(),
+          reviewItemId: item['id']! as String,
+        ),
+      );
+      final report = await phone.ingest.rerun(corrected());
+
+      expect((report.recorded, report.dismissed), (0, 1));
+      expect(await phone.amounts(), [-2360]);
+      expect(await phone.itemStatuses(), ['dismissed']);
+    });
+
+    test('without a connection it is sent later, once', () async {
+      phone.client.isOnline = false;
+      // The poll that waits now is not cut.
+      await phone.session.engine.stop();
+      phone.app.resume();
+
+      final report = await phone.ingest.rerun(corrected());
+      expect((report.recorded, report.waiting), (1, 1));
+      final again = await phone.ingest.rerun(corrected());
+      expect((again.recorded, again.known), (0, 2));
+
+      phone.client.isOnline = true;
+      await phone.settled();
+      expect(await phone.amounts(), [-2360, -4500]);
+    });
+
+    test('of an app that is not chosen any more says so', () async {
+      await data.submit(
+        DeleteNotificationSource(data.newCommandId(), package: bank),
+      );
+
+      await expectLater(
+        phone.ingest.rerun(corrected()),
+        throwsA(
+          isA<RerunRefused>().having(
+            (refused) => refused.reason,
+            'reason',
+            RerunRefusal.notChosen,
+          ),
+        ),
+      );
+    });
+  });
+
+  test('S-1i: no text of a notification leaves the device', () async {
+    const words = ['Grocery', 'SPICE', 'Shopping', 'unusual', '976'];
+    await phone.choose();
+    phone.post(purchase);
+    phone.post('Shopping 45.00 EUR at SPICE HOUSE', ago: _minute * 4);
+    phone.post('An unusual text', ago: _minute * 3);
+    phone.startCapture();
+    await phone.settled();
+    final data = phone.session.data;
+    await data.saveTemplate(
+      SaveTemplate(
+        data.newCommandId(),
+        templateId: await phone.templateId,
+        template: CaptureHarness.templateOf(purchase),
+      ),
+      [purchase],
+    );
+    await phone.ingest.rerun(CaptureHarness.templateOf(purchase));
+
+    // What was recognized is sent: an amount, a shop and a balance.
+    final [recognized, ...others] = phone.client.notifications;
+    expect(recognized['parsed'], {
+      'amount': {'minor': -2360, 'currency': 'EUR'},
+      'isHold': false,
+      'merchant': 'Grocery Store',
+      'balance': {'minor': 97640, 'currency': 'EUR'},
+      'balanceKind': 'available',
+    });
+    expect(
+      recognized.keys,
+      unorderedEquals([
+        'sourceRef',
+        'notificationKey',
+        'package',
+        'postedAt',
+        'parsed',
+      ]),
+    );
+    expect(others, hasLength(2));
+    for (final other in others) {
+      expect(other['parsed'], isNull);
+    }
+
+    final rest = [
+      for (final request in phone.client.sent)
+        if (!request.contains('"parsed":{')) request,
+    ].join('\n');
+    final items =
+        '${await phone.serverRows('review_items')}'
+        '${await phone.serverRows('templates')}';
+    for (final word in words) {
+      expect(rest, isNot(contains(word)), reason: word);
+      expect(items, isNot(contains(word)), reason: word);
+    }
+    // Neither its key: that can have a name in it.
+    expect('${phone.client.sent}', isNot(contains('"one"')));
+  });
+
+  test('test_code_flagged_notification_not_stored', () async {
+    const code = 'Your code is 482913 for 23.60 EUR at Grocery Store';
+    // With the words of the template too, and before there is one.
+    await phone.choose(skipIf: 'secret');
+    phone.post(code);
+    phone.post('secret offer 5.00 EUR', ago: _minute * 4);
+    phone.post(purchase, ago: _minute * 3);
+    phone.startCapture();
+    await phone.settled();
+    final data = phone.session.data;
+    await data.submit(
+      DeleteTemplate(data.newCommandId(), templateId: await phone.templateId),
+    );
+    phone.post(code, ago: _minute);
+    await phone.settled();
+    await phone.stopCapture();
+
+    expect([for (final one in await data.originals()) one.text], [purchase]);
+    expect(phone.client.notifications, hasLength(1));
+    for (final file in phone.storage.databases) {
+      expect(latin1.decode(file.readAsBytesSync()), isNot(contains('482913')));
+    }
+  });
+
+  test('one that cannot be read does not stop the queue', () async {
+    await phone.choose();
+    // The rule never ends on this text.
+    phone.post('${'9' * 1900}!', ago: _minute * 6);
+    // The bank has put a time from the far future into it.
+    phone.post(
+      purchase,
+      ago: const Duration(days: -365 * 9000),
+      key: 'far',
+    );
+    phone.post(purchase);
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(await phone.itemStatuses(), ['waiting']);
+  });
+
+  test('the summary of a group next to its notification is not a second '
+      'payment', () async {
+    await phone.choose();
+    phone.post('Card\n$purchase', key: 'summary');
+    phone.post(
+      'Payment\n$purchase',
+      key: 'child',
+      ago: const Duration(minutes: 4, seconds: 58),
+    );
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360]);
+    // It can also be another purchase, so the user decides.
+    expect(await phone.itemStatuses(), ['waiting']);
+    await phone.ingest.rerun(CaptureHarness.templateOf(purchase));
+    expect(await phone.amounts(), [-2360]);
+  });
+
+  group('while the user signs out', () {
+    test('nothing is sent until the answer, then everything', () async {
+      await phone.choose();
+      phone.client.isOnline = false;
+      phone.startCapture();
+      final parsing = Completer<void>();
+      final parsed = Completer<void>();
+      phone.parser.before = () {
+        parsing.complete();
+        phone.parser.before = null;
+
+        return parsed.future;
+      };
+      phone.post(purchase);
+      await parsing.future;
+
+      final left = phone.app.signOut(confirmedUnsent: false);
+      await until(() async => phone.app.state is SigningOut);
+      parsed.complete();
+      await left;
+      // The first one was being saved.
+      expect((phone.app.state as SignOutStopped).count, 1);
+
+      phone.client.isOnline = true;
+      phone.post(purchase, ago: _minute);
+      // Time enough for a capture that would not wait.
+      final asked = phone.client.sent.length;
+      expect(await phone.amounts(), isEmpty);
+      expect(await phone.amounts(), isEmpty);
+      expect(phone.client.sent, hasLength(asked));
+      expect(phone.channel.isEmpty, isFalse);
+
+      phone.app.staySignedIn();
+      await phone.settled();
+      expect(await phone.amounts(), [-2360, -2360]);
+    });
+
+    test('nothing is opened, saved or sent', () async {
+      await phone.choose();
+      phone.post(purchase);
+      phone.startCapture();
+      await phone.settled();
+      final sent = phone.client.commands.length;
+      final leaving = Completer<void>();
+      phone.client.before = (request) async {
+        if (!request.url.path.endsWith('logout')) return;
+
+        phone.post(purchase, ago: _minute);
+        // The capture looks at it now, or never.
+        expect(await phone.amounts(), [-2360]);
+        leaving.complete();
+      };
+
+      await phone.app.signOut(confirmedUnsent: true);
+      expect(leaving.isCompleted, isTrue);
+      phone.post(purchase, ago: _minute * 2);
+      expect(await phone.amounts(), [-2360]);
+
+      expect(phone.app.state, isA<SignedOut>());
+      expect(phone.storage.databases, isEmpty);
+      expect(phone.client.commands, hasLength(sent));
+      expect(phone.channel.isEmpty, isFalse);
+    });
+
+    test(
+      'S-2k: ended by another device, the capture deletes the data',
+      () async {
+        await phone.choose();
+        phone.post(purchase);
+        phone.startCapture();
+        await phone.settled();
+        await phone.stopCapture();
+        // The app is not on the screen.
+        phone.app.pause();
+        final sessions = await phone.serverRows('sessions');
+        await phone.other.command(
+          TerminateSession(
+            phone.session.data.newCommandId(),
+            sessionId:
+                sessions.firstWhere(
+                      (row) => row['device_id'] == phone.storage.deviceId,
+                    )['id']!
+                    as String,
+          ),
+        );
+
+        phone.post(purchase, ago: _minute);
+        phone.startCapture();
+        await until(() async => phone.storage.databases.isEmpty);
+        await phone.stopCapture();
+
+        expect(await phone.amounts(), [-2360]);
+        expect(phone.storage.keyring, isEmpty);
+        phone.app.resume();
+        await until(() async => phone.app.state is SignedOut);
+      },
+    );
+  });
+}

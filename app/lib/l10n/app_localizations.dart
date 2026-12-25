@@ -4842,8 +4842,20 @@ abstract class AppLocalizations {
   /// No description provided for @originChange.
   ///
   /// In en, this message translates to:
-  /// **'Change'**
+  /// **'Change the source'**
   String get originChange;
+
+  /// No description provided for @depositLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount and the date cannot be changed'**
+  String get depositLocked;
+
+  /// No description provided for @reviewDoneSetAside.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: set aside, {name}'**
+  String reviewDoneSetAside(String amount, String name);
 
   /// No description provided for @transactionOutsideLocked.
   ///
@@ -7119,18 +7131,6 @@ abstract class AppLocalizations {
   /// **'A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.'**
   String get templatesNoneText;
 
-  /// No description provided for @templatesNotYet.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications are not read yet'**
-  String get templatesNotYet;
-
-  /// No description provided for @templatesNotYetText.
-  ///
-  /// In en, this message translates to:
-  /// **'Vektor will read them in one of the next versions. A template that you make now will be ready for it.'**
-  String get templatesNotYetText;
-
   /// No description provided for @templatesOffline.
   ///
   /// In en, this message translates to:
@@ -8108,6 +8108,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There is nothing to choose.'**
   String get assignNothingToChoose;
+
+  /// No description provided for @sampleChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a notification'**
+  String get sampleChoose;
+
+  /// No description provided for @samplePaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Or paste a text'**
+  String get samplePaste;
+
+  /// No description provided for @savedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get savedTitle;
+
+  /// No description provided for @savedDays.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 90 days.'**
+  String get savedDays;
+
+  /// No description provided for @savedMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get savedMore;
+
+  /// No description provided for @templateRerun.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and run again on saved notifications'**
+  String get templateRerun;
+
+  /// No description provided for @rerunTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run again'**
+  String get rerunTitle;
+
+  /// No description provided for @rerunRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the saved notifications'**
+  String get rerunRunning;
+
+  /// No description provided for @rerunNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new transactions} =1{1 new transaction} other{{count} new transactions}}'**
+  String rerunNew(int count);
+
+  /// No description provided for @rerunText.
+  ///
+  /// In en, this message translates to:
+  /// **'From notifications saved on this device over the last 90 days.'**
+  String get rerunText;
+
+  /// No description provided for @rerunWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent when there is a connection'**
+  String get rerunWaiting;
+
+  /// No description provided for @rerunLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left the review queue'**
+  String get rerunLeft;
+
+  /// No description provided for @rerunKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded before, not changed'**
+  String get rerunKnown;
+
+  /// No description provided for @rerunDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissed before, not changed'**
+  String get rerunDismissed;
+
+  /// No description provided for @rerunUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Still unrecognized'**
+  String get rerunUnread;
+
+  /// No description provided for @rerunReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to review'**
+  String get rerunReview;
+
+  /// No description provided for @rerunDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get rerunDone;
+
+  /// No description provided for @rerunBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the template'**
+  String get rerunBack;
+
+  /// No description provided for @rerunNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no saved notifications on this device'**
+  String get rerunNone;
+
+  /// No description provided for @rerunNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the template again on the phone that caught them.'**
+  String get rerunNoneText;
+
+  /// No description provided for @rerunNotChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not read this app any more'**
+  String get rerunNotChosen;
+
+  /// No description provided for @rerunNotChosenText.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is saved. Nothing is recorded from the saved notifications until the app is read again.'**
+  String get rerunNotChosenText;
+
+  /// No description provided for @rerunNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This app has no account'**
+  String get rerunNoAccount;
+
+  /// No description provided for @rerunNoAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'The template is saved. Choose the account of the app, then run it again.'**
+  String get rerunNoAccountText;
+
+  /// No description provided for @rerunFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything was read'**
+  String get rerunFailed;
+
+  /// No description provided for @rerunFailedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What is recorded already stays, and nothing is recorded twice.'**
+  String get rerunFailedText;
+
+  /// No description provided for @unrecognizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized notification'**
+  String get unrecognizedTitle;
+
+  /// No description provided for @unrecognizedUnbound.
+  ///
+  /// In en, this message translates to:
+  /// **'Not bound to an account'**
+  String get unrecognizedUnbound;
+
+  /// No description provided for @unrecognizedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is only on this device.'**
+  String get unrecognizedHere;
+
+  /// No description provided for @unrecognizedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is not on this device any more.'**
+  String get unrecognizedGone;
+
+  /// No description provided for @unrecognizedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Text on device {name}'**
+  String unrecognizedElsewhere(String name);
+
+  /// No description provided for @unrecognizedCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a template from this text'**
+  String get unrecognizedCreate;
+
+  /// No description provided for @unrecognizedCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the template'**
+  String get unrecognizedCorrect;
+
+  /// No description provided for @unrecognizedDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get unrecognizedDismiss;
+
+  /// No description provided for @unrecognizedEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter manually instead'**
+  String get unrecognizedEnter;
+
+  /// No description provided for @unrecognizedDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissed, nothing is recorded'**
+  String get unrecognizedDismissed;
+
+  /// No description provided for @unrecognizedEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered by hand'**
+  String get unrecognizedEntered;
 }
 
 class _AppLocalizationsDelegate

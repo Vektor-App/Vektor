@@ -8,6 +8,7 @@ import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/theme_setting.dart';
 import 'package:vektor_app/src/local/time_zone.dart';
 import 'package:vektor_app/src/parse/isolate_parse_runner.dart';
+import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/auth/auth_view.dart';
 import 'package:vektor_app/testing.dart';
@@ -44,6 +45,7 @@ class AppHarness {
   final server = FakeServer()
     ..users['alex'] = (password: password, isTemporary: false);
   final files = FakeFileAccess();
+  ParseRunner parser = const IsolateParseRunner();
 
   /// Null: a device that reads no notifications.
   FakeNotificationChannel? notifications;
@@ -82,7 +84,7 @@ class AppHarness {
         lifecycle: AppLifecycleListener(),
         deviceTimeZone: deviceTimeZone,
         theme: theme,
-        parser: const IsolateParseRunner(),
+        parser: parser,
         files: files,
         notifications: notifications,
         child: AuthView(

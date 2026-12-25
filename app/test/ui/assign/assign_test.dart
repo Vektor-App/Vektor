@@ -356,7 +356,7 @@ void main() {
     final payload = payloadOf(app);
     final assignment = Assignment.fromJson(payload['assignment']);
     expect(payload['transactionId'], id);
-    expect(payload['otherAccountId'], isNull);
+    expect(payload['otherAccountId'], ids.card);
     expect(
       (assignment as ToSavings).splits.fold(
         euros(0),
@@ -402,7 +402,8 @@ void main() {
         findsOneWidget,
       );
       await app.submit();
-      await app.waitFor(find.text('+240.00: set aside, money from outside'));
+      await app.waitFor(find.text('+240.00: set aside, Summer trip'));
+      expect(find.text('Money from outside'), findsOneWidget);
 
       expect(payloadOf(app), {
         'transactionId': id,
@@ -471,7 +472,8 @@ void main() {
       await app.goOnline();
       await app.settle();
       await app.submit();
-      await app.waitFor(find.text('+240.00: set aside, money from outside'));
+      await app.waitFor(find.text('+240.00: set aside, Summer trip'));
+      expect(find.text('Money from outside'), findsOneWidget);
       expect(app.server.applied, hasLength(1));
     });
 
@@ -506,7 +508,11 @@ void main() {
       await app.submit();
       await app.waitUntil(() => app.server.applied.isNotEmpty);
 
-      expect(payloadOf(app)['assignment'], saved(ids, MoneyOrigin.own));
+      expect(payloadOf(app), {
+        'transactionId': id,
+        'assignment': saved(ids, MoneyOrigin.own),
+        'otherAccountId': ids.card,
+      });
     });
 
     testApp('money on another account has no such answer', (tester, app) async {

@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/original_notification.dart';
+import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -153,6 +156,65 @@ void main() {
     await signOut();
     await waitFor(tester, find.text('Server address'));
     expect(find.textContaining('will be lost'), findsNothing);
+    await closeApp(tester);
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('S-2k a session ended elsewhere takes everything with it', (
+    tester,
+  ) async {
+    final other = await seed(client, login);
+    await openApp(tester, login, address: network.address);
+    await waitFor(tester, find.text('1,000.00'));
+    final auth = AppScope.of(tester.element(find.byType(Navigator))).auth;
+    final SignedIn(:session) = auth.state as SignedIn;
+    CommandId id() => CommandId.random(SecureRandomSource());
+    await goOffline(tester);
+    await spend(tester, '10');
+    await waitFor(tester, find.text('990.00'));
+    // As the capture does.
+    final original = OriginalNotification(
+      sourceRef: id().value,
+      package: 'com.example.bank',
+      key: 'key',
+      text: 'Purchase 23.60 EUR at Grocery Store',
+      postedAt: DateTime.now().toUtc(),
+      isRecognized: false,
+    );
+    await session.db.saveOriginal(
+      original,
+      RecordNotification(
+        id(),
+        sourceRef: original.sourceRef,
+        notificationKey: OriginalNotification.hashOf(original.key),
+        package: original.package,
+        postedAt: original.postedAt,
+      ),
+    );
+    expect(await session.db.countUnsent(), 2);
+    expect(storage.databases, isNotEmpty);
+
+    // On another device.
+    final sessions = (await other.sync(
+      0,
+      todayOfUser(),
+      Duration.zero,
+    )).changes.where((change) => change.entity == 'sessions');
+    await other.command(
+      TerminateSession(
+        id(),
+        sessionId: sessions
+            .firstWhere(
+              (change) => change.row!['device_id'] == storage.deviceId,
+            )
+            .id,
+      ),
+    );
+    network.isOnline = true;
+
+    await waitFor(tester, find.text('Server address'));
+    expect(storage.databases, isEmpty);
+    expect(storage.keyring, isEmpty);
+    expect(await untilPayout(other), 100000);
     await closeApp(tester);
   }, timeout: const Timeout(Duration(minutes: 5)));
 

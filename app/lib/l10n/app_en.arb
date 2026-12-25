@@ -2174,7 +2174,19 @@
   "originRowOwn": "my own account",
   "originRowOutside": "outside",
   "originSay": "Say it",
-  "originChange": "Change",
+  "originChange": "Change the source",
+  "depositLocked": "The amount and the date cannot be changed",
+  "reviewDoneSetAside": "{amount}: set aside, {name}",
+  "@reviewDoneSetAside": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "transactionOutsideLocked": "It is set aside in your savings. If something is wrong, delete it and enter it correctly.",
   "transactionOutside": "money from outside",
   "transactionToSavingsOwn": "set aside, from my own account",
@@ -3249,8 +3261,6 @@
   "templatesSame": "The same on all your devices",
   "templatesNone": "No templates yet",
   "templatesNoneText": "A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.",
-  "templatesNotYet": "Notifications are not read yet",
-  "templatesNotYetText": "Vektor will read them in one of the next versions. A template that you make now will be ready for it.",
   "templatesOffline": "Templates can be changed only with a connection.",
   "templateNoAccount": "You will choose the account when you turn on the reading of notifications",
   "templateNew": "New template",
@@ -3595,5 +3605,56 @@
   },
   "assignPaidElse": "Paid with another transaction",
   "assignPaymentsHiddenText": "To choose such a payment, mark it as unpaid in the Plan section first.",
-  "assignNothingToChoose": "There is nothing to choose."
+  "assignNothingToChoose": "There is nothing to choose.",
+  "sampleChoose": "Choose a notification",
+  "samplePaste": "Or paste a text",
+  "savedTitle": "Saved on this device",
+  "savedDays": "The last 90 days.",
+  "savedMore": "Show more",
+  "templateRerun": "Save and run again on saved notifications",
+  "rerunTitle": "Run again",
+  "rerunRunning": "Reading the saved notifications",
+  "rerunNew": "{count, plural, =0{No new transactions} =1{1 new transaction} other{{count} new transactions}}",
+  "@rerunNew": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rerunText": "From notifications saved on this device over the last 90 days.",
+  "rerunWaiting": "Sent when there is a connection",
+  "rerunLeft": "Left the review queue",
+  "rerunKnown": "Recorded before, not changed",
+  "rerunDismissed": "Dismissed before, not changed",
+  "rerunUnread": "Still unrecognized",
+  "rerunReview": "Go to review",
+  "rerunDone": "Done",
+  "rerunBack": "Back to the template",
+  "rerunNone": "There are no saved notifications on this device",
+  "rerunNoneText": "Run the template again on the phone that caught them.",
+  "rerunNotChosen": "This device does not read this app any more",
+  "rerunNotChosenText": "The template is saved. Nothing is recorded from the saved notifications until the app is read again.",
+  "rerunNoAccount": "This app has no account",
+  "rerunNoAccountText": "The template is saved. Choose the account of the app, then run it again.",
+  "rerunFailed": "Not everything was read",
+  "rerunFailedText": "What is recorded already stays, and nothing is recorded twice.",
+  "unrecognizedTitle": "Unrecognized notification",
+  "unrecognizedUnbound": "Not bound to an account",
+  "unrecognizedHere": "The text is only on this device.",
+  "unrecognizedGone": "The text is not on this device any more.",
+  "unrecognizedElsewhere": "Text on device {name}",
+  "@unrecognizedElsewhere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unrecognizedCreate": "Create a template from this text",
+  "unrecognizedCorrect": "Correct the template",
+  "unrecognizedDismiss": "Dismiss",
+  "unrecognizedEnter": "Enter manually instead",
+  "unrecognizedDismissed": "Dismissed, nothing is recorded",
+  "unrecognizedEntered": "Entered by hand"
 }

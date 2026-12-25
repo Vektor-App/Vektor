@@ -162,6 +162,9 @@ jobs:
             (cd app && flutter test --exclude-tags harness,golden test)
           fi
 
+      - name: Capture against the real server
+        run: cd app && ../tool/with_server.sh flutter test --tags harness test/integration
+
       - name: Parsing in a Web Worker
         run: |
           tool/build_parse_worker.sh app/test/parse/parse_worker.js

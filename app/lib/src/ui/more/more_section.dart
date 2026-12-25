@@ -11,15 +11,23 @@ import '../auth/devices_screen.dart';
 import '../entry.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
-import '../theme.dart';
 import '../templates/templates_screen.dart';
+import '../theme.dart';
 import 'sign_out_screen.dart';
 
 class MoreSection extends StatelessWidget {
-  const MoreSection({required this.session, required this.settings, super.key});
+  const MoreSection({
+    required this.session,
+    required this.settings,
+    required this.onReview,
+    super.key,
+  });
 
   final Session session;
   final Settings settings;
+
+  /// Opens the "review" queue.
+  final VoidCallback onReview;
 
   Future<Map<String, String>> _appLabels(
     NotificationChannel? notifications,
@@ -44,6 +52,7 @@ class MoreSection extends StatelessWidget {
           session: session,
           currency: settings.primaryCurrency!,
           appLabels: appLabels,
+          onReview: onReview,
         ),
       ),
     );

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/local_db.dart';
+import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/session_prefs.dart';
 import 'package:vektor_app/src/local/sign_out.dart';
@@ -28,6 +29,15 @@ final _address = ServerUrl.parse('https://vektor.example.org');
 final _random = SeededRandomSource(7);
 
 Command _record() => UpdateSettings(CommandId.random(_random));
+
+final _original = OriginalNotification(
+  sourceRef: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+  package: 'com.bank',
+  key: 'key',
+  text: 'Purchase 23.60 EUR',
+  postedAt: DateTime.utc(2026, 12, 23),
+  isRecognized: true,
+);
 
 void main() {
   late TestStorage storage;
@@ -424,6 +434,7 @@ void main() {
       final session = await signedIn(auth);
       server.isOnline = false;
       final record = _record();
+      await session.db.saveOriginal(_original, record);
       await session.engine.record(record);
       server
         ..isOnline = true
@@ -440,7 +451,7 @@ void main() {
       return (auth, record);
     }
 
-    test('keeps the records, they are sent after the sign-in', () async {
+    test('S-2k: keeps the records, they are sent after the sign-in', () async {
       final (auth, record) = await expire();
       expect(server.commands, isEmpty);
 
@@ -453,6 +464,7 @@ void main() {
       expect(server.commands, {
         'anna': [record.id.value],
       });
+      expect((await session.data.originals()).single.text, _original.text);
     });
 
     test('shows and sends nothing to another user', () async {
@@ -462,6 +474,7 @@ void main() {
 
       final SignedIn(:session) = auth.state as SignedIn;
       expect(await session.db.countUnsent(), 0);
+      expect(await session.data.originals(), isEmpty);
       await session.engine.flush();
       expect(server.commands, isEmpty);
 

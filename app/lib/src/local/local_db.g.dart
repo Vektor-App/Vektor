@@ -3626,6 +3626,485 @@ class TemplateSamplesCompanion extends UpdateCompanion<TemplateSampleRow> {
   }
 }
 
+class $OriginalNotificationsTable extends OriginalNotifications
+    with TableInfo<$OriginalNotificationsTable, OriginalNotificationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OriginalNotificationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _packageMeta = const VerificationMeta(
+    'package',
+  );
+  @override
+  late final GeneratedColumn<String> package = GeneratedColumn<String>(
+    'package',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _textHashMeta = const VerificationMeta(
+    'textHash',
+  );
+  @override
+  late final GeneratedColumn<String> textHash = GeneratedColumn<String>(
+    'text_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originalMeta = const VerificationMeta(
+    'original',
+  );
+  @override
+  late final GeneratedColumn<String> original = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _postedAtMeta = const VerificationMeta(
+    'postedAt',
+  );
+  @override
+  late final GeneratedColumn<int> postedAt = GeneratedColumn<int>(
+    'posted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ParseStatus, String> parseStatus =
+      GeneratedColumn<String>(
+        'parse_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ParseStatus>(
+        $OriginalNotificationsTable.$converterparseStatus,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    package,
+    key,
+    textHash,
+    original,
+    postedAt,
+    parseStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'original_notifications';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OriginalNotificationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('package')) {
+      context.handle(
+        _packageMeta,
+        package.isAcceptableOrUnknown(data['package']!, _packageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_packageMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('text_hash')) {
+      context.handle(
+        _textHashMeta,
+        textHash.isAcceptableOrUnknown(data['text_hash']!, _textHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_textHashMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _originalMeta,
+        original.isAcceptableOrUnknown(data['text']!, _originalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_originalMeta);
+    }
+    if (data.containsKey('posted_at')) {
+      context.handle(
+        _postedAtMeta,
+        postedAt.isAcceptableOrUnknown(data['posted_at']!, _postedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_postedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {package, key, textHash, postedAt},
+  ];
+  @override
+  OriginalNotificationRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OriginalNotificationRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      package: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}package'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      textHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text_hash'],
+      )!,
+      original: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+      postedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}posted_at'],
+      )!,
+      parseStatus: $OriginalNotificationsTable.$converterparseStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}parse_status'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $OriginalNotificationsTable createAlias(String alias) {
+    return $OriginalNotificationsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ParseStatus, String, String> $converterparseStatus =
+      const EnumNameConverter<ParseStatus>(ParseStatus.values);
+}
+
+class OriginalNotificationRow extends DataClass
+    implements Insertable<OriginalNotificationRow> {
+  final String id;
+  final String package;
+  final String key;
+  final String textHash;
+  final String original;
+
+  /// In milliseconds.
+  final int postedAt;
+  final ParseStatus parseStatus;
+  const OriginalNotificationRow({
+    required this.id,
+    required this.package,
+    required this.key,
+    required this.textHash,
+    required this.original,
+    required this.postedAt,
+    required this.parseStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['package'] = Variable<String>(package);
+    map['key'] = Variable<String>(key);
+    map['text_hash'] = Variable<String>(textHash);
+    map['text'] = Variable<String>(original);
+    map['posted_at'] = Variable<int>(postedAt);
+    {
+      map['parse_status'] = Variable<String>(
+        $OriginalNotificationsTable.$converterparseStatus.toSql(parseStatus),
+      );
+    }
+    return map;
+  }
+
+  OriginalNotificationsCompanion toCompanion(bool nullToAbsent) {
+    return OriginalNotificationsCompanion(
+      id: Value(id),
+      package: Value(package),
+      key: Value(key),
+      textHash: Value(textHash),
+      original: Value(original),
+      postedAt: Value(postedAt),
+      parseStatus: Value(parseStatus),
+    );
+  }
+
+  factory OriginalNotificationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OriginalNotificationRow(
+      id: serializer.fromJson<String>(json['id']),
+      package: serializer.fromJson<String>(json['package']),
+      key: serializer.fromJson<String>(json['key']),
+      textHash: serializer.fromJson<String>(json['textHash']),
+      original: serializer.fromJson<String>(json['original']),
+      postedAt: serializer.fromJson<int>(json['postedAt']),
+      parseStatus: $OriginalNotificationsTable.$converterparseStatus.fromJson(
+        serializer.fromJson<String>(json['parseStatus']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'package': serializer.toJson<String>(package),
+      'key': serializer.toJson<String>(key),
+      'textHash': serializer.toJson<String>(textHash),
+      'original': serializer.toJson<String>(original),
+      'postedAt': serializer.toJson<int>(postedAt),
+      'parseStatus': serializer.toJson<String>(
+        $OriginalNotificationsTable.$converterparseStatus.toJson(parseStatus),
+      ),
+    };
+  }
+
+  OriginalNotificationRow copyWith({
+    String? id,
+    String? package,
+    String? key,
+    String? textHash,
+    String? original,
+    int? postedAt,
+    ParseStatus? parseStatus,
+  }) => OriginalNotificationRow(
+    id: id ?? this.id,
+    package: package ?? this.package,
+    key: key ?? this.key,
+    textHash: textHash ?? this.textHash,
+    original: original ?? this.original,
+    postedAt: postedAt ?? this.postedAt,
+    parseStatus: parseStatus ?? this.parseStatus,
+  );
+  OriginalNotificationRow copyWithCompanion(
+    OriginalNotificationsCompanion data,
+  ) {
+    return OriginalNotificationRow(
+      id: data.id.present ? data.id.value : this.id,
+      package: data.package.present ? data.package.value : this.package,
+      key: data.key.present ? data.key.value : this.key,
+      textHash: data.textHash.present ? data.textHash.value : this.textHash,
+      original: data.original.present ? data.original.value : this.original,
+      postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
+      parseStatus: data.parseStatus.present
+          ? data.parseStatus.value
+          : this.parseStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OriginalNotificationRow(')
+          ..write('id: $id, ')
+          ..write('package: $package, ')
+          ..write('key: $key, ')
+          ..write('textHash: $textHash, ')
+          ..write('original: $original, ')
+          ..write('postedAt: $postedAt, ')
+          ..write('parseStatus: $parseStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, package, key, textHash, original, postedAt, parseStatus);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OriginalNotificationRow &&
+          other.id == this.id &&
+          other.package == this.package &&
+          other.key == this.key &&
+          other.textHash == this.textHash &&
+          other.original == this.original &&
+          other.postedAt == this.postedAt &&
+          other.parseStatus == this.parseStatus);
+}
+
+class OriginalNotificationsCompanion
+    extends UpdateCompanion<OriginalNotificationRow> {
+  final Value<String> id;
+  final Value<String> package;
+  final Value<String> key;
+  final Value<String> textHash;
+  final Value<String> original;
+  final Value<int> postedAt;
+  final Value<ParseStatus> parseStatus;
+  final Value<int> rowid;
+  const OriginalNotificationsCompanion({
+    this.id = const Value.absent(),
+    this.package = const Value.absent(),
+    this.key = const Value.absent(),
+    this.textHash = const Value.absent(),
+    this.original = const Value.absent(),
+    this.postedAt = const Value.absent(),
+    this.parseStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OriginalNotificationsCompanion.insert({
+    required String id,
+    required String package,
+    required String key,
+    required String textHash,
+    required String original,
+    required int postedAt,
+    required ParseStatus parseStatus,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       package = Value(package),
+       key = Value(key),
+       textHash = Value(textHash),
+       original = Value(original),
+       postedAt = Value(postedAt),
+       parseStatus = Value(parseStatus);
+  static Insertable<OriginalNotificationRow> custom({
+    Expression<String>? id,
+    Expression<String>? package,
+    Expression<String>? key,
+    Expression<String>? textHash,
+    Expression<String>? original,
+    Expression<int>? postedAt,
+    Expression<String>? parseStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (package != null) 'package': package,
+      if (key != null) 'key': key,
+      if (textHash != null) 'text_hash': textHash,
+      if (original != null) 'text': original,
+      if (postedAt != null) 'posted_at': postedAt,
+      if (parseStatus != null) 'parse_status': parseStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OriginalNotificationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? package,
+    Value<String>? key,
+    Value<String>? textHash,
+    Value<String>? original,
+    Value<int>? postedAt,
+    Value<ParseStatus>? parseStatus,
+    Value<int>? rowid,
+  }) {
+    return OriginalNotificationsCompanion(
+      id: id ?? this.id,
+      package: package ?? this.package,
+      key: key ?? this.key,
+      textHash: textHash ?? this.textHash,
+      original: original ?? this.original,
+      postedAt: postedAt ?? this.postedAt,
+      parseStatus: parseStatus ?? this.parseStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (package.present) {
+      map['package'] = Variable<String>(package.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (textHash.present) {
+      map['text_hash'] = Variable<String>(textHash.value);
+    }
+    if (original.present) {
+      map['text'] = Variable<String>(original.value);
+    }
+    if (postedAt.present) {
+      map['posted_at'] = Variable<int>(postedAt.value);
+    }
+    if (parseStatus.present) {
+      map['parse_status'] = Variable<String>(
+        $OriginalNotificationsTable.$converterparseStatus.toSql(
+          parseStatus.value,
+        ),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OriginalNotificationsCompanion(')
+          ..write('id: $id, ')
+          ..write('package: $package, ')
+          ..write('key: $key, ')
+          ..write('textHash: $textHash, ')
+          ..write('original: $original, ')
+          ..write('postedAt: $postedAt, ')
+          ..write('parseStatus: $parseStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalDb extends GeneratedDatabase {
   _$LocalDb(QueryExecutor e) : super(e);
   $LocalDbManager get managers => $LocalDbManager(this);
@@ -3655,6 +4134,8 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $TemplateSamplesTable templateSamples = $TemplateSamplesTable(
     this,
   );
+  late final $OriginalNotificationsTable originalNotifications =
+      $OriginalNotificationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3682,6 +4163,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     outbox,
     lastAccount,
     templateSamples,
+    originalNotifications,
   ];
 }
 
@@ -6798,6 +7280,279 @@ typedef $$TemplateSamplesTableProcessedTableManager =
       TemplateSampleRow,
       PrefetchHooks Function()
     >;
+typedef $$OriginalNotificationsTableCreateCompanionBuilder =
+    OriginalNotificationsCompanion Function({
+      required String id,
+      required String package,
+      required String key,
+      required String textHash,
+      required String original,
+      required int postedAt,
+      required ParseStatus parseStatus,
+      Value<int> rowid,
+    });
+typedef $$OriginalNotificationsTableUpdateCompanionBuilder =
+    OriginalNotificationsCompanion Function({
+      Value<String> id,
+      Value<String> package,
+      Value<String> key,
+      Value<String> textHash,
+      Value<String> original,
+      Value<int> postedAt,
+      Value<ParseStatus> parseStatus,
+      Value<int> rowid,
+    });
+
+class $$OriginalNotificationsTableFilterComposer
+    extends Composer<_$LocalDb, $OriginalNotificationsTable> {
+  $$OriginalNotificationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get package => $composableBuilder(
+    column: $table.package,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textHash => $composableBuilder(
+    column: $table.textHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get original => $composableBuilder(
+    column: $table.original,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ParseStatus, ParseStatus, String>
+  get parseStatus => $composableBuilder(
+    column: $table.parseStatus,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$OriginalNotificationsTableOrderingComposer
+    extends Composer<_$LocalDb, $OriginalNotificationsTable> {
+  $$OriginalNotificationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get package => $composableBuilder(
+    column: $table.package,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textHash => $composableBuilder(
+    column: $table.textHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get original => $composableBuilder(
+    column: $table.original,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parseStatus => $composableBuilder(
+    column: $table.parseStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OriginalNotificationsTableAnnotationComposer
+    extends Composer<_$LocalDb, $OriginalNotificationsTable> {
+  $$OriginalNotificationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get package =>
+      $composableBuilder(column: $table.package, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get textHash =>
+      $composableBuilder(column: $table.textHash, builder: (column) => column);
+
+  GeneratedColumn<String> get original =>
+      $composableBuilder(column: $table.original, builder: (column) => column);
+
+  GeneratedColumn<int> get postedAt =>
+      $composableBuilder(column: $table.postedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ParseStatus, String> get parseStatus =>
+      $composableBuilder(
+        column: $table.parseStatus,
+        builder: (column) => column,
+      );
+}
+
+class $$OriginalNotificationsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $OriginalNotificationsTable,
+          OriginalNotificationRow,
+          $$OriginalNotificationsTableFilterComposer,
+          $$OriginalNotificationsTableOrderingComposer,
+          $$OriginalNotificationsTableAnnotationComposer,
+          $$OriginalNotificationsTableCreateCompanionBuilder,
+          $$OriginalNotificationsTableUpdateCompanionBuilder,
+          (
+            OriginalNotificationRow,
+            BaseReferences<
+              _$LocalDb,
+              $OriginalNotificationsTable,
+              OriginalNotificationRow
+            >,
+          ),
+          OriginalNotificationRow,
+          PrefetchHooks Function()
+        > {
+  $$OriginalNotificationsTableTableManager(
+    _$LocalDb db,
+    $OriginalNotificationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OriginalNotificationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$OriginalNotificationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OriginalNotificationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> package = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> textHash = const Value.absent(),
+                Value<String> original = const Value.absent(),
+                Value<int> postedAt = const Value.absent(),
+                Value<ParseStatus> parseStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OriginalNotificationsCompanion(
+                id: id,
+                package: package,
+                key: key,
+                textHash: textHash,
+                original: original,
+                postedAt: postedAt,
+                parseStatus: parseStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String package,
+                required String key,
+                required String textHash,
+                required String original,
+                required int postedAt,
+                required ParseStatus parseStatus,
+                Value<int> rowid = const Value.absent(),
+              }) => OriginalNotificationsCompanion.insert(
+                id: id,
+                package: package,
+                key: key,
+                textHash: textHash,
+                original: original,
+                postedAt: postedAt,
+                parseStatus: parseStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $OriginalNotificationsTable,
+                    OriginalNotificationRow
+                  >(table),
+                  BaseReferences<
+                    _$LocalDb,
+                    $OriginalNotificationsTable,
+                    OriginalNotificationRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OriginalNotificationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $OriginalNotificationsTable,
+      OriginalNotificationRow,
+      $$OriginalNotificationsTableFilterComposer,
+      $$OriginalNotificationsTableOrderingComposer,
+      $$OriginalNotificationsTableAnnotationComposer,
+      $$OriginalNotificationsTableCreateCompanionBuilder,
+      $$OriginalNotificationsTableUpdateCompanionBuilder,
+      (
+        OriginalNotificationRow,
+        BaseReferences<
+          _$LocalDb,
+          $OriginalNotificationsTable,
+          OriginalNotificationRow
+        >,
+      ),
+      OriginalNotificationRow,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDbManager {
   final _$LocalDb _db;
@@ -6846,4 +7601,6 @@ class $LocalDbManager {
       $$LastAccountTableTableManager(_db, _db.lastAccount);
   $$TemplateSamplesTableTableManager get templateSamples =>
       $$TemplateSamplesTableTableManager(_db, _db.templateSamples);
+  $$OriginalNotificationsTableTableManager get originalNotifications =>
+      $$OriginalNotificationsTableTableManager(_db, _db.originalNotifications);
 }

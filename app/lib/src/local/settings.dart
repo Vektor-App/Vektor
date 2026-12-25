@@ -8,6 +8,7 @@ class Settings {
     required this.timeZone,
     required this.threshold,
     required this.setupStep,
+    this.secondCurrency,
   });
 
   /// Throws an [Exception] if the row cannot be read.
@@ -32,12 +33,16 @@ class Settings {
         _ => null,
       },
       setupStep: _byName(SetupStep.values, json['setup_step']),
+      secondCurrency: currencies[json['second_currency']],
     );
   }
 
   /// Null until the first step of the setup is saved.
   final Language? language;
   final Currency? primaryCurrency;
+
+  /// Null while the module is off.
+  final Currency? secondCurrency;
   final String? timeZone;
 
   /// From this amount a transaction is large.

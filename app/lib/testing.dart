@@ -20,7 +20,7 @@ class FakeNotificationChannel implements NotificationChannel {
 
   final _inbox = <RawNotification>[];
   final _access = StreamController<bool>.broadcast();
-  final _caught = StreamController<void>();
+  final _caught = StreamController<void>.broadcast();
   var _isGranted = false;
   var _watched = const <String>[];
   SilenceConfig? silenceConfig;
@@ -35,6 +35,9 @@ class FakeNotificationChannel implements NotificationChannel {
     _isGranted = isGranted;
     _access.add(isGranted);
   }
+
+  /// Everything was taken.
+  bool get isEmpty => _inbox.isEmpty;
 
   /// An app shows it.
   void post(RawNotification notification) {

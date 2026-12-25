@@ -308,6 +308,72 @@ void main() {
     await applied(assign(credit, toSavings(300, from: 'own')));
   });
 
+  group('S-7g a deposit from an account that is named', () {
+    /// The debit, the credit and the account that it waits for.
+    Future<List<List<Object?>>> named() => server.rows(
+      'SELECT debit_tx::text, credit_tx::text, other_account::text '
+      'FROM transfers ORDER BY id',
+    );
+    Json own() => toSavings(300, from: 'own');
+
+    test('takes only the debit of that account', () async {
+      final cash = await account('everyday', 1000);
+      final credit = await gift(300);
+      final debit = await record(card, -300);
+      await send('unassign', {
+        'transactionId': credit,
+        'assignment': toSavings(300, from: 'outside'),
+      });
+      await applied(assign(credit, own(), other: cash));
+
+      expect(await named(), [
+        [null, credit, cash],
+      ]);
+      expect(await waits(debit), isTrue);
+
+      final later = await record(cash, -300);
+      expect(await named(), [
+        [later, credit, null],
+      ]);
+    });
+
+    test('is still from it after another answer of an older app', () async {
+      final cash = await account('everyday', 1000);
+      final credit = await record(savings, 300);
+      await applied(assign(credit, own(), other: cash));
+      await applied(assign(credit, toSavings(300, pot: bike)));
+      expect(await named(), [
+        [null, credit, cash],
+      ]);
+
+      await applied(assign(credit, toSavings(300, from: 'outside')));
+      expect(await named(), [
+        [null, credit, null],
+      ]);
+    });
+
+    test('cannot be from itself, from outside or from nowhere', () async {
+      final credit = await record(savings, 300);
+      await refused(
+        () => assign(credit, own(), other: savings),
+        'otherAccountId',
+      );
+      await refused(
+        () => assign(credit, toSavings(300, from: 'outside'), other: card),
+        'otherAccountId',
+      );
+      expect(
+        await assign(credit, own(), other: server.random.uuid()),
+        isError(422, 'notFound'),
+      );
+      final debit = await record(card, -400);
+      await refused(
+        () => assign(debit, toSavings(400), other: savings),
+        'otherAccountId',
+      );
+    });
+  });
+
   group('S-7k AC-200 a debit after it', () {
     late String credit;
 

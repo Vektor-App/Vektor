@@ -6,17 +6,23 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/auth.dart';
+import '../../local/review_item.dart';
 import '../../local/savings_event.dart';
+import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../app_scope.dart';
 import '../assign/assign_screen.dart';
 import '../assign/assign_steps.dart';
 import '../assign/assign_subject.dart';
 import '../assign/spend_screen.dart';
 import '../assign/take_saved.dart';
+import '../day_text.dart';
 import '../empty_state.dart';
+import '../entry/entry_screen.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/delete_transaction_screen.dart';
@@ -28,12 +34,14 @@ import '../screen_layout.dart';
 import '../section.dart';
 import '../seen_whole.dart';
 import '../single_action.dart';
+import '../templates/open_template.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'decided_card.dart';
 import 'review_builder.dart';
 import 'review_card.dart';
+import 'unrecognized_card.dart';
 
 /// What waits for the user to say what it was (UC-14).
 class ReviewSection extends StatefulWidget {
@@ -65,8 +73,13 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
   /// the user leaves, so that the list does not move and it can be undone.
   final _decided = <String, Assignment>{};
 
-  /// The transaction of the last action, and whether it was an undo.
+  /// The transaction or the notification of the last action, and whether it was an undo.
   ({String id, bool isUndo})? _last;
+
+  /// What was done here with the notifications, by the id of the item. Their
+  /// lines stay like the cards of [_decided].
+  final _dismissed = <String>{};
+  final _entered = <String>{};
 
   /// The expenses that have taken their money out of the savings here.
   final _tookSaved = <String>{};
@@ -131,6 +144,96 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     }
   }
 
+  void _handleDismiss(UnrecognizedItem item) {
+    final data = widget.data;
+    final id = data.newCommandId();
+
+    _entered.remove(item.id);
+    _dismissed.add(item.id);
+    _last = (id: item.id, isUndo: false);
+    start(() => data.submit(DismissUnrecognized(id, reviewItemId: item.id)));
+  }
+
+  /// Without a source its account is the one of the last entry.
+  Future<void> _handleEnter(
+    UnrecognizedItem item,
+    NotificationSource? source,
+  ) async {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+    final last = await data.entryAccount();
+    final accounts = await data.accounts.first;
+    final account =
+        accounts
+            .where(
+              (account) => account.id == source?.accountId && account.isPrimary,
+            )
+            .firstOrNull ??
+        last;
+    if (!mounted || account == null) return;
+    // A second quick tap: the screen is open already.
+    if (ModalRoute.isCurrentOf(context) == false) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EntryScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account,
+          instead: item,
+        ),
+      ),
+    );
+
+    // It still waits when nothing was saved.
+    if (mounted) {
+      setState(() {
+        _entered.add(item.id);
+        _last = (id: item.id, isUndo: false);
+      });
+    }
+  }
+
+  Future<void> _handleTemplate(
+    Session session,
+    UnrecognizedItem item,
+    NotificationSource? source,
+    String sample,
+  ) async {
+    final currency = widget.currency;
+    final saved = (await session.data.templates.first)
+        .where((saved) => saved.id == source?.templateId)
+        .firstOrNull;
+    if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
+
+    if (saved != null) {
+      return openTemplate(
+        context,
+        session: session,
+        currency: currency,
+        saved: saved,
+        appLabel: source?.appLabel,
+        // It is under it.
+        onReview: () {},
+        sample: sample,
+      );
+    }
+
+    final route = await draftRoute(
+      context,
+      session: session,
+      currency: currency,
+      sample: sample,
+      package: item.package,
+      appLabel: source?.appLabel,
+      onReview: () {},
+    );
+
+    if (mounted && route != null && ModalRoute.isCurrentOf(context) != false) {
+      await Navigator.of(context).push(route);
+    }
+  }
+
   void _handleEdit(AccountTransaction transaction) {
     final ReviewSection(:data, :currency, :timeZone) = widget;
 
@@ -180,52 +283,64 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             stream: widget.data.transfers,
             builder: (_, transfers) => StreamBuilder(
               stream: widget.data.savingsEvents,
-              builder: (_, events) => FeedDataBuilder(
-                data: widget.data,
-                timeZone: widget.timeZone,
-                builder: (context, shown) {
-                  if (review == null || shown == null) {
-                    return _layout(
-                      title: texts.review,
-                      child: AppCard(child: Text(texts.devicesLoading)),
-                    );
-                  }
+              builder: (_, events) => StreamBuilder(
+                stream: widget.data.notificationSources,
+                builder: (_, sources) => FeedDataBuilder(
+                  data: widget.data,
+                  timeZone: widget.timeZone,
+                  builder: (context, shown) {
+                    if (review == null || shown == null) {
+                      return _layout(
+                        title: texts.review,
+                        child: AppCard(child: Text(texts.devicesLoading)),
+                      );
+                    }
 
-                  final count = review.waiting.length;
-                  final last = _last;
+                    final count = waitingCount(review);
+                    final last = _last;
 
-                  return buildAction(
-                    ({required isRunning, required isEdited, required error}) =>
-                        _layout(
-                          title: count == 0
-                              ? texts.review
-                              : texts.feedReview(count),
-                          subtitle: shown.offlineSince != null
-                              ? dataAsOfText(texts, shown)
-                              : count == 0
-                              ? null
-                              : texts.reviewNote,
-                          child: _Queue(
-                            done:
-                                last?.isUndo ==
-                                    review.waiting.containsKey(last?.id)
-                                ? last
-                                : null,
-                            children: _content(
-                              context,
-                              review,
-                              shown,
-                              settings.data?.threshold,
-                              items.data ?? const [],
-                              transfers.data ?? const [],
-                              events.data ?? const [],
-                              isRunning: isRunning,
-                              error: error,
-                            ),
+                    return buildAction(
+                      ({
+                        required isRunning,
+                        required isEdited,
+                        required error,
+                      }) => _layout(
+                        title: count == 0
+                            ? texts.review
+                            : texts.feedReview(count),
+                        subtitle: shown.offlineSince != null
+                            ? dataAsOfText(texts, shown)
+                            : count == 0 ||
+                                  // Those are in no balance.
+                                  review.waitingUnrecognized.isNotEmpty
+                            ? null
+                            : texts.reviewNote,
+                        child: _Queue(
+                          done:
+                              last?.isUndo ==
+                                  (review.waiting.containsKey(last?.id) ||
+                                      review.waitingUnrecognized.contains(
+                                        last?.id,
+                                      ))
+                              ? last
+                              : null,
+                          children: _content(
+                            context,
+                            review,
+                            shown,
+                            settings.data?.threshold,
+                            items.data ?? const [],
+                            transfers.data ?? const [],
+                            events.data ?? const [],
+                            sources.data ?? const [],
+                            isRunning: isRunning,
+                            error: error,
                           ),
                         ),
-                  );
-                },
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -252,12 +367,15 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     Money? threshold,
     List<PlanItem> items,
     List<Transfer> transfers,
-    List<SavingsEvent> events, {
+    List<SavingsEvent> events,
+    List<NotificationSource> sources, {
     required bool isRunning,
     required DomainError? error,
   }) {
     final texts = AppLocalizations.of(context);
-    final (:waiting, :transactions) = review;
+    final (:waiting, :transactions, :waitingUnrecognized, :unrecognized) =
+        review;
+    final isEmpty = waitingCount(review) == 0;
     final isOffline = shown.offlineSince != null;
     ReviewSummary summaryOf(AccountTransaction transaction) => ReviewSummary(
       transaction: transaction,
@@ -275,7 +393,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     };
 
     return [
-      if (isOffline && (waiting.isNotEmpty || decided.isNotEmpty))
+      if (isOffline && (!isEmpty || decided.isNotEmpty))
         WarningBlock(
           tone: Tone.warn,
           title: texts.connectionNeeded,
@@ -288,7 +406,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           title: texts.historyUnsent,
           text: texts.reviewUnsentText,
         ),
-      if (waiting.isEmpty)
+      if (isEmpty)
         if (!widget.data.isLoaded)
           WarningBlock(
             tone: Tone.info,
@@ -338,6 +456,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   what: switch (purpose ?? transaction.assignment) {
                     FromGoal(:final goalId) => potName(texts, items, goalId),
                     FromCushion() => texts.savingsCushion,
+                    ToSavings(splits: [final split]) => targetName(
+                      texts,
+                      items,
+                      split.target,
+                    ),
                     EventSpend(:final itemId) =>
                       eventOn(items, itemId, transaction.occurredOn)?.name ??
                           texts.eventKind.toLowerCase(),
@@ -416,7 +539,91 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
               );
             },
           ),
+      for (final item in unrecognized)
+        if (waitingUnrecognized.contains(item.id))
+          _unrecognized(
+            context,
+            item,
+            shown,
+            sources,
+            isRunning: isRunning,
+            error: error,
+          )
+        else if (_dismissed.contains(item.id) || _entered.contains(item.id))
+          UnrecognizedDone(
+            key: ValueKey(item.id),
+            origin: _originOf(context, item, shown, sources),
+            isEntered: _entered.contains(item.id),
+            isLast: item.id == _last?.id,
+          ),
     ];
+  }
+
+  Widget _unrecognized(
+    BuildContext context,
+    UnrecognizedItem item,
+    FeedData shown,
+    List<NotificationSource> sources, {
+    required bool isRunning,
+    required DomainError? error,
+  }) {
+    final session = switch (AppScope.of(context).auth.state) {
+      SignedIn(:final session) => session,
+      _ => null,
+    };
+    final isOwn = session?.deviceId.value == item.deviceId;
+    final isOffline = shown.offlineSince != null;
+    final isLast = item.id == _last?.id && _dismissed.contains(item.id);
+    final source = _sourceOf(item, sources);
+
+    return _Place(
+      key: ValueKey(item.id),
+      builder: (takeFocus) => UnrecognizedCard(
+        data: widget.data,
+        item: item,
+        origin: _originOf(context, item, shown, sources),
+        isOwn: isOwn,
+        hasTemplate: isOwn && source?.templateId != null,
+        isBusy: isRunning,
+        isRunning: isRunning && isLast,
+        refusal: isLast && error != null
+            ? RefusalBlock(code: error.code)
+            : null,
+        onTemplate: isOffline || session == null
+            ? null
+            : (text) => _handleTemplate(session, item, source, text),
+        onEnter: () => _handleEnter(item, source),
+        onDismiss: isOffline
+            ? null
+            : () {
+                takeFocus();
+                _handleDismiss(item);
+              },
+      ),
+    );
+  }
+
+  /// Of the device that has caught it.
+  static NotificationSource? _sourceOf(
+    UnrecognizedItem item,
+    List<NotificationSource> sources,
+  ) => sources
+      .where(
+        (source) =>
+            source.package == item.package && source.deviceId == item.deviceId,
+      )
+      .firstOrNull;
+
+  String _originOf(
+    BuildContext context,
+    UnrecognizedItem item,
+    FeedData shown,
+    List<NotificationSource> sources,
+  ) {
+    final app = _sourceOf(item, sources)?.appLabel ?? item.package;
+    final moment = inTimeZone(item.postedAt, widget.timeZone);
+
+    return '$app, ${momentText(context, moment, shown.now)}';
   }
 
   /// [running] is on its way.

@@ -2974,7 +2974,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get originSay => 'Say it';
 
   @override
-  String get originChange => 'Change';
+  String get originChange => 'Change the source';
+
+  @override
+  String get depositLocked => 'The amount and the date cannot be changed';
+
+  @override
+  String reviewDoneSetAside(String amount, String name) {
+    return '$amount: set aside, $name';
+  }
 
   @override
   String get transactionOutsideLocked =>
@@ -4373,13 +4381,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.';
 
   @override
-  String get templatesNotYet => 'Notifications are not read yet';
-
-  @override
-  String get templatesNotYetText =>
-      'Vektor will read them in one of the next versions. A template that you make now will be ready for it.';
-
-  @override
   String get templatesOffline =>
       'Templates can be changed only with a connection.';
 
@@ -4956,4 +4957,131 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assignNothingToChoose => 'There is nothing to choose.';
+
+  @override
+  String get sampleChoose => 'Choose a notification';
+
+  @override
+  String get samplePaste => 'Or paste a text';
+
+  @override
+  String get savedTitle => 'Saved on this device';
+
+  @override
+  String get savedDays => 'The last 90 days.';
+
+  @override
+  String get savedMore => 'Show more';
+
+  @override
+  String get templateRerun => 'Save and run again on saved notifications';
+
+  @override
+  String get rerunTitle => 'Run again';
+
+  @override
+  String get rerunRunning => 'Reading the saved notifications';
+
+  @override
+  String rerunNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new transactions',
+      one: '1 new transaction',
+      zero: 'No new transactions',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rerunText =>
+      'From notifications saved on this device over the last 90 days.';
+
+  @override
+  String get rerunWaiting => 'Sent when there is a connection';
+
+  @override
+  String get rerunLeft => 'Left the review queue';
+
+  @override
+  String get rerunKnown => 'Recorded before, not changed';
+
+  @override
+  String get rerunDismissed => 'Dismissed before, not changed';
+
+  @override
+  String get rerunUnread => 'Still unrecognized';
+
+  @override
+  String get rerunReview => 'Go to review';
+
+  @override
+  String get rerunDone => 'Done';
+
+  @override
+  String get rerunBack => 'Back to the template';
+
+  @override
+  String get rerunNone => 'There are no saved notifications on this device';
+
+  @override
+  String get rerunNoneText =>
+      'Run the template again on the phone that caught them.';
+
+  @override
+  String get rerunNotChosen => 'This device does not read this app any more';
+
+  @override
+  String get rerunNotChosenText =>
+      'The template is saved. Nothing is recorded from the saved notifications until the app is read again.';
+
+  @override
+  String get rerunNoAccount => 'This app has no account';
+
+  @override
+  String get rerunNoAccountText =>
+      'The template is saved. Choose the account of the app, then run it again.';
+
+  @override
+  String get rerunFailed => 'Not everything was read';
+
+  @override
+  String get rerunFailedText =>
+      'What is recorded already stays, and nothing is recorded twice.';
+
+  @override
+  String get unrecognizedTitle => 'Unrecognized notification';
+
+  @override
+  String get unrecognizedUnbound => 'Not bound to an account';
+
+  @override
+  String get unrecognizedHere => 'The text is only on this device.';
+
+  @override
+  String get unrecognizedGone => 'The text is not on this device any more.';
+
+  @override
+  String unrecognizedElsewhere(String name) {
+    return 'Text on device $name';
+  }
+
+  @override
+  String get unrecognizedCreate => 'Create a template from this text';
+
+  @override
+  String get unrecognizedCorrect => 'Correct the template';
+
+  @override
+  String get unrecognizedDismiss => 'Dismiss';
+
+  @override
+  String get unrecognizedEnter => 'Enter manually instead';
+
+  @override
+  String get unrecognizedDismissed => 'Dismissed, nothing is recorded';
+
+  @override
+  String get unrecognizedEntered => 'Entered by hand';
 }

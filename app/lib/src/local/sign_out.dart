@@ -19,20 +19,20 @@ class SignOut {
     required this._api,
     required this._countUnsent,
     required this._wipe,
-    this._engine,
+    required this._stop,
   });
 
   final SessionPrefs _prefs;
   final ApiClient _api;
 
-  /// Null when the data cannot be opened: then nothing is synced.
-  final SyncEngine? _engine;
+  /// Completes when nothing uses the data any more.
+  final Future<void> Function() _stop;
   final Future<int?> Function() _countUnsent;
   final Future<void> Function() _wipe;
 
   /// Throws [UnsentRecords] when there are any and their loss is not
   /// [confirmedUnsent]; the user is still signed in then. [start] is called when
-  /// the sign-out begins: from then on the caller starts nothing with the engine
+  /// the sign-out begins: from then on the caller starts nothing with the data
   /// before this future completes. If it returns false, nothing is done.
   ///
   /// Without a connection the server keeps the session, but nobody has its token
@@ -45,7 +45,7 @@ class SignOut {
     if (!confirmedUnsent) await _checkUnsent();
     if (start != null && !start()) return;
 
-    await _engine?.stop();
+    await _stop();
     // One can have been on its way to the outbox.
     if (!confirmedUnsent) await _checkUnsent();
 
@@ -60,7 +60,7 @@ class SignOut {
 
   /// The session has ended on the server. Can be repeated after an error.
   Future<void> wipeAfterTermination() async {
-    await _engine?.stop();
+    await _stop();
     await _delete();
   }
 

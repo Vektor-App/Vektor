@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
+import 'capture_control.dart';
 import 'device.dart';
 import 'local_db.dart';
 import 'server_url.dart';
@@ -126,7 +127,13 @@ class WipeFailed extends AuthState {
 
 /// Who is signed in. Opens, syncs and closes the data of one user at a time.
 class Auth {
-  Auth(this._http, this._clock, this._random, this._deleteFiles);
+  Auth(
+    this._http,
+    this._clock,
+    this._random,
+    this._deleteFiles, {
+    this._capture,
+  });
 
   final http.Client _http;
   final Clock _clock;
@@ -134,6 +141,9 @@ class Auth {
 
   /// Of the user, outside of the database.
   final Future<void> Function() _deleteFiles;
+
+  /// Null where nothing else uses the session.
+  final CaptureControl? _capture;
 
   /// Null until they could be opened.
   SessionPrefs? _prefs;
@@ -329,6 +339,19 @@ class Auth {
     if (_state case SignedIn(:final session)) _startSync(session);
   }
 
+  /// Leaves the data to the other engine of the app. Nobody is signed out.
+  Future<void> close() async {
+    await _opening;
+    if (_state is SigningOut) {
+      await states.firstWhere((state) => state is! SigningOut);
+    }
+
+    if (_openedSession case final session?) {
+      await _tryTo(session.engine.stop);
+      await _tryTo(session.db.close);
+    }
+  }
+
   Session? get _openedSession => _sessionOf(_state);
 
   Future<Session> _openSession(SessionPrefs prefs) async {
@@ -355,7 +378,7 @@ class Auth {
       signOut: SignOut(
         prefs: prefs,
         api: api,
-        engine: engine,
+        stop: () => _stop(engine),
         countUnsent: db.countUnsent,
         wipe: () => _wipeWith(db.wipe),
       ),
@@ -365,10 +388,17 @@ class Auth {
   SignOut _signOutOfUnopened(SessionPrefs prefs) => SignOut(
     prefs: prefs,
     api: _apiOf(prefs),
+    stop: () => _stop(null),
     countUnsent: () async => null,
     wipe: () =>
         _wipeWith(() => LocalDb.deleteUnopened(prefs.serverUrl!, prefs.login!)),
   );
+
+  /// Before a sign-out: neither engine of the app uses the session after it.
+  Future<void> _stop(SyncEngine? engine) async {
+    await _capture?.pause();
+    await engine?.stop();
+  }
 
   Future<void> _wipeWith(Future<void> Function() wipe) async {
     await _deleteFiles();
@@ -384,6 +414,7 @@ class Auth {
   }
 
   void _startSync(Session session) {
+    unawaited(_tryTo(session.data.purgeOriginals));
     unawaited(session.engine.flush().then((_) {}, onError: _log));
     unawaited(_sync(session));
   }
@@ -424,7 +455,7 @@ class Auth {
     // It was idle for too long: its data waits for the next sign-in.
     final prefs = _prefs!;
     _set(const SigningOut());
-    await _tryTo(session.engine.stop);
+    await _tryTo(() => _stop(session.engine));
     await _tryTo(session.db.close);
     await _tryTo(prefs.clearToken);
     _set(_signedOut(prefs));
@@ -510,6 +541,12 @@ class Auth {
   void _set(AuthState state) {
     _state = state;
     _states.add(state);
+
+    if (state is! SigningOut &&
+        state is! SignOutStopped &&
+        state is! WipeFailed) {
+      _capture?.resume();
+    }
   }
 }
 

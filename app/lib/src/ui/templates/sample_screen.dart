@@ -9,13 +9,16 @@ import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'saved_notifications.dart';
 
 /// Takes the text of a notification.
 class SampleScreen extends StatefulWidget {
   const SampleScreen({
     required this.title,
     required this.text,
+    required this.saved,
     required this.onUse,
+    this.labelOf,
     this.taken = const [],
     super.key,
   });
@@ -23,8 +26,19 @@ class SampleScreen extends StatefulWidget {
   final String title;
   final String text;
 
-  /// Leaves the screen.
-  final Future<void> Function(BuildContext context, String sample) onUse;
+  /// Those that this device has caught.
+  final Future<SavedTexts> saved;
+
+  /// Leaves the screen. The package is that of a saved one.
+  final Future<void> Function(
+    BuildContext context,
+    String sample,
+    String? package,
+  )
+  onUse;
+
+  /// See [SavedNotifications.labelOf].
+  final String Function(String package)? labelOf;
 
   /// These are there already.
   final List<String> taken;
@@ -43,13 +57,19 @@ class _SampleScreenState extends State<SampleScreen> {
     super.dispose();
   }
 
-  Future<void> _handleUse() async {
+  Future<void> _handleUse(String text, [String? package]) async {
     setState(() => _isRunning = true);
-    await widget.onUse(context, _text.text.trim());
+    await widget.onUse(context, text, package);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder(
+    future: widget.saved,
+    builder: (context, snapshot) => _build(context, snapshot.data),
+  );
+
+  /// The [saved] are null until they are read.
+  Widget _build(BuildContext context, SavedTexts? saved) {
     final texts = AppLocalizations.of(context);
 
     final text = _text.text.trim();
@@ -60,17 +80,35 @@ class _SampleScreenState extends State<SampleScreen> {
         : widget.taken.contains(text)
         ? texts.sampleThere
         : null;
+    final list = [
+      for (final one in saved?.list ?? const <SavedText>[])
+        if (!widget.taken.contains(one.text)) one,
+    ];
 
     return ScreenLayout(
-      header: BackHeader(title: widget.title),
+      header: BackHeader(
+        title: list.isEmpty ? widget.title : texts.sampleChoose,
+      ),
       actions: [
         if (missing != null) ButtonNote(missing),
         MainButton(
           label: _isRunning ? texts.sampleReading : texts.sampleUse,
-          onPressed: missing == null && !_isRunning ? _handleUse : null,
+          onPressed: missing == null && !_isRunning
+              ? () => _handleUse(text)
+              : null,
         ),
       ],
       children: [
+        if (list.isNotEmpty)
+          Locked(
+            isLocked: _isRunning,
+            child: SavedNotifications(
+              saved: list,
+              now: saved!.now,
+              labelOf: widget.labelOf,
+              onUse: (one) => _handleUse(one.text, one.package),
+            ),
+          ),
         Locked(
           isLocked: _isRunning,
           child: AppCard(
@@ -80,7 +118,7 @@ class _SampleScreenState extends State<SampleScreen> {
               children: [
                 Text(widget.text),
                 LabeledField(
-                  label: texts.sampleField,
+                  label: list.isEmpty ? texts.sampleField : texts.samplePaste,
                   controller: _text,
                   maxLines: 6,
                   isVerbatim: true,

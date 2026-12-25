@@ -55,8 +55,8 @@ class DecidedCard extends StatelessWidget {
   /// The one that it is a side of.
   final Transfer? transfer;
 
-  /// The name of the savings pot that it was paid from, of the event or of the
-  /// payment.
+  /// The name of the savings pot that it was paid from, of the only one that it
+  /// was set aside in, of the event or of the payment.
   final String? what;
 
   /// What the line for people did not cover.
@@ -88,6 +88,10 @@ class DecidedCard extends StatelessWidget {
             OtherIncome() => texts.reviewDoneIncome(amount),
             OwnTransfer() => texts.reviewDoneTransfer(amount),
             FromGoal() || FromCushion() => texts.reviewDoneSaved(amount, what!),
+            ToSavings() when what != null => texts.reviewDoneSetAside(
+              amount,
+              what!,
+            ),
             EventSpend() || PaymentPaid() => texts.reviewDoneAs(amount, what!),
             _ => texts.reviewDoneAs(
               amount,
@@ -115,6 +119,12 @@ class DecidedCard extends StatelessWidget {
                       ),
                       (_, final byReserve?) when byReserve.minor > 0 =>
                         texts.assignFromReserve(moneyText(context, byReserve)),
+                      _ when what != null => switch (now) {
+                        ToSavings(from: MoneyOrigin.own) => texts.originOwn,
+                        ToSavings(from: MoneyOrigin.outside) =>
+                          texts.originOutside,
+                        _ => null,
+                      },
                       _ => null,
                     },
               actions: [

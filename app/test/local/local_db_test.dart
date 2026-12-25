@@ -19,6 +19,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:test/test.dart';
 import 'package:vektor_app/src/local/local_db.dart';
+import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/session_prefs.dart';
 import 'package:vektor_core/testing.dart';
@@ -418,6 +419,60 @@ void main() {
     });
   });
 
+  group('a caught notification', () {
+    test('is saved with its command, or neither is', () async {
+      final db = await openFile();
+      await db.saveOriginal(original('a', clock.now()), testCommand(0));
+
+      // The same one again, with another id.
+      await expectLater(
+        db.saveOriginal(
+          original('a', clock.now(), ref: _boris),
+          testCommand(1),
+        ),
+        throwsA(anything),
+      );
+
+      expect(await pendingIds(db), [testCommand(0).id]);
+      expect(await db.watchOriginals(from: clock.now()).first, hasLength(1));
+    });
+
+    test('leaves nothing on the disk when it is too old', () async {
+      final db = await openFile();
+      final now = clock.now();
+      final day = now.subtract(const Duration(days: 90));
+      await db.saveOriginal(original('fresh', day), testCommand(0));
+      await db.saveOriginal(
+        original(
+          'secret text',
+          day.subtract(const Duration(milliseconds: 1)),
+          ref: _boris,
+        ),
+        testCommand(1),
+      );
+
+      await db.purgeOriginals(from: day, until: now);
+
+      final kept = await db.watchOriginals(from: DateTime.utc(2000)).first;
+      expect([for (final one in kept) one.text], ['fresh']);
+      expect(
+        latin1.decode(file.readAsBytesSync()),
+        isNot(contains('secret text')),
+      );
+    });
+
+    test('goes with a sign-out', () async {
+      final db = await openFile();
+      await db.saveOriginal(original('a', clock.now()), testCommand(0));
+
+      await db.wipe();
+
+      final rows = sqlite3.open(file.path)..select('SELECT 1');
+      expect(rows.select('SELECT * FROM original_notifications'), isEmpty);
+      rows.close();
+    });
+  });
+
   test('the account of the last entry is kept', () async {
     final db = await openFile();
     expect(await db.watchLastAccount().first, isNull);
@@ -803,6 +858,21 @@ void main() {
       expect(await db.select(db.sessions).get(), isEmpty);
     });
 
+    test('from the version without the notifications', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE original_notifications')
+        ..execute('PRAGMA user_version = 12')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      await db.saveOriginal(original('a', clock.now()), testCommand(2));
+      expect(await db.watchOriginals(from: clock.now()).first, hasLength(1));
+      expect(await pendingIds(db), [testCommand(0).id, testCommand(2).id]);
+    });
+
     test('that fails in the middle loses nothing and is repeated', () async {
       await fill();
       // Something the migration trips over after it has dropped tables.
@@ -1043,19 +1113,21 @@ void main() {
       expect(directory.listSync(), isEmpty);
     });
 
-    test('fails when data stays in the file, and is repeatable', () async {
-      final vacuum = _NoVacuum();
-      final database = NativeDatabase(file).interceptWith(vacuum);
-      final db = await load(LocalDb(database, clock));
-      await db.applyBatch(users(1, {_anna: 'ru'}));
-      await expectLater(db.wipe(), throwsA(isA<FileSystemException>()));
-      expect(latin1.decode(file.readAsBytesSync()), contains(_anna));
+    test(
+      'fails when the file cannot be compacted, and is repeatable',
+      () async {
+        final vacuum = _NoVacuum();
+        final database = NativeDatabase(file).interceptWith(vacuum);
+        final db = await load(LocalDb(database, clock));
+        await db.applyBatch(users(1, {_anna: 'ru'}));
+        await expectLater(db.wipe(), throwsA(isA<FileSystemException>()));
 
-      vacuum.isFull = false;
-      await db.wipe();
+        vacuum.isFull = false;
+        await db.wipe();
 
-      expect(latin1.decode(file.readAsBytesSync()), isNot(contains(_anna)));
-    });
+        expect(latin1.decode(file.readAsBytesSync()), isNot(contains(_anna)));
+      },
+    );
 
     test(
       'that can neither compact nor delete the file is repeatable',
@@ -1123,6 +1195,19 @@ void main() {
     });
   });
 }
+
+OriginalNotification original(
+  String text,
+  DateTime postedAt, {
+  String ref = _anna,
+}) => OriginalNotification(
+  sourceRef: ref,
+  package: 'com.bank',
+  key: 'key',
+  text: text,
+  postedAt: postedAt,
+  isRecognized: false,
+);
 
 DomainError _readFailure(Object? json) => switch (json) {
   {'code': final String code, 'params': final Map<String, Object?> params} =>

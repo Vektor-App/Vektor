@@ -220,6 +220,64 @@ class FakeServer {
     return id;
   }
 
+  /// As if a notification of [package] was not recognized.
+  String addUnrecognized(
+    String sourceRef, {
+    String package = 'com.bank',
+    String status = 'waiting',
+    String reason = 'notParsed',
+    ({String id, String name})? device,
+    String at = '2026-12-24T10:00:00.000Z',
+  }) {
+    final id = addToReview('', kind: 'unrecognized');
+    reviewItems[id] = {
+      ...reviewItems[id]!,
+      'reason': reason,
+      'status': status,
+      'transaction_id': null,
+      'package': package,
+      'device_id': device?.id ?? deviceId,
+      'device_name': device?.name ?? 'Phone',
+      'source_ref': sourceRef,
+      'posted_at': at,
+    };
+
+    return id;
+  }
+
+  /// Everything of a notification is done once.
+  void _recordNotification(Map<String, Object?> payload) {
+    final ref = payload['sourceRef']! as String;
+    if (transactions.values.any((row) => row['source_ref'] == ref)) return;
+
+    final item = reviewItems.values
+        .where((row) => row['source_ref'] == ref)
+        .firstOrNull;
+    final parsed = payload['parsed'] as Map<String, Object?>?;
+    final package = payload['package']! as String;
+
+    if (parsed == null) {
+      if (item == null) addUnrecognized(ref, package: package);
+
+      return;
+    }
+
+    item?['status'] = 'resolved';
+    addTransaction(
+      notificationSources.firstWhere(
+            (row) => row['package'] == package,
+          )['account_id']!
+          as String,
+      (parsed['amount']! as Map)['minor']! as int,
+      at: payload['postedAt']! as String,
+      columns: {
+        'source': 'notification',
+        'source_ref': ref,
+        'merchant': parsed['merchant'],
+      },
+    );
+  }
+
   /// This device or another one has decided what the transaction was.
   void review(String transactionId, Assignment? assignment) {
     transactions[transactionId]!['assignment'] = assignment?.toJson();
@@ -970,7 +1028,7 @@ class FakeServer {
 
   /// Another decision was made before.
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
-    'markEveryday' =>
+    'markEveryday' || 'dismissUnrecognized' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
     'assign' =>
       payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
@@ -1141,6 +1199,7 @@ class FakeServer {
         final amount = payload['amount']! as Map;
         balances[id] = balances[id]! + (amount['minor'] as int);
         final isLarge = payload['intent'] == 'review';
+        reviewItems[payload['replacesReviewItemId']]?['status'] = 'reviewed';
         final transactionId = addTransaction(
           id,
           amount['minor'] as int,
@@ -1229,6 +1288,11 @@ class FakeServer {
           );
           addToReview(transactionId, kind: 'discrepancy');
         }
+        change();
+
+        return null;
+      case 'dismissUnrecognized':
+        reviewItems[payload['reviewItemId']]!['status'] = 'dismissed';
         change();
 
         return null;
@@ -1410,6 +1474,11 @@ class FakeServer {
           silenceDays: payload['silenceDays']! as int,
           warningHidden: payload['warningHidden']! as bool,
         );
+        change();
+
+        return null;
+      case 'recordNotification':
+        _recordNotification(payload);
         change();
 
         return null;

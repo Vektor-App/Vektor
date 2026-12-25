@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
+import '../../capture/notification_ingest.dart';
 import '../../local/user_data.dart';
 import '../../parse/own_words.dart';
 import '../../parse/template_preview.dart';
@@ -22,8 +23,10 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'delete_template_screen.dart';
 import 'export_screen.dart';
+import 'rerun_screen.dart';
 import 'sample_card.dart';
 import 'sample_screen.dart';
+import 'saved_notifications.dart';
 import 'shop_mark_screen.dart';
 import 'template_fields.dart';
 import 'tried_sample.dart';
@@ -39,6 +42,8 @@ class TemplateScreen extends StatefulWidget {
     required this.template,
     required this.samples,
     required this.tried,
+    required this.onRerun,
+    required this.onReview,
     this.id,
     this.appLabel,
     super.key,
@@ -54,6 +59,12 @@ class TemplateScreen extends StatefulWidget {
   /// The [samples] with the [template].
   final Future<List<TriedSample>> tried;
 
+  /// See [NotificationIngest.rerun].
+  final Future<RerunReport> Function(NotificationTemplate template) onRerun;
+
+  /// Opens the "review" queue.
+  final VoidCallback onReview;
+
   /// Null for a new one.
   final String? id;
 
@@ -65,6 +76,8 @@ class TemplateScreen extends StatefulWidget {
 }
 
 class _TemplateScreenState extends State<TemplateScreen> {
+  /// As it is on the server.
+  late var _saved = widget.template;
   late var _template = widget.template;
   late var _samples = widget.samples;
   late var _tried = widget.tried;
@@ -210,13 +223,16 @@ class _TemplateScreenState extends State<TemplateScreen> {
 
   Future<void> _handleAnother(List<String> taken) async {
     final texts = AppLocalizations.of(context);
+    final saved = savedTexts(widget.data, package: _template.package);
     final sample = await Navigator.of(context).push(
       MaterialPageRoute<String>(
         builder: (_) => SampleScreen(
           title: texts.sampleAnother,
           text: texts.sampleAnotherText,
           taken: taken,
-          onUse: (context, sample) async => Navigator.of(context).pop(sample),
+          saved: saved,
+          onUse: (context, sample, _) async =>
+              Navigator.of(context).pop(sample),
         ),
       ),
     );
@@ -237,6 +253,27 @@ class _TemplateScreenState extends State<TemplateScreen> {
     );
 
     if (widget.id case final id?) await widget.data.removeSample(id, sample);
+  }
+
+  /// The template is saved.
+  Future<void> _handleRerun() async {
+    final navigator = Navigator.of(context);
+    final template = _saved = _template;
+    _isSampleAdded = false;
+    // It can fail before the screen listens.
+    final report = widget.onRerun(template)..ignore();
+    final isDone = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => RerunScreen(
+          name: _name,
+          report: report,
+          onRepeat: () => widget.onRerun(template),
+          onReview: widget.onReview,
+        ),
+      ),
+    );
+
+    if (isDone == true && mounted) navigator.pop();
   }
 
   Future<void> _handleDelete() async {
@@ -274,7 +311,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
       widget.id == null ||
       _isSampleAdded ||
       _jsonError != null ||
-      jsonEncode(_template) != jsonEncode(widget.template);
+      jsonEncode(_template) != jsonEncode(_saved);
 
   String get _name => _appLabel ?? _template.package;
 
@@ -338,6 +375,16 @@ class _TemplateScreenState extends State<TemplateScreen> {
           ? WarningBlock(tone: Tone.bad, title: texts.templateGone)
           : null,
       onDone: () => closeWith(context, texts.templateSaved),
+      others: [
+        if (id != null && missing == null)
+          (
+            label: texts.templateRerun,
+            command: (commandId) =>
+                SaveTemplate(commandId, templateId: id, template: template),
+            isFilled: true,
+          ),
+      ],
+      onOtherDone: _handleRerun,
       secondary: ({required mayBeApplied}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -52,6 +52,37 @@ void main() {
     );
   });
 
+  test('a notification that was not recognized has no text', () {
+    final row = {
+      ..._row('1', null, kind: 'unrecognized'),
+      'reason': 'unbound',
+      'package': 'com.bank',
+      'device_id': 'phone',
+      'device_name': 'Android phone',
+      'source_ref': 'ref',
+      'posted_at': '2026-12-24T10:00:00.000Z',
+    };
+
+    expect(readUnrecognizedItem(row), (
+      id: '1',
+      isWaiting: true,
+      isUnbound: true,
+      package: 'com.bank',
+      deviceId: 'phone',
+      deviceName: 'Android phone',
+      sourceRef: 'ref',
+      postedAt: DateTime.utc(2026, 12, 24, 10),
+    ));
+    expect(
+      readUnrecognizedItem({...row, 'status': 'dismissed'}).isWaiting,
+      isFalse,
+    );
+    expect(
+      () => readUnrecognizedItem({...row, 'kind': 'large'}),
+      throwsFormatException,
+    );
+  });
+
   test('an item that this version does not show is refused', () {
     for (final row in [
       _row('1', null, kind: 'unrecognized'),

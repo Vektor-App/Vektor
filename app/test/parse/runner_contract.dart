@@ -94,9 +94,13 @@ void testRunner(ParseRunner Function() create) {
     final task = NotificationTask(broken, 'secret 4821', eur);
 
     // An error that leaves it is printed.
-    expect(performTask(jsonEncode(task.toJson())), isNull);
-    expect(performTask('{"type":"secret"}'), isNull);
-    expect(performTask('secret'), isNull);
+    for (final json in [
+      jsonEncode(task.toJson()),
+      '{"type":"secret"}',
+      'secret',
+    ]) {
+      expect(await performTask((json: json, files: const [])), isNull);
+    }
 
     await expectLater(
       create().run(task, const Duration(seconds: 1)),

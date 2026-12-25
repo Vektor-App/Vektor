@@ -154,7 +154,7 @@ jobs:
         run: |
           tool/build_parse_worker.sh app/test/parse/parse_worker.js
           cd app
-          flutter test --platform chrome test/parse
+          flutter test --platform chrome test/parse test/import
 
       - name: Server tests
         working-directory: server

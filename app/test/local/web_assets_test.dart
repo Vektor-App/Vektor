@@ -4,9 +4,14 @@ import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
-/// The SQLite files of the web build are copies from the GitHub releases of the
-/// locked packages. After an update of a package, download its file again and
+/// The WebAssembly files of the web build are copies from the GitHub releases of
+/// the locked packages. After an update of a package, download its file again and
 /// set the version and the `sha256` digest shown on the page of the release.
+///
+/// pdfium is from an archive, `pdfium-wasm.tgz` with the digest 77db4ef8c9ab0ecef
+/// 2af659fe7d407279a0ebacff4cfcc1b3cc28160be2abfbd: the build of PDFium that
+/// `pdfium_dart` names in `lib/src/pdfium_archive_integrity.dart`. Take also the
+/// licenses from it, for `assets/licenses/pdfium.txt`.
 const _files = [
   (
     // https://github.com/simolus3/drift/releases/tag/drift-2.36.0
@@ -21,6 +26,19 @@ const _files = [
     package: 'sqlite3',
     version: '3.9.3',
     sha256: 'e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9',
+  ),
+  (
+    // https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium/8125
+    file: 'web/pdfium.js',
+    package: 'pdfium_dart',
+    version: '0.4.4',
+    sha256: '9bdac90c5714c50187d5a96ce04b2dd9b01c5a8e6ded68978536ee3820f6e218',
+  ),
+  (
+    file: 'web/pdfium.wasm',
+    package: 'pdfium_dart',
+    version: '0.4.4',
+    sha256: 'e192a1af355b2c8af4f25783aac0fadc14c0471e310100ed96ff73f903b06c10',
   ),
 ];
 

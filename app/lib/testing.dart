@@ -1,6 +1,11 @@
+/// Doubles of the boundaries, for the tests.
+library;
+
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'src/capture/notification_channel.dart';
+import 'src/import/pdf_reader.dart';
 
 export 'src/capture/notification_channel.dart';
 
@@ -82,4 +87,35 @@ class FakeNotificationChannel implements NotificationChannel {
   @override
   Future<void> setSilenceConfig(SilenceConfig config) async =>
       silenceConfig = config;
+}
+
+/// Knows only the files that it is given.
+class FakePdfReader implements PdfReader {
+  const FakePdfReader(this._files);
+
+  final List<({Uint8List bytes, String? password, PdfDoc doc})> _files;
+
+  @override
+  Future<PdfDoc> open(Uint8List bytes, {String? password}) async {
+    for (final file in _files) {
+      if (!_isSame(file.bytes, bytes)) continue;
+      if (file.password != null && file.password != password) {
+        throw const WrongPassword();
+      }
+
+      return file.doc;
+    }
+
+    throw const Unreadable(UnreadableReason.damaged);
+  }
+
+  static bool _isSame(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+
+    return true;
+  }
 }

@@ -16,3 +16,8 @@ trap 'rm -rf "$dir"' EXIT
 (cd "$root/app" && dart compile js -O2 --no-source-maps \
   -o "$dir/parse_worker.js" web/parse_worker.dart)
 mv "$dir/parse_worker.js" "$output"
+
+# The worker looks for them next to itself.
+if [ "$(dirname "$output")" != "$root/app/web" ]; then
+  cp "$root/app/web/pdfium.js" "$root/app/web/pdfium.wasm" "$(dirname "$output")"
+fi

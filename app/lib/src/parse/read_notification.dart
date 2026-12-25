@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:vektor_core/vektor_core.dart';
 
 import 'notification_parser.dart';
@@ -70,11 +72,12 @@ class NotificationTask extends ParseTask<NotificationResult> {
   };
 
   @override
-  NotificationResult readResult(Object? json) => switch (json) {
-    null => const Unrecognized(),
-    _skipped => const Skipped(),
-    _ => Recognized(ParsedNotification.fromJson(json)),
-  };
+  NotificationResult readResult(Object? json, List<Uint8List> files) =>
+      switch (json) {
+        null => const Unrecognized(),
+        _skipped => const Skipped(),
+        _ => Recognized(ParsedNotification.fromJson(json)),
+      };
 
   /// The result in JSON.
   static Object? perform(Map<String, Object?> json) {

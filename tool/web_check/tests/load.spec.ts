@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './csp.ts';
 
@@ -101,37 +102,93 @@ test.describe('self-test', () => {
   });
 });
 
+/** What the worker of the build answers: `[json, file, …]`, or null. */
+const parse = (page: Page, task: object, file?: string) =>
+  page.evaluate(
+    ([task, file]) =>
+      new Promise((resolve, reject) => {
+        const worker = new Worker('/parse_worker.js');
+        const answers: unknown[] = [];
+        worker.onerror = () => reject(new Error('The worker does not load'));
+        worker.onmessage = ({ data }) => {
+          // The first message says that everything is loaded.
+          answers.push(data);
+          if (answers.length < 2) return;
+
+          const [json, ...files] = data ?? [null];
+          resolve({
+            started: answers[0],
+            result: JSON.parse(json),
+            files: files.map((bytes: Uint8Array) =>
+              new TextDecoder().decode(bytes),
+            ),
+          });
+        };
+        worker.postMessage([
+          JSON.stringify(task),
+          ...(file
+            ? [Uint8Array.from(atob(file), (byte) => byte.charCodeAt(0))]
+            : []),
+        ]);
+      }),
+    [task, file] as const,
+  );
+
 test('the parser runs in a worker of the build', async ({ page }) => {
   await page.goto('/');
 
-  const answer = await page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const task = {
-          type: 'notification',
-          template: {
-            kind: 'notification',
-            package: 'com.example.bank',
-            amount: 'Purchase (?<amount>[\\d.]+)',
-            expenseIf: 'purchase',
-            balanceKind: 'available',
-          },
-          text: 'Purchase 23.60',
-          currency: 'EUR',
-        };
-        const worker = new Worker('/parse_worker.js');
-        worker.onerror = () => reject(new Error('The worker does not load'));
-        worker.onmessage = ({ data }) => {
-          // The first message says that the worker is ready.
-          if (data === null) worker.postMessage(JSON.stringify(task));
-          else resolve(JSON.parse(data));
-        };
-      }),
-  );
+  const answer = await parse(page, {
+    type: 'notification',
+    template: {
+      kind: 'notification',
+      package: 'com.example.bank',
+      amount: 'Purchase (?<amount>[\\d.]+)',
+      expenseIf: 'purchase',
+      balanceKind: 'available',
+    },
+    text: 'Purchase 23.60',
+    currency: 'EUR',
+  });
 
   expect(answer).toMatchObject({
-    amount: { minor: -2360, currency: 'EUR' },
-    isHold: false,
+    started: null,
+    result: { amount: { minor: -2360, currency: 'EUR' }, isHold: false },
+  });
+});
+
+const statement = readFileSync(
+  new URL(
+    '../../../app/test/fixtures/statements/password_aes256.pdf',
+    import.meta.url,
+  ),
+).toString('base64');
+
+test('a PDF with a password opens in a worker of the build', async ({
+  page,
+}) => {
+  const loaded: string[] = [];
+  page.on('request', (request) => loaded.push(request.url()));
+  await page.goto('/');
+  expect(loaded.join()).not.toContain('pdfium');
+
+  const open = (password: string) =>
+    parse(page, { type: 'unpack', password }, statement);
+
+  expect(await open('wrong')).toMatchObject({
+    result: { error: 'wrongPassword' },
+  });
+  expect(await open('пароль-1')).toMatchObject({
+    result: { files: [{}, { name: 'statement.pdf' }, { name: 'lines.csv' }] },
+    files: ['Date;Amount;Text\n2026-12-01;-23.60;Grocery store\n'],
+  });
+});
+
+test('pdfium that does not load is an answer, not a wait', async ({ page }) => {
+  await page.context().route('**/pdfium.wasm', (route) => route.abort());
+  await page.goto('/');
+
+  expect(await parse(page, { type: 'unpack' }, statement)).toMatchObject({
+    result: null,
   });
 });
 

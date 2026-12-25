@@ -4,3 +4,4 @@ docs/plan/research/
 build/
 .env
 parse_worker.js
+app/test/parse/pdfium.*

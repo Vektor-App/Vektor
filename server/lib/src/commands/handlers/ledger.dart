@@ -294,14 +294,10 @@ class LedgerHandler implements CommandHandler {
     final item = await findUnrecognized(db, sourceRef);
     if (item?.status == 'dismissed') return null;
 
-    if (item == null) {
-      final now = _clock.now();
-      await touchSource(
-        db,
-        source.id,
-        at: postedAt.isAfter(now) ? now : postedAt,
-      );
-    }
+    final now = _clock.now();
+    final at = postedAt.isAfter(now) ? now : postedAt;
+
+    if (item == null) await touchSource(db, source.id, at: at);
 
     final account = source.account;
 
@@ -315,7 +311,7 @@ class LedgerHandler implements CommandHandler {
         package: package,
         device: device,
         sourceRef: sourceRef,
-        postedAt: postedAt,
+        postedAt: at,
       );
 
       return null;

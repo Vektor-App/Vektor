@@ -455,6 +455,17 @@ void main() {
       expect(await numbers(), (95500, 95500, 0));
     });
 
+    test('a clock that is ahead does not put it in the future', () async {
+      await send('recordNotification', {
+        ...notification(null),
+        'postedAt': '2026-12-26T12:00:00.000Z',
+      });
+
+      expect(await server.rows('SELECT posted_at FROM review_items'), [
+        [server.clock.now()],
+      ]);
+    });
+
     test('without an account it is not bound, whatever was found', () async {
       await bind(changes: {'accountId': null});
       final refs = [server.random.uuid(), server.random.uuid()];

@@ -22,7 +22,8 @@ abstract final class TemplateValidator {
       :final knownWords,
     ) =>
       [
-        if (!isName(package)) const FieldError('package'),
+        if (!isName(package) || !_canBeStored(package))
+          const FieldError('package'),
         for (final (field, rule, group) in [
           ('amount', amount, 'amount'),
           ('expenseIf', expenseIf, null),

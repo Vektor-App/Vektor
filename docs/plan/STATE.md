@@ -284,7 +284,7 @@
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
 - [x] Phase 44: the handler of `SaveTemplate` and the other commands of templates and sources, `RecordNotification`; remove the temporary refusal in `handler_registry.dart` and its row in S-2l (to whom: orchestrator). Closed 2026-12-25
-- [ ] The release with phase 44: after the first row of `templates` or `notification_sources` the server cannot go back to a release without them, its `/v1/sync` fails on them (to whom: orchestrator)
+- [ ] The release with phase 44: after the first row of `templates` or `notification_sources`, also when it is deleted since (the change log keeps it), the server cannot go back to a release without them, its `/v1/sync` fails on them (to whom: orchestrator)
 - [ ] Phase 43: `DismissUnrecognized` does not exist yet, so of S-15d only "enter manually" is proved; add the dismissal to the test (to whom: orchestrator)
 - [ ] Phase 43 or 49: the feed counts a waiting unrecognized notification, but the app does not show it in the review yet; the clients come out before or together with phase 51 (to whom: orchestrator)
 - [ ] Phase 45: until it, counted twice: a hold and its posting, one purchase caught by two phones of the user, a re-run of a notification that was entered by hand. The matcher does not compare two notifications of different phones at all (`DuplicateMatcher` needs different sources): decide by what it recognizes them (to whom: orchestrator)

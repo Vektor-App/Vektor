@@ -29,6 +29,9 @@ class PayoutHandler implements CommandHandler {
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
     ConfirmPayout() => _confirm(db, command),
+    CorrectPayout() => _correct(db, command),
+    ReplacePayoutTransaction() => _replace(db, command),
+    AnswerDelayedPayout() => _answerDelayed(db, command),
     MarkPayment() => _markPayment(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
@@ -202,6 +205,15 @@ class PayoutHandler implements CommandHandler {
       throw DomainError.invalidPayload('payload.amount');
     }
 
+    // It has no day of its own, but a period does not begin before the last one.
+    if (command.noPayout &&
+        actualDate !=
+            (expectedDate.compareTo(period.start) < 0
+                ? period.start
+                : expectedDate)) {
+      throw DomainError.invalidPayload('payload.actualDate');
+    }
+
     if (actualDate.compareTo(state.timeZone.dateOf(_clock.now())) > 0) {
       throw const DomainError(DomainErrorCode.futureDate);
     }
@@ -210,26 +222,163 @@ class PayoutHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
     }
 
-    if (inflow != null) {
-      final account = PayoutMatcher.accountOf(state, expectedDate);
-
-      if (state.isLabelled(inflow) && inflow.assignment is! OtherIncome) {
-        throw const DomainError(DomainErrorCode.alreadyReviewed);
-      }
-
-      if (inflow.amount.minor <= 0 ||
-          account != null && inflow.accountId != account) {
-        throw DomainError.invalidPayload('payload.transactionId');
-      }
-
-      // It is in the spending of its own period.
-      if (inflow.occurredOn.compareTo(period.start) < 0) {
-        throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
-      }
-    }
+    if (inflow != null) _checkInflow(state, period, expectedDate, inflow);
 
     return period;
   }
+
+  /// The payout of [expected] came with [inflow], in the open [period].
+  static void _checkInflow(
+    UserState state,
+    PeriodRef period,
+    LocalDate expected,
+    Transaction inflow,
+  ) {
+    final account = PayoutMatcher.accountOf(state, expected);
+
+    if (state.isLabelled(inflow) && inflow.assignment is! OtherIncome) {
+      throw const DomainError(DomainErrorCode.alreadyReviewed);
+    }
+
+    if (inflow.amount.minor <= 0 ||
+        account != null && inflow.accountId != account) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    // It is in the spending of its own period.
+    if (inflow.occurredOn.compareTo(period.start) < 0) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+  }
+
+  Future<Object?> _correct(ScopedDb db, CorrectPayout command) async {
+    final CorrectPayout(:payoutId, :amount, :reason) = command;
+    final state = await StateLoader.load(db);
+    final payout = _payoutOf(state, payoutId);
+
+    // An inflow is there, it is not nothing.
+    if (amount.currency != state!.currency ||
+        amount.minor == 0 && payout.transactionId != null) {
+      throw DomainError.invalidPayload('payload.amount');
+    }
+
+    await _update(db, payout, amount, payout.transactionId, reason);
+
+    return null;
+  }
+
+  Future<Object?> _replace(
+    ScopedDb db,
+    ReplacePayoutTransaction command,
+  ) async {
+    final ReplacePayoutTransaction(:payoutId, :transactionId, :reason) =
+        command;
+    final state = await StateLoader.load(db);
+    final payout = _payoutOf(state, payoutId);
+    if (payout.transactionId == transactionId) return null;
+
+    final inflow = _transaction(state!, transactionId);
+    _checkInflow(state, state.openPeriod!, payout.dates.expected, inflow);
+    final Transaction(:amount) = inflow;
+
+    if (amount != payout.amount && reason == null) {
+      throw const DomainError(DomainErrorCode.reasonRequired);
+    }
+
+    if (payout.transactionId case final was?) {
+      await _assignments.undoPayout(db, was);
+    }
+
+    await _link(db, payout, amount, transactionId, reason);
+
+    return null;
+  }
+
+  Future<Object?> _answerDelayed(
+    ScopedDb db,
+    AnswerDelayedPayout command,
+  ) async {
+    final AnswerDelayedPayout(:transactionId, :isPayout) = command;
+    final state = await StateLoader.load(db);
+    if (state == null) throw const DomainError(DomainErrorCode.notFound);
+
+    final inflow = _transaction(state, transactionId);
+    final period = state.openPeriod;
+    final payout = state.payouts
+        .where((payout) => payout.id == period?.payoutId)
+        .firstOrNull;
+
+    // Another device has given the same answer.
+    if (isPayout
+        ? payout?.transactionId == transactionId
+        : inflow.assignment is OtherIncome) {
+      return null;
+    }
+
+    if (period != null && inflow.occurredOn.compareTo(period.start) < 0) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+
+    if (state.isLabelled(inflow) ||
+        payout != null && payout.amount.minor != 0) {
+      throw const DomainError(DomainErrorCode.alreadyReviewed);
+    }
+
+    if (payout == null ||
+        !PayoutMatcher.delayed(state).any((other) => other.id == inflow.id)) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    if (isPayout) {
+      await _link(db, payout, inflow.amount, transactionId, null);
+    } else {
+      await _assignments.assign(db, transactionId, const OtherIncome());
+    }
+
+    return null;
+  }
+
+  /// The payout of the open period: with its period closed it stays.
+  static ConfirmedPayout _payoutOf(UserState? state, String id) {
+    final payout = state?.payouts
+        .where((payout) => payout.id == id)
+        .firstOrNull;
+
+    if (payout == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (state!.openPeriod?.payoutId != id) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+
+    return payout;
+  }
+
+  Future<void> _link(
+    ScopedDb db,
+    ConfirmedPayout payout,
+    Money amount,
+    String transactionId,
+    String? reason,
+  ) async {
+    await _update(db, payout, amount, transactionId, reason);
+    await _assignments.assign(db, transactionId, Payout(payout.id));
+  }
+
+  Future<void> _update(
+    ScopedDb db,
+    ConfirmedPayout payout,
+    Money amount,
+    String? transactionId,
+    String? reason,
+  ) => updatePayout(
+    db,
+    payout.id,
+    was: payout.amount,
+    amount: amount,
+    transactionId: transactionId,
+    reason: reason,
+    at: _clock.now(),
+  );
 
   /// What becomes of each open item. Null: it is not marked.
   static Map<OpenItem, ClosingMarkKind?> _marksOf(

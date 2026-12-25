@@ -110,8 +110,8 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     payouts: _rows(
       await db.query(r'''
-      SELECT id::text, expected_date, actual_date, amount FROM payouts
-      WHERE user_id = $1::uuid ORDER BY expected_date
+      SELECT id::text, expected_date, actual_date, amount, transaction_id::text
+      FROM payouts WHERE user_id = $1::uuid ORDER BY expected_date
       ''', user),
     ),
     itemMarks: _rows(
@@ -127,7 +127,8 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     ),
     deviations: _rows(
       await db.query(r'''
-      SELECT id::text, period_id::text, item_id::text, occurrence, change
+      SELECT id::text, period_id::text, item_id::text, occurrence, change,
+        after_transactions
       FROM deviations
       WHERE user_id = $1::uuid ORDER BY rev
       ''', user),

@@ -35,6 +35,9 @@ const hintPeriods = 6;
 /// How far the dates of one transfer, purchase or payment may be apart.
 const matchingDays = 3;
 
+/// How long before the payday an inflow can still be taken for the payout.
+const earlyPayoutDays = 7;
+
 /// In percent of the posting: the bank converts a purchase at its own rate.
 const maxFxDifference = 10;
 

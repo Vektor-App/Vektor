@@ -155,7 +155,7 @@ abstract final class SavingsLedger {
 
       planned =
           fixed ?? contributionOf(data, atStart, payoutsLeft: payoutsLeft ?? 0);
-      contribution = _changed(state, itemId, planned);
+      contribution = _changed(state, itemId, target, planned);
       if (data is Goal) {
         contribution = ContributionPolicy.asap(
           contribution,
@@ -234,9 +234,11 @@ abstract final class SavingsLedger {
     SavingsTarget target, {
     LocalDate? from,
     LocalDate? before,
+    Set<String>? of,
   }) => state.deposits
       .where(
         (deposit) =>
+            (of == null || deposit.transactionIds.any(of.contains)) &&
             (from == null || deposit.date.compareTo(from) >= 0) &&
             (before == null || deposit.date.compareTo(before) < 0),
       )
@@ -297,22 +299,36 @@ abstract final class SavingsLedger {
   };
 
   /// [contribution] with the deviations of the open period.
-  static Money _changed(UserState state, String itemId, Money contribution) =>
-      state.deviations
-          .where(
-            (deviation) =>
-                deviation.periodId == state.openPeriod?.id &&
-                deviation.item.itemId == itemId,
-          )
-          .fold(
-            contribution,
-            (sum, deviation) => switch (deviation.change) {
-              Skip() => Money(0, state.currency),
-              SetAmount(:final amount) => amount,
-              ExtraContribution(:final amount) => sum + amount,
-              MoveDate() => sum,
-            },
-          );
+  static Money _changed(
+    UserState state,
+    String itemId,
+    SavingsTarget target,
+    Money contribution,
+  ) => state.deviations
+      .where(
+        (deviation) =>
+            deviation.periodId == state.openPeriod?.id &&
+            deviation.item.itemId == itemId,
+      )
+      .fold(
+        contribution,
+        (sum, deviation) => switch (deviation.change) {
+          Skip() => Money(0, state.currency),
+          SetAmount(:final amount) => amount,
+          ExtraContribution(:final amount) =>
+            _larger(
+                  sum,
+                  _deposited(
+                    state,
+                    target,
+                    from: state.openPeriod!.start,
+                    of: deviation.after,
+                  ),
+                ) +
+                amount,
+          MoveDate() => sum,
+        },
+      );
 
   /// The status of [pot]. [shortfall] is that of its contributions.
   static SavingsStatus status(
@@ -384,7 +400,7 @@ abstract final class SavingsLedger {
 
   /// What the rules have set aside in the open period (UC-6.5).
   static List<SetAsideByRule> byRule(UserState state) => [
-    for (final Deposit(:splits, :transactionId, :ruleAppliedAt)
+    for (final Deposit(:splits, :transactionIds, :ruleAppliedAt)
         in state.deposits)
       if (ruleAppliedAt != null &&
           state.openPeriod != null &&
@@ -395,7 +411,7 @@ abstract final class SavingsLedger {
               state.openPeriod)
         for (final Split(:target, :amount) in splits)
           SetAsideByRule(
-            transactionId: transactionId,
+            transactionId: transactionIds.first,
             target: target,
             amount: amount,
           ),
@@ -481,6 +497,8 @@ abstract final class SavingsLedger {
 
           return byDate != 0 ? byDate : a.id.compareTo(b.id);
         });
+
+  static Money _larger(Money a, Money b) => (a - b).isNegative ? b : a;
 
   static Money _smaller(Money a, Money b) => (a - b).isNegative ? a : b;
 }

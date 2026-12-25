@@ -364,6 +364,7 @@ class ConfirmPayout extends Command {
     required this.amount,
     required this.actualDate,
     this.transactionId,
+    this.noPayout = false,
     required this.closingMarks,
     this.deviations = const [],
     this.surplusTo,
@@ -379,6 +380,9 @@ class ConfirmPayout extends Command {
   /// The inflow, when it is recorded.
   final String? transactionId;
 
+  /// There will be none: the amount is 0, the period opens on [expectedDate].
+  final bool noPayout;
+
   /// An open item without one stays in the closed period as not marked.
   final List<ClosingMark> closingMarks;
 
@@ -387,6 +391,52 @@ class ConfirmPayout extends Command {
 
   /// Where what is not allocated goes, or a part of it.
   final Split? surplusTo;
+}
+
+/// Another amount of the payout that opened the period, 0 when it has not come
+/// (UC-9). The allocation stays.
+class CorrectPayout extends Command {
+  const CorrectPayout(
+    super.id, {
+    required this.payoutId,
+    required this.amount,
+    required this.reason,
+  });
+
+  final String payoutId;
+  final Money amount;
+  final String reason;
+}
+
+/// The payout that opened the period came with another inflow, and has its
+/// amount.
+class ReplacePayoutTransaction extends Command {
+  const ReplacePayoutTransaction(
+    super.id, {
+    required this.payoutId,
+    required this.transactionId,
+    this.reason,
+  });
+
+  final String payoutId;
+  final String transactionId;
+
+  /// Required for another amount.
+  final String? reason;
+}
+
+/// The answer to "is this the delayed payout?" after "no payout".
+class AnswerDelayedPayout extends Command {
+  const AnswerDelayedPayout(
+    super.id, {
+    required this.transactionId,
+    required this.isPayout,
+  });
+
+  final String transactionId;
+
+  /// False: it is other income.
+  final bool isPayout;
 }
 
 /// What the transaction must be in the "review" queue for a command to apply.

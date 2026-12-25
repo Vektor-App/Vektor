@@ -87,7 +87,7 @@ Future<void> insertPayout(
     INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
       transaction_id, expected_at_confirm, forecast_at_prev_open, no_payout)
     SELECT $1::uuid, $2::uuid, $3::text::date, $4::text::date, $5, $6::uuid,
-      $7, next_forecast->'income', false
+      $7, next_forecast->'income', $5 = 0
     FROM periods WHERE user_id = $1::uuid AND id = $8::uuid
     ''',
     [
@@ -99,6 +99,42 @@ Future<void> insertPayout(
       transactionId,
       TypedValue(Type.jsonb, expected?.toJson()),
       closedId,
+    ],
+  );
+  await db.record(Entity.payouts, id, ChangeOp.upsert);
+}
+
+/// What the payout has now. With another amount, [was] before it, it gets an
+/// entry in its history.
+Future<void> updatePayout(
+  ScopedDb db,
+  String id, {
+  required Money was,
+  required Money amount,
+  required String? transactionId,
+  required String? reason,
+  required DateTime at,
+}) async {
+  final entry = {
+    'at': at.toIso8601String(),
+    'was': was.toJson(),
+    'became': amount.toJson(),
+    'reason': ?reason,
+  };
+  await db.query(
+    r'''
+    UPDATE payouts SET amount = $3, no_payout = $3 = 0,
+      transaction_id = $4::uuid,
+      history = CASE WHEN amount = $3 THEN history
+        ELSE coalesce(history, '[]') || $5 END
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [
+      db.userId.value,
+      id,
+      TypedValue(Type.bigInteger, amount.minor),
+      transactionId,
+      TypedValue(Type.jsonb, [entry]),
     ],
   );
   await db.record(Entity.payouts, id, ChangeOp.upsert);
@@ -200,12 +236,14 @@ Future<void> insertDeviation(
   required ItemRef item,
   required DeviationChange change,
   String? reason,
+  Set<String> after = const {},
 }) async {
   await db.query(
     r'''
     INSERT INTO deviations (user_id, id, period_id, item_id, occurrence, change,
-      reason)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text::date, $6, $7)
+      reason, after_transactions)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text::date, $6, $7,
+      $8)
     ''',
     [
       db.userId.value,
@@ -215,6 +253,7 @@ Future<void> insertDeviation(
       item.occurrence?.toString(),
       TypedValue(Type.jsonb, change.toJson()),
       reason,
+      TypedValue(Type.jsonb, after.isEmpty ? null : after.toList()),
     ],
   );
   await db.record(Entity.deviations, id, ChangeOp.upsert);

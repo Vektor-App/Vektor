@@ -155,6 +155,7 @@ abstract final class ReplicaCodec {
       'occurrence',
       'change',
       'reason',
+      'after_transactions',
     ],
     Entity.reserveEntries => const [
       'id',

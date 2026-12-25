@@ -98,6 +98,7 @@ abstract final class StateLoader {
               actual: _date(row['actual_date']),
             ),
             amount: Money(row['amount']! as int, currency),
+            transactionId: row['transaction_id'] as String?,
           ),
       ],
       itemMarks: [
@@ -118,6 +119,7 @@ abstract final class StateLoader {
             periodId: row['period_id']! as String,
             item: _itemRef(row),
             change: DeviationChange.fromJson(row['change']),
+            after: {...?(row['after_transactions'] as List<Object?>?)?.cast()},
           ),
       ],
       // The reserve is in the primary currency.

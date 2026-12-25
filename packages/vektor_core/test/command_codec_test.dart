@@ -203,6 +203,25 @@ void main() {
       _mark({'mark': 'outside'}),
       _mark({'mark': 'unpaid'}),
       _payout(),
+      _payout({'amount': _money(0), 'noPayout': true}),
+      _command('correctPayout', {
+        'payoutId': _id,
+        'amount': _money(0),
+        'reason': 'Counted again',
+      }),
+      _command('replacePayoutTransaction', {
+        'payoutId': _id,
+        'transactionId': _id,
+      }),
+      _command('replacePayoutTransaction', {
+        'payoutId': _id,
+        'transactionId': _id,
+        'reason': 'Wrong one',
+      }),
+      _command('answerDelayedPayout', {
+        'transactionId': _id,
+        'isPayout': false,
+      }),
       _payout({
         'transactionId': _id,
         'closingMarks': [
@@ -286,6 +305,12 @@ void main() {
     for (final (changes, field) in [
       ({'amount': _money(0)}, 'amount'),
       ({'amount': _money(-1)}, 'amount'),
+      ({'noPayout': true}, 'amount'),
+      (
+        {'amount': _money(0), 'noPayout': true, 'transactionId': _id},
+        'transactionId',
+      ),
+      ({'noPayout': 'yes'}, 'noPayout'),
       ({'expectedDate': '9999-01-15'}, 'expectedDate'),
       ({'actualDate': '9999-12-31'}, 'actualDate'),
       ({'transactionId': 'x'}, 'transactionId'),

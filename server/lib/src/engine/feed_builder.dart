@@ -66,6 +66,7 @@ class FeedBuilder {
       today,
     );
     final reserve = SavingsLedger.reserve(state, today);
+    final toConfirm = PayoutMatcher.suggestion(state, today);
 
     return FeedView(
       rev: state.rev,
@@ -115,7 +116,9 @@ class FeedBuilder {
           const LineNotSet(),
       ],
       suggestions: [
-        ?PayoutMatcher.suggestion(state, today),
+        ?toConfirm,
+        for (final Transaction(:id) in PayoutMatcher.delayed(state))
+          if (id != toConfirm?.transactionId) DelayedPayoutCandidate(id),
         ...PaymentMatcher.suggestions(state, canSpend, today),
       ],
       hints: Hints.compute(state, today),

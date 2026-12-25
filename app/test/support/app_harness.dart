@@ -146,7 +146,8 @@ class AppHarness {
           .focusNode
           .hasPrimaryFocus;
 
-  /// Lets the database work, which is in an isolate of its own.
+  /// Lets the database work, which is in an isolate of its own. Not for a finder
+  /// with `first`, `last` or `at`: it throws while there is nothing to find.
   Future<void> waitFor(Finder finder) async {
     await waitUntil(() => finder.evaluate().isNotEmpty, reason: '$finder');
     // The end of the transition between screens.

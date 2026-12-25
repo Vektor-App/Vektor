@@ -230,7 +230,7 @@ void main() {
     // The same one again later is a new command.
     await app.tap(find.text('English'));
     await app.waitUntil(() => app.server.settings['language'] == 'en');
-    await app.waitFor(find.text('Language').first);
+    await app.waitFor(find.text('Language'));
     await app.waitUntil(() => find.text('Saving').evaluate().isEmpty);
     await app.tap(find.text('Русский'));
     await app.waitUntil(() => app.server.settings['language'] == 'ru');

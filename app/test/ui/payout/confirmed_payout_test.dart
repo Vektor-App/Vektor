@@ -242,7 +242,7 @@ void main() {
     await app.signIn();
     await app.waitFor(find.text('Is this the delayed payout?'));
     await app.tap(find.text('Answer'));
-    await app.waitFor(find.text('No, other income').last);
+    await app.waitFor(find.text('No, other income'));
 
     return inflow;
   }

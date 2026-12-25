@@ -289,6 +289,7 @@
 | 2026-12-25 | The answer is a field `from` (own, outside) of `ToSavings`; an app that does not send it leaves the stored answer as it is; what a transfer rule has assigned is from an own account until the user changes it | orchestrator, to be confirmed by the user | design.md §4.1, §4.5 |
 | 2026-12-25 | A debit that fits a credit "from outside" is not joined with it: it waits in the review whatever its amount, no rule takes it, and only the user can say that the two are one transfer | orchestrator, to be confirmed by the user | spec.md, design.md §4.5 |
 | 2026-12-25 | The answer can be changed in a closed period too, its snapshot stays | orchestrator, to be confirmed by the user | spec.md |
+| 2026-12-25 | A change of the answer from "outside" to "own" joins the credit with no expense, also when one of the same amount is there: only the user says at the expense that the two are one transfer, so the change can be taken back | orchestrator, to be confirmed by the user | spec.md, design.md §4.5 |
 | 2026-12-25 | The page of the transaction shows the answer and changes it; money from outside is named so instead of "Transfer" | orchestrator, to be confirmed by the user | docs/ui.md |
 
 ## Open questions

@@ -279,9 +279,10 @@ class AssignmentService {
 
     if (isSame(was, assignment) && transfer?.otherAccountId == other) return;
 
-    // It can be there already, with another purpose of this one until now.
-    final wasOutside = was is ToSavings && was.isFromOutside;
-    var pair = transfer != null && !wasOutside || isOutside
+    // It can be there already, with another purpose of this one until now. But
+    // money from outside that becomes own takes no expense along: the user says
+    // so at the expense.
+    final pair = transfer != null || isOutside
         ? null
         : TransferMatcher.pair(
             state,
@@ -293,11 +294,8 @@ class AssignmentService {
               occurredOn: own.occurredOn,
             ),
             otherAccountId: other,
-            withoutEveryday: wasOutside,
             withOutside: assignment is OwnTransfer || assignment is ToSavings,
           );
-    // It has a transfer of its own by now.
-    if (wasOutside && pair?.transferId != null) pair = null;
 
     // The other side says more than "own transfer".
     if (assignment is OwnTransfer && pair?.transferId != null) {

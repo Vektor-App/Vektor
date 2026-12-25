@@ -401,13 +401,20 @@ void main() {
       });
     }
 
-    test('is its other side when the answer is changed', () async {
+    test('is its other side only when the user says so', () async {
       final debit = await record(card, -150);
       await applied(assign(credit, toSavings(150, from: 'own')));
 
       expect(await transfers(), [
-        [debit, credit, 'own'],
+        [null, credit, 'own'],
       ]);
+      expect(await waits(debit), isTrue);
+
+      await applied(assign(debit, toSavings(150)));
+
+      final [[from, to, answer]] = await transfers();
+      expect([from, to], [debit, credit]);
+      expect(answer, isNot('outside'));
       expect(await waits(debit), isFalse);
       expect((await numbers()).take(4), [150, 300, 150, 150]);
     });
@@ -420,6 +427,67 @@ void main() {
       expect(await transfers(), [
         [null, credit, 'own'],
       ]);
+    });
+  });
+
+  group('S-7k AC-200 there and back gives the same numbers, beside', () {
+    /// The [gift], then its answer is changed and changed back. The [expense]
+    /// stays what it was all the time.
+    Future<void> thereAndBack(String gift, String expense, num euros) async {
+      Future<Object?> spent() async => [
+        (await feed()).current.everydaySpent,
+        await waits(expense),
+        await server.rows(
+          'SELECT assignment::text, transfer_id::text FROM transactions '
+          "WHERE id = '$expense'",
+        ),
+        await server.rows('SELECT allocation FROM periods ORDER BY id'),
+      ];
+      final before = await numbers();
+      final expenseBefore = await spent();
+
+      await applied(assign(gift, toSavings(euros, from: 'own')));
+      expect(await spent(), expenseBefore);
+
+      await applied(assign(gift, toSavings(euros, from: 'outside')));
+      expect(await spent(), expenseBefore);
+      expect(await numbers(), before);
+      expect(await transfers(), [
+        [null, gift, 'outside'],
+      ]);
+    }
+
+    test('an everyday expense', () async {
+      final credit = await gift(150);
+      final expense = await record(card, -150, intent: 'everyday');
+      expect((await feed()).current.everydaySpent!.minor, 15000);
+
+      await thereAndBack(credit, expense, 150);
+    });
+
+    test('one that waits in the review', () async {
+      final credit = await gift(500);
+      final expense = await record(card, -500);
+      expect(await waits(expense), isTrue);
+
+      await thereAndBack(credit, expense, 500);
+    });
+
+    test('one of a closed period', () async {
+      go('2027-02-15');
+      await confirm('2027-02-15', 2400);
+      go('2027-02-16');
+      final credit = await gift(150);
+      final expense =
+          (await send('recordTransaction', {
+                'accountId': card,
+                'amount': _money(-150),
+                'occurredAt': '2027-02-14T12:00:00Z',
+                'intent': 'everyday',
+              }))['transactionId']!
+              as String;
+
+      await thereAndBack(credit, expense, 150);
     });
   });
 

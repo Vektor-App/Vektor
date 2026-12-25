@@ -69,6 +69,31 @@ Map<String, Object?> _balance([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+Map<String, Object?> _notification([Map<String, Object?> changes = const {}]) =>
+    _command('recordNotification', {
+      'sourceRef': _id,
+      'notificationKey': 'a1' * 32,
+      'package': 'com.example.bank',
+      'postedAt': '2026-12-24T10:00:00.000Z',
+      ...changes,
+    });
+
+Map<String, Object?> _parsed([Map<String, Object?> changes = const {}]) => {
+  'amount': _money(-1050),
+  'isHold': false,
+  'balanceKind': 'available',
+  ...changes,
+};
+
+Map<String, Object?> _source([Map<String, Object?> changes = const {}]) =>
+    _command('saveNotificationSource', {
+      'package': 'com.example.bank',
+      'appLabel': 'Bank',
+      'silenceDays': 3,
+      'warningHidden': false,
+      ...changes,
+    });
+
 Map<String, Object?> _mark(Map<String, Object?> changes) => _command(
   'markPayment',
   {'itemId': _id, 'occurrence': '2026-12-08', ...changes},
@@ -132,6 +157,15 @@ void main() {
           'target': {'type': 'cushion'},
         }),
       _command('deleteTransferRule', {'ruleId': _id}),
+      _command('deleteTemplate', {'templateId': _id}),
+      _source(),
+      _source({
+        'templateId': _id,
+        'accountId': _id,
+        'silenceDays': 365,
+        'warningHidden': true,
+      }),
+      _command('deleteNotificationSource', {'package': 'com.example.bank'}),
       // The server has to check the purpose.
       _transaction({
         'assignment': {'type': 'ownTransfer'},
@@ -189,6 +223,16 @@ void main() {
       _transaction({'intent': 'review', 'replacesReviewItemId': _id}),
       _balance(),
       _balance({'kind': 'posted'}),
+      _notification(),
+      _notification({'parsed': _parsed()}),
+      _notification({
+        'parsed': _parsed({
+          'isHold': true,
+          'merchant': 'Corner shop',
+          'balance': _money(100),
+          'balanceKind': 'posted',
+        }),
+      }),
     ]) {
       final command = CommandCodec.decode(json);
 
@@ -249,6 +293,44 @@ void main() {
           }),
         ),
         reason: '$field $value',
+      );
+    }
+  });
+
+  test('test_notification_has_no_place_for_its_text', () {
+    for (final (json, field) in [
+      for (final name in ['text', 'reason', 'deviceId', 'deviceName'])
+        (_notification({name: 'x'}), name),
+      (
+        _notification({
+          'parsed': _parsed({'text': 'x'}),
+        }),
+        'parsed.text',
+      ),
+      // Not even as one of the other fields.
+      for (final key in ['Paid 45.00', 'A1' * 32, 'a1' * 31, '${'a1' * 32}\n'])
+        (_notification({'notificationKey': key}), 'notificationKey'),
+      (_notification({'package': 'a' * 201}), 'package'),
+      (_notification({'sourceRef': 'x'}), 'sourceRef'),
+      (_notification({'postedAt': '2026-12-24T10:00'}), 'postedAt'),
+      (
+        _notification({
+          'parsed': _parsed({'merchant': 'a' * 201}),
+        }),
+        'parsed.merchant',
+      ),
+      (_source({'deviceId': _id}), 'deviceId'),
+      for (final days in [0, -1, 366, 1.5])
+        (_source({'silenceDays': days}), 'silenceDays'),
+    ]) {
+      expect(
+        () => CommandCodec.decode(json),
+        throwsA(
+          isA<DomainError>().having((error) => error.params, 'params', {
+            'field': 'payload.$field',
+          }),
+        ),
+        reason: '$json',
       );
     }
   });

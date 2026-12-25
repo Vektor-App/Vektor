@@ -2,6 +2,7 @@ import 'package:postgres/postgres.dart';
 import 'package:vektor_core/vektor_core.dart' show Assignment, LocalDate;
 
 import 'change_log.dart';
+import 'notification_source_store.dart' show Device;
 import 'scoped_db.dart';
 
 Future<String?> findTransactionBySource(ScopedDb db, String sourceRef) async {
@@ -27,6 +28,9 @@ Future<void> insertTransaction(
   required String occurredOn,
   required String source,
   String? sourceRef,
+  String? notificationKey,
+  String? merchant,
+  bool isHold = false,
   required String kind,
   String? discrepancyOf,
 }) async {
@@ -34,9 +38,10 @@ Future<void> insertTransaction(
     r'''
     INSERT INTO transactions (user_id, id, account_id, amount, occurred_at,
       occurred_on, source, source_ref, status, kind, discrepancy_of_snapshot,
-      remaining)
+      remaining, notification_key, merchant)
     VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::text::date, $7, $8::uuid,
-      'posted', $9, $10::uuid, CASE WHEN $10::uuid IS NOT NULL THEN $4 END)
+      $11, $9, $10::uuid, CASE WHEN $10::uuid IS NOT NULL THEN $4 END, $12,
+      $13)
     ''',
     [
       db.userId.value,
@@ -49,6 +54,9 @@ Future<void> insertTransaction(
       sourceRef,
       kind,
       discrepancyOf,
+      isHold ? 'hold' : 'posted',
+      notificationKey,
+      merchant,
     ],
   );
   await db.record(Entity.transactions, id, ChangeOp.upsert);
@@ -233,6 +241,63 @@ Future<void> resolveReviewItems(ScopedDb db, String transactionId) async {
   }
 }
 
+/// The item of the unrecognized notification [sourceRef], null if there is none.
+Future<({String id, String status})?> findUnrecognized(
+  ScopedDb db,
+  String sourceRef,
+) async {
+  final rows = await db.query(
+    r'''
+    SELECT id::text, status FROM review_items
+    WHERE user_id = $1::uuid AND source_ref = $2::uuid
+    ''',
+    [db.userId.value, sourceRef],
+  );
+  final row = rows.firstOrNull;
+
+  return row == null
+      ? null
+      : (id: row[0]! as String, status: row[1]! as String);
+}
+
+/// Puts the notification [sourceRef] into the queue. It is there once: while it
+/// waits only its [reason] can change.
+Future<void> saveUnrecognized(
+  ScopedDb db, {
+  required String newId,
+  required String reason,
+  required String package,
+  required Device device,
+  required String sourceRef,
+  required DateTime postedAt,
+}) async {
+  final rows = await db.query(
+    r'''
+    INSERT INTO review_items AS item (user_id, id, kind, reason, status,
+      package, device_id, device_name, source_ref, posted_at)
+    VALUES ($1::uuid, $2::uuid, 'unrecognized', $3, 'waiting', $4, $5::uuid,
+      $6, $7::uuid, $8)
+    ON CONFLICT (user_id, source_ref) DO UPDATE SET reason = excluded.reason
+      WHERE item.status = 'waiting' AND item.reason <> excluded.reason
+    RETURNING id::text
+    ''',
+    [
+      db.userId.value,
+      newId,
+      reason,
+      package,
+      device.id,
+      device.name,
+      sourceRef,
+      postedAt,
+    ],
+  );
+
+  for (final row in rows) {
+    await db.record(Entity.reviewItems, row.single! as String, ChangeOp.upsert);
+  }
+}
+
 /// Null if the user has no such unrecognized notification.
 Future<String?> findUnrecognizedStatus(ScopedDb db, String id) async {
   final rows = await db.query(
@@ -285,6 +350,10 @@ Future<bool> isInReview(
 
   return rows.isNotEmpty;
 }
+
+/// The unrecognized notification has its transaction now.
+Future<void> setResolved(ScopedDb db, String id) =>
+    _setReviewStatus(db, id, 'resolved');
 
 Future<void> setReviewed(ScopedDb db, String id) =>
     _setReviewStatus(db, id, 'reviewed');

@@ -12,6 +12,7 @@ import '../time/local_date.dart';
 import 'command.dart';
 import 'command_id.dart';
 import 'move_to.dart';
+import 'parsed_notification.dart';
 
 /// `{id, type, payload}`. [decode] is the only way the server builds a command;
 /// anything it does not expect is `invalidPayload` with the path of the field.
@@ -27,6 +28,7 @@ abstract final class CommandCodec {
           'editTransaction' => _editTransaction,
           'deleteTransaction' => _deleteTransaction,
           'recordBalance' => _recordBalance,
+          'recordNotification' => _recordNotification,
           'addPlanItem' => _addPlanItem,
           'revisePlanItem' => _revisePlanItem,
           'deletePlanItem' => _deletePlanItem,
@@ -39,6 +41,9 @@ abstract final class CommandCodec {
           'unassign' => _unassign,
           'markEveryday' => _markEveryday,
           'saveTemplate' => _saveTemplate,
+          'deleteTemplate' => _deleteTemplate,
+          'saveNotificationSource' => _saveNotificationSource,
+          'deleteNotificationSource' => _deleteNotificationSource,
           'terminateSession' => _terminateSession,
           _ => throw fields.invalid('type'),
         };
@@ -118,6 +123,16 @@ abstract final class CommandCodec {
           'amount': command.amount.toJson(),
           'kind': command.kind.name,
           'at': command.at.toUtc().toIso8601String(),
+        },
+      ),
+      RecordNotification() => (
+        'recordNotification',
+        {
+          'sourceRef': command.sourceRef,
+          'notificationKey': command.notificationKey,
+          'package': command.package,
+          'postedAt': command.postedAt.toUtc().toIso8601String(),
+          'parsed': ?command.parsed?.toJson(),
         },
       ),
       AddPlanItem() => (
@@ -206,6 +221,25 @@ abstract final class CommandCodec {
           'template': command.template.toJson(),
         },
       ),
+      DeleteTemplate() => (
+        'deleteTemplate',
+        {'templateId': command.templateId},
+      ),
+      SaveNotificationSource() => (
+        'saveNotificationSource',
+        {
+          'package': command.package,
+          'appLabel': command.appLabel,
+          'templateId': ?command.templateId,
+          'accountId': ?command.accountId,
+          'silenceDays': command.silenceDays,
+          'warningHidden': command.warningHidden,
+        },
+      ),
+      DeleteNotificationSource() => (
+        'deleteNotificationSource',
+        {'package': command.package},
+      ),
       TerminateSession() => (
         'terminateSession',
         {'sessionId': command.sessionId},
@@ -279,6 +313,16 @@ Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(
   kind: payload.required('kind', readEnum(BalanceKind.values)),
   at: payload.required('at', _readMoment),
 );
+
+Command _recordNotification(CommandId id, JsonFields payload) =>
+    RecordNotification(
+      id,
+      sourceRef: payload.required('sourceRef', readUuid),
+      notificationKey: payload.required('notificationKey', _readSha256),
+      package: payload.required('package', readName),
+      postedAt: payload.required('postedAt', _readMoment),
+      parsed: payload.optional('parsed', ParsedNotification.fromJson),
+    );
 
 Command _addPlanItem(CommandId id, JsonFields payload) {
   final kind = payload.required('kind', readString);
@@ -382,8 +426,42 @@ Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   template: payload.required('template', _readTemplate),
 );
 
+Command _deleteTemplate(CommandId id, JsonFields payload) =>
+    DeleteTemplate(id, templateId: payload.required('templateId', readUuid));
+
+Command _saveNotificationSource(CommandId id, JsonFields payload) =>
+    SaveNotificationSource(
+      id,
+      package: payload.required('package', readName),
+      appLabel: payload.required('appLabel', readName),
+      templateId: payload.optional('templateId', readUuid),
+      accountId: payload.optional('accountId', readUuid),
+      silenceDays: payload.required('silenceDays', _readSilenceDays),
+      warningHidden: payload.required('warningHidden', readBool),
+    );
+
+Command _deleteNotificationSource(CommandId id, JsonFields payload) =>
+    DeleteNotificationSource(
+      id,
+      package: payload.required('package', readName),
+    );
+
 Command _terminateSession(CommandId id, JsonFields payload) =>
     TerminateSession(id, sessionId: payload.required('sessionId', readUuid));
+
+String _readSha256(Object? json, JsonPlace at) {
+  final text = readString(json, at);
+
+  return _sha256.hasMatch(text) ? text : throw at.invalid();
+}
+
+final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+int _readSilenceDays(Object? json, JsonPlace at) {
+  final days = readInt(json, at);
+
+  return days >= 1 && days <= maxSilenceDays ? days : throw at.invalid();
+}
 
 Thresholds _readThresholds(Object? json, JsonPlace at) => readObject(
   json,

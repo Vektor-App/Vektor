@@ -18,11 +18,12 @@ class CommandStore {
   Future<T> transaction<T>(
     UserId userId,
     Future<T> Function(ScopedDb db) run, {
+    SessionId? sessionId,
     required String? ip,
   }) async {
     final (result, revs) = await _db.transaction((tx) async {
       await lockUser(tx, userId);
-      final db = ScopedDb(tx, userId, ip: ip);
+      final db = ScopedDb(tx, userId, sessionId: sessionId, ip: ip);
 
       return (await run(db), db.revs);
     });

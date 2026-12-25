@@ -231,6 +231,8 @@
 | 2026-12-25 | A `.p7s` whose signature cannot be checked (DSTU 4145, SHA-1, no certificate) has its own state with the reason and is imported only with "import anyway" | orchestrator, to be confirmed by the user | docs/design.md D-13 |
 | 2026-12-25 | PDFs are read with `pdfium_dart` and `pdfium_flutter` 0.4.4 instead of `pdfrx`, which has no attachments | orchestrator, to be confirmed by the user | docs/design.md §14 |
 | 2026-12-25 | The opening amount is set only when a pot or the cushion is created, and is not more than the balance of its account less what is set aside there; an undo of the creation removes it too | orchestrator, to be confirmed by the user | docs/spec.md UC-6 |
+| 2026-12-25 | A notification whose amount or balance is not in the currency of the account, or whose amount is 0, goes to the queue as not parsed: an account has one currency, and a refusal would lose the event | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-25 | The silence threshold of an app is from 1 to 365 days | orchestrator, to be confirmed by the user | design.md §4.3 |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions
@@ -281,7 +283,14 @@
 - [ ] Phase 53: WorkManager adds permissions and components: they go to the lists of `check_apk_manifest.sh` and to its copy in `release.yml` (to whom: orchestrator)
 - [ ] When a stored type first gets a new field: how to keep it when an older app sends `RevisePlanItem` without it (to whom: user, at that moment)
 - [ ] Fate of uncommitted changes in v1 (FixationModal, cycle.ts, store.ts, scenario.test) — outside this planning (to whom: user)
-- [ ] Phase 44: the handler of `SaveTemplate` and the other commands of templates and sources, `RecordNotification`; remove the temporary refusal in `handler_registry.dart` and its row in S-2l (to whom: orchestrator)
+- [x] Phase 44: the handler of `SaveTemplate` and the other commands of templates and sources, `RecordNotification`; remove the temporary refusal in `handler_registry.dart` and its row in S-2l (to whom: orchestrator). Closed 2026-12-25
+- [ ] The release with phase 44: after the first row of `templates` or `notification_sources` the server cannot go back to a release without them, its `/v1/sync` fails on them (to whom: orchestrator)
+- [ ] Phase 43: `DismissUnrecognized` does not exist yet, so of S-15d only "enter manually" is proved; add the dismissal to the test (to whom: orchestrator)
+- [ ] Phase 43 or 49: the feed counts a waiting unrecognized notification, but the app does not show it in the review yet; the clients come out before or together with phase 51 (to whom: orchestrator)
+- [ ] Phase 45: until it, counted twice: a hold and its posting, one purchase caught by two phones of the user, a re-run of a notification that was entered by hand. The matcher does not compare two notifications of different phones at all (`DuplicateMatcher` needs different sources): decide by what it recognizes them (to whom: orchestrator)
+- [ ] Phase 45: two notifications of one account with the same `postedAt` to the millisecond: the second is taken as a part of the balance of the first, its own balance then shows an unknown difference (to whom: orchestrator)
+- [ ] Phase 49: a re-run of the originals of an app that was removed records nothing until the app is chosen again; say so on the screen (to whom: orchestrator)
+- [ ] Phase 56: `StatementTemplate` is not in `Template` yet, its fields have to be defined with the reader of statements; `templates.kind` already has `statement` (to whom: orchestrator)
 - [ ] Phase 49: pass the local day of `postedAt` as `postedOn` to `readNotification`, else a reminder with a later date is read as a payment (to whom: orchestrator)
 - [ ] Phase 47: the user marks in the sample "the name of the shop is here" and sees a warning; `NotificationParser` has to take a name there that is not in capitals, the reason and the numbers are in the decision of 2026-12-25 (to whom: orchestrator)
 - [ ] Phase 47: show the unknown words of the sample and let the user add them to `knownWords` one by one: a name must not get there by itself; an imported template comes without them (to whom: orchestrator)
@@ -376,3 +385,4 @@
 | 46 — Parsers and template logic (client) | ✅ | all local commands green, `check_image.sh` and Chrome on the runner only in CI, the review is in the row of the PR | taken before 44: `SaveTemplate` is in the core, until phase 44 the server answers `invalidPayload` | 2026-12-25 |
 | 55 — UC-16 client: containers and PDF | ✅ | all local commands green; Linux runs the PDF tests only in CI, the macOS app is built by the job `macos` of `ci.yml`, not required for a merge, and by a release (the local build asked for the Keychain and was stopped), on an Android phone no PDF has been opened yet, the review is in the row of the PR | the PDF works in the Web Worker, so there is a timeout on the web too; `pdfium_dart` instead of `pdfrx`; phase 56 maps `Unreadable` and the signature to texts: `unverified` needs "import anyway" like `invalid`, `valid` must not be shown as "from the bank" | 2026-12-25 |
 | 35 — UC-6 screens: savings, pots, cushion, contributions | ✅ | all local commands green; review not done yet | no "Archive", "Delete" and "Take money out" on a pot, no transfer rules until their phases | 2026-12-25 |
+| 44 — Notifications and templates on the server | ✅ | all local commands green, the review is in the row of the PR | done before phase 43: S-15d without the dismissal; `StatementTemplate` waits for the phases of the statements; migration 010; no client sends the commands yet | 2026-12-25 |

@@ -9,6 +9,7 @@ import 'handlers/review.dart';
 import 'handlers/savings.dart';
 import 'handlers/sessions.dart';
 import 'handlers/settings.dart';
+import 'handlers/templates.dart';
 
 class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
@@ -19,7 +20,8 @@ class HandlerRegistry {
       _review = ReviewHandler(clock, random),
       _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
-      _settings = SettingsHandler(clock, random);
+      _settings = SettingsHandler(clock, random),
+      _templates = TemplatesHandler(clock, random);
 
   final AccountsHandler _accounts;
   final LedgerHandler _ledger;
@@ -29,6 +31,7 @@ class HandlerRegistry {
   final SavingsHandler _savings;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
+  final TemplatesHandler _templates;
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
@@ -37,7 +40,8 @@ class HandlerRegistry {
     RecordTransaction() ||
     EditTransaction() ||
     DeleteTransaction() ||
-    RecordBalance() => _ledger,
+    RecordBalance() ||
+    RecordNotification() => _ledger,
     AddPlanItem() ||
     RevisePlanItem() ||
     DeletePlanItem() ||
@@ -45,7 +49,9 @@ class HandlerRegistry {
     MarkPayment() => _payout,
     SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
     Assign() || Unassign() || MarkEveryday() => _review,
-    // Until its handler (phase 44), like any unknown type.
-    SaveTemplate() => throw DomainError.invalidPayload('type'),
+    SaveTemplate() ||
+    DeleteTemplate() ||
+    SaveNotificationSource() ||
+    DeleteNotificationSource() => _templates,
   };
 }

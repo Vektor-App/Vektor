@@ -6,6 +6,7 @@ import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
 import '../../store/ledger_store.dart';
+import '../../store/notification_source_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../../store/state_store.dart';
@@ -28,6 +29,7 @@ class LedgerHandler implements CommandHandler {
     EditTransaction() => _editTransaction(db, command),
     DeleteTransaction() => _deleteTransaction(db, command),
     RecordBalance() => _recordBalance(db, command),
+    RecordNotification() => _recordNotification(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
 
@@ -273,6 +275,105 @@ class LedgerHandler implements CommandHandler {
     );
 
     return null;
+  }
+
+  Future<Object?> _recordNotification(
+    ScopedDb db,
+    RecordNotification command,
+  ) async {
+    final RecordNotification(:sourceRef, :package, :postedAt, :parsed) =
+        command;
+    // Sent again, also by a re-run with another template.
+    if (await findTransactionBySource(db, sourceRef) != null) return null;
+
+    final device = await findDevice(db);
+    final source = await findSource(db, device, package);
+    // The user has removed the app since.
+    if (source == null) return null;
+
+    final item = await findUnrecognized(db, sourceRef);
+    if (item?.status == 'dismissed') return null;
+
+    if (item == null) {
+      final now = _clock.now();
+      await touchSource(
+        db,
+        source.id,
+        at: postedAt.isAfter(now) ? now : postedAt,
+      );
+    }
+
+    final account = source.account;
+
+    if (account == null ||
+        parsed == null ||
+        !await _canTake(db, account.role, parsed)) {
+      await saveUnrecognized(
+        db,
+        newId: _random.uuid(),
+        reason: account == null ? 'unbound' : 'notParsed',
+        package: package,
+        device: device,
+        sourceRef: sourceRef,
+        postedAt: postedAt,
+      );
+
+      return null;
+    }
+
+    if ((await loadFeedUser(db)).timeZone == null) {
+      throw DomainError.invalidPayload('payload.postedAt');
+    }
+
+    if (item?.status == 'waiting') await setResolved(db, item!.id);
+
+    final id = await _ingestor.recordTransaction(
+      db,
+      Incoming(
+        accountId: account.id,
+        currencyRole: account.role,
+        amount: parsed.amount,
+        occurredAt: postedAt,
+        source: BalanceSource.notification,
+        sourceRef: sourceRef,
+        notificationKey: command.notificationKey,
+        merchant: parsed.merchant,
+        isHold: parsed.isHold,
+      ),
+    );
+
+    if (parsed.balance case final balance?) {
+      await _ingestor.recordSnapshot(
+        db,
+        IncomingSnapshot(
+          accountId: account.id,
+          currencyRole: account.role,
+          amount: balance,
+          kind: parsed.balanceKind,
+          at: postedAt,
+          source: BalanceSource.notification,
+          transactionId: id,
+        ),
+      );
+    }
+
+    return null;
+  }
+
+  /// A wrong template or a payment in another currency: an account has only its
+  /// own.
+  Future<bool> _canTake(
+    ScopedDb db,
+    CurrencyRole role,
+    ParsedNotification parsed,
+  ) async {
+    final currency = accountCurrency(await loadSettings(db), role);
+
+    return parsed.amount.minor != 0 &&
+        [
+          parsed.amount,
+          ?parsed.balance,
+        ].every((money) => money.currency.code == currency);
   }
 
   /// The account takes entries, or [mayBeArchived], and [amount] is in its

@@ -2012,6 +2012,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String planUndoLater(String date) {
+    return 'After the undo it is in the plan from $date on.';
+  }
+
+  @override
   String planUndoReserve(String isPayouts, String account) {
     String _temp0 = intl.Intl.selectLogic(isPayouts, {
       'true': 'the payout account',

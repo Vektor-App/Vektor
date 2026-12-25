@@ -1368,6 +1368,14 @@
       }
     }
   },
+  "planUndoLater": "After the undo it is in the plan from {date} on.",
+  "@planUndoLater": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "planUndoReserve": "The reserve stays: it will be on {isPayouts, select, true{the payout account} other{the account}} {account}.",
   "@planUndoReserve": {
     "placeholders": {

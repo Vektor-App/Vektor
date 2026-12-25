@@ -88,7 +88,7 @@ class _UndoScreenState extends State<UndoScreen> {
           final before = PlanItem(
             id: itemId,
             versions: index < 0 ? made : made.sublist(0, index),
-          ).at(row.version.effectiveFrom);
+          );
 
           return CommandForm(
             data: data,
@@ -128,7 +128,7 @@ class _UndoScreenState extends State<UndoScreen> {
                 items: planItemsOf(all),
                 shown: shown,
               ),
-              if (before == null &&
+              if (before.made.isEmpty &&
                   (now is IncomeSchedule || now is ExpectedIncome))
                 WarningBlock(
                   tone: Tone.warn,
@@ -159,8 +159,8 @@ class _Effect extends StatelessWidget {
   /// As the server has kept it: only for the name of what was deleted.
   final PlanItemData? was;
 
-  /// What comes back. Null: nothing.
-  final PlanItemData? before;
+  /// The item without [version]. Without versions it goes from the plan.
+  final PlanItem before;
 
   /// Of every kind.
   final List<PlanItem> items;
@@ -173,9 +173,12 @@ class _Effect extends StatelessWidget {
     final accounts = shown.accounts;
     final today = dayOf(shown.now);
     final now = version.data;
-    final change = planDataChange(context, now, before, accounts, today);
-    final only = now ?? before;
+    // Null also when a change begins before the item was there.
+    final back = before.at(version.effectiveFrom);
+    final change = planDataChange(context, now, back, accounts, today);
+    final only = now ?? back;
     final from = dayText(context, version.effectiveFrom, today: today);
+    final first = before.versions.firstOrNull?.effectiveFrom;
 
     return AppCard(
       child: Column(
@@ -199,11 +202,14 @@ class _Effect extends StatelessWidget {
             ),
           Text(
             [
-              if (before == null)
+              if (first == null)
                 _reserveText(texts) ?? texts.planUndoAdded(from)
               else
                 texts.planUndoFrom(from),
-              if (now == null) texts.planUndoDeleted,
+              if (now == null)
+                texts.planUndoDeleted
+              else if (first != null && back == null)
+                texts.planUndoLater(dayText(context, first, today: today)),
             ].join('\n'),
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,

@@ -2019,6 +2019,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String planUndoLater(String date) {
+    return 'После отмены это будет в плане с $date';
+  }
+
+  @override
   String planUndoReserve(String isPayouts, String account) {
     String _temp0 = intl.Intl.selectLogic(isPayouts, {
       'true': 'счёте выплат',

@@ -3286,6 +3286,12 @@ abstract class AppLocalizations {
   /// **'Added from {date} on. Undo takes it out of the plan.'**
   String planUndoAdded(String date);
 
+  /// No description provided for @planUndoLater.
+  ///
+  /// In en, this message translates to:
+  /// **'After the undo it is in the plan from {date} on.'**
+  String planUndoLater(String date);
+
   /// No description provided for @planUndoReserve.
   ///
   /// In en, this message translates to:

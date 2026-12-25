@@ -1388,7 +1388,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. `ArchiveAccount`: `accountInUse`, `accountHasSavings` by the check of `DeleteAccount` (phase 26), `balanceNotZero`; sources unbound; items and holds left. The accounts of a transfer rule count in `accountInUse` for both commands.
-2. Pot with money: destination choice; restored pot starts at 0. The account of an archived pot can be deleted meanwhile: restoring such a pot needs another account.
+2. An empty goal can be closed since phase 37. Pot with money: destination choice; restored pot starts at 0. The account of an archived pot can be deleted meanwhile: restoring such a pot needs another account.
 
 **Tests that must go green:**
 - E2E: `S-26` — `app/integration_test/desktop/archive_test.dart`

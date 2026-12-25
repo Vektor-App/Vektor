@@ -68,6 +68,7 @@ void main() {
     expect(became('750.00', '250.00'), findsOneWidget);
     await app.tap(find.text('Laptop'));
     await app.submit();
+    await app.tap(find.text('Keep saving'));
     await app.waitFor(find.text('-500.00: from savings, Laptop'));
 
     expect(sentOf(app), [
@@ -116,6 +117,10 @@ void main() {
     expect(find.text(missing), findsNothing);
     await app.submit();
     await app.waitFor(find.text('-500.00: from savings, Emergency cushion'));
+    expect(
+      find.text('Full again: Jun 15, 2027, as counted on that day'),
+      findsOneWidget,
+    );
 
     expect(payloadOf(app), {
       'transactionId': id,
@@ -169,7 +174,7 @@ void main() {
     await app.waitFor(find.byType(DecidedCard));
 
     expect(find.text('-100.00: already reviewed'), findsOneWidget);
-    expect(find.text('other large'), findsOneWidget);
+    await app.waitFor(find.text('other large'));
   });
 
   testApp('a full pot is spent on the purchase it was for', (
@@ -193,6 +198,7 @@ void main() {
       findsOneWidget,
     );
     await app.tap(find.text('Record the purchase'));
+    await app.tap(find.text('With Pillow, where the savings are'));
     await app.waitFor(find.byType(EntryScreen));
     // The choice is there only with the pots of the account.
     await app.waitFor(find.text('Continue'));
@@ -201,21 +207,15 @@ void main() {
       tester.widget<TextField>(app.field('Amount')).controller!.text,
       '900.00',
     );
-    expect(
-      find.text(
-        'Choose "Transfer": the money goes from Pillow to the account you paid '
-        'with.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Paid with another account?'), findsNothing);
     await type(app, {'Amount': '880'});
     await app.tap(find.text('Continue'));
     await app.waitFor(find.byType(ChoiceOption));
     await app.waitFor(became('900.00', '20.00'));
     await app.submit();
+    await app.waitFor(find.text('The spending is saved'));
     await app.waitFor(find.text('Spent as intended, 880.00'));
 
-    expect(find.text('The spending is saved'), findsOneWidget);
     expect(find.byType(EntryScreen), findsNothing);
     expect(sentOf(app), [
       [
@@ -242,11 +242,11 @@ void main() {
       await openSavings(app);
       await openPot(app, 'Laptop');
       await app.tap(find.text('Record the purchase'));
+      await app.tap(find.text('With another one, for example Card'));
       await app.waitFor(find.byType(EntryScreen));
       // The choice is there only with the pots of the account.
       await app.waitFor(find.text('Continue'));
-      await app.tap(find.text('Transfer'));
-      await app.waitFor(find.text('Card'));
+      expect(find.text('Card'), findsOneWidget);
       expect(
         find.text('Just a transfer, not from a savings pot'),
         findsOneWidget,
@@ -255,10 +255,7 @@ void main() {
       await app.waitFor(find.byType(ChoiceOption));
       await tester.pumpAndSettle();
       expect(
-        find.text(
-          'The purchase itself stays on Card: keep it as a large expense there, '
-          'and it is not counted twice.',
-        ),
+        find.text('After this you can record the purchase itself on Card.'),
         findsOneWidget,
       );
 
@@ -285,6 +282,8 @@ void main() {
         await app.submit();
       }
 
+      await app.tap(find.text('Skip, it is there already'));
+      await app.tap(find.text('Keep saving'));
       await app.waitFor(find.text('Spent as intended, 900.00'));
       expect(ids_.toSet(), hasLength(2));
       expect(sentOf(app), [
@@ -343,8 +342,12 @@ void main() {
     await app.waitFor(find.byType(ChoiceOption));
     await tester.pumpAndSettle();
     await app.tap(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    // It is recorded already.
+    expect(find.textContaining('record the purchase itself'), findsNothing);
     await app.submit();
-    await app.waitFor(find.text('The spending is saved'));
+    await app.tap(find.text('Keep saving'));
+    await app.waitFor(find.text('-300.00: kept as large'));
     await tester.pumpAndSettle();
 
     final debit = payloadOf(app, last: 1);
@@ -570,6 +573,7 @@ void main() {
     await openSavings(app);
     await openPot(app, 'Emergency cushion');
     await app.tap(find.text('Take money out'));
+    await app.tap(find.text('With Pillow, where the savings are'));
     await app.waitFor(find.byType(EntryScreen));
     // The choice is there only with the pots of the account.
     await app.waitFor(find.text('Continue'));
@@ -580,6 +584,8 @@ void main() {
     );
     expect(app.canSubmit, isFalse);
 
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     await app.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(

@@ -29,10 +29,13 @@ List<PriorityRef> rankingOf(
   List<PlanItem> items,
   List<PriorityRef> order,
   LocalDate today,
+  FeedView? feed,
 ) {
   final goals = [
     for (final item in items)
-      if (item.contentFrom(today).any((data) => data is Goal)) item.id,
+      if (item.contentFrom(today).any((data) => data is Goal) &&
+          !isClosedGoal(item, feed))
+        item.id,
   ]..sort();
   final all = [
     PriorityRef.payments,

@@ -83,6 +83,10 @@ class PlanHistoryScreen extends StatelessWidget {
         ? undoableVersions(rows, periods)
         : const <String>{};
     final items = planItemsOf(rows);
+    final closedGoals = {
+      for (final item in items)
+        if (isClosedGoal(item, shown.feed)) item.id,
+    };
     final known = [
       for (final row in rows)
         if (planDataName(texts, row.version.data ?? row.was) case final name?)
@@ -97,7 +101,7 @@ class PlanHistoryScreen extends StatelessWidget {
           name,
           shown,
           items,
-          undoable.contains(row.version.id)
+          undoable.contains(row.version.id) && !closedGoals.contains(row.itemId)
               ? TextButton(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(

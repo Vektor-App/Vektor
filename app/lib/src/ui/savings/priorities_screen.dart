@@ -125,7 +125,7 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
     final feed = shown.feed;
     final today = dayOf(shown.now);
     List<PriorityRef> rank(List<PriorityRef> order) =>
-        rankingOf(items, order, today);
+        rankingOf(items, order, today, feed);
 
     final item = planItemOf<Priorities>(items, today);
     // Also one that is planned for later.

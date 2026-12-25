@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
+import '../day_text.dart';
 import '../history/transaction_text.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
@@ -20,8 +21,10 @@ class DecidedCard extends StatelessWidget {
     required this.isLast,
     required this.isRunning,
     required this.onUndo,
+    required this.today,
     this.purpose,
     this.savedIn,
+    this.recoveryDate,
     this.onTakeSaved,
     this.refusal,
     super.key,
@@ -44,11 +47,17 @@ class DecidedCard extends StatelessWidget {
   /// Null: not now.
   final VoidCallback? onUndo;
 
+  /// Of the user.
+  final LocalDate today;
+
   /// Of its transfer.
   final Assignment? purpose;
 
   /// The name of the savings pot that it was paid from.
   final String? savedIn;
+
+  /// When the cushion that it was paid from is full again.
+  final LocalDate? recoveryDate;
 
   /// Takes the money for it out of the savings. Null: there is none.
   final VoidCallback? onTakeSaved;
@@ -88,7 +97,12 @@ class DecidedCard extends StatelessWidget {
               title: title ?? texts.reviewDoneBefore(amount),
               text: title == null
                   ? transactionKindText(texts, transaction, purpose: purpose)
-                  : null,
+                  : switch (recoveryDate) {
+                      null => null,
+                      final day => texts.potRecovery(
+                        dayText(context, day, today: today),
+                      ),
+                    },
               actions: [
                 if (canUndoReview(transaction) || isTaken(purpose))
                   TextButton(

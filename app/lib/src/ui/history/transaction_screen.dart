@@ -172,6 +172,7 @@ class TransactionScreen extends StatelessWidget {
                       purpose: purpose,
                     ),
                     shown: shown,
+                    all: all,
                   ),
                 _ByRule(
                   data: data,

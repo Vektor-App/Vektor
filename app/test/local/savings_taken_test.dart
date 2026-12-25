@@ -114,6 +114,33 @@ void main() {
     expect(takenOf([none], [_transfer('a', FromGoal(_goal.itemId!))]), [none]);
   });
 
+  test('of two that took nothing the one that is said now is left', () {
+    SavingsEvent event(int amount, String reason) => _event(
+      amount,
+      '2026-12-20',
+      of: 'a',
+      target: SavingsTarget.cushion,
+      reason: reason,
+    );
+    final old = event(0, 'Old');
+    final now = event(0, 'New');
+    final again = event(0, 'New');
+    final some = event(-40, 'New');
+    final transfers = [_transfer('a', const FromCushion('New'))];
+
+    expect(takenOf([old, now], transfers), [now]);
+    expect(takenOf([now, old], transfers), [now]);
+    // The reason was changed and changed back.
+    expect(takenOf([now, old, again], transfers), [now]);
+    // It is there meanwhile.
+    expect(takenOf([old, some], transfers), [some]);
+    final none = _event(0, '2026-12-20', of: 'b');
+    final spend = _event(-40, '2026-12-20', of: 'b');
+    expect(takenOf([none, spend], [_transfer('b', FromGoal(_goal.itemId!))]), [
+      spend,
+    ]);
+  });
+
   test('not more than on the day and not more than now', () {
     final opening = _event(500, '2026-12-23', isOpening: true);
     final spend = _event(-400, '2026-12-22', of: 'a');

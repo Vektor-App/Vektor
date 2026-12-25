@@ -273,6 +273,7 @@ class UserData {
         DeleteAccount() ||
         DeleteTransaction() ||
         DeletePlanItem() ||
+        ArchiveGoal() ||
         DeleteTransferRule() => code == DomainErrorCode.notFound,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||

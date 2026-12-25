@@ -6,12 +6,14 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/savings_event.dart';
+import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../assign/spend_screen.dart';
+import '../assign/take_saved.dart';
 import '../empty_state.dart';
-import '../entry/entry_screen.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/delete_transaction_screen.dart';
@@ -124,7 +126,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
       assignment: null,
       isReview: true,
     );
-    if (!mounted || isSaved != true) return;
+    if (!mounted || !isSaved) return;
 
     setState(() {
       _decided[transaction.id] = ReviewChoice.savings;
@@ -132,33 +134,20 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     });
   }
 
-  /// The purchase was paid with its own account, the money for it is on the one
-  /// of [saved].
   Future<void> _handleTakeSaved(
     AccountTransaction transaction,
     SavingsView saved,
     List<Account> accounts,
   ) async {
     final ReviewSection(:data, :currency, :timeZone) = widget;
-    Account? named(String id) =>
-        accounts.where((account) => account.id == id).firstOrNull;
-    final from = named(saved.accountId);
-    if (from == null) return;
-
-    final isSaved = await Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => EntryScreen(
-          data: data,
-          currency: currency,
-          timeZone: timeZone,
-          account: from,
-          spend: (
-            target: null,
-            amount: Money(-transaction.minor, currency),
-            to: named(transaction.accountId),
-          ),
-        ),
-      ),
+    final isSaved = await openTakeSaved(
+      context,
+      data: data,
+      currency: currency,
+      timeZone: timeZone,
+      transaction: transaction,
+      saved: saved,
+      accounts: accounts,
     );
 
     if (mounted && isSaved == true) {
@@ -213,50 +202,55 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           stream: widget.data.planItems,
           builder: (_, items) => StreamBuilder(
             stream: widget.data.transfers,
-            builder: (_, transfers) => FeedDataBuilder(
-              data: widget.data,
-              timeZone: widget.timeZone,
-              builder: (context, shown) {
-                if (review == null || shown == null) {
-                  return _layout(
-                    title: texts.review,
-                    child: AppCard(child: Text(texts.devicesLoading)),
+            builder: (_, transfers) => StreamBuilder(
+              stream: widget.data.savingsEvents,
+              builder: (_, events) => FeedDataBuilder(
+                data: widget.data,
+                timeZone: widget.timeZone,
+                builder: (context, shown) {
+                  if (review == null || shown == null) {
+                    return _layout(
+                      title: texts.review,
+                      child: AppCard(child: Text(texts.devicesLoading)),
+                    );
+                  }
+
+                  final count = review.waiting.length;
+                  final last = _last;
+
+                  return buildAction(
+                    ({required isRunning, required isEdited, required error}) =>
+                        _layout(
+                          title: count == 0
+                              ? texts.review
+                              : texts.feedReview(count),
+                          subtitle: shown.offlineSince != null
+                              ? dataAsOfText(texts, shown)
+                              : count == 0
+                              ? null
+                              : texts.reviewNote,
+                          child: _Queue(
+                            done:
+                                last?.isUndo ==
+                                    review.waiting.containsKey(last?.id)
+                                ? last
+                                : null,
+                            children: _content(
+                              context,
+                              review,
+                              shown,
+                              settings.data?.threshold,
+                              items.data ?? const [],
+                              transfers.data ?? const [],
+                              events.data ?? const [],
+                              isRunning: isRunning,
+                              error: error,
+                            ),
+                          ),
+                        ),
                   );
-                }
-
-                final count = review.waiting.length;
-                final last = _last;
-
-                return buildAction(
-                  ({
-                    required isRunning,
-                    required isEdited,
-                    required error,
-                  }) => _layout(
-                    title: count == 0 ? texts.review : texts.feedReview(count),
-                    subtitle: shown.offlineSince != null
-                        ? dataAsOfText(texts, shown)
-                        : count == 0
-                        ? null
-                        : texts.reviewNote,
-                    child: _Queue(
-                      done: last?.isUndo == review.waiting.containsKey(last?.id)
-                          ? last
-                          : null,
-                      children: _content(
-                        context,
-                        review,
-                        shown,
-                        settings.data?.threshold,
-                        items.data ?? const [],
-                        transfers.data ?? const [],
-                        isRunning: isRunning,
-                        error: error,
-                      ),
-                    ),
-                  ),
-                );
-              },
+                },
+              ),
             ),
           ),
         ),
@@ -281,7 +275,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     FeedData shown,
     Money? threshold,
     List<PlanItem> items,
-    List<Transfer> transfers, {
+    List<Transfer> transfers,
+    List<SavingsEvent> events, {
     required bool isRunning,
     required DomainError? error,
   }) {
@@ -298,21 +293,6 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     );
 
     final savings = shown.feed?.savings ?? const <SavingsView>[];
-    // What a purchase with an everyday account can be paid back from.
-    final saved = savings
-        .where((view) => view.accumulated.minor > 0)
-        .firstOrNull;
-    bool isSavedFor(AccountTransaction transaction) =>
-        saved != null &&
-        transaction.minor < 0 &&
-        !transaction.isTransfer &&
-        transaction.kind != TransactionKind.discrepancy &&
-        shown.accounts.any(
-          (account) =>
-              account.id == transaction.accountId &&
-              account.type == AccountType.everyday,
-        );
-
     final decided = {
       for (final transaction in transactions)
         if (!waiting.containsKey(transaction.id))
@@ -368,6 +348,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   : null;
 
               final purpose = transferOf(transfers, transaction)?.assignment;
+              final saved = savedFor(transaction, shown);
 
               if (decided[transaction.id] case final choice?) {
                 return DecidedCard(
@@ -383,15 +364,24 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                     FromCushion() => texts.savingsCushion,
                     _ => null,
                   },
+                  recoveryDate: purpose is! FromCushion
+                      ? null
+                      : takenOf(events, transfers)
+                            .where(
+                              (event) => event.transactionId == transaction.id,
+                            )
+                            .firstOrNull
+                            ?.recoveryDate,
+                  today: dayOf(shown.now),
                   onTakeSaved:
                       isRunning ||
                           isOffline ||
-                          !isSavedFor(transaction) ||
+                          saved == null ||
                           _tookSaved.contains(transaction.id)
                       ? null
                       : () => _handleTakeSaved(
                           transaction,
-                          saved!,
+                          saved,
                           shown.accounts,
                         ),
                   onUndo: isRunning || isOffline
@@ -424,7 +414,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 onEdit: transaction.canBeCorrected
                     ? () => _handleEdit(transaction)
                     : null,
-                isSavedFor: isSavedFor(transaction),
+                isSavedFor: saved != null,
                 onSpend: debit != null && canBeTaken(debit, purpose, savings)
                     ? () => _handleSpend(transaction, debit, shown)
                     : null,

@@ -2064,7 +2064,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String savingsUsedGone(String items) {
-    return '$items: в плане этого больше нет, деньги перенесены. Этот перевод останется как есть.';
+    return '$items: в плане этого больше нет, поэтому изменить эти деньги нельзя. Операция останется как есть.';
   }
 
   @override
@@ -3321,8 +3321,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get potSpentText =>
-      'Взносы на ту же цель продолжаются. Закрыть копилку можно будет позже.';
+  String get potSpentText => 'Взносы на ту же цель продолжаются.';
 
   @override
   String get potSpentEvent => 'Потрачено по назначению';
@@ -3405,6 +3404,102 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String spendTransferNote(String account) {
-    return 'Сама покупка остаётся на счёте «$account»: оставьте её там крупной тратой, тогда она не посчитается дважды.';
+    return 'После этого можно будет записать саму покупку со счёта «$account».';
   }
+
+  @override
+  String get paidWithTitle => 'С какого счёта вы платили?';
+
+  @override
+  String paidWithSavings(String account) {
+    return 'Со счёта накоплений «$account»';
+  }
+
+  @override
+  String get paidWithSavingsNote => 'Деньги ушли прямо с него.';
+
+  @override
+  String paidWithOther(String account) {
+    return 'С другого, например «$account»';
+  }
+
+  @override
+  String paidWithOtherNote(String account) {
+    return 'Сначала переведите на него деньги с «$account» в банке.';
+  }
+
+  @override
+  String get spendMoveFirst => 'Сначала переведите деньги в банке';
+
+  @override
+  String get spendMoveFirstText =>
+      'Vektor их не переводит. Когда деньги будут на счёте, с которого вы платили, запишите перевод здесь.';
+
+  @override
+  String purchaseNextText(String account) {
+    return 'Теперь запишите саму покупку со счёта «$account». Если она там уже есть, например из уведомления, пропустите этот шаг и нажмите «Оставить крупной» в «Разборе».';
+  }
+
+  @override
+  String get purchaseSkip => 'Пропустить, она уже записана';
+
+  @override
+  String get entryLarge => 'Крупное';
+
+  @override
+  String spendSavedFull(String date) {
+    return 'Трата сохранена. Подушка снова будет полной: $date';
+  }
+
+  @override
+  String get spentClosed =>
+      'Этой копилки больше нет в плане, вернуть в неё деньги нельзя.';
+
+  @override
+  String get potClose => 'Закрыть копилку';
+
+  @override
+  String get potCloseTitle => 'Закрыть копилку?';
+
+  @override
+  String get potCloseText =>
+      'Взносы прекратятся и больше не будут вычитаться из «можно потратить».';
+
+  @override
+  String get potCloseHistory =>
+      'История останется. Пока копилка закрыта, отменить её покупки нельзя.';
+
+  @override
+  String get potCloseLater =>
+      'Открыть её снова можно будет в одной из следующих версий.';
+
+  @override
+  String get potCloseKeep => 'Копить дальше';
+
+  @override
+  String get potClosed => 'Копилка закрыта';
+
+  @override
+  String potCloseSpent(String name) {
+    return '«$name» теперь пустая.';
+  }
+
+  @override
+  String get potCloseMoney => 'В ней снова есть деньги';
+
+  @override
+  String get potCloseEmptyOnly => 'Пока закрыть можно только пустую копилку.';
+
+  @override
+  String get potSpentEmptyText =>
+      'Взносы на ту же цель продолжаются. Если она больше не нужна, закройте копилку.';
+
+  @override
+  String withdrawalTransferStays(String account) {
+    return 'Перевод на счёт «$account» останется';
+  }
+
+  @override
+  String get withdrawalTransferStaysText =>
+      'Деньги остаются там. Если переведёте их обратно в банке, запишите и этот перевод.';
 }

@@ -365,6 +365,9 @@ class FakeServer {
             if (split.target == target) split.amount.minor,
   ].fold(0, (sum, amount) => sum + amount);
 
+  /// The feed does not have them, but the plan versions are still there.
+  final closedGoals = <String>{};
+
   /// When the cushion is full again after a withdrawal.
   String? recoveryDate = '2027-06-15';
 
@@ -693,6 +696,19 @@ class FakeServer {
     }
   }
 
+  /// The transfer that has taken [minor] out of the savings on [accountId] and has
+  /// no other side yet.
+  Map<String, Object?>? _takenFrom(Object? accountId, Object? minor) =>
+      transfers.values.where((transfer) {
+        final debit = transactions[transfer['debit_tx']];
+
+        return transfer['credit_tx'] == null &&
+            transfer['assignment'] != null &&
+            _isTaken(Assignment.fromJson(transfer['assignment'])) &&
+            debit?['account_id'] == accountId &&
+            debit?['amount'] == -(minor! as int);
+      }).firstOrNull;
+
   Object? _apply(String type, Map<String, Object?> payload) {
     switch (type) {
       case 'terminateSession':
@@ -770,6 +786,11 @@ class FakeServer {
         change();
 
         return null;
+      case 'archiveGoal':
+        closedGoals.add(payload['goalId']! as String);
+        change();
+
+        return null;
       case 'undoPlanVersion':
         final id = payload['itemId']! as String;
         final item = _planItem(id)!;
@@ -821,7 +842,13 @@ class FakeServer {
           at: payload['occurredAt']! as String,
           columns: {if (isLarge) 'kind': 'large'},
         );
-        if (payload['assignment'] case final assignment?) {
+        if (payload['assignment'] case {'type': 'largeOther'} && final large) {
+          transactions[transactionId]!['assignment'] = large;
+        } else if (_takenFrom(payload['otherAccountId'], amount['minor'])
+            case final transfer? when payload['assignment'] != null) {
+          transfer['credit_tx'] = transactionId;
+          transactions[transactionId]!['transfer_id'] = transfer['id'];
+        } else if (payload['assignment'] case final assignment?) {
           addTransfer(
             transactionId,
             Assignment.fromJson(assignment),

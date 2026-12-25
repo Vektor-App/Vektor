@@ -24,28 +24,29 @@ SavingsIds addFilled(
     ..addOpening(SavingsTarget.goal(ids.laptop), laptop)
     ..editFeed = (feed) => withSavings(withForecast(feed), [
       for (final view in viewsOf(ids))
-        if (server.savedIn(view.target) / 100 case final saved)
-          savingsOf(
-            view.itemId,
-            view.accountId,
-            isCushion: view.target.itemId == null,
-            accumulated: saved,
-            size: view.target.itemId == null
-                ? cushionSize
-                : view.size.minor / 100,
-            date: view.date,
-            payoutsLeft: view.payoutsLeft,
-            contribution: view.target.itemId == null ? 250 : 0,
-            deposited: view.target.itemId == null ? 250 : 0,
-            forecast: view.forecast,
-            status: view.target.itemId != null
-                ? saved >= view.size.minor / 100
-                      ? SavingsStatus.reached
-                      : SavingsStatus.building
-                : saved >= cushionSize
-                ? SavingsStatus.full
-                : SavingsStatus.recovering,
-          ),
+        if (!server.closedGoals.contains(view.itemId))
+          if (server.savedIn(view.target) / 100 case final saved)
+            savingsOf(
+              view.itemId,
+              view.accountId,
+              isCushion: view.target.itemId == null,
+              accumulated: saved,
+              size: view.target.itemId == null
+                  ? cushionSize
+                  : view.size.minor / 100,
+              date: view.date,
+              payoutsLeft: view.payoutsLeft,
+              contribution: view.target.itemId == null ? 250 : 0,
+              deposited: view.target.itemId == null ? 250 : 0,
+              forecast: view.forecast,
+              status: view.target.itemId != null
+                  ? saved >= view.size.minor / 100
+                        ? SavingsStatus.reached
+                        : SavingsStatus.building
+                  : saved >= cushionSize
+                  ? SavingsStatus.full
+                  : SavingsStatus.recovering,
+            ),
     ]);
 
   return ids;

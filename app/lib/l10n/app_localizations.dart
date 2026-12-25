@@ -3378,7 +3378,7 @@ abstract class AppLocalizations {
   /// No description provided for @savingsUsedGone.
   ///
   /// In en, this message translates to:
-  /// **'{items}: not in the plan any more, its money was moved. This transfer stays as it is.'**
+  /// **'{items}: not in the plan any more, so its money cannot be changed. This transaction stays as it is.'**
   String savingsUsedGone(String items);
 
   /// No description provided for @transferDeleteTitle.
@@ -5382,7 +5382,7 @@ abstract class AppLocalizations {
   /// No description provided for @potSpentText.
   ///
   /// In en, this message translates to:
-  /// **'Contributions go on for the same goal. Closing a savings pot will come later.'**
+  /// **'Contributions go on for the same goal.'**
   String get potSpentText;
 
   /// No description provided for @potSpentEvent.
@@ -5526,8 +5526,158 @@ abstract class AppLocalizations {
   /// No description provided for @spendTransferNote.
   ///
   /// In en, this message translates to:
-  /// **'The purchase itself stays on {account}: keep it as a large expense there, and it is not counted twice.'**
+  /// **'After this you can record the purchase itself on {account}.'**
   String spendTransferNote(String account);
+
+  /// No description provided for @paidWithTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which account did you pay with?'**
+  String get paidWithTitle;
+
+  /// No description provided for @paidWithSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'With {account}, where the savings are'**
+  String paidWithSavings(String account);
+
+  /// No description provided for @paidWithSavingsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The money left it directly.'**
+  String get paidWithSavingsNote;
+
+  /// No description provided for @paidWithOther.
+  ///
+  /// In en, this message translates to:
+  /// **'With another one, for example {account}'**
+  String paidWithOther(String account);
+
+  /// No description provided for @paidWithOtherNote.
+  ///
+  /// In en, this message translates to:
+  /// **'First move the money from {account} in your bank.'**
+  String paidWithOtherNote(String account);
+
+  /// No description provided for @spendMoveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First move the money in your bank'**
+  String get spendMoveFirst;
+
+  /// No description provided for @spendMoveFirstText.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor does not move it. When the money is on the account you paid with, record the transfer here.'**
+  String get spendMoveFirstText;
+
+  /// No description provided for @purchaseNextText.
+  ///
+  /// In en, this message translates to:
+  /// **'Now record the purchase itself on {account}. If it is there already, for example from a notification, skip this and choose \"Keep as large\" in Review.'**
+  String purchaseNextText(String account);
+
+  /// No description provided for @purchaseSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip, it is there already'**
+  String get purchaseSkip;
+
+  /// No description provided for @entryLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get entryLarge;
+
+  /// No description provided for @spendSavedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The spending is saved. The cushion is full again: {date}'**
+  String spendSavedFull(String date);
+
+  /// No description provided for @spentClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This savings pot is not in the plan any more, so nothing can be put back into it.'**
+  String get spentClosed;
+
+  /// No description provided for @potClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the savings pot'**
+  String get potClose;
+
+  /// No description provided for @potCloseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the savings pot?'**
+  String get potCloseTitle;
+
+  /// No description provided for @potCloseText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions stop and are not subtracted from “can spend” any more.'**
+  String get potCloseText;
+
+  /// No description provided for @potCloseHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Its history stays. While it is closed, its purchases cannot be cancelled.'**
+  String get potCloseHistory;
+
+  /// No description provided for @potCloseLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening it again will come in a later version.'**
+  String get potCloseLater;
+
+  /// No description provided for @potCloseKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep saving'**
+  String get potCloseKeep;
+
+  /// No description provided for @potClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings pot is closed'**
+  String get potClosed;
+
+  /// No description provided for @potCloseSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is empty now.'**
+  String potCloseSpent(String name);
+
+  /// No description provided for @potCloseMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'There is money in it again'**
+  String get potCloseMoney;
+
+  /// No description provided for @potCloseEmptyOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an empty savings pot can be closed for now.'**
+  String get potCloseEmptyOnly;
+
+  /// No description provided for @potSpentEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions go on for the same goal. If you do not need it any more, close the savings pot.'**
+  String get potSpentEmptyText;
+
+  /// No description provided for @withdrawalTransferStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer to {account} stays'**
+  String withdrawalTransferStays(String account);
+
+  /// No description provided for @withdrawalTransferStaysText.
+  ///
+  /// In en, this message translates to:
+  /// **'The money is still there. If you move it back in your bank, record that transfer too.'**
+  String get withdrawalTransferStaysText;
 }
 
 class _AppLocalizationsDelegate

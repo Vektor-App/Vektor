@@ -2062,7 +2062,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String savingsUsedGone(String items) {
-    return '$items: not in the plan any more, its money was moved. This transfer stays as it is.';
+    return '$items: not in the plan any more, so its money cannot be changed. This transaction stays as it is.';
   }
 
   @override
@@ -3325,8 +3325,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get potSpentText =>
-      'Contributions go on for the same goal. Closing a savings pot will come later.';
+  String get potSpentText => 'Contributions go on for the same goal.';
 
   @override
   String get potSpentEvent => 'Spent as intended';
@@ -3409,6 +3408,102 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String spendTransferNote(String account) {
-    return 'The purchase itself stays on $account: keep it as a large expense there, and it is not counted twice.';
+    return 'After this you can record the purchase itself on $account.';
   }
+
+  @override
+  String get paidWithTitle => 'Which account did you pay with?';
+
+  @override
+  String paidWithSavings(String account) {
+    return 'With $account, where the savings are';
+  }
+
+  @override
+  String get paidWithSavingsNote => 'The money left it directly.';
+
+  @override
+  String paidWithOther(String account) {
+    return 'With another one, for example $account';
+  }
+
+  @override
+  String paidWithOtherNote(String account) {
+    return 'First move the money from $account in your bank.';
+  }
+
+  @override
+  String get spendMoveFirst => 'First move the money in your bank';
+
+  @override
+  String get spendMoveFirstText =>
+      'Vektor does not move it. When the money is on the account you paid with, record the transfer here.';
+
+  @override
+  String purchaseNextText(String account) {
+    return 'Now record the purchase itself on $account. If it is there already, for example from a notification, skip this and choose \"Keep as large\" in Review.';
+  }
+
+  @override
+  String get purchaseSkip => 'Skip, it is there already';
+
+  @override
+  String get entryLarge => 'Large';
+
+  @override
+  String spendSavedFull(String date) {
+    return 'The spending is saved. The cushion is full again: $date';
+  }
+
+  @override
+  String get spentClosed =>
+      'This savings pot is not in the plan any more, so nothing can be put back into it.';
+
+  @override
+  String get potClose => 'Close the savings pot';
+
+  @override
+  String get potCloseTitle => 'Close the savings pot?';
+
+  @override
+  String get potCloseText =>
+      'Contributions stop and are not subtracted from “can spend” any more.';
+
+  @override
+  String get potCloseHistory =>
+      'Its history stays. While it is closed, its purchases cannot be cancelled.';
+
+  @override
+  String get potCloseLater => 'Opening it again will come in a later version.';
+
+  @override
+  String get potCloseKeep => 'Keep saving';
+
+  @override
+  String get potClosed => 'The savings pot is closed';
+
+  @override
+  String potCloseSpent(String name) {
+    return '$name is empty now.';
+  }
+
+  @override
+  String get potCloseMoney => 'There is money in it again';
+
+  @override
+  String get potCloseEmptyOnly =>
+      'Only an empty savings pot can be closed for now.';
+
+  @override
+  String get potSpentEmptyText =>
+      'Contributions go on for the same goal. If you do not need it any more, close the savings pot.';
+
+  @override
+  String withdrawalTransferStays(String account) {
+    return 'The transfer to $account stays';
+  }
+
+  @override
+  String get withdrawalTransferStaysText =>
+      'The money is still there. If you move it back in your bank, record that transfer too.';
 }

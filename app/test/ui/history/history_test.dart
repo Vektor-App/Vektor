@@ -901,8 +901,8 @@ void main() {
         find.text(
           'Trip: the money has been spent already. First cancel that '
           'spending: it is in the history of the savings pot.\n'
-          'Bike: not in the plan any more, its money was moved. This transfer '
-          'stays as it is.',
+          'Bike: not in the plan any more, so its money cannot be changed. This '
+          'transaction stays as it is.',
         ),
         findsOneWidget,
       );

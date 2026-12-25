@@ -1378,7 +1378,7 @@
       }
     }
   },
-  "savingsUsedGone": "{items}: not in the plan any more, its money was moved. This transfer stays as it is.",
+  "savingsUsedGone": "{items}: not in the plan any more, so its money cannot be changed. This transaction stays as it is.",
   "@savingsUsedGone": {
     "placeholders": {
       "items": {
@@ -2480,7 +2480,7 @@
       }
     }
   },
-  "potSpentText": "Contributions go on for the same goal. Closing a savings pot will come later.",
+  "potSpentText": "Contributions go on for the same goal.",
   "potSpentEvent": "Spent as intended",
   "potWithdrawal": "Withdrawal",
   "potBack": "The money is back",
@@ -2535,12 +2535,86 @@
       }
     }
   },
-  "spendTransferNote": "The purchase itself stays on {account}: keep it as a large expense there, and it is not counted twice.",
+  "spendTransferNote": "After this you can record the purchase itself on {account}.",
   "@spendTransferNote": {
     "placeholders": {
       "account": {
         "type": "String"
       }
     }
-  }
+  },
+  "paidWithTitle": "Which account did you pay with?",
+  "paidWithSavings": "With {account}, where the savings are",
+  "@paidWithSavings": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "paidWithSavingsNote": "The money left it directly.",
+  "paidWithOther": "With another one, for example {account}",
+  "@paidWithOther": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "paidWithOtherNote": "First move the money from {account} in your bank.",
+  "@paidWithOtherNote": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "spendMoveFirst": "First move the money in your bank",
+  "spendMoveFirstText": "Vektor does not move it. When the money is on the account you paid with, record the transfer here.",
+  "purchaseNextText": "Now record the purchase itself on {account}. If it is there already, for example from a notification, skip this and choose \"Keep as large\" in Review.",
+  "@purchaseNextText": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "purchaseSkip": "Skip, it is there already",
+  "entryLarge": "Large",
+  "spendSavedFull": "The spending is saved. The cushion is full again: {date}",
+  "@spendSavedFull": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "spentClosed": "This savings pot is not in the plan any more, so nothing can be put back into it.",
+  "potClose": "Close the savings pot",
+  "potCloseTitle": "Close the savings pot?",
+  "potCloseText": "Contributions stop and are not subtracted from “can spend” any more.",
+  "potCloseHistory": "Its history stays. While it is closed, its purchases cannot be cancelled.",
+  "potCloseLater": "Opening it again will come in a later version.",
+  "potCloseKeep": "Keep saving",
+  "potClosed": "The savings pot is closed",
+  "potCloseSpent": "{name} is empty now.",
+  "@potCloseSpent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "potCloseMoney": "There is money in it again",
+  "potCloseEmptyOnly": "Only an empty savings pot can be closed for now.",
+  "potSpentEmptyText": "Contributions go on for the same goal. If you do not need it any more, close the savings pot.",
+  "withdrawalTransferStays": "The transfer to {account} stays",
+  "@withdrawalTransferStays": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawalTransferStaysText": "The money is still there. If you move it back in your bank, record that transfer too."
 }

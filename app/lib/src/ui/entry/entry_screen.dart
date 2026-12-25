@@ -15,6 +15,7 @@ import '../control.dart';
 import '../done_message.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
+import '../savings/close_pot_screen.dart';
 import '../savings/split_screen.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
@@ -49,6 +50,9 @@ typedef SpendPlan = ({
   /// The account it was paid with, when that is another one: then it begins as a
   /// transfer.
   Account? to,
+
+  /// The purchase itself is on that account already. Else it is recorded next.
+  bool isRecorded,
 });
 
 /// A transaction that is entered by hand (UC-15). An expense or an income is
@@ -61,6 +65,7 @@ class EntryScreen extends StatefulWidget {
     required this.account,
     this.transfer,
     this.spend,
+    this.purchase,
     super.key,
   });
 
@@ -79,13 +84,19 @@ class EntryScreen extends StatefulWidget {
   final TransferPlan? transfer;
   final SpendPlan? spend;
 
+  /// Of a purchase whose money was moved from the savings a moment ago: a large
+  /// expense.
+  final Money? purchase;
+
   @override
   State<EntryScreen> createState() => _EntryScreenState();
 }
 
 class _EntryScreenState extends State<EntryScreen> {
   late final _amount = TextEditingController(
-    text: switch (widget.transfer?.amount ?? widget.spend?.amount) {
+    text: switch (widget.transfer?.amount ??
+        widget.spend?.amount ??
+        widget.purchase) {
       final amount? when amount.minor > 0 => moneyInputText(context, amount),
       _ => '',
     },
@@ -97,6 +108,9 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// Of an expense: it was paid from a savings pot or from the cushion.
   late var _isFromPot = widget.spend != null;
+
+  /// Of an expense: it was not everyday, and that is said at once.
+  late var _isLarge = widget.purchase != null;
   late var _account = widget.account;
 
   /// Of a transfer. Null: the first one that fits.
@@ -184,7 +198,7 @@ class _EntryScreenState extends State<EntryScreen> {
     DateTime moment,
     List<SavingsView> savings,
   ) async {
-    final EntryScreen(:data, :timeZone, :spend) = widget;
+    final EntryScreen(:data, :currency, :timeZone, :spend) = widget;
     final texts = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
     final at = _moment ?? _openedAt;
@@ -200,9 +214,11 @@ class _EntryScreenState extends State<EntryScreen> {
             assignment: const OwnTransfer(),
             otherAccountId: from.id,
           );
+    final isPurchaseNext =
+        to?.type == AccountType.everyday && spend?.isRecorded != true;
     var mayBeSaved = false;
-    final isSaved = await navigator.push(
-      MaterialPageRoute<bool>(
+    final saved = await navigator.push(
+      MaterialPageRoute<Assignment>(
         builder: (_) => SpendScreen(
           data: data,
           timeZone: timeZone,
@@ -228,26 +244,43 @@ class _EntryScreenState extends State<EntryScreen> {
             assignment: assignment,
           ),
           after: after,
-          note: to == null ? null : texts.spendTransferNote(to.name),
+          note: isPurchaseNext ? texts.spendTransferNote(to!.name) : null,
           done: texts.spendSaved,
           onMayBeSaved: (value) => mayBeSaved = value,
         ),
       ),
     );
 
+    if (mounted && saved != null && isPurchaseNext) {
+      await navigator.push(
+        MaterialPageRoute<bool>(
+          builder: (_) => EntryScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            account: to!,
+            purchase: amount,
+          ),
+        ),
+      );
+    }
+
+    if (mounted && saved != null) await offerClosing(navigator, data, saved);
+
     // Else the same purchase could be entered again.
-    if (mounted && (isSaved == true || mayBeSaved)) navigator.pop(true);
+    if (mounted && (saved != null || mayBeSaved)) navigator.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final EntryScreen(:data, :currency, :timeZone, :spend) = widget;
+    final EntryScreen(:data, :currency, :timeZone, :spend, :purchase) = widget;
+    final title = purchase == null ? texts.entryTitle : texts.potPurchase;
 
     return EntryBuilder(
       data: data,
       timeZone: timeZone,
-      title: texts.entryTitle,
+      title: title,
       chosen: _account,
       builder: (context, shown, account, {required isGone}) {
         final now = shown.now;
@@ -266,8 +299,11 @@ class _EntryScreenState extends State<EntryScreen> {
         final ownPots = _potsOn(account, savings);
         final isPurchase =
             _kind == _EntryKind.expense && _isFromPot && ownPots.isNotEmpty;
+        final isLarge = _kind == _EntryKind.expense && _isLarge;
         final missing = isTransfer && isOffline
             ? texts.entryTransferOnline
+            : isLarge && isOffline
+            ? texts.connectionNeeded
             : isPurchase && isOffline
             ? texts.savingsOffline
             : isTransfer && to == null
@@ -294,7 +330,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
         return CommandForm(
           data: data,
-          send: isTransfer ? null : data.record,
+          send: isTransfer || isLarge ? null : data.record,
           command: missing != null
               ? null
               : (id) => RecordTransaction(
@@ -304,13 +340,21 @@ class _EntryScreenState extends State<EntryScreen> {
                       ? amount!
                       : Money(0 - amount!.minor, currency),
                   occurredAt: _moment ?? (isTransfer ? _openedAt : data.now()),
-                  intent: isTransfer ? EntryIntent.everyday : _intent,
-                  assignment: isTransfer ? const OwnTransfer() : null,
+                  intent: isTransfer
+                      ? EntryIntent.everyday
+                      : isLarge
+                      ? EntryIntent.review
+                      : _intent,
+                  assignment: isTransfer
+                      ? const OwnTransfer()
+                      : isLarge
+                      ? const LargeOther()
+                      : null,
                   otherAccountId: to?.id,
                 ),
           missing: missing,
           header: (_) => BackHeader(
-            title: texts.entryTitle,
+            title: title,
             subtitle: texts.entryTransaction,
             onBack: () => Navigator.of(context).maybePop(),
           ),
@@ -331,33 +375,65 @@ class _EntryScreenState extends State<EntryScreen> {
               ? texts.entryTransferSave
               : texts.save,
           runningLabel: texts.saving,
-          unconfirmedText: isTransfer ? texts.splitUnconfirmed : null,
+          unconfirmedText: isTransfer || isLarge
+              ? texts.splitUnconfirmed
+              : null,
           unconfirmedLeave: isTransfer
               ? (_) => LeaveFormScreen(
                   warning: texts.transferLeaveWarning,
                   text: texts.transferLeaveWarningText,
                 )
+              : isLarge
+              ? (_) => LeaveFormScreen(
+                  warning: texts.spendLeaveWarning,
+                  text: texts.transferLeaveWarningText,
+                )
               : null,
           onDone: isTransfer
               ? () => closeWith(context, texts.splitSaved)
+              : isLarge
+              ? () => closeWith(context, texts.spendSaved)
               : null,
           staysAboveKeyboard: true,
           secondary: ({required mayBeApplied}) => TextButton(
-            onPressed: mayBeApplied ? null : () => _handleBalance(account),
-            child: Text(texts.entryBalanceInstead),
+            onPressed: mayBeApplied
+                ? null
+                : purchase == null
+                ? () => _handleBalance(account)
+                : () => Navigator.of(context).pop(),
+            child: Text(
+              purchase == null ? texts.entryBalanceInstead : texts.purchaseSkip,
+              textAlign: TextAlign.center,
+            ),
           ),
           builder: (_, submit) => [
-            _Kinds(
-              kind: _kind,
-              onChanged: (kind) => setState(() => _kind = kind),
-            ),
+            if (purchase == null)
+              _Kinds(
+                kind: _kind,
+                onChanged: (kind) => setState(() => _kind = kind),
+              )
+            else
+              WarningBlock(
+                tone: Tone.ok,
+                title: texts.splitSaved,
+                text: texts.purchaseNextText(account.name),
+              ),
+            if (spend?.to != null && isTransfer)
+              WarningBlock(
+                tone: Tone.warn,
+                title: texts.spendMoveFirst,
+                text: texts.spendMoveFirstText,
+              ),
             SunBlock(
               child: AmountField(
                 label: texts.entryAmount,
                 controller: _amount,
                 currency: currency,
                 isLarge: true,
-                autofocus: widget.transfer == null && spend?.amount == null,
+                autofocus:
+                    widget.transfer == null &&
+                    spend?.amount == null &&
+                    purchase == null,
                 textInputAction: TextInputAction.done,
                 onChanged: (_) => setState(() {}),
                 onSubmitted: handleContinue ?? submit,
@@ -404,11 +480,19 @@ class _EntryScreenState extends State<EntryScreen> {
                         ])
                           Chip(
                             label: label,
-                            isSelected: !isPurchase && intent == _intent,
+                            isSelected:
+                                !isPurchase && !isLarge && intent == _intent,
                             onTap: () => setState(() {
                               _intent = intent;
                               _isFromPot = false;
+                              _isLarge = false;
                             }),
+                          ),
+                        if (purchase != null)
+                          Chip(
+                            label: texts.entryLarge,
+                            isSelected: isLarge,
+                            onTap: () => setState(() => _isLarge = true),
                           ),
                         if (_kind == _EntryKind.expense && ownPots.isNotEmpty)
                           Chip(
@@ -421,14 +505,14 @@ class _EntryScreenState extends State<EntryScreen> {
                 ],
               ),
             ),
-            if (isPurchase)
+            if (isPurchase && spend == null)
               WarningBlock(
                 tone: Tone.info,
                 title: texts.entryPaidElsewhere,
                 text: texts.entryPaidElsewhereText(account.name),
               ),
             if (isClosed) const ClosedPeriodNote(),
-            if (isTransfer && !isOffline)
+            if (isTransfer && !isOffline && spend?.to == null)
               WarningBlock(tone: Tone.info, title: texts.entryTransferNote)
             else if (!isTransfer && isOffline)
               OfflineNote(text: texts.entryTransferOnline),

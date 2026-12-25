@@ -98,22 +98,36 @@ List<SavingsEvent> takenOf(
     );
   }
 
-  // One that has taken nothing is undone without a cancellation.
+  // One that has taken nothing is undone without a cancellation, also when
+  // another reason was said: of those one is left.
+  SavingsEvent lastOf(SavingsEvent event) {
+    final same = taken.where(
+      (other) =>
+          other.transactionId == event.transactionId &&
+          other.target == event.target,
+    );
+
+    return same.where((other) => other.amount != 0).firstOrNull ??
+        same.where(isSaidNow).firstOrNull ??
+        same.first;
+  }
+
   return [
     for (final event in taken)
       if (event.amount != 0 ||
-          transfers.any(
-            (transfer) =>
-                {
-                  transfer.debitId,
-                  transfer.creditId,
-                }.contains(event.transactionId) &&
-                switch (transfer.assignment) {
-                  FromGoal(:final goalId) => goalId == event.target.itemId,
-                  FromCushion() => event.target.itemId == null,
-                  _ => false,
-                },
-          ))
+          event == lastOf(event) &&
+              transfers.any(
+                (transfer) =>
+                    {
+                      transfer.debitId,
+                      transfer.creditId,
+                    }.contains(event.transactionId) &&
+                    switch (transfer.assignment) {
+                      FromGoal(:final goalId) => goalId == event.target.itemId,
+                      FromCushion() => event.target.itemId == null,
+                      _ => false,
+                    },
+              ))
         event,
   ];
 }

@@ -9,9 +9,11 @@ import '../plan/plan_history_screen.dart';
 import '../plan/undo_screen.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import 'close_pot_screen.dart';
 
-/// Deletes a goal or the cushion that has no transfers and spends, else says
-/// that this comes later: its creation is undone, as in the plan history.
+/// Deletes a goal or the cushion that has no transfers and spends: its creation is
+/// undone, as in the plan history. Else an empty goal can be closed, for the
+/// others it says that this comes later.
 class PotDeletion extends StatelessWidget {
   const PotDeletion({
     required this.data,
@@ -19,6 +21,7 @@ class PotDeletion extends StatelessWidget {
     required this.timeZone,
     required this.itemId,
     required this.target,
+    required this.isEmpty,
     required this.isOffline,
     super.key,
   });
@@ -32,6 +35,9 @@ class PotDeletion extends StatelessWidget {
   final String timeZone;
   final String itemId;
   final SavingsTarget target;
+
+  /// There is no money in it.
+  final bool isEmpty;
   final bool isOffline;
 
   @override
@@ -96,9 +102,37 @@ class PotDeletion extends StatelessWidget {
     required int opening,
   }) {
     final texts = AppLocalizations.of(context);
-    if (creation == null) return ButtonNote(texts.potDeleteLater);
-
     final isCushion = target.itemId == null;
+
+    Future<void> handleClose() async {
+      final navigator = Navigator.of(context);
+      final isClosed = await navigator.push(
+        MaterialPageRoute<bool>(
+          builder: (_) => ClosePotScreen(data: data, goalId: itemId),
+        ),
+      );
+
+      if (isClosed == true && navigator.mounted) navigator.pop();
+    }
+
+    final close = isCushion || !isEmpty
+        ? null
+        : TextButton(
+            onPressed: isOffline ? null : handleClose,
+            child: Text(texts.potClose, textAlign: TextAlign.center),
+          );
+
+    if (creation == null) {
+      return close ??
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.inline,
+            children: [
+              ButtonNote(texts.potDeleteLater),
+              if (!isCushion) ButtonNote(texts.potCloseEmptyOnly),
+            ],
+          );
+    }
 
     if (isChanged) {
       return Column(
@@ -115,6 +149,7 @@ class PotDeletion extends StatelessWidget {
             ),
             child: Text(texts.planHistory),
           ),
+          ?close,
         ],
       );
     }

@@ -18,6 +18,7 @@ import '../screen_layout.dart';
 import '../theme.dart';
 import 'cancel_withdrawal_screen.dart';
 import 'spend_screen.dart';
+import 'take_saved.dart';
 
 /// What the money of a transaction has taken out of a savings pot or of the
 /// cushion, with ways to change it. Before that is said, a button to say it.
@@ -29,6 +30,7 @@ class TakenCard extends StatelessWidget {
     required this.debit,
     required this.name,
     required this.shown,
+    required this.all,
     super.key,
   });
 
@@ -44,6 +46,9 @@ class TakenCard extends StatelessWidget {
   final AccountTransaction debit;
   final String name;
   final FeedData shown;
+
+  /// The transactions of every account.
+  final List<AccountTransaction> all;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
@@ -90,7 +95,31 @@ class TakenCard extends StatelessWidget {
       shown: shown,
       assignment: assignment,
     );
-    final change = canChange
+    final isGone = switch (assignment) {
+      FromGoal(:final goalId) =>
+        shown.feed?.savings.every((view) => view.itemId != goalId) ?? false,
+      _ => false,
+    };
+    final saved =
+        debit.assignment is LargeOther && !isPaidBack(debit, transfers, all)
+        ? savedFor(debit, shown)
+        : null;
+    final change = saved != null
+        ? SecondaryButton(
+            label: texts.reviewTakeSaved,
+            onPressed: isOffline
+                ? null
+                : () => openTakeSaved(
+                    context,
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    transaction: debit,
+                    saved: saved,
+                    accounts: shown.accounts,
+                  ),
+          )
+        : canChange
         ? SecondaryButton(
             label: isTaken(assignment) ? texts.spentChange : texts.entryFromPot,
             onPressed: isOffline ? null : handleSpend,
@@ -188,29 +217,32 @@ class TakenCard extends StatelessWidget {
             ],
           ),
         ),
-        Wrap(
-          spacing: AppSpace.inline,
-          runSpacing: AppSpace.inline,
-          children: [
-            ?change,
-            SecondaryButton(
-              label: isCushion ? texts.withdrawalCancel : texts.spendUndo,
-              onPressed: isOffline
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CancelWithdrawalScreen(
-                          data: data,
-                          currency: currency,
-                          timeZone: timeZone,
-                          taken: taken,
+        if (isGone)
+          ButtonNote(texts.spentClosed)
+        else
+          Wrap(
+            spacing: AppSpace.inline,
+            runSpacing: AppSpace.inline,
+            children: [
+              ?change,
+              SecondaryButton(
+                label: isCushion ? texts.withdrawalCancel : texts.spendUndo,
+                onPressed: isOffline
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CancelWithdrawalScreen(
+                            data: data,
+                            currency: currency,
+                            timeZone: timeZone,
+                            taken: taken,
+                          ),
                         ),
                       ),
-                    ),
-            ),
-          ],
-        ),
-        ?offline,
+              ),
+            ],
+          ),
+        if (!isGone) ?offline,
       ],
     );
   }

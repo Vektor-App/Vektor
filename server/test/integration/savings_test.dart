@@ -500,6 +500,82 @@ void main() {
       });
     }
 
+    test('leaves an answered expense and takes the other one', () async {
+      final at = server.clock.now().subtract(const Duration(days: 1));
+      final waiting = await recording(
+        () => send('recordTransaction', {
+          ...entry(card, -300, 'review'),
+          'occurredAt': at.toIso8601String(),
+        }),
+      );
+      // Nearer to the inflow.
+      final answered = await record(card, -300);
+      final [[item]] = await server.rows(
+        "SELECT id::text FROM review_items WHERE transaction_id = '$answered'",
+      );
+      await send('markEveryday', {'reviewItemId': item});
+      await saveRule(euros: 300, from: card, target: _pot(trip));
+
+      final credit = await record(savings, 300);
+
+      expect(await saved(), [0, 300, 0]);
+      expect(await transfers(), [
+        [
+          waiting,
+          credit,
+          _toSavings([(_pot(trip), 300)]),
+          true,
+        ],
+      ]);
+      expect((await numbers()).skip(3), [300, 0]);
+    });
+
+    test('that has taken the expense alone waits for its inflow', () async {
+      final answered = await record(card, -100);
+      final [[item]] = await server.rows(
+        "SELECT id::text FROM review_items WHERE transaction_id = '$answered'",
+      );
+      await send('markEveryday', {'reviewItemId': item});
+      await saveRule(from: card);
+      final at = server.clock.now().subtract(const Duration(days: 1));
+      final debit = await recording(
+        () => send('recordTransaction', {
+          ...entry(card, -100, 'review'),
+          'occurredAt': at.toIso8601String(),
+        }),
+      );
+      expect((await transfers()).single.take(2), [debit, null]);
+
+      final credit = await record(savings, 100);
+
+      expect(await saved(), [100, 0, 0]);
+      expect((await transfers()).single.take(2), [debit, credit]);
+      expect((await numbers())[3], 100);
+    });
+
+    test('that fits the other expense only takes that one', () async {
+      final waiting = await recording(
+        () => send('recordTransaction', {
+          ...entry(card, -100, 'review'),
+          'occurredAt': server.clock
+              .now()
+              .subtract(const Duration(days: 1))
+              .toIso8601String(),
+        }),
+      );
+      final answered = await record(cash, -100);
+      final [[item]] = await server.rows(
+        "SELECT id::text FROM review_items WHERE transaction_id = '$answered'",
+      );
+      await send('markEveryday', {'reviewItemId': item});
+      await saveRule(from: card);
+
+      final credit = await record(savings, 100);
+
+      expect((await transfers()).single.take(2), [waiting, credit]);
+      expect(await saved(), [100, 0, 0]);
+    });
+
     final splits = _toSavings([(_cushion, 100)]);
 
     test('assigns a merged transfer once', () async {
@@ -1424,6 +1500,81 @@ void main() {
     expect((await feed()).warnings, isEmpty);
   });
 
+  test('a purchase that is called large when it is entered', () async {
+    await deposit(_pot(trip), 400);
+    final [onCard, _, onSavings, everyday, _] = await numbers();
+    final at = server.clock.now().toIso8601String();
+    await send('recordTransaction', {
+      ...entry(savings, -400, 'everyday'),
+      'occurredAt': at,
+      'assignment': _fromGoal(trip),
+    });
+    await send('recordTransaction', {
+      ...entry(card, 400, 'everyday'),
+      'occurredAt': at,
+      'assignment': _own,
+      'otherAccountId': savings,
+    });
+
+    final purchase = await recording(
+      () => send('recordTransaction', {
+        ...entry(card, -400, 'review'),
+        'assignment': _largeOther,
+      }),
+    );
+
+    // It is neither a side of a transfer nor in the queue.
+    expect(await numbers(), [onCard, 500, onSavings - 400, everyday, 0]);
+    expect(
+      await server.rows(
+        'SELECT assignment, transfer_id FROM transactions '
+        "WHERE id = '$purchase'",
+      ),
+      [
+        [_largeOther, null],
+      ],
+    );
+  });
+
+  test('a goal that is closed after its purchase keeps the purchase', () async {
+    Future<Reply> prioritize(List<String> goals) =>
+        server.command(token, 'addPlanItem', {
+          'kind': 'priorities',
+          'data': {
+            'type': 'priorities',
+            'order': [
+              for (final id in goals) {'type': 'goal', 'itemId': id},
+              {'type': 'cushion'},
+            ],
+          },
+          'effectiveFrom': '2026-12-24',
+        });
+
+    await deposit(_pot(trip), 300);
+    final spent = await record(savings, -300);
+    await applied(assign(spent, _fromGoal(trip)));
+    final before = await numbers();
+    await send('archiveGoal', {'goalId': trip});
+
+    expect(await numbers(), before);
+    expect([
+      for (final view in (await feed()).savings) view.itemId,
+    ], unorderedEquals([cushion, bike]));
+
+    for (final send in [
+      () => server.command(token, 'cancelWithdrawal', {'transactionId': spent}),
+      () =>
+          server.command(token, 'deleteTransaction', {'transactionId': spent}),
+    ]) {
+      await refuses(send, 'savingsUsed', {
+        'list': [trip],
+      });
+    }
+
+    await refuses(() => prioritize([trip, bike]), 'notFound');
+    await applied(prioritize([bike]));
+  });
+
   group('Unassign', () {
     test('of a purpose that was never in the queue', () async {
       final small = await spend(card, -30);
@@ -2155,114 +2306,118 @@ void main() {
   });
 
   for (final seed in [2, 3, 4]) {
-    test('no pot is ever below 0, $seed', () async {
-      final random = Random(seed);
-      T any<T>(List<T> all) => all[random.nextInt(all.length)];
-      final goals = [trip, bike];
-      final done = <String, int>{};
-      final refused = <String, int>{};
+    // 8 s alone, much longer next to other work.
+    test(
+      'no pot is ever below 0, $seed',
+      timeout: const Timeout(Duration(minutes: 2)),
+      () async {
+        final random = Random(seed);
+        T any<T>(List<T> all) => all[random.nextInt(all.length)];
+        final goals = [trip, bike];
+        final done = <String, int>{};
+        final refused = <String, int>{};
 
-      Future<List<List<Object?>>> live() => server.rows('''
+        Future<List<List<Object?>>> live() => server.rows('''
         SELECT t.id::text, coalesce(r.assignment, t.assignment), t.amount,
           t.account_id::text, (SELECT o.id::text FROM transactions o
             WHERE o.transfer_id = t.transfer_id AND o.id <> t.id)
         FROM transactions t LEFT JOIN transfers r ON r.id = t.transfer_id
         WHERE t.deleted_at IS NULL ORDER BY t.occurred_at, t.id
       ''');
-      Json target() => random.nextBool() ? _cushion : _pot(any(goals));
-      Json moveTo() => any([
-        {'kind': 'release'},
-        {'kind': 'cushion'},
-        {'kind': 'goal', 'goalId': any(goals)},
-      ]);
-
-      for (var step = 0; step < 160; step++) {
-        if (step % 20 == 19) server.clock.advance(const Duration(days: 1));
-        server.clock.advance(const Duration(minutes: 1));
-        final [id, purpose, amount, account, other] = any([
-          ...await live(),
-          [_unknownId, null, 100, card, null],
+        Json target() => random.nextBool() ? _cushion : _pot(any(goals));
+        Json moveTo() => any([
+          {'kind': 'release'},
+          {'kind': 'cushion'},
+          {'kind': 'goal', 'goalId': any(goals)},
         ]);
-        final euros = (amount! as int).abs() ~/ 100;
-        // The one that the pot of the savings account sees.
-        final isCredit = (amount as int) > 0 == (account == savings);
 
-        final (type, payload) = switch (random.nextInt(16)) {
-          0 || 1 || 2 => (
-            'recordTransaction',
-            entry(
-              any([card, savings, savings]),
-              any([-300, -100, 100, 300]),
-              any(['review', 'everyday']),
+        for (var step = 0; step < 160; step++) {
+          if (step % 20 == 19) server.clock.advance(const Duration(days: 1));
+          server.clock.advance(const Duration(minutes: 1));
+          final [id, purpose, amount, account, other] = any([
+            ...await live(),
+            [_unknownId, null, 100, card, null],
+          ]);
+          final euros = (amount! as int).abs() ~/ 100;
+          // The one that the pot of the savings account sees.
+          final isCredit = (amount as int) > 0 == (account == savings);
+
+          final (type, payload) = switch (random.nextInt(16)) {
+            0 || 1 || 2 => (
+              'recordTransaction',
+              entry(
+                any([card, savings, savings]),
+                any([-300, -100, 100, 300]),
+                any(['review', 'everyday']),
+              ),
             ),
-          ),
-          3 || 4 || 5 || 6 || 7 || 8 => (
-            'assign',
-            {
-              'transactionId': id,
-              ...any([
-                if (isCredit) ...[
+            3 || 4 || 5 || 6 || 7 || 8 => (
+              'assign',
+              {
+                'transactionId': id,
+                ...any([
+                  if (isCredit) ...[
+                    {
+                      'assignment': _toSavings([(target(), euros)]),
+                    },
+                    {
+                      'assignment': _toSavings([
+                        (_cushion, euros - euros ~/ 3),
+                        if (euros > 2) (_pot(any(goals)), euros ~/ 3),
+                      ]),
+                    },
+                  ] else ...[
+                    {'assignment': _fromGoal(any(goals))},
+                    {
+                      'assignment': {'type': 'fromCushion', 'reason': 'x'},
+                    },
+                  ],
                   {
-                    'assignment': _toSavings([(target(), euros)]),
+                    'assignment': _own,
+                    'otherAccountId': account == card ? savings : card,
                   },
-                  {
-                    'assignment': _toSavings([
-                      (_cushion, euros - euros ~/ 3),
-                      if (euros > 2) (_pot(any(goals)), euros ~/ 3),
-                    ]),
-                  },
-                ] else ...[
-                  {'assignment': _fromGoal(any(goals))},
-                  {
-                    'assignment': {'type': 'fromCushion', 'reason': 'x'},
-                  },
-                ],
-                {
-                  'assignment': _own,
-                  'otherAccountId': account == card ? savings : card,
-                },
-                {'assignment': _largeOther},
-              ]),
+                  {'assignment': _largeOther},
+                ]),
+              },
+            ),
+            9 || 10 => (
+              'unassign',
+              {'transactionId': id, 'assignment': purpose ?? _own},
+            ),
+            11 => ('cancelWithdrawal', {'transactionId': id}),
+            12 || 13 || 14 => (
+              'deleteTransaction',
+              {'transactionId': id, 'otherSideId': ?other},
+            ),
+            _ => (
+              random.nextBool() ? 'archiveGoal' : 'deletePlanItem',
+              <String, Object?>{},
+            ),
+          };
+          final reply = await server.command(token, type, switch (type) {
+            'archiveGoal' => {'goalId': any(goals), 'moveTo': moveTo()},
+            'deletePlanItem' => {
+              'itemId': any(goals),
+              'moveTo': moveTo(),
+              'reason': 'x',
+              'effectiveFrom': '${server.clock.now()}'.split(' ').first,
             },
-          ),
-          9 || 10 => (
-            'unassign',
-            {'transactionId': id, 'assignment': purpose ?? _own},
-          ),
-          11 => ('cancelWithdrawal', {'transactionId': id}),
-          12 || 13 || 14 => (
-            'deleteTransaction',
-            {'transactionId': id, 'otherSideId': ?other},
-          ),
-          _ => (
-            random.nextBool() ? 'archiveGoal' : 'deletePlanItem',
-            <String, Object?>{},
-          ),
-        };
-        final reply = await server.command(token, type, switch (type) {
-          'archiveGoal' => {'goalId': any(goals), 'moveTo': moveTo()},
-          'deletePlanItem' => {
-            'itemId': any(goals),
-            'moveTo': moveTo(),
-            'reason': 'x',
-            'effectiveFrom': '${server.clock.now()}'.split(' ').first,
-          },
-          _ => payload,
-        });
-        expect(reply.status, anyOf(200, 422), reason: '$type $payload');
-        final counts = reply.status == 200 ? done : refused;
-        final code = '${reply.json!['code'] ?? type}';
-        counts[code] = (counts[code] ?? 0) + 1;
+            _ => payload,
+          });
+          expect(reply.status, anyOf(200, 422), reason: '$type $payload');
+          final counts = reply.status == 200 ? done : refused;
+          final code = '${reply.json!['code'] ?? type}';
+          counts[code] = (counts[code] ?? 0) + 1;
 
-        if (step % 15 == 14) {
-          goals
-            ..removeAt(0)
-            ..add(await added(goal('G$step')));
-        }
+          if (step % 15 == 14) {
+            goals
+              ..removeAt(0)
+              ..add(await added(goal('G$step')));
+          }
 
-        // Not what the engine says, which hides what is below 0.
-        final sums = {
-          for (final [target, sum] in await server.rows('''
+          // Not what the engine says, which hides what is below 0.
+          final sums = {
+            for (final [target, sum] in await server.rows('''
             SELECT target, sum(amount)::bigint FROM (
               SELECT s->'target' AS target,
                 (s->'amount'->>'minor')::bigint AS amount
@@ -2274,26 +2429,27 @@ void main() {
               UNION ALL SELECT target, amount FROM savings_events
             ) parts GROUP BY target
           '''))
-            (target! as Json)['itemId'] ?? cushion: sum! as int,
-        };
-        final shown = {
-          for (final view in (await feed()).savings)
-            view.itemId: view.accumulated.minor,
-        };
+              (target! as Json)['itemId'] ?? cushion: sum! as int,
+          };
+          final shown = {
+            for (final view in (await feed()).savings)
+              view.itemId: view.accumulated.minor,
+          };
 
-        for (final MapEntry(key: pot, value: sum) in sums.entries) {
-          expect(sum, shown[pot] ?? 0, reason: '$step $type $payload');
+          for (final MapEntry(key: pot, value: sum) in sums.entries) {
+            expect(sum, shown[pot] ?? 0, reason: '$step $type $payload');
+          }
         }
-      }
 
-      expect(done, contains('cancelWithdrawal'));
+        expect(done, contains('cancelWithdrawal'));
 
-      for (final type in ['assign', 'unassign', 'deleteTransaction']) {
-        expect(done[type], greaterThan(3), reason: '$done $refused');
-      }
+        for (final type in ['assign', 'unassign', 'deleteTransaction']) {
+          expect(done[type], greaterThan(3), reason: '$done $refused');
+        }
 
-      expect(refused, contains('savingsUsed'));
-    });
+        expect(refused, contains('savingsUsed'));
+      },
+    );
   }
 
   group('AC-180: a deleted transfer', () {

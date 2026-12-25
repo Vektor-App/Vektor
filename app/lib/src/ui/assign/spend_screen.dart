@@ -20,6 +20,7 @@ import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
+import '../savings/close_pot_screen.dart';
 import '../savings/savings_text.dart';
 import '../savings/savings_used.dart';
 import '../screen_layout.dart';
@@ -45,7 +46,7 @@ typedef Spending = ({
 });
 
 /// Which savings pot the money of an expense or of a transfer was taken from, or
-/// that it was the cushion, with the reason. Closes with true when that is saved
+/// that it was the cushion, with the reason. Closes with that when it is saved
 /// (UC-11).
 class SpendScreen extends StatefulWidget {
   const SpendScreen({
@@ -149,6 +150,33 @@ class _SpendScreenState extends State<SpendScreen> {
     }
   }
 
+  /// [before] is what the savings had when it was sent.
+  Future<void> _handleDone(Assignment saved, List<SavingsEvent> before) async {
+    final SpendScreen(:data, :timeZone, :done) = widget;
+    final texts = AppLocalizations.of(context);
+    if (done == null) return Navigator.of(context).pop(saved);
+
+    if (saved is! FromCushion) return closeWith(context, done, saved);
+
+    final known = {for (final event in before) event.id};
+    final events = await data.savingsEvents.first;
+    if (!mounted) return;
+
+    final day = events
+        .where((event) => !event.isCancel && !known.contains(event.id))
+        .firstOrNull
+        ?.recoveryDate;
+    final today = dayOf(inTimeZone(data.now(), timeZone));
+
+    closeWith(
+      context,
+      day == null
+          ? done
+          : texts.spendSavedFull(dayText(context, day, today: today)),
+      saved,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -218,7 +246,6 @@ class _SpendScreenState extends State<SpendScreen> {
       :command,
       :assignment,
       :note,
-      :done,
       :onMayBeSaved,
     ) = widget;
     final (:id, :name, :amount, accountId: _, :accountName, :day) = spending;
@@ -322,9 +349,7 @@ class _SpendScreenState extends State<SpendScreen> {
               savings: savings,
             )
           : planRefusal(texts, error),
-      onDone: () => done == null
-          ? Navigator.of(context).pop(true)
-          : closeWith(context, done, true),
+      onDone: () => _handleDone(next!, events),
       builder: (_, _) => [
         SunBlock(
           child: Builder(
@@ -492,8 +517,9 @@ bool canBeTaken(
       _ => false,
     };
 
-/// Asks where the money of [debit] came from. Gives true when that is saved.
-Future<bool?> openSpend(
+/// Asks where the money of [debit] came from, and after that whether to close the
+/// goal that it has emptied. Gives true when it is saved.
+Future<bool> openSpend(
   BuildContext context, {
   required UserData data,
   required Currency currency,
@@ -505,32 +531,38 @@ Future<bool?> openSpend(
 
   /// Not when another device was faster.
   bool isReview = false,
-}) => Navigator.of(context).push(
-  MaterialPageRoute<bool>(
-    builder: (context) => SpendScreen(
-      data: data,
-      timeZone: timeZone,
-      spending: (
-        id: debit.id,
-        name: name,
-        amount: Money(-debit.minor, currency),
-        accountId: debit.accountId,
-        accountName: accountName(
-          AppLocalizations.of(context),
-          shown.accounts,
-          debit.accountId,
+}) async {
+  final navigator = Navigator.of(context);
+  final saved = await navigator.push(
+    MaterialPageRoute<Assignment>(
+      builder: (context) => SpendScreen(
+        data: data,
+        timeZone: timeZone,
+        spending: (
+          id: debit.id,
+          name: name,
+          amount: Money(-debit.minor, currency),
+          accountId: debit.accountId,
+          accountName: accountName(
+            AppLocalizations.of(context),
+            shown.accounts,
+            debit.accountId,
+          ),
+          day: debit.occurredOn,
         ),
-        day: debit.occurredOn,
-      ),
-      savings: shown.feed?.savings ?? const [],
-      assignment: assignment,
-      command: (id, assignment) => Assign(
-        id,
-        transactionId: debit.id,
+        savings: shown.feed?.savings ?? const [],
         assignment: assignment,
-        expectStatus: isReview ? ExpectedStatus.waiting : null,
+        command: (id, assignment) => Assign(
+          id,
+          transactionId: debit.id,
+          assignment: assignment,
+          expectStatus: isReview ? ExpectedStatus.waiting : null,
+        ),
+        done: isReview ? null : AppLocalizations.of(context).spendSaved,
       ),
-      done: isReview ? null : AppLocalizations.of(context).spendSaved,
     ),
-  ),
-);
+  );
+  if (saved != null) await offerClosing(navigator, data, saved);
+
+  return saved != null;
+}

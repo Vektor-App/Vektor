@@ -79,6 +79,11 @@ class PotHistory extends StatelessWidget {
               ?_ofTransfer(context, transfer, byId),
           ]..sort((a, b) => b.at.compareTo(a.at));
           final spent = road.firstOrNull?.spent ?? 0;
+          final isEmpty =
+              shown.feed?.savings.any(
+                (view) => view.target == target && view.accumulated.minor == 0,
+              ) ??
+              false;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +96,7 @@ class PotHistory extends StatelessWidget {
                   title: texts.potSpent(
                     moneyText(context, Money(spent, currency)),
                   ),
-                  text: texts.potSpentText,
+                  text: isEmpty ? texts.potSpentEmptyText : texts.potSpentText,
                 ),
               Padding(
                 padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),

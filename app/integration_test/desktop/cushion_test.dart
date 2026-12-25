@@ -94,6 +94,8 @@ void main() {
     await tap(find.text('Emergency cushion'));
     await waitFor(tester, find.text('Take money out'));
     await tap(find.text('Take money out'));
+    await waitFor(tester, find.text('With Pillow, where the savings are'));
+    await tap(find.text('With Pillow, where the savings are'));
     await waitFor(tester, field('Amount'));
     await tester.enterText(field('Amount'), '500');
     // The button is there only with the savings of the account.

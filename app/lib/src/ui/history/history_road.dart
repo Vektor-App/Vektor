@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
 import '../theme.dart';
 import '../whole_words.dart';
@@ -12,6 +13,7 @@ class RoadEvent {
     required this.title,
     required this.time,
     this.change,
+    this.dates,
     this.value,
     this.text,
     this.action,
@@ -21,6 +23,9 @@ class RoadEvent {
   final String title;
   final String time;
   final RoadChange? change;
+
+  /// When a goal is reached, if that has changed.
+  final RoadChange? dates;
 
   /// Instead of a [change]: what was added or deleted, or an amount.
   final String? value;
@@ -52,6 +57,7 @@ class HistoryRoad extends StatelessWidget {
                 :title,
                 :time,
                 :change,
+                :dates,
                 :value,
                 :text,
                 :action,
@@ -114,6 +120,13 @@ class HistoryRoad extends StatelessWidget {
                               ),
                             if (value != null)
                               WholeWords(value, style: textTheme.bodyLarge!),
+                            if (dates case (:final was, :final became))
+                              BecameText(
+                                was: AppLocalizations.of(context)
+                                    .savingsReachedOn(was),
+                                became: became,
+                                style: textTheme.bodyMedium!,
+                              ),
                             if (text != null)
                               Text(text, style: textTheme.bodyMedium),
                           ],

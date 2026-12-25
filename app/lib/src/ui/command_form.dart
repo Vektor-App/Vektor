@@ -279,14 +279,19 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             )
           : TextButton(onPressed: onSubmit, child: Text(submitLabel));
 
+      final main = mainAction == null
+          ? null
+          : MainButton(
+              label: mainAction.label,
+              onPressed: isLocked ? null : mainAction.onPressed,
+            );
       final note = missing == null ? null : ButtonNote(missing);
 
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [
           ?note,
-          if (mainAction case (:final label, :final onPressed))
-            MainButton(label: label, onPressed: isRunning ? null : onPressed),
+          ?main,
           ?button,
           for (final (:label, :command, :isFilled) in others)
             isFilled
@@ -310,7 +315,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                   ),
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
-        keyboardAction: widget.staysAboveKeyboard ? button : null,
+        keyboardAction: widget.staysAboveKeyboard ? main ?? button : null,
         keyboardNote: widget.staysAboveKeyboard ? note : null,
         children: [
           if (finalRefusal != null)

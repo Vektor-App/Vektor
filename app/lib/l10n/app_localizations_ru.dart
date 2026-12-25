@@ -1499,12 +1499,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get everydayNoDataText => 'Нужен хотя бы 1 закрытый период.';
 
   @override
-  String get savingsSoon => 'Скоро здесь будут копилки';
-
-  @override
-  String get savingsSoonText => 'Цели, подушка безопасности и взносы в них.';
-
-  @override
   String get incomeExpected => 'Ожидаемый доход';
 
   @override
@@ -2000,7 +1994,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transferLockedText =>
-      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и введите обе правильно.';
+      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и запишите перевод заново.';
 
   @override
   String get transferLockedAlone =>
@@ -2467,4 +2461,486 @@ class AppLocalizationsRu extends AppLocalizations {
   String planUndoFrom(String date) {
     return 'Действует с $date';
   }
+
+  @override
+  String get savingsNoAccount => 'Копилкам и подушке нужен накопительный счёт';
+
+  @override
+  String get savingsNoAccountText =>
+      'Деньги на них лежат там, отдельно от повседневных.';
+
+  @override
+  String get savingsCreateAccount => 'Создать счёт';
+
+  @override
+  String get savingsNoPots => 'Копилок пока нет';
+
+  @override
+  String get savingsNoPotsText =>
+      'Копите на что-то к дате или как можно раньше. Подушка нужна для того, что нельзя запланировать.';
+
+  @override
+  String get savingsAdd => 'Добавить копилку';
+
+  @override
+  String get savingsCushionSetUp => 'Настроить подушку безопасности';
+
+  @override
+  String get savingsCushion => 'Подушка безопасности';
+
+  @override
+  String get savingsTotal => 'Отложено';
+
+  @override
+  String savingsTotalOn(String amount, String account) {
+    return '$account: $amount';
+  }
+
+  @override
+  String savingsOf(String size) {
+    return 'из $size';
+  }
+
+  @override
+  String get savingsBuilding => 'копится';
+
+  @override
+  String get savingsNotOnTrack => 'не успевает';
+
+  @override
+  String get savingsReached => 'накоплено';
+
+  @override
+  String get savingsDeadline => 'срок прошёл';
+
+  @override
+  String get savingsFull => 'полная';
+
+  @override
+  String get savingsRecovering => 'восстанавливается';
+
+  @override
+  String savingsThisPeriod(String amount) {
+    return '$amount в этом периоде';
+  }
+
+  @override
+  String get savingsNotYet => 'ещё не отложено';
+
+  @override
+  String get savingsDone => 'отложено';
+
+  @override
+  String savingsLeft(String amount) {
+    return 'осталось отложить $amount';
+  }
+
+  @override
+  String savingsNeededBy(String date) {
+    return 'Нужно к $date';
+  }
+
+  @override
+  String savingsReachedOn(String dates) {
+    return 'Накопится: $dates';
+  }
+
+  @override
+  String savingsFullOn(String dates) {
+    return 'Заполнится: $dates';
+  }
+
+  @override
+  String savingsDateBoth(String date) {
+    return '$date, и при осторожном доходе тоже';
+  }
+
+  @override
+  String savingsDatesApart(String usual, String cautious) {
+    return '$usual, при осторожном доходе $cautious';
+  }
+
+  @override
+  String get savingsFar => 'не раньше чем через 12 выплат';
+
+  @override
+  String get savingsOffline =>
+      'Копилки можно менять только при соединении с сервером.';
+
+  @override
+  String potByDate(String date) {
+    return 'К $date';
+  }
+
+  @override
+  String get potAsap => 'Как можно раньше';
+
+  @override
+  String get potAccumulated => 'Накоплено';
+
+  @override
+  String potOnTrack(String date) {
+    return 'Успевает к $date';
+  }
+
+  @override
+  String potNotOnTrack(String date) {
+    return 'Не успевает к $date';
+  }
+
+  @override
+  String potShortfall(String left, String date, String amount) {
+    return 'При осторожном доходе от выплаты $date на эту копилку останется $left, а нужно $amount.';
+  }
+
+  @override
+  String get potNoPayout => 'До этой даты нет ни одной выплаты.';
+
+  @override
+  String get potMoveDate => 'Перенести дату';
+
+  @override
+  String get potReduce => 'Уменьшить сумму';
+
+  @override
+  String get potReached => 'Копилка собрана';
+
+  @override
+  String get potReachedText =>
+      'Взносы остановлены. Деньги ждут покупки. Отметить трату из копилки пока нельзя, это появится позже.';
+
+  @override
+  String potDeadline(String amount, String size) {
+    return 'Срок прошёл, накоплено $amount из $size';
+  }
+
+  @override
+  String get potDeadlineText =>
+      'Взносы равны 0, пока вы не решите, что дальше.';
+
+  @override
+  String get potNewDate => 'Назначить новую дату';
+
+  @override
+  String get potGoOn => 'Копить дальше как можно раньше';
+
+  @override
+  String get cushionFull => 'Подушка полная';
+
+  @override
+  String get cushionFullText => 'Взносы продолжаются, она растёт без предела.';
+
+  @override
+  String get potPeriod => 'В этом периоде';
+
+  @override
+  String potPeriodState(String amount, String state) {
+    return '$amount, $state';
+  }
+
+  @override
+  String get potStartsLater => 'со следующей выплаты';
+
+  @override
+  String get potPayoutsLeft => 'Осталось выплат';
+
+  @override
+  String get potReachedOn => 'Накопится';
+
+  @override
+  String get cushionFullOn => 'Заполнится';
+
+  @override
+  String get potRecord => 'Записать перевод';
+
+  @override
+  String get potRecordHint =>
+      'Сначала переведите деньги в банке, потом запишите перевод здесь.';
+
+  @override
+  String get potEdit => 'Изменить';
+
+  @override
+  String get potGone => 'Этой копилки больше нет в плане';
+
+  @override
+  String get potHistoryEmpty => 'Пока ничего не отложено.';
+
+  @override
+  String potTransferFrom(String account) {
+    return 'Перевод со счёта $account';
+  }
+
+  @override
+  String get potTransfer => 'Перевод';
+
+  @override
+  String get potOpeningAmount => 'Начальная сумма';
+
+  @override
+  String get potOtherChange => 'Другое изменение';
+
+  @override
+  String get potChangeSplit => 'Изменить, куда отложено';
+
+  @override
+  String potChangeSplitOf(String date) {
+    return 'Изменить, куда отложено, $date';
+  }
+
+  @override
+  String get potNew => 'Новая копилка';
+
+  @override
+  String get potEditTitle => 'Изменить копилку';
+
+  @override
+  String get cushionEditTitle => 'Изменить подушку';
+
+  @override
+  String get potAmount => 'Сколько нужно';
+
+  @override
+  String get potKind => 'Как копить';
+
+  @override
+  String get potKindDate => 'К дате';
+
+  @override
+  String get potDate => 'Нужно к';
+
+  @override
+  String get potDateMissing => 'Выберите дату.';
+
+  @override
+  String get potDatePassed => 'Эта дата уже прошла. Выберите дату в будущем.';
+
+  @override
+  String get potEach => 'С каждой выплаты';
+
+  @override
+  String get potEachMissing => 'Введите, сколько откладывать с каждой выплаты.';
+
+  @override
+  String get potOpening => 'Уже отложено';
+
+  @override
+  String get potOpeningHint =>
+      'Сколько на этом счёте уже лежит для неё. «Можно потратить» от этого не меняется. Исправить её можно только до первого перевода: удалить и добавить заново.';
+
+  @override
+  String get potOpeningRefused => 'На этом счёте нет столько свободных денег.';
+
+  @override
+  String get potAddIt => 'Добавить копилку в план';
+
+  @override
+  String get cushionWhat => 'На то, чего нельзя запланировать';
+
+  @override
+  String get cushionSize => 'Размер';
+
+  @override
+  String get cushionSave => 'Сохранить подушку';
+
+  @override
+  String cushionHint(String amount) {
+    return 'Три периода по вашему плану: $amount';
+  }
+
+  @override
+  String get cushionHintText =>
+      'Обязательные платежи, повседневные траты, люди и непредвиденное.';
+
+  @override
+  String get cushionUse => 'Взять как размер';
+
+  @override
+  String get cushionEachHint => 'Взносы продолжаются и после заполнения.';
+
+  @override
+  String potEffect(String amount) {
+    return '$amount с каждой выплаты';
+  }
+
+  @override
+  String potEffectWas(String amount, String was) {
+    return '$amount с каждой выплаты вместо $was';
+  }
+
+  @override
+  String get potEffectNow =>
+      'Первый взнос вычтется из «можно потратить» уже сейчас.';
+
+  @override
+  String get potEffectLater => 'Первый взнос будет со следующей выплаты.';
+
+  @override
+  String potEffectReached(String date) {
+    return 'Накопится: $date';
+  }
+
+  @override
+  String cushionEffectFull(String date) {
+    return 'Заполнится: $date';
+  }
+
+  @override
+  String get potEffectIf => 'Если денег хватит в каждой выплате.';
+
+  @override
+  String get splitTitle => 'Куда отложено?';
+
+  @override
+  String splitTo(String account) {
+    return 'Перевод на счёт $account';
+  }
+
+  @override
+  String get splitMoved => 'Переведено в накопления';
+
+  @override
+  String splitFrom(String account, String date) {
+    return 'Со счёта $account, $date';
+  }
+
+  @override
+  String splitNotYet(String amount) {
+    return 'ещё не отложено $amount';
+  }
+
+  @override
+  String get splitLeft => 'Осталось распределить';
+
+  @override
+  String splitMissing(String amount) {
+    return 'Распределите ещё $amount.';
+  }
+
+  @override
+  String splitOver(String amount) {
+    return 'Это на $amount больше перевода.';
+  }
+
+  @override
+  String get splitPlain => 'Просто перевод, не в копилки';
+
+  @override
+  String get splitSaved => 'Перевод сохранён';
+
+  @override
+  String get splitUnconfirmed =>
+      'Возможно, он уже сохранён. Повторите, чтобы узнать: дважды он не сохранится.';
+
+  @override
+  String get entryTransfer => 'Перевод';
+
+  @override
+  String get entryFrom => 'Со счёта';
+
+  @override
+  String get entryTo => 'На счёт';
+
+  @override
+  String get entryTransferSave => 'Сохранить перевод';
+
+  @override
+  String get entrySameAccount => 'Выберите два разных счёта.';
+
+  @override
+  String get entryOneAccount =>
+      'Сначала добавьте ещё один счёт: для перевода нужны два.';
+
+  @override
+  String get entryTransferNote =>
+      'Vektor не переводит деньги: запишите то, что уже перевели в банке.';
+
+  @override
+  String get entryTransferOnline => 'Для перевода нужно соединение с сервером.';
+
+  @override
+  String feedNotYet(String name) {
+    return '$name: ещё не отложено';
+  }
+
+  @override
+  String feedNotOnTrack(String name) {
+    return '$name: не успевает к сроку';
+  }
+
+  @override
+  String get feedOpenPot => 'Открыть копилку';
+
+  @override
+  String feedAboveBalance(String amount) {
+    return 'Отложено больше, чем есть на счёте: $amount';
+  }
+
+  @override
+  String feedAboveBalanceText(String account) {
+    return '$account: введите остаток или запишите перевод на него. Если деньги потрачены из копилки, отметить это пока нельзя, это появится позже.';
+  }
+
+  @override
+  String payoutGoalReached(String name) {
+    return '$name: накоплено';
+  }
+
+  @override
+  String get payoutCushionFull => 'Подушка полная';
+
+  @override
+  String payoutAccumulated(String amount) {
+    return '$amount после этой выплаты';
+  }
+
+  @override
+  String get transactionToSavings => 'отложено';
+
+  @override
+  String get planUndoHasMoney =>
+      'План изменили на другом устройстве, начался новый период, или в ней уже есть деньги.';
+
+  @override
+  String get savingsUnnamed => 'Копилка';
+
+  @override
+  String get splitOpen => 'Открыть операцию';
+
+  @override
+  String planPotBy(String date) {
+    return 'к $date';
+  }
+
+  @override
+  String planPotAsap(String amount) {
+    return 'как можно раньше, $amount с каждой выплаты';
+  }
+
+  @override
+  String get potReachedNew => 'Взносы не нужны.';
+
+  @override
+  String get potDelete => 'Удалить копилку';
+
+  @override
+  String get cushionDelete => 'Удалить подушку';
+
+  @override
+  String get potDeleteLater =>
+      'Удалить её и исправить начальную сумму пока нельзя, это появится позже.';
+
+  @override
+  String get potOpeningFix =>
+      'Чтобы исправить начальную сумму, удалите и добавьте заново.';
+
+  @override
+  String get potLeaveWarning => 'Возможно, уже добавлено';
+
+  @override
+  String get transferLeaveWarning => 'Возможно, перевод уже сохранён';
+
+  @override
+  String get transferLeaveWarningText =>
+      'Проверьте историю счёта, когда появится связь.';
 }

@@ -407,6 +407,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel('Отбросить запись -30,00'), findsOneWidget);
+    // The colours of a button change over some frames.
+    await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

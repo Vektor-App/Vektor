@@ -1483,13 +1483,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get everydayNoDataText => 'At least 1 closed period needed.';
 
   @override
-  String get savingsSoon => 'The savings will be here soon';
-
-  @override
-  String get savingsSoonText =>
-      'Goals, the emergency cushion and what goes into them.';
-
-  @override
   String get incomeExpected => 'Expected income';
 
   @override
@@ -1999,7 +1992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferLockedText =>
-      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.';
+      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.';
 
   @override
   String get transferLockedAlone =>
@@ -2467,4 +2460,490 @@ class AppLocalizationsEn extends AppLocalizations {
   String planUndoFrom(String date) {
     return 'From $date';
   }
+
+  @override
+  String get savingsNoAccount =>
+      'Savings pots and the cushion need a savings account';
+
+  @override
+  String get savingsNoAccountText =>
+      'The money for them is kept there, apart from what you spend every day.';
+
+  @override
+  String get savingsCreateAccount => 'Create a savings account';
+
+  @override
+  String get savingsNoPots => 'No savings pots yet';
+
+  @override
+  String get savingsNoPotsText =>
+      'Save for something by a date or as early as possible. The cushion is for what cannot be planned.';
+
+  @override
+  String get savingsAdd => 'Add a savings pot';
+
+  @override
+  String get savingsCushionSetUp => 'Set up the emergency cushion';
+
+  @override
+  String get savingsCushion => 'Emergency cushion';
+
+  @override
+  String get savingsTotal => 'Set aside';
+
+  @override
+  String savingsTotalOn(String amount, String account) {
+    return '$amount on $account';
+  }
+
+  @override
+  String savingsOf(String size) {
+    return 'of $size';
+  }
+
+  @override
+  String get savingsBuilding => 'building';
+
+  @override
+  String get savingsNotOnTrack => 'not on track';
+
+  @override
+  String get savingsReached => 'reached';
+
+  @override
+  String get savingsDeadline => 'deadline passed';
+
+  @override
+  String get savingsFull => 'full';
+
+  @override
+  String get savingsRecovering => 'recovering';
+
+  @override
+  String savingsThisPeriod(String amount) {
+    return '$amount this period';
+  }
+
+  @override
+  String get savingsNotYet => 'not set aside yet';
+
+  @override
+  String get savingsDone => 'set aside';
+
+  @override
+  String savingsLeft(String amount) {
+    return '$amount left to set aside';
+  }
+
+  @override
+  String savingsNeededBy(String date) {
+    return 'Needed by $date';
+  }
+
+  @override
+  String savingsReachedOn(String dates) {
+    return 'Expected: $dates';
+  }
+
+  @override
+  String savingsFullOn(String dates) {
+    return 'Expected full: $dates';
+  }
+
+  @override
+  String savingsDateBoth(String date) {
+    return '$date, also if income is cautious';
+  }
+
+  @override
+  String savingsDatesApart(String usual, String cautious) {
+    return '$usual, if income is cautious $cautious';
+  }
+
+  @override
+  String get savingsFar => 'not earlier than in 12 payouts';
+
+  @override
+  String get savingsOffline => 'Savings can be changed only with a connection.';
+
+  @override
+  String potByDate(String date) {
+    return 'By $date';
+  }
+
+  @override
+  String get potAsap => 'As early as possible';
+
+  @override
+  String get potAccumulated => 'Accumulated';
+
+  @override
+  String potOnTrack(String date) {
+    return 'On track for $date';
+  }
+
+  @override
+  String potNotOnTrack(String date) {
+    return 'Not on track for $date';
+  }
+
+  @override
+  String potShortfall(String left, String date, String amount) {
+    return 'If income is cautious, $left of the $date payout is left for this pot, and it needs $amount.';
+  }
+
+  @override
+  String get potNoPayout => 'No payout comes before this date.';
+
+  @override
+  String get potMoveDate => 'Move the date';
+
+  @override
+  String get potReduce => 'Reduce the amount';
+
+  @override
+  String get potReached => 'The savings pot is full';
+
+  @override
+  String get potReachedText =>
+      'Contributions have stopped. The money waits for the purchase. Spending from a savings pot cannot be recorded yet, it will come later.';
+
+  @override
+  String potDeadline(String amount, String size) {
+    return 'Deadline passed, $amount of $size reached';
+  }
+
+  @override
+  String get potDeadlineText =>
+      'Contributions are 0 until you choose what to do next.';
+
+  @override
+  String get potNewDate => 'Set a new date';
+
+  @override
+  String get potGoOn => 'Continue as early as possible';
+
+  @override
+  String get cushionFull => 'The cushion is full';
+
+  @override
+  String get cushionFullText =>
+      'Contributions continue, it grows without a limit.';
+
+  @override
+  String get potPeriod => 'This period';
+
+  @override
+  String potPeriodState(String amount, String state) {
+    return '$amount, $state';
+  }
+
+  @override
+  String get potStartsLater => 'from the next payout on';
+
+  @override
+  String get potPayoutsLeft => 'Payouts left';
+
+  @override
+  String get potReachedOn => 'Expected';
+
+  @override
+  String get cushionFullOn => 'Expected full';
+
+  @override
+  String get potRecord => 'Record the transfer';
+
+  @override
+  String get potRecordHint =>
+      'First move the money in your bank, then record it here.';
+
+  @override
+  String get potEdit => 'Edit';
+
+  @override
+  String get potGone => 'This savings pot is not in the plan any more';
+
+  @override
+  String get potHistoryEmpty => 'Nothing has been set aside yet.';
+
+  @override
+  String potTransferFrom(String account) {
+    return 'Transfer from $account';
+  }
+
+  @override
+  String get potTransfer => 'Transfer';
+
+  @override
+  String get potOpeningAmount => 'Opening amount';
+
+  @override
+  String get potOtherChange => 'Another change';
+
+  @override
+  String get potChangeSplit => 'Change where it goes';
+
+  @override
+  String potChangeSplitOf(String date) {
+    return 'Change where it goes, $date';
+  }
+
+  @override
+  String get potNew => 'New savings pot';
+
+  @override
+  String get potEditTitle => 'Edit the savings pot';
+
+  @override
+  String get cushionEditTitle => 'Edit the cushion';
+
+  @override
+  String get potAmount => 'How much you need';
+
+  @override
+  String get potKind => 'Kind';
+
+  @override
+  String get potKindDate => 'By a date';
+
+  @override
+  String get potDate => 'Needed by';
+
+  @override
+  String get potDateMissing => 'Choose the date.';
+
+  @override
+  String get potDatePassed =>
+      'This date has passed. Choose a date in the future.';
+
+  @override
+  String get potEach => 'With each payout';
+
+  @override
+  String get potEachMissing => 'Enter what to set aside with each payout.';
+
+  @override
+  String get potOpening => 'Set aside already';
+
+  @override
+  String get potOpeningHint =>
+      'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.';
+
+  @override
+  String get potOpeningRefused =>
+      'There is not that much free money on this account.';
+
+  @override
+  String get potAddIt => 'Add the savings pot';
+
+  @override
+  String get cushionWhat => 'For what cannot be planned';
+
+  @override
+  String get cushionSize => 'Size';
+
+  @override
+  String get cushionSave => 'Save the cushion';
+
+  @override
+  String cushionHint(String amount) {
+    return 'Three periods of your plan are $amount';
+  }
+
+  @override
+  String get cushionHintText =>
+      'Mandatory payments, everyday spending, people and the unexpected.';
+
+  @override
+  String get cushionUse => 'Use it as the size';
+
+  @override
+  String get cushionEachHint => 'It continues after the cushion is full.';
+
+  @override
+  String potEffect(String amount) {
+    return '$amount with each payout';
+  }
+
+  @override
+  String potEffectWas(String amount, String was) {
+    return '$amount with each payout instead of $was';
+  }
+
+  @override
+  String get potEffectNow =>
+      'The first contribution is subtracted from “can spend” now.';
+
+  @override
+  String get potEffectLater =>
+      'The first contribution comes from the next payout.';
+
+  @override
+  String potEffectReached(String date) {
+    return 'Expected: $date';
+  }
+
+  @override
+  String cushionEffectFull(String date) {
+    return 'Expected full: $date';
+  }
+
+  @override
+  String get potEffectIf => 'If every payout has enough for it.';
+
+  @override
+  String get splitTitle => 'Where does it go?';
+
+  @override
+  String splitTo(String account) {
+    return 'Transfer to $account';
+  }
+
+  @override
+  String get splitMoved => 'Moved to savings';
+
+  @override
+  String splitFrom(String account, String date) {
+    return 'From $account, $date';
+  }
+
+  @override
+  String splitNotYet(String amount) {
+    return '$amount not set aside yet';
+  }
+
+  @override
+  String get splitLeft => 'Left to share out';
+
+  @override
+  String splitMissing(String amount) {
+    return 'Share out $amount more.';
+  }
+
+  @override
+  String splitOver(String amount) {
+    return 'It is $amount more than the transfer.';
+  }
+
+  @override
+  String get splitPlain => 'Just a transfer, not for savings';
+
+  @override
+  String get splitSaved => 'The transfer is saved';
+
+  @override
+  String get splitUnconfirmed =>
+      'It may have been saved already. Try again to find out: it will not be saved twice.';
+
+  @override
+  String get entryTransfer => 'Transfer';
+
+  @override
+  String get entryFrom => 'From account';
+
+  @override
+  String get entryTo => 'To account';
+
+  @override
+  String get entryTransferSave => 'Save the transfer';
+
+  @override
+  String get entrySameAccount => 'Choose two different accounts.';
+
+  @override
+  String get entryOneAccount =>
+      'Add another account first: a transfer needs two.';
+
+  @override
+  String get entryTransferNote =>
+      'Vektor does not move money: record what you have moved in your bank.';
+
+  @override
+  String get entryTransferOnline => 'A transfer needs a connection.';
+
+  @override
+  String feedNotYet(String name) {
+    return '$name: not set aside yet';
+  }
+
+  @override
+  String feedNotOnTrack(String name) {
+    return '$name: not on track';
+  }
+
+  @override
+  String get feedOpenPot => 'Open the savings pot';
+
+  @override
+  String feedAboveBalance(String amount) {
+    return 'Set aside more than is in the account: $amount';
+  }
+
+  @override
+  String feedAboveBalanceText(String account) {
+    return '$account: enter its balance, or record a transfer to it. If the money was spent from a savings pot, that cannot be recorded yet, it will come later.';
+  }
+
+  @override
+  String payoutGoalReached(String name) {
+    return '$name: reached';
+  }
+
+  @override
+  String get payoutCushionFull => 'Cushion full';
+
+  @override
+  String payoutAccumulated(String amount) {
+    return '$amount after this payout';
+  }
+
+  @override
+  String get transactionToSavings => 'set aside';
+
+  @override
+  String get planUndoHasMoney =>
+      'The plan has changed on another device, a new period has begun, or there is money in it already.';
+
+  @override
+  String get savingsUnnamed => 'Savings pot';
+
+  @override
+  String get splitOpen => 'Open the transaction';
+
+  @override
+  String planPotBy(String date) {
+    return 'by $date';
+  }
+
+  @override
+  String planPotAsap(String amount) {
+    return 'as early as possible, $amount with each payout';
+  }
+
+  @override
+  String get potReachedNew => 'No contributions are needed.';
+
+  @override
+  String get potDelete => 'Delete the savings pot';
+
+  @override
+  String get cushionDelete => 'Delete the cushion';
+
+  @override
+  String get potDeleteLater =>
+      'This cannot be deleted yet, and its opening amount cannot be corrected. It will come later.';
+
+  @override
+  String get potOpeningFix =>
+      'To correct the opening amount, delete this and add it again.';
+
+  @override
+  String get potLeaveWarning => 'It may have been added already';
+
+  @override
+  String get transferLeaveWarning => 'The transfer may have been saved already';
+
+  @override
+  String get transferLeaveWarningText =>
+      'Check the history of the account when there is a connection.';
 }

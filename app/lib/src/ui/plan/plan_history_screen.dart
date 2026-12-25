@@ -12,6 +12,7 @@ import '../day_text.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/history_road.dart';
+import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import 'plan_item_text.dart';
 import 'undo_screen.dart';
@@ -77,7 +78,9 @@ class PlanHistoryScreen extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final isLoaded = data.isLoaded;
     // Until then the closed periods are not known.
-    final undoable = isLoaded ? _undoable(rows, periods) : const <String>{};
+    final undoable = isLoaded
+        ? undoableVersions(rows, periods)
+        : const <String>{};
     final known = [
       for (final row in rows)
         if (planDataName(texts, row.version.data ?? row.was) case final name?)
@@ -126,7 +129,8 @@ class PlanHistoryScreen extends StatelessWidget {
     Widget? action,
   ) {
     final texts = AppLocalizations.of(context);
-    final (:version, :was, :reason, :madeAt, itemId: _, seq: _) = row;
+    final (:version, :was, :goalDates, :reason, :madeAt, itemId: _, seq: _) =
+        row;
     final PlanVersion(:kind, data: became, :effectiveFrom) = version;
     final List<Account> accounts = shown.accounts;
     final today = dayOf(shown.now);
@@ -152,22 +156,39 @@ class PlanHistoryScreen extends StatelessWidget {
       value: change != null || only == null
           ? null
           : planDataText(context, only, accounts, today),
+      dates: _datesOf(context, goalDates, today),
       text: reason == null ? null : texts.planReasonSaid(reason),
       action: action,
       isMuted: kind == PlanVersionKind.undo,
     );
   }
 
-  /// The ids of the versions that can be undone: the last one of each item, when
-  /// no period was closed after it.
-  static Set<String> _undoable(List<PlanRow> rows, List<Period> periods) {
-    final closings = [for (final period in periods) ?period.closedAt]..sort();
-    final madeAt = {for (final row in rows) row.version.id: row.madeAt};
+  /// When the goal is reached. Null when that has not changed.
+  static RoadChange? _datesOf(
+    BuildContext context,
+    GoalDates? dates,
+    LocalDate today,
+  ) {
+    if (dates case GoalDates(:final before?, :final after?)) {
+      final was = forecastText(context, before, today: today);
+      final became = forecastText(context, after, today: today);
 
-    return {
-      for (final item in planItemsOf(rows))
-        if (item.made.lastOrNull case PlanVersion(:final id))
-          if (closings.isEmpty || madeAt[id]!.isAfter(closings.last)) id,
-    };
+      return was == became ? null : (was: was, became: became);
+    }
+
+    return null;
   }
+}
+
+/// The ids of the versions that can be undone: the last one of each item, when
+/// no period was closed after it.
+Set<String> undoableVersions(List<PlanRow> rows, List<Period> periods) {
+  final closings = [for (final period in periods) ?period.closedAt]..sort();
+  final madeAt = {for (final row in rows) row.version.id: row.madeAt};
+
+  return {
+    for (final item in planItemsOf(rows))
+      if (item.made.lastOrNull case PlanVersion(:final id))
+        if (closings.isEmpty || madeAt[id]!.isAfter(closings.last)) id,
+  };
 }

@@ -2445,18 +2445,6 @@ abstract class AppLocalizations {
   /// **'At least 1 closed period needed.'**
   String get everydayNoDataText;
 
-  /// No description provided for @savingsSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'The savings will be here soon'**
-  String get savingsSoon;
-
-  /// No description provided for @savingsSoonText.
-  ///
-  /// In en, this message translates to:
-  /// **'Goals, the emergency cushion and what goes into them.'**
-  String get savingsSoonText;
-
   /// No description provided for @incomeExpected.
   ///
   /// In en, this message translates to:
@@ -3289,7 +3277,7 @@ abstract class AppLocalizations {
   /// No description provided for @transferLockedText.
   ///
   /// In en, this message translates to:
-  /// **'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.'**
+  /// **'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.'**
   String get transferLockedText;
 
   /// No description provided for @transferLockedAlone.
@@ -4010,6 +3998,798 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From {date}'**
   String planUndoFrom(String date);
+
+  /// No description provided for @savingsNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings pots and the cushion need a savings account'**
+  String get savingsNoAccount;
+
+  /// No description provided for @savingsNoAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'The money for them is kept there, apart from what you spend every day.'**
+  String get savingsNoAccountText;
+
+  /// No description provided for @savingsCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a savings account'**
+  String get savingsCreateAccount;
+
+  /// No description provided for @savingsNoPots.
+  ///
+  /// In en, this message translates to:
+  /// **'No savings pots yet'**
+  String get savingsNoPots;
+
+  /// No description provided for @savingsNoPotsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for something by a date or as early as possible. The cushion is for what cannot be planned.'**
+  String get savingsNoPotsText;
+
+  /// No description provided for @savingsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a savings pot'**
+  String get savingsAdd;
+
+  /// No description provided for @savingsCushionSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the emergency cushion'**
+  String get savingsCushionSetUp;
+
+  /// No description provided for @savingsCushion.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency cushion'**
+  String get savingsCushion;
+
+  /// No description provided for @savingsTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside'**
+  String get savingsTotal;
+
+  /// No description provided for @savingsTotalOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on {account}'**
+  String savingsTotalOn(String amount, String account);
+
+  /// No description provided for @savingsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'of {size}'**
+  String savingsOf(String size);
+
+  /// No description provided for @savingsBuilding.
+  ///
+  /// In en, this message translates to:
+  /// **'building'**
+  String get savingsBuilding;
+
+  /// No description provided for @savingsNotOnTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'not on track'**
+  String get savingsNotOnTrack;
+
+  /// No description provided for @savingsReached.
+  ///
+  /// In en, this message translates to:
+  /// **'reached'**
+  String get savingsReached;
+
+  /// No description provided for @savingsDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'deadline passed'**
+  String get savingsDeadline;
+
+  /// No description provided for @savingsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'full'**
+  String get savingsFull;
+
+  /// No description provided for @savingsRecovering.
+  ///
+  /// In en, this message translates to:
+  /// **'recovering'**
+  String get savingsRecovering;
+
+  /// No description provided for @savingsThisPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} this period'**
+  String savingsThisPeriod(String amount);
+
+  /// No description provided for @savingsNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'not set aside yet'**
+  String get savingsNotYet;
+
+  /// No description provided for @savingsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside'**
+  String get savingsDone;
+
+  /// No description provided for @savingsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left to set aside'**
+  String savingsLeft(String amount);
+
+  /// No description provided for @savingsNeededBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed by {date}'**
+  String savingsNeededBy(String date);
+
+  /// No description provided for @savingsReachedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {dates}'**
+  String savingsReachedOn(String dates);
+
+  /// No description provided for @savingsFullOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected full: {dates}'**
+  String savingsFullOn(String dates);
+
+  /// No description provided for @savingsDateBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, also if income is cautious'**
+  String savingsDateBoth(String date);
+
+  /// No description provided for @savingsDatesApart.
+  ///
+  /// In en, this message translates to:
+  /// **'{usual}, if income is cautious {cautious}'**
+  String savingsDatesApart(String usual, String cautious);
+
+  /// No description provided for @savingsFar.
+  ///
+  /// In en, this message translates to:
+  /// **'not earlier than in 12 payouts'**
+  String get savingsFar;
+
+  /// No description provided for @savingsOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings can be changed only with a connection.'**
+  String get savingsOffline;
+
+  /// No description provided for @potByDate.
+  ///
+  /// In en, this message translates to:
+  /// **'By {date}'**
+  String potByDate(String date);
+
+  /// No description provided for @potAsap.
+  ///
+  /// In en, this message translates to:
+  /// **'As early as possible'**
+  String get potAsap;
+
+  /// No description provided for @potAccumulated.
+  ///
+  /// In en, this message translates to:
+  /// **'Accumulated'**
+  String get potAccumulated;
+
+  /// No description provided for @potOnTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'On track for {date}'**
+  String potOnTrack(String date);
+
+  /// No description provided for @potNotOnTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on track for {date}'**
+  String potNotOnTrack(String date);
+
+  /// No description provided for @potShortfall.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious, {left} of the {date} payout is left for this pot, and it needs {amount}.'**
+  String potShortfall(String left, String date, String amount);
+
+  /// No description provided for @potNoPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'No payout comes before this date.'**
+  String get potNoPayout;
+
+  /// No description provided for @potMoveDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the date'**
+  String get potMoveDate;
+
+  /// No description provided for @potReduce.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce the amount'**
+  String get potReduce;
+
+  /// No description provided for @potReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings pot is full'**
+  String get potReached;
+
+  /// No description provided for @potReachedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions have stopped. The money waits for the purchase. Spending from a savings pot cannot be recorded yet, it will come later.'**
+  String get potReachedText;
+
+  /// No description provided for @potDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline passed, {amount} of {size} reached'**
+  String potDeadline(String amount, String size);
+
+  /// No description provided for @potDeadlineText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions are 0 until you choose what to do next.'**
+  String get potDeadlineText;
+
+  /// No description provided for @potNewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new date'**
+  String get potNewDate;
+
+  /// No description provided for @potGoOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as early as possible'**
+  String get potGoOn;
+
+  /// No description provided for @cushionFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The cushion is full'**
+  String get cushionFull;
+
+  /// No description provided for @cushionFullText.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributions continue, it grows without a limit.'**
+  String get cushionFullText;
+
+  /// No description provided for @potPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'This period'**
+  String get potPeriod;
+
+  /// No description provided for @potPeriodState.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}, {state}'**
+  String potPeriodState(String amount, String state);
+
+  /// No description provided for @potStartsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'from the next payout on'**
+  String get potStartsLater;
+
+  /// No description provided for @potPayoutsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Payouts left'**
+  String get potPayoutsLeft;
+
+  /// No description provided for @potReachedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected'**
+  String get potReachedOn;
+
+  /// No description provided for @cushionFullOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected full'**
+  String get cushionFullOn;
+
+  /// No description provided for @potRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the transfer'**
+  String get potRecord;
+
+  /// No description provided for @potRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'First move the money in your bank, then record it here.'**
+  String get potRecordHint;
+
+  /// No description provided for @potEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get potEdit;
+
+  /// No description provided for @potGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This savings pot is not in the plan any more'**
+  String get potGone;
+
+  /// No description provided for @potHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been set aside yet.'**
+  String get potHistoryEmpty;
+
+  /// No description provided for @potTransferFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer from {account}'**
+  String potTransferFrom(String account);
+
+  /// No description provided for @potTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get potTransfer;
+
+  /// No description provided for @potOpeningAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening amount'**
+  String get potOpeningAmount;
+
+  /// No description provided for @potOtherChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Another change'**
+  String get potOtherChange;
+
+  /// No description provided for @potChangeSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change where it goes'**
+  String get potChangeSplit;
+
+  /// No description provided for @potChangeSplitOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Change where it goes, {date}'**
+  String potChangeSplitOf(String date);
+
+  /// No description provided for @potNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New savings pot'**
+  String get potNew;
+
+  /// No description provided for @potEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the savings pot'**
+  String get potEditTitle;
+
+  /// No description provided for @cushionEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the cushion'**
+  String get cushionEditTitle;
+
+  /// No description provided for @potAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'How much you need'**
+  String get potAmount;
+
+  /// No description provided for @potKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get potKind;
+
+  /// No description provided for @potKindDate.
+  ///
+  /// In en, this message translates to:
+  /// **'By a date'**
+  String get potKindDate;
+
+  /// No description provided for @potDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed by'**
+  String get potDate;
+
+  /// No description provided for @potDateMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the date.'**
+  String get potDateMissing;
+
+  /// No description provided for @potDatePassed.
+  ///
+  /// In en, this message translates to:
+  /// **'This date has passed. Choose a date in the future.'**
+  String get potDatePassed;
+
+  /// No description provided for @potEach.
+  ///
+  /// In en, this message translates to:
+  /// **'With each payout'**
+  String get potEach;
+
+  /// No description provided for @potEachMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter what to set aside with each payout.'**
+  String get potEachMissing;
+
+  /// No description provided for @potOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside already'**
+  String get potOpening;
+
+  /// No description provided for @potOpeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What is on this account for it now. It does not change “can spend”. It can be corrected only until the first transfer: delete and add again.'**
+  String get potOpeningHint;
+
+  /// No description provided for @potOpeningRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not that much free money on this account.'**
+  String get potOpeningRefused;
+
+  /// No description provided for @potAddIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the savings pot'**
+  String get potAddIt;
+
+  /// No description provided for @cushionWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'For what cannot be planned'**
+  String get cushionWhat;
+
+  /// No description provided for @cushionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get cushionSize;
+
+  /// No description provided for @cushionSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the cushion'**
+  String get cushionSave;
+
+  /// No description provided for @cushionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Three periods of your plan are {amount}'**
+  String cushionHint(String amount);
+
+  /// No description provided for @cushionHintText.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandatory payments, everyday spending, people and the unexpected.'**
+  String get cushionHintText;
+
+  /// No description provided for @cushionUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it as the size'**
+  String get cushionUse;
+
+  /// No description provided for @cushionEachHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It continues after the cushion is full.'**
+  String get cushionEachHint;
+
+  /// No description provided for @potEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} with each payout'**
+  String potEffect(String amount);
+
+  /// No description provided for @potEffectWas.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} with each payout instead of {was}'**
+  String potEffectWas(String amount, String was);
+
+  /// No description provided for @potEffectNow.
+  ///
+  /// In en, this message translates to:
+  /// **'The first contribution is subtracted from “can spend” now.'**
+  String get potEffectNow;
+
+  /// No description provided for @potEffectLater.
+  ///
+  /// In en, this message translates to:
+  /// **'The first contribution comes from the next payout.'**
+  String get potEffectLater;
+
+  /// No description provided for @potEffectReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {date}'**
+  String potEffectReached(String date);
+
+  /// No description provided for @cushionEffectFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected full: {date}'**
+  String cushionEffectFull(String date);
+
+  /// No description provided for @potEffectIf.
+  ///
+  /// In en, this message translates to:
+  /// **'If every payout has enough for it.'**
+  String get potEffectIf;
+
+  /// No description provided for @splitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where does it go?'**
+  String get splitTitle;
+
+  /// No description provided for @splitTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to {account}'**
+  String splitTo(String account);
+
+  /// No description provided for @splitMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to savings'**
+  String get splitMoved;
+
+  /// No description provided for @splitFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {account}, {date}'**
+  String splitFrom(String account, String date);
+
+  /// No description provided for @splitNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} not set aside yet'**
+  String splitNotYet(String amount);
+
+  /// No description provided for @splitLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to share out'**
+  String get splitLeft;
+
+  /// No description provided for @splitMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Share out {amount} more.'**
+  String splitMissing(String amount);
+
+  /// No description provided for @splitOver.
+  ///
+  /// In en, this message translates to:
+  /// **'It is {amount} more than the transfer.'**
+  String splitOver(String amount);
+
+  /// No description provided for @splitPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Just a transfer, not for savings'**
+  String get splitPlain;
+
+  /// No description provided for @splitSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer is saved'**
+  String get splitSaved;
+
+  /// No description provided for @splitUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been saved already. Try again to find out: it will not be saved twice.'**
+  String get splitUnconfirmed;
+
+  /// No description provided for @entryTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get entryTransfer;
+
+  /// No description provided for @entryFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From account'**
+  String get entryFrom;
+
+  /// No description provided for @entryTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To account'**
+  String get entryTo;
+
+  /// No description provided for @entryTransferSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the transfer'**
+  String get entryTransferSave;
+
+  /// No description provided for @entrySameAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two different accounts.'**
+  String get entrySameAccount;
+
+  /// No description provided for @entryOneAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another account first: a transfer needs two.'**
+  String get entryOneAccount;
+
+  /// No description provided for @entryTransferNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor does not move money: record what you have moved in your bank.'**
+  String get entryTransferNote;
+
+  /// No description provided for @entryTransferOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'A transfer needs a connection.'**
+  String get entryTransferOnline;
+
+  /// No description provided for @feedNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: not set aside yet'**
+  String feedNotYet(String name);
+
+  /// No description provided for @feedNotOnTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: not on track'**
+  String feedNotOnTrack(String name);
+
+  /// No description provided for @feedOpenPot.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the savings pot'**
+  String get feedOpenPot;
+
+  /// No description provided for @feedAboveBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside more than is in the account: {amount}'**
+  String feedAboveBalance(String amount);
+
+  /// No description provided for @feedAboveBalanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}: enter its balance, or record a transfer to it. If the money was spent from a savings pot, that cannot be recorded yet, it will come later.'**
+  String feedAboveBalanceText(String account);
+
+  /// No description provided for @payoutGoalReached.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: reached'**
+  String payoutGoalReached(String name);
+
+  /// No description provided for @payoutCushionFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Cushion full'**
+  String get payoutCushionFull;
+
+  /// No description provided for @payoutAccumulated.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} after this payout'**
+  String payoutAccumulated(String amount);
+
+  /// No description provided for @transactionToSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'set aside'**
+  String get transactionToSavings;
+
+  /// No description provided for @planUndoHasMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan has changed on another device, a new period has begun, or there is money in it already.'**
+  String get planUndoHasMoney;
+
+  /// No description provided for @savingsUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings pot'**
+  String get savingsUnnamed;
+
+  /// No description provided for @splitOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the transaction'**
+  String get splitOpen;
+
+  /// No description provided for @planPotBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {date}'**
+  String planPotBy(String date);
+
+  /// No description provided for @planPotAsap.
+  ///
+  /// In en, this message translates to:
+  /// **'as early as possible, {amount} with each payout'**
+  String planPotAsap(String amount);
+
+  /// No description provided for @potReachedNew.
+  ///
+  /// In en, this message translates to:
+  /// **'No contributions are needed.'**
+  String get potReachedNew;
+
+  /// No description provided for @potDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the savings pot'**
+  String get potDelete;
+
+  /// No description provided for @cushionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the cushion'**
+  String get cushionDelete;
+
+  /// No description provided for @potDeleteLater.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be deleted yet, and its opening amount cannot be corrected. It will come later.'**
+  String get potDeleteLater;
+
+  /// No description provided for @potOpeningFix.
+  ///
+  /// In en, this message translates to:
+  /// **'To correct the opening amount, delete this and add it again.'**
+  String get potOpeningFix;
+
+  /// No description provided for @potLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been added already'**
+  String get potLeaveWarning;
+
+  /// No description provided for @transferLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer may have been saved already'**
+  String get transferLeaveWarning;
+
+  /// No description provided for @transferLeaveWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the history of the account when there is a connection.'**
+  String get transferLeaveWarningText;
 }
 
 class _AppLocalizationsDelegate

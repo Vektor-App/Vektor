@@ -87,6 +87,7 @@ String purposeText(
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
+  ToSavings() => texts.transactionToSavings,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   null => texts.transactionToReview,

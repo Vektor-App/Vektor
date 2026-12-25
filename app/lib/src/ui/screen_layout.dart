@@ -207,7 +207,11 @@ class MainButton extends StatelessWidget {
       style: isDestructive
           ? controlStyle(scheme, content: scheme.onError, fill: scheme.error)
           : null,
-      child: Text(label, textAlign: TextAlign.center),
+      // Two lines of a large font are higher than the button.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.inline),
+        child: Text(label, textAlign: TextAlign.center),
+      ),
     );
   }
 }

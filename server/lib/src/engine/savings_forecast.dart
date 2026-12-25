@@ -143,7 +143,7 @@ class _Path {
 
   final Map<String, Money> saved;
 
-  /// When each one got to its amount first.
+  /// When each one gets to its amount, which can grow on the way.
   final dates = <String, LocalDate>{};
 
   /// Those that had it before the first payout, which can be today too.
@@ -157,7 +157,12 @@ class _Path {
       final size = SavingsLedger.sizeOf(plan.items[id]!);
       saved[id] = saved[id]! + amount;
 
-      if (saved[id]!.minor >= size.minor) dates[id] ??= payout;
+      if (saved[id]!.minor >= size.minor) {
+        dates[id] ??= payout;
+      } else {
+        dates.remove(id);
+        fullBefore.remove(id);
+      }
     }
   }
 

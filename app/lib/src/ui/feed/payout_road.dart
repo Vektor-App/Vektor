@@ -7,6 +7,7 @@ import '../money_text.dart';
 import '../payout/corridor_line.dart';
 import '../payout/payout_text.dart';
 import '../pill.dart';
+import '../savings/savings_text.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../whole_words.dart';
@@ -20,6 +21,7 @@ const _nodeSize = 28.0;
 class PayoutRoad extends StatefulWidget {
   const PayoutRoad({
     required this.payouts,
+    required this.plan,
     required this.today,
     required this.isDelayed,
     required this.onOpen,
@@ -28,6 +30,7 @@ class PayoutRoad extends StatefulWidget {
 
   /// At least one.
   final List<PayoutView> payouts;
+  final List<PlanItem> plan;
 
   /// Of the user.
   final LocalDate today;
@@ -54,7 +57,7 @@ class _PayoutRoadState extends State<PayoutRoad> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final PayoutRoad(:payouts, :today, :isDelayed, :onOpen) = widget;
+    final PayoutRoad(:payouts, :plan, :today, :isDelayed, :onOpen) = widget;
     final style = textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700);
     final days = [
       for (final PayoutView(:expectedDate) in payouts)
@@ -94,6 +97,7 @@ class _PayoutRoadState extends State<PayoutRoad> {
             for (final (i, payout) in payouts.indexed)
               _Stop(
                 payout: payout,
+                plan: plan,
                 day: days[i],
                 column: column,
                 style: style,
@@ -113,6 +117,7 @@ class _PayoutRoadState extends State<PayoutRoad> {
 class _Stop extends StatelessWidget {
   const _Stop({
     required this.payout,
+    required this.plan,
     required this.day,
     required this.column,
     required this.style,
@@ -129,6 +134,7 @@ class _Stop extends StatelessWidget {
   static const _top = 11.0;
 
   final PayoutView payout;
+  final List<PlanItem> plan;
   final String day;
 
   /// From `corridorColumn`.
@@ -220,6 +226,15 @@ class _Stop extends StatelessWidget {
                                     tone: Tone.bad,
                                   ),
                                 ),
+                              for (final mark in marks)
+                                if (savingsMarkOf(texts, mark, plan) case (
+                                  :final label,
+                                  accumulated: _,
+                                ))
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Pill(label: label, tone: Tone.ok),
+                                  ),
                               if (income.usual.minor == 0)
                                 Text(
                                   texts.payoutIncomeZero,

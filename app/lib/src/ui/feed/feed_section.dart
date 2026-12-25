@@ -10,11 +10,13 @@ import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_list.dart';
 import '../app_card.dart';
+import '../control.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
 import '../history/joined_notes.dart';
 import '../history/history_screen.dart';
+import '../money_text.dart';
 import '../payment/payment_expense.dart';
 import '../payment/payment_screen.dart';
 import '../payment/suggested_payment.dart';
@@ -23,11 +25,14 @@ import '../plan/line_card.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../read_whole.dart';
+import '../savings/pot_screen.dart';
+import '../savings/savings_text.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../whole_words.dart';
 import 'balance_text.dart';
 import 'breakdown_screen.dart';
 import 'can_spend.dart';
@@ -220,6 +225,8 @@ class FeedSection extends StatelessWidget {
         final today = dayOf(now);
         final day = PayoutDay.of(canSpend, today);
 
+        final savings = {for (final view in feed.savings) view.target: view};
+
         final top = [
           ?offline,
           // What was entered is not in the numbers.
@@ -245,6 +252,29 @@ class FeedSection extends StatelessWidget {
           // Until the queue is here too, there is nothing to open.
           if (current.reviewCount > 0 && data.isLoaded)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
+          for (final warning in feed.warnings)
+            if (warning case NotOnTrack(:final goalId))
+              if (savings[SavingsTarget.goal(goalId)] case final view?)
+                WarningBlock(
+                  tone: Tone.bad,
+                  title: texts.feedNotOnTrack(
+                    targetName(texts, items, view.target),
+                  ),
+                  text: shortfallText(context, view.shortfall, today: today),
+                  actions: [
+                    TextButton(
+                      onPressed: () => open(
+                        PotScreen(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                          itemId: view.itemId,
+                        ),
+                      ),
+                      child: Text(texts.feedOpenPot),
+                    ),
+                  ],
+                ),
           if (day == PayoutDay.today)
             WarningBlock(
               tone: Tone.info,
@@ -290,6 +320,32 @@ class FeedSection extends StatelessWidget {
               );
         final balances = _Balances(
           accounts: accounts,
+          aboveBalance: {
+            for (final warning in feed.warnings)
+              if (warning case SetAsideMoreThanBalance(
+                :final accountId,
+                :final amount,
+              ))
+                accountId: amount,
+          },
+          undeposited: [
+            for (final warning in feed.warnings)
+              if (warning case Undeposited(:final target, :final amount))
+                if (savings[target] case SavingsView(:final accountId))
+                  _Undeposited(
+                    name: targetName(texts, items, target),
+                    amount: amount,
+                    onTap: () => openTransfer(
+                      context,
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      toId: accountId,
+                      target: target,
+                      amount: amount,
+                    ),
+                  ),
+          ],
           balances: {
             for (final balance in current.balances) balance.accountId: balance,
           },
@@ -316,6 +372,7 @@ class FeedSection extends StatelessWidget {
             ? null
             : PayoutRoad(
                 payouts: payouts,
+                plan: items,
                 today: today,
                 isDelayed: day == PayoutDay.delayed,
                 onOpen: (payout) => open(
@@ -487,6 +544,8 @@ class _Balances extends StatelessWidget {
   const _Balances({
     required this.accounts,
     required this.balances,
+    required this.aboveBalance,
+    required this.undeposited,
     required this.now,
     required this.timeZone,
     required this.onOpen,
@@ -495,6 +554,12 @@ class _Balances extends StatelessWidget {
 
   final List<Account> accounts;
   final Map<String, BalanceView> balances;
+
+  /// What is set aside on an account beyond its balance, by its id.
+  final Map<String, Money> aboveBalance;
+
+  /// The contributions that are not set aside yet.
+  final List<Widget> undeposited;
   final DateTime now;
   final String timeZone;
 
@@ -515,15 +580,18 @@ class _Balances extends StatelessWidget {
           for (final account in accounts)
             if (account.type == type)
               _row(context, account, balances[account.id]),
+        ...undeposited,
       ],
     ),
   );
 
   Widget _row(BuildContext context, Account account, BalanceView? balance) {
     final texts = AppLocalizations.of(context);
-    final warning = balance == null
-        ? null
-        : oldBalanceText(context, balance, now, timeZone);
+    final warnings = [
+      if (balance != null) ?oldBalanceText(context, balance, now, timeZone),
+      if (aboveBalance[account.id] case final amount?)
+        texts.feedAboveBalance(moneyText(context, amount)),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,9 +603,9 @@ class _Balances extends StatelessWidget {
           text: balance == null
               ? null
               : balanceText(context, balance, now, timeZone),
-          warning: warning,
+          warning: warnings.isEmpty ? null : warnings.join('\n'),
         ),
-        if (warning != null)
+        if (warnings.isNotEmpty)
           TextButton(
             onPressed: () => onEnter(account),
             child: Text(
@@ -546,6 +614,64 @@ class _Balances extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A contribution of this period that is not set aside yet. Opens the entry of
+/// its transfer.
+class _Undeposited extends StatelessWidget {
+  const _Undeposited({
+    required this.name,
+    required this.amount,
+    required this.onTap,
+  });
+
+  final String name;
+  final Money amount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final style = textTheme.bodyMedium!;
+
+    return Control(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppCard.rowPadding,
+        vertical: AppSpace.betweenCards,
+      ),
+      style: controlStyle(
+        colorScheme,
+        content: colorScheme.onSurface,
+        fill: Tone.warn.colors(context).background,
+      ),
+      child: Row(
+        spacing: AppSpace.inline,
+        children: [
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpace.inline,
+              children: [
+                WholeWords(
+                  AppLocalizations.of(context).feedNotYet(name),
+                  style: style,
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    moneyText(context, amount),
+                    style: style.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 24),
+        ],
+      ),
     );
   }
 }

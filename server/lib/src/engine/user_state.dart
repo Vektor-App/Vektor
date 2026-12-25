@@ -156,9 +156,9 @@ class UserState {
     ];
   }
 
-  /// The same data with [item] in the plan, instead of the one with its id. The
-  /// items stay in the order of their ids.
-  UserState withPlanItem(PlanItem item) => UserState(
+  /// The same data with [item] in the plan, instead of the one with its id, and
+  /// with [event]. The items stay in the order of their ids.
+  UserState withPlanItem(PlanItem item, [SavingsEvent? event]) => UserState(
     rev: rev,
     currency: currency,
     timeZone: timeZone,
@@ -178,7 +178,7 @@ class UserState {
     deviations: deviations,
     dismissedPairs: dismissedPairs,
     reserveEntries: reserveEntries,
-    savingsEvents: savingsEvents,
+    savingsEvents: [...savingsEvents, ?event],
   );
 
   /// Of a possible duplicate only the transaction that came first counts until
@@ -423,7 +423,14 @@ class Deposit {
       splits.where((split) => split.target == target).firstOrNull?.amount;
 }
 
-enum SavingsEventKind { spent, withdrawal, cancel, move, deadlinePassed }
+enum SavingsEventKind {
+  opening,
+  spent,
+  withdrawal,
+  cancel,
+  move,
+  deadlinePassed,
+}
 
 class SavingsEvent {
   const SavingsEvent({

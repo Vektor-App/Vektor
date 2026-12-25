@@ -9,15 +9,16 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
 import '../labeled_field.dart';
+import '../leave_form_screen.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
-import 'leave_account_screen.dart';
 
 class AccountFormScreen extends StatefulWidget {
   const AccountFormScreen({
     required this.data,
     required this.currency,
+    this.type = AccountType.everyday,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class AccountFormScreen extends StatefulWidget {
   /// The primary one.
   final Currency currency;
 
+  /// Is chosen first.
+  final AccountType type;
+
   @override
   State<AccountFormScreen> createState() => _AccountFormScreenState();
 }
@@ -33,7 +37,7 @@ class AccountFormScreen extends StatefulWidget {
 class _AccountFormScreenState extends State<AccountFormScreen> {
   final _balance = TextEditingController();
   final _name = TextEditingController();
-  var _type = AccountType.everyday;
+  late var _type = widget.type;
 
   @override
   void dispose() {
@@ -79,7 +83,10 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
         'name': texts.accountNameRefused,
       },
       unconfirmedText: texts.accountUnconfirmed,
-      unconfirmedLeave: (_) => const LeaveAccountScreen(),
+      unconfirmedLeave: (_) => LeaveFormScreen(
+        warning: texts.accountLeaveWarning,
+        text: texts.accountLeaveWarningText,
+      ),
       builder: (errorOf, submit) => [
         SunBlock(
           child: AmountField(

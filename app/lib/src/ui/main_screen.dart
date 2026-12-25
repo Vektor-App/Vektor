@@ -4,13 +4,12 @@ import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
 import 'control.dart';
-import 'empty_state.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
 import 'plan/plan_section.dart';
 import 'review/review_builder.dart';
 import 'review/review_section.dart';
-import 'section.dart';
+import 'savings/savings_section.dart';
 import 'theme.dart';
 
 /// From this width on, the sections are at the side.
@@ -19,7 +18,7 @@ const _wideFrom = 840.0;
 /// [count] is of what waits there.
 typedef SectionItem = ({IconData icon, String label, int count});
 
-/// The main sections. "Savings" only says what will be there.
+/// The main sections.
 class MainScreen extends StatefulWidget {
   const MainScreen({required this.session, required this.settings, super.key});
 
@@ -74,7 +73,11 @@ class _MainScreenState extends State<MainScreen> {
           currency: settings.primaryCurrency!,
           timeZone: settings.timeZone!,
         ),
-        3 => _soon(texts.savings, texts.savingsSoon, texts.savingsSoonText),
+        3 => SavingsSection(
+          data: session.data,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+        ),
         _ => MoreSection(session: session, settings: settings),
       },
     );
@@ -109,12 +112,6 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 }
-
-/// What will be in a section that is not made yet.
-Widget _soon(String section, String title, String text) => Section(
-  title: section,
-  child: EmptyState(title: title, text: text),
-);
 
 /// The sections on a phone.
 class BottomBar extends StatelessWidget {

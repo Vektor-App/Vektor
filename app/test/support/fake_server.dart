@@ -92,6 +92,10 @@ class FakeServer {
   final periods = <Map<String, Object?>>[];
   final reserveEntries = <Map<String, Object?>>[];
 
+  /// The rows of the transfers by id, and of what else has changed the savings.
+  final transfers = <String, Map<String, Object?>>{};
+  final savingsEvents = <Map<String, Object?>>[];
+
   /// The rows of the "review" queue by id, see [addToReview].
   final reviewItems = <String, Map<String, Object?>>{};
 
@@ -263,6 +267,46 @@ class FakeServer {
     });
   }
 
+  /// Only the side that is seen, of the transaction [debitId]. Gives the id.
+  String addTransfer(
+    String debitId,
+    Assignment assignment, {
+    String? otherAccountId,
+  }) {
+    final id =
+        '00000000-0000-4000-b003-${'${transfers.length}'.padLeft(12, '0')}';
+    transfers[id] = {
+      'id': id,
+      'debit_tx': debitId,
+      'credit_tx': null,
+      'other_account': otherAccountId,
+      'assignment': assignment.toJson(),
+      'by_rule': false,
+    };
+    transactions[debitId]!['transfer_id'] = id;
+
+    return id;
+  }
+
+  /// What was in the savings at the start, in minor units.
+  void addOpening(
+    SavingsTarget target,
+    int minor, {
+    String at = '2026-12-02T09:00:00.000Z',
+  }) => savingsEvents.add({
+    'id':
+        '00000000-0000-4000-a004-${'${savingsEvents.length}'.padLeft(12, '0')}',
+    'target': target.toJson(),
+    'kind': 'opening',
+    'amount': minor,
+    'reason': null,
+    'was': 0,
+    'became': minor,
+    'recovery_date': null,
+    'transaction_id': null,
+    'at': at,
+  });
+
   /// Gives the id of the item, [itemId] for another version of it. Without
   /// [data] it is deleted.
   String addPlanVersion(
@@ -272,6 +316,7 @@ class FakeServer {
     String? kind,
     String? reason,
     PlanItemData? was,
+    GoalDates? goalDates,
     String at = '2026-12-24T09:00:00.000Z',
   }) {
     String id(String group) =>
@@ -292,7 +337,7 @@ class FakeServer {
       'reason': reason,
       'data': data?.toJson(),
       'was': was?.toJson(),
-      'goal_dates': null,
+      'goal_dates': goalDates?.toJson(),
       'created_at': at,
     });
 
@@ -432,6 +477,10 @@ class FakeServer {
           _upsert('transactions', id, row),
         for (final row in transactionHistory)
           _upsert('transaction_history', row['id']! as String, row),
+        for (final MapEntry(key: id, value: row) in transfers.entries)
+          _upsert('transfers', id, row),
+        for (final row in savingsEvents)
+          _upsert('savings_events', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in reviewItems.entries)
           _upsert('review_items', id, row),
         for (final id in _deletedAccounts)
@@ -496,7 +545,8 @@ class FakeServer {
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
     'markEveryday' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
-    'assign' => !_isInReview(payload['transactionId']),
+    'assign' =>
+      payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
     'unassign' =>
       !_isInReview(payload['transactionId']) &&
           '${transactions[payload['transactionId']]!['assignment']}' !=
@@ -564,6 +614,15 @@ class FakeServer {
           was: _planItem(payload['itemId'])?.at(LocalDate.parse(from)),
           at: '2026-12-24T12:00:00.000Z',
         );
+        if (payload['opening'] case {'minor': final int minor}) {
+          addOpening(
+            (payload['data']! as Map)['type'] == 'goal'
+                ? SavingsTarget.goal(itemId)
+                : SavingsTarget.cushion,
+            minor,
+            at: '2026-12-24T12:00:00.000Z',
+          );
+        }
         change();
 
         return type == 'addPlanItem' ? {'itemId': itemId} : null;
@@ -631,7 +690,15 @@ class FakeServer {
           at: payload['occurredAt']! as String,
           columns: {if (isLarge) 'kind': 'large'},
         );
-        if (isLarge) addToReview(transactionId);
+        if (payload['assignment'] case final assignment?) {
+          addTransfer(
+            transactionId,
+            Assignment.fromJson(assignment),
+            otherAccountId: payload['otherAccountId'] as String?,
+          );
+        } else if (isLarge) {
+          addToReview(transactionId);
+        }
 
         final otherSide = joinWith;
         if (otherSide != null) join(transactionId, otherSide);
@@ -707,10 +774,12 @@ class FakeServer {
         return null;
       case 'assign':
         final id = payload['transactionId']! as String;
-        review(id, Assignment.fromJson(payload['assignment']));
+        final assignment = Assignment.fromJson(payload['assignment']);
+        review(id, assignment);
         // That of a side is in its transfer.
-        if (transactions[id]!['transfer_id'] != null) {
+        if (transactions[id]!['transfer_id'] case final transferId?) {
           transactions[id]!['assignment'] = null;
+          transfers[transferId]?['assignment'] = assignment.toJson();
         }
         change();
 

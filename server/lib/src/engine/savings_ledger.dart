@@ -163,8 +163,9 @@ abstract final class SavingsLedger {
   }
 
   /// What is in [target], not below 0: the transfers to it and the events.
-  /// With [before] only what was there at the start of that day; a spend that was
-  /// undone after it still counts then, unless [withUndone] is false.
+  /// With [before] only what was there at the start of that day, also the
+  /// opening amount; a spend that was undone after it still counts then, unless
+  /// [withUndone] is false.
   static Money accumulated(
     UserState state,
     SavingsTarget target, {
@@ -174,7 +175,9 @@ abstract final class SavingsLedger {
     final zero = Money(0, state.currency);
     final events = state.savingsEvents.where((event) => event.target == target);
     bool isBefore(SavingsEvent event) =>
-        before == null || state.timeZone.dateOf(event.at).compareTo(before) < 0;
+        before == null ||
+        event.kind == SavingsEventKind.opening ||
+        state.timeZone.dateOf(event.at).compareTo(before) < 0;
     final amount = events
         .where(
           (event) =>
@@ -195,6 +198,15 @@ abstract final class SavingsLedger {
 
     return amount.isNegative ? zero : amount;
   }
+
+  /// The opening amount of a goal or of the cushion, 0 without one.
+  static Money openingOf(UserState state, SavingsTarget target) => state
+      .savingsEvents
+      .where(
+        (event) =>
+            event.target == target && event.kind == SavingsEventKind.opening,
+      )
+      .fold(Money(0, state.currency), (sum, event) => sum + event.amount);
 
   static Money _deposited(
     UserState state,
@@ -355,32 +367,60 @@ abstract final class SavingsLedger {
     final warnings = <SetAsideMoreThanBalance>[];
 
     for (final Account(:id) in state.activeAccounts) {
-      final balance = BalanceCalculator.current(state, id);
-      if (balance == null) continue;
+      final setAside = {
+        for (final SavingsView(:accountId, :target, :accumulated) in savings)
+          if (accountId == id) target: accumulated,
+      };
+      final free = _freeOn(state, id, setAside, reserve);
 
-      final here = savings.where((pot) => pot.accountId == id);
-      final setAside = here.fold(
-        reserve?.accountId == id ? reserve!.amount : zero,
-        (sum, pot) => sum + pot.accumulated,
-      );
-      final asOf = state.timeZone.dateOf(balance.asOf);
-      // The account does not show these transfers yet.
-      final onTheWay = state.deposits
-          .where(
-            (deposit) =>
-                !deposit.isCredited && deposit.date.compareTo(asOf) >= 0,
-          )
-          .expand((deposit) => here.map((pot) => deposit.amountFor(pot.target)))
-          .nonNulls
-          .fold(zero, (sum, amount) => sum + amount);
-      final missing = setAside - balance.available - onTheWay;
-
-      if (setAside.minor > 0 && missing.minor > 0) {
-        warnings.add(SetAsideMoreThanBalance(accountId: id, amount: missing));
+      if (free != null &&
+          free.isNegative &&
+          (setAside.values.any((amount) => amount.minor > 0) ||
+              reserve?.accountId == id && reserve!.amount.minor > 0)) {
+        warnings.add(
+          SetAsideMoreThanBalance(accountId: id, amount: zero - free),
+        );
       }
     }
 
     return warnings;
+  }
+
+  /// What is on the account and is not set aside. Null: its balance is not
+  /// known.
+  static Money? freeOn(UserState state, String accountId, LocalDate today) =>
+      _freeOn(state, accountId, {
+        for (final pot in pots(state, today))
+          if (pot.accountId == accountId) pot.target: pot.accumulated,
+      }, reserve(state, today));
+
+  static Money? _freeOn(
+    UserState state,
+    String accountId,
+    Map<SavingsTarget, Money> setAside,
+    ReserveView? reserve,
+  ) {
+    final balance = BalanceCalculator.current(state, accountId);
+    if (balance == null) return null;
+
+    final zero = Money(0, state.currency);
+    final asOf = state.timeZone.dateOf(balance.asOf);
+    // The account does not show these transfers yet.
+    final onTheWay = state.deposits
+        .where(
+          (deposit) => !deposit.isCredited && deposit.date.compareTo(asOf) >= 0,
+        )
+        .expand((deposit) => setAside.keys.map(deposit.amountFor))
+        .nonNulls
+        .fold(zero, (sum, amount) => sum + amount);
+
+    return [
+      if (reserve?.accountId == accountId) reserve!.amount,
+      ...setAside.values,
+    ].fold<Money>(
+      balance.available + onTheWay,
+      (left, amount) => left - amount,
+    );
   }
 
   /// The expenses "for people and the unexpected" of [period], by date.

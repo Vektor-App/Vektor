@@ -144,6 +144,7 @@ abstract final class StateLoader {
   };
 
   static const _savingsEventKinds = {
+    'opening': SavingsEventKind.opening,
     'spent': SavingsEventKind.spent,
     'withdrawal': SavingsEventKind.withdrawal,
     'cancel': SavingsEventKind.cancel,

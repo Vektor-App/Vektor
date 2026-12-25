@@ -18,10 +18,17 @@ Future<void> captureMain() async {
 
   final client = http.Client();
   final random = SecureRandomSource();
+  final channel = NotificationChannel();
 
   await Capture(
-    openAuth: () => Auth(client, const SystemClock(), random, _deleteCopies),
-    channel: NotificationChannel(),
+    openAuth: () => Auth(
+      client,
+      const SystemClock(),
+      random,
+      _deleteCopies,
+      clearCaught: channel.clear,
+    ),
+    channel: channel,
     parser: openParseRunner(),
   ).run();
 }

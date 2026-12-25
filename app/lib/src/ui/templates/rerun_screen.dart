@@ -30,8 +30,8 @@ class RerunScreen extends StatefulWidget {
   /// Nothing is recorded twice.
   final Future<RerunReport> Function() onRepeat;
 
-  /// Opens the "review" queue.
-  final VoidCallback onReview;
+  /// Opens the "review" queue. Null: it is under the template.
+  final VoidCallback? onReview;
 
   @override
   State<RerunScreen> createState() => _RerunScreenState();
@@ -44,9 +44,9 @@ class _RerunScreenState extends State<RerunScreen> {
     _report = widget.onRepeat()..ignore();
   });
 
-  void _handleReview() {
+  void _handleReview(VoidCallback onReview) {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    widget.onReview();
+    onReview();
   }
 
   @override
@@ -74,8 +74,15 @@ class _RerunScreenState extends State<RerunScreen> {
               MainButton(label: texts.tryAgain, onPressed: _handleRepeat),
             back,
           ] else if (hasReview) ...[
-            MainButton(label: texts.rerunReview, onPressed: _handleReview),
-            TextButton(onPressed: close, child: Text(texts.rerunDone)),
+            MainButton(
+              label: texts.rerunReview,
+              onPressed: switch (widget.onReview) {
+                null => close,
+                final onReview => () => _handleReview(onReview),
+              },
+            ),
+            if (widget.onReview != null)
+              TextButton(onPressed: close, child: Text(texts.rerunDone)),
           ] else
             MainButton(label: texts.rerunDone, onPressed: close),
         ],

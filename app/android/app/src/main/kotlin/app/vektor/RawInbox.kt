@@ -162,6 +162,15 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         }
     }
 
+    /**
+     * Deletes everything that was caught, for the end of a session. What is still
+     * shown is from before [now], so it is not caught again.
+     */
+    fun clear(now: Long) = inTransaction {
+        delete("inbox", null, null)
+        execSQL("UPDATE watched SET since = ?", arrayOf<Any>(now))
+    }
+
     /** The JSON of `SilenceConfig`. */
     fun setSilenceConfig(config: String) = inTransaction {
         execSQL("INSERT OR REPLACE INTO silence (id, config) VALUES (1, ?)", arrayOf(config))

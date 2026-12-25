@@ -435,9 +435,51 @@ class UserData {
   Future<void> removeSample(String id, String sample) =>
       _db.removeSample(id, sample);
 
-  /// Throws what [submit] throws. The [samples] stay on this device.
-  Future<void> saveTemplate(SaveTemplate command, List<String> samples) async =>
-      _db.saveSamples(await _saveTemplate(command), samples);
+  /// Gives the id of the template. Throws what [submit] throws. The [samples]
+  /// stay on this device.
+  Future<String> saveTemplate(
+    SaveTemplate command,
+    List<String> samples,
+  ) async {
+    final id = await _saveTemplate(command);
+    await _db.saveSamples(id, samples);
+
+    return id;
+  }
+
+  /// The app [package] is read with the template [templateId] on this device from
+  /// now on. Its account and what else the user has set for it stay. An app that
+  /// is not read here is left alone. Throws what [submit] throws.
+  Future<void> useTemplate(
+    String templateId, {
+    required String package,
+    required DeviceId device,
+  }) async {
+    final source = await _sourceOf(package, device);
+    if (source == null || source.templateId == templateId) return;
+
+    await submit(
+      SaveNotificationSource(
+        newCommandId(),
+        package: package,
+        appLabel: source.appLabel,
+        templateId: templateId,
+        accountId: source.accountId,
+        silenceDays: source.silenceDays,
+        warningHidden: source.warningHidden,
+      ),
+    );
+  }
+
+  Future<NotificationSource?> _sourceOf(
+    String package,
+    DeviceId device,
+  ) async => (await notificationSources.first)
+      .where(
+        (source) =>
+            source.deviceId == device.value && source.package == package,
+      )
+      .firstOrNull;
 
   /// Saves a template from a file and reads the app with it on this device, for
   /// the account [accountId]. What else the user has set for the app stays.
@@ -451,13 +493,7 @@ class UserData {
     final package = (command.template as NotificationTemplate).package;
     final templateId = await _saveTemplate(command);
     // Only now the replica is as new as the server.
-    final sources = await notificationSources.first;
-    final was = sources
-        .where(
-          (source) =>
-              source.deviceId == device.value && source.package == package,
-        )
-        .firstOrNull;
+    final was = await _sourceOf(package, device);
 
     await submit(
       SaveNotificationSource(
@@ -496,7 +532,8 @@ class UserData {
         Assign(
           expectStatus: ExpectedStatus.waiting,
           otherAccountId: String(),
-        ) => code == DomainErrorCode.alreadyReviewed,
+        ) ||
+        DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
         Unassign() ||

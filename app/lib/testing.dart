@@ -89,6 +89,16 @@ class FakeNotificationChannel implements NotificationChannel {
     _inbox.removeWhere((other) => !packages.contains(other.package));
   }
 
+  /// Instead of [clear].
+  Exception? clearError;
+
+  @override
+  Future<void> clear() async {
+    if (clearError case final error?) throw error;
+
+    _inbox.clear();
+  }
+
   @override
   Future<void> setSilenceConfig(SilenceConfig config) async =>
       silenceConfig = config;

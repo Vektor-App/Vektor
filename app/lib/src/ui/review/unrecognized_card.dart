@@ -21,11 +21,9 @@ class UnrecognizedCard extends StatefulWidget {
     required this.isOwn,
     required this.hasTemplate,
     required this.isBusy,
-    required this.isRunning,
     required this.onTemplate,
     required this.onEnter,
     required this.onDismiss,
-    this.refusal,
     super.key,
   });
 
@@ -44,18 +42,14 @@ class UnrecognizedCard extends StatefulWidget {
   /// An action of any card is on its way.
   final bool isBusy;
 
-  /// It is being dismissed.
-  final bool isRunning;
-
   /// Gets the text. Null: not now.
   final ValueChanged<String>? onTemplate;
-  final VoidCallback onEnter;
 
-  /// Null: not now.
-  final VoidCallback? onDismiss;
+  /// Gets the text, null when it is not here.
+  final ValueChanged<String?> onEnter;
 
-  /// Why it was not dismissed.
-  final Widget? refusal;
+  /// The same. Null: not now.
+  final ValueChanged<String?>? onDismiss;
 
   @override
   State<UnrecognizedCard> createState() => _UnrecognizedCardState();
@@ -75,11 +69,9 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
       :isOwn,
       :hasTemplate,
       :isBusy,
-      :isRunning,
       :onTemplate,
       :onEnter,
       :onDismiss,
-      :refusal,
     ) = widget;
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
@@ -123,7 +115,6 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
                           : texts.unrecognizedElsewhere(item.deviceName)),
                 ),
               if (text != null) Text(texts.unrecognizedHere, style: muted),
-              ?refusal,
               if (text != null)
                 SecondaryButton(
                   label: hasTemplate
@@ -141,14 +132,16 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   TextButton(
-                    onPressed: isBusy ? null : onDismiss,
+                    onPressed: isBusy || onDismiss == null
+                        ? null
+                        : () => onDismiss(text),
                     child: Text(
-                      isRunning ? texts.saving : texts.unrecognizedDismiss,
+                      texts.unrecognizedDismiss,
                       semanticsLabel: '${texts.unrecognizedDismiss}, $origin',
                     ),
                   ),
                   TextButton(
-                    onPressed: isBusy ? null : onEnter,
+                    onPressed: isBusy ? null : () => onEnter(text),
                     child: Text(
                       texts.unrecognizedEnter,
                       semanticsLabel: '${texts.unrecognizedEnter}, $origin',

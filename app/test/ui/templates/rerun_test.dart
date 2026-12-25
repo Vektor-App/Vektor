@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
-import 'package:vektor_app/src/parse/isolate_parse_runner.dart';
-import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/ui/review/review_section.dart';
 import 'package:vektor_app/src/ui/templates/rerun_screen.dart';
 import 'package:vektor_app/src/ui/templates/sample_screen.dart';
@@ -18,15 +16,6 @@ import 'templates_support.dart';
 
 const _spices = 'Shopping 45.00 EUR at SPICE HOUSE';
 
-/// The clock of a widget test does not wait for the isolate.
-class _PatientRunner implements ParseRunner {
-  const _PatientRunner();
-
-  @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) =>
-      const IsolateParseRunner().run(task, const Duration(hours: 1));
-}
-
 String _ref(int number) =>
     '00000000-0000-4000-a009-${'$number'.padLeft(12, '0')}';
 
@@ -38,7 +27,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
   }) {
-    app.parser = const _PatientRunner();
+    app.parser = const PatientRunner();
 
     return openTemplates(
       app,

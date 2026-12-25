@@ -113,7 +113,11 @@ class NotificationIngest {
       await _templateOf(source),
       await _currencyOf(source),
     );
-    if (result is Skipped) return true;
+    if (result is Skipped) {
+      await _countDropped(original);
+
+      return true;
+    }
 
     final parsed = result is Recognized && !await _isRepeated(original)
         ? result.parsed
@@ -164,7 +168,10 @@ class NotificationIngest {
       }
 
       final result = await _read(original, template, currency);
-      if (result is Skipped) await db.deleteOriginal(ref);
+      if (result is Skipped) {
+        await db.deleteOriginal(ref);
+        await _countDropped(original);
+      }
 
       if (result is Recognized && !await _isRepeated(original)) {
         await engine.record(_commandOf(original, result.parsed));
@@ -196,37 +203,39 @@ class NotificationIngest {
     NotificationTemplate? template,
     Currency? currency,
   ) async {
-    final text = original.text;
+    // Also when the template is too slow, or there is none.
+    if (hasOneTimeCode(original.text)) return const Skipped();
+    if (template == null || currency == null) return const Unrecognized();
 
     try {
-      if (template == null || currency == null) {
-        return hasOneTimeCode(text) ? const Skipped() : const Unrecognized();
-      }
-
-      final postedOn = dayOf(
-        inTimeZone(_momentOf(original), await _session.data.timeZone()),
-      );
-
       return await readNotification(
         _parser,
         template,
-        text,
+        original.text,
         currency,
-        postedOn: postedOn,
+        postedOn: await _dayOf(original),
       );
     } on Object {
       return const Unrecognized();
     }
   }
 
+  /// Only the number: the user can see that something was not kept.
+  Future<void> _countDropped(OriginalNotification original) async =>
+      _session.db.countDropped(original.package, await _dayOf(original));
+
+  Future<LocalDate> _dayOf(OriginalNotification original) async =>
+      dayOf(inTimeZone(_momentOf(original), await _session.data.timeZone()));
+
   /// Whether the payment is recorded from the summary of the group, or from the
   /// notification of this summary. It can also be a second payment like it, so
   /// the user decides.
   Future<bool> _isRepeated(OriginalNotification original) async {
+    final moment = _momentOf(original);
     final near = await _session.db
         .watchOriginals(
-          from: original.postedAt.subtract(_sameEvent),
-          until: original.postedAt.add(_sameEvent),
+          from: moment.subtract(_sameEvent),
+          until: moment.add(_sameEvent),
           package: original.package,
         )
         .first;
@@ -235,10 +244,14 @@ class NotificationIngest {
       (other) =>
           other.isRecognized &&
           other.key != original.key &&
-          (other.text.contains(_withoutTitle(original.text)) ||
-              original.text.contains(_withoutTitle(other.text))),
+          (_hasLines(other.text, _withoutTitle(original.text)) ||
+              _hasLines(original.text, _withoutTitle(other.text))),
     );
   }
+
+  /// Whole ones: `Shop` is not `Shopville`.
+  static bool _hasLines(String text, String lines) =>
+      '\n$text\n'.contains('\n$lines\n');
 
   static String _withoutTitle(String text) =>
       text.substring(text.indexOf('\n') + 1);

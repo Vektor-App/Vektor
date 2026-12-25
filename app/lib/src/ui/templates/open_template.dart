@@ -12,14 +12,15 @@ import 'template_screen.dart';
 import 'tried_sample.dart';
 
 /// Opens the [saved] template with its samples and with [sample], when there is
-/// one.
+/// one. See [TemplateScreen.device].
 Future<void> openTemplate(
   BuildContext context, {
   required Session session,
   required Currency currency,
   required SavedTemplate saved,
   required String? appLabel,
-  required VoidCallback onReview,
+  VoidCallback? onReview,
+  DeviceId? device,
   String? sample,
 }) {
   final parser = AppScope.of(context).parser;
@@ -40,6 +41,7 @@ Future<void> openTemplate(
         tried: trySamples(parser, saved.template, samples, currency),
         onRerun: NotificationIngest(session, parser).rerun,
         onReview: onReview,
+        device: device,
       ),
     ),
   );
@@ -54,7 +56,8 @@ Future<Route<void>?> draftRoute(
   required String sample,
   required String? package,
   required String? appLabel,
-  required VoidCallback onReview,
+  VoidCallback? onReview,
+  DeviceId? device,
 }) async {
   final parser = AppScope.of(context).parser;
   final template = await _draft(parser, sample, package ?? '');
@@ -73,6 +76,7 @@ Future<Route<void>?> draftRoute(
       appLabel: appLabel,
       onRerun: NotificationIngest(session, parser).rerun,
       onReview: onReview,
+      device: device,
     ),
   );
 }

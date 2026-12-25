@@ -4,10 +4,13 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:vektor_app/src/capture/notification_ingest.dart';
 import 'package:vektor_app/src/local/auth.dart';
+import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/user_data.dart';
+import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../support/capture_harness.dart';
@@ -219,7 +222,17 @@ void main() {
   });
 
   test('S-1i: no text of a notification leaves the device', () async {
-    const words = ['Grocery', 'SPICE', 'Shopping', 'unusual', '976'];
+    // The last ones are of no dictionary, neither of the banks nor of ours.
+    const words = [
+      'Grocery',
+      'SPICE',
+      'Shopping',
+      'unusual',
+      '976.40',
+      'Zanzibar',
+      'Quokka',
+    ];
+    const sample = 'Quokka purchase 23.60 EUR at Grocery Store. Zanzibar';
     await phone.choose();
     phone.post(purchase);
     phone.post('Shopping 45.00 EUR at SPICE HOUSE', ago: _minute * 4);
@@ -231,9 +244,9 @@ void main() {
       SaveTemplate(
         data.newCommandId(),
         templateId: await phone.templateId,
-        template: CaptureHarness.templateOf(purchase),
+        template: CaptureHarness.templateOf(sample),
       ),
-      [purchase],
+      [sample],
     );
     await phone.ingest.rerun(CaptureHarness.templateOf(purchase));
 
@@ -261,10 +274,16 @@ void main() {
       expect(other['parsed'], isNull);
     }
 
+    // Nothing else is left out: not a header, not an address.
     final rest = [
       for (final request in phone.client.sent)
-        if (!request.contains('"parsed":{')) request,
+        if (request.body.contains('"parsed":{'))
+          '${SentRequest.withoutMerchant(request)}'
+        else
+          '$request',
     ].join('\n');
+    expect(rest, contains('Bearer '));
+    expect(rest, contains('"type":"saveTemplate"'));
     final items =
         '${await phone.serverRows('review_items')}'
         '${await phone.serverRows('templates')}';
@@ -295,27 +314,112 @@ void main() {
 
     expect([for (final one in await data.originals()) one.text], [purchase]);
     expect(phone.client.notifications, hasLength(1));
+    // Not without a word: how many of the app, and on which day.
+    final dropped = await phone.db.select(phone.db.droppedTexts).get();
+    expect({for (final row in dropped) row.package}, {bank});
+    expect(dropped.fold(0, (sum, row) => sum + row.count), 3);
+    expect('${phone.client.sent}', isNot(contains('ropped')));
     for (final file in phone.storage.databases) {
       expect(latin1.decode(file.readAsBytesSync()), isNot(contains('482913')));
     }
   });
 
+  test('a code is not stored when the template takes too long', () async {
+    await phone.choose();
+    // It does not even get to the template.
+    phone.parser.before = () async => throw const ParseTimeout();
+    phone.post('Your code is 482913 for 23.60 EUR');
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+
+    expect(await phone.session.data.originals(), isEmpty);
+    expect(await phone.itemStatuses(), isEmpty);
+  });
+
   test('one that cannot be read does not stop the queue', () async {
     await phone.choose();
-    // The rule never ends on this text.
-    phone.post('${'9' * 1900}!', ago: _minute * 6);
-    // The bank has put a time from the far future into it.
-    phone.post(
-      purchase,
-      ago: const Duration(days: -365 * 9000),
-      key: 'far',
-    );
+    // The reader takes too long, then it fails in a way that nobody knows.
+    final errors = <Object>[const ParseTimeout(), StateError('unknown')];
+    phone.parser.before = () async {
+      if (errors.isNotEmpty) throw errors.removeAt(0);
+    };
+    phone.post(purchase, ago: _minute * 7);
+    phone.post(purchase, ago: _minute * 6);
     phone.post(purchase);
     phone.startCapture();
     await phone.settled();
 
+    expect(errors, isEmpty);
+    expect(await phone.amounts(), [-2360]);
+    expect(await phone.itemStatuses(), ['waiting', 'waiting']);
+  });
+
+  test('one from the far future is recorded once, also when it comes '
+      'again', () async {
+    await phone.choose();
+    void postFar() => phone.post(
+      purchase,
+      ago: const Duration(days: -365 * 5000),
+      key: 'far',
+    );
+    postFar();
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+
+    // The old texts are deleted in between, and this one is from today.
+    phone.clock.advance(const Duration(days: 80));
+    postFar();
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+    expect(phone.client.notifications, hasLength(1));
+    final saved = (await phone.session.data.originals()).single;
+    expect(saved.postedAt.isAfter(phone.now), isFalse);
+
+    phone.clock.advance(const Duration(days: 11));
+    await phone.session.data.purgeOriginals();
+    expect(
+      await phone.db.select(phone.db.originalNotifications).get(),
+      isEmpty,
+    );
+  });
+
+  test('waits in the inbox while the data is not loaded yet', () async {
+    await phone.choose();
+    await phone.app.signOut(confirmedUnsent: true);
+    phone.client.before = (request) async {
+      if (request.url.path == '/v1/sync') throw http.ClientException('offline');
+    };
+    await phone.app.signIn(
+      serverUrl: ServerUrl.parse(CaptureHarness.server),
+      login: phone.login,
+      password: CaptureHarness.password,
+      deviceName: 'Phone',
+    );
+    phone.post(purchase);
+
+    // It is not known yet whether the user has chosen the app.
+    await phone.ingest.drainOnce();
+    expect(phone.channel.isEmpty, isFalse);
+
+    phone.client.before = null;
+    await until(() async => phone.session.data.isLoaded);
+    await phone.ingest.drainOnce();
+    await phone.settled();
+    expect(await phone.amounts(), [-2360]);
+  });
+
+  test('a shop with a longer name is another payment', () async {
+    await phone.choose();
+    phone.post('Purchase 23.60 EUR at Shop', key: 'one');
+    phone.post('Purchase 23.60 EUR at Shopville', key: 'two');
+    phone.startCapture();
+    await phone.settled();
+
     expect(await phone.amounts(), [-2360, -2360]);
-    expect(await phone.itemStatuses(), ['waiting']);
+    expect(await phone.itemStatuses(), isEmpty);
   });
 
   test('the summary of a group next to its notification is not a second '
@@ -399,6 +503,11 @@ void main() {
       expect(phone.storage.databases, isEmpty);
       expect(phone.client.commands, hasLength(sent));
       expect(phone.channel.isEmpty, isFalse);
+
+      // They can be of another user than the next one.
+      await phone.signInOnPhone();
+      expect(phone.channel.isEmpty, isTrue);
+      expect(await phone.amounts(), [-2360]);
     });
 
     test(

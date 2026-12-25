@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
@@ -10,6 +11,7 @@ import 'open_native.dart'
     as storage;
 import 'original_notification.dart';
 import 'server_url.dart';
+import 'time_zone.dart';
 
 part 'local_db.g.dart';
 
@@ -148,8 +150,11 @@ class OriginalNotifications extends Table {
   TextColumn get textHash => text()();
   TextColumn get original => text().named('text')();
 
-  /// In milliseconds.
+  /// In milliseconds. As the bank has set it, so that a repeated one is found.
   IntColumn get postedAt => integer()();
+
+  /// When it was saved: nothing is later than this, whatever the bank says.
+  IntColumn get receivedAt => integer()();
   TextColumn get parseStatus => textEnum<ParseStatus>()();
 
   @override
@@ -159,6 +164,19 @@ class OriginalNotifications extends Table {
   List<Set<Column>> get uniqueKeys => [
     {package, key, textHash, postedAt},
   ];
+}
+
+/// How many texts of an app were not kept, by the day of the user: there was a
+/// one-time code in them, or the words of the template that skip one. Nothing of
+/// a text is here.
+@DataClassName('DroppedTextsRow')
+class DroppedTexts extends Table {
+  TextColumn get package => text()();
+  TextColumn get day => text()();
+  IntColumn get count => integer()();
+
+  @override
+  Set<Column> get primaryKey => {package, day};
 }
 
 enum ParseStatus { recognized, unrecognized }
@@ -197,6 +215,7 @@ const _start = (rev: 0, lastSyncAt: null);
     LastAccount,
     TemplateSamples,
     OriginalNotifications,
+    DroppedTexts,
   ],
 )
 class LocalDb extends _$LocalDb implements ReplicaStore {
@@ -265,6 +284,9 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   /// What this instance knows. Another tab can have moved the database on or
   /// emptied it since: [applyBatch] compares.
   _SyncPoint _syncPoint = _start;
+
+  /// The moment of an original notification.
+  static const _postedAt = CustomExpression<int>('MIN(posted_at, received_at)');
 
   Future<void>? _wiping;
   var _isEmptied = false;
@@ -521,6 +543,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
             textHash: OriginalNotification.hashOf(original.text),
             original: original.text,
             postedAt: original.postedAt.millisecondsSinceEpoch,
+            receivedAt: _clock.now().millisecondsSinceEpoch,
             parseStatus: _statusOf(original.isRecognized),
           ),
         );
@@ -545,40 +568,50 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       (select(originalNotifications)
             ..where(
               (row) => Expression.and([
-                row.postedAt.isBiggerOrEqualValue(from.millisecondsSinceEpoch),
+                _postedAt.isBiggerOrEqualValue(from.millisecondsSinceEpoch),
                 if (until != null)
-                  row.postedAt.isSmallerOrEqualValue(
-                    until.millisecondsSinceEpoch,
-                  ),
+                  _postedAt.isSmallerOrEqualValue(until.millisecondsSinceEpoch),
                 if (package != null) row.package.equals(package),
               ]),
             )
             ..orderBy([
-              (row) => OrderingTerm.desc(row.postedAt),
+              (row) => OrderingTerm.desc(_postedAt),
               (row) => OrderingTerm.desc(row.rowId),
             ]))
           .watch()
           .map((rows) => [for (final row in rows) _originalOf(row)]);
 
+  Future<void> countDropped(String package, LocalDate day) => customUpdate(
+    'INSERT INTO dropped_texts (package, day, count) VALUES (?, ?, 1) '
+    'ON CONFLICT (package, day) DO UPDATE SET count = count + 1',
+    variables: [Variable(package), Variable('$day')],
+    updates: {droppedTexts},
+  );
+
   Future<void> deleteOriginal(String sourceRef) => (delete(
     originalNotifications,
   )..where((row) => row.id.equals(sourceRef))).go();
 
-  /// Those from before [from], and those that a wrong clock has put after
+  /// Also the counters of the dropped texts, by the same days. The originals are
+  /// those from before [from], and those that a wrong clock has put after
   /// [until]: they would never be old.
   Future<void> purgeOriginals({
     required DateTime from,
     required DateTime until,
-  }) =>
-      (delete(originalNotifications)..where(
-            (row) => row.postedAt
-                .isBetweenValues(
-                  from.millisecondsSinceEpoch,
-                  until.millisecondsSinceEpoch,
-                )
-                .not(),
-          ))
-          .go();
+  }) async {
+    await (delete(originalNotifications)..where(
+          (row) => _postedAt
+              .isBetweenValues(
+                from.millisecondsSinceEpoch,
+                until.millisecondsSinceEpoch,
+              )
+              .not(),
+        ))
+        .go();
+    await (delete(
+      droppedTexts,
+    )..where((row) => row.day.isSmallerThanValue('${dayOf(from)}'))).go();
+  }
 
   static OriginalNotification _originalOf(OriginalNotificationRow row) =>
       OriginalNotification(
@@ -587,7 +620,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
         key: row.key,
         text: row.original,
         postedAt: DateTime.fromMillisecondsSinceEpoch(
-          row.postedAt,
+          min(row.postedAt, row.receivedAt),
           isUtc: true,
         ),
         isRecognized: row.parseStatus == ParseStatus.recognized,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -71,6 +72,10 @@ class SilenceConfig {
   };
 }
 
+/// Later than any clock. A bank can put any number into `Notification.when`,
+/// and not every one is a date.
+final _latest = DateTime.utc(9999);
+
 /// The bank notifications that Android has caught. Only on Android.
 class NotificationChannel {
   static const _channel = MethodChannel('vektor/notifications');
@@ -109,7 +114,7 @@ class NotificationChannel {
         key: row['key']! as String,
         text: row['text']! as String,
         postedAt: DateTime.fromMillisecondsSinceEpoch(
-          row['postedAt']! as int,
+          min(row['postedAt']! as int, _latest.millisecondsSinceEpoch),
           isUtc: true,
         ),
       );
@@ -138,6 +143,10 @@ class NotificationChannel {
   /// deleted; without any package the capture stops.
   Future<void> setWatchedPackages(List<String> packages) =>
       _channel.invokeMethod('setWatchedPackages', packages);
+
+  /// Deletes what has been caught, whoever it is of. It does not come again
+  /// while it is still shown.
+  Future<void> clear() => _channel.invokeMethod('clear');
 
   Future<void> setSilenceConfig(SilenceConfig config) =>
       _channel.invokeMethod('setSilenceConfig', jsonEncode(config.toJson()));

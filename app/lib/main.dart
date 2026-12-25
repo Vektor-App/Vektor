@@ -30,12 +30,17 @@ Future<void> main() async {
   loadTimeZones();
 
   const files = PlatformFileAccess();
+  final notifications =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? NotificationChannel()
+      : null;
   final auth = Auth(
     http.Client(),
     const SystemClock(),
     SecureRandomSource(),
     files.deleteCopies,
     capture: openCaptureControl(),
+    clearCaught: notifications?.clear,
   );
   await auth.open();
   final deviceTimeZone = await readDeviceTimeZone();
@@ -49,9 +54,7 @@ Future<void> main() async {
       theme: theme,
       parser: openParseRunner(),
       files: files,
-      notifications: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-          ? NotificationChannel()
-          : null,
+      notifications: notifications,
       child: AuthView(
         app: (key, locale, home) => VektorApp(
           key: key,

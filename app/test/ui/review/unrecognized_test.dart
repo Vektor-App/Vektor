@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
+import 'package:vektor_app/src/ui/review/dismiss_screen.dart';
 import 'package:vektor_app/src/ui/review/unrecognized_card.dart';
+import 'package:vektor_app/src/ui/templates/rerun_screen.dart';
 import 'package:vektor_app/src/ui/templates/template_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -22,9 +24,14 @@ const _elsewhere = (
 void main() {
   const create = 'Create a template from this text';
   const enter = 'Enter manually instead';
+  const nothing = 'Nothing will be recorded. This cannot be undone.';
+  const run = 'Save and run again';
 
-  Future<void> keepText(AppHarness app, String text) => app.act(
-    () => app.session.db.saveOriginal(
+  /// Without the command that goes with it.
+  Future<void> keepText(AppHarness app, String text) => app.act(() async {
+    final db = app.session.db;
+
+    await db.saveOriginal(
       OriginalNotification(
         sourceRef: _ref,
         package: 'com.bank',
@@ -34,8 +41,9 @@ void main() {
         isRecognized: false,
       ),
       UpdateSettings(app.session.data.newCommandId()),
-    ),
-  );
+    );
+    await db.delete(db.outbox).go();
+  });
 
   /// The queue with one notification. Its id.
   Future<String> open(
@@ -57,6 +65,12 @@ void main() {
     return id;
   }
 
+  Future<void> dismiss(AppHarness app) async {
+    await app.tap(find.text('Dismiss'));
+    await app.waitFor(find.text('Dismiss the notification?'));
+    await submit(app);
+  }
+
   Map<String, Object?> payload(AppHarness app) =>
       app.server.applied.single['payload']! as Map<String, Object?>;
 
@@ -70,7 +84,7 @@ void main() {
       expect(find.text('com.bank, today 11:00'), findsOneWidget);
       expect(find.text('Text on device Android phone'), findsOneWidget);
       expect(find.text(create), findsNothing);
-      expect(find.text('Not bound to an account'), findsNothing);
+      expect(find.textContaining('Not bound to an account'), findsNothing);
       expect(find.text('Dismiss'), findsOneWidget);
       expect(find.text(enter), findsOneWidget);
     });
@@ -84,7 +98,7 @@ void main() {
       await openReviewTab(app);
       await app.waitFor(find.text('My bank, today 11:00'));
 
-      expect(find.text('Not bound to an account'), findsOneWidget);
+      expect(find.textContaining('Not bound to an account'), findsOneWidget);
     });
   });
 
@@ -107,6 +121,19 @@ void main() {
   ) async {
     final id = await open(app, device: _elsewhere);
     await app.tap(find.text('Dismiss'));
+    await app.waitFor(find.text('Dismiss the notification?'));
+    await tester.pumpAndSettle();
+    expect(find.text(nothing), findsOneWidget);
+    expect(find.text('com.bank, today 11:00'), findsOneWidget);
+    expect(app.server.applied, isEmpty);
+
+    // Not yet.
+    await app.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UnrecognizedCard), findsOneWidget);
+    expect(app.server.applied, isEmpty);
+
+    await dismiss(app);
     await app.waitFor(find.text('Dismissed, nothing is recorded'));
 
     expect(app.server.applied.single['type'], 'dismissUnrecognized');
@@ -115,16 +142,79 @@ void main() {
     expect(find.text('Nothing to review'), findsOneWidget);
   });
 
-  testApp('a refused dismissal says so on the card', (tester, app) async {
+  testApp('one that was only looked at says nothing when it goes', (
+    tester,
+    app,
+  ) async {
+    final id = await open(app, device: _elsewhere);
+    await app.tap(find.text('Dismiss'));
+    await app.waitFor(find.byType(DismissScreen));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text(enter));
+    await app.waitFor(find.byType(EntryScreen));
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    // Another device has decided.
+    app.server.reviewItems[id]!['status'] = 'resolved';
+    app.server.change();
+    await app.waitFor(find.text('Nothing to review'));
+    await app.settle();
+    expect(find.byType(UnrecognizedDone), findsNothing);
+  });
+
+  testApp('one that another device has decided is dismissed', (
+    tester,
+    app,
+  ) async {
+    final id = await open(app, device: _elsewhere);
+    await app.tap(find.text('Dismiss'));
+    await app.waitFor(find.byType(DismissScreen));
+    app.server.reviewItems[id]!['status'] = 'dismissed';
+    app.server.change();
+    await submit(app);
+
+    await app.waitFor(find.text('Nothing to review'));
+    expect(find.byType(DismissScreen), findsNothing);
+  });
+
+  testApp('an expense is named before it is dismissed', (tester, app) async {
+    await open(app, text: purchase);
+    await app.tap(find.text('Dismiss'));
+    await app.waitFor(
+      find.text('The expense will not be recorded. This cannot be undone.'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(purchase), findsOneWidget);
+    expect(find.text(nothing), findsNothing);
+  });
+
+  testApp('a refused dismissal says so and can be repeated', (
+    tester,
+    app,
+  ) async {
     await open(app, device: _elsewhere);
     app.server.commandRefusal = ('notFound', const {});
-    await app.tap(find.text('Dismiss'));
+    await dismiss(app);
     await app.waitFor(find.byType(RefusalBlock));
 
-    expect(find.byType(UnrecognizedCard), findsOneWidget);
     app.server.commandRefusal = null;
-    await app.tap(find.text('Dismiss'));
+    await submit(app);
     await app.waitFor(find.text('Dismissed, nothing is recorded'));
+  });
+
+  testApp('a dismissal whose answer was lost is one', (tester, app) async {
+    await open(app, device: _elsewhere);
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await dismiss(app);
+    await app.waitFor(find.byType(RefusalBlock));
+
+    await submit(app);
+    await app.waitFor(find.text('Dismissed, nothing is recorded'));
+    expect(app.server.applied, hasLength(1));
   });
 
   group('S-15d one that is entered by hand', () {
@@ -142,6 +232,26 @@ void main() {
       expect(payload(app)['replacesReviewItemId'], id);
       expect(payload(app)['occurredAt'], '2026-12-24T10:00:00.000Z');
       expect(find.byType(UnrecognizedCard), findsNothing);
+    });
+
+    testApp('has its text above the form, and it stays here', (
+      tester,
+      app,
+    ) async {
+      await open(app, text: purchase);
+      await app.tap(find.text(enter));
+      await app.waitFor(find.byType(EntryScreen));
+      await app.waitFor(app.field('Amount'));
+      await tester.pumpAndSettle();
+      expect(find.text(purchase), findsOneWidget);
+      expect(find.text('The text is only on this device.'), findsOneWidget);
+
+      await tester.enterText(app.field('Amount'), '23.60');
+      await tester.pumpAndSettle();
+      await app.submit();
+      await app.waitFor(find.text('Entered by hand'));
+      await app.waitUntil(() => app.server.applied.isNotEmpty);
+      expect('${app.server.applied}', isNot(contains('Grocery')));
     });
 
     testApp('still waits when nothing was saved', (tester, app) async {
@@ -237,6 +347,168 @@ void main() {
     expect(tester.widget<TemplateScreen>(find.byType(TemplateScreen)).id, id);
   });
 
+  group('a template that is saved from the card', () {
+    /// The app is read for the card, without a template. The id of the account.
+    Future<String> start(AppHarness app, {bool hasAccount = true}) async {
+      app.parser = const PatientRunner();
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      await keepText(app, purchase);
+      app.server
+        ..addSource(
+          'com.bank',
+          deviceId: app.session.deviceId.value,
+          appLabel: 'My bank',
+          accountId: hasAccount ? card : null,
+          silenceDays: 9,
+          warningHidden: true,
+        )
+        ..addUnrecognized(_ref)
+        ..applied.clear()
+        ..change();
+      await openReviewTab(app);
+      await app.tap(find.text(create));
+      await app.waitFor(find.byType(TemplateScreen));
+      await app.waitFor(find.text('-23.60'));
+
+      return card;
+    }
+
+    List<Object?> sent(AppHarness app) => [
+      for (final command in app.server.applied) command['type'],
+    ];
+    const all = [
+      'saveTemplate',
+      'saveNotificationSource',
+      'recordNotification',
+    ];
+
+    testApp('reads the app from then on, and this text at once', (
+      tester,
+      app,
+    ) async {
+      final card = await start(app);
+      expect(find.text('Save the template'), findsNothing);
+      await app.tap(find.text(run));
+      await app.waitFor(find.text('1 new transaction'));
+
+      expect(sent(app), all);
+      final id = app.server.templates.keys.single;
+      expect(payloadOf(app, 'saveNotificationSource'), {
+        'package': 'com.bank',
+        'appLabel': 'My bank',
+        'templateId': id,
+        'accountId': card,
+        'silenceDays': 9,
+        'warningHidden': true,
+      });
+      await app.tap(find.text('Go to review'));
+      await app.waitFor(find.text('Nothing to review'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RerunScreen), findsNothing);
+      expect(find.byType(TemplateScreen), findsNothing);
+    });
+
+    for (final (step, name) in [
+      (1, 'the template'),
+      (2, 'the app'),
+      (3, 'the transaction'),
+    ]) {
+      testApp('is there once when the answer about $name was lost', (
+        tester,
+        app,
+      ) async {
+        await start(app);
+        var commands = 0;
+        app.server.onCommand = (_) {
+          if (++commands == step) {
+            app.server.losesAnswerTo = 'POST /v1/commands';
+          }
+        };
+        await app.tap(find.text(run));
+
+        if (step < 3) {
+          await app.waitFor(find.byType(RefusalBlock));
+          await submit(app);
+        }
+
+        await app.waitFor(find.textContaining('new transaction'));
+        await app.waitUntil(() => sent(app).contains('recordNotification'));
+        await app.settle();
+        expect(app.server.templates, hasLength(1));
+        expect(
+          sent(app).where((type) => type == 'recordNotification'),
+          hasLength(1),
+        );
+        expect(app.server.notificationSources.single['template_id'], isNotNull);
+      });
+    }
+
+    testApp('is the same one after the way back from the result', (
+      tester,
+      app,
+    ) async {
+      await start(app);
+      await app.tap(find.text(run));
+      await app.waitFor(find.text('1 new transaction'));
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await typeIn(app, 'Skip if the text has', 'advert');
+      await submit(app);
+      await app.waitFor(find.text('No new transactions'));
+
+      expect(app.server.templates, hasLength(1));
+      expect(sent(app), [...all, 'saveTemplate']);
+    });
+
+    testApp('is there once when the app was refused', (tester, app) async {
+      await start(app);
+      var commands = 0;
+      app.server.onCommand = (_) => app.server.commandRefusal = ++commands == 2
+          ? ('notFound', const {})
+          : null;
+      await app.tap(find.text(run));
+      await app.waitFor(find.byType(RefusalBlock));
+      await typeIn(app, 'Skip if the text has', 'advert');
+      await submit(app);
+      await app.waitFor(find.text('1 new transaction'));
+
+      expect(app.server.templates, hasLength(1));
+    });
+
+    testApp('without an account says that it comes later', (tester, app) async {
+      await start(app, hasAccount: false);
+      await app.tap(find.text(run));
+      await app.waitFor(find.text('This app has no account'));
+
+      expect(find.textContaining('later version'), findsOneWidget);
+      await app.tap(find.text('Back to the template'));
+      await tester.pumpAndSettle();
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      // Not another one of the same app.
+      expect(find.text(create), findsNothing);
+      expect(find.text('Correct the template'), findsOneWidget);
+    });
+  });
+
+  testApp('a template of the app that nobody uses here is taken', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await keepText(app, purchase);
+    final id = app.server.addTemplate(templateOf(purchase));
+    app.server
+      ..addSource('com.bank', deviceId: app.session.deviceId.value)
+      ..addUnrecognized(_ref)
+      ..change();
+    await openReviewTab(app);
+    await app.tap(find.text('Correct the template'));
+    await app.waitFor(find.byType(TemplateScreen));
+
+    expect(tester.widget<TemplateScreen>(find.byType(TemplateScreen)).id, id);
+  });
+
   for (final (language, brightness) in [
     ('en', Brightness.light),
     ('ru', Brightness.dark),
@@ -267,12 +539,23 @@ void main() {
         expect(tester.takeException(), isNull, reason: state);
         expect(brokenWords(tester), isEmpty, reason: state);
         for (final guideline in [
-          textContrastGuideline,
           labeledTapTargetGuideline,
           iOSTapTargetGuideline,
         ]) {
           await expectLater(tester, meetsGuideline(guideline), reason: state);
         }
+
+        // It counts every pixel in the place of a text, also those of the bar
+        // that covers a part of it. Here nothing is covered.
+        tester.view.physicalSize = const Size(320, 2400);
+        await tester.pumpAndSettle();
+        await expectLater(
+          tester,
+          meetsGuideline(textContrastGuideline),
+          reason: state,
+        );
+        tester.view.physicalSize = const Size(320, 640);
+        await tester.pumpAndSettle();
       }
 
       await check('the card');
@@ -281,6 +564,10 @@ void main() {
       await tester.pumpAndSettle();
       await check('its buttons');
       await app.tap(find.text(dismiss));
+      await app.waitFor(find.byType(DismissScreen));
+      await tester.pumpAndSettle();
+      await check('the question');
+      await submit(app);
       await app.waitFor(find.byType(UnrecognizedDone));
       await tester.pumpAndSettle();
       await check('dismissed');

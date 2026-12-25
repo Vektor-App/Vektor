@@ -43,9 +43,10 @@ class TemplateScreen extends StatefulWidget {
     required this.samples,
     required this.tried,
     required this.onRerun,
-    required this.onReview,
+    this.onReview,
     this.id,
     this.appLabel,
+    this.device,
     super.key,
   });
 
@@ -62,8 +63,8 @@ class TemplateScreen extends StatefulWidget {
   /// See [NotificationIngest.rerun].
   final Future<RerunReport> Function(NotificationTemplate template) onRerun;
 
-  /// Opens the "review" queue.
-  final VoidCallback onReview;
+  /// Opens the "review" queue. Null: it is under this screen.
+  final VoidCallback? onReview;
 
   /// Null for a new one.
   final String? id;
@@ -71,11 +72,21 @@ class TemplateScreen extends StatefulWidget {
   /// Of its app, when a device of the user reads it.
   final String? appLabel;
 
+  /// This one, for the text of a notification that it did not recognize: it reads
+  /// the app with the template once that is saved, and the text at once.
+  final DeviceId? device;
+
   @override
   State<TemplateScreen> createState() => _TemplateScreenState();
 }
 
 class _TemplateScreenState extends State<TemplateScreen> {
+  /// Null until it is saved.
+  late var _id = widget.id;
+
+  /// The last try has got so far that the template is on the server.
+  var _isStored = false;
+
   /// As it is on the server.
   late var _saved = widget.template;
   late var _template = widget.template;
@@ -252,7 +263,21 @@ class _TemplateScreenState extends State<TemplateScreen> {
       ],
     );
 
-    if (widget.id case final id?) await widget.data.removeSample(id, sample);
+    if (_id case final id?) await widget.data.removeSample(id, sample);
+  }
+
+  /// When a later step fails, the next try saves the same template again.
+  Future<void> _handleSend(Command command) async {
+    final TemplateScreen(:data, :device) = widget;
+    final SaveTemplate(:template) = command as SaveTemplate;
+    _isStored = false;
+    final id = await data.saveTemplate(command, await _samples);
+    _isStored = true;
+    if (mounted) setState(() => _id = id);
+
+    if (device != null && template is NotificationTemplate) {
+      await data.useTemplate(id, package: template.package, device: device);
+    }
   }
 
   /// The template is saved.
@@ -280,11 +305,8 @@ class _TemplateScreenState extends State<TemplateScreen> {
     final navigator = Navigator.of(context);
     final isDeleted = await navigator.push(
       MaterialPageRoute<bool>(
-        builder: (_) => DeleteTemplateScreen(
-          data: widget.data,
-          id: widget.id!,
-          name: _name,
-        ),
+        builder: (_) =>
+            DeleteTemplateScreen(data: widget.data, id: _id!, name: _name),
       ),
     );
 
@@ -308,7 +330,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
 
   /// Something would be lost without a question.
   bool get _isChanged =>
-      widget.id == null ||
+      _id == null ||
       _isSampleAdded ||
       _jsonError != null ||
       jsonEncode(_template) != jsonEncode(_saved);
@@ -339,7 +361,8 @@ class _TemplateScreenState extends State<TemplateScreen> {
   /// The samples are [tried] with the template. Null until the first answer.
   Widget _buildForm(BuildContext context, List<TriedSample>? tried) {
     final texts = AppLocalizations.of(context);
-    final TemplateScreen(:data, :id, :currency) = widget;
+    final TemplateScreen(:data, :currency, :device) = widget;
+    final id = _id;
     final template = _template;
     final missing = _missing(texts);
 
@@ -351,14 +374,13 @@ class _TemplateScreenState extends State<TemplateScreen> {
           : null,
       missing: missing,
       confirm: _handleConfirm,
-      send: (command) async =>
-          data.saveTemplate(command as SaveTemplate, await _samples),
+      send: _handleSend,
       header: (_) => BackHeader(
         title: id == null ? texts.templateNew : _name,
         subtitle: texts.templateOf,
         onBack: () => Navigator.of(context).maybePop(),
       ),
-      label: texts.templateSave,
+      label: device == null ? texts.templateSave : texts.unrecognizedRun,
       runningLabel: texts.saving,
       unconfirmedText: id == null ? texts.splitUnconfirmed : null,
       unconfirmedLeave: (_) => LeaveFormScreen(
@@ -371,12 +393,15 @@ class _TemplateScreenState extends State<TemplateScreen> {
               text: texts.templateNotSavedText,
             )
           : null,
-      finalRefusal: (error) => error.code == DomainErrorCode.notFound
+      finalRefusal: (error) =>
+          error.code == DomainErrorCode.notFound && !_isStored
           ? WarningBlock(tone: Tone.bad, title: texts.templateGone)
           : null,
-      onDone: () => closeWith(context, texts.templateSaved),
+      onDone: device == null
+          ? () => closeWith(context, texts.templateSaved)
+          : _handleRerun,
       others: [
-        if (id != null && missing == null)
+        if (device == null && id != null && missing == null)
           (
             label: texts.templateRerun,
             command: (commandId) =>

@@ -1356,11 +1356,11 @@
   "rerunNotChosen": "Это устройство больше не читает это приложение",
   "rerunNotChosenText": "Шаблон сохранён. Из сохранённых уведомлений ничего не запишется, пока приложение снова не читается.",
   "rerunNoAccount": "У этого приложения нет счёта",
-  "rerunNoAccountText": "Шаблон сохранён. Выберите счёт приложения и повторите.",
+  "rerunNoAccountText": "Шаблон сохранён. Выбор счёта появится в одной из следующих версий, тогда и повторите. А пока вводите операции вручную.",
   "rerunFailed": "Прочитано не всё",
   "rerunFailedText": "Что уже записано, останется, и дважды ничего не запишется.",
   "unrecognizedTitle": "Нераспознанное уведомление",
-  "unrecognizedUnbound": "Не привязано к счёту",
+  "unrecognizedUnbound": "Не привязано к счёту. Выбор счёта появится в одной из следующих версий.",
   "unrecognizedHere": "Текст есть только на этом устройстве.",
   "unrecognizedGone": "Текста уже нет на этом устройстве.",
   "unrecognizedElsewhere": "Текст на устройстве {name}",
@@ -1369,5 +1369,9 @@
   "unrecognizedDismiss": "Отклонить",
   "unrecognizedEnter": "Ввести вручную",
   "unrecognizedDismissed": "Отклонено, ничего не записано",
-  "unrecognizedEntered": "Введено вручную"
+  "unrecognizedEntered": "Введено вручную",
+  "unrecognizedRun": "Сохранить и повторить",
+  "unrecognizedDismissTitle": "Отклонить уведомление?",
+  "unrecognizedDismissExpense": "Расход не будет записан, вернуть нельзя.",
+  "unrecognizedDismissText": "Ничего не будет записано, вернуть нельзя."
 }

@@ -5036,7 +5036,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get rerunNoAccountText =>
-      'Шаблон сохранён. Выберите счёт приложения и повторите.';
+      'Шаблон сохранён. Выбор счёта появится в одной из следующих версий, тогда и повторите. А пока вводите операции вручную.';
 
   @override
   String get rerunFailed => 'Прочитано не всё';
@@ -5049,7 +5049,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unrecognizedTitle => 'Нераспознанное уведомление';
 
   @override
-  String get unrecognizedUnbound => 'Не привязано к счёту';
+  String get unrecognizedUnbound =>
+      'Не привязано к счёту. Выбор счёта появится в одной из следующих версий.';
 
   @override
   String get unrecognizedHere => 'Текст есть только на этом устройстве.';
@@ -5079,4 +5080,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get unrecognizedEntered => 'Введено вручную';
+
+  @override
+  String get unrecognizedRun => 'Сохранить и повторить';
+
+  @override
+  String get unrecognizedDismissTitle => 'Отклонить уведомление?';
+
+  @override
+  String get unrecognizedDismissExpense =>
+      'Расход не будет записан, вернуть нельзя.';
+
+  @override
+  String get unrecognizedDismissText =>
+      'Ничего не будет записано, вернуть нельзя.';
 }

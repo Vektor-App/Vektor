@@ -44,14 +44,17 @@ void main() {
   late FakeServer server;
   late List<String> log;
   late FakeFileAccess files;
+  late FakeNotificationChannel notifications;
 
-  setUp(() {
+  setUp(() async {
     storage = TestStorage();
     server = FakeServer()
       ..users['anna'] = (password: _password, isTemporary: false)
       ..users['boris'] = (password: _password, isTemporary: false);
     log = [];
     files = FakeFileAccess();
+    notifications = FakeNotificationChannel()..setAccess(isGranted: true);
+    await notifications.setWatchedPackages([_original.package]);
     final print = debugPrint;
     debugPrint = (message, {wrapWidth}) => log.add('$message');
     addTearDown(() => debugPrint = print);
@@ -65,6 +68,7 @@ void main() {
       FakeClock(DateTime.utc(2026, 12, 24)),
       _random,
       files.deleteCopies,
+      clearCaught: notifications.clear,
     );
     await auth.open();
     addTearDown(() async {
@@ -100,6 +104,16 @@ void main() {
 
     return (await become<SignedIn>(auth)).session;
   }
+
+  /// The bank shows one, and nobody takes it.
+  void post(String text) => notifications.post(
+    RawNotification(
+      package: _original.package,
+      key: text,
+      text: text,
+      postedAt: _original.postedAt,
+    ),
+  );
 
   /// Completes when the server has got [name] once more.
   Future<void> request(String name) {
@@ -467,6 +481,42 @@ void main() {
       expect((await session.data.originals()).single.text, _original.text);
     });
 
+    test('another user gets none of the caught notifications', () async {
+      post('Purchase 23.60 EUR');
+      final (auth, _) = await expire();
+      expect(notifications.isEmpty, isTrue);
+
+      // Android goes on catching.
+      post('Purchase 45.00 EUR');
+      server.isOnline = false;
+      await expectLater(
+        signIn(auth, login: 'boris'),
+        throwsA(isA<ServerUnavailable>()),
+      );
+      server.isOnline = true;
+      await signIn(auth, login: 'boris');
+
+      expect(auth.state, isA<SignedIn>());
+      expect(notifications.isEmpty, isTrue);
+      post('Purchase 60.00 EUR');
+      expect(notifications.isEmpty, isFalse);
+    });
+
+    test('nobody is signed in while they cannot be deleted', () async {
+      final (auth, _) = await expire();
+      post('Purchase 45.00 EUR');
+      notifications.clearError = Exception('disk full');
+
+      await signIn(auth, login: 'boris');
+      expect(auth.state, isA<StartFailed>());
+
+      notifications.clearError = null;
+      await auth.open();
+      expect(auth.state, isA<SignedOut>());
+      await signIn(auth, login: 'boris');
+      expect(notifications.isEmpty, isTrue);
+    });
+
     test('shows and sends nothing to another user', () async {
       final (auth, record) = await expire();
 
@@ -493,11 +543,13 @@ void main() {
     await request(_sync);
     server.isOnline = false;
     await session.engine.record(_record());
+    post('Purchase 23.60 EUR');
     server
       ..isOnline = true
       ..end('anna', 'sessionTerminated');
 
     final state = await become<SignedOut>(auth);
+    expect(notifications.isEmpty, isTrue);
 
     expect(state.login, 'anna');
     expect(storage.databases, isEmpty);
@@ -521,6 +573,7 @@ void main() {
     test('ends the session, then deletes the data, then the token', () async {
       final auth = await start();
       await signedIn(auth);
+      post('Purchase 23.60 EUR');
       server.before = (request) async {
         if (request != _logout) return;
 
@@ -537,6 +590,7 @@ void main() {
       expect((auth.state as SignedOut).login, 'anna');
       expect(storage.databases, isEmpty);
       expect(storage.keyring, isEmpty);
+      expect(notifications.isEmpty, isTrue);
     });
 
     test('names every unsent record and loses none without a yes', () async {
@@ -612,9 +666,11 @@ void main() {
       server.isOnline = false;
       recordOnceBegun(auth, session);
 
+      post('Purchase 23.60 EUR');
       await auth.signOut(confirmedUnsent: false);
 
       expect((auth.state as SignOutStopped).count, 1);
+      expect(notifications.isEmpty, isFalse);
       expect(server.requests, isNot(contains(_logout)));
       final sent = request(_command);
       server.isOnline = true;
@@ -674,6 +730,30 @@ void main() {
         final isKept = reason == 'sessionExpired';
         expect(storage.databases, isKept ? isNotEmpty : isEmpty);
       }
+    });
+
+    test('is over before the data is left to the other engine', () async {
+      final auth = await start();
+      await signedIn(auth);
+      final isAsked = Completer<void>();
+      final answer = Completer<void>();
+      server.before = (request) async {
+        if (request != _logout) return;
+
+        isAsked.complete();
+        await answer.future;
+      };
+      final signOut = auth.signOut(confirmedUnsent: false);
+      await isAsked.future;
+      var isClosed = false;
+      final close = auth.close().then((_) => isClosed = true);
+      await pumpEventQueue();
+      expect(isClosed, isFalse);
+
+      answer.complete();
+      await close;
+      expect(auth.state, isA<SignedOut>());
+      await signOut;
     });
 
     test('starts no sync when the app comes back meanwhile', () async {

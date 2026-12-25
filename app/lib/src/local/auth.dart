@@ -133,6 +133,7 @@ class Auth {
     this._random,
     this._deleteFiles, {
     this._capture,
+    this._clearCaught,
   });
 
   final http.Client _http;
@@ -144,6 +145,10 @@ class Auth {
 
   /// Null where nothing else uses the session.
   final CaptureControl? _capture;
+
+  /// Deletes the notifications that nobody has taken yet: it is not known of
+  /// which user they are. Null where nothing is caught.
+  final Future<void> Function()? _clearCaught;
 
   /// Null until they could be opened.
   SessionPrefs? _prefs;
@@ -221,6 +226,8 @@ class Auth {
     }
 
     try {
+      // Caught while nobody was signed in, or of the user before.
+      await _clearCaught?.call();
       await prefs.saveSession(
         serverUrl: serverUrl,
         login: result.user.login,
@@ -402,6 +409,7 @@ class Auth {
 
   Future<void> _wipeWith(Future<void> Function() wipe) async {
     await _deleteFiles();
+    await _clearCaught?.call();
     await wipe();
   }
 
@@ -456,6 +464,7 @@ class Auth {
     final prefs = _prefs!;
     _set(const SigningOut());
     await _tryTo(() => _stop(session.engine));
+    await _tryTo(() async => _clearCaught?.call());
     await _tryTo(session.db.close);
     await _tryTo(prefs.clearToken);
     _set(_signedOut(prefs));

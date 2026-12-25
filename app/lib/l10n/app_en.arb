@@ -3636,11 +3636,11 @@
   "rerunNotChosen": "This device does not read this app any more",
   "rerunNotChosenText": "The template is saved. Nothing is recorded from the saved notifications until the app is read again.",
   "rerunNoAccount": "This app has no account",
-  "rerunNoAccountText": "The template is saved. Choose the account of the app, then run it again.",
+  "rerunNoAccountText": "The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.",
   "rerunFailed": "Not everything was read",
   "rerunFailedText": "What is recorded already stays, and nothing is recorded twice.",
   "unrecognizedTitle": "Unrecognized notification",
-  "unrecognizedUnbound": "Not bound to an account",
+  "unrecognizedUnbound": "Not bound to an account. You will be able to choose one in a later version.",
   "unrecognizedHere": "The text is only on this device.",
   "unrecognizedGone": "The text is not on this device any more.",
   "unrecognizedElsewhere": "Text on device {name}",
@@ -3656,5 +3656,9 @@
   "unrecognizedDismiss": "Dismiss",
   "unrecognizedEnter": "Enter manually instead",
   "unrecognizedDismissed": "Dismissed, nothing is recorded",
-  "unrecognizedEntered": "Entered by hand"
+  "unrecognizedEntered": "Entered by hand",
+  "unrecognizedRun": "Save and run again",
+  "unrecognizedDismissTitle": "Dismiss the notification?",
+  "unrecognizedDismissExpense": "The expense will not be recorded. This cannot be undone.",
+  "unrecognizedDismissText": "Nothing will be recorded. This cannot be undone."
 }

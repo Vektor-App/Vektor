@@ -8250,7 +8250,7 @@ abstract class AppLocalizations {
   /// No description provided for @rerunNoAccountText.
   ///
   /// In en, this message translates to:
-  /// **'The template is saved. Choose the account of the app, then run it again.'**
+  /// **'The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.'**
   String get rerunNoAccountText;
 
   /// No description provided for @rerunFailed.
@@ -8274,7 +8274,7 @@ abstract class AppLocalizations {
   /// No description provided for @unrecognizedUnbound.
   ///
   /// In en, this message translates to:
-  /// **'Not bound to an account'**
+  /// **'Not bound to an account. You will be able to choose one in a later version.'**
   String get unrecognizedUnbound;
 
   /// No description provided for @unrecognizedHere.
@@ -8330,6 +8330,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entered by hand'**
   String get unrecognizedEntered;
+
+  /// No description provided for @unrecognizedRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and run again'**
+  String get unrecognizedRun;
+
+  /// No description provided for @unrecognizedDismissTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss the notification?'**
+  String get unrecognizedDismissTitle;
+
+  /// No description provided for @unrecognizedDismissExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'The expense will not be recorded. This cannot be undone.'**
+  String get unrecognizedDismissExpense;
+
+  /// No description provided for @unrecognizedDismissText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing will be recorded. This cannot be undone.'**
+  String get unrecognizedDismissText;
 }
 
 class _AppLocalizationsDelegate

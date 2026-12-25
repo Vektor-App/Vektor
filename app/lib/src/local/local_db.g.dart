@@ -3694,6 +3694,17 @@ class $OriginalNotificationsTable extends OriginalNotifications
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<int> receivedAt = GeneratedColumn<int>(
+    'received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<ParseStatus, String> parseStatus =
       GeneratedColumn<String>(
@@ -3713,6 +3724,7 @@ class $OriginalNotificationsTable extends OriginalNotifications
     textHash,
     original,
     postedAt,
+    receivedAt,
     parseStatus,
   ];
   @override
@@ -3772,6 +3784,14 @@ class $OriginalNotificationsTable extends OriginalNotifications
     } else if (isInserting) {
       context.missing(_postedAtMeta);
     }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receivedAtMeta);
+    }
     return context;
   }
 
@@ -3812,6 +3832,10 @@ class $OriginalNotificationsTable extends OriginalNotifications
         DriftSqlType.int,
         data['${effectivePrefix}posted_at'],
       )!,
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}received_at'],
+      )!,
       parseStatus: $OriginalNotificationsTable.$converterparseStatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -3838,8 +3862,11 @@ class OriginalNotificationRow extends DataClass
   final String textHash;
   final String original;
 
-  /// In milliseconds.
+  /// In milliseconds. As the bank has set it, so that a repeated one is found.
   final int postedAt;
+
+  /// When it was saved: nothing is later than this, whatever the bank says.
+  final int receivedAt;
   final ParseStatus parseStatus;
   const OriginalNotificationRow({
     required this.id,
@@ -3848,6 +3875,7 @@ class OriginalNotificationRow extends DataClass
     required this.textHash,
     required this.original,
     required this.postedAt,
+    required this.receivedAt,
     required this.parseStatus,
   });
   @override
@@ -3859,6 +3887,7 @@ class OriginalNotificationRow extends DataClass
     map['text_hash'] = Variable<String>(textHash);
     map['text'] = Variable<String>(original);
     map['posted_at'] = Variable<int>(postedAt);
+    map['received_at'] = Variable<int>(receivedAt);
     {
       map['parse_status'] = Variable<String>(
         $OriginalNotificationsTable.$converterparseStatus.toSql(parseStatus),
@@ -3875,6 +3904,7 @@ class OriginalNotificationRow extends DataClass
       textHash: Value(textHash),
       original: Value(original),
       postedAt: Value(postedAt),
+      receivedAt: Value(receivedAt),
       parseStatus: Value(parseStatus),
     );
   }
@@ -3891,6 +3921,7 @@ class OriginalNotificationRow extends DataClass
       textHash: serializer.fromJson<String>(json['textHash']),
       original: serializer.fromJson<String>(json['original']),
       postedAt: serializer.fromJson<int>(json['postedAt']),
+      receivedAt: serializer.fromJson<int>(json['receivedAt']),
       parseStatus: $OriginalNotificationsTable.$converterparseStatus.fromJson(
         serializer.fromJson<String>(json['parseStatus']),
       ),
@@ -3906,6 +3937,7 @@ class OriginalNotificationRow extends DataClass
       'textHash': serializer.toJson<String>(textHash),
       'original': serializer.toJson<String>(original),
       'postedAt': serializer.toJson<int>(postedAt),
+      'receivedAt': serializer.toJson<int>(receivedAt),
       'parseStatus': serializer.toJson<String>(
         $OriginalNotificationsTable.$converterparseStatus.toJson(parseStatus),
       ),
@@ -3919,6 +3951,7 @@ class OriginalNotificationRow extends DataClass
     String? textHash,
     String? original,
     int? postedAt,
+    int? receivedAt,
     ParseStatus? parseStatus,
   }) => OriginalNotificationRow(
     id: id ?? this.id,
@@ -3927,6 +3960,7 @@ class OriginalNotificationRow extends DataClass
     textHash: textHash ?? this.textHash,
     original: original ?? this.original,
     postedAt: postedAt ?? this.postedAt,
+    receivedAt: receivedAt ?? this.receivedAt,
     parseStatus: parseStatus ?? this.parseStatus,
   );
   OriginalNotificationRow copyWithCompanion(
@@ -3939,6 +3973,9 @@ class OriginalNotificationRow extends DataClass
       textHash: data.textHash.present ? data.textHash.value : this.textHash,
       original: data.original.present ? data.original.value : this.original,
       postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
       parseStatus: data.parseStatus.present
           ? data.parseStatus.value
           : this.parseStatus,
@@ -3954,14 +3991,23 @@ class OriginalNotificationRow extends DataClass
           ..write('textHash: $textHash, ')
           ..write('original: $original, ')
           ..write('postedAt: $postedAt, ')
+          ..write('receivedAt: $receivedAt, ')
           ..write('parseStatus: $parseStatus')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, package, key, textHash, original, postedAt, parseStatus);
+  int get hashCode => Object.hash(
+    id,
+    package,
+    key,
+    textHash,
+    original,
+    postedAt,
+    receivedAt,
+    parseStatus,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3972,6 +4018,7 @@ class OriginalNotificationRow extends DataClass
           other.textHash == this.textHash &&
           other.original == this.original &&
           other.postedAt == this.postedAt &&
+          other.receivedAt == this.receivedAt &&
           other.parseStatus == this.parseStatus);
 }
 
@@ -3983,6 +4030,7 @@ class OriginalNotificationsCompanion
   final Value<String> textHash;
   final Value<String> original;
   final Value<int> postedAt;
+  final Value<int> receivedAt;
   final Value<ParseStatus> parseStatus;
   final Value<int> rowid;
   const OriginalNotificationsCompanion({
@@ -3992,6 +4040,7 @@ class OriginalNotificationsCompanion
     this.textHash = const Value.absent(),
     this.original = const Value.absent(),
     this.postedAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
     this.parseStatus = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -4002,6 +4051,7 @@ class OriginalNotificationsCompanion
     required String textHash,
     required String original,
     required int postedAt,
+    required int receivedAt,
     required ParseStatus parseStatus,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -4010,6 +4060,7 @@ class OriginalNotificationsCompanion
        textHash = Value(textHash),
        original = Value(original),
        postedAt = Value(postedAt),
+       receivedAt = Value(receivedAt),
        parseStatus = Value(parseStatus);
   static Insertable<OriginalNotificationRow> custom({
     Expression<String>? id,
@@ -4018,6 +4069,7 @@ class OriginalNotificationsCompanion
     Expression<String>? textHash,
     Expression<String>? original,
     Expression<int>? postedAt,
+    Expression<int>? receivedAt,
     Expression<String>? parseStatus,
     Expression<int>? rowid,
   }) {
@@ -4028,6 +4080,7 @@ class OriginalNotificationsCompanion
       if (textHash != null) 'text_hash': textHash,
       if (original != null) 'text': original,
       if (postedAt != null) 'posted_at': postedAt,
+      if (receivedAt != null) 'received_at': receivedAt,
       if (parseStatus != null) 'parse_status': parseStatus,
       if (rowid != null) 'rowid': rowid,
     });
@@ -4040,6 +4093,7 @@ class OriginalNotificationsCompanion
     Value<String>? textHash,
     Value<String>? original,
     Value<int>? postedAt,
+    Value<int>? receivedAt,
     Value<ParseStatus>? parseStatus,
     Value<int>? rowid,
   }) {
@@ -4050,6 +4104,7 @@ class OriginalNotificationsCompanion
       textHash: textHash ?? this.textHash,
       original: original ?? this.original,
       postedAt: postedAt ?? this.postedAt,
+      receivedAt: receivedAt ?? this.receivedAt,
       parseStatus: parseStatus ?? this.parseStatus,
       rowid: rowid ?? this.rowid,
     );
@@ -4076,6 +4131,9 @@ class OriginalNotificationsCompanion
     if (postedAt.present) {
       map['posted_at'] = Variable<int>(postedAt.value);
     }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<int>(receivedAt.value);
+    }
     if (parseStatus.present) {
       map['parse_status'] = Variable<String>(
         $OriginalNotificationsTable.$converterparseStatus.toSql(
@@ -4098,7 +4156,270 @@ class OriginalNotificationsCompanion
           ..write('textHash: $textHash, ')
           ..write('original: $original, ')
           ..write('postedAt: $postedAt, ')
+          ..write('receivedAt: $receivedAt, ')
           ..write('parseStatus: $parseStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DroppedTextsTable extends DroppedTexts
+    with TableInfo<$DroppedTextsTable, DroppedTextsRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DroppedTextsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _packageMeta = const VerificationMeta(
+    'package',
+  );
+  @override
+  late final GeneratedColumn<String> package = GeneratedColumn<String>(
+    'package',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _countMeta = const VerificationMeta('count');
+  @override
+  late final GeneratedColumn<int> count = GeneratedColumn<int>(
+    'count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [package, day, count];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dropped_texts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DroppedTextsRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('package')) {
+      context.handle(
+        _packageMeta,
+        package.isAcceptableOrUnknown(data['package']!, _packageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_packageMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('count')) {
+      context.handle(
+        _countMeta,
+        count.isAcceptableOrUnknown(data['count']!, _countMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_countMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {package, day};
+  @override
+  DroppedTextsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DroppedTextsRow(
+      package: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}package'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      count: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}count'],
+      )!,
+    );
+  }
+
+  @override
+  $DroppedTextsTable createAlias(String alias) {
+    return $DroppedTextsTable(attachedDatabase, alias);
+  }
+}
+
+class DroppedTextsRow extends DataClass implements Insertable<DroppedTextsRow> {
+  final String package;
+  final String day;
+  final int count;
+  const DroppedTextsRow({
+    required this.package,
+    required this.day,
+    required this.count,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['package'] = Variable<String>(package);
+    map['day'] = Variable<String>(day);
+    map['count'] = Variable<int>(count);
+    return map;
+  }
+
+  DroppedTextsCompanion toCompanion(bool nullToAbsent) {
+    return DroppedTextsCompanion(
+      package: Value(package),
+      day: Value(day),
+      count: Value(count),
+    );
+  }
+
+  factory DroppedTextsRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DroppedTextsRow(
+      package: serializer.fromJson<String>(json['package']),
+      day: serializer.fromJson<String>(json['day']),
+      count: serializer.fromJson<int>(json['count']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'package': serializer.toJson<String>(package),
+      'day': serializer.toJson<String>(day),
+      'count': serializer.toJson<int>(count),
+    };
+  }
+
+  DroppedTextsRow copyWith({String? package, String? day, int? count}) =>
+      DroppedTextsRow(
+        package: package ?? this.package,
+        day: day ?? this.day,
+        count: count ?? this.count,
+      );
+  DroppedTextsRow copyWithCompanion(DroppedTextsCompanion data) {
+    return DroppedTextsRow(
+      package: data.package.present ? data.package.value : this.package,
+      day: data.day.present ? data.day.value : this.day,
+      count: data.count.present ? data.count.value : this.count,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DroppedTextsRow(')
+          ..write('package: $package, ')
+          ..write('day: $day, ')
+          ..write('count: $count')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(package, day, count);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DroppedTextsRow &&
+          other.package == this.package &&
+          other.day == this.day &&
+          other.count == this.count);
+}
+
+class DroppedTextsCompanion extends UpdateCompanion<DroppedTextsRow> {
+  final Value<String> package;
+  final Value<String> day;
+  final Value<int> count;
+  final Value<int> rowid;
+  const DroppedTextsCompanion({
+    this.package = const Value.absent(),
+    this.day = const Value.absent(),
+    this.count = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DroppedTextsCompanion.insert({
+    required String package,
+    required String day,
+    required int count,
+    this.rowid = const Value.absent(),
+  }) : package = Value(package),
+       day = Value(day),
+       count = Value(count);
+  static Insertable<DroppedTextsRow> custom({
+    Expression<String>? package,
+    Expression<String>? day,
+    Expression<int>? count,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (package != null) 'package': package,
+      if (day != null) 'day': day,
+      if (count != null) 'count': count,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DroppedTextsCompanion copyWith({
+    Value<String>? package,
+    Value<String>? day,
+    Value<int>? count,
+    Value<int>? rowid,
+  }) {
+    return DroppedTextsCompanion(
+      package: package ?? this.package,
+      day: day ?? this.day,
+      count: count ?? this.count,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (package.present) {
+      map['package'] = Variable<String>(package.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (count.present) {
+      map['count'] = Variable<int>(count.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DroppedTextsCompanion(')
+          ..write('package: $package, ')
+          ..write('day: $day, ')
+          ..write('count: $count, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4136,6 +4457,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
   );
   late final $OriginalNotificationsTable originalNotifications =
       $OriginalNotificationsTable(this);
+  late final $DroppedTextsTable droppedTexts = $DroppedTextsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4164,6 +4486,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     lastAccount,
     templateSamples,
     originalNotifications,
+    droppedTexts,
   ];
 }
 
@@ -7288,6 +7611,7 @@ typedef $$OriginalNotificationsTableCreateCompanionBuilder =
       required String textHash,
       required String original,
       required int postedAt,
+      required int receivedAt,
       required ParseStatus parseStatus,
       Value<int> rowid,
     });
@@ -7299,6 +7623,7 @@ typedef $$OriginalNotificationsTableUpdateCompanionBuilder =
       Value<String> textHash,
       Value<String> original,
       Value<int> postedAt,
+      Value<int> receivedAt,
       Value<ParseStatus> parseStatus,
       Value<int> rowid,
     });
@@ -7339,6 +7664,11 @@ class $$OriginalNotificationsTableFilterComposer
 
   ColumnFilters<int> get postedAt => $composableBuilder(
     column: $table.postedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7388,6 +7718,11 @@ class $$OriginalNotificationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get parseStatus => $composableBuilder(
     column: $table.parseStatus,
     builder: (column) => ColumnOrderings(column),
@@ -7420,6 +7755,11 @@ class $$OriginalNotificationsTableAnnotationComposer
 
   GeneratedColumn<int> get postedAt =>
       $composableBuilder(column: $table.postedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumnWithTypeConverter<ParseStatus, String> get parseStatus =>
       $composableBuilder(
@@ -7480,6 +7820,7 @@ class $$OriginalNotificationsTableTableManager
                 Value<String> textHash = const Value.absent(),
                 Value<String> original = const Value.absent(),
                 Value<int> postedAt = const Value.absent(),
+                Value<int> receivedAt = const Value.absent(),
                 Value<ParseStatus> parseStatus = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OriginalNotificationsCompanion(
@@ -7489,6 +7830,7 @@ class $$OriginalNotificationsTableTableManager
                 textHash: textHash,
                 original: original,
                 postedAt: postedAt,
+                receivedAt: receivedAt,
                 parseStatus: parseStatus,
                 rowid: rowid,
               ),
@@ -7500,6 +7842,7 @@ class $$OriginalNotificationsTableTableManager
                 required String textHash,
                 required String original,
                 required int postedAt,
+                required int receivedAt,
                 required ParseStatus parseStatus,
                 Value<int> rowid = const Value.absent(),
               }) => OriginalNotificationsCompanion.insert(
@@ -7509,6 +7852,7 @@ class $$OriginalNotificationsTableTableManager
                 textHash: textHash,
                 original: original,
                 postedAt: postedAt,
+                receivedAt: receivedAt,
                 parseStatus: parseStatus,
                 rowid: rowid,
               ),
@@ -7551,6 +7895,177 @@ typedef $$OriginalNotificationsTableProcessedTableManager =
         >,
       ),
       OriginalNotificationRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DroppedTextsTableCreateCompanionBuilder =
+    DroppedTextsCompanion Function({
+      required String package,
+      required String day,
+      required int count,
+      Value<int> rowid,
+    });
+typedef $$DroppedTextsTableUpdateCompanionBuilder =
+    DroppedTextsCompanion Function({
+      Value<String> package,
+      Value<String> day,
+      Value<int> count,
+      Value<int> rowid,
+    });
+
+class $$DroppedTextsTableFilterComposer
+    extends Composer<_$LocalDb, $DroppedTextsTable> {
+  $$DroppedTextsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get package => $composableBuilder(
+    column: $table.package,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DroppedTextsTableOrderingComposer
+    extends Composer<_$LocalDb, $DroppedTextsTable> {
+  $$DroppedTextsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get package => $composableBuilder(
+    column: $table.package,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DroppedTextsTableAnnotationComposer
+    extends Composer<_$LocalDb, $DroppedTextsTable> {
+  $$DroppedTextsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get package =>
+      $composableBuilder(column: $table.package, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get count =>
+      $composableBuilder(column: $table.count, builder: (column) => column);
+}
+
+class $$DroppedTextsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $DroppedTextsTable,
+          DroppedTextsRow,
+          $$DroppedTextsTableFilterComposer,
+          $$DroppedTextsTableOrderingComposer,
+          $$DroppedTextsTableAnnotationComposer,
+          $$DroppedTextsTableCreateCompanionBuilder,
+          $$DroppedTextsTableUpdateCompanionBuilder,
+          (
+            DroppedTextsRow,
+            BaseReferences<_$LocalDb, $DroppedTextsTable, DroppedTextsRow>,
+          ),
+          DroppedTextsRow,
+          PrefetchHooks Function()
+        > {
+  $$DroppedTextsTableTableManager(_$LocalDb db, $DroppedTextsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DroppedTextsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DroppedTextsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DroppedTextsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> package = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<int> count = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DroppedTextsCompanion(
+                package: package,
+                day: day,
+                count: count,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String package,
+                required String day,
+                required int count,
+                Value<int> rowid = const Value.absent(),
+              }) => DroppedTextsCompanion.insert(
+                package: package,
+                day: day,
+                count: count,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DroppedTextsTable, DroppedTextsRow>(table),
+                  BaseReferences<
+                    _$LocalDb,
+                    $DroppedTextsTable,
+                    DroppedTextsRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DroppedTextsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $DroppedTextsTable,
+      DroppedTextsRow,
+      $$DroppedTextsTableFilterComposer,
+      $$DroppedTextsTableOrderingComposer,
+      $$DroppedTextsTableAnnotationComposer,
+      $$DroppedTextsTableCreateCompanionBuilder,
+      $$DroppedTextsTableUpdateCompanionBuilder,
+      (
+        DroppedTextsRow,
+        BaseReferences<_$LocalDb, $DroppedTextsTable, DroppedTextsRow>,
+      ),
+      DroppedTextsRow,
       PrefetchHooks Function()
     >;
 
@@ -7603,4 +8118,6 @@ class $LocalDbManager {
       $$TemplateSamplesTableTableManager(_db, _db.templateSamples);
   $$OriginalNotificationsTableTableManager get originalNotifications =>
       $$OriginalNotificationsTableTableManager(_db, _db.originalNotifications);
+  $$DroppedTextsTableTableManager get droppedTexts =>
+      $$DroppedTextsTableTableManager(_db, _db.droppedTexts);
 }

@@ -164,7 +164,8 @@ void main() {
     await tap('To a savings pot or the cushion');
     await tap('Money from outside');
     await tap('Save');
-    await waitFor(tester, find.text('+500.00: set aside, money from outside'));
+    await waitFor(tester, find.text('+500.00: set aside, Laptop'));
+    expect(find.text('Money from outside'), findsOneWidget);
     await waitFor(tester, find.text('Nothing to review'));
 
     final SavingsView(:accumulated, :deposited, :left) = await laptop();

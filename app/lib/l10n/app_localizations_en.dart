@@ -5041,7 +5041,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rerunNoAccountText =>
-      'The template is saved. Choose the account of the app, then run it again.';
+      'The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.';
 
   @override
   String get rerunFailed => 'Not everything was read';
@@ -5054,7 +5054,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unrecognizedTitle => 'Unrecognized notification';
 
   @override
-  String get unrecognizedUnbound => 'Not bound to an account';
+  String get unrecognizedUnbound =>
+      'Not bound to an account. You will be able to choose one in a later version.';
 
   @override
   String get unrecognizedHere => 'The text is only on this device.';
@@ -5084,4 +5085,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unrecognizedEntered => 'Entered by hand';
+
+  @override
+  String get unrecognizedRun => 'Save and run again';
+
+  @override
+  String get unrecognizedDismissTitle => 'Dismiss the notification?';
+
+  @override
+  String get unrecognizedDismissExpense =>
+      'The expense will not be recorded. This cannot be undone.';
+
+  @override
+  String get unrecognizedDismissText =>
+      'Nothing will be recorded. This cannot be undone.';
 }

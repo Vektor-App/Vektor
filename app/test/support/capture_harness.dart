@@ -29,22 +29,53 @@ const bank = 'com.example.bank';
 const purchase = 'Purchase 23.60 EUR at Grocery Store. Available 976.40 EUR';
 final eur = currencies['EUR']!;
 
+/// A request as the server has got it.
+class SentRequest {
+  SentRequest(http.BaseRequest request)
+    : method = request.method,
+      url = request.url,
+      headers = {...request.headers},
+      body = (request as http.Request).body;
+
+  SentRequest._(this.method, this.url, this.headers, this.body);
+
+  /// A `recordNotification` without the one part of a text that is sent.
+  factory SentRequest.withoutMerchant(SentRequest request) {
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    final payload = body['payload']! as Map<String, Object?>;
+    (payload['parsed']! as Map<String, Object?>).remove('merchant');
+
+    return SentRequest._(
+      request.method,
+      request.url,
+      request.headers,
+      jsonEncode(body),
+    );
+  }
+
+  final String method;
+  final Uri url;
+  final Map<String, String> headers;
+  final String body;
+
+  @override
+  String toString() => '$method $url\n$headers\n$body';
+}
+
 /// The way of the phone to the server. It can be cut, and keeps what has gone.
 class RecordingClient extends http.BaseClient {
   final _client = http.Client();
   var isOnline = true;
 
-  /// Every request with its body.
-  final sent = <String>[];
+  final sent = <SentRequest>[];
 
   /// Runs before each request goes out.
   Future<void> Function(http.BaseRequest request)? before;
 
   List<Map<String, Object?>> get commands => [
     for (final request in sent)
-      if (request.startsWith('POST /v1/commands\n'))
-        jsonDecode(request.substring(request.indexOf('\n') + 1))
-            as Map<String, Object?>,
+      if (request.method == 'POST' && request.url.path == '/v1/commands')
+        jsonDecode(request.body) as Map<String, Object?>,
   ];
 
   List<Map<String, Object?>> get notifications => [
@@ -58,10 +89,7 @@ class RecordingClient extends http.BaseClient {
     if (!isOnline) throw http.ClientException('offline');
 
     await before?.call(request);
-    sent.add(
-      '${request.method} ${request.url.path}\n'
-      '${request is http.Request ? request.body : ''}',
-    );
+    sent.add(SentRequest(request));
 
     return _client.send(request);
   }
@@ -86,6 +114,9 @@ class HeldParseRunner implements ParseRunner {
 /// runs next to the app, here in the same isolate.
 class CaptureHarness {
   CaptureHarness._();
+
+  static const server = _server;
+  static const password = _password;
 
   /// 1000.00 is on the card, 200.00 is a large expense.
   static Future<CaptureHarness> start() async {
@@ -118,6 +149,7 @@ class CaptureHarness {
     random,
     () async {},
     capture: RemoteCapture(),
+    clearCaught: channel.clear,
   );
   Capture? _capture;
   Future<void>? _running;
@@ -215,7 +247,8 @@ class CaptureHarness {
   /// As Android wakes it.
   void startCapture() {
     final capture = _capture = Capture(
-      openAuth: () => Auth(client, clock, random, () async {}),
+      openAuth: () =>
+          Auth(client, clock, random, () async {}, clearCaught: channel.clear),
       channel: channel,
       parser: parser,
     );

@@ -461,6 +461,33 @@ void main() {
       );
     });
 
+    test(
+      'that is not kept is only counted, for as long as the others',
+      () async {
+        final db = await openFile();
+        final today = LocalDate(2026, 12, 24);
+        for (final (package, day) in [
+          ('com.bank', today),
+          ('com.bank', today),
+          ('com.bank', LocalDate(2026, 9, 24)),
+          ('com.shop', today),
+        ]) {
+          await db.countDropped(package, day);
+        }
+
+        await db.purgeOriginals(
+          from: DateTime.utc(2026, 9, 25),
+          until: DateTime.utc(2027),
+        );
+
+        final rows = await db.select(db.droppedTexts).get();
+        expect(
+          {for (final row in rows) (row.package, row.day): row.count},
+          {('com.bank', '2026-12-24'): 2, ('com.shop', '2026-12-24'): 1},
+        );
+      },
+    );
+
     test('goes with a sign-out', () async {
       final db = await openFile();
       await db.saveOriginal(original('a', clock.now()), testCommand(0));
@@ -862,6 +889,7 @@ void main() {
       await fill();
       sqlite3.open(file.path)
         ..execute('DROP TABLE original_notifications')
+        ..execute('DROP TABLE dropped_texts')
         ..execute('PRAGMA user_version = 12')
         ..close();
 

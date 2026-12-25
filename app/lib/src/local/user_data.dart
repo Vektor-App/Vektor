@@ -276,7 +276,8 @@ class UserData {
         DeleteTransferRule() => code == DomainErrorCode.notFound,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||
-        Unassign() =>
+        Unassign() ||
+        CancelWithdrawal() =>
           code == DomainErrorCode.alreadyReviewed ||
               code == DomainErrorCode.notFound,
         _ => false,

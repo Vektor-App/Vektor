@@ -125,7 +125,7 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
     final feed = shown.feed;
     final today = dayOf(shown.now);
     List<PriorityRef> rank(List<PriorityRef> order) =>
-        rankingOf(items, order, today);
+        rankingOf(items, order, today, feed);
 
     final item = planItemOf<Priorities>(items, today);
     // Also one that is planned for later.
@@ -207,6 +207,12 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
             child: WarningBlock(
               tone: Tone.warn,
               title: texts.prioritiesChanged,
+              text: texts.prioritiesThere(
+                [
+                  for (final (index, ref) in saved.indexed)
+                    '${index + 1}. ${names[ref]}',
+                ].join(', '),
+              ),
               actions: [
                 TextButton(
                   onPressed: _handleTheirs,
@@ -223,6 +229,12 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
           Semantics(
             liveRegion: true,
             child: WarningBlock(tone: Tone.warn, title: error),
+          )
+        else
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.prioritiesCalm,
+            text: texts.prioritiesCut,
           ),
         AppCard(
           hasRows: true,

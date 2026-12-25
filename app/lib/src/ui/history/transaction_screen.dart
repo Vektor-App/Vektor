@@ -5,14 +5,17 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
+import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../assign/taken_card.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../savings/by_rule.dart';
+import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -92,102 +95,148 @@ class TransactionScreen extends StatelessWidget {
         data: data,
         timeZone: timeZone,
         title: texts.entryTransaction,
-        builder: (context, shown, all) {
-          final scheme = Theme.of(context).colorScheme;
-          final transaction = all
-              .where((transaction) => transaction.id == id)
-              .firstOrNull;
+        builder: (_, shown, all) => StreamBuilder(
+          stream: data.transfers,
+          builder: (context, transfers) {
+            final scheme = Theme.of(context).colorScheme;
+            final transaction = all
+                .where((transaction) => transaction.id == id)
+                .firstOrNull;
 
-          if (transaction == null) {
-            return TransactionGone(title: texts.entryTransaction);
-          }
+            if (transaction == null) {
+              return TransactionGone(title: texts.entryTransaction);
+            }
 
-          final otherSide = transaction.otherSideIn(all);
-          final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
-          final wasInReview =
-              items.data?.any((item) => item.transactionId == id) ?? false;
+            final otherSide = transaction.otherSideIn(all);
+            final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
+            final purpose = transferOf(
+              transfers.data ?? const [],
+              transaction,
+            )?.assignment;
+            final otherAccount = otherAccountName(
+              transaction,
+              all,
+              shown.accounts,
+            );
+            final debit = transaction.minor < 0 ? transaction : otherSide;
+            final wasInReview =
+                items.data?.any((item) => item.transactionId == id) ?? false;
 
-          return ScreenLayout(
-            header: BackHeader(title: texts.entryTransaction),
-            actions: [
-              if (transaction.canBeCorrected)
-                MainButton(
-                  label: texts.transactionEdit,
-                  onPressed: () => _handleEdit(context, transaction),
-                ),
-              if (transaction.canBeCorrected || isDeletedWhole)
-                TextButton(
-                  onPressed: () =>
-                      _handleDelete(context, transaction, otherSide),
-                  style: controlStyle(scheme, content: scheme.error),
-                  child: Text(texts.deleteAction),
-                ),
-            ],
-            children: [
-              if (shown.offlineSince != null) OfflineMark(shown: shown),
-              TransactionSummary(
-                transaction: transaction,
-                accountName: _nameOf(
-                  texts,
-                  shown.accounts,
-                  transaction.accountId,
-                ),
-                otherAccount: otherAccountName(
-                  transaction,
-                  all,
-                  shown.accounts,
-                ),
-                currency: currency,
-                now: shown.now,
-                timeZone: timeZone,
-              ),
-              _Facts(
-                transaction: transaction,
-                otherSide: otherSide,
-                accounts: shown.accounts,
-                now: shown.now,
-              ),
-              _ByRule(
-                data: data,
-                transaction: transaction,
-                currency: currency,
-                savings: shown.feed?.savings,
-                isOffline: shown.offlineSince != null,
-              ),
-              if (wasInReview &&
-                  (transaction.isWaiting || canUndoReview(transaction)))
-                BackToReview(
-                  key: const ValueKey('review'),
-                  data: data,
+            final isClosed = isOfClosedGoal(
+              purpose ?? debit?.assignment,
+              shown.feed,
+            );
+
+            return ScreenLayout(
+              header: BackHeader(title: texts.entryTransaction),
+              actions: [
+                if (transaction.canBeCorrected && !isClosed)
+                  MainButton(
+                    label: texts.transactionEdit,
+                    onPressed: () => _handleEdit(context, transaction),
+                  ),
+                if ((transaction.canBeCorrected || isDeletedWhole) && !isClosed)
+                  TextButton(
+                    onPressed: () =>
+                        _handleDelete(context, transaction, otherSide),
+                    style: controlStyle(scheme, content: scheme.error),
+                    child: Text(texts.deleteAction),
+                  ),
+              ],
+              children: [
+                if (shown.offlineSince != null) OfflineMark(shown: shown),
+                TransactionSummary(
                   transaction: transaction,
+                  accountName: _nameOf(
+                    texts,
+                    shown.accounts,
+                    transaction.accountId,
+                  ),
+                  otherAccount: otherAccount,
+                  purpose: purpose,
                   currency: currency,
-                  isOffline: shown.offlineSince != null,
-                ),
-              if (!transaction.canBeCorrected)
-                WarningBlock(
-                  tone: Tone.info,
-                  title: isDeletedWhole
-                      ? texts.transferLocked
-                      : texts.transactionLocked,
-                  text: isDeletedWhole
-                      ? otherSide == null
-                            ? texts.transferLockedAlone
-                            : texts.transferLockedText
-                      : transactionLockText(texts, transaction),
-                ),
-              StreamBuilder(
-                stream: data.transactionChanges,
-                builder: (_, changes) => _History(
-                  transaction: transaction,
-                  changes: changesOf(changes.data ?? const [], id),
-                  accounts: shown.accounts,
                   now: shown.now,
                   timeZone: timeZone,
                 ),
-              ),
-            ],
-          );
-        },
+                _Facts(
+                  transaction: transaction,
+                  purpose: purpose,
+                  otherSide: otherSide,
+                  accounts: shown.accounts,
+                  now: shown.now,
+                ),
+                if (debit != null)
+                  TakenCard(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    debit: debit,
+                    name: transactionName(
+                      texts,
+                      transaction,
+                      otherAccount: otherAccount,
+                      purpose: purpose,
+                    ),
+                    shown: shown,
+                    all: all,
+                  ),
+                _ByRule(
+                  data: data,
+                  transaction: transaction,
+                  currency: currency,
+                  origin: byRuleOrigin(
+                    context,
+                    transaction,
+                    shown.accounts,
+                    shown.now,
+                    timeZone,
+                  ),
+                  savings: shown.feed?.savings,
+                  isOffline: shown.offlineSince != null,
+                ),
+                if (wasInReview &&
+                    (transaction.isWaiting || canUndoReview(transaction)))
+                  BackToReview(
+                    key: const ValueKey('review'),
+                    data: data,
+                    transaction: transaction,
+                    currency: currency,
+                    isOffline: shown.offlineSince != null,
+                  ),
+                if (isClosed)
+                  WarningBlock(
+                    tone: Tone.info,
+                    title: texts.spentClosed,
+                    text: texts.spentClosedText,
+                  )
+                else if (!transaction.canBeCorrected)
+                  WarningBlock(
+                    tone: Tone.info,
+                    title: isDeletedWhole
+                        ? texts.transferLocked
+                        : texts.transactionLocked,
+                    text: isDeletedWhole
+                        ? otherSide == null
+                              ? isTaken(purpose)
+                                    ? texts.spentLocked
+                                    : texts.transferLockedAlone
+                              : texts.transferLockedText
+                        : transactionLockText(texts, transaction),
+                  ),
+                StreamBuilder(
+                  stream: data.transactionChanges,
+                  builder: (_, changes) => _History(
+                    transaction: transaction,
+                    changes: changesOf(changes.data ?? const [], id),
+                    accounts: shown.accounts,
+                    now: shown.now,
+                    timeZone: timeZone,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -200,6 +249,7 @@ class _ByRule extends StatelessWidget {
     required this.data,
     required this.transaction,
     required this.currency,
+    required this.origin,
     required this.savings,
     required this.isOffline,
   });
@@ -207,6 +257,7 @@ class _ByRule extends StatelessWidget {
   final UserData data;
   final AccountTransaction transaction;
   final Currency currency;
+  final String origin;
   final List<SavingsView>? savings;
   final bool isOffline;
 
@@ -232,6 +283,7 @@ class _ByRule extends StatelessWidget {
               target: part.target,
               amount: part.amount,
             ),
+            origin: origin,
             savings: savings,
             isOffline: isOffline,
           );
@@ -263,12 +315,16 @@ String _sourceText(AppLocalizations texts, BalanceSource source) =>
 class _Facts extends StatelessWidget {
   const _Facts({
     required this.transaction,
+    required this.purpose,
     required this.otherSide,
     required this.accounts,
     required this.now,
   });
 
   final AccountTransaction transaction;
+
+  /// Of its transfer.
+  final Assignment? purpose;
 
   /// Of a transfer. Null when it is not known.
   final AccountTransaction? otherSide;
@@ -283,7 +339,7 @@ class _Facts extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final kind = transaction.isWaiting
         ? texts.transactionToReview
-        : transactionKindText(texts, transaction);
+        : transactionKindText(texts, transaction, purpose: purpose);
 
     return AppCard(
       child: Column(

@@ -47,6 +47,7 @@ abstract final class CommandCodec {
           'answerDelayedPayout' => _answerDelayedPayout,
           'assign' => _assign,
           'unassign' => _unassign,
+          'cancelWithdrawal' => _cancelWithdrawal,
           'markEveryday' => _markEveryday,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
@@ -265,6 +266,10 @@ abstract final class CommandCodec {
           'transactionId': command.transactionId,
           'assignment': command.assignment.toJson(),
         },
+      ),
+      CancelWithdrawal() => (
+        'cancelWithdrawal',
+        {'transactionId': command.transactionId},
       ),
       MarkEveryday() => (
         'markEveryday',
@@ -537,6 +542,11 @@ Command _unassign(CommandId id, JsonFields payload) => Unassign(
   id,
   transactionId: payload.required('transactionId', readUuid),
   assignment: payload.required('assignment', Assignment.fromJson),
+);
+
+Command _cancelWithdrawal(CommandId id, JsonFields payload) => CancelWithdrawal(
+  id,
+  transactionId: payload.required('transactionId', readUuid),
 );
 
 Command _markEveryday(CommandId id, JsonFields payload) =>

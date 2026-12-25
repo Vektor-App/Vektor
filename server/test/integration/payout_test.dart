@@ -3393,6 +3393,33 @@ void main() {
     });
   });
 
+  test('a goal that is closed takes no contributions any more', () async {
+    final bike = await add(goal(3000, contribution: 100));
+    go('2027-01-15 12:00');
+    await confirmed('2027-01-15', 2000);
+    go('2027-02-15 12:00');
+    await confirmed('2027-02-15', 2000);
+    final closed = await snapshotOf('2027-01-15');
+    await deposit(_pot(bike), 40);
+    await send('recordTransaction', {
+      'accountId': savings,
+      'amount': _money(-40),
+      'occurredAt': server.clock.now().toIso8601String(),
+      'intent': 'everyday',
+      'assignment': {'type': 'fromGoal', 'goalId': bike},
+    });
+    final before = await canSpend();
+    await send('archiveGoal', {'goalId': bike});
+
+    expect(await canSpend(), before + 60);
+    expect(await snapshotOf('2027-01-15'), closed);
+
+    go('2027-03-15 12:00');
+    await confirmed('2027-03-15', 2000);
+    expect(await free(), 2000);
+    expect((await feed()).savings, isEmpty);
+  });
+
   test('no command changes a closed period', () async {
     final rent = await add(payment(300, 20));
     final gym = await add(payment(50, 21, name: 'Gym'));
@@ -3400,6 +3427,7 @@ void main() {
     final line = await add(amount('peopleLine', 100));
     final bike = await add(goal(3000, contribution: 300));
     final trip = await add(goal(1200, date: '2027-02-10'));
+    final boat = await add(goal(900, contribution: 50));
     go('2027-01-15 12:00');
     final inflow = await record(2000);
     final payout = await confirmed('2027-01-15', 2000, transactionId: inflow);
@@ -3424,6 +3452,10 @@ void main() {
         ],
       },
     });
+    final spent = await record(-30, on: savings);
+    final fromBike = {'type': 'fromGoal', 'goalId': bike};
+    await send('assign', {'transactionId': spent, 'assignment': fromBike});
+    final spentLater = await record(-20, on: savings);
     server.clock.advance(const Duration(minutes: 1));
     expect((await revise(gym, payment(60, 21, name: 'Gym'))).status, 200);
     final version = (await rows(
@@ -3469,6 +3501,9 @@ void main() {
         refused,
       ),
       ('unassign', {'transactionId': paid, 'assignment': payingFor}, refused),
+      ('assign', {'transactionId': spentLater, 'assignment': fromBike}, null),
+      for (final id in [spent, spentLater])
+        ('cancelWithdrawal', {'transactionId': id}, null),
       for (final (period, code) in [(closed, refused), (opened, null)])
         for (final item in [line, bike])
           (
@@ -3611,6 +3646,7 @@ void main() {
         },
         null,
       ),
+      ('archiveGoal', {'goalId': boat}, null),
       (
         'archiveGoal',
         {

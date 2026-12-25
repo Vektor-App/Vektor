@@ -9,12 +9,14 @@ abstract final class TransferMatcher {
   /// The other side of [t], which may be not in [state] yet. It can already be
   /// in a transfer that has only one side. With [otherAccountId] only one of
   /// that account. None of [apart], see `findKeptApart`: but what is in a
-  /// transfer already waits for its other side.
+  /// transfer already waits for its other side. [withoutEveryday]: no expense that
+  /// the user has called everyday in the review.
   static Transaction? pair(
     UserState state,
     Transaction t, {
     String? otherAccountId,
     Set<(String, LocalDate)> apart = const {},
+    bool withoutEveryday = false,
   }) {
     if (t.amount.minor == 0 || !_isFree(state, t)) return null;
 
@@ -26,6 +28,7 @@ abstract final class TransferMatcher {
             (otherAccountId == null || account.id == otherAccountId))
           for (final other in state.transactionsOf(account.id))
             if (other.amount == opposite &&
+                !(withoutEveryday && isAnsweredEveryday(other)) &&
                 isNear(other.occurredOn, t.occurredOn) &&
                 (other.transferId != null ||
                     !apart.contains((account.id, other.occurredOn))) &&
@@ -34,6 +37,9 @@ abstract final class TransferMatcher {
               other,
     ]);
   }
+
+  static bool isAnsweredEveryday(Transaction t) =>
+      t.amount.isNegative && t.assignment is Everyday;
 
   /// The transfer of [side] can name the account that it waits for.
   static bool _isFor(UserState state, Transaction side, String accountId) {

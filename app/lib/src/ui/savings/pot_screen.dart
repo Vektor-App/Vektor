@@ -7,11 +7,13 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
 import '../empty_state.dart';
+import '../assign/paid_with_screen.dart';
 import '../entry/entry_screen.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
+import '../pill.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
@@ -19,6 +21,7 @@ import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../whole_words.dart';
 import 'cushion_form_screen.dart';
 import 'goal_form_screen.dart';
 import 'pot_deletion.dart';
@@ -146,10 +149,40 @@ class PotScreen extends StatelessWidget {
       amount: view.left,
     );
 
+    final account = shown.accounts
+        .where((account) => account.id == view.accountId)
+        .firstOrNull;
+    final isReached = view.status == SavingsStatus.reached;
+    Future<void> handleSpend() async {
+      await openPurchase(
+        context,
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        account: account!,
+        target: view.target,
+        amount: isReached ? view.accumulated : null,
+      );
+      final feed = (await data.feed.first).view;
+
+      // It was closed after the purchase.
+      if (feed != null &&
+          feed.savings.every((view) => view.itemId != itemId) &&
+          context.mounted &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop();
+      }
+    }
+
     final edit = isOffline || item == null || deletedFrom != null
         ? null
         : handleEdit;
     final record = isOffline || deletedFrom != null ? null : handleRecord;
+    final spend = isOffline || account == null || deletedFrom != null
+        ? null
+        : handleSpend;
+    final spendLabel = isCushion ? texts.potTakeOut : texts.potPurchase;
+    final hasMoney = view.accumulated.minor > 0;
     final isDue = view.left.minor > 0;
     final isPast = view.status == SavingsStatus.deadlinePassed;
 
@@ -179,8 +212,12 @@ class PotScreen extends StatelessWidget {
           ),
         ] else if (isDue)
           MainButton(label: texts.potRecord, onPressed: record)
-        else
+        else ...[
+          if (isReached) MainButton(label: spendLabel, onPressed: spend),
           SecondaryButton(label: texts.potRecord, onPressed: record),
+        ],
+        if (hasMoney && !isReached)
+          SecondaryButton(label: spendLabel, onPressed: spend),
         TextButton(onPressed: edit, child: Text(texts.potEdit)),
         if (deletedFrom == null)
           PotDeletion(
@@ -189,6 +226,7 @@ class PotScreen extends StatelessWidget {
             timeZone: timeZone,
             itemId: itemId,
             target: view.target,
+            isEmpty: !hasMoney,
             isOffline: isOffline,
           ),
       ],
@@ -282,6 +320,7 @@ class _Accumulated extends StatelessWidget {
         final texts = AppLocalizations.of(context);
         final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
         final SavingsView(:accumulated, :size) = view;
+        final status = statusOf(texts, view);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -291,7 +330,21 @@ class _Accumulated extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(texts.potAccumulated, style: textTheme.titleMedium),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: AppSpace.inline,
+                    children: [
+                      WholeWords(
+                        texts.potAccumulated,
+                        style: textTheme.titleMedium!,
+                      ),
+                      if (status case (:final label, :final tone))
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Pill(label: label, tone: tone),
+                        ),
+                    ],
+                  ),
                   MainNumber(
                     amount: accumulated,
                     style: textTheme.displayMedium,

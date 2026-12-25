@@ -123,8 +123,7 @@ void main() {
     expect(
       find.text(
         'Pillow: enter its balance, or record a transfer to it. If the money '
-        'was spent from a savings pot, that cannot be recorded yet, it will '
-        'come later.',
+        'was spent from a savings pot, record the purchase in that pot.',
       ),
       findsOneWidget,
     );

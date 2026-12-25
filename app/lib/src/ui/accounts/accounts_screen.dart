@@ -96,6 +96,7 @@ class AccountsScreen extends StatelessWidget {
                               DeleteAccountScreen(
                                 data: data,
                                 currency: currency,
+                                timeZone: timeZone,
                                 account: account,
                               ),
                             ),

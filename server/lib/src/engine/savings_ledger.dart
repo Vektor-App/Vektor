@@ -367,8 +367,10 @@ abstract final class SavingsLedger {
     final events = state.savingsEvents.where(
       (event) => event.target == SavingsTarget.cushion,
     );
-    int count(SavingsEventKind kind) =>
-        events.where((event) => event.kind == kind).length;
+    // One that has taken nothing is undone without an event.
+    int count(SavingsEventKind kind) => events
+        .where((event) => event.kind == kind && event.amount.minor != 0)
+        .length;
 
     // Each cancellation is of one withdrawal, which can be made again.
     return count(SavingsEventKind.withdrawal) > count(SavingsEventKind.cancel);

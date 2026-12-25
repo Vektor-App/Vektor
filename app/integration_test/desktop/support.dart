@@ -24,9 +24,19 @@ LocalDate todayOfUser() {
   return dayOf(inTimeZone(DateTime.now(), 'Europe/Berlin'));
 }
 
-/// Pumps until [finder] finds something, without an end: the test has one.
+/// Pumps until [finder] finds something. After a minute it fails with what is on
+/// the screen.
 Future<void> waitFor(WidgetTester tester, Finder finder) async {
+  final waited = Stopwatch()..start();
+
   while (finder.evaluate().isEmpty) {
+    if (waited.elapsed > const Duration(minutes: 1)) {
+      final shown = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data ?? text.textSpan?.toPlainText());
+      fail('Waited too long: $finder\nOn the screen: ${shown.join(' | ')}');
+    }
+
     await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.pumpAndSettle();

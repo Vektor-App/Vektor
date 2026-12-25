@@ -99,7 +99,18 @@ void main() {
         isJoined: isJoined,
       );
       await app.waitFor(find.text('Set aside by rule'));
-      expect(find.text('100.00 for Laptop'), findsOneWidget);
+      final origin = minor < 0
+          ? 'Dec 20, 11:00, from Card'
+          : 'Dec 20, 11:00, to Pillow';
+      await app.waitFor(find.text('100.00 for Laptop\n$origin'));
+      expect(
+        find.bySemanticsLabel('Cancel assignment: 100.00 for Laptop, $origin'),
+        findsOneWidget,
+      );
+      await app.tap(find.text('Open'));
+      await app.waitFor(find.byType(TransactionScreen));
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
 
       await app.tap(find.text('Cancel assignment'));
       await app.waitFor(find.text('100.00 is not set aside any more'));
@@ -172,6 +183,8 @@ void main() {
     app,
   ) async {
     await openFeed(app, isOpen: false);
+    await app.waitFor(find.text('Card'));
+    await app.settle();
     expect(find.text('Set aside by rule'), findsNothing);
     await app.tap(find.text('Card'));
     await app.waitFor(find.text('-100.00'));

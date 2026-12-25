@@ -173,6 +173,22 @@ class Ingestor {
     final isSpent = isEveryday && t.amount.isNegative;
     var pair = TransferMatcher.pair(state, t, apart: apart);
 
+    // What the user has answered in the review is stronger than a rule: another
+    // expense is the other side then, or none.
+    if (pair != null && TransferMatcher.isAnsweredEveryday(pair)) {
+      final other = TransferMatcher.pair(
+        state,
+        t,
+        apart: apart,
+        withoutEveryday: true,
+      );
+
+      if (await _ruleFor(db, state, t, pair, role) != null ||
+          other != null && await _matching(db, state, t, other, role) != null) {
+        pair = other;
+      }
+    }
+
     if (pair?.transferId != null) {
       final transfer = (await findTransferOf(db, pair!.id))!;
 
@@ -201,6 +217,7 @@ class Ingestor {
         state,
         t,
         otherAccountId: t.amount.isNegative ? rule.toAccountId : null,
+        withoutEveryday: true,
       );
       if (pair != null && await _isCalledEveryday(db, pair)) pair = null;
       if (pair != null) rule = await _ruleFor(db, state, t, pair, role);

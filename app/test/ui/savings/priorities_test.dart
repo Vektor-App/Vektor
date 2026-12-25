@@ -58,7 +58,7 @@ void main() {
       ),
     );
     await app.waitFor(find.byType(PrioritiesScreen));
-    await app.tester.pumpAndSettle();
+    await app.waitFor(find.byIcon(Icons.drag_indicator_rounded));
   }
 
   List<String> names(AppHarness app) => [
@@ -109,6 +109,8 @@ void main() {
   testApp('a line is dragged to another place', (tester, app) async {
     await openPriorities(app);
     final handles = find.byIcon(Icons.drag_indicator_rounded);
+    await tester.ensureVisible(handles.last);
+    await tester.pumpAndSettle();
     final row = tester.getCenter(handles.last);
     final step = (tester.getCenter(handles.at(4)) - row) / 10;
     final drag = await tester.startGesture(row);
@@ -132,6 +134,8 @@ void main() {
   testApp('a swipe over the names scrolls the screen', (tester, app) async {
     await openPriorities(app, size: const Size(320, 480));
     final name = find.text('3. Yearly events');
+    await tester.ensureVisible(name);
+    await tester.pumpAndSettle();
     final before = tester.getTopLeft(name).dy;
     await tester.drag(name, const Offset(0, -80));
     await tester.pumpAndSettle();
@@ -159,15 +163,14 @@ void main() {
     // The order that is shown next is the one that was saved.
     await app.tap(find.text('Order of priorities'));
     await app.waitFor(find.byType(PrioritiesScreen));
-    await tester.pumpAndSettle();
+    await app.waitFor(find.text('7. Summer trip'));
     expect(names(app).last, '7. Summer trip');
     await app.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await app.tap(find.text('Plan history'));
     await app.waitFor(find.text('Order of priorities'));
-    expect(
+    await app.waitFor(
       find.textContaining('Emergency cushion, Laptop, Summer trip'),
-      findsOneWidget,
     );
   });
 
@@ -193,6 +196,23 @@ void main() {
       '6. Emergency cushion',
       '7. Summer trip',
     ]);
+  });
+
+  testApp('it says when the order matters', (tester, app) async {
+    await openPriorities(app);
+
+    expect(
+      find.text('While there is enough money, the order changes nothing'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'When a payout is short, you will be offered to cut amounts from the '
+        'end of the list, such as contributions to savings pots. Mandatory '
+        'payments are not cut.',
+      ),
+      findsOneWidget,
+    );
   });
 
   /// Another device puts the cushion first.
@@ -221,6 +241,14 @@ void main() {
       await app.waitFor(find.text('The order was changed on another device'));
       expect(app.canSubmit, isFalse);
       expect(names(app)[5], '6. Laptop');
+      expect(
+        find.text(
+          'There: 1. Emergency cushion, 2. Mandatory payments, '
+          '3. Everyday spending, 4. Yearly events, '
+          '5. For people and the unexpected, 6. Summer trip, 7. Laptop',
+        ),
+        findsOneWidget,
+      );
 
       if (keepsMine) {
         await app.tap(find.text('Keep mine'));
@@ -228,7 +256,7 @@ void main() {
         await app.waitFor(find.text('The order is saved'));
         expect(payloadOf(app)['data'], json(laptopFirst()));
       } else {
-        await app.tap(find.text('Show that order'));
+        await app.tap(find.text('Take that order'));
         expect(names(app).first, '1. Emergency cushion');
         expect(find.text('Nothing has changed yet.'), findsOneWidget);
       }

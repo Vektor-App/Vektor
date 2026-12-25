@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/plan/plan_history_screen.dart';
 import 'package:vektor_app/src/ui/savings/pot_screen.dart';
 import 'package:vektor_app/src/ui/savings/savings_section.dart';
@@ -46,6 +47,42 @@ void main() {
     );
 
     return id;
+  }
+
+  for (final (status, label, isCushion) in [
+    (SavingsStatus.recovering, 'recovering', true),
+    (SavingsStatus.full, 'full', true),
+    (SavingsStatus.building, 'building', true),
+    (SavingsStatus.notOnTrack, 'not on track', false),
+    (SavingsStatus.reached, 'reached', false),
+    (SavingsStatus.deadlinePassed, 'deadline passed', false),
+    (SavingsStatus.building, null, false),
+  ]) {
+    testApp('S-12 the screen has the status of the list: $label', (
+      tester,
+      app,
+    ) async {
+      final ids = addSavings(app);
+      final id = isCushion ? ids.cushion : ids.laptop;
+      app.server.editFeed = (feed) => withSavings(withForecast(feed), [
+        savingsOf(
+          id,
+          ids.pillow,
+          isCushion: isCushion,
+          accumulated: 400,
+          status: status,
+        ),
+      ]);
+      await openSavings(app);
+      await openPot(app, isCushion ? 'Emergency cushion' : 'Laptop');
+
+      final pill = find.descendant(
+        of: find.byType(PotScreen),
+        matching: find.byType(Pill),
+      );
+      expect(pill, label == null ? findsNothing : findsOneWidget);
+      if (label != null) expect(tester.widget<Pill>(pill).label, label);
+    });
   }
 
   testApp('S-7 the history has the transfers and the opening amount', (
@@ -185,9 +222,7 @@ void main() {
     await openPot(app, 'Laptop');
     expect(
       find.text(
-        'Contributions have stopped. The money waits for the purchase. '
-        'Spending from a savings pot cannot be recorded yet, it will come '
-        'later.',
+        'Contributions have stopped. The money waits for the purchase.',
       ),
       findsOneWidget,
     );
@@ -285,8 +320,8 @@ void main() {
 
     await app.waitFor(
       find.text(
-        'Laptop: the money has been spent already. First delete the '
-        'transaction it was spent on.',
+        'Laptop: the money has been spent already. First cancel that '
+        'spending: it is in the history of the savings pot.',
       ),
     );
   });
@@ -476,10 +511,28 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.text('Only an empty savings pot can be closed for now.'),
+        name == 'Laptop' ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Close the savings pot'), findsNothing);
       expect(find.textContaining('Delete the'), findsNothing);
       await app.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
     }
+  });
+
+  testApp('an empty cushion cannot be closed', (tester, app) async {
+    final ids = add(app);
+    transfer(app, ids);
+    app.server.editFeed = (feed) => withSavings(withForecast(feed), [
+      savingsOf(ids.cushion, ids.pillow, isCushion: true, accumulated: 0),
+    ]);
+    await openSavings(app);
+    await openPot(app, 'Emergency cushion');
+    await app.waitFor(find.textContaining('This cannot be deleted yet'));
+
+    expect(find.text('Close the savings pot'), findsNothing);
   });
 
   testApp('the refusal of a change says why', (tester, app) async {

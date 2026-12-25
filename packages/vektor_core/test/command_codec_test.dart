@@ -151,6 +151,7 @@ void main() {
         'assignment': {'type': 'ownTransfer'},
         'otherAccountId': _id,
       }),
+      _command('cancelWithdrawal', {'transactionId': _id}),
       _command('markEveryday', {'reviewItemId': _id}),
       _command('archiveGoal', {'goalId': _id}),
       for (final moveTo in [

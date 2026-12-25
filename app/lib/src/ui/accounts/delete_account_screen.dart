@@ -9,6 +9,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
+import '../savings/rules_screen.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
@@ -19,6 +20,7 @@ class DeleteAccountScreen extends StatelessWidget {
   const DeleteAccountScreen({
     required this.data,
     required this.currency,
+    required this.timeZone,
     required this.account,
     super.key,
   });
@@ -27,6 +29,9 @@ class DeleteAccountScreen extends StatelessWidget {
 
   /// The primary one.
   final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
   final Account account;
 
   @override
@@ -77,6 +82,7 @@ class DeleteAccountScreen extends StatelessWidget {
     List<TransferRule> rules,
   ) {
     final texts = AppLocalizations.of(context);
+    final ids = error.params['list'];
     final (title, text) = switch (error.code) {
       DomainErrorCode.accountHasTransactions => (
         texts.accountHasTransactions,
@@ -84,7 +90,7 @@ class DeleteAccountScreen extends StatelessWidget {
       ),
       DomainErrorCode.accountInUse || DomainErrorCode.accountHasSavings => (
         texts.accountInUse,
-        _inUseText(context, error.params['list'], planItems, rules),
+        _inUseText(context, ids, planItems, rules),
       ),
       _ => (null, null),
     };
@@ -92,7 +98,26 @@ class DeleteAccountScreen extends StatelessWidget {
 
     return Semantics(
       liveRegion: true,
-      child: WarningBlock(tone: Tone.bad, title: title, text: text),
+      child: WarningBlock(
+        tone: Tone.bad,
+        title: title,
+        text: text,
+        actions: [
+          if (ids is List && rules.any((rule) => ids.contains(rule.id)))
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RulesScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                  ),
+                ),
+              ),
+              child: Text(texts.transferDeleteRuleOpen),
+            ),
+        ],
+      ),
     );
   }
 

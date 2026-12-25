@@ -3,6 +3,8 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
+import '../../local/transfer.dart';
+import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
@@ -75,6 +77,8 @@ class DeleteTransactionScreen extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final sides = [transaction, ?otherSide];
     final purpose = changes.whereType<AssignmentChange>().firstOrNull?.became;
+    // From a savings pot, also when it is a transfer that has one side.
+    final isPurchase = otherSide == null && isTaken(purpose);
 
     return FeedDataBuilder(
       data: data,
@@ -87,7 +91,7 @@ class DeleteTransactionScreen extends StatelessWidget {
           otherSideId: otherSide?.id,
         ),
         header: (_) => BackHeader(
-          title: transaction.isTransfer
+          title: transaction.isTransfer && !isPurchase
               ? texts.transferDeleteTitle
               : texts.transactionDeleteTitle,
         ),
@@ -132,6 +136,7 @@ class DeleteTransactionScreen extends StatelessWidget {
                         ?.name ??
                     texts.transactionNoAccount,
                 otherAccount: otherAccountName(side, sides, shown.accounts),
+                purpose: purpose,
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
@@ -148,9 +153,7 @@ class DeleteTransactionScreen extends StatelessWidget {
               const ClosedPeriodNote(),
           ],
           if (transaction.isTransfer &&
-              (purpose is ToSavings ||
-                  purpose is FromGoal ||
-                  purpose is FromCushion))
+              (purpose is ToSavings || isTaken(purpose)))
             WarningBlock(tone: Tone.warn, title: texts.transferDeleteSaved),
           WarningBlock(
             tone: Tone.warn,
@@ -159,9 +162,10 @@ class DeleteTransactionScreen extends StatelessWidget {
                 : texts.transferDeleteBoth,
             text: otherSide == null ? null : texts.transferDeleteApart,
           ),
-          if (otherSide != null)
+          if (otherSide != null && shown != null)
             _RuleNote(
               data: data,
+              shown: shown,
               currency: currency,
               timeZone: timeZone,
               debit: transaction.minor < 0 ? transaction : otherSide,
@@ -177,6 +181,7 @@ class DeleteTransactionScreen extends StatelessWidget {
 class _RuleNote extends StatelessWidget {
   const _RuleNote({
     required this.data,
+    required this.shown,
     required this.currency,
     required this.timeZone,
     required this.debit,
@@ -184,6 +189,9 @@ class _RuleNote extends StatelessWidget {
   });
 
   final UserData data;
+  final FeedData shown;
+
+  /// Of both accounts.
   final Currency currency;
   final String timeZone;
   final AccountTransaction debit;
@@ -194,8 +202,16 @@ class _RuleNote extends StatelessWidget {
     stream: data.transferRules,
     builder: (context, rules) {
       final texts = AppLocalizations.of(context);
+      final isPrimary = shown.accounts.any(
+        (account) => account.id == credit.accountId && account.isPrimary,
+      );
       final rule = ruleFor(
-        rules.data ?? const [],
+        [
+          // The others join nothing.
+          if (isPrimary)
+            for (final rule in rules.data ?? const <TransferRule>[])
+              if (ruleIdleText(texts, rule, shown) == null) rule,
+        ],
         minor: credit.minor,
         fromId: debit.accountId,
         toId: credit.accountId,

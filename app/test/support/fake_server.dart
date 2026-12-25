@@ -353,6 +353,76 @@ class FakeServer {
     'at': at,
   });
 
+  /// What is in the [target], in minor units.
+  int savedIn(SavingsTarget target) => [
+    for (final event in savingsEvents)
+      if (SavingsTarget.fromJson(event['target']) == target)
+        event['amount']! as int,
+    for (final transfer in transfers.values)
+      if (transfer['assignment'] case final json?)
+        if (Assignment.fromJson(json) case ToSavings(:final splits))
+          for (final split in splits)
+            if (split.target == target) split.amount.minor,
+  ].fold(0, (sum, amount) => sum + amount);
+
+  /// The feed does not have them, but the plan versions are still there.
+  final closedGoals = <String>{};
+
+  /// When the cushion is full again after a withdrawal.
+  String? recoveryDate = '2027-06-15';
+
+  /// The transaction [id] takes its amount out of a goal or of the cushion, as far
+  /// as there is something.
+  void take(String id, Assignment assignment) {
+    final (target, reason) = switch (assignment) {
+      FromGoal(:final goalId) => (SavingsTarget.goal(goalId), null),
+      FromCushion(:final reason) => (SavingsTarget.cushion, reason),
+      _ => throw ArgumentError.value(assignment),
+    };
+    final row = transactions[id]!;
+    final amount = (row['amount']! as int).abs();
+    final was = savedIn(target);
+    final taken = amount < was ? amount : was;
+
+    _addSavingsEvent({
+      'target': target.toJson(),
+      'kind': reason == null ? 'spent' : 'withdrawal',
+      'amount': -taken,
+      'reason': reason,
+      'was': was,
+      'became': was - taken,
+      'recovery_date': reason == null ? null : recoveryDate,
+      'transaction_id': id,
+      'at': row['occurred_at'],
+    });
+  }
+
+  /// Gives back what the transaction [id] has taken, if it has.
+  void giveBack(Object? id) {
+    final own = savingsEvents.where((event) => event['transaction_id'] == id);
+    final last = own.lastOrNull;
+    if (last == null || last['kind'] == 'cancel') return;
+
+    final amount = -(last['amount']! as int);
+    final was = savedIn(SavingsTarget.fromJson(last['target']));
+    _addSavingsEvent({
+      ...last,
+      'kind': 'cancel',
+      'amount': amount,
+      'reason': null,
+      'was': was,
+      'became': was + amount,
+      'recovery_date': null,
+      'at': '2026-12-24T12:00:00.000Z',
+    });
+  }
+
+  void _addSavingsEvent(Map<String, Object?> row) => savingsEvents.add({
+    ...row,
+    'id':
+        '00000000-0000-4000-a004-${'${savingsEvents.length}'.padLeft(12, '0')}',
+  });
+
   /// Gives the id of the item, [itemId] for another version of it. Without
   /// [data] it is deleted.
   String addPlanVersion(
@@ -603,8 +673,17 @@ class FakeServer {
       !_isInReview(payload['transactionId']) &&
           '${_assignmentOf(transactions[payload['transactionId']]!)}' !=
               '${payload['assignment']}',
+    'cancelWithdrawal' => !_isTaken(switch (_assignmentOf(
+      transactions[payload['transactionId']]!,
+    )) {
+      null => null,
+      final json => Assignment.fromJson(json),
+    }),
     _ => false,
   };
+
+  static bool _isTaken(Assignment? assignment) =>
+      assignment is FromGoal || assignment is FromCushion;
 
   Object? _assignmentOf(Map<String, Object?> transaction) =>
       (transfers[transaction['transfer_id']] ?? transaction)['assignment'];
@@ -616,6 +695,19 @@ class FakeServer {
           '00000000-0000-4000-b009-000000000001';
     }
   }
+
+  /// The transfer that has taken [minor] out of the savings on [accountId] and has
+  /// no other side yet.
+  Map<String, Object?>? _takenFrom(Object? accountId, Object? minor) =>
+      transfers.values.where((transfer) {
+        final debit = transactions[transfer['debit_tx']];
+
+        return transfer['credit_tx'] == null &&
+            transfer['assignment'] != null &&
+            _isTaken(Assignment.fromJson(transfer['assignment'])) &&
+            debit?['account_id'] == accountId &&
+            debit?['amount'] == -(minor! as int);
+      }).firstOrNull;
 
   Object? _apply(String type, Map<String, Object?> payload) {
     switch (type) {
@@ -694,6 +786,11 @@ class FakeServer {
         change();
 
         return null;
+      case 'archiveGoal':
+        closedGoals.add(payload['goalId']! as String);
+        change();
+
+        return null;
       case 'undoPlanVersion':
         final id = payload['itemId']! as String;
         final item = _planItem(id)!;
@@ -745,12 +842,20 @@ class FakeServer {
           at: payload['occurredAt']! as String,
           columns: {if (isLarge) 'kind': 'large'},
         );
-        if (payload['assignment'] case final assignment?) {
+        if (payload['assignment'] case {'type': 'largeOther'} && final large) {
+          transactions[transactionId]!['assignment'] = large;
+        } else if (_takenFrom(payload['otherAccountId'], amount['minor'])
+            case final transfer? when payload['assignment'] != null) {
+          transfer['credit_tx'] = transactionId;
+          transactions[transactionId]!['transfer_id'] = transfer['id'];
+        } else if (payload['assignment'] case final assignment?) {
           addTransfer(
             transactionId,
             Assignment.fromJson(assignment),
             otherAccountId: payload['otherAccountId'] as String?,
           );
+          final purpose = Assignment.fromJson(assignment);
+          if (_isTaken(purpose)) take(transactionId, purpose);
         } else if (isLarge) {
           addToReview(transactionId);
         }
@@ -796,6 +901,7 @@ class FakeServer {
           final row = transactions[side]!;
           final id = row['account_id']! as String;
           balances[id] = balances[id]! - (row['amount']! as int);
+          giveBack(side);
           row['deleted_at'] = '2026-12-24T12:00:00.000Z';
           reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
         }
@@ -830,7 +936,17 @@ class FakeServer {
       case 'assign':
         final id = payload['transactionId']! as String;
         final assignment = Assignment.fromJson(payload['assignment']);
+        giveBack(id);
         review(id, assignment);
+
+        if (_isTaken(assignment)) {
+          if (transactions[id]!['transfer_id'] == null) {
+            addTransfer(id, assignment);
+          }
+
+          take(id, assignment);
+        }
+
         // That of a side is in its transfer.
         if (transactions[id]!['transfer_id'] case final transferId?) {
           transactions[id]!['assignment'] = null;
@@ -856,6 +972,27 @@ class FakeServer {
           _deletedTransfers.add(transferId! as String);
           transactions[id]!['transfer_id'] = null;
         }
+        change();
+
+        return null;
+      case 'cancelWithdrawal':
+        final id = payload['transactionId']! as String;
+        final transferId = transactions[id]!['transfer_id'];
+        final transfer = transfers[transferId]!;
+        giveBack(transfer['debit_tx']);
+
+        if (transfer['credit_tx'] != null) {
+          transfer['assignment'] = null;
+        } else {
+          transfers.remove(transferId);
+          _deletedTransfers.add(transferId! as String);
+          transactions[id]!['transfer_id'] = null;
+        }
+
+        if (reviewItems.values.every((row) => row['transaction_id'] != id)) {
+          addToReview(id);
+        }
+        review(id, null);
         change();
 
         return null;

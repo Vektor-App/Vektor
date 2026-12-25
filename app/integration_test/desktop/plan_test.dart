@@ -39,14 +39,15 @@ void main() {
     AddPlanItem(id(), data: data, effectiveFrom: todayOfUser()),
   );
 
-  /// Paid to the card on the 15th.
+  /// Paid to the card, never today: a change of the plan would count at once.
   Future<ApiClient> seedPlan() async {
     final device = await seed(client, login);
     final batch = await device.sync(0, todayOfUser(), Duration.zero);
     final card = batch.changes
         .firstWhere((change) => change.entity == 'accounts')
         .id;
-    await addToPlan(device, IncomeSchedule(day: 15, accountId: card));
+    final day = todayOfUser().day == 15 ? 16 : 15;
+    await addToPlan(device, IncomeSchedule(day: day, accountId: card));
     await addToPlan(
       device,
       ExpectedIncome(

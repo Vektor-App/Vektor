@@ -332,6 +332,8 @@ class UserData {
     required DeviceId device,
   }) async {
     final package = (command.template as NotificationTemplate).package;
+    final templateId = await _saveTemplate(command);
+    // Only now the replica is as new as the server.
     final sources = await notificationSources.first;
     final was = sources
         .where(
@@ -345,7 +347,7 @@ class UserData {
         newCommandId(),
         package: package,
         appLabel: appLabel,
-        templateId: await _saveTemplate(command),
+        templateId: templateId,
         accountId: accountId,
         silenceDays: was?.silenceDays ?? defaultSilenceDays,
         warningHidden: was?.warningHidden ?? false,

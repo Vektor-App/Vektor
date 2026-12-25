@@ -124,6 +124,13 @@ class AssignmentService {
     await _replace(db, transactionId, before is Everyday ? before : null);
   }
 
+  /// It is not the inflow of a payout any more, but what it was before.
+  Future<void> undoPayout(ScopedDb db, String transactionId) async => _replace(
+    db,
+    transactionId,
+    await findPreviousAssignment(db, transactionId),
+  );
+
   /// Makes a transfer of the new transaction [id] and of [pairId], when there is
   /// one. Without [assignment] it waits for the user.
   Future<void> setTransfer(

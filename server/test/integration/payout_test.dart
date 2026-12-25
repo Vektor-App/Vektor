@@ -275,11 +275,98 @@ void main() {
     return (reply.json!['result']! as Json)['payoutId']! as String;
   }
 
+  Future<Reply> noPayout(
+    String expected, {
+    String? actual,
+    List<Json> marks = const [],
+    List<Json> deviations = const [],
+    String? by,
+    String? id,
+  }) => server.command(by ?? token, 'confirmPayout', {
+    'expectedDate': expected,
+    'amount': _money(0),
+    'actualDate': actual ?? expected,
+    'noPayout': true,
+    'closingMarks': marks,
+    if (deviations.isNotEmpty) 'deviations': deviations,
+  }, id: id);
+
+  /// The id of the payout 0.
+  Future<String> missed(String expected, {List<Json> marks = const []}) async {
+    final reply = await noPayout(expected, marks: marks);
+    expect(reply.status, 200, reason: '${reply.json}');
+
+    return (reply.json!['result']! as Json)['payoutId']! as String;
+  }
+
+  Future<Reply> answer(String inflow, {bool isPayout = true, String? by}) =>
+      server.command(by ?? token, 'answerDelayedPayout', {
+        'transactionId': inflow,
+        'isPayout': isPayout,
+      });
+
+  Future<Reply> correct(
+    String payout,
+    num euros, {
+    String? reason = 'Counted again',
+    String? by,
+    String? id,
+  }) => server.command(by ?? token, 'correctPayout', {
+    'payoutId': payout,
+    'amount': _money(euros),
+    'reason': ?reason,
+  }, id: id);
+
+  Future<Reply> replace(String payout, String inflow, {String? reason}) =>
+      server.command(token, 'replacePayoutTransaction', {
+        'payoutId': payout,
+        'transactionId': inflow,
+        'reason': ?reason,
+      });
+
+  /// A payout: amount, inflow, whether there was none, and its history: was,
+  /// became, reason.
+  Future<List<Object?>> payoutOf(String id) async {
+    final [amount, inflow, isMissing, history] = (await rows(
+      'SELECT amount, transaction_id::text, no_payout, history FROM payouts '
+      "WHERE id = '$id'",
+    )).single;
+
+    return [
+      (amount! as int) / 100,
+      inflow,
+      isMissing,
+      [
+        for (final entry in (history ?? <Object?>[]) as List<Object?>)
+          if (entry case {
+            'at': final String _,
+            'was': {'minor': final int was},
+            'became': {'minor': final int became},
+          })
+            [was / 100, became / 100, entry['reason']],
+      ],
+    ];
+  }
+
+  Future<Object?> purposeOf(String transaction) async => (await rows(
+    "SELECT assignment->>'type' FROM transactions WHERE id = '$transaction'",
+  )).single.single;
+
   Future<FeedView> feed() async {
     final reply = await server.sync(token, feedFor: '${today()}');
 
     return SyncBatch.fromJson(reply.json).feed!;
   }
+
+  /// "Is this the delayed payout?": the inflows.
+  Future<List<String>> delayed() async => [
+    for (final suggestion in (await feed()).suggestions)
+      if (suggestion case DelayedPayoutCandidate(:final transactionId))
+        transactionId,
+  ];
+
+  Future<PayoutToConfirm?> toConfirm() async =>
+      (await feed()).suggestions.whereType<PayoutToConfirm>().firstOrNull;
 
   Future<num> canSpend() async => _eur((await feed()).canSpend.untilPayout);
 
@@ -1826,6 +1913,162 @@ void main() {
       expect((_eur(contribution), _eur(left)), (500, 200));
       expect((await free(), await canSpend()), (400, before - 200));
     });
+
+    group('S-10e: more than that is set aside, and then', () {
+      /// The contribution and what is left of it.
+      Future<(num, num)> state(String item) async {
+        final SavingsView(:contribution, :left) = await pot(item);
+
+        return (_eur(contribution), _eur(left));
+      }
+
+      Future<void> undone(String transfer, Json target, num euros) =>
+          send('unassign', {
+            'transactionId': transfer,
+            'assignment': {
+              'type': 'toSavings',
+              'splits': [part(target, euros)],
+            },
+          });
+
+      setUp(() => confirmed('2027-01-15', 1500));
+
+      test('the transfer is undone, deleted or entered again', () async {
+        for (final euros in [900, 500]) {
+          final saved = await deposit(_pot(bike), euros);
+          await deviated(bike, _extra(50));
+          expect(await state(bike), (euros + 50, 50));
+          expect(await free(), 1500 - euros - 50 - 100);
+
+          await undone(saved, _pot(bike), euros);
+          expect(await state(bike), (150, 150));
+          expect(await free(), 1500 - 150 - 100);
+
+          // The same transfer after all.
+          await send('assign', {
+            'transactionId': saved,
+            'assignment': {
+              'type': 'toSavings',
+              'splits': [part(_pot(bike), euros)],
+            },
+          });
+          expect(await state(bike), (euros + 50, 50));
+
+          await send('deleteTransaction', {'transactionId': saved});
+          expect(await state(bike), (150, 150));
+          // Nothing else is planned.
+          expect(await canSpend(), 1000 - 150 - 100);
+
+          // Entered again with another amount: it is of the whole contribution.
+          final other = await deposit(_pot(bike), 120);
+          expect(await state(bike), (150, 30));
+          await send('deleteTransaction', {'transactionId': other});
+          await deviated(bike, _set(100));
+        }
+      });
+
+      test('the extra money is transferred too', () async {
+        final first = await deposit(_pot(bike), 900);
+        await deviated(bike, _extra(50));
+        final second = await deposit(_pot(bike), 50);
+        expect(await state(bike), (950, 0));
+        expect(await free(), 450);
+
+        // More than that asks for nothing more.
+        final third = await deposit(_pot(bike), 10);
+        expect(await state(bike), (950, 0));
+        expect(await free(), 440);
+
+        await undone(first, _pot(bike), 900);
+        expect(await state(bike), (150, 90));
+        await undone(second, _pot(bike), 50);
+        await undone(third, _pot(bike), 10);
+        expect(await state(bike), (150, 150));
+      });
+
+      test('a part of the transfers is undone', () async {
+        await deposit(_pot(bike), 500);
+        final second = await deposit(_pot(bike), 400);
+        await deviated(bike, _extra(50));
+        await undone(second, _pot(bike), 400);
+        expect(await state(bike), (550, 50));
+      });
+
+      test('two extra contributions are added', () async {
+        final first = await deposit(_pot(bike), 500);
+        await deviated(bike, _extra(50));
+        await deviated(bike, _extra(30));
+        expect(await state(bike), (580, 80));
+
+        final second = await deposit(_pot(bike), 100);
+        expect(await state(bike), (580, 0));
+        await deviated(bike, _extra(7));
+        // On top of the 600 that are there.
+        expect(await state(bike), (607, 7));
+        expect(await free(), 1500 - 607 - 100);
+
+        await undone(first, _pot(bike), 500);
+        expect(await state(bike), (187, 87));
+        await undone(second, _pot(bike), 100);
+        expect(await state(bike), (187, 187));
+
+        await deviated(bike, _skip);
+        expect(await state(bike), (0, 0));
+      });
+
+      test('it was a skipped contribution', () async {
+        await deviated(bike, _skip);
+        final saved = await deposit(_pot(bike), 300);
+        await deviated(bike, _extra(50));
+        expect(await state(bike), (350, 50));
+        await undone(saved, _pot(bike), 300);
+        expect(await state(bike), (50, 50));
+      });
+
+      test('the transfer of a rule is undone', () async {
+        await send('saveTransferRule', {
+          'toAccountId': savings,
+          'fromAccountId': card,
+          'amount': _money(900),
+          'target': _pot(bike),
+        });
+        final debit = await record(-900);
+        await record(900, on: savings);
+        expect(await state(bike), (100, 0));
+
+        await deviated(bike, _extra(50));
+        expect(await state(bike), (950, 50));
+        await undone(debit, _pot(bike), 900);
+        expect(await state(bike), (150, 150));
+      });
+
+      test('the pot is deleted', () async {
+        await deposit(_pot(bike), 900);
+        await deviated(bike, _extra(50));
+        await send('deletePlanItem', {
+          'itemId': bike,
+          'effectiveFrom': '${today()}',
+          'reason': 'x',
+          'moveTo': {'kind': 'cushion'},
+        });
+        expect(await free(), 1500 - 900 - 100);
+        expect((await canSpend()), 1000 - 900 - 100);
+      });
+
+      test('it is carried over, the next period has only that', () async {
+        final saved = await deposit(_pot(bike), 900);
+        await deviated(bike, _extra(50));
+        go('2027-02-15 12:00');
+        await confirmed(
+          '2027-02-15',
+          1500,
+          marks: [mark(bike, null, 'carried')],
+        );
+        expect(await state(bike), (150, 150));
+        await undone(saved, _pot(bike), 900);
+        expect(await state(bike), (150, 150));
+      });
+    });
   });
 
   group('S-5d: paid before the payout came', () {
@@ -2565,6 +2808,467 @@ void main() {
     expect(await snapshotOf('2027-01-15'), snapshot);
   });
 
+  group('S-10f: no payout', () {
+    late String rent;
+    late String payout;
+
+    setUp(() async {
+      rent = await add(payment(300, 20));
+      await add(amount('everydaySpending', 900));
+      go('2027-01-15 12:00');
+      await confirmed('2027-01-15', 2000);
+      go('2027-02-18 12:00');
+    });
+
+    test('AC-91: it closes the period and opens the next one, once', () async {
+      final before = await canSpend();
+      final marks = [mark(rent, '2027-01-20', 'carried')];
+      payout = await missed('2027-02-15', marks: marks);
+      expect(await missed('2027-02-15'), payout);
+      expect((await confirm('2027-02-15', 5000)).json!['result'], {
+        'payoutId': payout,
+      });
+
+      expect(await payoutOf(payout), [0, null, true, isEmpty]);
+      expect(await periods(), [
+        ['initial', '2026-12-24', '2027-01-15', '2027-01-15'],
+        ['regular', '2027-01-15', '2027-02-15', '2027-02-15'],
+        ['regular', '2027-02-15', null, '2027-03-15'],
+      ]);
+      expect(await marksOf(rent), [
+        ['2027-01-20', 'carried', '2027-01-15', '2027-02-15'],
+      ]);
+      // The rent of January was subtracted before too, now also the next one.
+      expect(await canSpend(), before - 300);
+      expect(await free(), -(300 + 300 + 900));
+      expect((await cuts()).single.$2, 900);
+    });
+
+    test('has the date and the amount of no payout', () async {
+      const amountField = 'payload.amount';
+      const dateField = 'payload.actualDate';
+      final inflow = await record(500);
+
+      for (final (changes, field) in <(Json, String)>[
+        ({'amount': _money(1)}, amountField),
+        ({'noPayout': false}, amountField),
+        ({'transactionId': inflow}, 'payload.transactionId'),
+        ({'actualDate': '2027-02-16'}, dateField),
+        ({'actualDate': '2027-02-14'}, dateField),
+      ]) {
+        await refuses(
+          () => server.command(token, 'confirmPayout', {
+            'expectedDate': '2027-02-15',
+            'amount': _money(0),
+            'actualDate': '2027-02-15',
+            'noPayout': true,
+            'closingMarks': <Object?>[],
+            ...changes,
+          }),
+          'invalidPayload',
+          field,
+        );
+      }
+
+      await missed('2027-02-15');
+      // Its day has not come yet.
+      await refuses(() => noPayout('2027-03-15'), 'futureDate');
+    });
+
+    test('after a very late one it has the first day of the period', () async {
+      go('2027-03-16 12:00');
+      await confirmed('2027-02-15', 2000, actual: '2027-03-16');
+      await refuses(
+        () => noPayout('2027-03-15'),
+        'invalidPayload',
+        'payload.actualDate',
+      );
+      final reply = await noPayout('2027-03-15', actual: '2027-03-16');
+      expect(reply.status, 200, reason: '${reply.json}');
+      expect((await periods()).last, [
+        'regular',
+        '2027-03-16',
+        null,
+        '2027-04-15',
+      ]);
+    });
+
+    test('AC-129: only a large inflow there can be the payout', () async {
+      final old = await record(700, at: '2027-02-14 12:00');
+      await missed('2027-02-15');
+      await record(150, intent: 'everyday');
+      await record(1000, on: savings);
+      await record(-1000);
+      // A transfer from another own account.
+      final wallet = await account('Wallet', 'everyday', 5000);
+      await record(-800, on: wallet);
+      await record(800);
+      // One from the savings waits in the review, but it is a transfer too.
+      final waiting = (await feed()).current.reviewCount;
+      await record(900);
+      await record(-900, on: savings);
+      expect((await feed()).current.reviewCount, waiting + 1);
+      expect(await delayed(), isEmpty);
+      // Of the closed period.
+      expect(await purposeOf(old), isNull);
+
+      final late = await record(1900, at: '2027-02-16 12:00');
+      expect(await delayed(), [late]);
+      // It is not the next payout.
+      expect(await toConfirm(), isNull);
+
+      // The first one first.
+      final larger = await record(2500);
+      expect(await delayed(), [late, larger]);
+    });
+
+    test('AC-116: yes, it is the payout', () async {
+      payout = await missed('2027-02-15');
+      final late = await record(1900);
+      final snapshot = await snapshotOf('2027-01-15');
+      final other = await record(400);
+      expect(await delayed(), [late, other]);
+      final before = await periods();
+      final can = await canSpend();
+      final everyday = (await feed()).current.everydaySpent!;
+
+      expect((await answer(late)).status, 200);
+      expect(await payoutOf(payout), [
+        1900,
+        late,
+        false,
+        [
+          [0, 1900, null],
+        ],
+      ]);
+      expect(await purposeOf(late), 'payout');
+      expect(await periods(), before);
+      expect(await snapshotOf('2027-01-15'), snapshot);
+      expect(await free(), 1900 - 300 - 900);
+      // The money was there already.
+      expect(await canSpend(), can);
+      expect(
+        _eur((await feed()).current.everydaySpent! - everyday),
+        1900,
+        reason: 'the inflow does not make up for spending any more',
+      );
+      expect(await delayed(), isEmpty);
+
+      // Again, by another device, and a late "no".
+      expect((await answer(late)).status, 200);
+      expect(
+        await answer(late, isPayout: false),
+        isError(422, 'alreadyReviewed'),
+      );
+      expect(await answer(other), isError(422, 'alreadyReviewed'));
+      expect((await missed('2027-02-15')), payout);
+      expect(await payoutOf(payout), [
+        1900,
+        late,
+        false,
+        [
+          [0, 1900, null],
+        ],
+      ]);
+      await refuses(
+        () =>
+            server.command(token, 'deleteTransaction', {'transactionId': late}),
+        'payoutLinked',
+      );
+    });
+
+    test('AC-116: no, it is other income', () async {
+      payout = await missed('2027-02-15');
+      final bonus = await record(1900);
+      expect((await answer(bonus, isPayout: false)).status, 200);
+      expect((await answer(bonus, isPayout: false)).status, 200);
+
+      expect(await purposeOf(bonus), 'otherIncome');
+      expect(await payoutOf(payout), [0, null, true, isEmpty]);
+      expect(await free(), -1200);
+      expect(await delayed(), isEmpty);
+      expect((await feed()).current.reviewCount, 0);
+      await refuses(() => answer(bonus), 'alreadyReviewed');
+
+      // The user takes it back, and is asked again.
+      await send('unassign', {
+        'transactionId': bonus,
+        'assignment': {'type': 'otherIncome'},
+      });
+      expect(await delayed(), [bonus]);
+      expect((await answer(bonus)).status, 200);
+    });
+
+    test('two devices answer at the same time', () async {
+      payout = await missed('2027-02-15');
+      final [first, second] = [await record(1900), await record(400)];
+      final other = await server.token('anna', _password, deviceId: deviceB);
+      late List<Reply> replies;
+      await server.overtake(
+        () async => replies = await Future.wait([
+          answer(first),
+          answer(second, by: other),
+        ]),
+        [],
+        requests: 2,
+      );
+      expect([
+        for (final reply in replies) reply.status,
+      ], unorderedEquals([200, 422]));
+
+      final [amount, inflow, _, history] = await payoutOf(payout);
+      expect(history, [
+        [0, amount, null],
+      ]);
+      expect([(1900, first), (400, second)], contains((amount, inflow)));
+      expect([
+        await purposeOf(first),
+        await purposeOf(second),
+      ], unorderedEquals(['payout', null]));
+    });
+
+    test('what is not asked about is refused', () async {
+      payout = await missed('2027-02-15');
+      final small = await record(150, intent: 'everyday');
+      final expense = await record(-500);
+      final elsewhere = await record(900, on: savings);
+      final old = await record(700, at: '2027-02-14 12:00');
+      const field = 'payload.transactionId';
+
+      for (final (inflow, code, at) in [
+        (_unknownId, 'notFound', null),
+        (small, 'invalidPayload', field),
+        (expense, 'invalidPayload', field),
+        (elsewhere, 'invalidPayload', field),
+        (old, 'closedPeriodsNotRewritten', null),
+      ]) {
+        for (final isPayout in [true, false]) {
+          await refuses(() => answer(inflow, isPayout: isPayout), code, at);
+        }
+      }
+    });
+
+    test('the next payday asks for the next payout', () async {
+      await missed('2027-02-15');
+      final late = await record(1900);
+      go('2027-03-15 12:00');
+      final salary = await record(2100);
+      expect((await toConfirm())!.transactionId, salary);
+      expect(await delayed(), [late]);
+
+      await confirmed('2027-03-15', 2100, transactionId: salary);
+      expect(await delayed(), isEmpty);
+      await refuses(() => answer(late), 'closedPeriodsNotRewritten');
+    });
+  });
+
+  group('S-10g: a payout is corrected', () {
+    late String payout;
+    late String inflow;
+
+    setUp(() async {
+      await add(amount('everydaySpending', 1700));
+      await add(goal(5000, contribution: 300));
+      go('2027-01-15 12:00');
+      inflow = await record(2000);
+      payout = await confirmed('2027-01-15', 2000, transactionId: inflow);
+      server.clock.advance(const Duration(minutes: 1));
+    });
+
+    test('AC-93: from 2,000 to 1,800, with a reason', () async {
+      final [[allocation]] = await rows(
+        'SELECT allocation FROM periods WHERE allocation IS NOT NULL',
+      );
+      final before = await periods();
+      final can = await canSpend();
+
+      for (final reason in [null, ' ']) {
+        await refuses(
+          () => correct(payout, 1800, reason: reason),
+          'reasonRequired',
+        );
+      }
+      final id = server.random.uuid();
+      expect((await correct(payout, 1800, id: id)).status, 200);
+      expect((await correct(payout, 1800, id: id)).status, 200);
+
+      expect(await payoutOf(payout), [
+        1800,
+        inflow,
+        false,
+        [
+          [2000, 1800, 'Counted again'],
+        ],
+      ]);
+      expect(await free(), -200);
+      expect((await cuts()).single.$3, 100);
+      expect(await periods(), before);
+      expect(
+        (await rows(
+          'SELECT allocation FROM periods WHERE allocation IS NOT NULL',
+        )).single.single,
+        allocation,
+      );
+      // No money has moved.
+      expect(await canSpend(), can);
+
+      // The same amount says nothing new, an old confirmation neither.
+      expect((await correct(payout, 1800)).status, 200);
+      expect((await confirm('2027-01-15', 2000)).json!['result'], {
+        'payoutId': payout,
+      });
+      expect((await payoutOf(payout))[3], hasLength(1));
+      expect((await payoutOf(payout))[0], 1800);
+
+      expect((await correct(payout, 2100, reason: 'Bonus')).status, 200);
+      expect((await payoutOf(payout))[3], [
+        [2000, 1800, 'Counted again'],
+        [1800, 2100, 'Bonus'],
+      ]);
+      expect(await free(), 100);
+    });
+
+    test('AC-117: another inflow of the same amount', () async {
+      final right = await record(2000);
+      final snapshot = await rows('SELECT * FROM periods ORDER BY start_date');
+      final can = await canSpend();
+      expect((await replace(payout, right)).status, 200);
+      expect((await replace(payout, right)).status, 200);
+
+      expect(await payoutOf(payout), [2000, right, false, isEmpty]);
+      expect(
+        [await purposeOf(right), await purposeOf(inflow)],
+        ['payout', null],
+      );
+      // Large as it is, the user has to say what it was.
+      expect((await feed()).current.reviewCount, 1);
+      expect(await rows('SELECT * FROM periods ORDER BY start_date'), snapshot);
+      expect(await canSpend(), can);
+
+      await refuses(
+        () => server.command(token, 'deleteTransaction', {
+          'transactionId': right,
+        }),
+        'payoutLinked',
+      );
+      await send('deleteTransaction', {'transactionId': inflow});
+      expect(await canSpend(), can - 2000);
+      expect(_eur((await feed()).current.everydaySpent!), 0);
+      expect(await free(), 0);
+    });
+
+    test('AC-117: another amount needs a reason', () async {
+      final right = await record(1800);
+      await refuses(() => replace(payout, right), 'reasonRequired');
+      expect((await replace(payout, right, reason: 'Wrong one')).status, 200);
+      expect(await payoutOf(payout), [
+        1800,
+        right,
+        false,
+        [
+          [2000, 1800, 'Wrong one'],
+        ],
+      ]);
+      expect(await free(), -200);
+    });
+
+    test('the old inflow is again what it was', () async {
+      final income = await record(500);
+      await send('assign', {
+        'transactionId': income,
+        'assignment': {'type': 'otherIncome'},
+      });
+      final small = await record(100, intent: 'everyday');
+
+      for (final (id, purpose) in [
+        (income, 'otherIncome'),
+        (small, 'everyday'),
+      ]) {
+        final was = await purposeOf(id);
+        final spent = (await feed()).current.everydaySpent;
+        expect((await replace(payout, id, reason: 'x')).status, 200);
+        expect(await purposeOf(id), 'payout');
+        expect((await replace(payout, inflow, reason: 'x')).status, 200);
+        expect(await purposeOf(id), was, reason: purpose);
+        expect((await feed()).current.everydaySpent, spent);
+      }
+    });
+
+    test('a payout without an inflow gets it later', () async {
+      go('2027-02-15 12:00');
+      final next = await confirmed('2027-02-15', 2000);
+      final salary = await record(2000);
+      final spent = (await feed()).current.everydaySpent!;
+      expect((await replace(next, salary)).status, 200);
+      expect(await payoutOf(next), [2000, salary, false, isEmpty]);
+      expect(_eur((await feed()).current.everydaySpent! - spent), 2000);
+    });
+
+    test('it did not come after all, and came later', () async {
+      await refuses(
+        () => correct(payout, 0),
+        'invalidPayload',
+        'payload.amount',
+      );
+      go('2027-02-15 12:00');
+      final next = await confirmed('2027-02-15', 2000);
+      expect((await correct(next, 0)).status, 200);
+      expect(await payoutOf(next), [
+        0,
+        null,
+        true,
+        [
+          [2000, 0, 'Counted again'],
+        ],
+      ]);
+      final late = await record(1700);
+      expect(await delayed(), [late]);
+      expect((await answer(late)).status, 200);
+      expect((await payoutOf(next))[3], [
+        [2000, 0, 'Counted again'],
+        [0, 1700, null],
+      ]);
+    });
+
+    test('what cannot be corrected is refused', () async {
+      const field = 'payload.transactionId';
+      final early = await record(1800, at: '2027-01-14 12:00');
+      final expense = await record(-1700);
+      final elsewhere = await record(1800, on: savings);
+      await refuses(
+        () => server.command(token, 'correctPayout', {
+          'payoutId': payout,
+          'amount': {'minor': 1, 'currency': 'USD'},
+          'reason': 'x',
+        }),
+        'invalidPayload',
+        'payload.amount',
+      );
+      await refuses(() => correct(_unknownId, 5), 'notFound');
+      await refuses(() => replace(_unknownId, inflow), 'notFound');
+
+      for (final (id, code, at) in [
+        (_unknownId, 'notFound', null),
+        (early, 'closedPeriodsNotRewritten', null),
+        (expense, 'invalidPayload', field),
+        (elsewhere, 'invalidPayload', field),
+      ]) {
+        await refuses(() => replace(payout, id, reason: 'x'), code, at);
+      }
+
+      final right = await record(1800);
+      go('2027-02-15 12:00');
+      final next = await confirmed('2027-02-15', 2000);
+      // The inflow of another payout.
+      await refuses(() => replace(next, inflow), 'alreadyReviewed');
+      await refuses(() => correct(payout, 1800), 'closedPeriodsNotRewritten');
+      await refuses(
+        () => replace(payout, right, reason: 'x'),
+        'closedPeriodsNotRewritten',
+      );
+    });
+  });
+
   group('S-7: what is there at the start of a pot', () {
     setUp(() => haveSavings(2000));
 
@@ -2698,7 +3402,8 @@ void main() {
     final trip = await add(goal(1200, date: '2027-02-10'));
     go('2027-01-15 12:00');
     final inflow = await record(2000);
-    await confirmed('2027-01-15', 2000, transactionId: inflow);
+    final payout = await confirmed('2027-01-15', 2000, transactionId: inflow);
+    final waiting = await record(2000);
     final paid = await record(-300);
     await send('markPayment', {
       'itemId': rent,
@@ -2730,7 +3435,15 @@ void main() {
     final before = await canSpend();
 
     go('2027-02-15 12:00');
-    await confirmed('2027-02-15', 2000);
+    final next = await missed('2027-02-15');
+    final late = await record(900);
+    await send('saveNotificationSource', {
+      'package': 'com.example.bank',
+      'appLabel': 'Bank',
+      'accountId': card,
+      'silenceDays': 3,
+      'warningHidden': false,
+    });
     expect(before, isNot(await canSpend()));
     server.clock.advance(const Duration(minutes: 1));
     final snapshot = await snapshotOf('2027-01-15');
@@ -2906,7 +3619,62 @@ void main() {
         },
         null,
       ),
+      for (final isPayout in [true, false])
+        (
+          'answerDelayedPayout',
+          {'transactionId': waiting, 'isPayout': isPayout},
+          refused,
+        ),
+      (
+        'correctPayout',
+        {'payoutId': payout, 'amount': _money(1), 'reason': 'x'},
+        refused,
+      ),
+      (
+        'replacePayoutTransaction',
+        {'payoutId': payout, 'transactionId': waiting, 'reason': 'x'},
+        refused,
+      ),
+      (
+        'replacePayoutTransaction',
+        {'payoutId': next, 'transactionId': waiting, 'reason': 'x'},
+        refused,
+      ),
+      ('answerDelayedPayout', {'transactionId': late, 'isPayout': true}, null),
+      (
+        'correctPayout',
+        {'payoutId': next, 'amount': _money(1), 'reason': 'x'},
+        null,
+      ),
+      // A phone that was offline, with the balance of that day.
+      (
+        'recordNotification',
+        {
+          'sourceRef': server.random.uuid(),
+          'notificationKey': 'a1' * 32,
+          'package': 'com.example.bank',
+          'postedAt': '2027-01-28T12:00:00.000Z',
+          'parsed': {
+            'amount': _money(-60),
+            'isHold': false,
+            'balance': _money(400),
+            'balanceKind': 'available',
+          },
+        },
+        null,
+      ),
       ('updateSettings', {'timeZone': 'Asia/Tokyo', 'setupStep': 'done'}, null),
+      (
+        'confirmPayout',
+        {
+          'expectedDate': '2027-01-15',
+          'amount': _money(0),
+          'actualDate': '2027-01-15',
+          'noPayout': true,
+          'closingMarks': <Object?>[],
+        },
+        null,
+      ),
       (
         'confirmPayout',
         {
@@ -3005,7 +3773,10 @@ void main() {
       var lineNow = line;
       var foodNow = food;
       var income = 0;
-      final deposits = <(String, LocalDate, int)>[];
+      final deposits = <(String, LocalDate, int, String)>[];
+      // Of this period, in their order: the transfers before each and its
+      // amount.
+      final extras = <(String, Set<String>, int)>[];
       final people = <(LocalDate, int)>[];
       var balance = 1000;
       var spent = 0;
@@ -3023,11 +3794,37 @@ void main() {
       int depositedTo(String pot) => deposits
           .where((d) => d.$1 == pot && d.$2.compareTo(start) >= 0)
           .fold(0, (sum, d) => sum + d.$3);
+      int contributionOf(String pot) => extras
+          .where((extra) => extra.$1 == pot)
+          .fold(
+            contributions[pot] ?? 0,
+            (sum, extra) =>
+                extra.$3 +
+                max(
+                  sum,
+                  deposits
+                      .where((d) => d.$1 == pot && extra.$2.contains(d.$4))
+                      .fold(0, (sum, d) => sum + d.$3),
+                ),
+          );
+      void addExtra(String pot, int euros) => extras.add((
+        pot,
+        {
+          for (final (other, day, _, id) in deposits)
+            if (other == pot && day.compareTo(start) >= 0) id,
+        },
+        euros,
+      ));
+      void setContribution(String pot, int euros) {
+        contributions[pot] = euros;
+        extras.removeWhere((extra) => extra.$1 == pot);
+      }
+
       int leftOf(String pot, [LocalDate? end]) => isInitial
           ? 0
           : max(
               0,
-              (contributions[pot] ?? 0) -
+              contributionOf(pot) -
                   deposits
                       .where(
                         (d) =>
@@ -3067,7 +3864,7 @@ void main() {
           lineNow -
           {...contributions.keys, bike, cushion}.fold<int>(
             0,
-            (sum, pot) => sum + max(contributions[pot] ?? 0, depositedTo(pot)),
+            (sum, pot) => sum + max(contributionOf(pot), depositedTo(pot)),
           ) -
           openEvents(next).fold<int>(0, (sum, key) => sum + events[key]!.$2) -
           openPayments(next).fold<int>(0, (sum, key) => sum + dates[key]!) -
@@ -3185,9 +3982,12 @@ void main() {
               ? 1 + random.nextInt(free)
               : null;
           await deviated(pot, euros == null ? _set(33) : _extra(euros));
-          contributions[pot] = euros == null
-              ? 33
-              : max(contributions[pot]!, depositedTo(pot)) + euros;
+
+          if (euros == null) {
+            setContribution(pot, 33);
+          } else {
+            addExtra(pot, euros);
+          }
         }
       }
 
@@ -3214,9 +4014,35 @@ void main() {
         if (chance(60)) {
           final pot = chance(50) ? bike : cushion;
           final euros = 50 + random.nextInt(300);
-          await deposit(pot == bike ? _pot(bike) : _cushion, euros);
+          final id = await deposit(pot == bike ? _pot(bike) : _cushion, euros);
           balance -= euros;
-          deposits.add((pot, today(), euros));
+          deposits.add((pot, today(), euros, id));
+        }
+
+        final recent = [
+          for (final deposit in deposits)
+            if (deposit.$2.compareTo(start) >= 0) deposit,
+        ];
+
+        if (recent.isNotEmpty && chance(40)) {
+          final undone = recent[random.nextInt(recent.length)];
+          final (pot, day, euros, id) = undone;
+          deposits.remove(undone);
+
+          if (chance(50)) {
+            await send('deleteTransaction', {'transactionId': id});
+            balance += euros;
+          } else {
+            await send('unassign', {
+              'transactionId': id,
+              'assignment': {
+                'type': 'toSavings',
+                'splits': [part(pot == bike ? _pot(bike) : _cushion, euros)],
+              },
+            });
+            spent += euros;
+            everyday.add((day, euros));
+          }
         }
 
         for (final view in (await feed()).current.payments) {
@@ -3261,6 +4087,8 @@ void main() {
           final id = undoable.keys.last;
           expect((await undo(id)).status, 200);
 
+          extras.removeWhere((extra) => extra.$1 == id);
+
           for (final byPot in [plans, contributions, openings, undoable]) {
             byPot.remove(id);
           }
@@ -3269,7 +4097,10 @@ void main() {
 
       for (var i = 0; i < 6; i++) {
         final expected = next;
-        final actual = later(expected, random.nextInt(15) - 6);
+        final isMissed = chance(25);
+        final actual = isMissed
+            ? expected
+            : later(expected, random.nextInt(15) - 6);
         final now = later(actual, random.nextInt(4));
         final middle = later(today(), 5);
 
@@ -3279,8 +4110,8 @@ void main() {
         }
 
         go('$actual 09:00');
-        final payout = 300 + random.nextInt(2400);
-        final inflow = await record(payout);
+        final payout = isMissed ? 0 : 300 + random.nextInt(2400);
+        var inflow = isMissed ? null : await record(payout);
         balance += payout;
         await live();
 
@@ -3340,6 +4171,7 @@ void main() {
         final (reserveLeft, lineLeft) = reserveAndLine(actual);
         reserve = reserveLeft + lineLeft;
         (carried, contributions) = (carriedNow, nextContributions);
+        extras.clear();
         (lineNow, foodNow, income) = (line, food, payout);
         (start, first) = (actual, firstOfNext);
         next = LocalDate(expected.year, expected.month + 1, 15);
@@ -3363,19 +4195,30 @@ void main() {
             ? 1 + random.nextInt(left())
             : null;
         if (surplus != null) {
-          contributions[cushion] =
-              max(contributions[cushion]!, depositedTo(cushion)) + surplus;
+          addExtra(cushion, surplus);
         }
 
-        await confirmed(
-          '$expected',
-          payout,
-          actual: '$actual',
-          transactionId: inflow,
-          marks: closing,
-          deviations: changes,
-          surplusTo: surplus == null ? null : part(_cushion, surplus),
-        );
+        final String payoutId;
+
+        if (isMissed) {
+          final reply = await noPayout(
+            '$expected',
+            marks: closing,
+            deviations: changes,
+          );
+          expect(reply.status, 200, reason: '${reply.json}');
+          payoutId = (reply.json!['result']! as Json)['payoutId']! as String;
+        } else {
+          payoutId = await confirmed(
+            '$expected',
+            payout,
+            actual: '$actual',
+            transactionId: inflow,
+            marks: closing,
+            deviations: changes,
+            surplusTo: surplus == null ? null : part(_cushion, surplus),
+          );
+        }
         await check('after $expected');
 
         // What can be cut, without what is used already.
@@ -3417,12 +4260,49 @@ void main() {
               final key = (item.itemId, planned);
               events[key] = (events[key]!.$1, euros);
             } else {
-              contributions[item.itemId] = euros;
+              setContribution(item.itemId, euros);
             }
           }
 
           await check('after the cuts of $expected');
         }
+
+        // What comes late, or was wrong, is of this payout only.
+        final closed = await rows(
+          "SELECT p::text FROM periods p WHERE status = 'closed' ORDER BY id",
+        );
+
+        if (isMissed && chance(70)) {
+          final late = 300 + random.nextInt(2000);
+          inflow = await record(late);
+          balance += late;
+          expect(await delayed(), [inflow]);
+          final isPayout = chance(60);
+          expect((await answer(inflow, isPayout: isPayout)).status, 200);
+          if (isPayout) income = late;
+        }
+
+        if (inflow != null && income > 0 && chance(40)) {
+          final other = chance(30) ? income : 300 + random.nextInt(2000);
+          final right = await record(other);
+          expect((await replace(payoutId, right, reason: 'x')).status, 200);
+          await send('deleteTransaction', {'transactionId': inflow});
+          balance += other - income;
+          income = other;
+        }
+
+        if (chance(30)) {
+          income = 1 + random.nextInt(2500);
+          expect((await correct(payoutId, income)).status, 200);
+        }
+
+        await check('after the corrections of $expected');
+        expect(
+          await rows(
+            "SELECT p::text FROM periods p WHERE status = 'closed' ORDER BY id",
+          ),
+          closed,
+        );
 
         final state = await load();
         expect(

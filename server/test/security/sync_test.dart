@@ -169,6 +169,7 @@ void main() {
       'timeZone': 'Europe/Berlin',
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
+    final payout = foreign.singleWhere((row) => row.$1 == Entity.payouts).$2;
     final period = foreign.singleWhere((row) => row.$1 == Entity.periods).$2;
     final version = foreign
         .singleWhere((row) => row.$1 == Entity.planVersions)
@@ -261,6 +262,20 @@ void main() {
         transactionId: transaction,
         closingMarks: [ClosingMark(ItemRef(item), ClosingMarkKind.skipped)],
       ),
+      CorrectPayout: (id) => CorrectPayout(
+        id,
+        payoutId: payout,
+        amount: Money(1, currencies['EUR']!),
+        reason: 'x',
+      ),
+      ReplacePayoutTransaction: (id) => ReplacePayoutTransaction(
+        id,
+        payoutId: payout,
+        transactionId: transaction,
+        reason: 'x',
+      ),
+      AnswerDelayedPayout: (id) =>
+          AnswerDelayedPayout(id, transactionId: transaction, isPayout: true),
       Assign: (id) => Assign(
         id,
         transactionId: transaction,
@@ -661,6 +676,36 @@ void main() {
     }
     expect(await server.rows('SELECT 1 FROM deviations'), isEmpty);
     expect(await server.rows('SELECT 1 FROM payouts'), isEmpty);
+
+    // The payout of anna that has not come, with the inflow of boris.
+    final missed = await server.command(anna.token, 'confirmPayout', {
+      'expectedDate': '2026-12-24',
+      'amount': {'minor': 0, 'currency': 'EUR'},
+      'actualDate': '2026-12-24',
+      'noPayout': true,
+      'closingMarks': <Object?>[],
+    });
+    final result = missed.json!['result']! as Map<String, Object?>;
+    for (final (type, payload) in [
+      (
+        'replacePayoutTransaction',
+        {
+          'payoutId': result['payoutId'],
+          'transactionId': boris.transaction,
+          'reason': 'x',
+        },
+      ),
+      (
+        'answerDelayedPayout',
+        {'transactionId': boris.transaction, 'isPayout': true},
+      ),
+    ]) {
+      expect(
+        await server.command(anna.token, type, payload),
+        isError(422, 'notFound'),
+        reason: type,
+      );
+    }
 
     // The same with its own ids is no error.
     for (final (type, payload) in [

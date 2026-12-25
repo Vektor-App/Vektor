@@ -42,6 +42,9 @@ abstract final class CommandCodec {
           'deleteTransferRule' => _deleteTransferRule,
           'markPayment' => _markPayment,
           'confirmPayout' => _confirmPayout,
+          'correctPayout' => _correctPayout,
+          'replacePayoutTransaction' => _replacePayoutTransaction,
+          'answerDelayedPayout' => _answerDelayedPayout,
           'assign' => _assign,
           'unassign' => _unassign,
           'markEveryday' => _markEveryday,
@@ -215,6 +218,7 @@ abstract final class CommandCodec {
           'amount': command.amount.toJson(),
           'actualDate': '${command.actualDate}',
           'transactionId': ?command.transactionId,
+          if (command.noPayout) 'noPayout': true,
           'closingMarks': [
             for (final mark in command.closingMarks) mark.toJson(),
           ],
@@ -225,6 +229,26 @@ abstract final class CommandCodec {
             ],
           'surplusTo': ?command.surplusTo?.toJson(),
         },
+      ),
+      CorrectPayout() => (
+        'correctPayout',
+        {
+          'payoutId': command.payoutId,
+          'amount': command.amount.toJson(),
+          'reason': command.reason,
+        },
+      ),
+      ReplacePayoutTransaction() => (
+        'replacePayoutTransaction',
+        {
+          'payoutId': command.payoutId,
+          'transactionId': command.transactionId,
+          'reason': ?command.reason,
+        },
+      ),
+      AnswerDelayedPayout() => (
+        'answerDelayedPayout',
+        {'transactionId': command.transactionId, 'isPayout': command.isPayout},
       ),
       Assign() => (
         'assign',
@@ -440,20 +464,53 @@ Command _markPayment(CommandId id, JsonFields payload) {
   );
 }
 
-Command _confirmPayout(CommandId id, JsonFields payload) => ConfirmPayout(
+Command _confirmPayout(CommandId id, JsonFields payload) {
+  final noPayout = payload.optional('noPayout', readBool) ?? false;
+  final amount = payload.required('amount', readAmount);
+  final transactionId = payload.optional('transactionId', readUuid);
+
+  if (noPayout != (amount.minor == 0)) throw payload.invalid('amount');
+
+  if (noPayout && transactionId != null) throw payload.invalid('transactionId');
+
+  return ConfirmPayout(
+    id,
+    expectedDate: payload.required('expectedDate', _readPlanDate),
+    amount: amount,
+    actualDate: payload.required('actualDate', _readDay),
+    transactionId: transactionId,
+    noPayout: noPayout,
+    closingMarks: payload.required(
+      'closingMarks',
+      readList(ClosingMark.fromJson),
+    ),
+    deviations:
+        payload.optional('deviations', readList(_readDeviation)) ?? const [],
+    surplusTo: payload.optional('surplusTo', Split.fromJson),
+  );
+}
+
+Command _correctPayout(CommandId id, JsonFields payload) => CorrectPayout(
   id,
-  expectedDate: payload.required('expectedDate', _readPlanDate),
-  amount: payload.required('amount', readPositiveAmount),
-  actualDate: payload.required('actualDate', _readDay),
-  transactionId: payload.optional('transactionId', readUuid),
-  closingMarks: payload.required(
-    'closingMarks',
-    readList(ClosingMark.fromJson),
-  ),
-  deviations:
-      payload.optional('deviations', readList(_readDeviation)) ?? const [],
-  surplusTo: payload.optional('surplusTo', Split.fromJson),
+  payoutId: payload.required('payoutId', readUuid),
+  amount: payload.required('amount', readAmount),
+  reason: _requiredReason(payload),
 );
+
+Command _replacePayoutTransaction(CommandId id, JsonFields payload) =>
+    ReplacePayoutTransaction(
+      id,
+      payoutId: payload.required('payoutId', readUuid),
+      transactionId: payload.required('transactionId', readUuid),
+      reason: _reason(payload),
+    );
+
+Command _answerDelayedPayout(CommandId id, JsonFields payload) =>
+    AnswerDelayedPayout(
+      id,
+      transactionId: payload.required('transactionId', readUuid),
+      isPayout: payload.required('isPayout', readBool),
+    );
 
 (ItemRef, DeviationChange) _readDeviation(Object? json, JsonPlace at) =>
     readObject(

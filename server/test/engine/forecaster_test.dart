@@ -198,6 +198,44 @@ void main() {
     expect(_payouts(december, '12-17 12:00').first.marks, [isA<Delayed>()]);
   });
 
+  test('S-9c: a payout that has not come', () {
+    final december = _december(
+      plan: [
+        item(_income, _expected(2400, 1800)),
+        item(_rent, _once(100, '12-14')),
+        item('phone', _once(200, '12-16')),
+        item(
+          'party',
+          YearlyEvent(
+            name: 'Party',
+            date: day('12-18'),
+            amount: eur(300),
+            repeats: false,
+          ),
+        ),
+      ],
+    );
+
+    // AC-55: on the payday itself it is not delayed yet.
+    for (final (now, isDelayed) in [
+      ('12-15 00:00', false),
+      ('12-15 23:59', false),
+      ('12-16 00:00', true),
+      ('12-17 12:00', true),
+    ]) {
+      final feed = FeedBuilder.build(december, at(now));
+      expect(feed.canSpend.delayed, isDelayed, reason: now);
+      expect(feed.canSpend.nextExpectedPayout, day('12-15'));
+
+      // AC-137: what is after the expected date waits for the payout.
+      expect(feed.canSpend.untilPayout, eur(900));
+      expect(_deductions(feed.payouts.first), {
+        'payments': -200,
+        'events': -300,
+      });
+    }
+  });
+
   test('S-8c: balance older than 3 days', () {
     final december = _december(plan: []);
 

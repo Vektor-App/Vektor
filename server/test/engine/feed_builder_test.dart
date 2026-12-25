@@ -747,6 +747,29 @@ void main() {
       expect(offered('12-15 12:00', '12-11 09:00'), 'salary');
       expect(offered('12-15 12:00', '12-12 09:00'), 'bonus');
 
+      // Nothing came near the payday: the one that was offered before it stays,
+      // up to a week old.
+      String? early(
+        String now,
+        String date, {
+        Set<String> waiting = const {},
+      }) => suggestion(
+        now,
+        waiting: waiting,
+        transactions: [
+          tx(500, date, id: 'near'),
+          tx(2000, '12-08 09:00', id: 'far'),
+        ],
+      )?.transactionId;
+
+      for (final now in ['12-14 12:00', '12-15 12:00', '12-20 12:00']) {
+        expect(early(now, '12-10 09:00', waiting: {'near', 'far'}), 'near');
+        expect(early(now, '12-10 09:00', waiting: {'far'}), 'far');
+      }
+      expect(early('12-15 12:00', '12-10 09:00'), isNull);
+      expect(early('12-15 12:00', '12-07 09:00', waiting: {'near'}), isNull);
+      expect(early('12-14 12:00', '12-07 09:00', waiting: {'near'}), 'near');
+
       // Without another one the payout is confirmed without an inflow.
       final alone = suggestion(
         '12-20 12:00',

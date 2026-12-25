@@ -150,7 +150,7 @@ class UserState {
                       transactions.first)
                   .occurredOn,
           isCredited: transactions.any((side) => !side.amount.isNegative),
-          transactionId: transactions.first.id,
+          transactionIds: [for (final side in transactions) side.id],
           ruleAppliedAt: transferOf(transactions.first)?.ruleAppliedAt,
         ),
     ];
@@ -373,10 +373,14 @@ class ConfirmedPayout {
     required this.id,
     required this.dates,
     required this.amount,
+    this.transactionId,
   });
 
   final String id;
   final PayoutDates dates;
+
+  /// The inflow, when it is known.
+  final String? transactionId;
   final Money amount;
 }
 
@@ -415,12 +419,17 @@ class Deviation {
     required this.periodId,
     required this.item,
     required this.change,
+    this.after = const {},
   });
 
   final String id;
   final String periodId;
   final ItemRef item;
   final DeviationChange change;
+
+  /// Of an extra contribution, the transactions of the transfers that it came on
+  /// top of. One that is undone does not count any more.
+  final Set<String> after;
 }
 
 /// A transfer to goals and the cushion.
@@ -429,7 +438,7 @@ class Deposit {
     required this.splits,
     required this.date,
     required this.isCredited,
-    required this.transactionId,
+    required this.transactionIds,
     this.ruleAppliedAt,
   });
 
@@ -442,8 +451,8 @@ class Deposit {
   /// Whether the savings account shows it.
   final bool isCredited;
 
-  /// One of its sides.
-  final String transactionId;
+  /// Its sides that are visible.
+  final List<String> transactionIds;
 
   /// When a rule set it. Null when the user did.
   final DateTime? ruleAppliedAt;

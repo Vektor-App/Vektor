@@ -10,7 +10,8 @@ import '../store/period_store.dart';
 import '../store/scoped_db.dart';
 
 /// Changes an item of the open period only (UC-10.5). An item has one deviation,
-/// a new one replaces it; only the other day of an event is besides its amount.
+/// a new one replaces it; only the other day of an event is besides its amount,
+/// and extra contributions add up.
 class DeviationSetter {
   const DeviationSetter(this._random);
 
@@ -81,13 +82,7 @@ class DeviationSetter {
     }
 
     final free = Forecaster.allocationView(state, today)!.free;
-    final SavingsPot(
-      :size,
-      :accumulated,
-      :contribution,
-      :deposited,
-      :left,
-    ) = SavingsLedger.pots(
+    final SavingsPot(:target, :size, :accumulated, :left) = SavingsLedger.pots(
       state,
       today,
     ).firstWhere((pot) => pot.itemId == item.id);
@@ -98,20 +93,23 @@ class DeviationSetter {
       throw DomainError.invalidPayload(amountAt);
     }
 
-    final above = deposited - contribution;
-    final added = above.isNegative ? amount : amount + above;
+    // The next one comes on top of this one.
+    final start = state.openPeriod!.start;
 
-    await _replace(db, state, item, found, switch (PeriodCalendar.deviationOf(
-      state,
-      item.id,
-    )?.change) {
-      ExtraContribution(amount: final other) => ExtraContribution(
-        other + added,
-      ),
-      SetAmount(amount: final other) => SetAmount(other + added),
-      Skip() => SetAmount(added),
-      _ => ExtraContribution(added),
-    }, reason);
+    await insertDeviation(
+      db,
+      id: _random.uuid(),
+      periodId: state.openPeriod!.id,
+      item: found,
+      change: ExtraContribution(amount),
+      reason: reason,
+      after: {
+        for (final deposit in state.deposits)
+          if (deposit.amountFor(target) != null &&
+              deposit.date.compareTo(start) >= 0)
+            ...deposit.transactionIds,
+      },
+    );
   }
 
   Future<void> _replace(

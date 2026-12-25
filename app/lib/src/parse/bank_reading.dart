@@ -103,7 +103,7 @@ class BankText {
       currencies: currencies,
       isMoney:
           !isCut &&
-          !_isLeftFor(match.start) &&
+          (!_isLeftFor(match.start) || _isBalanceAfter(match)) &&
           (left != null ||
               sign != null ||
               currencies != null &&
@@ -125,6 +125,21 @@ class BankText {
         .any((kind) => kind == WordKind.expense || kind == WordKind.income);
   }
 
+  /// `Balance after payment €95.00` at the end of a text with another sum before
+  /// it: the operation is that one. With any other number it is not clear which
+  /// one is the payment.
+  bool _isBalanceAfter(Match match) {
+    final all = _number.allMatches(_text).toList();
+    if (all case [final amount, final last]
+        when last.start == match.start && amount[0] != match[0]) {
+      return _balanceAfter.hasMatch(_text.substring(0, match.start)) &&
+          (currencyAtEnd.hasMatch(_text.substring(0, amount.start)) ||
+              currencyAtStart.hasMatch(_text.substring(amount.end)));
+    }
+
+    return false;
+  }
+
   /// Right after the beginning or a known word, but not after one that stands
   /// before a name: `at 24`.
   static bool _isAfterWord(String before) {
@@ -141,6 +156,8 @@ class BankText {
   /// balance.
   bool isBalance(BankNumber number) {
     final all = _text.substring(0, number.span.start);
+    if (_balanceAfter.hasMatch(all)) return true;
+
     // `Bal. 5.00`
     final before = _balanceBefore.hasMatch(all)
         ? all.replaceFirst(_abbreviation, '')
@@ -191,14 +208,15 @@ class BankText {
   }
 
   /// The first shop that the [rule] finds, see [_shopAt].
-  Span? takeMerchant(String rule) => _spansOf(
-    rule,
-    'merchant',
-  ).map((span) => _shopAt(span.start, span.end)).nonNulls.firstOrNull;
+  Span? takeMerchant(String rule, {bool inAnyCase = false}) =>
+      _spansOf(rule, 'merchant')
+          .map((span) => _shopAt(span.start, span.end, inAnyCase))
+          .nonNulls
+          .firstOrNull;
 
   /// The name that begins at [from]: up to a mark, a known word, a card or a
   /// sum. Null when there is none.
-  Span? _shopAt(int from, int to) {
+  Span? _shopAt(int from, int to, bool inAnyCase) {
     final start = _spaces.matchAsPrefix(plain, from)!.end;
     if (start >= to) return null;
 
@@ -264,11 +282,28 @@ class BankText {
               _isBig(isAfterAt ? word.text[0] : word.text) ||
               !isFirst && _isSite(word.span.start, word.span.end),
         );
+    // The user has said that a shop is here.
+    if (inAnyCase &&
+        (_isAfterAmount(start) || isFirst && _isWholeSentence(end))) {
+      return (start: start, end: end);
+    }
 
     return isName && (isAfterAt || !_isBig(plain))
         ? (start: start, end: end)
         : null;
   }
+
+  bool _isAfterAmount(int start) => numbers.any(
+    (number) =>
+        number.isMoney &&
+        number.span.end <= start &&
+        _onlyMarks.hasMatch(plain.substring(number.span.end, start)) &&
+        !isBalance(number),
+  );
+
+  /// `Contested purchase 5.00` does not begin with a shop.
+  bool _isWholeSentence(int end) =>
+      _sentenceStop.matchAsPrefix(plain, end) != null;
 
   late final List<BankWord> _words = [
     for (final word in wordsOf(_text))
@@ -438,6 +473,22 @@ final _balanceBefore = RegExp(
   caseSensitive: false,
   unicode: true,
 );
+
+/// Only of what is there, not of what is left to spend.
+final _balanceAfter = RegExp(
+  '(?<!\\p{L})(?:balance|bal|баланс|остаток|залишок|saldo|kontostand)'
+  ' (?:${_wordsOf(WordKind.after)}) (?:your |the )?'
+  '(?:${_wordsOf(WordKind.expense)}|${_wordsOf(WordKind.income)}):? ?'
+  '(?:$currencyPattern ?)?\$',
+  caseSensitive: false,
+  unicode: true,
+);
+String _wordsOf(WordKind kind) => [
+  for (final word in bankWords.entries)
+    if (word.value == kind) word.key,
+].join('|');
+final _onlyMarks = RegExp(r'^[\s,;.:–—-]*$');
+final _sentenceStop = RegExp(r'\s*(?:[.!?](?:\s|$)|\n|$)');
 final _numberNext = RegExp('^\\W*(?:$currencyPattern ?)?\\d', unicode: true);
 final _afterForm = RegExp('$_hidden[\\s.,:;]*\$');
 final _digit = RegExp(r'\d');

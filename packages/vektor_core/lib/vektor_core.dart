@@ -17,6 +17,7 @@ export 'src/feed_view/reserve_view.dart';
 export 'src/feed_view/savings_view.dart';
 export 'src/feed_view/suggestion.dart';
 export 'src/feed_view/warning.dart';
+export 'src/json_reader.dart' show JsonPlace;
 export 'src/limits.dart';
 export 'src/money/currency.dart';
 export 'src/money/decimal.dart';

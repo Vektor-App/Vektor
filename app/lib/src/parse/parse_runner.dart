@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../import/unpack_task.dart';
 import 'read_notification.dart';
+import 'template_preview.dart';
 
 /// Runs a [ParseTask] where it can be killed: a rule of a template can take
 /// longer than anybody waits (D-12).
@@ -66,6 +67,20 @@ Future<TaskMessage?> performTask(
 
         return (
           json: jsonEncode(NotificationTask.perform(json)),
+          files: const <Uint8List>[],
+        );
+      case DraftTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(DraftTask.perform(json)),
+          files: const <Uint8List>[],
+        );
+      case PreviewTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(PreviewTask.perform(json)),
           files: const <Uint8List>[],
         );
       case UnpackTask.type:

@@ -4,6 +4,8 @@ import 'amount_text.dart';
 import 'bank_reading.dart';
 import 'bank_text.dart';
 import 'bank_words.dart';
+import 'template_draft.dart';
+import 'template_preview.dart';
 
 /// Applies the rules of a template to a text. The rules can be hostile, so this
 /// runs only in a `ParseRunner` (D-12).
@@ -70,6 +72,105 @@ abstract final class NotificationParser {
     );
   }
 
+  /// What the template finds in a sample, and if it does not read it, why. In
+  /// the first of the [currencies] that the sample has.
+  static SamplePreview preview(
+    NotificationTemplate template,
+    String text,
+    List<Currency> currencies,
+  ) {
+    final bank = BankText.of(text);
+    if (bank == null) {
+      return SamplePreview(text: text, reason: UnreadReason.tooLong);
+    }
+
+    final plain = bank.plain;
+    if (_has(template.skipIf, plain)) {
+      return SamplePreview(text: plain, reason: UnreadReason.skipped);
+    }
+    if (notDone.firstMatch(plain) case final match?) {
+      return SamplePreview(
+        text: plain,
+        reason: UnreadReason.notDone,
+        word: match[0],
+      );
+    }
+
+    final reading = _Reading.of(template, text);
+    if (reading == null) {
+      return SamplePreview(
+        text: plain,
+        reason: bank.take(template.amount, 'amount', isBalance: false) == null
+            ? UnreadReason.noAmount
+            : UnreadReason.unclear,
+      );
+    }
+
+    final parsed = [
+      for (final currency in currencies) ?parse(template, text, currency),
+    ].firstOrNull;
+    final expense = _found(
+      template.expenseIf,
+      withoutPhrases(reading.rest, WordKind.income),
+    );
+    final income = _found(template.incomeIf, reading.rest);
+    final UnreadReason? reason;
+    if (parsed != null) {
+      reason = null;
+    } else if (reading.unknown.isNotEmpty) {
+      reason = UnreadReason.unknownWords;
+    } else if (reading.hasMore) {
+      reason = UnreadReason.otherNumbers;
+    } else if (currencies.every(
+      (currency) => reading.amount.currencies?.contains(currency.code) == false,
+    )) {
+      reason = UnreadReason.otherCurrency;
+    } else if (reading.amount.sign == null &&
+        _signOf(template, reading) == null &&
+        currencies.any(
+          (currency) => (_money(reading.amount, currency)?.minor ?? 0) != 0,
+        )) {
+      reason = expense == null || income == null
+          ? UnreadReason.noSign
+          : UnreadReason.contradiction;
+    } else {
+      reason = UnreadReason.unclear;
+    }
+
+    return SamplePreview(
+      text: plain,
+      parsed: parsed,
+      reason: reason,
+      expense: reason == UnreadReason.contradiction ? expense : null,
+      income: reason == UnreadReason.contradiction ? income : null,
+      words: switch (reason) {
+        UnreadReason.unknownWords => _once(reading.unknown),
+        UnreadReason.noSign
+            when canBeExpense(reading.rest) || canBeIncome(reading.rest) =>
+          _once([
+            for (final word in wordsOf(reading.rest))
+              if (word.kind == WordKind.neutral && !word.text.contains(' '))
+                word.text,
+          ]),
+        _ => const [],
+      },
+      marks: [reading.amount.span, ?reading.merchant, ?reading.balance?.span]
+        ..sort((a, b) => a.start.compareTo(b.start)),
+      shop: reason == UnreadReason.unknownWords
+          ? TemplateDraft.markShop(template, text)
+          : null,
+    );
+  }
+
+  static List<String> _once(List<String> words) {
+    final once = <String, String>{};
+    for (final word in words) {
+      once.putIfAbsent(word.toLowerCase(), () => word);
+    }
+
+    return [...once.values];
+  }
+
   /// Whether the [text] is not about a transaction, such as one with a code.
   static bool skips(NotificationTemplate template, String text) =>
       _has(template.skipIf, plainBankText(text));
@@ -80,6 +181,13 @@ abstract final class NotificationParser {
     NotificationTemplate template,
     String text,
   ) => _Reading.of(template, text)?.unknown ?? const [];
+
+  /// What a [rule] has found. Null also when that is nothing that can be shown.
+  static String? _found(String? rule, String text) {
+    final found = rule == null ? null : ruleRegExp(rule).firstMatch(text)?[0];
+
+    return found == null || found.trim().isEmpty ? null : found.trim();
+  }
 
   static bool _has(String? rule, String text) =>
       rule != null && ruleRegExp(rule).hasMatch(text);
@@ -148,7 +256,10 @@ class _Reading {
     };
     final merchant = switch (template.merchant) {
       null => null,
-      final rule => bank.takeMerchant(rule),
+      final rule => bank.takeMerchant(
+        rule,
+        inAnyCase: template.merchantInAnyCase,
+      ),
     };
     final (text: rest, :hasMore) = bank.without([
       amount.span,

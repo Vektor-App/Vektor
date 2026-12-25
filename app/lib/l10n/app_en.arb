@@ -3032,5 +3032,245 @@
     }
   },
   "spentClosedText": "Nothing can be put back into it, so this transaction cannot be edited or deleted. Opening the pot again will come in a later version.",
-  "potCloseGone": "This savings pot is closed already, or its deletion is planned"
+  "potCloseGone": "This savings pot is closed already, or its deletion is planned",
+  "templates": "Templates",
+  "templatesText": "How the notifications of your bank are read",
+  "templatesSame": "The same on all your devices",
+  "templatesNone": "No templates yet",
+  "templatesNoneText": "A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.",
+  "templatesNotYet": "Notifications are not read yet",
+  "templatesNotYetText": "Vektor will read them in one of the next versions. A template that you make now will be ready for it.",
+  "templatesOffline": "Templates can be changed only with a connection.",
+  "templateNoAccount": "You will choose the account when you turn on the reading of notifications",
+  "templateNew": "New template",
+  "templateImport": "Import from a file",
+  "sampleTitle": "Paste a notification",
+  "sampleText": "Copy the text of a notification about a purchase and paste it here. Vektor shows what it understands before anything is saved.",
+  "sampleAnother": "Another sample",
+  "sampleAnotherText": "Paste a cash withdrawal, an income or a refund: one template reads all notifications of the bank.",
+  "sampleField": "Text of the notification",
+  "samplePrivate": "The text stays on this device",
+  "samplePrivateText": "It goes neither to the server nor into a file. Only the rules made from it are saved.",
+  "sampleUse": "Use this text",
+  "sampleReading": "Reading",
+  "sampleMissing": "Paste a text.",
+  "sampleTooLong": "This is longer than a notification. Paste only its text.",
+  "sampleThere": "This text is there already.",
+  "sampleRemove": "Remove this sample",
+  "templateOf": "Template for notifications",
+  "templateForm": "Form",
+  "templateText": "Text",
+  "templateRecognized": "What is recognized",
+  "templateShop": "Shop",
+  "templateBalance": "Balance",
+  "templateNotFound": "not found",
+  "templateAvailable": "{amount}, available",
+  "@templateAvailable": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "templatePosted": "{amount}, posted",
+  "@templatePosted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "templateIsHold": "On hold: the bank has not posted it yet",
+  "unreadTitle": "Not recognized",
+  "unreadSkipped": "The text has a word from “Skip if the text has”, so it is not a transaction.",
+  "unreadTooLong": "The text is longer than a notification. Paste only its text.",
+  "unreadNotDone": "“{word}” says that no money has moved. Such a notification is not recorded as a transaction.",
+  "@unreadNotDone": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadNoAmount": "There is no clear amount. Look below at what stands right before and right after it, or paste another notification.",
+  "unreadWords": "Vektor does not know these words and does not guess. Tap a word and say what it means.",
+  "unreadNumbers": "There is one more number, and it is not clear what it means. You will enter such a transaction by hand.",
+  "unreadCurrency": "The amount is not in {currency}, the currency of your accounts.",
+  "@unreadCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadSign": "It is not clear whether money was spent or came in. If a word says it, tap this word.",
+  "unreadSignNone": "It is not clear whether money was spent or came in. You will enter such a transaction by hand.",
+  "unreadUnclear": "Not everything is clear, and a wrong amount is worse than none. You will enter such a transaction by hand.",
+  "unreadSlow": "A rule takes too long. Make it simpler in “Text”.",
+  "unreadShop": "“{name}” is the name of a shop",
+  "@unreadShop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wordTitle": "What does “{word}” mean?",
+  "@wordTitle": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "wordNotName": "Not for names",
+  "wordNotNameText": "For the name of a person, a shop or a street choose the first answer: the word is then not saved. With any other answer it is saved on the server with the template.",
+  "wordAlways": "Choose only what it means in every notification of this bank.",
+  "wordExpense": "Money was spent",
+  "wordIncome": "Money came in",
+  "wordNothing": "Nothing about the money",
+  "wordsOwn": "Your words",
+  "wordsOwnText": "They are saved on the server with the template, and are not in its file.",
+  "wordRemove": "Remove “{word}”",
+  "@wordRemove": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "shopMarkTitle": "Is it the name of a shop?",
+  "shopMarkText": "Vektor will read any name in this place, also one that is not in capitals. The name itself is not saved in the template.",
+  "shopMarkWarning": "A refusal can be taken for a purchase",
+  "shopMarkWarningText": "If the bank writes in this place that a payment has failed, in words that Vektor does not know, it will be recorded as a purchase.",
+  "shopMarkUse": "Read it as a shop",
+  "shopMarkCancel": "Do not read",
+  "shopAny": "Any name is read as a shop",
+  "shopAnyText": "Also one that is not in capitals. A refusal that Vektor does not know can be taken for a purchase.",
+  "shopAnyUndo": "Read only clear names",
+  "templateApp": "App",
+  "templateAppHint": "The package of the app, for example com.example.bank. On an Android phone you choose it from a list.",
+  "templateAppMissing": "Say which app sends the notifications.",
+  "templateBefore": "Right before an amount",
+  "templateAfter": "Right after an amount",
+  "templatePlaceHint": "The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.",
+  "templateWhichBalance": "Which balance",
+  "templateHoldIf": "It is a hold if the text has",
+  "templateSkipIf": "Skip if the text has",
+  "templateWordsHint": "Several words with commas between them.",
+  "templateByHand": "Written by hand. Change it in “Text”.",
+  "templateJson": "Text of the template",
+  "templateJsonHint": "For those who know regular expressions. The form shows the same template.",
+  "templateJsonWrong": "This is not a template: check the brackets, the quotes and the commas.",
+  "templateFieldsWrong": "Correct this: {fields}.",
+  "@templateFieldsWrong": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "templateSave": "Save the template",
+  "templateSaved": "The template is saved",
+  "templateLeave": "The template may have been saved already",
+  "templateGone": "This template was deleted on another device",
+  "templateExport": "Export to a file",
+  "templateExportText": "The file has only this. Your accounts, amounts, samples and your own words are not in it.",
+  "templateExportSave": "Save the file",
+  "templateExported": "The file is saved",
+  "templateNotExported": "The file is not saved",
+  "templateNotExportedText": "Choose another place and try again.",
+  "templateImportTitle": "Import a template",
+  "templateImportText": "For notifications. The file has no accounts, amounts or texts.",
+  "templateImportAccount": "Use it for the account",
+  "templateImportAccountMissing": "Choose an account.",
+  "templateImportNoAccounts": "Add an account first.",
+  "templateImportTry": "Try it on a notification of yours",
+  "templateImportTryText": "Another person has made it. After it is added, open it and paste a text of your bank.",
+  "templateImportThere": "There is a template for this app already",
+  "templateImportThereText": "On this device the new one will be used instead. The old one stays in the list.",
+  "templateImportAdd": "Add the template",
+  "templateImported": "The template is added",
+  "templateImportBad": "Template not read",
+  "templateImportBadText": "The file is damaged or made by another version. Nothing was changed.",
+  "templateImportAgain": "Choose another file",
+  "templateDelete": "Delete the template",
+  "templateDeleteTitle": "Delete the template?",
+  "templateDeleteText": "Recorded transactions stay. New notifications of this app will go to review as unrecognized. The samples on this device are deleted too.",
+  "templateDeleted": "The template is deleted",
+  "wordName": "The name of a shop or a person",
+  "nameTitle": "The word is not saved",
+  "nameNotSaved": "Names do not get into the template and do not go to the server.",
+  "nameNotFound": "Vektor cannot find the shop here",
+  "nameNotFoundText": "The bank puts it between other words, and it is not clear where the name ends. You will enter such transactions by hand. Try another notification of the bank: its order of words can be different.",
+  "nameBack": "Back to the template",
+  "unreadConflict": "“{expense}” means an expense, and “{income}” means an income.",
+  "@unreadConflict": {
+    "placeholders": {
+      "expense": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadConflictIncome": "“{expense}” means an expense, and you have marked “{income}” as an income. If that is wrong, remove the word below.",
+  "@unreadConflictIncome": {
+    "placeholders": {
+      "expense": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadConflictExpense": "“{income}” means an income, and you have marked “{expense}” as an expense. If that is wrong, remove the word below.",
+  "@unreadConflictExpense": {
+    "placeholders": {
+      "expense": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadConflictBoth": "You have marked “{expense}” as an expense and “{income}” as an income. Remove one of them below.",
+  "@unreadConflictBoth": {
+    "placeholders": {
+      "expense": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      }
+    }
+  },
+  "templateUnread": "{count, plural, =1{This sample is not recognized} other{{count} samples are not recognized}}",
+  "@templateUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "templateUnreadText": "You will have to enter the transactions of such notifications by hand.",
+  "templateCorrect": "Correct the template",
+  "templateSaveAnyway": "Save anyway",
+  "templateNotSaved": "The template is not saved",
+  "templateNotSavedText": "What you have changed will be lost.",
+  "templateTextFirst": "Correct the text to go back to the form.",
+  "templateAppWrong": "It must look like com.example.bank. It is easier to make a template on an Android phone: there you choose the app from a list.",
+  "templateNotPortable": "The template cannot be shared yet",
+  "templateNotPortableText": "Your word “{word}” is in a rule that is written by hand. Take it out of the rule in “Text”.",
+  "@templateNotPortableText": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "templateSaveTitle": "Save the template?"
 }

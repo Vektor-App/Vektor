@@ -132,7 +132,7 @@ void main() {
     await open(find.byIcon(Icons.chevron_left_rounded));
     await open(find.byIcon(Icons.chevron_left_rounded));
 
-    await open(find.byIcon(Icons.chevron_right_rounded).at(1));
+    await open(find.byIcon(Icons.chevron_right_rounded).at(2));
     await app.waitUntil(
       () => find.byIcon(Icons.chevron_right_rounded).evaluate().length > 4,
       reason: 'the fifth row',

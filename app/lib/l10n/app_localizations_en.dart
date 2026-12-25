@@ -4101,4 +4101,464 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get potCloseGone =>
       'This savings pot is closed already, or its deletion is planned';
+
+  @override
+  String get templates => 'Templates';
+
+  @override
+  String get templatesText => 'How the notifications of your bank are read';
+
+  @override
+  String get templatesSame => 'The same on all your devices';
+
+  @override
+  String get templatesNone => 'No templates yet';
+
+  @override
+  String get templatesNoneText =>
+      'A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.';
+
+  @override
+  String get templatesNotYet => 'Notifications are not read yet';
+
+  @override
+  String get templatesNotYetText =>
+      'Vektor will read them in one of the next versions. A template that you make now will be ready for it.';
+
+  @override
+  String get templatesOffline =>
+      'Templates can be changed only with a connection.';
+
+  @override
+  String get templateNoAccount =>
+      'You will choose the account when you turn on the reading of notifications';
+
+  @override
+  String get templateNew => 'New template';
+
+  @override
+  String get templateImport => 'Import from a file';
+
+  @override
+  String get sampleTitle => 'Paste a notification';
+
+  @override
+  String get sampleText =>
+      'Copy the text of a notification about a purchase and paste it here. Vektor shows what it understands before anything is saved.';
+
+  @override
+  String get sampleAnother => 'Another sample';
+
+  @override
+  String get sampleAnotherText =>
+      'Paste a cash withdrawal, an income or a refund: one template reads all notifications of the bank.';
+
+  @override
+  String get sampleField => 'Text of the notification';
+
+  @override
+  String get samplePrivate => 'The text stays on this device';
+
+  @override
+  String get samplePrivateText =>
+      'It goes neither to the server nor into a file. Only the rules made from it are saved.';
+
+  @override
+  String get sampleUse => 'Use this text';
+
+  @override
+  String get sampleReading => 'Reading';
+
+  @override
+  String get sampleMissing => 'Paste a text.';
+
+  @override
+  String get sampleTooLong =>
+      'This is longer than a notification. Paste only its text.';
+
+  @override
+  String get sampleThere => 'This text is there already.';
+
+  @override
+  String get sampleRemove => 'Remove this sample';
+
+  @override
+  String get templateOf => 'Template for notifications';
+
+  @override
+  String get templateForm => 'Form';
+
+  @override
+  String get templateText => 'Text';
+
+  @override
+  String get templateRecognized => 'What is recognized';
+
+  @override
+  String get templateShop => 'Shop';
+
+  @override
+  String get templateBalance => 'Balance';
+
+  @override
+  String get templateNotFound => 'not found';
+
+  @override
+  String templateAvailable(String amount) {
+    return '$amount, available';
+  }
+
+  @override
+  String templatePosted(String amount) {
+    return '$amount, posted';
+  }
+
+  @override
+  String get templateIsHold => 'On hold: the bank has not posted it yet';
+
+  @override
+  String get unreadTitle => 'Not recognized';
+
+  @override
+  String get unreadSkipped =>
+      'The text has a word from “Skip if the text has”, so it is not a transaction.';
+
+  @override
+  String get unreadTooLong =>
+      'The text is longer than a notification. Paste only its text.';
+
+  @override
+  String unreadNotDone(String word) {
+    return '“$word” says that no money has moved. Such a notification is not recorded as a transaction.';
+  }
+
+  @override
+  String get unreadNoAmount =>
+      'There is no clear amount. Look below at what stands right before and right after it, or paste another notification.';
+
+  @override
+  String get unreadWords =>
+      'Vektor does not know these words and does not guess. Tap a word and say what it means.';
+
+  @override
+  String get unreadNumbers =>
+      'There is one more number, and it is not clear what it means. You will enter such a transaction by hand.';
+
+  @override
+  String unreadCurrency(String currency) {
+    return 'The amount is not in $currency, the currency of your accounts.';
+  }
+
+  @override
+  String get unreadSign =>
+      'It is not clear whether money was spent or came in. If a word says it, tap this word.';
+
+  @override
+  String get unreadSignNone =>
+      'It is not clear whether money was spent or came in. You will enter such a transaction by hand.';
+
+  @override
+  String get unreadUnclear =>
+      'Not everything is clear, and a wrong amount is worse than none. You will enter such a transaction by hand.';
+
+  @override
+  String get unreadSlow => 'A rule takes too long. Make it simpler in “Text”.';
+
+  @override
+  String unreadShop(String name) {
+    return '“$name” is the name of a shop';
+  }
+
+  @override
+  String wordTitle(String word) {
+    return 'What does “$word” mean?';
+  }
+
+  @override
+  String get wordNotName => 'Not for names';
+
+  @override
+  String get wordNotNameText =>
+      'For the name of a person, a shop or a street choose the first answer: the word is then not saved. With any other answer it is saved on the server with the template.';
+
+  @override
+  String get wordAlways =>
+      'Choose only what it means in every notification of this bank.';
+
+  @override
+  String get wordExpense => 'Money was spent';
+
+  @override
+  String get wordIncome => 'Money came in';
+
+  @override
+  String get wordNothing => 'Nothing about the money';
+
+  @override
+  String get wordsOwn => 'Your words';
+
+  @override
+  String get wordsOwnText =>
+      'They are saved on the server with the template, and are not in its file.';
+
+  @override
+  String wordRemove(String word) {
+    return 'Remove “$word”';
+  }
+
+  @override
+  String get shopMarkTitle => 'Is it the name of a shop?';
+
+  @override
+  String get shopMarkText =>
+      'Vektor will read any name in this place, also one that is not in capitals. The name itself is not saved in the template.';
+
+  @override
+  String get shopMarkWarning => 'A refusal can be taken for a purchase';
+
+  @override
+  String get shopMarkWarningText =>
+      'If the bank writes in this place that a payment has failed, in words that Vektor does not know, it will be recorded as a purchase.';
+
+  @override
+  String get shopMarkUse => 'Read it as a shop';
+
+  @override
+  String get shopMarkCancel => 'Do not read';
+
+  @override
+  String get shopAny => 'Any name is read as a shop';
+
+  @override
+  String get shopAnyText =>
+      'Also one that is not in capitals. A refusal that Vektor does not know can be taken for a purchase.';
+
+  @override
+  String get shopAnyUndo => 'Read only clear names';
+
+  @override
+  String get templateApp => 'App';
+
+  @override
+  String get templateAppHint =>
+      'The package of the app, for example com.example.bank. On an Android phone you choose it from a list.';
+
+  @override
+  String get templateAppMissing => 'Say which app sends the notifications.';
+
+  @override
+  String get templateBefore => 'Right before an amount';
+
+  @override
+  String get templateAfter => 'Right after an amount';
+
+  @override
+  String get templatePlaceHint =>
+      'The sign of the currency, for example. In “Purchase €5.00” it is “€” before the amount, in “Purchase 5.00 EUR” it is “EUR” after it. Leave it empty if there is none. It is the same for the balance.';
+
+  @override
+  String get templateWhichBalance => 'Which balance';
+
+  @override
+  String get templateHoldIf => 'It is a hold if the text has';
+
+  @override
+  String get templateSkipIf => 'Skip if the text has';
+
+  @override
+  String get templateWordsHint => 'Several words with commas between them.';
+
+  @override
+  String get templateByHand => 'Written by hand. Change it in “Text”.';
+
+  @override
+  String get templateJson => 'Text of the template';
+
+  @override
+  String get templateJsonHint =>
+      'For those who know regular expressions. The form shows the same template.';
+
+  @override
+  String get templateJsonWrong =>
+      'This is not a template: check the brackets, the quotes and the commas.';
+
+  @override
+  String templateFieldsWrong(String fields) {
+    return 'Correct this: $fields.';
+  }
+
+  @override
+  String get templateSave => 'Save the template';
+
+  @override
+  String get templateSaved => 'The template is saved';
+
+  @override
+  String get templateLeave => 'The template may have been saved already';
+
+  @override
+  String get templateGone => 'This template was deleted on another device';
+
+  @override
+  String get templateExport => 'Export to a file';
+
+  @override
+  String get templateExportText =>
+      'The file has only this. Your accounts, amounts, samples and your own words are not in it.';
+
+  @override
+  String get templateExportSave => 'Save the file';
+
+  @override
+  String get templateExported => 'The file is saved';
+
+  @override
+  String get templateNotExported => 'The file is not saved';
+
+  @override
+  String get templateNotExportedText => 'Choose another place and try again.';
+
+  @override
+  String get templateImportTitle => 'Import a template';
+
+  @override
+  String get templateImportText =>
+      'For notifications. The file has no accounts, amounts or texts.';
+
+  @override
+  String get templateImportAccount => 'Use it for the account';
+
+  @override
+  String get templateImportAccountMissing => 'Choose an account.';
+
+  @override
+  String get templateImportNoAccounts => 'Add an account first.';
+
+  @override
+  String get templateImportTry => 'Try it on a notification of yours';
+
+  @override
+  String get templateImportTryText =>
+      'Another person has made it. After it is added, open it and paste a text of your bank.';
+
+  @override
+  String get templateImportThere => 'There is a template for this app already';
+
+  @override
+  String get templateImportThereText =>
+      'On this device the new one will be used instead. The old one stays in the list.';
+
+  @override
+  String get templateImportAdd => 'Add the template';
+
+  @override
+  String get templateImported => 'The template is added';
+
+  @override
+  String get templateImportBad => 'Template not read';
+
+  @override
+  String get templateImportBadText =>
+      'The file is damaged or made by another version. Nothing was changed.';
+
+  @override
+  String get templateImportAgain => 'Choose another file';
+
+  @override
+  String get templateDelete => 'Delete the template';
+
+  @override
+  String get templateDeleteTitle => 'Delete the template?';
+
+  @override
+  String get templateDeleteText =>
+      'Recorded transactions stay. New notifications of this app will go to review as unrecognized. The samples on this device are deleted too.';
+
+  @override
+  String get templateDeleted => 'The template is deleted';
+
+  @override
+  String get wordName => 'The name of a shop or a person';
+
+  @override
+  String get nameTitle => 'The word is not saved';
+
+  @override
+  String get nameNotSaved =>
+      'Names do not get into the template and do not go to the server.';
+
+  @override
+  String get nameNotFound => 'Vektor cannot find the shop here';
+
+  @override
+  String get nameNotFoundText =>
+      'The bank puts it between other words, and it is not clear where the name ends. You will enter such transactions by hand. Try another notification of the bank: its order of words can be different.';
+
+  @override
+  String get nameBack => 'Back to the template';
+
+  @override
+  String unreadConflict(String expense, String income) {
+    return '“$expense” means an expense, and “$income” means an income.';
+  }
+
+  @override
+  String unreadConflictIncome(String expense, String income) {
+    return '“$expense” means an expense, and you have marked “$income” as an income. If that is wrong, remove the word below.';
+  }
+
+  @override
+  String unreadConflictExpense(String expense, String income) {
+    return '“$income” means an income, and you have marked “$expense” as an expense. If that is wrong, remove the word below.';
+  }
+
+  @override
+  String unreadConflictBoth(String expense, String income) {
+    return 'You have marked “$expense” as an expense and “$income” as an income. Remove one of them below.';
+  }
+
+  @override
+  String templateUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count samples are not recognized',
+      one: 'This sample is not recognized',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get templateUnreadText =>
+      'You will have to enter the transactions of such notifications by hand.';
+
+  @override
+  String get templateCorrect => 'Correct the template';
+
+  @override
+  String get templateSaveAnyway => 'Save anyway';
+
+  @override
+  String get templateNotSaved => 'The template is not saved';
+
+  @override
+  String get templateNotSavedText => 'What you have changed will be lost.';
+
+  @override
+  String get templateTextFirst => 'Correct the text to go back to the form.';
+
+  @override
+  String get templateAppWrong =>
+      'It must look like com.example.bank. It is easier to make a template on an Android phone: there you choose the app from a list.';
+
+  @override
+  String get templateNotPortable => 'The template cannot be shared yet';
+
+  @override
+  String templateNotPortableText(String word) {
+    return 'Your word “$word” is in a rule that is written by hand. Take it out of the rule in “Text”.';
+  }
+
+  @override
+  String get templateSaveTitle => 'Save the template?';
 }

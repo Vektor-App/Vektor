@@ -16,6 +16,7 @@ import 'reserve_entry.dart';
 import 'review_item.dart';
 import 'savings_event.dart';
 import 'settings.dart';
+import 'template_row.dart';
 import 'transfer.dart';
 import 'transfer_rule.dart';
 
@@ -23,6 +24,9 @@ import 'transfer_rule.dart';
 /// [isUnreadable]: it is of a newer version than the app. [hasUnsent]: the server
 /// does not have every record of this device yet.
 typedef SavedFeed = ({FeedView? view, bool isUnreadable, bool hasUnsent});
+
+/// Without a notification of an app for so many days there is a warning.
+const defaultSilenceDays = 3;
 
 /// What the screens read of the data of a user, and how they change it.
 class UserData {
@@ -124,6 +128,22 @@ class UserData {
             return byAmount == 0 ? a.id.compareTo(b.id) : byAmount;
           }),
       );
+
+  /// How notifications are read, by the package of the app.
+  late final Stream<List<SavedTemplate>> templates = _db
+      .watchRows(_db.templates, readTemplateRow)
+      .map(
+        (templates) => [...templates]
+          ..sort((a, b) {
+            final byPackage = a.template.package.compareTo(b.template.package);
+
+            return byPackage == 0 ? a.id.compareTo(b.id) : byPackage;
+          }),
+      );
+
+  /// The apps that the devices of the user read, in no order.
+  late final Stream<List<NotificationSource>> notificationSources = _db
+      .watchRows(_db.notificationSources, readNotificationSource);
 
   /// Of all accounts, the last one first. The records of this device that the
   /// server does not have yet are not there.
@@ -256,8 +276,9 @@ class UserData {
 
   /// Needs a connection. Completes when the change is in the replica too, so the
   /// screens show it. Throws [ServerUnavailable] also when it was saved but does
-  /// not come back: the same command can be sent again.
-  Future<void> submit(Command command) async {
+  /// not come back: the same command can be sent again. The result is null when
+  /// another device was faster.
+  Future<CommandResult?> submit(Command command) async {
     // Its undo can fail, and is then tried again.
     if (!_isUndo(command)) {
       confirmedPayment.value =
@@ -271,7 +292,7 @@ class UserData {
     try {
       result = await engine.submit(command);
     } on DomainError catch (error) {
-      if (_isDoneElsewhere(command, error.code)) return;
+      if (_isDoneElsewhere(command, error.code)) return null;
 
       rethrow;
     }
@@ -279,6 +300,58 @@ class UserData {
     await _reached(result.rev);
     // The screens read the replica again a moment after it has changed.
     await settings.take(1).drain<void>();
+
+    return result;
+  }
+
+  /// The texts that the template [id] was tried on. Only on this device.
+  Future<List<String>> samplesOf(String id) => _db.samplesOf(id);
+
+  /// At once, also when nothing else of the template is saved.
+  Future<void> removeSample(String id, String sample) =>
+      _db.removeSample(id, sample);
+
+  /// Throws what [submit] throws. The [samples] stay on this device.
+  Future<void> saveTemplate(SaveTemplate command, List<String> samples) async =>
+      _db.saveSamples(await _saveTemplate(command), samples);
+
+  /// Saves a template from a file and reads the app with it on this device, for
+  /// the account [accountId]. What else the user has set for the app stays.
+  /// Throws what [submit] throws; then the same [command] can be sent again.
+  Future<void> importTemplate(
+    SaveTemplate command, {
+    required String appLabel,
+    required String accountId,
+    required DeviceId device,
+  }) async {
+    final package = (command.template as NotificationTemplate).package;
+    final sources = await notificationSources.first;
+    final was = sources
+        .where(
+          (source) =>
+              source.deviceId == device.value && source.package == package,
+        )
+        .firstOrNull;
+
+    await submit(
+      SaveNotificationSource(
+        newCommandId(),
+        package: package,
+        appLabel: appLabel,
+        templateId: await _saveTemplate(command),
+        accountId: accountId,
+        silenceDays: was?.silenceDays ?? defaultSilenceDays,
+        warningHidden: was?.warningHidden ?? false,
+      ),
+    );
+  }
+
+  /// Gives the id of the template.
+  Future<String> _saveTemplate(SaveTemplate command) async {
+    final saved = await submit(command);
+
+    return command.templateId ??
+        (saved!.result! as Map)['templateId'] as String;
   }
 
   /// Another device was faster.
@@ -287,6 +360,7 @@ class UserData {
         DeleteAccount() ||
         DeleteTransaction() ||
         DeletePlanItem() ||
+        DeleteTemplate() ||
         DeleteTransferRule() => code == DomainErrorCode.notFound,
         MarkEveryday() ||
         Assign(expectStatus: ExpectedStatus.waiting) ||

@@ -1,13 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import 'l10n/app_localizations.dart';
+import 'src/capture/notification_channel.dart';
+import 'src/import/file_access.dart';
 import 'src/local/auth.dart';
 import 'src/local/device_time_zone.dart';
 import 'src/local/theme_setting.dart';
 import 'src/local/time_zone.dart';
+import 'src/parse/isolate_parse_runner.dart'
+    if (dart.library.js_interop) 'src/parse/worker_parse_runner.dart';
 import 'src/ui/app_scope.dart';
 import 'src/ui/auth/auth_view.dart';
 import 'src/ui/done_message.dart';
@@ -20,7 +25,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   loadTimeZones();
 
-  final auth = Auth(http.Client(), const SystemClock(), SecureRandomSource());
+  const files = PlatformFileAccess();
+  final auth = Auth(
+    http.Client(),
+    const SystemClock(),
+    SecureRandomSource(),
+    files.deleteCopies,
+  );
   await auth.open();
   final deviceTimeZone = await readDeviceTimeZone();
   final theme = await ThemeSetting.read();
@@ -31,6 +42,11 @@ Future<void> main() async {
       lifecycle: AppLifecycleListener(onHide: auth.pause, onShow: auth.resume),
       deviceTimeZone: deviceTimeZone,
       theme: theme,
+      parser: openParseRunner(),
+      files: files,
+      notifications: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? NotificationChannel()
+          : null,
       child: AuthView(
         app: (key, locale, home) => VektorApp(
           key: key,

@@ -7,8 +7,10 @@ import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/theme_setting.dart';
 import 'package:vektor_app/src/local/time_zone.dart';
+import 'package:vektor_app/src/parse/isolate_parse_runner.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/auth/auth_view.dart';
+import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/testing.dart';
 
 import 'fake_server.dart';
@@ -41,13 +43,18 @@ class AppHarness {
   final storage = TestStorage();
   final server = FakeServer()
     ..users['alex'] = (password: password, isTemporary: false);
+  final files = FakeFileAccess();
+
+  /// Null: a device that reads no notifications.
+  FakeNotificationChannel? notifications;
   final clock = FakeClock(DateTime.utc(2026, 12, 24, 12));
   late Auth auth = _start();
 
   /// The app is started again, with the same data.
   void restart() => auth = _start();
 
-  Auth _start() => Auth(server.client, clock, SeededRandomSource(1));
+  Auth _start() =>
+      Auth(server.client, clock, SeededRandomSource(1), files.deleteCopies);
 
   Future<void> show({
     Locale locale = const Locale('en'),
@@ -75,6 +82,9 @@ class AppHarness {
         lifecycle: AppLifecycleListener(),
         deviceTimeZone: deviceTimeZone,
         theme: theme,
+        parser: const IsolateParseRunner(),
+        files: files,
+        notifications: notifications,
         child: AuthView(
           app: (key, locale, home) => VektorApp(
             key: key,

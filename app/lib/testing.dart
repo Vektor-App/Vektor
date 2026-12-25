@@ -5,9 +5,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'src/capture/notification_channel.dart';
+import 'src/import/file_access.dart';
 import 'src/import/pdf_reader.dart';
 
 export 'src/capture/notification_channel.dart';
+export 'src/import/file_access.dart';
 
 /// A phone in memory, with the rules of the Android side.
 class FakeNotificationChannel implements NotificationChannel {
@@ -87,6 +89,59 @@ class FakeNotificationChannel implements NotificationChannel {
   @override
   Future<void> setSilenceConfig(SilenceConfig config) async =>
       silenceConfig = config;
+}
+
+/// The user chooses [next] and saves everything, until [isCancelling].
+class FakeFileAccess implements FileAccess {
+  ({String name, List<int> bytes})? next;
+  var isCancelling = false;
+
+  /// Instead of the next answer.
+  Exception? error;
+
+  /// By name.
+  final saved = <String, List<int>>{};
+
+  /// How many times [deleteCopies] was called.
+  var deletions = 0;
+
+  @override
+  Future<PickedFile?> pick(List<String> extensions) async {
+    if (error case final error?) throw error;
+
+    return switch (next) {
+      (:final name, :final bytes)
+          when !isCancelling &&
+              extensions.any((end) => name.endsWith('.$end')) =>
+        _FakePickedFile(name, Uint8List.fromList(bytes)),
+      _ => null,
+    };
+  }
+
+  @override
+  Future<bool> save(String name, Stream<List<int>> bytes) async {
+    if (error case final error?) throw error;
+    if (isCancelling) return false;
+
+    saved[name] = [...await bytes.expand((chunk) => chunk).toList()];
+
+    return true;
+  }
+
+  @override
+  Future<void> deleteCopies() async => deletions++;
+}
+
+class _FakePickedFile implements PickedFile {
+  const _FakePickedFile(this.name, this._bytes);
+
+  @override
+  final String name;
+  final Uint8List _bytes;
+
+  @override
+  Future<Uint8List> read({required int maxBytes}) async =>
+      _bytes.length > maxBytes ? throw const FileTooLarge() : _bytes;
 }
 
 /// Knows only the files that it is given.

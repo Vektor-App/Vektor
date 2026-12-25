@@ -5,6 +5,9 @@ import 'dart:js_interop';
 import 'parse_runner.dart';
 import 'worker_message.dart';
 
+/// The one of this platform.
+ParseRunner openParseRunner() => WorkerParseRunner();
+
 /// Every task has a Web Worker of its own: `web/parse_worker.dart`.
 class WorkerParseRunner implements ParseRunner {
   WorkerParseRunner([

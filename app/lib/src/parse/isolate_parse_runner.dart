@@ -4,6 +4,9 @@ import 'dart:isolate';
 
 import 'parse_runner.dart';
 
+/// The one of this platform.
+ParseRunner openParseRunner() => const IsolateParseRunner();
+
 /// Every task has an isolate of its own.
 class IsolateParseRunner implements ParseRunner {
   const IsolateParseRunner();

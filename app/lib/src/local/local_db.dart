@@ -71,6 +71,12 @@ class TransferRules extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class ReviewItems extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Templates extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
+class NotificationSources extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -118,6 +124,17 @@ class LastAccount extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The texts that the user has tried a template on, in the order in which they
+/// were added. They stay on this device: they have names and amounts.
+@DataClassName('TemplateSampleRow')
+class TemplateSamples extends Table {
+  TextColumn get templateId => text()();
+  TextColumn get sample => text().named('text')();
+
+  @override
+  Set<Column> get primaryKey => {templateId, sample};
+}
+
 /// The last feed of the server as JSON, and the commands of this device that it
 /// does not have yet, in the order of their creation.
 typedef CachedFeed = ({Map<String, Object?>? feed, List<Command> unsent});
@@ -143,10 +160,13 @@ const _start = (rev: 0, lastSyncAt: null);
     SavingsEvents,
     TransferRules,
     ReviewItems,
+    Templates,
+    NotificationSources,
     FeedCache,
     SyncState,
     Outbox,
     LastAccount,
+    TemplateSamples,
   ],
 )
 class LocalDb extends _$LocalDb implements ReplicaStore {
@@ -205,6 +225,8 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       savingsEvents,
       transferRules,
       reviewItems,
+      templates,
+      notificationSources,
     ])
       table.actualTableName: table,
   };
@@ -217,7 +239,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -290,6 +312,15 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
             outbox,
             (row) => row.sentRev.isSmallerOrEqualValue(batch.rev),
           );
+          // Before the end of a full load a template can still come.
+          if (!batch.hasMore) {
+            statements.deleteWhere(
+              templateSamples,
+              (row) => row.templateId.isNotInQuery(
+                selectOnly(templates)..addColumns([templates.id]),
+              ),
+            );
+          }
         }
 
         statements.insert(
@@ -388,6 +419,43 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       .insertOnConflictUpdate(
         LastAccountCompanion.insert(id: const Value(1), accountId: accountId),
       );
+
+  /// Those of the template [templateId], the oldest first.
+  Future<List<String>> samplesOf(String templateId) async {
+    final rows =
+        await (select(templateSamples)
+              ..where((row) => row.templateId.equals(templateId))
+              ..orderBy([
+                (row) => OrderingTerm(expression: templateSamples.rowId),
+              ]))
+            .get();
+
+    return [for (final row in rows) row.sample];
+  }
+
+  Future<void> removeSample(String templateId, String sample) =>
+      (delete(templateSamples)..where(
+            (row) =>
+                row.templateId.equals(templateId) & row.sample.equals(sample),
+          ))
+          .go();
+
+  /// Instead of those that were there.
+  Future<void> saveSamples(String templateId, List<String> samples) =>
+      transaction(() async {
+        await (delete(
+          templateSamples,
+        )..where((row) => row.templateId.equals(templateId))).go();
+        await batch((statements) {
+          statements.insertAll(templateSamples, [
+            for (final sample in {...samples})
+              TemplateSamplesCompanion.insert(
+                templateId: templateId,
+                sample: sample,
+              ),
+          ]);
+        });
+      });
 
   /// The rows of a replica [table], built by [read]. A row that makes it throw
   /// an [Exception], such as the `invalidPayload` of the readers of vektor_core,

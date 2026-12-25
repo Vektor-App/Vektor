@@ -1988,6 +1988,290 @@ class ReviewItemsCompanion extends UpdateCompanion<ReplicaRow> {
   }
 }
 
+class $TemplatesTable extends Templates
+    with TableInfo<$TemplatesTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TemplatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'templates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $TemplatesTable createAlias(String alias) {
+    return $TemplatesTable(attachedDatabase, alias);
+  }
+}
+
+class TemplatesCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const TemplatesCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TemplatesCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TemplatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return TemplatesCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemplatesCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotificationSourcesTable extends NotificationSources
+    with TableInfo<$NotificationSourcesTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationSourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_sources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $NotificationSourcesTable createAlias(String alias) {
+    return $NotificationSourcesTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationSourcesCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const NotificationSourcesCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationSourcesCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationSourcesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return NotificationSourcesCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationSourcesCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $FeedCacheTable extends FeedCache
     with TableInfo<$FeedCacheTable, FeedRow> {
   @override
@@ -2981,6 +3265,225 @@ class LastAccountCompanion extends UpdateCompanion<LastAccountData> {
   }
 }
 
+class $TemplateSamplesTable extends TemplateSamples
+    with TableInfo<$TemplateSamplesTable, TemplateSampleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TemplateSamplesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sampleMeta = const VerificationMeta('sample');
+  @override
+  late final GeneratedColumn<String> sample = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [templateId, sample];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'template_samples';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TemplateSampleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _sampleMeta,
+        sample.isAcceptableOrUnknown(data['text']!, _sampleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sampleMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {templateId, sample};
+  @override
+  TemplateSampleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TemplateSampleRow(
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      sample: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+    );
+  }
+
+  @override
+  $TemplateSamplesTable createAlias(String alias) {
+    return $TemplateSamplesTable(attachedDatabase, alias);
+  }
+}
+
+class TemplateSampleRow extends DataClass
+    implements Insertable<TemplateSampleRow> {
+  final String templateId;
+  final String sample;
+  const TemplateSampleRow({required this.templateId, required this.sample});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['template_id'] = Variable<String>(templateId);
+    map['text'] = Variable<String>(sample);
+    return map;
+  }
+
+  TemplateSamplesCompanion toCompanion(bool nullToAbsent) {
+    return TemplateSamplesCompanion(
+      templateId: Value(templateId),
+      sample: Value(sample),
+    );
+  }
+
+  factory TemplateSampleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TemplateSampleRow(
+      templateId: serializer.fromJson<String>(json['templateId']),
+      sample: serializer.fromJson<String>(json['sample']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'templateId': serializer.toJson<String>(templateId),
+      'sample': serializer.toJson<String>(sample),
+    };
+  }
+
+  TemplateSampleRow copyWith({String? templateId, String? sample}) =>
+      TemplateSampleRow(
+        templateId: templateId ?? this.templateId,
+        sample: sample ?? this.sample,
+      );
+  TemplateSampleRow copyWithCompanion(TemplateSamplesCompanion data) {
+    return TemplateSampleRow(
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      sample: data.sample.present ? data.sample.value : this.sample,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemplateSampleRow(')
+          ..write('templateId: $templateId, ')
+          ..write('sample: $sample')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(templateId, sample);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TemplateSampleRow &&
+          other.templateId == this.templateId &&
+          other.sample == this.sample);
+}
+
+class TemplateSamplesCompanion extends UpdateCompanion<TemplateSampleRow> {
+  final Value<String> templateId;
+  final Value<String> sample;
+  final Value<int> rowid;
+  const TemplateSamplesCompanion({
+    this.templateId = const Value.absent(),
+    this.sample = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TemplateSamplesCompanion.insert({
+    required String templateId,
+    required String sample,
+    this.rowid = const Value.absent(),
+  }) : templateId = Value(templateId),
+       sample = Value(sample);
+  static Insertable<TemplateSampleRow> custom({
+    Expression<String>? templateId,
+    Expression<String>? sample,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (templateId != null) 'template_id': templateId,
+      if (sample != null) 'text': sample,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TemplateSamplesCompanion copyWith({
+    Value<String>? templateId,
+    Value<String>? sample,
+    Value<int>? rowid,
+  }) {
+    return TemplateSamplesCompanion(
+      templateId: templateId ?? this.templateId,
+      sample: sample ?? this.sample,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (sample.present) {
+      map['text'] = Variable<String>(sample.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemplateSamplesCompanion(')
+          ..write('templateId: $templateId, ')
+          ..write('sample: $sample, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalDb extends GeneratedDatabase {
   _$LocalDb(QueryExecutor e) : super(e);
   $LocalDbManager get managers => $LocalDbManager(this);
@@ -2999,10 +3502,16 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $SavingsEventsTable savingsEvents = $SavingsEventsTable(this);
   late final $TransferRulesTable transferRules = $TransferRulesTable(this);
   late final $ReviewItemsTable reviewItems = $ReviewItemsTable(this);
+  late final $TemplatesTable templates = $TemplatesTable(this);
+  late final $NotificationSourcesTable notificationSources =
+      $NotificationSourcesTable(this);
   late final $FeedCacheTable feedCache = $FeedCacheTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $LastAccountTable lastAccount = $LastAccountTable(this);
+  late final $TemplateSamplesTable templateSamples = $TemplateSamplesTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3022,10 +3531,13 @@ abstract class _$LocalDb extends GeneratedDatabase {
     savingsEvents,
     transferRules,
     reviewItems,
+    templates,
+    notificationSources,
     feedCache,
     syncState,
     outbox,
     lastAccount,
+    templateSamples,
   ];
 }
 
@@ -4953,6 +5465,295 @@ typedef $$ReviewItemsTableProcessedTableManager =
       ReplicaRow,
       PrefetchHooks Function()
     >;
+typedef $$TemplatesTableCreateCompanionBuilder = TemplatesCompanion Function({
+  required String id,
+  required String json,
+  Value<int> rowid,
+});
+typedef $$TemplatesTableUpdateCompanionBuilder = TemplatesCompanion Function({
+  Value<String> id,
+  Value<String> json,
+  Value<int> rowid,
+});
+
+class $$TemplatesTableFilterComposer
+    extends Composer<_$LocalDb, $TemplatesTable> {
+  $$TemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TemplatesTableOrderingComposer
+    extends Composer<_$LocalDb, $TemplatesTable> {
+  $$TemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TemplatesTableAnnotationComposer
+    extends Composer<_$LocalDb, $TemplatesTable> {
+  $$TemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$TemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $TemplatesTable,
+          ReplicaRow,
+          $$TemplatesTableFilterComposer,
+          $$TemplatesTableOrderingComposer,
+          $$TemplatesTableAnnotationComposer,
+          $$TemplatesTableCreateCompanionBuilder,
+          $$TemplatesTableUpdateCompanionBuilder,
+          (ReplicaRow, BaseReferences<_$LocalDb, $TemplatesTable, ReplicaRow>),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$TemplatesTableTableManager(_$LocalDb db, $TemplatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TemplatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TemplatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => TemplatesCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String json,
+            Value<int> rowid = const Value.absent(),
+          }) => TemplatesCompanion.insert(id: id, json: json, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TemplatesTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $TemplatesTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $TemplatesTable,
+      ReplicaRow,
+      $$TemplatesTableFilterComposer,
+      $$TemplatesTableOrderingComposer,
+      $$TemplatesTableAnnotationComposer,
+      $$TemplatesTableCreateCompanionBuilder,
+      $$TemplatesTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $TemplatesTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$NotificationSourcesTableCreateCompanionBuilder =
+    NotificationSourcesCompanion Function({
+      required String id,
+      required String json,
+      Value<int> rowid,
+    });
+typedef $$NotificationSourcesTableUpdateCompanionBuilder =
+    NotificationSourcesCompanion Function({
+      Value<String> id,
+      Value<String> json,
+      Value<int> rowid,
+    });
+
+class $$NotificationSourcesTableFilterComposer
+    extends Composer<_$LocalDb, $NotificationSourcesTable> {
+  $$NotificationSourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotificationSourcesTableOrderingComposer
+    extends Composer<_$LocalDb, $NotificationSourcesTable> {
+  $$NotificationSourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotificationSourcesTableAnnotationComposer
+    extends Composer<_$LocalDb, $NotificationSourcesTable> {
+  $$NotificationSourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$NotificationSourcesTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $NotificationSourcesTable,
+          ReplicaRow,
+          $$NotificationSourcesTableFilterComposer,
+          $$NotificationSourcesTableOrderingComposer,
+          $$NotificationSourcesTableAnnotationComposer,
+          $$NotificationSourcesTableCreateCompanionBuilder,
+          $$NotificationSourcesTableUpdateCompanionBuilder,
+          (
+            ReplicaRow,
+            BaseReferences<_$LocalDb, $NotificationSourcesTable, ReplicaRow>,
+          ),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$NotificationSourcesTableTableManager(
+    _$LocalDb db,
+    $NotificationSourcesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationSourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotificationSourcesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NotificationSourcesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => NotificationSourcesCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String json,
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationSourcesCompanion.insert(
+                id: id,
+                json: json,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NotificationSourcesTable, ReplicaRow>(table),
+                  BaseReferences<
+                    _$LocalDb,
+                    $NotificationSourcesTable,
+                    ReplicaRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotificationSourcesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $NotificationSourcesTable,
+      ReplicaRow,
+      $$NotificationSourcesTableFilterComposer,
+      $$NotificationSourcesTableOrderingComposer,
+      $$NotificationSourcesTableAnnotationComposer,
+      $$NotificationSourcesTableCreateCompanionBuilder,
+      $$NotificationSourcesTableUpdateCompanionBuilder,
+      (
+        ReplicaRow,
+        BaseReferences<_$LocalDb, $NotificationSourcesTable, ReplicaRow>,
+      ),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
 typedef $$FeedCacheTableCreateCompanionBuilder = FeedCacheCompanion Function({
   Value<int> id,
   required String json,
@@ -5565,6 +6366,160 @@ typedef $$LastAccountTableProcessedTableManager =
       LastAccountData,
       PrefetchHooks Function()
     >;
+typedef $$TemplateSamplesTableCreateCompanionBuilder =
+    TemplateSamplesCompanion Function({
+      required String templateId,
+      required String sample,
+      Value<int> rowid,
+    });
+typedef $$TemplateSamplesTableUpdateCompanionBuilder =
+    TemplateSamplesCompanion Function({
+      Value<String> templateId,
+      Value<String> sample,
+      Value<int> rowid,
+    });
+
+class $$TemplateSamplesTableFilterComposer
+    extends Composer<_$LocalDb, $TemplateSamplesTable> {
+  $$TemplateSamplesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sample => $composableBuilder(
+    column: $table.sample,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TemplateSamplesTableOrderingComposer
+    extends Composer<_$LocalDb, $TemplateSamplesTable> {
+  $$TemplateSamplesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sample => $composableBuilder(
+    column: $table.sample,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TemplateSamplesTableAnnotationComposer
+    extends Composer<_$LocalDb, $TemplateSamplesTable> {
+  $$TemplateSamplesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sample =>
+      $composableBuilder(column: $table.sample, builder: (column) => column);
+}
+
+class $$TemplateSamplesTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $TemplateSamplesTable,
+          TemplateSampleRow,
+          $$TemplateSamplesTableFilterComposer,
+          $$TemplateSamplesTableOrderingComposer,
+          $$TemplateSamplesTableAnnotationComposer,
+          $$TemplateSamplesTableCreateCompanionBuilder,
+          $$TemplateSamplesTableUpdateCompanionBuilder,
+          (
+            TemplateSampleRow,
+            BaseReferences<_$LocalDb, $TemplateSamplesTable, TemplateSampleRow>,
+          ),
+          TemplateSampleRow,
+          PrefetchHooks Function()
+        > {
+  $$TemplateSamplesTableTableManager(_$LocalDb db, $TemplateSamplesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TemplateSamplesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TemplateSamplesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TemplateSamplesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> templateId = const Value.absent(),
+                Value<String> sample = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TemplateSamplesCompanion(
+                templateId: templateId,
+                sample: sample,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String templateId,
+                required String sample,
+                Value<int> rowid = const Value.absent(),
+              }) => TemplateSamplesCompanion.insert(
+                templateId: templateId,
+                sample: sample,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TemplateSamplesTable, TemplateSampleRow>(table),
+                  BaseReferences<
+                    _$LocalDb,
+                    $TemplateSamplesTable,
+                    TemplateSampleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TemplateSamplesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $TemplateSamplesTable,
+      TemplateSampleRow,
+      $$TemplateSamplesTableFilterComposer,
+      $$TemplateSamplesTableOrderingComposer,
+      $$TemplateSamplesTableAnnotationComposer,
+      $$TemplateSamplesTableCreateCompanionBuilder,
+      $$TemplateSamplesTableUpdateCompanionBuilder,
+      (
+        TemplateSampleRow,
+        BaseReferences<_$LocalDb, $TemplateSamplesTable, TemplateSampleRow>,
+      ),
+      TemplateSampleRow,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDbManager {
   final _$LocalDb _db;
@@ -5597,6 +6552,10 @@ class $LocalDbManager {
       $$TransferRulesTableTableManager(_db, _db.transferRules);
   $$ReviewItemsTableTableManager get reviewItems =>
       $$ReviewItemsTableTableManager(_db, _db.reviewItems);
+  $$TemplatesTableTableManager get templates =>
+      $$TemplatesTableTableManager(_db, _db.templates);
+  $$NotificationSourcesTableTableManager get notificationSources =>
+      $$NotificationSourcesTableTableManager(_db, _db.notificationSources);
   $$FeedCacheTableTableManager get feedCache =>
       $$FeedCacheTableTableManager(_db, _db.feedCache);
   $$SyncStateTableTableManager get syncState =>
@@ -5605,4 +6564,6 @@ class $LocalDbManager {
       $$OutboxTableTableManager(_db, _db.outbox);
   $$LastAccountTableTableManager get lastAccount =>
       $$LastAccountTableTableManager(_db, _db.lastAccount);
+  $$TemplateSamplesTableTableManager get templateSamples =>
+      $$TemplateSamplesTableTableManager(_db, _db.templateSamples);
 }

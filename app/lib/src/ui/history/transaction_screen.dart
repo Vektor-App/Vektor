@@ -41,6 +41,7 @@ class TransactionScreen extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.id,
+    this.isOverSplit = false,
     super.key,
   });
 
@@ -52,6 +53,10 @@ class TransactionScreen extends StatelessWidget {
   /// Of the user.
   final String timeZone;
   final String id;
+
+  /// It was opened from `SplitScreen`, which asks where the money is from: here
+  /// the answer is only shown.
+  final bool isOverSplit;
 
   void _handleEdit(BuildContext context, AccountTransaction transaction) =>
       Navigator.of(context).push(
@@ -173,7 +178,7 @@ class TransactionScreen extends StatelessWidget {
                     isAlone(transfer))
                   _Origin(
                     origin: originOf(transfer),
-                    isClosed: isClosed,
+                    canChange: !isClosed && !isOverSplit,
                     onChange: shown.offlineSince != null || shown.feed == null
                         ? null
                         : () => openSplit(
@@ -469,15 +474,14 @@ class _Facts extends StatelessWidget {
 class _Origin extends StatelessWidget {
   const _Origin({
     required this.origin,
-    required this.isClosed,
+    required this.canChange,
     required this.onChange,
   });
 
   /// Null: the user has not said it.
   final MoneyOrigin? origin;
 
-  /// Its goal is closed: nothing can be changed.
-  final bool isClosed;
+  final bool canChange;
 
   /// Null without a connection.
   final VoidCallback? onChange;
@@ -504,7 +508,7 @@ class _Origin extends StatelessWidget {
               MoneyOrigin.outside => texts.originRowOutside,
             }, style: textTheme.bodyLarge),
           ),
-          if (!isClosed)
+          if (canChange)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(

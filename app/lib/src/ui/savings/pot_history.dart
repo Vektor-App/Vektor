@@ -282,6 +282,7 @@ class PotHistory extends StatelessWidget {
                         currency: currency,
                         timeZone: timeZone,
                         id: side.id,
+                        isOverSplit: true,
                       ),
                     ),
                   ),

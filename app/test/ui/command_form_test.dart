@@ -17,6 +17,8 @@ void main() {
     String? unconfirmedText,
     ValueNotifier<bool>? isUnchanged,
     List<String>? done,
+    Future<bool> Function()? confirm,
+    int Function()? minor,
   }) async {
     final sent = <Command>[];
     app.server.addAccount('Cash');
@@ -41,7 +43,10 @@ void main() {
                 sent.add(command);
                 if (sent.length == 1) throw const ServerUnavailable();
               },
-              command: isUnchanged ? null : (id) => record(id, -3000),
+              command: isUnchanged
+                  ? null
+                  : (id) => record(id, minor?.call() ?? -3000),
+              confirm: confirm,
               missing: isUnchanged ? 'Nothing has changed' : null,
               others: [
                 (
@@ -103,6 +108,35 @@ void main() {
       expect(sent.last, same(sent.first));
     },
   );
+
+  for (final (isLocked, isChanged, asked) in [
+    (true, false, 1),
+    (false, false, 1),
+    (false, true, 2),
+  ]) {
+    testApp('after a lost answer it is asked again only before another command '
+        '(locked: $isLocked, changed: $isChanged)', (tester, app) async {
+      var count = 0;
+      var minor = -3000;
+      final sent = await openForm(
+        app,
+        unconfirmedText: isLocked ? 'Maybe saved' : null,
+        confirm: () async {
+          count++;
+
+          return true;
+        },
+        minor: () => minor,
+      );
+      await app.submit();
+      await app.waitFor(find.text('Server unavailable'));
+      if (isChanged) minor = -4000;
+      await app.submit();
+      await app.waitUntil(() => sent.length == 2);
+
+      expect(count, asked);
+    });
+  }
 
   testApp('fields that can be changed make another command', (
     tester,

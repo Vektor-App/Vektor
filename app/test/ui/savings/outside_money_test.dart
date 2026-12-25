@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip, Split;
 import 'package:vektor_app/src/ui/chip.dart';
+import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -60,6 +61,17 @@ void main() {
     await openPot(app, 'Laptop');
     await app.tap(find.text('Change where it goes'));
     await app.waitFor(find.text('Where does it go?'));
+  }
+
+  /// From the history of the account.
+  Future<void> openPage(AppHarness app) async {
+    await openSavings(app, isFeed: true);
+    await app.waitFor(find.text('Pillow'));
+    await app.tap(find.text('Pillow').last);
+    final line = find.byType(TransactionLine);
+    await app.waitFor(line);
+    await app.tap(line);
+    await app.waitFor(find.text('Money from'));
   }
 
   Map<String, Object?> assignment(SavingsIds ids, MoneyOrigin from) =>
@@ -184,9 +196,7 @@ void main() {
         '$answer${isByRule ? ', by a rule' : ''}', (tester, app) async {
       final ids = add(app);
       final id = _addCredit(app, ids, from: from, isByRule: isByRule);
-      await openSplit(app);
-      await app.tap(find.text('Open the transaction'));
-      await app.waitFor(find.text('Money from'));
+      await openPage(app);
       expect(find.text(answer), findsOneWidget);
       expect(
         find.text(_outside),
@@ -200,7 +210,7 @@ void main() {
       final next = from == MoneyOrigin.outside ? _own : _outside;
       await app.tap(find.text(action));
       await app.waitFor(find.text('Where is the money from?'));
-      // It is open already.
+      // It is under it.
       expect(find.text('Open the transaction'), findsNothing);
       await app.tap(find.text(next));
       await app.submit();
@@ -230,8 +240,7 @@ void main() {
       assignment(ids, MoneyOrigin.outside),
       assignment(ids, MoneyOrigin.own),
     );
-    await openSplit(app);
-    await app.tap(find.text('Open the transaction'));
+    await openPage(app);
     await app.waitFor(find.text('Purpose changed'));
     expect(
       find.text(
@@ -242,14 +251,24 @@ void main() {
     );
   });
 
+  testApp(
+    'S-7k the page that is opened from the question does not ask it too',
+    (tester, app) async {
+      _addCredit(app, add(app));
+      await openSplit(app);
+      await app.tap(find.text('Open the transaction'));
+      await app.waitFor(find.text('not said'));
+      expect(find.text('Say it'), findsNothing);
+    },
+  );
+
   testApp('S-7k the answer of a closed goal stays as it is', (
     tester,
     app,
   ) async {
     final ids = add(app);
     _addCredit(app, ids);
-    await openSplit(app);
-    await app.tap(find.text('Open the transaction'));
+    await openPage(app);
     await app.waitFor(find.text('Say it'));
     app.server
       ..editFeed = ((feed) => withSavings(withForecast(feed), [
@@ -268,8 +287,7 @@ void main() {
   ) async {
     final ids = add(app);
     _addCredit(app, ids);
-    await openSplit(app);
-    await app.tap(find.text('Open the transaction'));
+    await openPage(app);
     await app.waitFor(find.text('Say it'));
     await app.goOffline();
     await app.waitUntil(

@@ -2,8 +2,10 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/feed_builder.dart';
 import '../../engine/period_calendar.dart';
+import '../../engine/savings_ledger.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/user_state.dart';
+import '../../ledger/savings_move.dart';
 import '../../store/period_store.dart';
 import '../../store/plan_store.dart';
 import '../../store/scoped_db.dart';
@@ -12,10 +14,11 @@ import '../command_handler.dart';
 /// The plan and its versions (UC-10). A version is never changed: each event
 /// adds one with what was before it and after it.
 class PlanHandler implements CommandHandler {
-  PlanHandler(this._clock, this._random);
+  PlanHandler(this._clock, this._random) : _move = SavingsMove(_clock, _random);
 
   final Clock _clock;
   final RandomSource _random;
+  final SavingsMove _move;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
@@ -41,6 +44,7 @@ class PlanHandler implements CommandHandler {
     if (state == null) throw DomainError.invalidPayload('payload.data');
 
     _checkDate(state, effectiveFrom);
+    _checkSavings(state, data);
     _checkData(state, data);
 
     final version = PlanVersion(
@@ -82,6 +86,7 @@ class PlanHandler implements CommandHandler {
     }
 
     _checkDate(state!, effectiveFrom);
+    _checkSavings(state, data, was);
     _checkData(state, data);
 
     final version = PlanVersion(
@@ -116,7 +121,7 @@ class PlanHandler implements CommandHandler {
     UserState? state,
     DeletePlanItem command,
   ) async {
-    final DeletePlanItem(:effectiveFrom) = command;
+    final DeletePlanItem(:effectiveFrom, :moveTo, :reason) = command;
     final (item, was) = _find(state, command.itemId, effectiveFrom);
 
     if (item.made.first.data
@@ -125,6 +130,19 @@ class PlanHandler implements CommandHandler {
     }
 
     _checkDate(state!, effectiveFrom);
+
+    if (item.made.first.data is Goal) {
+      final today = state.timeZone.dateOf(_clock.now());
+
+      // The money moves now, and the goal would ask for it again until its end.
+      if (effectiveFrom.compareTo(today) > 0 && _hasMoney(state, item)) {
+        throw DomainError.invalidPayload('payload.effectiveFrom');
+      }
+
+      await _move.empty(db, state, item.id, moveTo, reason: reason);
+    } else if (moveTo != null) {
+      throw DomainError.invalidPayload('payload.moveTo');
+    }
 
     final version = PlanVersion(
       id: _random.uuid(),
@@ -174,7 +192,8 @@ class PlanHandler implements CommandHandler {
     if (before
             .contentFrom(last.effectiveFrom)
             .any((content) => _accountError(state!, content) != null) ||
-        _overlapsAnother(state!, before)) {
+        _overlapsAnother(state!, before) ||
+        before.made.isEmpty && _hasMoney(state, item)) {
       throw _undoUnavailable;
     }
 
@@ -319,6 +338,35 @@ class PlanHandler implements CommandHandler {
 
     if (start != null && effectiveFrom.compareTo(start) < 0) {
       throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+  }
+
+  /// Without the item its money would be nowhere.
+  static bool _hasMoney(UserState state, PlanItem item) {
+    final target = switch (item.made.first.data) {
+      Goal() => SavingsTarget.goal(item.id),
+      Cushion() => SavingsTarget.cushion,
+      _ => null,
+    };
+
+    return target != null && SavingsLedger.accumulated(state, target).minor > 0;
+  }
+
+  /// A goal and the cushion need a savings account, and a goal a date that is
+  /// not over. One that is over stays when something else changes in [was].
+  void _checkSavings(UserState state, PlanItemData data, [PlanItemData? was]) {
+    if ((data is Goal || data is Cushion) &&
+        !state.activeAccounts.any(
+          (account) => account.type == AccountType.savings,
+        )) {
+      throw const DomainError(DomainErrorCode.needsSavingsAccount);
+    }
+
+    final today = state.timeZone.dateOf(_clock.now());
+
+    if (data case Goal(:final date?)
+        when date.compareTo(today) < 0 && !(was is Goal && was.date == date)) {
+      throw const DomainError(DomainErrorCode.goalDateInPast);
     }
   }
 

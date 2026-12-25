@@ -338,6 +338,7 @@ class Auth {
       onWipe: () => _ended(session, _End.terminated),
       onError: _log,
       onFlushed: (report) => session.data.addSent(report),
+      onSent: (command, result) => session.data.addResult(command, result),
     );
 
     return session = Session._(

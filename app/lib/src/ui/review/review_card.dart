@@ -6,14 +6,15 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../app_card.dart';
 import '../history/transaction_text.dart';
+import '../history/transfer_route.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
 import '../whole_words.dart';
 
-/// What the user can say about a transaction. [keep]: it is a large expense or
-/// another income.
+/// What the user can say about a transaction. [keep]: it is a large expense,
+/// another income or a transfer between own accounts.
 enum ReviewChoice { everyday, keep }
 
 /// `−240.00`, an inflow with a plus.
@@ -33,6 +34,7 @@ class ReviewCard extends StatelessWidget {
     required this.isBusy,
     required this.onChoose,
     required this.onEdit,
+    this.onSeparate,
     this.threshold,
     this.isAgain = false,
     this.running,
@@ -60,6 +62,10 @@ class ReviewCard extends StatelessWidget {
 
   /// Null: it cannot be corrected.
   final VoidCallback? onEdit;
+
+  /// The sides of the transfer are two transactions. Null: it is none, or it
+  /// cannot be deleted.
+  final VoidCallback? onSeparate;
 
   @override
   Widget build(BuildContext context) {
@@ -98,16 +104,27 @@ class ReviewCard extends StatelessWidget {
               runSpacing: AppSpace.inline,
               children: [
                 for (final (choice, label) in [
-                  (ReviewChoice.everyday, texts.reviewEveryday),
+                  if (!transaction.isTransfer)
+                    (ReviewChoice.everyday, texts.reviewEveryday),
                   (
                     ReviewChoice.keep,
-                    isExpense ? texts.reviewKeepLarge : texts.reviewKeepIncome,
+                    transaction.isTransfer
+                        ? texts.reviewKeepTransfer
+                        : isExpense
+                        ? texts.reviewKeepLarge
+                        : texts.reviewKeepIncome,
                   ),
                 ])
                   SecondaryButton(
                     label: choice == running ? texts.saving : label,
                     semanticsLabel: '$label, $amount',
                     onPressed: isBusy ? null : () => onChoose(choice),
+                  ),
+                if (onSeparate != null)
+                  SecondaryButton(
+                    label: texts.reviewSeparate,
+                    semanticsLabel: '${texts.reviewSeparate}, $amount',
+                    onPressed: isBusy ? null : onSeparate,
                   ),
               ],
             ),
@@ -150,7 +167,9 @@ class ReviewCard extends StatelessWidget {
         isBelowThreshold(transaction, threshold)
             ? texts.reviewBelowThreshold(moneyText(context, threshold))
             : texts.reviewThreshold(moneyText(context, threshold)),
-      if (account?.type == AccountType.savings)
+      if (transaction.isTransfer)
+        texts.reviewTransfer
+      else if (account?.type == AccountType.savings)
         texts.reviewSavingsAccount
       // One in the archive is not in the everyday spending.
       else if (account != null)
@@ -169,10 +188,14 @@ class ReviewSummary extends StatelessWidget {
     required this.currency,
     required this.now,
     required this.timeZone,
+    this.otherSide,
     super.key,
   });
 
   final AccountTransaction transaction;
+
+  /// Of a transfer.
+  final AccountTransaction? otherSide;
   final List<Account> accounts;
 
   /// Of the account.
@@ -206,12 +229,21 @@ class ReviewSummary extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  WholeWords(
-                    transactionName(texts, transaction),
-                    style: textTheme.titleMedium!,
-                  ),
+                  if (otherSide case final otherSide?)
+                    TransferRoute(
+                      route: routeOf(texts, accounts, transaction, otherSide),
+                      style: textTheme.titleMedium!,
+                    )
+                  else
+                    WholeWords(
+                      transactionName(texts, transaction),
+                      style: textTheme.titleMedium!,
+                    ),
                   Text(
-                    '${account?.name ?? texts.transactionNoAccount} · $moment',
+                    otherSide == null
+                        ? '${account?.name ?? texts.transactionNoAccount} · '
+                              '$moment'
+                        : moment,
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

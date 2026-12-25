@@ -59,6 +59,9 @@ class FakeServer {
   /// The rows of the first sync.
   var rows = <Map<String, Object?>>[];
 
+  /// The next recorded transaction becomes a transfer with this one.
+  String? joinWith;
+
   /// The refusal of every command.
   (String code, Map<String, Object?> params)? commandRefusal;
 
@@ -501,6 +504,14 @@ class FakeServer {
     _ => false,
   };
 
+  /// Makes a transfer of two transactions.
+  void join(String id, String otherId) {
+    for (final side in [id, otherId]) {
+      transactions[side]!['transfer_id'] =
+          '00000000-0000-4000-b009-000000000001';
+    }
+  }
+
   Object? _apply(String type, Map<String, Object?> payload) {
     switch (type) {
       case 'terminateSession':
@@ -621,9 +632,13 @@ class FakeServer {
           columns: {if (isLarge) 'kind': 'large'},
         );
         if (isLarge) addToReview(transactionId);
+
+        final otherSide = joinWith;
+        if (otherSide != null) join(transactionId, otherSide);
+        joinWith = null;
         change();
 
-        return null;
+        return {'transactionId': transactionId, 'otherSideId': ?otherSide};
       // Only the amount and the account, as if the balances were older.
       case 'editTransaction':
         final id = payload['transactionId']! as String;
@@ -652,13 +667,16 @@ class FakeServer {
 
         return null;
       case 'deleteTransaction':
-        final row = transactions[payload['transactionId']]!;
-        final id = row['account_id']! as String;
-        balances[id] = balances[id]! - (row['amount']! as int);
-        row['deleted_at'] = '2026-12-24T12:00:00.000Z';
-        reviewItems.removeWhere(
-          (_, item) => item['transaction_id'] == row['id'],
-        );
+        for (final side in [
+          payload['transactionId'],
+          ?payload['otherSideId'],
+        ]) {
+          final row = transactions[side]!;
+          final id = row['account_id']! as String;
+          balances[id] = balances[id]! - (row['amount']! as int);
+          row['deleted_at'] = '2026-12-24T12:00:00.000Z';
+          reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
+        }
         change();
 
         return null;
@@ -688,10 +706,12 @@ class FakeServer {
 
         return null;
       case 'assign':
-        review(
-          payload['transactionId']! as String,
-          Assignment.fromJson(payload['assignment']),
-        );
+        final id = payload['transactionId']! as String;
+        review(id, Assignment.fromJson(payload['assignment']));
+        // That of a side is in its transfer.
+        if (transactions[id]!['transfer_id'] != null) {
+          transactions[id]!['assignment'] = null;
+        }
         change();
 
         return null;

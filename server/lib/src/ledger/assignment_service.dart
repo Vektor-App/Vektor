@@ -1,8 +1,18 @@
+import 'dart:convert';
+
 import 'package:vektor_core/vektor_core.dart';
 
+import '../engine/period_calendar.dart';
+import '../engine/savings_ledger.dart';
+import '../engine/state_loader.dart';
+import '../engine/user_state.dart';
+import '../store/account_store.dart';
 import '../store/ledger_store.dart';
 import '../store/period_store.dart';
+import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
+import 'threshold.dart';
+import 'transfer_matcher.dart';
 
 /// Says what a transaction was for. Everything that changes this comes through
 /// here, so the history has every decision (UC-14.5).
@@ -19,9 +29,78 @@ class AssignmentService {
     Assignment assignment,
   ) => _replace(db, transactionId, assignment);
 
-  /// It waits in the "review" queue again.
-  Future<void> unassign(ScopedDb db, String transactionId) =>
-      _replace(db, transactionId, null);
+  /// What the user has chosen for the transaction [id], which exists. A side of
+  /// a transfer changes the whole of it. [otherAccountId] is the account of the
+  /// side of an own transfer that is not visible.
+  Future<void> choose(
+    ScopedDb db,
+    String id,
+    Assignment assignment, {
+    String? otherAccountId,
+  }) async {
+    final transaction = (await findTransaction(db, id))!;
+    final transfer = await findTransferOf(db, id);
+    final was = await findAssignment(db, id);
+
+    if (transaction.isMerged ||
+        !canChange(was) ||
+        transfer != null && transfer.isWhole && !_isOfTransfer(assignment)) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    if (otherAccountId != null && assignment is! OwnTransfer) {
+      throw DomainError.invalidPayload('payload.otherAccountId');
+    }
+
+    if (_isOfTransfer(assignment)) {
+      return _chooseTransfer(db, id, transfer, was, assignment, otherAccountId);
+    }
+
+    final isMeant = switch (assignment) {
+      LargeOther() => transaction.amount < 0,
+      OtherIncome() => transaction.amount > 0,
+      _ => false,
+    };
+    if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
+
+    if (!isSame(was, assignment)) await _replace(db, id, assignment);
+  }
+
+  /// Undoes what the transaction was for. A transfer with both sides stays one
+  /// between own accounts, and waits again if the user had decided about it in
+  /// the queue. Anything else waits there again when it is large or was decided
+  /// there, else it is everyday.
+  Future<void> unassign(ScopedDb db, String transactionId) async {
+    final was = await findAssignment(db, transactionId);
+    if (was is PaymentPaid) return undoPayment(db, transactionId);
+
+    final transfer = await findTransferOf(db, transactionId);
+
+    if (transfer != null && transfer.isWhole) {
+      final isDecided = await isEventInReview(
+        db,
+        transactionId,
+        status: 'reviewed',
+      );
+      final next = isDecided ? null : const OwnTransfer();
+      if (!isSame(was, next)) await _replace(db, transactionId, next);
+
+      return;
+    }
+
+    await _replace(db, transactionId, null);
+
+    final transaction = (await findTransaction(db, transactionId))!;
+    final account = (await findAccount(db, transaction.accountId))!;
+
+    if (await isLarge(
+      db,
+      CurrencyRole.values.byName(account.currencyRole),
+      transaction.amount,
+    )) {
+      await putInReview(db, [transactionId], newId: _random.uuid());
+    }
+  }
 
   /// It is not `PaymentPaid` any more. What waited in the queue before waits
   /// again, what the user had marked as everyday stays so.
@@ -31,14 +110,421 @@ class AssignmentService {
     await _replace(db, transactionId, before is Everyday ? before : null);
   }
 
+  /// Makes a transfer of the new transaction [id] and of [pairId], when there is
+  /// one. Without [assignment] it waits for the user.
+  Future<void> setTransfer(
+    ScopedDb db,
+    String id, {
+    required String? pairId,
+    required Assignment? assignment,
+    required bool isByRule,
+    required String? otherAccountId,
+  }) => _replace(
+    db,
+    id,
+    assignment,
+    pairId: pairId,
+    isByRule: isByRule,
+    otherAccountId: otherAccountId,
+    isChosen: false,
+  );
+
+  /// The transaction [id] is the second side of the transfer of [to], which
+  /// keeps what it is for.
+  Future<void> attach(ScopedDb db, String id, {required String to}) async {
+    final transfer = (await findTransferOf(db, to))!;
+    final was = await findAssignment(db, id);
+
+    await _save(
+      db,
+      transfer.id,
+      [...transfer.sides, id],
+      transfer.assignment,
+      isByRule: transfer.isByRule,
+    );
+    await _remember(db, id, was, transfer.assignment);
+    if (was is PaymentPaid) await deleteItemMarkOf(db, id);
+  }
+
+  /// Whether the user can change [assignment]. The other ones have records of
+  /// their own.
+  static bool canChange(Assignment? assignment) => switch (assignment) {
+    null ||
+    Everyday() ||
+    LargeOther() ||
+    OtherIncome() ||
+    PaymentPaid() => true,
+    _ => _isOfTransfer(assignment),
+  };
+
+  static bool isSame(Assignment? a, Assignment? b) =>
+      jsonEncode(a?.toJson()) == jsonEncode(b?.toJson());
+
+  /// Whether the event of the transaction, with both sides of a transfer, has
+  /// an item in the "review" queue.
+  static Future<bool> isEventInReview(
+    ScopedDb db,
+    String transactionId, {
+    String status = 'waiting',
+  }) async {
+    final transfer = await findTransferOf(db, transactionId);
+
+    for (final side in transfer?.sides ?? [transactionId]) {
+      if (await isInReview(db, side, status: status)) return true;
+    }
+
+    return false;
+  }
+
+  /// Money that stays with the user: the second side can come later.
+  static bool _isOfTransfer(Assignment? assignment) => switch (assignment) {
+    OwnTransfer() || ToSavings() || FromGoal() || FromCushion() => true,
+    _ => false,
+  };
+
+  Future<void> _chooseTransfer(
+    ScopedDb db,
+    String id,
+    StoredTransfer? transfer,
+    Assignment? was,
+    Assignment assignment,
+    String? otherAccountId,
+  ) async {
+    final transaction = (await findTransaction(db, id))!;
+    final account = (await findAccount(db, transaction.accountId))!;
+    final role = CurrencyRole.values.byName(account.currencyRole);
+    final state = (await StateLoader.load(db, role: role))!;
+    final all = state.activeAccounts.expand(
+      (account) => state.transactionsOf(account.id),
+    );
+    final own = all.where((t) => t.id == id).firstOrNull;
+
+    // Of an archived account, or not counted until the user decides about it.
+    if (own == null) throw DomainError.invalidPayload('payload.transactionId');
+
+    if (assignment is! OwnTransfer && role != CurrencyRole.primary) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+
+    final sides = all.where((t) => (transfer?.sides ?? [id]).contains(t.id));
+    final other = transfer != null && transfer.isWhole
+        ? null
+        : assignment is OwnTransfer
+        ? _checkOther(state, own, otherAccountId)
+        : own.amount.isNegative == assignment is ToSavings
+        ? _accountOf(state, assignment)
+        : null;
+
+    if (assignment is! OwnTransfer) {
+      _checkPots(state, own.amount, sides, assignment);
+    }
+
+    if (isSame(was, assignment) && transfer?.otherAccountId == other) return;
+
+    // It can be there already, with another purpose of this one until now.
+    final pair = transfer != null
+        ? null
+        : TransferMatcher.pair(
+            state,
+            Transaction(
+              id: id,
+              accountId: own.accountId,
+              amount: own.amount,
+              source: own.source,
+              occurredOn: own.occurredOn,
+            ),
+            otherAccountId: other,
+          );
+
+    // The other side says more than "own transfer".
+    if (assignment is OwnTransfer && pair?.transferId != null) {
+      await attach(db, id, to: pair!.id);
+      await takeOutOfReview(db, [id, pair.id], isDecided: true);
+
+      return;
+    }
+
+    await _replace(
+      db,
+      id,
+      assignment,
+      pairId: pair?.id,
+      otherAccountId: pair == null ? other : null,
+    );
+    await _spend(db, id, assignment);
+  }
+
+  static String _checkOther(UserState state, Transaction own, String? id) {
+    if (id == null || id == own.accountId) {
+      throw DomainError.invalidPayload('payload.otherAccountId');
+    }
+
+    if (!state.activeAccounts.any((account) => account.id == id)) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    return id;
+  }
+
+  /// The money goes to the account of the goals and the cushion of
+  /// [assignment], or from it, and all of it is split.
+  void _checkPots(
+    UserState state,
+    Money amount,
+    Iterable<Transaction> sides,
+    Assignment assignment,
+  ) {
+    final isDeposit = assignment is ToSavings;
+
+    if (assignment is ToSavings) {
+      final splits = assignment.splits;
+
+      if (splits.any((split) => split.amount.currency != state.currency)) {
+        throw DomainError.invalidPayload('payload.assignment');
+      }
+
+      // The sum of the largest ones is beyond the range of Money.
+      final sum = splits.fold(0, (sum, split) => sum + split.amount.minor);
+
+      if (sum != amount.minor.abs()) {
+        throw const DomainError(DomainErrorCode.splitMismatch);
+      }
+    }
+
+    if (assignment case FromCushion(:final reason) when reason.trim().isEmpty) {
+      throw const DomainError(DomainErrorCode.reasonRequired);
+    }
+
+    final account = _accountOf(state, assignment);
+
+    for (final side in sides) {
+      // Of a deposit the credit is on this account, of a spend the debit.
+      final isOfPots = side.amount.isNegative != isDeposit;
+
+      if ((side.accountId == account) != isOfPots) {
+        throw DomainError.invalidPayload('payload.assignment');
+      }
+    }
+  }
+
+  /// The one account of the goals and the cushion of [assignment].
+  String _accountOf(UserState state, Assignment assignment) {
+    final today = state.timeZone.dateOf(_clock.now());
+    final accounts = {
+      for (final target in switch (assignment) {
+        ToSavings(:final splits) => splits.map((split) => split.target),
+        FromGoal(:final goalId) => [SavingsTarget.goal(goalId)],
+        _ => const [SavingsTarget.cushion],
+      })
+        SavingsLedger.accountOf(state, target, today) ??
+            (throw const DomainError(DomainErrorCode.notFound)),
+    };
+
+    return accounts.length == 1
+        ? accounts.single
+        : throw DomainError.invalidPayload('payload.assignment');
+  }
+
+  /// Takes the money of a spend out of its goal or of the cushion: not more than
+  /// was there on the day of the transaction and is there now. The rest is a
+  /// large expense (UC-11).
+  Future<void> _spend(ScopedDb db, String id, Assignment assignment) async {
+    final (target, kind, reason) = switch (assignment) {
+      FromGoal(:final goalId) => (SavingsTarget.goal(goalId), 'spent', null),
+      FromCushion(:final reason) => (
+        SavingsTarget.cushion,
+        'withdrawal',
+        reason,
+      ),
+      _ => (null, '', null),
+    };
+    if (target == null) return;
+
+    final state = (await StateLoader.load(db))!;
+    final Transaction(:amount, :occurredAt, :occurredOn) = state.accounts
+        .expand((account) => state.transactionsOf(account.id))
+        .firstWhere((t) => t.id == id);
+    final then = SavingsLedger.accumulated(
+      state,
+      target,
+      before: dayAfter(occurredOn),
+      withUndone: false,
+    );
+    final covered = [
+      then.minor,
+      SavingsLedger.accumulated(state, target).minor,
+      amount.minor.abs(),
+    ].reduce((a, b) => a < b ? a : b);
+
+    await insertSavingsEvent(
+      db,
+      id: _random.uuid(),
+      target: target,
+      kind: kind,
+      amount: Money(-covered, state.currency),
+      was: then,
+      reason: reason,
+      transactionId: id,
+      at: occurredAt ?? state.timeZone.startOf(occurredOn),
+    );
+  }
+
+  /// Takes the effect of the transfer of [id] on the goals and the cushion
+  /// away, before it gets [next] or is deleted. It is `savingsUsed` when what it
+  /// has set aside is not there any more, or when what it has spent has no goal
+  /// to go back to.
+  Future<void> undoSavings(ScopedDb db, String id, {Assignment? next}) async {
+    final transfer = await findTransferOf(db, id);
+    if (transfer == null) return;
+
+    final state = (await StateLoader.load(db))!;
+    final today = state.timeZone.dateOf(_clock.now());
+    int partOf(Assignment? assignment, SavingsTarget target) =>
+        switch (assignment) {
+          ToSavings(:final splits) =>
+            splits
+                .where((split) => split.target == target)
+                .fold(0, (sum, split) => sum + split.amount.minor),
+          _ => 0,
+        };
+    final spending = {
+      for (final side in transfer.sides)
+        if (await findSpending(db, side) case final spending?
+            // Nothing was there to take.
+            when spending.amount != 0)
+          side: spending,
+    };
+    final used = {
+      if (transfer.assignment case ToSavings(:final splits))
+        for (final Split(:target, :amount) in splits)
+          if (SavingsLedger.accumulated(state, target).minor +
+                  partOf(next, target) <
+              amount.minor)
+            target,
+      for (final (:target, amount: _) in spending.values)
+        if (SavingsLedger.accountOf(state, target, today) == null) target,
+    };
+
+    if (used.isNotEmpty) {
+      throw DomainError(DomainErrorCode.savingsUsed, {
+        'list': [
+          for (final target in used)
+            ?target.itemId ??
+                state.planItems
+                    .where((item) => item.made.firstOrNull?.data is Cushion)
+                    .firstOrNull
+                    ?.id,
+        ],
+      });
+    }
+
+    for (final MapEntry(key: side, value: (:target, :amount))
+        in spending.entries) {
+      await insertSavingsEvent(
+        db,
+        id: _random.uuid(),
+        target: target,
+        kind: 'cancel',
+        amount: Money(-amount, state.currency),
+        was: SavingsLedger.accumulated(state, target),
+        transactionId: side,
+        at: _clock.now(),
+      );
+    }
+  }
+
+  /// First the effect of the old assignment is removed, then the new one is
+  /// set, on the transfer when there is one. [pairId] is the other side of the
+  /// new transfer. [isChosen]: by the user.
   Future<void> _replace(
     ScopedDb db,
-    String transactionId,
-    Assignment? assignment,
-  ) async {
-    final was = await findAssignment(db, transactionId);
+    String id,
+    Assignment? assignment, {
+    String? pairId,
+    String? otherAccountId,
+    bool isByRule = false,
+    bool isChosen = true,
+  }) async {
+    final transfer =
+        await findTransferOf(db, id) ??
+        (pairId == null ? null : await findTransferOf(db, pairId));
+    final sides = {...?transfer?.sides, id, ?pairId}.toList();
+    final was = {
+      for (final side in sides) side: await findAssignment(db, side),
+    };
 
-    await setAssignment(db, transactionId, assignment);
+    if (transfer != null) {
+      await undoSavings(db, transfer.sides.first, next: assignment);
+    }
+
+    if (sides.length == 2 || _isOfTransfer(assignment)) {
+      await _save(
+        db,
+        transfer?.id ?? _random.uuid(),
+        sides,
+        assignment,
+        isByRule: isByRule,
+        otherAccountId: otherAccountId,
+      );
+
+      if (assignment == null) {
+        await putInReview(db, sides, newId: _random.uuid());
+      } else {
+        await takeOutOfReview(db, sides, isDecided: isChosen);
+      }
+    } else {
+      if (transfer != null) await deleteTransfer(db, transfer);
+      await setAssignment(db, id, assignment);
+    }
+
+    for (final MapEntry(key: side, value: old) in was.entries) {
+      await _remember(db, side, old, assignment);
+
+      // Not when the mark has another transaction by now.
+      if (old is PaymentPaid) await deleteItemMarkOf(db, side);
+    }
+  }
+
+  Future<void> _save(
+    ScopedDb db,
+    String transferId,
+    List<String> sides,
+    Assignment? assignment, {
+    required bool isByRule,
+    String? otherAccountId,
+  }) async {
+    String? debitId;
+    String? creditId;
+
+    for (final side in sides) {
+      if ((await findTransaction(db, side))!.amount < 0) {
+        debitId = side;
+      } else {
+        creditId = side;
+      }
+    }
+
+    await saveTransfer(
+      db,
+      StoredTransfer(
+        id: transferId,
+        debitId: debitId,
+        creditId: creditId,
+        assignment: assignment,
+        isByRule: isByRule,
+        otherAccountId: otherAccountId,
+      ),
+    );
+  }
+
+  Future<void> _remember(
+    ScopedDb db,
+    String transactionId,
+    Assignment? was,
+    Assignment? became,
+  ) async {
+    if (isSame(was, became)) return;
+
     await insertTransactionHistory(
       db,
       id: _random.uuid(),
@@ -46,10 +532,7 @@ class AssignmentService {
       at: _clock.now(),
       field: 'assignment',
       was: was?.toJson(),
-      became: assignment?.toJson(),
+      became: became?.toJson(),
     );
-
-    // Not when the mark has another transaction by now.
-    if (was is PaymentPaid) await deleteItemMarkOf(db, transactionId);
   }
 }

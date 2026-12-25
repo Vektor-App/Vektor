@@ -7,6 +7,7 @@ import '../plan/plan_item_data.dart';
 import '../time/local_date.dart';
 import 'command.dart';
 import 'command_id.dart';
+import 'move_to.dart';
 
 /// `{id, type, payload}`. [decode] is the only way the server builds a command;
 /// anything it does not expect is `invalidPayload` with the path of the field.
@@ -26,6 +27,9 @@ abstract final class CommandCodec {
           'revisePlanItem' => _revisePlanItem,
           'deletePlanItem' => _deletePlanItem,
           'undoPlanVersion' => _undoPlanVersion,
+          'archiveGoal' => _archiveGoal,
+          'saveTransferRule' => _saveTransferRule,
+          'deleteTransferRule' => _deleteTransferRule,
           'markPayment' => _markPayment,
           'assign' => _assign,
           'unassign' => _unassign,
@@ -78,6 +82,8 @@ abstract final class CommandCodec {
           'occurredAt': command.occurredAt.toUtc().toIso8601String(),
           'intent': command.intent.name,
           'replacesReviewItemId': ?command.replacesReviewItemId,
+          'assignment': ?command.assignment?.toJson(),
+          'otherAccountId': ?command.otherAccountId,
         },
       ),
       EditTransaction() => (
@@ -95,7 +101,10 @@ abstract final class CommandCodec {
       ),
       DeleteTransaction() => (
         'deleteTransaction',
-        {'transactionId': command.transactionId},
+        {
+          'transactionId': command.transactionId,
+          'otherSideId': ?command.otherSideId,
+        },
       ),
       RecordBalance() => (
         'recordBalance',
@@ -130,7 +139,26 @@ abstract final class CommandCodec {
           'itemId': command.itemId,
           'effectiveFrom': '${command.effectiveFrom}',
           'reason': command.reason,
+          'moveTo': ?command.moveTo?.toJson(),
         },
+      ),
+      ArchiveGoal() => (
+        'archiveGoal',
+        {'goalId': command.goalId, 'moveTo': ?command.moveTo?.toJson()},
+      ),
+      SaveTransferRule() => (
+        'saveTransferRule',
+        {
+          'ruleId': ?command.ruleId,
+          'toAccountId': command.toAccountId,
+          'fromAccountId': ?command.fromAccountId,
+          'amount': command.amount.toJson(),
+          'target': command.target.toJson(),
+        },
+      ),
+      DeleteTransferRule() => (
+        'deleteTransferRule',
+        {'ruleId': command.ruleId},
       ),
       UndoPlanVersion() => (
         'undoPlanVersion',
@@ -151,6 +179,7 @@ abstract final class CommandCodec {
           'transactionId': command.transactionId,
           'assignment': command.assignment.toJson(),
           'expectStatus': ?command.expectStatus?.name,
+          'otherAccountId': ?command.otherAccountId,
         },
       ),
       Unassign() => (
@@ -210,6 +239,8 @@ Command _recordTransaction(CommandId id, JsonFields payload) =>
       occurredAt: payload.required('occurredAt', _readMoment),
       intent: payload.required('intent', readEnum(EntryIntent.values)),
       replacesReviewItemId: payload.optional('replacesReviewItemId', readUuid),
+      assignment: payload.optional('assignment', Assignment.fromJson),
+      otherAccountId: payload.optional('otherAccountId', readUuid),
     );
 
 Command _editTransaction(CommandId id, JsonFields payload) => EditTransaction(
@@ -225,6 +256,7 @@ Command _deleteTransaction(CommandId id, JsonFields payload) =>
     DeleteTransaction(
       id,
       transactionId: payload.required('transactionId', readUuid),
+      otherSideId: payload.optional('otherSideId', readUuid),
     );
 
 Command _recordBalance(CommandId id, JsonFields payload) => RecordBalance(
@@ -261,7 +293,26 @@ Command _deletePlanItem(CommandId id, JsonFields payload) => DeletePlanItem(
   itemId: payload.required('itemId', readUuid),
   effectiveFrom: payload.required('effectiveFrom', _readPlanDate),
   reason: _requiredReason(payload),
+  moveTo: payload.optional('moveTo', MoveTo.fromJson),
 );
+
+Command _archiveGoal(CommandId id, JsonFields payload) => ArchiveGoal(
+  id,
+  goalId: payload.required('goalId', readUuid),
+  moveTo: payload.optional('moveTo', MoveTo.fromJson),
+);
+
+Command _saveTransferRule(CommandId id, JsonFields payload) => SaveTransferRule(
+  id,
+  ruleId: payload.optional('ruleId', readUuid),
+  toAccountId: payload.required('toAccountId', readUuid),
+  fromAccountId: payload.optional('fromAccountId', readUuid),
+  amount: payload.required('amount', readPositiveAmount),
+  target: payload.required('target', SavingsTarget.fromJson),
+);
+
+Command _deleteTransferRule(CommandId id, JsonFields payload) =>
+    DeleteTransferRule(id, ruleId: payload.required('ruleId', readUuid));
 
 Command _undoPlanVersion(CommandId id, JsonFields payload) => UndoPlanVersion(
   id,
@@ -294,6 +345,7 @@ Command _assign(CommandId id, JsonFields payload) => Assign(
     'expectStatus',
     readEnum(ExpectedStatus.values),
   ),
+  otherAccountId: payload.optional('otherAccountId', readUuid),
 );
 
 Command _unassign(CommandId id, JsonFields payload) => Unassign(

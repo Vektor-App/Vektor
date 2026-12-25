@@ -13,6 +13,7 @@ import '../app_card.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
+import '../history/joined_notes.dart';
 import '../history/history_screen.dart';
 import '../payment/payment_expense.dart';
 import '../payment/payment_screen.dart';
@@ -75,6 +76,7 @@ class FeedSection extends StatelessWidget {
           listenable: Listenable.merge([
             data.sentAfterLongOffline,
             data.confirmedPayment,
+            data.joined,
           ]),
           builder: (context, _) => _buildFeed(
             context,
@@ -140,6 +142,13 @@ class FeedSection extends StatelessWidget {
                   title: texts.feedSent(sentCount),
                 ),
               );
+        final joined = joinedNotes(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          accounts: accounts,
+          all: transactions,
+        );
         RefusedRecord buildRecord(OutboxEntry entry) => RefusedRecord(
           entry: entry,
           accounts: accounts,
@@ -188,6 +197,7 @@ class FeedSection extends StatelessWidget {
               ?offline,
               ?refused,
               ?sent,
+              ?joined,
               ...reviewed,
               if (hasUnsent && !isUnreadable)
                 WarningBlock(
@@ -228,6 +238,7 @@ class FeedSection extends StatelessWidget {
             onAdd: handleAdd,
           ),
           ?sent,
+          ?joined,
           ...reviewed,
           for (final payment in current.payments)
             ?_offer(context, payment, items, transactions, shown),

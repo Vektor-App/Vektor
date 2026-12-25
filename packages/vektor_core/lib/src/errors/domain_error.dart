@@ -38,6 +38,7 @@ enum DomainErrorCode {
   fileAlreadyImported,
   accountInUse,
   balanceNotZero,
+  savingsUsed,
 
   // Only on the client.
   connectionNeeded,

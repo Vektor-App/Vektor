@@ -1403,4 +1403,90 @@ void main() {
       }
     }
   });
+
+  group('S-7g: what a rule has set aside', () {
+    List<(String, SavingsTarget, num)> byRule(
+      String? applied, {
+      String made = '2027-01-10',
+    }) => [
+      for (final warning in _feed(
+        _january(
+          plan: [_income(1000), item('trip', _byDate(4000, '2027-05-01'))],
+          transactions: [
+            tx(500, made, id: 'credit', account: savings, transferId: 't'),
+            tx(-500, made, id: 'debit', transferId: 't'),
+          ],
+          transfers: [
+            Transfer(
+              id: 't',
+              debitId: 'debit',
+              creditId: 'credit',
+              assignment: ToSavings([
+                Split(_trip, eur(300)),
+                Split(_cushion, eur(200)),
+              ]),
+              ruleAppliedAt: applied == null ? null : at(applied),
+            ),
+          ],
+        ),
+      ).warnings)
+        if (warning case SetAsideByRule(
+          :final transactionId,
+          :final target,
+          :final amount,
+        ))
+          (transactionId, target, _eur(amount)),
+    ];
+
+    test('is shown for each part, once', () {
+      final [(first, goal, trip), (second, other, cushion)] = byRule(
+        '2027-01-16 10:00',
+      );
+
+      expect([goal, trip, other, cushion], [_trip, 300, _cushion, 200]);
+      expect({first, second}, hasLength(1));
+      expect(['credit', 'debit'], contains(first));
+    });
+
+    test('is by the moment of the rule, not by the transaction', () {
+      // The period is from January 15.
+      expect(byRule('2027-01-15 00:00'), hasLength(2));
+      expect(byRule('2027-01-14 23:59', made: '2027-01-16'), isEmpty);
+    });
+
+    test('is not shown when the user has set it aside', () {
+      expect(byRule(null), isEmpty);
+    });
+  });
+
+  test('a withdrawal again after a cancelled one makes it recover', () {
+    SavingsStatus status(List<(SavingsEventKind, num)> events) => _view(
+      _feed(
+        _january(
+          plan: [_cushionOf(3150, 350)],
+          transactions: [
+            _deposit('old', '2027-01-10', {_cushion: 3150}),
+          ],
+          events: [
+            for (final (i, (kind, amount)) in events.indexed)
+              _event(
+                kind,
+                _cushion,
+                amount,
+                '2027-01-${16 + i} 10:00',
+                transactionId: 'doctor',
+              ),
+          ],
+        ),
+        '2027-01-20 12:00',
+      ),
+      _cushion,
+    ).status;
+    const spent = (SavingsEventKind.withdrawal, -500);
+    const cancelled = (SavingsEventKind.cancel, 500);
+
+    expect(status([spent]), SavingsStatus.recovering);
+    expect(status([spent, cancelled]), isNot(SavingsStatus.recovering));
+    expect(status([spent, cancelled, spent]), SavingsStatus.recovering);
+  });
 }

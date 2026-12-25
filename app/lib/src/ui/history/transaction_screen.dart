@@ -7,6 +7,7 @@ import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
@@ -25,6 +26,7 @@ import 'history_road.dart';
 import 'transaction_gone.dart';
 import 'transaction_summary.dart';
 import 'transaction_text.dart';
+import 'transfer_route.dart';
 
 /// One transaction, and what was corrected in it (UC-25).
 class TransactionScreen extends StatelessWidget {
@@ -60,6 +62,7 @@ class TransactionScreen extends StatelessWidget {
   Future<void> _handleDelete(
     BuildContext context,
     AccountTransaction transaction,
+    AccountTransaction? otherSide,
   ) async {
     final navigator = Navigator.of(context);
     final isDeleted = await navigator.push(
@@ -69,6 +72,7 @@ class TransactionScreen extends StatelessWidget {
           currency: currency,
           timeZone: timeZone,
           transaction: transaction,
+          otherSide: otherSide,
         ),
       ),
     );
@@ -97,23 +101,26 @@ class TransactionScreen extends StatelessWidget {
             return TransactionGone(title: texts.entryTransaction);
           }
 
+          final otherSide = transaction.otherSideIn(all);
+          final isDeletedWhole = transaction.canDeleteTransfer(otherSide);
           final wasInReview =
               items.data?.any((item) => item.transactionId == id) ?? false;
 
           return ScreenLayout(
             header: BackHeader(title: texts.entryTransaction),
             actions: [
-              if (transaction.canBeCorrected) ...[
+              if (transaction.canBeCorrected)
                 MainButton(
                   label: texts.transactionEdit,
                   onPressed: () => _handleEdit(context, transaction),
                 ),
+              if (transaction.canBeCorrected || isDeletedWhole)
                 TextButton(
-                  onPressed: () => _handleDelete(context, transaction),
+                  onPressed: () =>
+                      _handleDelete(context, transaction, otherSide),
                   style: controlStyle(scheme, content: scheme.error),
                   child: Text(texts.deleteAction),
                 ),
-              ],
             ],
             children: [
               if (shown.offlineSince != null) OfflineMark(shown: shown),
@@ -124,11 +131,21 @@ class TransactionScreen extends StatelessWidget {
                   shown.accounts,
                   transaction.accountId,
                 ),
+                otherAccount: otherAccountName(
+                  transaction,
+                  all,
+                  shown.accounts,
+                ),
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
               ),
-              _Facts(transaction: transaction),
+              _Facts(
+                transaction: transaction,
+                otherSide: otherSide,
+                accounts: shown.accounts,
+                now: shown.now,
+              ),
               if (wasInReview &&
                   (transaction.isWaiting || canUndoReview(transaction)))
                 BackToReview(
@@ -141,8 +158,14 @@ class TransactionScreen extends StatelessWidget {
               if (!transaction.canBeCorrected)
                 WarningBlock(
                   tone: Tone.info,
-                  title: texts.transactionLocked,
-                  text: transactionLockText(texts, transaction),
+                  title: isDeletedWhole
+                      ? texts.transferLocked
+                      : texts.transactionLocked,
+                  text: isDeletedWhole
+                      ? otherSide == null
+                            ? texts.transferLockedAlone
+                            : texts.transferLockedText
+                      : transactionLockText(texts, transaction),
                 ),
               StreamBuilder(
                 stream: data.transactionChanges,
@@ -174,9 +197,21 @@ String _sourceText(AppLocalizations texts, BalanceSource source) =>
     };
 
 class _Facts extends StatelessWidget {
-  const _Facts({required this.transaction});
+  const _Facts({
+    required this.transaction,
+    required this.otherSide,
+    required this.accounts,
+    required this.now,
+  });
 
   final AccountTransaction transaction;
+
+  /// Of a transfer. Null when it is not known.
+  final AccountTransaction? otherSide;
+  final List<Account> accounts;
+
+  /// On the clocks of the user.
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +238,18 @@ class _Facts extends StatelessWidget {
                 ),
                 end: Text(value, style: textTheme.bodyLarge),
               ),
+          if (otherSide case final otherSide?)
+            EndLine(
+              label: texts.transferOtherSide,
+              style: textTheme.bodyMedium!.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              end: TransferRoute(
+                route: routeOf(texts, accounts, transaction, otherSide),
+                day: dayText(context, otherSide.occurredOn, today: dayOf(now)),
+                style: textTheme.bodyLarge!,
+              ),
+            ),
         ],
       ),
     );

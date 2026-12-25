@@ -1237,6 +1237,17 @@
   "transactionEveryday": "everyday",
   "transactionOther": "other large",
   "transactionOtherIncome": "other income",
+  "transactionTransfer": "transfer between your accounts",
+  "reviewKeepTransfer": "Keep as a transfer",
+  "reviewTransfer": "It is a transfer between your own accounts: it is neither spending nor income.",
+  "reviewDoneTransfer": "{amount}: a transfer between your accounts",
+  "@reviewDoneTransfer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "transactionOtherPurpose": "another purpose",
   "transactionPurposeChanged": "Purpose changed",
   "transactionToReview": "to review",
@@ -1288,6 +1299,100 @@
   "transactionUnconfirmed": "The change may have been saved already. Try again to find out.",
   "transactionNotSaved": "Not saved",
   "transactionNotSavedText": "The transaction or the account was deleted on another device.",
+  "transferLocked": "It cannot be edited",
+  "transferLockedText": "They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.",
+  "transferLockedAlone": "It is one side of a transfer between your accounts. If something is wrong, delete it and enter it correctly.",
+  "transferName": "Transfer",
+  "transferTo": "Transfer to {account}",
+  "@transferTo": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "transferFrom": "Transfer from {account}",
+  "@transferFrom": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "transferRoute": "from {from} to {to}",
+  "@transferRoute": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "transferOtherSide": "Other side",
+  "transferJoined": "Joined into a transfer: {amount}",
+  "@transferJoined": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transferJoinedText": "From {from} to {to}. The app has found the other side by itself.",
+  "@transferJoinedText": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "transferOpen": "Open",
+  "transferHide": "Hide",
+  "transferChanged": "The transfer was changed on another device",
+  "transferChangedText": "Check what will be deleted, then press the button again.",
+  "reviewSeparate": "They are different transactions",
+  "transactionIncludedBoth": "The balance of {first} is from {firstMoment}, that of {second} from {secondMoment}. Transactions before that time are in them already and do not change them.",
+  "@transactionIncludedBoth": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "firstMoment": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "secondMoment": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsUsedSpent": "{items}: the money has been spent already. First delete the transaction it was spent on.",
+  "@savingsUsedSpent": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsUsedGone": "{items}: not in the plan any more, its money was moved. This transfer stays as it is.",
+  "@savingsUsedGone": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "transferDeleteTitle": "Delete the transfer?",
+  "transferDeleteBoth": "Both records will be deleted, they cannot be brought back.",
+  "transferDeleteApart": "If they were two different transactions, add each of them again with the same amount and date: they will stay separate.",
+  "transferDeleteSaved": "What has been saved in the goal or the cushion it was for will change too.",
+  "savingsUsed": "These savings cannot be changed any more",
   "transactionDeleteTitle": "Delete the transaction?",
   "transactionDeleted": "The transaction is deleted",
   "transactionDeleteText": "It cannot be brought back.",

@@ -163,19 +163,30 @@ abstract final class SavingsLedger {
   }
 
   /// What is in [target], not below 0: the transfers to it and the events.
-  /// With [before] only what was there at the start of that day.
+  /// With [before] only what was there at the start of that day; a spend that was
+  /// undone after it still counts then, unless [withUndone] is false.
   static Money accumulated(
     UserState state,
     SavingsTarget target, {
     LocalDate? before,
+    bool withUndone = true,
   }) {
     final zero = Money(0, state.currency);
-    final amount = state.savingsEvents
+    final events = state.savingsEvents.where((event) => event.target == target);
+    bool isBefore(SavingsEvent event) =>
+        before == null || state.timeZone.dateOf(event.at).compareTo(before) < 0;
+    final amount = events
         .where(
           (event) =>
-              event.target == target &&
-              (before == null ||
-                  state.timeZone.dateOf(event.at).compareTo(before) < 0),
+              isBefore(event) ||
+              !withUndone &&
+                  event.kind == SavingsEventKind.cancel &&
+                  events.any(
+                    (spend) =>
+                        spend.transactionId == event.transactionId &&
+                        spend.kind != SavingsEventKind.cancel &&
+                        isBefore(spend),
+                  ),
         )
         .fold(
           _deposited(state, target, before: before),
@@ -284,17 +295,55 @@ abstract final class SavingsLedger {
     final events = state.savingsEvents.where(
       (event) => event.target == SavingsTarget.cushion,
     );
-    final cancelled = {
-      for (final event in events)
-        if (event.kind == SavingsEventKind.cancel) event.transactionId,
-    };
+    int count(SavingsEventKind kind) =>
+        events.where((event) => event.kind == kind).length;
 
-    return events.any(
-      (event) =>
-          event.kind == SavingsEventKind.withdrawal &&
-          !cancelled.contains(event.transactionId),
-    );
+    // Each cancellation is of one withdrawal, which can be made again.
+    return count(SavingsEventKind.withdrawal) > count(SavingsEventKind.cancel);
   }
+
+  /// The account of a goal or of the cushion that can still get money. Null when
+  /// it is not in the plan, or when its end is planned.
+  static String? accountOf(
+    UserState state,
+    SavingsTarget target,
+    LocalDate today,
+  ) {
+    final item = state.planItems
+        .where(
+          (item) =>
+              item.deletedFrom == null &&
+              (target.itemId == null
+                  ? item.made.firstOrNull?.data is Cushion
+                  : item.id == target.itemId),
+        )
+        .firstOrNull;
+
+    return switch (item?.contentFrom(today).firstOrNull) {
+      Goal(:final accountId) when target.itemId != null => accountId,
+      Cushion(:final accountId) when target.itemId == null => accountId,
+      _ => null,
+    };
+  }
+
+  /// What the rules have set aside in the open period (UC-6.5).
+  static List<SetAsideByRule> byRule(UserState state) => [
+    for (final Deposit(:splits, :transactionId, :ruleAppliedAt)
+        in state.deposits)
+      if (ruleAppliedAt != null &&
+          state.openPeriod != null &&
+          PeriodCalendar.periodOf(
+                state,
+                state.timeZone.dateOf(ruleAppliedAt),
+              ) ==
+              state.openPeriod)
+        for (final Split(:target, :amount) in splits)
+          SetAsideByRule(
+            transactionId: transactionId,
+            target: target,
+            amount: amount,
+          ),
+  ];
 
   /// The accounts with more set aside than there is on them (UC-6.3).
   static List<SetAsideMoreThanBalance> aboveBalance(

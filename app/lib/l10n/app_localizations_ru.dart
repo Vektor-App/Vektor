@@ -1865,6 +1865,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transactionOtherIncome => 'другой доход';
 
   @override
+  String get transactionTransfer => 'перевод между своими счетами';
+
+  @override
+  String get reviewKeepTransfer => 'Оставить переводом';
+
+  @override
+  String get reviewTransfer =>
+      'Это перевод между вашими счетами: он не считается ни тратой, ни доходом.';
+
+  @override
+  String reviewDoneTransfer(String amount) {
+    return '$amount: перевод между своими счетами';
+  }
+
+  @override
   String get transactionOtherPurpose => 'другое назначение';
 
   @override
@@ -1979,6 +1994,102 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get transactionNotSavedText =>
       'Операцию или счёт удалили на другом устройстве.';
+
+  @override
+  String get transferLocked => 'Её нельзя изменить';
+
+  @override
+  String get transferLockedText =>
+      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и введите обе правильно.';
+
+  @override
+  String get transferLockedAlone =>
+      'Это одна сторона перевода между вашими счетами. Если в ней ошибка, удалите её и введите правильно.';
+
+  @override
+  String get transferName => 'Перевод';
+
+  @override
+  String transferTo(String account) {
+    return 'Перевод на счёт «$account»';
+  }
+
+  @override
+  String transferFrom(String account) {
+    return 'Перевод со счёта «$account»';
+  }
+
+  @override
+  String transferRoute(String from, String to) {
+    return 'со счёта «$from» на счёт «$to»';
+  }
+
+  @override
+  String get transferOtherSide => 'Вторая сторона';
+
+  @override
+  String transferJoined(String amount) {
+    return 'Склеено в перевод: $amount';
+  }
+
+  @override
+  String transferJoinedText(String from, String to) {
+    return 'Со счёта «$from» на счёт «$to». Вторую сторону приложение нашло само.';
+  }
+
+  @override
+  String get transferOpen => 'Открыть';
+
+  @override
+  String get transferHide => 'Скрыть';
+
+  @override
+  String get transferChanged => 'Перевод изменился на другом устройстве';
+
+  @override
+  String get transferChangedText =>
+      'Проверьте, что удалится, и нажмите кнопку ещё раз.';
+
+  @override
+  String get reviewSeparate => 'Это разные операции';
+
+  @override
+  String transactionIncludedBoth(
+    String first,
+    String firstMoment,
+    String second,
+    String secondMoment,
+  ) {
+    return 'Остаток счёта «$first» указан на $firstMoment, счёта «$second» на $secondMoment. Операции до этого времени в них уже учтены и их не меняют.';
+  }
+
+  @override
+  String savingsUsedSpent(String items) {
+    return '$items: деньги уже потрачены. Сначала удалите операцию, на которую они ушли.';
+  }
+
+  @override
+  String savingsUsedGone(String items) {
+    return '$items: в плане этого больше нет, деньги перенесены. Этот перевод останется как есть.';
+  }
+
+  @override
+  String get transferDeleteTitle => 'Удалить перевод?';
+
+  @override
+  String get transferDeleteBoth =>
+      'Удалятся обе записи, вернуть их будет нельзя.';
+
+  @override
+  String get transferDeleteApart =>
+      'Если это были две разные операции, добавьте каждую заново с той же суммой и датой: они останутся отдельными.';
+
+  @override
+  String get transferDeleteSaved =>
+      'Накопленное в цели или подушке, к которой он относился, тоже изменится.';
+
+  @override
+  String get savingsUsed => 'Эти накопления уже нельзя изменить';
 
   @override
   String get transactionDeleteTitle => 'Удалить операцию?';

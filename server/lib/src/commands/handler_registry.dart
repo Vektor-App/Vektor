@@ -6,6 +6,7 @@ import 'handlers/ledger.dart';
 import 'handlers/payout.dart';
 import 'handlers/plan.dart';
 import 'handlers/review.dart';
+import 'handlers/savings.dart';
 import 'handlers/sessions.dart';
 import 'handlers/settings.dart';
 
@@ -16,6 +17,7 @@ class HandlerRegistry {
       _payout = PayoutHandler(clock, random),
       _plan = PlanHandler(clock, random),
       _review = ReviewHandler(clock, random),
+      _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random);
 
@@ -24,6 +26,7 @@ class HandlerRegistry {
   final PayoutHandler _payout;
   final PlanHandler _plan;
   final ReviewHandler _review;
+  final SavingsHandler _savings;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
 
@@ -40,6 +43,7 @@ class HandlerRegistry {
     DeletePlanItem() ||
     UndoPlanVersion() => _plan,
     MarkPayment() => _payout,
+    SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
     Assign() || Unassign() || MarkEveryday() => _review,
   };
 }

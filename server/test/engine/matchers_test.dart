@@ -291,6 +291,44 @@ void main() {
     });
   });
 
+  test('S-7g: a side joins only a transfer that waits for its account', () {
+    for (final (waitsFor, isJoined) in [
+      (null, true),
+      (card, true),
+      (cash, false),
+    ]) {
+      final waiting = state(
+        accounts: _accounts,
+        transactions: [
+          tx(100, '12-10', id: 'in', account: savings, transferId: 't'),
+        ],
+        transfers: [
+          Transfer(
+            id: 't',
+            creditId: 'in',
+            otherAccountId: waitsFor,
+            assignment: const OwnTransfer(),
+          ),
+        ],
+      );
+      final debit = tx(-100, '12-10', id: 'out');
+
+      expect(
+        TransferMatcher.pair(waiting, debit)?.id,
+        isJoined ? 'in' : null,
+        reason: '$waitsFor',
+      );
+      // Only on the account that the user has named.
+      for (final (named, isFound) in [(savings, isJoined), (cash, false)]) {
+        expect(
+          TransferMatcher.pair(waiting, debit, otherAccountId: named)?.id,
+          isFound ? 'in' : null,
+          reason: '$waitsFor, $named',
+        );
+      }
+    }
+  });
+
   group('TransferRules', () {
     TransferRule rule(num amount, {String to = savings, String? from}) =>
         TransferRule(
@@ -602,11 +640,30 @@ void main() {
       expect(_suggested(_december([expense])), [(_rent, '2026-12-08', 'tx')]);
     });
 
-    test('is not marked yet and has the amount of this period', () {
+    test('is for a payment marked as paid without a transaction', () {
+      List<(String, String, String)> marked([String? transactionId]) =>
+          _suggested(
+            _december(
+              [tx(-300, '12-08')],
+              marks: [
+                ItemMark(
+                  item: ItemRef(_rent, day('12-08')),
+                  kind: MarkKind.paid,
+                  transactionId: transactionId,
+                ),
+              ],
+            ),
+          );
+
+      expect(marked(), [(_rent, '2026-12-08', 'tx')]);
+      expect(marked('other'), isEmpty);
+    });
+
+    test('is not skipped and has the amount of this period', () {
       final ref = ItemRef(_rent, day('12-08'));
       final expense = [tx(-300, '12-08')];
 
-      for (final kind in [MarkKind.paid, MarkKind.skipped, MarkKind.outside]) {
+      for (final kind in [MarkKind.skipped, MarkKind.outside]) {
         final feed = _december(
           expense,
           marks: [ItemMark(item: ref, kind: kind)],

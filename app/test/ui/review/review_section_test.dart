@@ -147,6 +147,47 @@ void main() {
     }
   });
 
+  testApp('S-7g a transfer between own accounts can only stay one', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, :savings) = await openFeed(app);
+    final server = app.server;
+    const columns = {
+      'kind': 'large',
+      'transfer_id': '00000000-0000-4000-b009-000000000001',
+    };
+    server.addTransaction(savings, 50000, columns: columns);
+    final debit = server.addTransaction(card, -50000, columns: columns);
+    server
+      ..addToReview(debit)
+      ..change();
+    await openReviewTab(app);
+    await app.waitFor(find.text('-500.00'));
+
+    expect(
+      find.text(
+        'It is a transfer between your own accounts: it is neither spending '
+        'nor income.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Mark as everyday'), findsNothing);
+    expect(find.text('Keep as large'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+
+    await app.tap(find.text('Keep as a transfer'));
+    await app.waitFor(find.text('-500.00: a transfer between your accounts'));
+
+    expect(server.applied.single['type'], 'assign');
+    expect(payload(app), {
+      'transactionId': debit,
+      'assignment': {'type': 'ownTransfer'},
+      'expectStatus': 'waiting',
+    });
+    expect(find.text('Undo'), findsNothing);
+  });
+
   group('a decision', () {
     for (final (name, amount, action, type, done) in [
       (

@@ -3052,6 +3052,30 @@ abstract class AppLocalizations {
   /// **'other income'**
   String get transactionOtherIncome;
 
+  /// No description provided for @transactionTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'transfer between your accounts'**
+  String get transactionTransfer;
+
+  /// No description provided for @reviewKeepTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a transfer'**
+  String get reviewKeepTransfer;
+
+  /// No description provided for @reviewTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is a transfer between your own accounts: it is neither spending nor income.'**
+  String get reviewTransfer;
+
+  /// No description provided for @reviewDoneTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}: a transfer between your accounts'**
+  String reviewDoneTransfer(String amount);
+
   /// No description provided for @transactionOtherPurpose.
   ///
   /// In en, this message translates to:
@@ -3255,6 +3279,149 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The transaction or the account was deleted on another device.'**
   String get transactionNotSavedText;
+
+  /// No description provided for @transferLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be edited'**
+  String get transferLocked;
+
+  /// No description provided for @transferLockedText.
+  ///
+  /// In en, this message translates to:
+  /// **'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and enter both correctly.'**
+  String get transferLockedText;
+
+  /// No description provided for @transferLockedAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of a transfer between your accounts. If something is wrong, delete it and enter it correctly.'**
+  String get transferLockedAlone;
+
+  /// No description provided for @transferName.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get transferName;
+
+  /// No description provided for @transferTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to {account}'**
+  String transferTo(String account);
+
+  /// No description provided for @transferFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer from {account}'**
+  String transferFrom(String account);
+
+  /// No description provided for @transferRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'from {from} to {to}'**
+  String transferRoute(String from, String to);
+
+  /// No description provided for @transferOtherSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Other side'**
+  String get transferOtherSide;
+
+  /// No description provided for @transferJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined into a transfer: {amount}'**
+  String transferJoined(String amount);
+
+  /// No description provided for @transferJoinedText.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to {to}. The app has found the other side by itself.'**
+  String transferJoinedText(String from, String to);
+
+  /// No description provided for @transferOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get transferOpen;
+
+  /// No description provided for @transferHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get transferHide;
+
+  /// No description provided for @transferChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer was changed on another device'**
+  String get transferChanged;
+
+  /// No description provided for @transferChangedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check what will be deleted, then press the button again.'**
+  String get transferChangedText;
+
+  /// No description provided for @reviewSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'They are different transactions'**
+  String get reviewSeparate;
+
+  /// No description provided for @transactionIncludedBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance of {first} is from {firstMoment}, that of {second} from {secondMoment}. Transactions before that time are in them already and do not change them.'**
+  String transactionIncludedBoth(
+    String first,
+    String firstMoment,
+    String second,
+    String secondMoment,
+  );
+
+  /// No description provided for @savingsUsedSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'{items}: the money has been spent already. First delete the transaction it was spent on.'**
+  String savingsUsedSpent(String items);
+
+  /// No description provided for @savingsUsedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{items}: not in the plan any more, its money was moved. This transfer stays as it is.'**
+  String savingsUsedGone(String items);
+
+  /// No description provided for @transferDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the transfer?'**
+  String get transferDeleteTitle;
+
+  /// No description provided for @transferDeleteBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both records will be deleted, they cannot be brought back.'**
+  String get transferDeleteBoth;
+
+  /// No description provided for @transferDeleteApart.
+  ///
+  /// In en, this message translates to:
+  /// **'If they were two different transactions, add each of them again with the same amount and date: they will stay separate.'**
+  String get transferDeleteApart;
+
+  /// No description provided for @transferDeleteSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'What has been saved in the goal or the cushion it was for will change too.'**
+  String get transferDeleteSaved;
+
+  /// No description provided for @savingsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'These savings cannot be changed any more'**
+  String get savingsUsed;
 
   /// No description provided for @transactionDeleteTitle.
   ///

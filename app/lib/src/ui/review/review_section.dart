@@ -10,6 +10,7 @@ import '../app_card.dart';
 import '../empty_state.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
@@ -111,6 +112,25 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     );
   }
 
+  void _handleSeparate(
+    AccountTransaction transaction,
+    AccountTransaction otherSide,
+  ) {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DeleteTransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: transaction,
+          otherSide: otherSide,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -187,6 +207,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     final isOffline = shown.offlineSince != null;
     ReviewSummary summaryOf(AccountTransaction transaction) => ReviewSummary(
       transaction: transaction,
+      otherSide: transaction.otherSideIn(transactions),
       accounts: shown.accounts,
       currency: widget.currency,
       now: shown.now,
@@ -266,6 +287,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
 
               if (isOffline) return AppCard(child: summaryOf(transaction));
 
+              final otherSide = transaction.otherSideIn(transactions);
+
               return ReviewCard(
                 summary: summaryOf(transaction),
                 threshold: threshold,
@@ -281,6 +304,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 },
                 onEdit: transaction.canBeCorrected
                     ? () => _handleEdit(transaction)
+                    : null,
+                onSeparate:
+                    otherSide != null &&
+                        transaction.canDeleteTransfer(otherSide)
+                    ? () => _handleSeparate(transaction, otherSide)
                     : null,
               );
             },
@@ -343,5 +371,8 @@ class _QueueState extends State<_Queue> {
   );
 }
 
-Assignment _kept(AccountTransaction transaction) =>
-    transaction.minor < 0 ? const LargeOther() : const OtherIncome();
+Assignment _kept(AccountTransaction transaction) => transaction.isTransfer
+    ? const OwnTransfer()
+    : transaction.minor < 0
+    ? const LargeOther()
+    : const OtherIncome();

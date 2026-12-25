@@ -1,5 +1,5 @@
 import 'package:postgres/postgres.dart';
-import 'package:vektor_core/vektor_core.dart' show Assignment;
+import 'package:vektor_core/vektor_core.dart' show Assignment, LocalDate;
 
 import 'change_log.dart';
 import 'scoped_db.dart';
@@ -56,6 +56,8 @@ Future<void> insertTransaction(
 
 typedef StoredTransaction = ({
   String accountId,
+
+  /// Of a difference only what is still not explained.
   int amount,
 
   /// Null for a line of a statement.
@@ -67,15 +69,18 @@ typedef StoredTransaction = ({
 
   /// A side of a transfer, merged into another one or with others in it.
   bool isJoined,
+
+  /// Merged into another one or with others in it.
+  bool isMerged,
 });
 
 /// Null if the user has no such transaction or has deleted it.
 Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
   final rows = await db.query(
     r'''
-    SELECT account_id::text, amount, occurred_at, source = 'manual',
-      status = 'posted', kind, assignment,
-      transfer_id IS NOT NULL OR merged_into IS NOT NULL OR EXISTS (
+    SELECT account_id::text, coalesce(remaining, amount), occurred_at,
+      source = 'manual', status = 'posted', kind, assignment,
+      transfer_id IS NOT NULL, merged_into IS NOT NULL OR EXISTS (
         SELECT 1 FROM transactions
         WHERE user_id = $1::uuid AND merged_into = $2::uuid
       )
@@ -96,7 +101,8 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
           isPosted: row[4]! as bool,
           kind: row[5]! as String,
           assignment: row[6],
-          isJoined: row[7]! as bool,
+          isJoined: row[7]! as bool || row[8]! as bool,
+          isMerged: row[8]! as bool,
         );
 }
 
@@ -280,22 +286,16 @@ Future<bool> isInReview(
   return rows.isNotEmpty;
 }
 
-Future<void> setReviewed(ScopedDb db, String id) async {
-  await db.query(
-    r'''
-    UPDATE review_items SET status = 'reviewed'
-    WHERE user_id = $1::uuid AND id = $2::uuid
-    ''',
-    [db.userId.value, id],
-  );
-  await db.record(Entity.reviewItems, id, ChangeOp.upsert);
-}
+Future<void> setReviewed(ScopedDb db, String id) =>
+    _setReviewStatus(db, id, 'reviewed');
 
+/// Of a side of a transfer it is that of the transfer.
 Future<Assignment?> findAssignment(ScopedDb db, String transactionId) async {
   final rows = await db.query(
     r'''
-    SELECT assignment FROM transactions
-    WHERE user_id = $1::uuid AND id = $2::uuid
+    SELECT coalesce(r.assignment, t.assignment) FROM transactions t
+    LEFT JOIN transfers r ON r.user_id = t.user_id AND r.id = t.transfer_id
+    WHERE t.user_id = $1::uuid AND t.id = $2::uuid
     ''',
     [db.userId.value, transactionId],
   );
@@ -369,4 +369,234 @@ Future<void> setAssignment(
       ChangeOp.upsert,
     );
   }
+}
+
+class StoredTransfer {
+  const StoredTransfer({
+    required this.id,
+    required this.debitId,
+    required this.creditId,
+    this.assignment,
+    this.isByRule = false,
+    this.otherAccountId,
+  });
+
+  final String id;
+  final String? debitId;
+  final String? creditId;
+  final Assignment? assignment;
+
+  /// A transfer rule has set [assignment].
+  final bool isByRule;
+
+  /// Of the side that is not visible yet, when it is known.
+  final String? otherAccountId;
+
+  List<String> get sides => [?debitId, ?creditId];
+
+  bool get isWhole => sides.length == 2;
+}
+
+/// The transfer with this side.
+Future<StoredTransfer?> findTransferOf(
+  ScopedDb db,
+  String transactionId,
+) async {
+  final rows = await db.query(
+    r'''
+    SELECT r.id::text, r.debit_tx::text, r.credit_tx::text, r.assignment,
+      r.by_rule, r.other_account::text
+    FROM transactions t
+    JOIN transfers r ON r.user_id = t.user_id AND r.id = t.transfer_id
+    WHERE t.user_id = $1::uuid AND t.id = $2::uuid
+    ''',
+    [db.userId.value, transactionId],
+  );
+  final row = rows.firstOrNull;
+
+  return row == null
+      ? null
+      : StoredTransfer(
+          id: row[0]! as String,
+          debitId: row[1] as String?,
+          creditId: row[2] as String?,
+          assignment: _assignmentIn(row[3]),
+          isByRule: row[4]! as bool,
+          otherAccountId: row[5] as String?,
+        );
+}
+
+/// Only for `AssignmentService`, which also writes the history. Adds the
+/// transfer or replaces the one with its id. The assignments of its sides are
+/// gone: the transfer has it.
+Future<void> saveTransfer(ScopedDb db, StoredTransfer transfer) async {
+  await db.query(
+    r'''
+    INSERT INTO transfers (user_id, id, debit_tx, credit_tx, assignment,
+      by_rule, other_account)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid)
+    ON CONFLICT (user_id, id) DO UPDATE
+      SET debit_tx = excluded.debit_tx, credit_tx = excluded.credit_tx,
+        assignment = excluded.assignment, by_rule = excluded.by_rule,
+        other_account = excluded.other_account
+    ''',
+    [
+      db.userId.value,
+      transfer.id,
+      transfer.debitId,
+      transfer.creditId,
+      TypedValue(Type.jsonb, transfer.assignment?.toJson()),
+      transfer.isByRule,
+      transfer.otherAccountId,
+    ],
+  );
+  await db.record(Entity.transfers, transfer.id, ChangeOp.upsert);
+
+  for (final side in transfer.sides) {
+    final rows = await db.query(
+      r'''
+      UPDATE transactions SET transfer_id = $3::uuid, assignment = NULL
+      WHERE user_id = $1::uuid AND id = $2::uuid
+        AND transfer_id IS DISTINCT FROM $3::uuid
+      RETURNING 1
+      ''',
+      [db.userId.value, side, transfer.id],
+    );
+
+    if (rows.isNotEmpty) {
+      await db.record(Entity.transactions, side, ChangeOp.upsert);
+    }
+  }
+}
+
+/// Its sides are transactions of their own again, without an assignment.
+Future<void> deleteTransfer(ScopedDb db, StoredTransfer transfer) async {
+  for (final side in transfer.sides) {
+    await db.query(
+      r'''
+      UPDATE transactions SET transfer_id = NULL
+      WHERE user_id = $1::uuid AND id = $2::uuid
+      ''',
+      [db.userId.value, side],
+    );
+    await db.record(Entity.transactions, side, ChangeOp.upsert);
+  }
+
+  await db.query(
+    r'DELETE FROM transfers WHERE user_id = $1::uuid AND id = $2::uuid',
+    [db.userId.value, transfer.id],
+  );
+  await db.record(Entity.transfers, transfer.id, ChangeOp.delete);
+}
+
+/// The accounts and the days of the other sides of the transfers that the user
+/// has deleted, for a side like this one. The same two transactions entered
+/// again are not a transfer: the user has seen that they were joined.
+Future<Set<(String, LocalDate)>> findKeptApart(
+  ScopedDb db, {
+  required String accountId,
+  required int amount,
+  required String occurredOn,
+}) async {
+  final rows = await db.query(
+    r'''
+    SELECT o.account_id::text, o.occurred_on::text FROM transactions t
+    JOIN transactions o ON o.user_id = t.user_id
+      AND o.transfer_id = t.transfer_id AND o.id <> t.id
+    WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid AND t.amount = $3
+      AND t.occurred_on = $4::text::date AND t.deleted_at IS NOT NULL
+    ''',
+    [db.userId.value, accountId, amount, occurredOn],
+  );
+
+  return {
+    for (final [account, day] in rows)
+      (account! as String, LocalDate.parse(day! as String)),
+  };
+}
+
+/// Whether the transaction was ever assigned to a goal or to the cushion.
+Future<bool> wasSetAside(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM transaction_history
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      AND field = 'assignment' AND became->>'type' = 'toSavings' LIMIT 1
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return rows.isNotEmpty;
+}
+
+/// Puts the event with these [sides], one or two, into the "review" queue: it
+/// is there once. [newId] is for the item when there was none.
+Future<void> putInReview(
+  ScopedDb db,
+  List<String> sides, {
+  required String newId,
+}) async {
+  final items = await _reviewItemsOf(db, sides);
+
+  if (items.isEmpty) {
+    await insertReviewItem(
+      db,
+      id: newId,
+      kind: 'large',
+      transactionId: sides.first,
+    );
+
+    return;
+  }
+
+  for (final (i, (:id, :status)) in items.indexed) {
+    final next = i == 0 ? 'waiting' : 'resolved';
+    if (status != next) await _setReviewStatus(db, id, next);
+  }
+}
+
+/// Takes it out of the queue: the user has [isDecided] about it, or it does not
+/// need that any more.
+Future<void> takeOutOfReview(
+  ScopedDb db,
+  List<String> sides, {
+  required bool isDecided,
+}) async {
+  for (final (:id, :status) in await _reviewItemsOf(db, sides)) {
+    final next = isDecided && status != 'resolved' ? 'reviewed' : 'resolved';
+    if (status != next) await _setReviewStatus(db, id, next);
+  }
+}
+
+/// Of large transactions and differences. Those that wait go first, then those
+/// that are decided.
+Future<List<({String id, String status})>> _reviewItemsOf(
+  ScopedDb db,
+  List<String> sides,
+) async {
+  final rows = await db.query(
+    r'''
+    SELECT id::text, status FROM review_items
+    WHERE user_id = $1::uuid AND transaction_id IN ($2::uuid, $3::uuid)
+      AND kind IN ('large', 'discrepancy')
+    ORDER BY status <> 'waiting', status <> 'reviewed', rev
+    ''',
+    [db.userId.value, sides.first, sides.last],
+  );
+
+  return [
+    for (final [id, status] in rows)
+      (id: id! as String, status: status! as String),
+  ];
+}
+
+Future<void> _setReviewStatus(ScopedDb db, String id, String status) async {
+  await db.query(
+    r'''
+    UPDATE review_items SET status = $3
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, status],
+  );
+  await db.record(Entity.reviewItems, id, ChangeOp.upsert);
 }

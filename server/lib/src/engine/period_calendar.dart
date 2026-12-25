@@ -184,6 +184,12 @@ LocalDate dayBefore(LocalDate date) {
   return LocalDate(before.year, before.month, before.day);
 }
 
+LocalDate dayAfter(LocalDate date) {
+  final after = DateTime.utc(date.year, date.month, date.day + 1);
+
+  return LocalDate(after.year, after.month, after.day);
+}
+
 /// Each version has its dates from its start until the next one. A payment or
 /// a payout that is once a month stays so when its day changes: a date before
 /// the change is kept, and so is the old date when the new one is already in the past.

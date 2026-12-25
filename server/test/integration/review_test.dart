@@ -301,14 +301,15 @@ void main() {
     }
   });
 
-  Future<void> transfer(String transaction) => server.rows('''
+  /// Of a version that did not join the sides by itself.
+  Future<void> transfer(String debit, String credit) => server.rows('''
     WITH t AS (
-      INSERT INTO transfers (user_id, id, debit_tx, by_rule)
-      SELECT user_id, '$_otherId', id, false FROM transactions
-      WHERE id = '$transaction' RETURNING user_id, id
+      INSERT INTO transfers (user_id, id, debit_tx, credit_tx, by_rule)
+      SELECT user_id, '$_otherId', id, '$credit', false FROM transactions
+      WHERE id = '$debit' RETURNING user_id, id
     )
     UPDATE transactions SET transfer_id = t.id FROM t
-    WHERE transactions.id = '$transaction'
+    WHERE transactions.id IN ('$debit', '$credit')
   ''');
 
   Future<Reply> unassign(String transaction, Json shown, {String? by}) =>
@@ -319,24 +320,48 @@ void main() {
 
   test('a side of a transfer is not decided on its own', () async {
     final large = await record(-250);
-    await transfer(large);
+    final credit = await record(10, intent: 'everyday');
+    await transfer(large, credit);
 
+    // Not an answer to what waits.
     await refuses(
-      () => assign(large, _largeOther),
+      () => assign(large, _largeOther, isReview: false),
       'invalidPayload',
       'payload.transactionId',
     );
-    final item = (await itemOf(large)).first! as String;
-    await refuses(
-      () => markEveryday(item),
-      'invalidPayload',
-      'payload.reviewItemId',
-    );
-    await refuses(
-      () => unassign(large, _largeOther),
-      'invalidPayload',
-      'payload.transactionId',
-    );
+    // It waits already.
+    await applied(unassign(large, _largeOther));
+    expect((await itemOf(large)).last, 'waiting');
+  });
+
+  group('what an app without transfers says about one that waits', () {
+    for (final (name, send) in [
+      ('everyday', (String large, String item) => markEveryday(item)),
+      ('large', (String large, String item) => assign(large, _largeOther)),
+      (
+        'other income',
+        (String large, String item) => assign(large, {'type': 'otherIncome'}),
+      ),
+    ]) {
+      test('makes it an own transfer: $name', () async {
+        final large = await record(-250);
+        final credit = await record(10, intent: 'everyday');
+        await transfer(large, credit);
+        final item = (await itemOf(large)).first! as String;
+
+        await applied(send(large, item));
+
+        expect(await server.rows('SELECT assignment FROM transfers'), [
+          [
+            {'type': 'ownTransfer'},
+          ],
+        ]);
+        expect((await itemOf(large)).last, 'reviewed');
+        // A second tap changes nothing.
+        await refuses(() => send(large, item), 'alreadyReviewed');
+        expect(await history(large), hasLength(1));
+      });
+    }
   });
 
   test('an item of another kind is not marked as everyday', () async {
@@ -362,7 +387,6 @@ void main() {
     for (final purpose in [
       {'type': 'peopleUnexpected'},
       {'type': 'eventSpend', 'itemId': _otherId},
-      {'type': 'ownTransfer'},
     ]) {
       await server.rows(
         "UPDATE transactions SET assignment = '${jsonEncode(purpose)}' "
@@ -543,12 +567,15 @@ void main() {
     test('is one of the review', () async {
       final everyday = await record(-30, intent: 'everyday');
       await refuses(() => unassign(everyday, _everyday), 'alreadyReviewed');
-      // It has never been in the queue.
+      // It has never been in the queue and is below the threshold.
       await applied(assign(everyday, _largeOther, isReview: false));
-      await refuses(
-        () => unassign(everyday, _largeOther),
-        'invalidPayload',
-        'payload.transactionId',
+      await applied(unassign(everyday, _largeOther));
+      expect(await assignmentOf(everyday), null);
+      expect(
+        await server.rows(
+          "SELECT 1 FROM review_items WHERE transaction_id = '$everyday'",
+        ),
+        isEmpty,
       );
 
       final large = await record(-250);

@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/accounts/account_list.dart';
+import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
+import 'package:vektor_app/src/ui/history/transaction_line.dart';
+import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/amount_field.dart';
@@ -324,6 +328,34 @@ void main() {
     await settle(tester);
 
     expectWhole(tester, find.widgetWithText(WarningBlock, texts.accountInUse));
+  });
+
+  testApp('a transfer that was changed meanwhile: the message is seen', (
+    tester,
+    app,
+  ) async {
+    final card = app.server.addAccount('Card');
+    app.server
+      ..addTransaction(card, -3000)
+      ..commandRefusal = (
+        'invalidPayload',
+        const {'field': 'payload.otherSideId'},
+      );
+    await show(tester, app, 640, 2);
+    await app.signIn();
+    await app.tap(find.widgetWithText(AccountLink, 'Card'));
+    await app.tap(find.byType(TransactionLine));
+    await app.waitFor(find.byType(TransactionScreen));
+    await app.tap(find.text(texts.deleteAction));
+    await app.waitFor(find.byType(DeleteTransactionScreen));
+    await app.tap(find.byType(FilledButton));
+    await app.waitFor(find.text(texts.transferChanged));
+    await settle(tester);
+
+    expectWhole(
+      tester,
+      find.widgetWithText(WarningBlock, texts.transferChanged),
+    );
   });
 
   for (final isIncome in [true, false]) {

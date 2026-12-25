@@ -2,6 +2,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/state_loader.dart';
 import '../../store/account_store.dart';
+import '../../store/savings_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../account_currency.dart';
@@ -71,8 +72,8 @@ class AccountsHandler implements CommandHandler {
     return null;
   }
 
-  /// The plan items on the account have to be moved to another one first
-  /// (UC-25.1). The refusal lists their ids.
+  /// The plan items and the transfer rules on the account have to be moved to
+  /// another one first (UC-25.1). The refusal lists their ids.
   Future<void> _checkPlan(ScopedDb db, String accountId) async {
     final state = await StateLoader.load(db);
     // There is no plan before the currency and the time zone are set.
@@ -104,6 +105,12 @@ class AccountsHandler implements CommandHandler {
         },
       )) {
         others.add(item.id);
+      }
+    }
+
+    for (final (:id, :rule) in await loadTransferRules(db, state.currency)) {
+      if (rule.toAccountId == accountId || rule.fromAccountId == accountId) {
+        others.add(id);
       }
     }
 

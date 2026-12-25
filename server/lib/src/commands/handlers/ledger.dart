@@ -1,6 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../engine/time_zone.dart';
+import '../../ledger/assignment_service.dart';
 import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
@@ -13,11 +14,13 @@ import '../command_handler.dart';
 
 class LedgerHandler implements CommandHandler {
   LedgerHandler(this._clock, this._random)
-    : _ingestor = Ingestor(_clock, _random);
+    : _ingestor = Ingestor(_clock, _random),
+      _assignments = AssignmentService(_clock, _random);
 
   final Clock _clock;
   final RandomSource _random;
   final Ingestor _ingestor;
+  final AssignmentService _assignments;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
@@ -52,7 +55,7 @@ class LedgerHandler implements CommandHandler {
       await setReviewed(db, id);
     }
 
-    await _ingestor.recordTransaction(
+    final id = await _ingestor.recordTransaction(
       db,
       Incoming(
         accountId: command.accountId,
@@ -61,10 +64,25 @@ class LedgerHandler implements CommandHandler {
         occurredAt: command.occurredAt,
         source: BalanceSource.manual,
         intent: command.intent,
+        hasPurpose: command.assignment != null,
       ),
     );
 
-    return null;
+    if (command.assignment case final assignment?) {
+      await _assignments.choose(
+        db,
+        id,
+        assignment,
+        otherAccountId: command.otherAccountId,
+      );
+    }
+
+    final transfer = await findTransferOf(db, id);
+
+    return {
+      'transactionId': id,
+      'otherSideId': ?transfer?.sides.where((side) => side != id).firstOrNull,
+    };
   }
 
   Future<Object?> _editTransaction(ScopedDb db, EditTransaction command) async {
@@ -81,6 +99,15 @@ class LedgerHandler implements CommandHandler {
     );
 
     if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
+
+    // "Other large" is only of an expense, "other income" of an inflow.
+    if (amount.isNegative != was.isNegative) {
+      final purpose = await findAssignment(db, id);
+
+      if (purpose is LargeOther || purpose is OtherIncome) {
+        throw DomainError.invalidPayload('payload.amount');
+      }
+    }
 
     final zone = TimeZone((await loadFeedUser(db)).timeZone!);
     final wasAt = old.occurredAt!;
@@ -121,15 +148,49 @@ class LedgerHandler implements CommandHandler {
     ScopedDb db,
     DeleteTransaction command,
   ) async {
-    final DeleteTransaction(transactionId: id) = command;
-    await _findCorrectable(db, id);
+    final DeleteTransaction(transactionId: id, :otherSideId) = command;
+    final transfer = await findTransferOf(db, id);
 
-    await deleteTransaction(db, id, at: _clock.now());
-    await _remember(db, id, 'deleted', false, true);
-    await resolveReviewItems(db, id);
+    if (transfer == null) {
+      await _findCorrectable(db, id);
+    } else {
+      for (final side in transfer.sides) {
+        await _checkSide(db, side);
+      }
+    }
+
+    // The user has to know about both: they can be joined without the user.
+    if (transfer?.sides.where((side) => side != id).firstOrNull !=
+        otherSideId) {
+      throw DomainError.invalidPayload('payload.otherSideId');
+    }
+
+    await _assignments.undoSavings(db, id);
+
+    for (final side in transfer?.sides ?? [id]) {
+      await deleteTransaction(db, side, at: _clock.now());
+      await _remember(db, side, 'deleted', false, true);
+      await resolveReviewItems(db, side);
+    }
 
     return null;
   }
+
+  /// A side of a transfer that can be deleted: as [_findCorrectable], whatever
+  /// the transfer was for.
+  Future<void> _checkSide(ScopedDb db, String id) async {
+    final transaction = await findTransaction(db, id);
+    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (!_isEnteredByHand(transaction) || transaction.isMerged) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+  }
+
+  static bool _isEnteredByHand(StoredTransaction transaction) =>
+      transaction.isManual &&
+      transaction.isPosted &&
+      transaction.kind != 'discrepancy';
 
   /// Entered by hand, on its own, and everyday, waiting, "other large" or "other
   /// income": the others change more than a balance.
@@ -145,11 +206,7 @@ class LedgerHandler implements CommandHandler {
       },
     };
 
-    if (!transaction.isManual ||
-        !transaction.isPosted ||
-        transaction.kind == 'discrepancy' ||
-        transaction.isJoined ||
-        !isPlain) {
+    if (!_isEnteredByHand(transaction) || transaction.isJoined || !isPlain) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 

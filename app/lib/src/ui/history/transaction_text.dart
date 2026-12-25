@@ -3,23 +3,61 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
 
-/// Where it was, else what it is.
+/// Where it was, else what it is. [otherAccount] is of the other side of a
+/// transfer.
 String transactionName(
   AppLocalizations texts,
-  AccountTransaction transaction,
-) =>
+  AccountTransaction transaction, {
+  String? otherAccount,
+}) =>
     transaction.merchant ??
     switch (transaction) {
       AccountTransaction(kind: TransactionKind.discrepancy) =>
         texts.transactionUnknown,
+      AccountTransaction(isTransfer: true) => switch (otherAccount) {
+        null => texts.transferName,
+        final name when transaction.minor < 0 => texts.transferTo(name),
+        final name => texts.transferFrom(name),
+      },
       AccountTransaction(minor: < 0) => texts.entryExpense,
       _ => texts.entryIncome,
     };
+
+/// The account of the other side of a transfer. Null when it is not known.
+String? otherAccountName(
+  AccountTransaction transaction,
+  List<AccountTransaction> all,
+  List<Account> accounts,
+) {
+  final id = transaction.otherSideIn(all)?.accountId;
+
+  return accounts.where((account) => account.id == id).firstOrNull?.name;
+}
+
+/// The names of the accounts of a transfer with both sides.
+({String from, String to}) routeOf(
+  AppLocalizations texts,
+  List<Account> accounts,
+  AccountTransaction side,
+  AccountTransaction otherSide,
+) {
+  String nameOf(AccountTransaction side) =>
+      accounts
+          .where((account) => account.id == side.accountId)
+          .firstOrNull
+          ?.name ??
+      texts.transactionNoAccount;
+
+  return side.minor < 0
+      ? (from: nameOf(side), to: nameOf(otherSide))
+      : (from: nameOf(otherSide), to: nameOf(side));
+}
 
 /// What the user has said about it. Null while that waits, and for what this
 /// version does not know.
@@ -30,6 +68,9 @@ String? transactionKindText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Everyday() => texts.transactionEveryday,
+  OwnTransfer() => texts.transactionTransfer,
+  // What it was for is in the transfer.
+  null when transaction.isTransfer => texts.transactionTransfer,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   _ => null,
@@ -45,6 +86,7 @@ String purposeText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
+  OwnTransfer() => texts.transactionTransfer,
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   null => texts.transactionToReview,

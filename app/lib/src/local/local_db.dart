@@ -190,8 +190,14 @@ class DroppedNotifications extends Table {
 enum ParseStatus { recognized, unrecognized }
 
 /// The last feed of the server as JSON, and the commands of this device that it
-/// does not have yet, in the order of their creation.
-typedef CachedFeed = ({Map<String, Object?>? feed, List<Command> unsent});
+/// does not have yet, in the order of their creation. With them come the rows of
+/// the replica that say what they change: the apps that are read and the holds.
+typedef CachedFeed = ({
+  Map<String, Object?>? feed,
+  List<Command> unsent,
+  List<Map<String, Object?>> sources,
+  List<Map<String, Object?>> holds,
+});
 
 typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
 
@@ -323,27 +329,40 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     }),
   );
 
+  static const _hasUnsent = 'EXISTS (SELECT 1 FROM outbox)';
+
   /// One query, so a record is never in both or in none of them.
   late final Stream<CachedFeed> _feed =
       customSelect(
         'SELECT 0 AS seq, json FROM feed_cache UNION ALL '
-        'SELECT seq, command FROM outbox WHERE failure IS NULL ORDER BY seq',
-        readsFrom: {feedCache, outbox},
+        'SELECT seq, command FROM outbox WHERE failure IS NULL UNION ALL '
+        'SELECT -1, json FROM notification_sources WHERE $_hasUnsent UNION ALL '
+        'SELECT -2, json FROM transactions WHERE $_hasUnsent '
+        "AND json_extract(json, '\$.status') = 'hold' "
+        "AND json_extract(json, '\$.deleted_at') IS NULL ORDER BY seq",
+        readsFrom: {feedCache, outbox, notificationSources, transactions},
       ).watch().map((rows) {
         Map<String, Object?>? feed;
         final unsent = <Command>[];
+        final sources = <Map<String, Object?>>[];
+        final holds = <Map<String, Object?>>[];
 
         for (final row in rows) {
           final json = row.read<String>('json');
 
-          if (row.read<int>('seq') == 0) {
-            feed = _tryRead(() => _decode(json));
-          } else if (_readCommand(json) case final command?) {
-            unsent.add(command);
+          switch (row.read<int>('seq')) {
+            case -2:
+              holds.add(_decode(json));
+            case -1:
+              sources.add(_decode(json));
+            case 0:
+              feed = _tryRead(() => _decode(json));
+            default:
+              if (_readCommand(json) case final command?) unsent.add(command);
           }
         }
 
-        return (feed: feed, unsent: unsent);
+        return (feed: feed, unsent: unsent, sources: sources, holds: holds);
       });
 
   Future<void> load() async => _syncPoint = await _readSyncPoint();

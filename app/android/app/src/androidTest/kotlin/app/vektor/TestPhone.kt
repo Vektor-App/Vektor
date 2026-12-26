@@ -17,6 +17,9 @@ private const val LISTENER = "app.vektor/app.vektor.VektorListenerService"
 /** The package whose notifications the shell shows. */
 const val SHELL = "com.android.shell"
 
+/** The app of `tool/notification_poster`. */
+private const val POSTER = "app.vektor.poster"
+
 /** What the user and the other apps do. Also for the Dart tests, see [serve]. */
 object TestPhone {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -29,7 +32,9 @@ object TestPhone {
         UiDevice.getInstance(instrumentation).executeShellCommand(command)
 
     /** The notifications of the last test are not shown any more. */
-    fun clear() = shell("am force-stop $SHELL")
+    fun clear() {
+        for (app in listOf(SHELL, POSTER)) shell("am force-stop $app")
+    }
 
     /**
      * The capture deletes nothing: a session is saved, but the keyring does not
@@ -57,6 +62,37 @@ object TestPhone {
         waitFor("notification $tag") { "|$tag|" in shell("cmd notification list") }
         if (isExpected) waitFor("row of $text") { isInInbox(text) }
     }
+
+    /**
+     * [POSTER] shows [notification], see its `PostReceiver`. Gives the time of it
+     * when it is shown.
+     */
+    fun show(notification: String): String {
+        val answer = shell(
+            "am broadcast --include-stopped-packages -n $POSTER/.PostReceiver " +
+                "--es notification $notification",
+        )
+        val (id, time) = checkNotNull(
+            Regex("""result=1, data="(\d+) (\d+)"""").find(answer),
+        ) { answer }.destructured
+        waitFor("notification $id") { "|$POSTER|$id|" in shell("cmd notification list") }
+
+        return time
+    }
+
+    /** Something is caught, and the process dies before anybody is told. */
+    fun leave(packageName: String, text: String) {
+        val now = System.currentTimeMillis()
+        check(inbox.save(packageName, "left", text, postedAt = now, caughtAt = now))
+    }
+
+    /** The number of the rows, then the watched packages. */
+    private fun inboxState(): String = inbox.readableDatabase
+        .rawQuery("SELECT (SELECT COUNT(*) FROM inbox), group_concat(package) FROM watched", null)
+        .use {
+            it.moveToFirst()
+            "${it.getInt(0)} ${it.getString(1).orEmpty()}"
+        }
 
     /** What must not come has no end to wait for. */
     fun settle() = SystemClock.sleep(1000)
@@ -95,6 +131,11 @@ object TestPhone {
 
     private fun answer(words: List<String>): Any = when (words.first()) {
         "post" -> post(words[1], words[2], words[3])
+        "show" -> show(words[1])
+        "leave" -> leave(words[1], words[2])
+        "inbox" -> inboxState()
+        "letPost" ->
+            shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         "settle" -> settle()
         "clear" -> clear()
         "keepInbox" -> keepInbox()

@@ -172,6 +172,147 @@ void main() {
       expect(seen.toSet(), {(100000, false), (97000, true), (97000, false)});
     });
 
+    group('that was caught', () {
+      final device = DeviceId.random(SeededRandomSource(2));
+      final key = 'a' * 64;
+
+      setUp(() async {
+        for (final (package, deviceId, accountId) in [
+          ('com.bank', device.value, card),
+          ('com.bank', 'another', server.addAccount('Other', minor: 5000)),
+          ('com.unbound', device.value, null),
+        ]) {
+          server.addSource(package, deviceId: deviceId, accountId: accountId);
+        }
+        data = UserData(
+          db,
+          engine,
+          clock,
+          SeededRandomSource(1),
+          device: device,
+        );
+      });
+
+      Future<void> load() async {
+        server.change();
+        await data.notificationSources.firstWhere(
+          (sources) => sources.length == 3,
+        );
+        await data.feed.firstWhere(
+          (feed) => feed.view!.current.balances.length == 2,
+        );
+        final isOffline = engine.status.firstWhere((status) => !status.online);
+        server
+          ..isOnline = false
+          ..wake();
+        await isOffline;
+      }
+
+      Future<void> record({
+        String package = 'com.bank',
+        int? minor = -3000,
+        bool isHold = false,
+        int? balance,
+        int hour = 10,
+      }) => data.record(
+        RecordNotification(
+          data.newCommandId(),
+          sourceRef: SeededRandomSource(hour).uuid(),
+          notificationKey: key,
+          package: package,
+          postedAt: DateTime.utc(2026, 12, 24, hour),
+          parsed: minor == null
+              ? null
+              : ParsedNotification(
+                  amount: Money(minor, currencies['EUR']!),
+                  isHold: isHold,
+                  balance: balance == null
+                      ? null
+                      : Money(balance, currencies['EUR']!),
+                ),
+        ),
+      );
+
+      Future<FeedView> shown() async =>
+          (await data.feed.firstWhere((feed) => feed.hasUnsent)).view!;
+
+      test('S-1a: is off the account of its app at once', () async {
+        await load();
+
+        await record();
+
+        final view = await shown();
+        expect(view.provisional, isTrue);
+        expect(view.canSpend.untilPayout.minor, 102000);
+        expect(
+          view.current.balances
+              .singleWhere((balance) => balance.accountId == card)
+              .available
+              .minor,
+          97000,
+        );
+      });
+
+      test('changes nothing without an account or an amount', () async {
+        await load();
+
+        await record(package: 'com.unbound');
+        await record(minor: null, hour: 11);
+
+        expect((await shown()).canSpend.untilPayout.minor, 105000);
+      });
+
+      test('has the balance of the bank', () async {
+        await load();
+
+        await record(balance: 90000);
+
+        final view = await shown();
+        expect(view.canSpend.untilPayout.minor, 95000);
+        expect(
+          view.current.balances
+              .singleWhere((balance) => balance.accountId == card)
+              .source,
+          BalanceSource.notification,
+        );
+      });
+
+      test('S-1b: a posting takes the place of its hold, once', () async {
+        server
+          ..addTransaction(
+            card,
+            -4500,
+            columns: {'status': 'hold', 'notification_key': key},
+          )
+          ..addTransaction(card, -7000, columns: {'notification_key': key})
+          ..addTransaction(
+            card,
+            -8000,
+            columns: {
+              'status': 'hold',
+              'notification_key': key,
+              'deleted_at': '2026-12-24T10:05:00.000Z',
+            },
+          );
+        await load();
+        final before = (await data.feed.first).view!.canSpend.untilPayout.minor;
+
+        // Only the third one has a hold.
+        for (final (hour, (minor, change)) in [
+          (-7000, -7000),
+          (-8000, -15000),
+          (-4500, -15000),
+          (-4500, -19500),
+        ].indexed) {
+          await record(minor: minor, hour: 10 + hour);
+          expect(
+            (await data.feed.first).view!.canSpend.untilPayout.minor,
+            before + change,
+          );
+        }
+      });
+    });
+
     test('of a balance takes the place of the old one', () async {
       server.syncHeld = Completer<void>().future;
 

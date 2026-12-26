@@ -40,6 +40,7 @@ class UserData {
     this.engine,
     this._clock,
     this._random, {
+    this._device,
     this._syncTimeout = const Duration(seconds: 10),
   });
 
@@ -47,6 +48,9 @@ class UserData {
   final SyncEngine engine;
   final Clock _clock;
   final RandomSource _random;
+
+  /// This one: the accounts of its apps are known.
+  final DeviceId? _device;
 
   /// How long a saved change may take to come back.
   final Duration _syncTimeout;
@@ -227,7 +231,9 @@ class UserData {
 
   /// As the server has computed it last, with the records of this device that it
   /// does not have yet.
-  late final Stream<SavedFeed> feed = _db.watchFeed().map(_readFeed);
+  late final Stream<SavedFeed> feed = _db.watchFeed().map(
+    (cached) => _readFeed(cached, _device),
+  );
 
   /// How many records were sent after more than 30 days without a connection. 0
   /// again when the user leaves the app or makes a new record.
@@ -674,17 +680,18 @@ String _readSourceRef(Map<String, Object?> row) => switch (row['source_ref']) {
   _ => throw const FormatException('Not from a notification'),
 };
 
-SavedFeed _readFeed(CachedFeed cached) {
-  final (feed: json, :unsent) = cached;
+SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
+  final (feed: json, :unsent, sources: _, holds: _) = cached;
   final hasUnsent = unsent.isNotEmpty;
   if (json == null) {
     return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
   }
 
   try {
-    final view = ProvisionalFeed.apply(FeedView.fromJson(json), [
-      for (final command in unsent) ?_pendingRecord(command),
-    ]);
+    final view = ProvisionalFeed.apply(
+      FeedView.fromJson(json),
+      _pendingRecords(cached, device),
+    );
 
     return (view: view, isUnreadable: false, hasUnsent: hasUnsent);
   } on MoneyOutOfRange {
@@ -694,21 +701,93 @@ SavedFeed _readFeed(CachedFeed cached) {
   }
 }
 
-/// Null when it does not change a number of the feed.
-PendingRecord? _pendingRecord(Command command) => switch (command) {
-  RecordTransaction(:final accountId, :final amount, :final occurredAt) =>
+/// Without those that do not change a number of the feed.
+List<PendingRecord> _pendingRecords(CachedFeed cached, DeviceId? device) {
+  final accountOf = {
+    for (final source in cached.sources)
+      if (source['device_id'] == device?.value)
+        source['package']: source['account_id'],
+  };
+  final holds = [...cached.holds];
+
+  return [
+    for (final command in cached.unsent)
+      ...switch (command) {
+        RecordTransaction(:final accountId, :final amount, :final occurredAt) =>
+          [
+            PendingTransaction(
+              accountId: accountId,
+              amount: amount,
+              occurredAt: occurredAt,
+            ),
+          ],
+        RecordBalance(
+          :final accountId,
+          :final amount,
+          :final kind,
+          :final at,
+        ) =>
+          [
+            PendingBalance(
+              accountId: accountId,
+              amount: amount,
+              kind: kind,
+              at: at,
+              source: BalanceSource.manual,
+            ),
+          ],
+        RecordNotification(:final package, :final parsed?) =>
+          switch (accountOf[package]) {
+            final String accountId => _caught(
+              command,
+              parsed,
+              accountId,
+              holds,
+            ),
+            _ => const [],
+          },
+        _ => const [],
+      },
+  ];
+}
+
+/// A posting takes its hold out of [holds], those of the server.
+List<PendingRecord> _caught(
+  RecordNotification command,
+  ParsedNotification parsed,
+  String accountId,
+  List<Map<String, Object?>> holds,
+) {
+  final RecordNotification(:notificationKey, :postedAt) = command;
+  final ParsedNotification(:amount, :isHold, :balance, :balanceKind) = parsed;
+  final hold = isHold
+      ? null
+      : holds
+            .where(
+              (row) =>
+                  row['account_id'] == accountId &&
+                  row['notification_key'] == notificationKey &&
+                  row['amount'] == amount.minor,
+            )
+            .firstOrNull;
+  holds.remove(hold);
+
+  return [
     PendingTransaction(
       accountId: accountId,
       amount: amount,
-      occurredAt: occurredAt,
+      occurredAt: postedAt,
+      isHold: isHold,
+      notificationKey: notificationKey,
+      replacesKnownHold: hold != null,
     ),
-  RecordBalance(:final accountId, :final amount, :final kind, :final at) =>
-    PendingBalance(
-      accountId: accountId,
-      amount: amount,
-      kind: kind,
-      at: at,
-      source: BalanceSource.manual,
-    ),
-  _ => null,
-};
+    if (balance != null)
+      PendingBalance(
+        accountId: accountId,
+        amount: balance,
+        kind: balanceKind,
+        at: postedAt,
+        source: BalanceSource.notification,
+      ),
+  ];
+}

@@ -25,6 +25,103 @@ void main() {
       await _checkLaw(seed);
     }
   });
+
+  test('an amount that is read is always from the column of amounts', () async {
+    for (var seed = 0; seed < 600; seed++) {
+      await _checkColumn(seed);
+    }
+  });
+}
+
+/// The bank does not quote its texts, so a separator in one moves the cells
+/// after it: such a row is not read, every other one is.
+Future<void> _checkColumn(int seed) async {
+  final random = Random(seed);
+  T one<T>(List<T> of) => of[random.nextInt(of.length)];
+  final separator = one(ColumnSeparator.values);
+  final s = separator.character;
+  String amount(int minor) =>
+      '${minor ~/ 100}.${'${minor.abs() % 100}'.padLeft(2, '0')}';
+  int minor() => 101 + random.nextInt(99999);
+
+  final hasTwo = random.nextBool();
+  final names = [
+    'Date',
+    'Text',
+    ...hasTwo ? ['Out', 'In'] : ['Amount'],
+    ...one([
+      const <String>[],
+      const ['Note'],
+      const ['Note', 'Balance'],
+    ]),
+  ];
+  // Also a separator at the end of every row.
+  final end = one(['', s]);
+  final rows = <String>[];
+  final expected = <int, int>{};
+
+  for (var i = 0; i < 1 + random.nextInt(6); i++) {
+    final value = one([-1, 1]) * minor();
+    final text = one([
+      ...['Shop', 'Rent 5', 'Ltd', '-7.00'],
+      'Invoice$s 12',
+      'Card${s}1234',
+      'A${s}Ltd',
+      'A$s-3.00$s',
+      'Rent$s${s}5',
+    ]);
+    rows.add(
+      [
+            '2026-12-01',
+            text,
+            if (!hasTwo)
+              amount(value)
+            else ...[
+              if (value < 0) amount(-value) else '',
+              if (value > 0) amount(value) else '',
+            ],
+            for (final _ in names.skip(hasTwo ? 4 : 3))
+              one(['', 'x', amount(minor())]),
+          ].join(s) +
+          end,
+    );
+    if (!text.contains(s)) expected[i + 2] = value;
+  }
+
+  final header = names.join(s) + end;
+  final statement = await const StatementParser(IsolateParseRunner()).parse(
+    StatementTemplate(
+      fileType: StatementFileType.csv,
+      header: header,
+      encoding: TextEncoding.utf8,
+      separator: separator,
+      decimal: DecimalSign.point,
+      dateFormat: 'yyyy-MM-dd',
+      date: 1,
+      description: const [2],
+      amount: hasTwo ? null : 3,
+      sign: hasTwo ? null : AmountSign.minusIsExpense,
+      expense: hasTwo ? 3 : null,
+      income: hasTwo ? 4 : null,
+    ),
+    Unpacked([
+      PlainFile(null, utf8.encode([header, ...rows].join('\n'))),
+    ], SignatureCheck.none),
+    currency: currencies['EUR']!,
+    today: LocalDate(2026, 12, 20),
+  );
+
+  final reason = 'seed $seed\n$header\n${rows.join('\n')}';
+  expect(
+    {for (final line in statement.lines) line.lineNo: line.amount.minor},
+    expected,
+    reason: reason,
+  );
+  expect(
+    statement.lines.length + statement.unparsed.length,
+    rows.length,
+    reason: reason,
+  );
 }
 
 /// Every row of a random table is in the lines or in what is not read, with the

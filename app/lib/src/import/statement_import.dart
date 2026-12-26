@@ -71,7 +71,8 @@ class StatementRefused extends ChosenStatement {
 /// What the template has read, and what the server would do with it.
 class StatementPreview extends ChosenStatement {
   const StatementPreview._(
-    super.file, {
+    super.file,
+    this._attempt, {
     required this.templateId,
     required this.statement,
     required this.signature,
@@ -81,6 +82,8 @@ class StatementPreview extends ChosenStatement {
     this.result,
   });
 
+  /// The reading that it is of.
+  final _Attempt _attempt;
   final String templateId;
 
   /// Its `unparsed` lines stay on the device.
@@ -116,6 +119,7 @@ class StatementPreview extends ChosenStatement {
     ImportPreview? result,
   }) => StatementPreview._(
     file,
+    _attempt,
     templateId: templateId,
     statement: statement,
     signature: signature,
@@ -160,20 +164,25 @@ class StatementImported extends ChosenStatement {
 /// refuses. The file and the password stay here: the file until [clear] or the
 /// end of the import, the password for one call.
 class StatementImport {
-  StatementImport(this._session, ParseRunner runner)
-    : _unpacker = ContainerUnpacker(runner),
-      _matcher = TemplateMatcher(runner),
-      _parser = StatementParser(runner);
+  StatementImport(
+    this._session,
+    this._runner, {
+    this._readTimeout = const Duration(seconds: 30),
+  });
 
   final Session _session;
-  final ContainerUnpacker _unpacker;
-  final TemplateMatcher _matcher;
-  final StatementParser _parser;
+  final ParseRunner _runner;
+
+  /// For one reading of a file, with all its steps.
+  final Duration _readTimeout;
 
   final _state = ValueNotifier<ImportState>(const NoStatement());
 
-  /// The last call. An earlier one changes nothing any more.
+  /// The last reading. An earlier one changes nothing any more.
   _Attempt? _attempt;
+
+  /// How many readings were asked for or forgotten: some have not begun yet.
+  var _calls = 0;
 
   ValueListenable<ImportState> get state => _state;
 
@@ -184,8 +193,11 @@ class StatementImport {
     required String accountId,
     String? password,
   }) async {
-    final attempt = _attempt = _Attempt(file.name, accountId);
+    final call = ++_calls;
     final currency = await _currencyOf(accountId);
+    if (call != _calls) return;
+
+    final attempt = _begin(_Attempt(file.name, accountId));
     _show(attempt, ReadingStatement(attempt.file));
 
     try {
@@ -206,22 +218,30 @@ class StatementImport {
     final bytes = last?.bytes;
     if (last == null || bytes == null) return;
 
-    final attempt = _attempt = _Attempt(
-      last.name,
-      last.accountId,
-      templateId: templateId ?? last.templateId,
-    )..bytes = bytes;
+    final call = ++_calls;
+    final currency = await _currencyOf(last.accountId);
+    if (call != _calls) return;
 
-    await _read(attempt, await _currencyOf(attempt.accountId), password);
+    final attempt = _begin(
+      _Attempt(
+        last.name,
+        last.accountId,
+        templateId: templateId ?? last.templateId,
+      )..bytes = bytes,
+    );
+    await _read(attempt, currency, password);
   }
 
   /// Asks the server about [preview], which was read already: after "import
-  /// anyway", or when no answer has come.
+  /// anyway", or when no answer has come. Sends nothing when the [preview] is not
+  /// the last one any more, or [StatementPreview.isEmpty].
   Future<void> check(
     StatementPreview preview, {
     bool importAnyway = false,
   }) async {
-    final attempt = _attempt;
+    final attempt = preview._attempt;
+    if (attempt != _attempt || preview.isEmpty) return;
+
     final accepted = preview._with(
       isSignatureAccepted: preview.isSignatureAccepted || importAnyway,
     );
@@ -249,22 +269,34 @@ class StatementImport {
 
   /// Imports the lines that were read, "the rest" when some were not. After an
   /// error it can be called again with the same [preview]: nothing is imported
-  /// twice. Only when the preview `canImport`.
+  /// twice. Only when the preview `canImport`. Sends nothing when it is not the
+  /// last one any more.
   Future<void> confirm(StatementPreview preview) async {
     if (!preview.canImport) throw StateError('Not checked');
 
-    final attempt = _attempt;
+    final attempt = preview._attempt;
+    if (attempt != _attempt) return;
+
     await _session.data.submit(preview._command);
     if (attempt != _attempt) return;
 
-    _attempt = null;
+    _begin(null);
     _state.value = StatementImported(preview.file, preview);
   }
 
   /// Forgets the file.
   void clear() {
-    _attempt = null;
+    _calls++;
+    _begin(null);
     _state.value = const NoStatement();
+  }
+
+  /// Takes the place of the last reading, and forgets its file.
+  T _begin<T extends _Attempt?>(T attempt) {
+    _attempt?.bytes = null;
+    _attempt = attempt;
+
+    return attempt;
   }
 
   Future<void> _read(
@@ -275,17 +307,19 @@ class StatementImport {
     final data = _session.data;
     final bytes = attempt.bytes!;
     final hasPassword = password != null && password.isNotEmpty;
+    final runner = _SharedTimeRunner(_runner, _readTimeout);
     // Then "too large" is about the lines.
     var isUnpacked = false;
     _show(attempt, ReadingStatement(attempt.file));
 
     try {
-      final unpacked = await _unpacker.unpack(bytes, password: password);
+      final unpacked = await ContainerUnpacker(runner)
+          .unpack(bytes, password: password);
       isUnpacked = true;
 
       final templates = await data.statementTemplates.first;
       final template = attempt.templateId == null
-          ? await _matcher.pick(
+          ? await TemplateMatcher(runner).pick(
               [for (final saved in templates) saved.template],
               unpacked,
               fileName: attempt.name,
@@ -304,7 +338,7 @@ class StatementImport {
         );
       }
 
-      final statement = await _parser.parse(
+      final statement = await StatementParser(runner).parse(
         saved.template,
         unpacked,
         currency: currency,
@@ -312,6 +346,7 @@ class StatementImport {
       );
       final preview = StatementPreview._(
         attempt.file,
+        attempt,
         templateId: saved.id,
         statement: statement,
         signature: unpacked.signature,
@@ -366,6 +401,26 @@ class StatementImport {
           false => settings?.secondCurrency,
         } ??
         (throw const DomainError(DomainErrorCode.notFound));
+  }
+}
+
+/// Gives several tasks the time of one.
+class _SharedTimeRunner implements ParseRunner {
+  _SharedTimeRunner(this._runner, this._left);
+
+  final ParseRunner _runner;
+  Duration _left;
+
+  @override
+  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+    if (_left <= Duration.zero) throw const ParseTimeout();
+
+    final watch = Stopwatch()..start();
+    try {
+      return await _runner.run(task, _left);
+    } finally {
+      _left -= watch.elapsed;
+    }
   }
 }
 

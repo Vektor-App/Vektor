@@ -148,7 +148,7 @@ class StatementDates {
 
 /// The rows of a table. One with line breaks has as many cells as the header,
 /// and no line of it is a row of its own.
-/// [width] is that of the header, unless its last column has no name.
+/// [width] is that of the header.
 Iterable<StatementRow> statementRows(
   StatementTemplate template,
   String text, {
@@ -177,12 +177,12 @@ Iterable<StatementRow> statementRows(
   );
 }
 
-/// Of a table, null without a header.
+/// How many columns of a table have a name, null without a header.
 int? headerWidth(StatementTemplate template) => switch (template.header) {
-  final header? => tableRows(
-    header,
-    template.separator!.character,
-  ).firstOrNull?.cells.length,
+  final header? => filledWidth(
+    tableRows(header, template.separator!.character).firstOrNull?.cells ??
+        const [],
+  ),
   null => null,
 };
 

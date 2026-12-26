@@ -226,10 +226,14 @@ class _Reading {
     final text => phrase(text),
   };
 
-  /// The cells of a table that has a header.
-  late int? _width = _template.fileType == StatementFileType.csv
+  /// The names in the header of a table. Null without a header, as in a PDF.
+  late final _width = _template.fileType == StatementFileType.csv
       ? headerWidth(_template)
       : null;
+
+  /// The most cells of a row that can be in their columns, also empty ones at
+  /// the end. Null: any number.
+  int? _maxCells;
 
   /// The texts after [_balanceAfter], each with its row. `isInAmount`: the
   /// number is in the column of the amounts.
@@ -334,22 +338,12 @@ class _Reading {
     final text = decodeTable(bytes, _template.encoding!);
     if (text == null) throw const Unreadable(UnreadableReason.wrongTemplate);
 
-    var (:above, :rows) = _split(text);
+    final (:above, :rows) = _split(text);
     if (above == null && rows.isEmpty) {
       throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
-    if (above != null && rows.any(_isWider)) {
-      final width = rows.map((row) => row.cells.length).reduce(max);
-      final wide = _split(text, width);
-
-      if (wide.rows.every(
-        (row) => row.cells.length == width && !_hasCutAmount(row),
-      )) {
-        (:above, :rows) = wide;
-        _width = width;
-      }
-    }
+    _maxCells = _cellsOf(rows);
 
     for (final row in above ?? const <StatementRow>[]) {
       _findBalance(null, _textOf(row));
@@ -364,10 +358,7 @@ class _Reading {
   }
 
   /// The rows under the header and those above it, null without a header.
-  ({List<StatementRow>? above, List<StatementRow> rows}) _split(
-    String text, [
-    int? width,
-  ]) {
+  ({List<StatementRow>? above, List<StatementRow> rows}) _split(String text) {
     final isHeader = headerTest(
       _template.header ?? '',
       _template.separator!.character,
@@ -375,7 +366,7 @@ class _Reading {
     List<StatementRow>? above;
     var rows = <StatementRow>[];
 
-    for (final row in statementRows(_template, text, width: width ?? _width)) {
+    for (final row in statementRows(_template, text, width: _width)) {
       if (above == null && rows.length < maxRowsToHeader && isHeader(row)) {
         above = rows;
         rows = [];
@@ -389,22 +380,20 @@ class _Reading {
     return (above: above, rows: rows);
   }
 
-  /// An amount without quotes can be in two cells: `-5,50` or `1,234.50`.
-  bool _hasCutAmount(StatementRow row) {
-    if (_template.separator != ColumnSeparator.comma) return false;
-    if (_template.decimal == DecimalSign.comma) return true;
-
-    return [
-      _template.amount,
-      _template.expense,
-      _template.income,
-      _template.balance,
-    ].nonNulls.any(
-      (column) =>
-          _thousands.hasMatch(_cell(row, column)) &&
-          _threeDigits.hasMatch(_cell(row, column + 1)),
-    );
-  }
+  /// Without a header the shortest row with a day tells it. With one an empty
+  /// cell too many moves nothing when the amount is in the last column.
+  int? _cellsOf(List<StatementRow> rows) => switch (_template.header) {
+    null =>
+      rows
+          .where((row) => _dates.read(_cell(row, _template.date)) != null)
+          .map((row) => row.cells.length)
+          .fold(null, (least, count) => min(least ?? count, count)),
+    _ when _template.amount == _width => null,
+    final header => tableRows(
+      header,
+      _template.separator!.character,
+    ).firstOrNull?.cells.length,
+  };
 
   /// What is neither a transaction nor a part of one is not a line: a page has
   /// much more text than its table.
@@ -547,9 +536,10 @@ class _Reading {
         : (amount, null);
   }
 
-  /// Than the header: its cells are not in their columns.
+  /// A separator in a text has moved its cells out of their columns.
   bool _isWider(StatementRow row) =>
-      _width != null && filledWidth(row.cells) > _width!;
+      filledWidth(row.cells) > (_width ?? row.cells.length) ||
+      row.cells.length > (_maxCells ?? row.cells.length);
 
   /// The template says that the row is in another currency.
   bool _isForeign(StatementRow row) =>
@@ -660,5 +650,3 @@ class _Reading {
 final _number = RegExp(r'[+\-−–]? ?(?:\p{Sc} ?)?\d', unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _digit = RegExp(r'\d');
-final _thousands = RegExp(r'^\D*\d{1,3}$');
-final _threeDigits = RegExp(r'^\d{3}(?!\d)');

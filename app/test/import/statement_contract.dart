@@ -594,57 +594,80 @@ void testStatements(
     expect(headless.unparsed, hasLength(2));
   });
 
-  test('a last column without a name is not an extra cell', () async {
-    final statement = await parseRows([
-      '2026-12-01;Shop;-1.00;x',
-      '2026-12-02;"Two rows',
-      'of text";-2.00;y',
-      '2026-12-03;"Not closed;-3.00;x',
-      '2026-12-04;Rent 5";-4.00;x',
-    ]);
-    expect(_brief(statement), [
+  test('an amount is never taken from a cell that has moved', () async {
+    Future<ParsedStatement> of(
+      String separator,
+      String row, {
+      String header = _header,
+      Map<String, Object?> changes = const {},
+    }) {
+      final names = header.replaceAll(';', separator);
+
+      return parse(
+        _with(_table, {
+          'header': names,
+          'separator': switch (separator) {
+            ',' => 'comma',
+            '\t' => 'tab',
+            _ => 'semicolon',
+          },
+          ...changes,
+        }),
+        _file('$names\n$row'),
+      );
+    }
+
+    for (final (separator, row) in [
+      (';', '2026-12-01;Invoice; 12;-23.60'),
+      (',', '2026-12-01,Shop, 5,-23.60'),
+      ('\t', '2026-12-01\tShop\t2\t-23.60'),
+      (';', '2026-12-01;Card;1234;-23.60'),
+      // A cell without a name is not known either.
+      (';', '2026-12-01;Shop;-1.00;x'),
+    ]) {
+      final statement = await of(separator, row);
+      expect(statement.lines, isEmpty, reason: row);
+      expect(_left(statement), [(2, 'extraCells')], reason: row);
+    }
+
+    // The last cells are empty, so only their number tells it.
+    const withNote = '$_header;Note';
+    for (final (header, row) in [
+      (withNote, '2026-12-01;Invoice; 12;-23.60;'),
+      ('$_header;', '2026-12-01;Invoice; 12;-23.60'),
+      ('$withNote;', '2026-12-01;Invoice; 12;-23.60;;'),
+    ]) {
+      final statement = await of(';', row, header: header);
+      expect(statement.lines, isEmpty, reason: row);
+      expect(_left(statement), [(2, 'extraCells')], reason: row);
+    }
+    final income = await of(
+      ';',
+      '2026-12-01;Shop; Ltd;23.60;',
+      header: 'Date;Text;Out;In',
+      changes: {'amount': null, 'sign': null, 'expense': 3, 'income': 4},
+    );
+    expect(_left(income), [(2, 'extraCells')]);
+
+    // Without a header the other rows tell it.
+    final headless = await parse(
+      _with(_table, {'header': null, 'fileName': 'x'}),
+      _file(
+        'Account;EUR\n2026-12-01;Shop;-1.00;\n2026-12-01;Invoice; 12;-23.60;',
+      ),
+    );
+    expect(_brief(headless), [('2026-12-01', -100, 'Shop')]);
+    expect(_left(headless), [(1, 'noAmount'), (3, 'extraCells')]);
+
+    // Nothing has moved here.
+    expect(_brief(await of(';', '2026-12-01;Shop;-1.00;')), [
       ('2026-12-01', -100, 'Shop'),
-      ('2026-12-02', -200, 'Two rows of text'),
-      ('2026-12-03', -300, '"Not closed'),
-      ('2026-12-04', -400, 'Rent 5"'),
     ]);
-    expect(statement.unparsed, isEmpty);
-
-    // One row is different, so nobody knows which cell is too many.
-    expect(
-      _left(
-        await parseRows(['2026-12-01;Shop;-1.00;x', '2026-12-02;A;1;-2.00;x']),
-      ),
-      [(2, 'extraCells'), (3, 'extraCells')],
-    );
-
-    Future<ParsedStatement> commas(
-      List<String> rows, [
-      String decimal = 'point',
-    ]) => parse(
-      _with(_table, {
-        'header': 'Date,Text,Amount',
-        'separator': 'comma',
-        'decimal': decimal,
-      }),
-      _file(['Date,Text,Amount', ...rows].join('\n')),
-    );
     expect(
       _brief(
-        await commas(['2026-12-01,Shop,-1.00,x', '2026-12-01,A 1,-200.00,']),
+        await of(';', '2026-12-01;Shop;-1.00;;', header: '$_header;Note;'),
       ),
-      [('2026-12-01', -100, 'Shop'), ('2026-12-01', -20000, 'A 1')],
-    );
-
-    expect(
-      _brief(await commas(['2026-12-01,A,-1,x', '2026-12-01,B,-2.00,234'])),
-      [('2026-12-01', -100, 'A'), ('2026-12-01', -200, 'B')],
-    );
-    expect(
-      _brief(
-        await parseRows(['2026-12-01;Shop;-1,50;x'], {'decimal': 'comma'}),
-      ),
-      [('2026-12-01', -150, 'Shop')],
+      [('2026-12-01', -100, 'Shop')],
     );
 
     // Without the header of the template a column can have moved.
@@ -654,17 +677,6 @@ void testStatements(
     );
     expect(moved.lines, isEmpty);
     expect(moved.unparsed, hasLength(2));
-
-    // The amount itself can be in two cells.
-    for (final (row, decimal) in [
-      ('2026-12-01,Rent,-1,234.50', 'point'),
-      ('2026-12-01,Rent,-1,234', 'point'),
-      ('2026-12-01,Rent,-5,50', 'comma'),
-    ]) {
-      final cut = await commas([row], decimal);
-      expect(cut.lines, isEmpty, reason: row);
-      expect(_left(cut), [(2, 'extraCells')], reason: row);
-    }
   });
 
   test('the ends of the lines of every system are known', () async {

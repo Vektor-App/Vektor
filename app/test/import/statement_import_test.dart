@@ -490,6 +490,46 @@ void main() {
     expectNothingSent();
   });
 
+  test('S-17k the 30 s are for all of the reading together', () async {
+    await previewText('$_header\n$_line');
+
+    expect(runner.timeouts, hasLength(3));
+    expect(runner.timeouts.first, const Duration(seconds: 30));
+    expect(runner.timeouts[1], lessThan(runner.timeouts[0]));
+    expect(runner.timeouts[2], lessThan(runner.timeouts[1]));
+  });
+
+  test('S-17k no time is left for the choice of a template', () async {
+    import = StatementImport(
+      session(),
+      runner,
+      readTimeout: const Duration(milliseconds: 100),
+    );
+    runner
+      ..shorter = const Duration(seconds: 30)
+      ..before = () async {
+        final watch = Stopwatch()..start();
+        await until(() => watch.elapsed.inMilliseconds > 100);
+      };
+    await previewText('$_header\n$_line');
+
+    expect(now<StatementRefused>().error.params, {'reason': 'timeout'});
+    expect(runner.timeouts, hasLength(1));
+    expectNothingSent();
+  });
+
+  test(
+    'S-17k a choice of a template that takes too long is no answer',
+    () async {
+      runner.before = () async {
+        if (runner.timeouts.length == 2) throw const ParseTimeout();
+      };
+      await previewText('$_header\n$_line');
+
+      expect(now<StatementRefused>().error.params, {'reason': 'timeout'});
+    },
+  );
+
   test('S-17l what comes out of a file is limited too', () async {
     await preview(_fixture('bomb.pdf'), name: 'december.pdf');
 
@@ -715,6 +755,15 @@ void main() {
     }
   });
 
+  test('forgotten before it is read, it is not read', () async {
+    final reading = previewText('$_header\n$_line');
+    import.clear();
+    await reading;
+
+    now<NoStatement>();
+    expect(runner.timeouts, isEmpty);
+  });
+
   test('forgotten while the server answers, it does not come back', () async {
     for (final isOnline in [true, false]) {
       server.beforeAnswer = (request) async {
@@ -751,6 +800,97 @@ void main() {
     await import.retry(templateId: table);
 
     expect(during, isA<ReadingStatement>());
+  });
+
+  group('the account is archived meanwhile:', () {
+    Future<void> archive() async {
+      server.accounts[card]!['status'] = 'archived';
+      server.change();
+      await session().data.accounts.firstWhere((accounts) => accounts.isEmpty);
+    }
+
+    final refused = throwsA(
+      isA<DomainError>().having(
+        (error) => error.code,
+        'code',
+        DomainErrorCode.notFound,
+      ),
+    );
+
+    test('the file that is being read is shown', () async {
+      final held = Completer<void>();
+      runner.before = () => held.future;
+      final first = previewText('$_header\n$_line');
+      await until(() => runner.timeouts.isNotEmpty);
+      await archive();
+
+      await expectLater(
+        preview(utf8.encode('$_header\n$_line'), name: 'second.csv'),
+        refused,
+      );
+      held.complete();
+      await first;
+
+      expect(now<StatementPreview>().file.name, 'december.csv');
+    });
+
+    for (final (name, text, bytes) in [
+      ('a template', 'Day;What', null),
+      ('a password', null, 'password_aes256.pdf'),
+    ]) {
+      test('a file that needs $name can be tried again', () async {
+        await preview(bytes == null ? utf8.encode(text!) : _fixture(bytes));
+        final shown = import.state.value;
+        await archive();
+
+        await expectLater(previewText('$_header\n$_line'), refused);
+        await expectLater(import.retry(password: 'x'), refused);
+        expect(import.state.value, same(shown));
+
+        server.accounts[card]!['status'] = 'active';
+        server.change();
+        await session().data.accounts.firstWhere(
+          (accounts) => accounts.isNotEmpty,
+        );
+        await import.retry(templateId: table);
+        expect(import.state.value, isNot(same(shown)));
+      });
+    }
+  });
+
+  test('a preview that is not shown any more is not sent', () async {
+    await previewText('$_header\n$_line');
+    final old = now<StatementPreview>();
+
+    Future<void> tryOld() async {
+      final sent = server.statements.length;
+      final shown = import.state.value;
+      await import.check(old);
+      await import.confirm(old);
+
+      expect(server.statements, hasLength(sent));
+      expect(importIds(), isEmpty);
+      expect(import.state.value, same(shown));
+    }
+
+    import.clear();
+    await tryOld();
+    await previewText('$_header\n2026-12-05;Other;-5.00');
+    await tryOld();
+    await import.confirm(now<StatementPreview>());
+    expect(importIds(), hasLength(1));
+  });
+
+  test('nothing to import is not sent in spite of a signature', () async {
+    await addTemplate({..._page, 'dateFormat': 'dd/MM/yyyy'});
+    await preview(_changed('rsa.p7s'), name: 'december.p7s');
+    final shown = now<StatementPreview>();
+    expect(shown.isEmpty, isTrue);
+
+    await import.check(shown, importAnyway: true);
+
+    expectNothingSent();
+    expect(import.state.value, same(shown));
   });
 
   test('what is imported is not read again', () async {

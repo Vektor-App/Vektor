@@ -5647,4 +5647,445 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get sourcesAccessLeftText =>
       'Без выбранных приложений ничего не читается. Чтобы забрать доступ, выключите Vektor в списке на телефоне.';
+
+  @override
+  String get statementTitle => 'Импорт выписки';
+
+  @override
+  String get statementEntryText => 'Операции из файла вашего банка';
+
+  @override
+  String get statementChoose => 'Выберите файл из банка';
+
+  @override
+  String get statementFormats =>
+      'CSV, PDF, PDF с вложениями или подписанный файл .p7s. Не больше 20 МБ и 10 000 строк.';
+
+  @override
+  String get statementAccount => 'Операции попадут на счёт';
+
+  @override
+  String get statementChooseFile => 'Выбрать файл';
+
+  @override
+  String get statementPrivacy => 'Файл остаётся на этом устройстве';
+
+  @override
+  String get statementPrivacyText =>
+      'На сервер уходят только операции с их текстами целиком, остаток и имя файла. В них бывают имена и номера счетов.';
+
+  @override
+  String get statementBefore => 'Импортировано раньше';
+
+  @override
+  String statementLines(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count строк',
+      few: '$count строки',
+      one: '$count строка',
+    );
+    return '$date, $_temp0';
+  }
+
+  @override
+  String get statementOffline => 'Импорт заработает, когда появится связь.';
+
+  @override
+  String get statementChange => 'Сменить';
+
+  @override
+  String get statementChangeSpoken => 'Выбрать другой файл';
+
+  @override
+  String get statementReading => 'Читаем файл';
+
+  @override
+  String get statementReadingText => 'Большой файл может занять до минуты.';
+
+  @override
+  String get statementCancel => 'Отменить';
+
+  @override
+  String get statementPassword => 'Пароль файла';
+
+  @override
+  String get statementPasswordHint =>
+      'Он не сохраняется: его вводят при каждом импорте.';
+
+  @override
+  String get statementPasswordWrong => 'Неверный пароль. Ничего не записано.';
+
+  @override
+  String get statementPasswordMissing => 'Введите пароль.';
+
+  @override
+  String get statementPasswordOpen => 'Открыть файл';
+
+  @override
+  String get statementNoTemplate => 'Ни один шаблон не подошёл к файлу';
+
+  @override
+  String get statementNoTemplateText => 'Выберите, по какому его прочитать.';
+
+  @override
+  String get statementNoTemplates =>
+      'Шаблон говорит, в каком столбце дата, сумма и название. Для выписок у вас пока нет ни одного.';
+
+  @override
+  String get statementTooLarge =>
+      'Файл слишком большой: не больше 20 МБ и 10 000 строк, выгрузите период короче';
+
+  @override
+  String get statementNothing => 'Ничего не записано.';
+
+  @override
+  String statementUnreadable(String reason) {
+    return 'Не удалось прочитать файл: $reason';
+  }
+
+  @override
+  String get statementReasonTooLarge => 'внутри слишком много данных';
+
+  @override
+  String get statementReasonTimeout => 'чтение идёт слишком долго';
+
+  @override
+  String get statementReasonDamaged => 'он повреждён';
+
+  @override
+  String get statementReasonFailed => 'приложение не смогло его открыть';
+
+  @override
+  String get statementReasonProtection => 'приложение не знает такой защиты';
+
+  @override
+  String get statementReasonNoContent => 'в нём есть подпись, но нет выписки';
+
+  @override
+  String get statementReasonTemplate => 'шаблон для другого файла';
+
+  @override
+  String statementAlready(String date) {
+    return 'Этот файл уже импортирован: $date';
+  }
+
+  @override
+  String get statementAlreadyText => 'Новых операций не появится.';
+
+  @override
+  String get statementSignature => 'Подпись неверна';
+
+  @override
+  String get statementSignatureText =>
+      'Файл могли изменить после того, как банк его подписал.';
+
+  @override
+  String get statementUnverified => 'Подпись нельзя проверить';
+
+  @override
+  String get statementSignatureUnknown => 'Приложение не знает такой подписи.';
+
+  @override
+  String get statementSignatureWeak => 'Она старого вида, её можно подделать.';
+
+  @override
+  String get statementSignatureNobody => 'В файле не сказано, чья это подпись.';
+
+  @override
+  String get statementSignatureNone =>
+      'Файл выглядит как подписанный, но подписи в нём нет.';
+
+  @override
+  String get statementAnyway => 'Импортировать всё равно';
+
+  @override
+  String get statementCheck => 'Проверьте выписку';
+
+  @override
+  String get statementChecking => 'Проверяем';
+
+  @override
+  String statementRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'строк прочитано',
+      few: 'строки прочитаны',
+      one: 'строка прочитана',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementUnread => 'не прочитано';
+
+  @override
+  String statementPeriod(String account, String from, String to) {
+    return '$account, $from – $to';
+  }
+
+  @override
+  String statementTotal(String amount) {
+    return 'Итого $amount';
+  }
+
+  @override
+  String statementNew(int count) {
+    return 'Новые $count';
+  }
+
+  @override
+  String statementNewNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Они будут записаны. $count из них будут ждать в «Разборе».',
+      few: 'Они будут записаны. $count из них будут ждать в «Разборе».',
+      one: 'Они будут записаны. $count из них будет ждать в «Разборе».',
+      zero: 'Они будут записаны.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementNoNew => 'Нового в файле нет.';
+
+  @override
+  String statementKnown(int count) {
+    return 'Известные $count';
+  }
+
+  @override
+  String get statementKnownNote =>
+      'Они уже записаны и второй раз не добавятся.';
+
+  @override
+  String statementSame(int count) {
+    return 'Повтор? $count';
+  }
+
+  @override
+  String get statementSameNote =>
+      'Они похожи на операции, которые уже есть. После импорта скажите в «Разборе», одно ли это и то же.';
+
+  @override
+  String statementHold(int count) {
+    return 'Была блокировка $count';
+  }
+
+  @override
+  String get statementHoldNote =>
+      'Банк раньше блокировал эти деньги, а теперь списал. После импорта скажите в «Разборе», одно ли это и то же.';
+
+  @override
+  String statementMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Показать ещё $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementLeftOut => 'Не прочитано, импортировано не будет';
+
+  @override
+  String statementLine(int number, String reason) {
+    return 'строка $number: $reason';
+  }
+
+  @override
+  String get statementLineNoAmount => 'нет суммы';
+
+  @override
+  String get statementLineZero => 'сумма 0';
+
+  @override
+  String get statementLineCurrency => 'другая валюта';
+
+  @override
+  String get statementLineNoDate => 'дата не распознана';
+
+  @override
+  String get statementLineCells => 'столбцы в строке сбились, сумма непонятна';
+
+  @override
+  String get statementLineBalance =>
+      'остаток после неё не сходится, сумма может быть неверной';
+
+  @override
+  String get statementLineFuture => 'дата в будущем';
+
+  @override
+  String statementBalance(String date, String amount) {
+    return 'Остаток на конец $date: $amount';
+  }
+
+  @override
+  String get statementBalanceNote =>
+      'Если это самый свежий остаток счёта, приложение считает от него. Разница, которую оно не может объяснить, уйдёт в повседневные траты, а большая – в «Разбор».';
+
+  @override
+  String get statementNoBalance => 'Остатка в файле нет';
+
+  @override
+  String get statementNoBalanceNote =>
+      'Деньги на счёте изменятся только на новые операции, которые позже его последнего остатка.';
+
+  @override
+  String get statementImport => 'Импортировать';
+
+  @override
+  String get statementImportRest => 'Импортировать остальное';
+
+  @override
+  String get statementImporting => 'Импортируем';
+
+  @override
+  String get statementMaybe =>
+      'Выписка, возможно, уже импортирована. Повторите: дважды ничего не запишется.';
+
+  @override
+  String get statementLeave => 'Выписка, возможно, уже импортирована';
+
+  @override
+  String get statementLeaveText =>
+      'Когда появится связь, поищите файл в «Импортировано раньше».';
+
+  @override
+  String get statementEmpty => 'Импортировать нечего';
+
+  @override
+  String get statementEmptyText => 'Шаблон не нашёл в этом файле операций.';
+
+  @override
+  String get statementAllIncome => 'Все суммы – доходы';
+
+  @override
+  String get statementAllIncomeText =>
+      'Если здесь были расходы, шаблон читает файл неверно: не импортируйте его.';
+
+  @override
+  String statementStatus(String name) {
+    return 'В файле есть столбец «$name»';
+  }
+
+  @override
+  String get statementStatusText =>
+      'Приложение его не учитывает: каждая строка импортируется как завершённая операция. Проверьте, что среди них нет отклонённых и незавершённых.';
+
+  @override
+  String get statementOthers => 'В файле несколько выписок';
+
+  @override
+  String get statementOthersText => 'Прочитана только первая.';
+
+  @override
+  String get statementNoYear => 'В датах файла нет года';
+
+  @override
+  String get statementNoYearText =>
+      'Приложение берёт последний подходящий год. Если выписка старше, не импортируйте её.';
+
+  @override
+  String get statementDone => 'Импорт завершён';
+
+  @override
+  String statementRecorded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Записано $count операций',
+      few: 'Записаны $count операции',
+      one: 'Записана $count операция',
+      zero: 'Новых операций нет',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementKnownDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count уже были записаны.',
+      few: '$count уже были записаны.',
+      one: '$count уже была записана.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementDoneText => 'Они видны в истории счёта.';
+
+  @override
+  String statementReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count операций ждут разбора',
+      few: '$count операции ждут разбора',
+      one: '$count операция ждёт разбора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementReviewSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count возможных повторов ждут разбора',
+      few: '$count возможных повтора ждут разбора',
+      one: '$count возможный повтор ждёт разбора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementReviewHold(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count блокировок и их списания ждут разбора',
+      few: '$count блокировки и их списания ждут разбора',
+      one: '$count блокировка и её списание ждут разбора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementBalanceOn(String date) {
+    return 'Остаток на $date';
+  }
+
+  @override
+  String get statementUnreadLines => 'Строк не прочитано';
+
+  @override
+  String get statementToFeed => 'К ленте';
+
+  @override
+  String get statementAgain => 'Импортировать другой файл';
+
+  @override
+  String statementSizeKb(int size) {
+    return '$size КБ';
+  }
+
+  @override
+  String statementSizeMb(int size) {
+    return '$size МБ';
+  }
+
+  @override
+  String get statementSaved => 'Что сервер сохранит при импорте';
+
+  @override
+  String statementSavedText(String name) {
+    return 'Тексты этих строк как вы их видите, и с именами, и с номерами счетов, номера операций из банка, остаток и имя файла «$name».';
+  }
 }

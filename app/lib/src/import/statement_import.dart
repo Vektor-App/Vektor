@@ -316,6 +316,8 @@ class StatementImport {
       final unpacked = await ContainerUnpacker(runner)
           .unpack(bytes, password: password);
       isUnpacked = true;
+      // After the end of the session the database is closed.
+      if (attempt != _attempt) return;
 
       final templates = await data.statementTemplates.first;
       final template = attempt.templateId == null

@@ -265,6 +265,13 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-13_Sources_source`: "Save" is under the fields, and with the first account or another template the saved notifications are read at once. "Warn if silent for" comes with phase 53.
 - `UC-13_Sources_not_android`: without "Import a statement", which comes with phase 57.
 - `UC-2_Setup_notifications`: the last of 5 steps on Android; when the connection is left, it waits there with "Skip".
+- `UC-16_Import_*`: opened from "More". Above "Choose a file" stands the account that the transactions go to, that of the last transaction at first; with one account it cannot be changed. Under it is what goes to the server and the last 5 imported files. Until the accounts are read, nothing is said about them and the button is disabled; the same for the templates when none fits.
+- `UC-16_Import_reading`: the bar does not say how much is left, and there is no number of lines: the app does not know them. "Cancel" goes back.
+- `UC-16_Import_template`, `UC-16_Import_password`: the card of the file has its size and the account. "Create a template" and "Fix the template" come with the form for statements.
+- `UC-16_Import_preview`, `UC-16_Import_not_read`: a kind without lines has no chip, and "Was on hold 1" stands instead of an arrow. Under the chips a line says what will become of the chosen ones; "to review" marks the lines above the threshold. 8 lines are shown, then 100 more at a time, each with its whole text. There is no chip and no page for what is not read: these lines are on the same screen with the number, the reason and the text. A block says what the server saves: the texts as they are seen, with names and account numbers, the balance and the name of the file. Another one says what the balance changes. From 828 wide the lines are on the right.
+- `UC-16_Import_preview` (no mock-up): a yellow block says what a template can read wrongly without a word: every amount is an income, the table has a column with a status, several statements are in the file, or its dates have no year. A date of another year has the year.
+- `UC-16_Import_already`: the same when another device has imported the file after the preview.
+- `UC-16_Import_done`: leads to the review by its kinds, and to the feed. When the answer to an import was lost, "back" asks first, and the import can be sent again: it is recorded once.
 
 ## Known gaps
 

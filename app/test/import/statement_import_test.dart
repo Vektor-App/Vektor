@@ -788,6 +788,14 @@ void main() {
     expect(runner.timeouts, isEmpty);
   });
 
+  test('forgotten while it is unpacked, nothing more is read', () async {
+    runner.before = () async => import.clear();
+    await previewText('$_header\n$_line');
+
+    now<NoStatement>();
+    expect(runner.timeouts, hasLength(1));
+  });
+
   test('forgotten while the server answers, it does not come back', () async {
     for (final isOnline in [true, false]) {
       server.beforeAnswer = (request) async {

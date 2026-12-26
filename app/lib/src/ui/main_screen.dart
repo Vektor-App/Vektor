@@ -83,6 +83,7 @@ class _MainScreenState extends State<MainScreen> {
           session: session,
           settings: settings,
           onReview: () => _handleSelect(1),
+          onFeed: () => _handleSelect(0),
         ),
       },
     );

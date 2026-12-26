@@ -432,7 +432,25 @@ void testStatements(
     );
 
     expect(_brief(statement), [('2026-12-01', -100, 'Shop')]);
+    expect(statement.hasOtherFiles, isFalse);
   });
+
+  test(
+    'of several files with the header one is read, and that is told',
+    () async {
+      PlainFile file(String text) => PlainFile(
+        '$text.csv',
+        utf8.encode('$_header\n2026-12-01;$text;-1.00'),
+      );
+      final statement = await parse(
+        _with(_table),
+        Unpacked([file('Main'), file('Savings')], SignatureCheck.none),
+      );
+
+      expect(_brief(statement), [('2026-12-01', -100, 'Main')]);
+      expect(statement.hasOtherFiles, isTrue);
+    },
+  );
 
   test('without its header a table is read from the first row', () async {
     final rows = List.filled(100, '2026-12-01;Shop;-1.00').join('\n');

@@ -4004,5 +4004,292 @@
   "sourcesNoAccess": "No access",
   "sourcesSavedNoAccess": "Saved. Vektor has no access to notifications",
   "sourcesAccessLeft": "Vektor still has access to notifications",
-  "sourcesAccessLeftText": "Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone."
+  "sourcesAccessLeftText": "Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.",
+  "statementTitle": "Import a statement",
+  "statementEntryText": "Transactions from a file of your bank",
+  "statementChoose": "Choose the file from your bank",
+  "statementFormats": "CSV, PDF, PDF with attachments or a signed .p7s file. At most 20 MB and 10,000 lines.",
+  "statementAccount": "Transactions go to the account",
+  "statementChooseFile": "Choose a file",
+  "statementPrivacy": "The file stays on this device",
+  "statementPrivacyText": "Only transactions with their whole texts, the balance and the file name go to the server. There can be names and account numbers in them.",
+  "statementBefore": "Imported before",
+  "statementLines": "{date}, {count, plural, =1{1 line} other{{count} lines}}",
+  "@statementLines": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementOffline": "Import works when the connection is back.",
+  "statementChange": "Change",
+  "statementChangeSpoken": "Choose another file",
+  "statementReading": "Reading the file",
+  "statementReadingText": "A large file can take up to a minute.",
+  "statementCancel": "Cancel",
+  "statementPassword": "Password of the file",
+  "statementPasswordHint": "It is not saved: you enter it for each import.",
+  "statementPasswordWrong": "Wrong password. Nothing was recorded.",
+  "statementPasswordMissing": "Enter the password.",
+  "statementPasswordOpen": "Open the file",
+  "statementNoTemplate": "No template fits this file",
+  "statementNoTemplateText": "Choose the one to read it with.",
+  "statementNoTemplates": "A template says in which column the date, the amount and the name are. You have none for statements yet.",
+  "statementTooLarge": "File too large: at most 20 MB and 10,000 lines, export a shorter period",
+  "statementNothing": "Nothing was recorded.",
+  "statementUnreadable": "Could not read the file: {reason}",
+  "@statementUnreadable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "statementReasonTooLarge": "there is too much inside it",
+  "statementReasonTimeout": "it takes too long",
+  "statementReasonDamaged": "it is damaged",
+  "statementReasonFailed": "the app could not open it",
+  "statementReasonProtection": "the app does not know this kind of protection",
+  "statementReasonNoContent": "there is a signature in it, but no statement",
+  "statementReasonTemplate": "the template is for another file",
+  "statementAlready": "This file was already imported on {date}",
+  "@statementAlready": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "statementAlreadyText": "No new transactions will appear.",
+  "statementSignature": "Signature invalid",
+  "statementSignatureText": "The file may have been changed after the bank signed it.",
+  "statementUnverified": "The signature cannot be checked",
+  "statementSignatureUnknown": "The app does not know this kind of signature.",
+  "statementSignatureWeak": "It is of an old kind that can be forged.",
+  "statementSignatureNobody": "The file does not say whose signature it is.",
+  "statementSignatureNone": "The file looks like a signed one, but nobody has signed it.",
+  "statementAnyway": "Import anyway",
+  "statementCheck": "Check the statement",
+  "statementChecking": "Checking",
+  "statementRead": "{count, plural, =1{line read} other{lines read}}",
+  "@statementRead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementUnread": "not read",
+  "statementPeriod": "{account}, {from} to {to}",
+  "@statementPeriod": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "statementTotal": "Total {amount}",
+  "@statementTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementNew": "New {count}",
+  "@statementNew": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementNewNote": "{count, plural, =0{They will be recorded.} =1{They will be recorded. 1 of them will wait in “Review”.} other{They will be recorded. {count} of them will wait in “Review”.}}",
+  "@statementNewNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementNoNew": "There is nothing new in the file.",
+  "statementKnown": "Known {count}",
+  "@statementKnown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementKnownNote": "They were recorded before and will not be added again.",
+  "statementSame": "Same? {count}",
+  "@statementSame": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSameNote": "They look like transactions that you have already. After the import say in “Review” whether they are the same.",
+  "statementHold": "Was on hold {count}",
+  "@statementHold": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementHoldNote": "The bank held this money before and has posted it now. After the import say in “Review” whether it is the same.",
+  "statementMore": "{count, plural, other{Show {count} more}}",
+  "@statementMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementLeftOut": "Not read, will be left out",
+  "statementLine": "line {number}: {reason}",
+  "@statementLine": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "statementLineNoAmount": "no amount",
+  "statementLineZero": "the amount is 0",
+  "statementLineCurrency": "another currency",
+  "statementLineNoDate": "date not recognized",
+  "statementLineCells": "the columns have moved, so the amount is not clear",
+  "statementLineBalance": "the balance after it does not match, the amount can be wrong",
+  "statementLineFuture": "the date is in the future",
+  "statementBalance": "Balance at the end of {date}: {amount}",
+  "@statementBalance": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statementBalanceNote": "If it is the newest balance of the account, the app counts from it. A difference that it cannot explain goes to everyday spending, a large one to “Review”.",
+  "statementNoBalance": "There is no balance in the file",
+  "statementNoBalanceNote": "What is on the account changes only by new transactions that are later than its last balance.",
+  "statementImport": "Import",
+  "statementImportRest": "Import the rest",
+  "statementImporting": "Importing",
+  "statementMaybe": "The statement may have been imported already. Try again: nothing will be recorded twice.",
+  "statementLeave": "The statement may have been imported already",
+  "statementLeaveText": "When there is a connection, look for the file in “Imported before”.",
+  "statementEmpty": "Nothing to import",
+  "statementEmptyText": "The template has found no transactions in this file.",
+  "statementAllIncome": "Every amount is an income",
+  "statementAllIncomeText": "If something was spent here, the template reads the file wrongly: do not import it.",
+  "statementStatus": "The file has the column “{name}”",
+  "@statementStatus": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statementStatusText": "The app does not look at it: every line is imported as a finished transaction. Check that none of them was declined or is still waiting.",
+  "statementOthers": "There are several statements in the file",
+  "statementOthersText": "Only the first one was read.",
+  "statementNoYear": "The dates in the file have no year",
+  "statementNoYearText": "The app takes the last year that fits. If the statement is older, do not import it.",
+  "statementDone": "Import finished",
+  "statementRecorded": "{count, plural, =0{No new transactions} =1{1 transaction recorded} other{{count} transactions recorded}}",
+  "@statementRecorded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementKnownDone": "{count, plural, =1{1 was known already.} other{{count} were known already.}}",
+  "@statementKnownDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementDoneText": "You see them in the history of the account.",
+  "statementReview": "{count, plural, =1{1 transaction to review} other{{count} transactions to review}}",
+  "@statementReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementReviewSame": "{count, plural, =1{1 possible duplicate to review} other{{count} possible duplicates to review}}",
+  "@statementReviewSame": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementReviewHold": "{count, plural, =1{1 hold and its posting to review} other{{count} holds and their postings to review}}",
+  "@statementReviewHold": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementBalanceOn": "Balance on {date}",
+  "@statementBalanceOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "statementUnreadLines": "Lines not read",
+  "statementToFeed": "To the feed",
+  "statementAgain": "Import another file",
+  "statementSizeKb": "{size} KB",
+  "@statementSizeKb": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSizeMb": "{size} MB",
+  "@statementSizeMb": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "statementSaved": "What the server saves with the import",
+  "statementSavedText": "The texts of these lines as you see them, also with names and account numbers, the numbers that the bank gives them, the balance and the file name “{name}”.",
+  "@statementSavedText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

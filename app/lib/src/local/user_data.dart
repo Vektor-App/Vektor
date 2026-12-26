@@ -10,6 +10,7 @@ import 'account_transaction.dart';
 import 'confirmed_payout.dart';
 import 'deviation.dart';
 import 'duplicate.dart';
+import 'imported_file.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
 import 'original_notification.dart';
@@ -154,6 +155,14 @@ class UserData {
   /// How statements are read, in no order.
   late final Stream<List<SavedStatementTemplate>> statementTemplates = _db
       .watchRows(_db.templates, readStatementTemplateRow);
+
+  /// The files that were imported, the last one first.
+  late final Stream<List<ImportedFile>> imports = _db
+      .watchRows(_db.imports, readImportedFile)
+      .map(
+        (files) =>
+            [...files]..sort((a, b) => b.importedAt.compareTo(a.importedAt)),
+      );
 
   /// The apps that the devices of the user read, in no order.
   late final Stream<List<NotificationSource>> notificationSources = _db

@@ -183,6 +183,46 @@ test('a PDF with a password opens in a worker of the build', async ({
   });
 });
 
+test('a statement in a PDF is imported in workers of the build', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  const { result } = (await parse(
+    page,
+    { type: 'unpack', password: 'пароль-1' },
+    statement,
+  )) as { result: { files: { pages?: unknown }[] } };
+  const answer = await parse(page, {
+    type: 'statement',
+    template: {
+      kind: 'statement',
+      fileType: 'pdf',
+      header: 'Grocery store',
+      columnStarts: [40, 140, 380],
+      decimal: 'point',
+      dateFormat: 'yyyy-MM-dd',
+      date: 1,
+      description: [2],
+      amount: 3,
+      sign: 'minusIsExpense',
+    },
+    unpacked: result.files.filter((file) => file.pages),
+    currency: 'EUR',
+    today: '2026-12-20',
+  });
+
+  expect(answer).toMatchObject({
+    result: {
+      lines: [
+        [1, -2360, '2026-12-01', 'Grocery store', null, 'Grocery store'],
+        [2, 150000, '2026-12-02', null, null, '1 500.00'],
+      ],
+      unparsed: [],
+    },
+  });
+});
+
 test('pdfium that does not load is an answer, not a wait', async ({ page }) => {
   await page.context().route('**/pdfium.wasm', (route) => route.abort());
   await page.goto('/');

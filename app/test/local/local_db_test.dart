@@ -891,6 +891,19 @@ void main() {
       expect(await db.select(db.sessions).get(), isEmpty);
     });
 
+    test('from the version without the imports', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE imports')
+        ..execute('PRAGMA user_version = 14')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      expect(await db.select(db.imports).get(), isEmpty);
+    });
+
     test('from the version without the notifications', () async {
       await fill();
       sqlite3.open(file.path)

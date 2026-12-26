@@ -148,9 +148,13 @@ class StatementDates {
 
 /// The rows of a table. One with line breaks has as many cells as the header,
 /// and no line of it is a row of its own.
-Iterable<StatementRow> statementRows(StatementTemplate template, String text) {
+/// [width] is that of the header, unless its last column has no name.
+Iterable<StatementRow> statementRows(
+  StatementTemplate template,
+  String text, {
+  required int? width,
+}) {
   final separator = template.separator!.character;
-  final width = headerWidth(template);
   // Only whether it is a date.
   final dates = StatementDates(template.dateFormat, LocalDate(9999, 12, 31));
 

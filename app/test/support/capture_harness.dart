@@ -69,6 +69,9 @@ class RecordingClient extends http.BaseClient {
 
   final sent = <SentRequest>[];
 
+  /// The next answer from this path does not come, after everything is done.
+  String? losesAnswer;
+
   /// Runs before each request goes out.
   Future<void> Function(http.BaseRequest request)? before;
 
@@ -91,7 +94,14 @@ class RecordingClient extends http.BaseClient {
     await before?.call(request);
     sent.add(SentRequest(request));
 
-    return _client.send(request);
+    final response = await _client.send(request);
+    if (losesAnswer == request.url.path) {
+      losesAnswer = null;
+      await response.stream.drain<void>();
+      throw http.ClientException('Connection reset');
+    }
+
+    return response;
   }
 
   @override

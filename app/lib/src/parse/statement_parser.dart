@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:vektor_core/vektor_core.dart';
@@ -226,13 +227,16 @@ class _Reading {
   };
 
   /// The cells of a table that has a header.
-  late final _width = _template.fileType == StatementFileType.csv
+  late int? _width = _template.fileType == StatementFileType.csv
       ? headerWidth(_template)
       : null;
 
   /// The texts after [_balanceAfter], each with its row. `isInAmount`: the
   /// number is in the column of the amounts.
   final _balanceTexts = <({_Record? record, String text, bool isInAmount})>[];
+
+  /// Something on the pages is in the columns of the template.
+  var _hasCells = false;
 
   ParsedStatement read(List<UnpackedFile> files) {
     final file =
@@ -310,8 +314,11 @@ class _Reading {
       );
     }
 
-    // The columns are somewhere else then.
-    if (file is PdfFile && lines.isEmpty && unparsed.isEmpty) {
+    // The columns are somewhere else then. A month can have only a balance.
+    if (file is PdfFile &&
+        lines.isEmpty &&
+        unparsed.isEmpty &&
+        (balance == null || !_hasCells)) {
       throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
@@ -327,27 +334,25 @@ class _Reading {
     final text = decodeTable(bytes, _template.encoding!);
     if (text == null) throw const Unreadable(UnreadableReason.wrongTemplate);
 
-    final separator = _template.separator!.character;
-    final isHeader = headerTest(_template.header ?? '', separator);
-    final rows = <StatementRow>[];
-    var isBelow = false;
-
-    for (final row in statementRows(_template, text)) {
-      if (!isBelow && rows.length < maxRowsToHeader && isHeader(row)) {
-        for (final above in rows) {
-          _findBalance(null, _textOf(above));
-        }
-        rows.clear();
-        isBelow = true;
-        continue;
-      }
-
-      rows.add(row);
-      _checkCount(rows.length);
+    var (:above, :rows) = _split(text);
+    if (above == null && rows.isEmpty) {
+      throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
-    if (!isBelow && rows.isEmpty) {
-      throw const Unreadable(UnreadableReason.wrongTemplate);
+    if (above != null && rows.any(_isWider)) {
+      final width = rows.map((row) => row.cells.length).reduce(max);
+      final wide = _split(text, width);
+
+      if (wide.rows.every(
+        (row) => row.cells.length == width && !_hasCutAmount(row),
+      )) {
+        (:above, :rows) = wide;
+        _width = width;
+      }
+    }
+
+    for (final row in above ?? const <StatementRow>[]) {
+      _findBalance(null, _textOf(row));
     }
 
     final records = [for (final row in rows) _recordOf(row)];
@@ -356,6 +361,49 @@ class _Reading {
     }
 
     return records;
+  }
+
+  /// The rows under the header and those above it, null without a header.
+  ({List<StatementRow>? above, List<StatementRow> rows}) _split(
+    String text, [
+    int? width,
+  ]) {
+    final isHeader = headerTest(
+      _template.header ?? '',
+      _template.separator!.character,
+    );
+    List<StatementRow>? above;
+    var rows = <StatementRow>[];
+
+    for (final row in statementRows(_template, text, width: width ?? _width)) {
+      if (above == null && rows.length < maxRowsToHeader && isHeader(row)) {
+        above = rows;
+        rows = [];
+        continue;
+      }
+
+      rows.add(row);
+      _checkCount(rows.length);
+    }
+
+    return (above: above, rows: rows);
+  }
+
+  /// An amount without quotes can be in two cells: `-5,50` or `1,234.50`.
+  bool _hasCutAmount(StatementRow row) {
+    if (_template.separator != ColumnSeparator.comma) return false;
+    if (_template.decimal == DecimalSign.comma) return true;
+
+    return [
+      _template.amount,
+      _template.expense,
+      _template.income,
+      _template.balance,
+    ].nonNulls.any(
+      (column) =>
+          _thousands.hasMatch(_cell(row, column)) &&
+          _threeDigits.hasMatch(_cell(row, column + 1)),
+    );
   }
 
   /// What is neither a transaction nor a part of one is not a line: a page has
@@ -368,6 +416,7 @@ class _Reading {
 
     for (final place in pageRows(pages, _template.columnStarts!)) {
       final record = _recordOf(place.row);
+      _hasCells |= filledWidth(place.row.cells) > 0;
       // Also one that cannot be read: it must not get lost.
       final hasAmount = _amountText(place.row).contains(_digit);
       final isLine = record.date != null || hasAmount;
@@ -500,7 +549,7 @@ class _Reading {
 
   /// Than the header: its cells are not in their columns.
   bool _isWider(StatementRow row) =>
-      _width != null && filledWidth(row.cells) > _width;
+      _width != null && filledWidth(row.cells) > _width!;
 
   /// The template says that the row is in another currency.
   bool _isForeign(StatementRow row) =>
@@ -567,11 +616,12 @@ class _Reading {
       if (day.contains(_digit) && !after.hasMatch(day)) return false;
     }
 
-    _balanceTexts.add((
-      record: record,
-      text: text,
-      isInAmount: record != null && _amountText(record.row).contains(_digit),
-    ));
+    final isInAmount =
+        record != null && _amountText(record.row).contains(_digit);
+    // `Transfer to balance; -9.00` is a transaction.
+    if (isInAmount && match.start > 0) return false;
+
+    _balanceTexts.add((record: record, text: text, isInAmount: isInAmount));
 
     return true;
   }
@@ -610,3 +660,5 @@ class _Reading {
 final _number = RegExp(r'[+\-−–]? ?(?:\p{Sc} ?)?\d', unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _digit = RegExp(r'\d');
+final _thousands = RegExp(r'^\D*\d{1,3}$');
+final _threeDigits = RegExp(r'^\d{3}(?!\d)');

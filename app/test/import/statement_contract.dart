@@ -322,6 +322,27 @@ void testStatements(
     }
   });
 
+  test('a page with only a balance is not a wrong file', () async {
+    final statement = await parse(
+      _with(_page, {'balanceAfter': 'Saldo'}),
+      Unpacked([
+        PdfFile(null, [
+          _pageOf([
+            [(150, 'Grocery store')],
+            [(50, 'Saldo on 2026-12-19: 7.00')],
+          ]),
+        ]),
+      ], SignatureCheck.none),
+    );
+
+    expect(statement.lines, isEmpty);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.balance, (
+      amount: Money(700, currencies['EUR']!),
+      date: LocalDate(2026, 12, 19),
+    ));
+  });
+
   test('a month without transactions is not a wrong file', () async {
     final statement = await parse(_with(_table), _file(_header));
 
@@ -513,10 +534,14 @@ void testStatements(
     final few = await parseRows(['2026-12-01;"Shop;-4.00', 'Total 5"']);
     expect(_brief(few), [('2026-12-01', -400, '"Shop')]);
     expect(_left(few), [(3, 'noAmount')]);
-    expect(await left(['2026-12-01;Shop;-1.00;"A note', 'of text"']), [
-      (2, 'extraCells'),
-      (3, 'noAmount'),
-    ]);
+    expect(
+      await left([
+        '2026-12-01;Shop;-3.00',
+        '2026-12-01;Shop;-1.00;"A note',
+        'of text"',
+      ]),
+      [(3, 'extraCells'), (4, 'noAmount')],
+    );
 
     // A row in it, with a day that cannot be read.
     for (final (row, end) in [
@@ -567,6 +592,79 @@ void testStatements(
     );
     expect(headless.lines, isEmpty);
     expect(headless.unparsed, hasLength(2));
+  });
+
+  test('a last column without a name is not an extra cell', () async {
+    final statement = await parseRows([
+      '2026-12-01;Shop;-1.00;x',
+      '2026-12-02;"Two rows',
+      'of text";-2.00;y',
+      '2026-12-03;"Not closed;-3.00;x',
+      '2026-12-04;Rent 5";-4.00;x',
+    ]);
+    expect(_brief(statement), [
+      ('2026-12-01', -100, 'Shop'),
+      ('2026-12-02', -200, 'Two rows of text'),
+      ('2026-12-03', -300, '"Not closed'),
+      ('2026-12-04', -400, 'Rent 5"'),
+    ]);
+    expect(statement.unparsed, isEmpty);
+
+    // One row is different, so nobody knows which cell is too many.
+    expect(
+      _left(
+        await parseRows(['2026-12-01;Shop;-1.00;x', '2026-12-02;A;1;-2.00;x']),
+      ),
+      [(2, 'extraCells'), (3, 'extraCells')],
+    );
+
+    Future<ParsedStatement> commas(
+      List<String> rows, [
+      String decimal = 'point',
+    ]) => parse(
+      _with(_table, {
+        'header': 'Date,Text,Amount',
+        'separator': 'comma',
+        'decimal': decimal,
+      }),
+      _file(['Date,Text,Amount', ...rows].join('\n')),
+    );
+    expect(
+      _brief(
+        await commas(['2026-12-01,Shop,-1.00,x', '2026-12-01,A 1,-200.00,']),
+      ),
+      [('2026-12-01', -100, 'Shop'), ('2026-12-01', -20000, 'A 1')],
+    );
+
+    expect(
+      _brief(await commas(['2026-12-01,A,-1,x', '2026-12-01,B,-2.00,234'])),
+      [('2026-12-01', -100, 'A'), ('2026-12-01', -200, 'B')],
+    );
+    expect(
+      _brief(
+        await parseRows(['2026-12-01;Shop;-1,50;x'], {'decimal': 'comma'}),
+      ),
+      [('2026-12-01', -150, 'Shop')],
+    );
+
+    // Without the header of the template a column can have moved.
+    final moved = await parse(
+      _with(_table),
+      _file('Date;Text;Fee;Amount\n2026-12-01;Shop;5.00;-1.00'),
+    );
+    expect(moved.lines, isEmpty);
+    expect(moved.unparsed, hasLength(2));
+
+    // The amount itself can be in two cells.
+    for (final (row, decimal) in [
+      ('2026-12-01,Rent,-1,234.50', 'point'),
+      ('2026-12-01,Rent,-1,234', 'point'),
+      ('2026-12-01,Rent,-5,50', 'comma'),
+    ]) {
+      final cut = await commas([row], decimal);
+      expect(cut.lines, isEmpty, reason: row);
+      expect(_left(cut), [(2, 'extraCells')], reason: row);
+    }
   });
 
   test('the ends of the lines of every system are known', () async {
@@ -785,6 +883,21 @@ void testStatements(
       amount: Money(800, currencies['EUR']!),
       date: LocalDate(2026, 12, 19),
     ));
+
+    // A number in the column of the amounts is the balance only when the row
+    // begins with the text.
+    final transfer = await parseRows(
+      ['2026-12-01;Shop;-1.00', ';Transfer to Saldo;-9.00'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(transfer.balance, isNull);
+    expect(_left(transfer), [(3, 'noDate')]);
+
+    final inText = await parseRows(
+      ['2026-12-01;Shop;-1.00', 'Your Saldo: 8.00;;'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(inText.balance!.amount.minor, 800);
 
     // What is not taken is shown.
     final two = await parseRows(

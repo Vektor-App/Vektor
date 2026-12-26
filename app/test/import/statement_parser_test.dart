@@ -37,16 +37,18 @@ Future<void> _checkLaw(int seed) async {
   final s = separator.character;
   final point = decimal == DecimalSign.comma ? ',' : '.';
   // Null: it cannot be read.
-  final expected = <String, int?>{};
-  final rows = <String>[];
+  final expected = <String, int?>{'first': 100};
+  // One without an extra cell, else that would be a column without a name.
+  final rows = ['2026-12-01${s}first$s"-1${point}00"'];
   final count = 1 + random.nextInt(12);
   final balanceAt = random.nextInt(2 * count);
 
   for (var i = 0; i < count; i++) {
     final mark = 'mark$i.';
     final minor = 1 + random.nextInt(99999);
-    final amount =
-        '"-${minor ~/ 100}$point${'${minor % 100}'.padLeft(2, '0')}"';
+    final plain = '-${minor ~/ 100}$point${'${minor % 100}'.padLeft(2, '0')}';
+    // Without quotes too: else each quote that is not closed ends in its row.
+    final amount = plain.contains(s) || random.nextBool() ? '"$plain"' : plain;
     const day = '2026-12-01';
     final (row, isRead) = one<(String, bool)>([
       ('$day$s$mark$s$amount', true),
@@ -112,5 +114,9 @@ Future<void> _checkLaw(int seed) async {
   }
   final taken = statement.balance == null ? 0 : 1;
   expect(taken <= (hasBalance ? 1 : 0), isTrue, reason: reason);
-  expect(found.length + taken, count + (hasBalance ? 1 : 0), reason: reason);
+  expect(
+    found.length + taken,
+    1 + count + (hasBalance ? 1 : 0),
+    reason: reason,
+  );
 }

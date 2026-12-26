@@ -15,7 +15,12 @@ class IsolateParseRunner implements ParseRunner {
   static Future<void> _pdfium = Future.value();
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) async {
+    onStart?.call();
     if (!task.usesPdfium) return _run(task, timeout, Completer());
 
     // A call of pdfium cannot be killed, only what comes after it. Until it

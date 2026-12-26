@@ -20,8 +20,11 @@ Uint8List _read(String name) =>
 
 class _FailingRunner implements ParseRunner {
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) =>
-      throw const ParseFailed();
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) => throw const ParseFailed();
 }
 
 void main() {

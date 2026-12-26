@@ -113,10 +113,14 @@ class HeldParseRunner implements ParseRunner {
   Future<void> Function()? before;
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) async {
     await before?.call();
 
-    return const IsolateParseRunner().run(task, timeout);
+    return const IsolateParseRunner().run(task, timeout, onStart: onStart);
   }
 }
 

@@ -412,12 +412,16 @@ class _SharedTimeRunner implements ParseRunner {
   Duration _left;
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) async {
     if (_left <= Duration.zero) throw const ParseTimeout();
 
-    final watch = Stopwatch()..start();
+    final watch = Stopwatch();
     try {
-      return await _runner.run(task, _left);
+      return await _runner.run(task, _left, onStart: watch.start);
     } finally {
       _left -= watch.elapsed;
     }

@@ -63,6 +63,22 @@ void main() {
     },
   );
 
+  test('a task begins when its worker is loaded', () async {
+    final task = NotificationTask(slowTemplate, 'x', currencies['EUR']!);
+    var starts = 0;
+
+    await WorkerParseRunner(_worker)
+        .run(task, const Duration(seconds: 1), onStart: () => starts++);
+    expect(starts, 1);
+
+    await expectLater(
+      WorkerParseRunner(Uri.parse('/parse/no_such_file.js'))
+          .run(task, const Duration(seconds: 1), onStart: () => starts++),
+      throwsA(isA<ParseFailed>()),
+    );
+    expect(starts, 1);
+  });
+
   test('a worker that does not load is a failure, not a wait', () {
     expect(
       WorkerParseRunner(Uri.parse('/parse/no_such_file.js')).run(

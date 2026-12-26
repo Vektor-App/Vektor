@@ -89,12 +89,19 @@ class _OnceReadFile implements PickedFile {
 /// The real one, which a test can hold or hurry.
 class _Runner implements ParseRunner {
   Future<void> Function()? before;
+  Future<void> Function()? loading;
   Duration? shorter;
   final timeouts = <Duration>[];
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) async {
     timeouts.add(timeout);
+    await loading?.call();
+    onStart?.call();
     await before?.call();
 
     return const IsolateParseRunner().run(task, shorter ?? timeout);
@@ -497,6 +504,23 @@ void main() {
     expect(runner.timeouts.first, const Duration(seconds: 30));
     expect(runner.timeouts[1], lessThan(runner.timeouts[0]));
     expect(runner.timeouts[2], lessThan(runner.timeouts[1]));
+  });
+
+  test('S-17k the loading of what reads is not in the 30 s', () async {
+    import = StatementImport(
+      session(),
+      runner,
+      readTimeout: const Duration(milliseconds: 100),
+    );
+    runner
+      ..shorter = const Duration(seconds: 30)
+      ..loading = () async {
+        final watch = Stopwatch()..start();
+        await until(() => watch.elapsed.inMilliseconds > 100);
+      };
+    await previewText('$_header\n$_line');
+
+    expect(now<StatementPreview>().statement.lines, hasLength(1));
   });
 
   test('S-17k no time is left for the choice of a template', () async {
@@ -929,7 +953,7 @@ void main() {
 
   test('a template can be found by the name of the file', () async {
     final named = await addTemplate(
-      {..._table, 'header': null, 'fileName': 'my-bank'}..remove('header'),
+      {..._table, 'columnCount': 3, 'fileName': 'my-bank'}..remove('header'),
     );
     await preview(utf8.encode(_line), name: 'My-Bank-12.csv');
 

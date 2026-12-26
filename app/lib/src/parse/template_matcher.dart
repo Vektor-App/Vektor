@@ -118,7 +118,7 @@ bool hasHeader(StatementTemplate template, UnpackedFile file) {
       return statementRows(
         template,
         text,
-        width: headerWidth(template),
+        width: tableWidth(template),
       ).take(maxRowsToHeader).any(isHeader);
     case PdfFile(:final pages):
       return pageRows(

@@ -42,7 +42,7 @@ Future<void> _checkColumn(int seed) async {
   final s = separator.character;
   String amount(int minor) =>
       '${minor ~/ 100}.${'${minor.abs() % 100}'.padLeft(2, '0')}';
-  int minor() => 101 + random.nextInt(99999);
+  int minor() => 101 + random.nextInt(one([99999, 999999]));
 
   final hasTwo = random.nextBool();
   final names = [
@@ -55,13 +55,24 @@ Future<void> _checkColumn(int seed) async {
       const ['Note', 'Balance'],
     ]),
   ];
-  // Also a separator at the end of every row.
+  // Also a separator at the end of the header or of every row, or no header.
+  final headerEnd = one(['', s]);
   final end = one(['', s]);
+  final hasHeader = random.nextInt(4) > 0;
   final rows = <String>[];
   final expected = <int, int>{};
 
   for (var i = 0; i < 1 + random.nextInt(6); i++) {
     final value = one([-1, 1]) * minor();
+    // Commas between the thousands, without quotes too.
+    final isGrouped = value.abs() >= 100000 && random.nextBool();
+    final cell = switch (amount(hasTwo ? value.abs() : value)) {
+      final text when isGrouped => text.replaceFirstMapped(
+        RegExp(r'\d{3}\.'),
+        (match) => ',${match[0]}',
+      ),
+      final text => text,
+    };
     final text = one([
       ...['Shop', 'Rent 5', 'Ltd', '-7.00'],
       'Invoice$s 12',
@@ -75,24 +86,28 @@ Future<void> _checkColumn(int seed) async {
             '2026-12-01',
             text,
             if (!hasTwo)
-              amount(value)
+              cell
             else ...[
-              if (value < 0) amount(-value) else '',
-              if (value > 0) amount(value) else '',
+              if (value < 0) cell else '',
+              if (value > 0) cell else '',
             ],
             for (final _ in names.skip(hasTwo ? 4 : 3))
               one(['', 'x', amount(minor())]),
           ].join(s) +
           end,
     );
-    if (!text.contains(s)) expected[i + 2] = value;
+    if (!text.contains(s) && !(isGrouped && s == ',')) {
+      expected[i + (hasHeader ? 2 : 1)] = value;
+    }
   }
 
-  final header = names.join(s) + end;
+  final header = names.join(s) + headerEnd;
   final statement = await const StatementParser(IsolateParseRunner()).parse(
     StatementTemplate(
       fileType: StatementFileType.csv,
-      header: header,
+      header: hasHeader ? header : null,
+      fileName: 'x',
+      columnCount: hasHeader ? null : names.length,
       encoding: TextEncoding.utf8,
       separator: separator,
       decimal: DecimalSign.point,
@@ -105,7 +120,7 @@ Future<void> _checkColumn(int seed) async {
       income: hasTwo ? 4 : null,
     ),
     Unpacked([
-      PlainFile(null, utf8.encode([header, ...rows].join('\n'))),
+      PlainFile(null, utf8.encode([if (hasHeader) header, ...rows].join('\n'))),
     ], SignatureCheck.none),
     currency: currencies['EUR']!,
     today: LocalDate(2026, 12, 20),

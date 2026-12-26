@@ -21,8 +21,15 @@ class PatientRunner implements ParseRunner {
   const PatientRunner();
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) =>
-      const IsolateParseRunner().run(task, const Duration(hours: 1));
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) => const IsolateParseRunner().run(
+    task,
+    const Duration(hours: 1),
+    onStart: onStart,
+  );
 }
 
 Future<void> openTemplates(

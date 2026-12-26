@@ -111,7 +111,7 @@ void main() {
       'line 51: date not recognized',
       'line 91: another currency',
     ]) {
-      await tester.scrollUntilVisible(find.text(line), 200);
+      await waitFor(tester, find.text(line));
       expect(find.text(line), findsOneWidget);
     }
     expect(await rowsOf(other, 'transactions'), isEmpty);

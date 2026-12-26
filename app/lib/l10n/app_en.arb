@@ -4503,5 +4503,17 @@
   "statementExportText": "The file has only this. Check that there is no name or number of yours in it.",
   "statementTemplateDelete": "Recorded transactions stay. The next statement of this bank will need another template.",
   "statementJsonHint": "The form shows the same template. The number of columns always comes from the file.",
-  "statementFormSample": "Choose a sample file: the number of columns is taken from it."
+  "statementFormSample": "Choose a sample file: the number of columns is taken from it.",
+  "statementTrialColumns": "The file has {now, plural, =1{1 column} other{{now} columns}}, the template was made for {was}",
+  "@statementTrialColumns": {
+    "placeholders": {
+      "now": {
+        "type": "int"
+      },
+      "was": {
+        "type": "int"
+      }
+    }
+  },
+  "statementTrialColumnsText": "If you save it, the template will read files like this one, and may not read the ones before."
 }

@@ -10484,6 +10484,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a sample file: the number of columns is taken from it.'**
   String get statementFormSample;
+
+  /// No description provided for @statementTrialColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has {now, plural, =1{1 column} other{{now} columns}}, the template was made for {was}'**
+  String statementTrialColumns(int now, int was);
+
+  /// No description provided for @statementTrialColumnsText.
+  ///
+  /// In en, this message translates to:
+  /// **'If you save it, the template will read files like this one, and may not read the ones before.'**
+  String get statementTrialColumnsText;
 }
 
 class _AppLocalizationsDelegate

@@ -345,6 +345,7 @@
 | 2026-12-26 | At most 20 commands of one user wait for the one that runs, another one is refused with `loginBusy`. Sign-ins, changes of the password, ends of a session and the first request of a day wait in the same queue without a limit: with one, somebody with a stolen token could keep it full and the user out | orchestrator, to be confirmed by the user | design.md §8 |
 | 2026-12-26 | A template of statements has a name that the user writes: optional in the format, so older ones stay valid, but the form asks for it for a new one. It is not exported. A server without this field refuses a template with a name (`invalidPayload`): it has to be deployed before the app | orchestrator, to be confirmed by the user | design.md §4.3 |
 | 2026-12-26 | The number of columns of a table without a header is taken only from the file, also when the text of a template is edited | orchestrator, to be confirmed by the user | design.md §4.3 |
+| 2026-12-26 | The form fills in the amount, the day, the text and the balance only when nothing else in the file can be them, else it asks. A statement with one column of amounts and a minus is taken as "a minus is an expense": a credit card can mean the opposite, the lines above the form show the sign | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-26 | Without templates a chosen statement opens the form of a new template at once | orchestrator, to be confirmed by the user | ui.md |
 
 ## Open questions

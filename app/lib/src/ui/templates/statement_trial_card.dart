@@ -24,6 +24,7 @@ class StatementTrialCard extends StatefulWidget {
     required this.fileName,
     required this.today,
     required this.isReading,
+    required this.columnsWere,
     required this.onAnother,
     required this.onBalanceOff,
     super.key,
@@ -40,6 +41,9 @@ class StatementTrialCard extends StatefulWidget {
   final String? fileName;
   final LocalDate? today;
   final bool isReading;
+
+  /// How many the saved template has, for a table without a header.
+  final int? columnsWere;
   final VoidCallback onAnother;
   final VoidCallback onBalanceOff;
 
@@ -193,8 +197,14 @@ class _StatementTrialCardState extends State<StatementTrialCard> {
       );
 
   List<Widget> _buildDoubts(AppLocalizations texts, UnreadableReason? reason) {
-    final StatementTrialCard(:trial, :failure, :fileName, :onBalanceOff) =
-        widget;
+    final StatementTrialCard(
+      :trial,
+      :failure,
+      :fileName,
+      :columnsWere,
+      :onBalanceOff,
+    ) = widget;
+    final columns = trial?.fields['columnCount'] as int?;
     final lines = trial?.statement?.lines ?? const [];
     final without = trial?.linesWithoutBalance;
 
@@ -212,6 +222,12 @@ class _StatementTrialCardState extends State<StatementTrialCard> {
           tone: Tone.warn,
           title: texts.statementTrialOther,
           text: texts.statementTrialOtherText,
+        ),
+      if (columns != null && columnsWere != null && columns != columnsWere)
+        WarningBlock(
+          tone: Tone.warn,
+          title: texts.statementTrialColumns(columns, columnsWere),
+          text: texts.statementTrialColumnsText,
         ),
       if (without != null && without > lines.length)
         WarningBlock(

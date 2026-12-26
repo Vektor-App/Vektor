@@ -108,7 +108,9 @@ class StatementTemplateFields extends StatelessWidget {
           LabeledField.choice(
             label: texts.statementFieldType,
             value: '${fields['fileType']}'.toUpperCase(),
-            onTap: types.length < 2 ? null : () => _handleType(context, types),
+            onTap: types.every((type) => type.name == fields['fileType'])
+                ? null
+                : () => _handleType(context, types),
           ),
           if (_isPdf)
             LabeledField(

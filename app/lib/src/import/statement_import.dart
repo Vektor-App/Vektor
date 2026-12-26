@@ -63,9 +63,12 @@ class TemplateNeeded extends ChosenStatement {
 /// [error] is `fileTooLarge`, or `couldNotReadFile` with the name of an
 /// [UnreadableReason] as `reason`.
 class StatementRefused extends ChosenStatement {
-  const StatementRefused(super.file, this.error);
+  const StatementRefused(super.file, this.error, {this.templateId});
 
   final DomainError error;
+
+  /// The one that the file was read with.
+  final String? templateId;
 }
 
 /// What a template for the file is made with. [today] is the day of the user.
@@ -331,6 +334,7 @@ class StatementImport {
     final runner = _SharedTimeRunner(_runner, _readTimeout);
     // Then "too large" is about the lines.
     var isUnpacked = false;
+    String? templateId;
     _show(attempt, ReadingStatement(attempt.file));
 
     try {
@@ -370,6 +374,7 @@ class StatementImport {
         );
       }
 
+      templateId = saved.id;
       final statement = await StatementParser(runner)
           .parse(saved.template, unpacked, currency: currency, today: today);
       final preview = StatementPreview._(
@@ -401,12 +406,16 @@ class StatementImport {
         isUnpacked && error.reason == UnreadableReason.tooLarge
             ? const DomainError(DomainErrorCode.fileTooLarge)
             : _couldNotRead(error.reason),
+        templateId: templateId,
       );
     }
   }
 
-  void _refuse(_Attempt attempt, DomainError error) =>
-      _show(attempt, StatementRefused(attempt.file, error));
+  void _refuse(_Attempt attempt, DomainError error, {String? templateId}) =>
+      _show(
+        attempt,
+        StatementRefused(attempt.file, error, templateId: templateId),
+      );
 
   /// Not when another call has begun since, or after [clear].
   void _show(_Attempt? attempt, ImportState state) {

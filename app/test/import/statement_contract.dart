@@ -984,6 +984,45 @@ void testStatements(
       ], reason: name);
     }
 
+    // An amount is left out, and the balance stands in its place. The bank ends
+    // its rows with a separator.
+    const last5 = {'amount': 4, 'balance': 5, 'balanceLine': 'last'};
+    const two = 'Date;Text;Original;Amount;Balance';
+    const lacking = '2026-12-02;Cafe;-1.00;91.00;';
+    expect(
+      await readRows(two, [
+        '2026-12-01;Rent;-5.00;-5.00;94.00;',
+        '2026-12-01;Shop;-2.00;-2.00;92.00;',
+        lacking,
+      ], last5),
+      [
+        [-500, -200],
+        [(4, 'movedCells')],
+      ],
+    );
+    // Of two rows nobody knows how the bank ends them.
+    expect(
+      await readRows(two, [
+        '2026-12-01;Rent;-5.00;-5.00;92.00;',
+        lacking,
+      ], last5),
+      [
+        <int>[],
+        [(2, 'movedCells'), (3, 'movedCells')],
+      ],
+    );
+    // The same without a balance and a separator.
+    expect(
+      await readRows(
+        'Date;Text;Original;Kind;Amount;Note',
+        ['2026-12-01;Rent;-5.00;Card;-5.00;', '2026-12-02;Cafe;-1.00;Card;12'],
+        {'amount': 5},
+      ),
+      [
+        [-500],
+        [(3, 'movedCells')],
+      ],
+    );
     // The text is left out, although the bank writes two amounts.
     expect(
       await readRows(

@@ -145,8 +145,25 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
   });
 
   void _change(StatementFields fields) {
-    setState(() => _fields = fields);
+    setState(() => _fields = _sample == null ? _withCount(fields) : fields);
     _tryAgain();
+  }
+
+  /// Without a file only that of the saved template is known, and only for a
+  /// table that is read in the same way.
+  StatementFields _withCount(StatementFields fields) {
+    final saved = widget.id == null ? null : widget.template?.toJson();
+    final isSame =
+        saved != null &&
+        fields['header'] == null &&
+        fields['separator'] == saved['separator'] &&
+        fields['encoding'] == saved['encoding'];
+
+    return {
+      for (final MapEntry(:key, :value) in fields.entries)
+        if (key != 'columnCount') key: value,
+      if (isSame) 'columnCount': ?saved['columnCount'],
+    };
   }
 
   /// One reading at a time: a large file takes seconds, and somebody types.
@@ -169,6 +186,8 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
         type: type,
       );
       if (!mounted) return;
+      // It is about the file before: the next reading is of this one.
+      if (sample != _sample) continue;
 
       setState(() {
         _isReading = false;
@@ -255,6 +274,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
     setState(() {
       _sample = sample;
       _tried = null;
+      _newType = null;
     });
     await _tryAgain();
   }
@@ -411,6 +431,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
           fileName: sample?.fileName,
           today: sample?.today,
           isReading: _isReading,
+          columnsWere: id == null ? null : widget.template!.columnCount,
           onAnother: _handleSample,
           onBalanceOff: _handleBalanceOff,
         ),

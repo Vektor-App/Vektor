@@ -428,7 +428,10 @@ class _StatementScreenState extends State<StatementScreen> {
           ],
           [create],
         );
-      case StatementRefused(:final error):
+      case StatementRefused(:final error, :final templateId):
+        final saved = templates
+            ?.where((saved) => saved.id == templateId)
+            .firstOrNull;
         final reason = unreadableReason(error);
         final isAgain =
             reason == UnreadableReason.failed ||
@@ -450,6 +453,11 @@ class _StatementScreenState extends State<StatementScreen> {
           ],
           [
             another,
+            if (reason == UnreadableReason.wrongTemplate && saved != null)
+              SecondaryButton(
+                label: texts.statementFixTemplate,
+                onPressed: isRunning ? null : () => _run(_makeTemplate(saved)),
+              ),
             if (reason == UnreadableReason.wrongTemplate)
               SecondaryButton(
                 label: texts.statementCreateTemplate,

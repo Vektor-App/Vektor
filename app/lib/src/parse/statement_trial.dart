@@ -373,8 +373,7 @@ class _Layout {
       {
         for (final MapEntry(:key, :value) in fields.entries)
           if (key != 'columnCount') key: value,
-        // Only the file tells it: one too many would let cells move.
-        if (header == null) 'columnCount': _widthOf(shown),
+        if (header == null) 'columnCount': _countOf(fields, shown),
       },
       _columnsOf(shown, at < 0 ? null : rows[at]),
       headers: _headersIn(rows),
@@ -462,7 +461,7 @@ class _Layout {
         'encoding': encoding.name,
         'separator': best.separator.name,
         if (header == null) 'columnCount': _widthOf(dated),
-        if (days != null) ..._found(dated, days, currency),
+        if (days != null) ..._found(dated, days, currency, header: header),
       },
       _columnsOf(dated, header),
       headers: _headersIn(rows),
@@ -538,13 +537,17 @@ class _Layout {
   /// In points: wider than between two words.
   static const _gap = 6;
 
-  /// Only what is clear in the rows with a day.
+  /// Only what is clear in the rows with a day. What can be in two columns is
+  /// left to the user: a wrong one reads other amounts without a word.
   static StatementFields _found(
     List<StatementRow> rows,
     _Days days,
-    Currency currency,
-  ) {
-    final width = _widthOf(rows);
+    Currency currency, {
+    StatementRow? header,
+  }) {
+    // Without the names an income can be in a column that most rows do not have.
+    final width = header == null ? _fullWidthOf(rows) : _widthIn(rows, header);
+    final usual = header == null ? _widthOf(rows) : width;
     final cells = [
       for (final row in rows)
         // Another one can have moved cells.
@@ -556,27 +559,66 @@ class _Layout {
     ];
     Iterable<String> texts(int column) =>
         cells.map((row) => row[column - 1]).where((text) => text.isNotEmpty);
+    bool isMostly(int column, bool Function(String text) test) =>
+        texts(column).where(test).length * 2 > texts(column).length;
+
+    final daysIn = {
+      for (var column = 1; column <= width; column++)
+        if (column == days.column || isMostly(column, days.isDay)) column,
+    };
+    // Such as the day of the booking, also when few rows have one.
+    final isDayClear = cells.every(
+      (row) => row.indexed.every(
+        (cell) =>
+            !days.isDay(cell.$2) ||
+            days.format == 'dd.MM' && !daysIn.contains(cell.$1 + 1) ||
+            cell.$2 == row[days.column - 1],
+      ),
+    );
     final rest = [
       for (var column = 1; column <= width; column++)
-        if (texts(column).isNotEmpty &&
-            !texts(column).every((text) => days._dates.read(text) != null))
-          column,
+        if (texts(column).isNotEmpty && !daysIn.contains(column)) column,
     ];
 
     final decimal = _decimalOf([for (final column in rest) ...texts(column)]);
     Money? moneyOf(String text) =>
         decimal == null ? null : statementAmount(text, currency, decimal).money;
+    // Also of another currency, or with a word at it.
     final numbers = [
       for (final column in rest)
-        if (texts(column).every((text) => moneyOf(text) != null) &&
-            texts(column).any(_fraction.hasMatch))
+        if (isMostly(
+          column,
+          (text) =>
+              _fraction.hasMatch(text) ||
+              decimal != null &&
+                  switch (statementAmount(text, currency, decimal)) {
+                    (:final money, :final isOther) => money != null || isOther,
+                  },
+        ))
           column,
     ];
-    final signed = [
+    final amounts = <({int column, Map<int, BalanceLine> balances})>[
       for (final column in numbers)
-        if (texts(column).any((text) => moneyOf(text)!.isNegative)) column,
-    ];
-    final amount = signed.length == 1 ? signed.single : null;
+        if (column <= usual &&
+            texts(column).every((text) => moneyOf(text) != null) &&
+            texts(column).any(_fraction.hasMatch) &&
+            texts(column).any((text) => moneyOf(text)!.isNegative))
+          (
+            column: column,
+            balances: {
+              for (final other in numbers)
+                if (other != column)
+                  other: ?_balanceLine([
+                    for (final row in cells)
+                      (
+                        amount: moneyOf(row[column - 1])?.minor,
+                        balance: moneyOf(row[other - 1])?.minor,
+                      ),
+                  ]),
+            },
+          ),
+    ].where((found) => found.balances.length == numbers.length - 1).toList();
+    final amount = amounts.length == 1 ? amounts.single : null;
     final codes = [
       for (final column in rest)
         if (texts(column).every((text) => currenciesOf(text).isNotEmpty))
@@ -586,34 +628,25 @@ class _Layout {
       for (final column in rest)
         if (!codes.contains(column) &&
             !numbers.contains(column) &&
-            texts(column).where(_letters.hasMatch).length * 2 >= cells.length)
+            texts(column).any(_letters.hasMatch))
           column,
     ];
-    final others = [
-      for (final column in numbers)
-        if (column != amount) column,
-    ];
-    final line = amount == null || others.length != 1
-        ? null
-        : _balanceLine([
-            for (final row in cells)
-              (
-                amount: moneyOf(row[amount - 1])?.minor,
-                balance: moneyOf(row[others.single - 1])?.minor,
-              ),
-          ]);
 
     return {
       'decimal': ?decimal?.name,
       'dateFormat': ?days.format,
-      'date': days.column,
-      if (words.length == 1) 'description': words,
+      if (isDayClear) 'date': days.column,
+      if (words.length == 1 && words.single <= usual) 'description': words,
       if (amount != null) ...{
-        'amount': amount,
+        'amount': amount.column,
         'sign': AmountSign.minusIsExpense.name,
       },
-      if (codes.length == 1) 'currency': codes.single,
-      if (line != null) ...{'balance': others.single, 'balanceLine': line.name},
+      if (codes.length == 1 && codes.single <= usual) 'currency': codes.single,
+      if (amount?.balances.entries.singleOrNull
+          case MapEntry(:final key, :final value)?) ...{
+        'balance': key,
+        'balanceLine': value.name,
+      },
     };
   }
 
@@ -629,23 +662,23 @@ class _Layout {
   }
 
   /// Where the newest balance is, when each balance is the one before it with
-  /// the amount. Null when it is not so.
+  /// the amount. Null when it is not so, or when no amount shows it.
   static BalanceLine? _balanceLine(List<({int? amount, int? balance})> rows) {
     bool follow(Iterable<({int? amount, int? balance})> rows) {
+      var isShown = false;
       int? last;
       for (final (:amount, :balance) in rows) {
         if (amount == null || balance == null) return false;
         if (last != null && last + amount != balance) return false;
 
+        isShown |= last != null && amount != 0;
         last = balance;
       }
 
-      return true;
+      return isShown;
     }
 
-    return rows.length < 2
-        ? null
-        : follow(rows)
+    return follow(rows)
         ? BalanceLine.last
         : follow(rows.reversed)
         ? BalanceLine.first
@@ -703,10 +736,14 @@ class _Layout {
       if (_isHeader(row)) row.text,
   ].take(_maxHeaders).toList();
 
-  static int _usualCells(List<StatementRow> rows) {
+  static int _usualCells(List<StatementRow> rows) =>
+      _mostOf([for (final row in rows) row.cells.length]);
+
+  /// The number that is there most often, the smallest of them.
+  static int _mostOf(List<int> numbers) {
     final counts = <int, int>{};
-    for (final StatementRow(:cells) in rows) {
-      counts[cells.length] = (counts[cells.length] ?? 0) + 1;
+    for (final number in numbers) {
+      counts[number] = (counts[number] ?? 0) + 1;
     }
 
     return counts.entries.fold((key: 0, value: 0), (best, entry) {
@@ -718,26 +755,53 @@ class _Layout {
     }).key;
   }
 
-  /// Up to the last column that is filled in a row with as many cells as most of
-  /// them have: a longer one has moved cells.
-  static int _widthOf(List<StatementRow> rows) {
-    final usual = _usualCells(rows);
+  /// Up to the last column that is filled in most rows, the smaller one when
+  /// there are as many of both: a longer row can have moved cells.
+  static int _widthOf(List<StatementRow> rows) =>
+      _mostOf([for (final row in rows) filledWidth(row.cells)])
+          .clamp(1, maxStatementColumns);
 
-    return rows
-        .where((row) => row.cells.length == usual)
-        .map((row) => filledWidth(row.cells))
-        .fold(1, max)
-        .clamp(1, maxStatementColumns);
+  static int _fullWidthOf(List<StatementRow> rows) => rows
+      .map((row) => filledWidth(row.cells))
+      .fold(1, max)
+      .clamp(1, maxStatementColumns);
+
+  /// Under a [header] a column can be empty in most rows.
+  static int _widthIn(List<StatementRow> rows, StatementRow header) =>
+      max(_widthOf(rows), min(filledWidth(header.cells), maxStatementColumns));
+
+  /// Of a table without a header. Only the file tells it: one column too many
+  /// lets the cells of a row move without a word. More than in most rows there
+  /// are only when the user has chosen such a column.
+  static int _countOf(StatementFields fields, List<StatementRow> rows) {
+    final used = [
+      for (final MapEntry(:key, :value) in fields.entries)
+        if (_columnFields.contains(key))
+          if (value is List<Object?>)
+            ...value.cast<int>()
+          else if (value is int)
+            value,
+    ].fold(1, max);
+
+    return max(_widthOf(rows), min(used, _fullWidthOf(rows)));
   }
+
+  static const _columnFields = {
+    'date',
+    'description',
+    'amount',
+    'expense',
+    'income',
+    'currency',
+    'bankId',
+    'balance',
+  };
 
   static List<StatementColumn> _columnsOf(
     List<StatementRow> rows,
     StatementRow? header,
   ) {
-    final width = min(
-      max(_widthOf(rows), header == null ? 0 : filledWidth(header.cells)),
-      maxStatementColumns,
-    );
+    final width = header == null ? _fullWidthOf(rows) : _widthIn(rows, header);
     String cell(StatementRow row, int i) =>
         i < row.cells.length ? cutText(oneLine(row.cells[i]), 60) : '';
 
@@ -765,6 +829,15 @@ class _Days {
   /// Null when two formats read all of them: 01/02 is the 1st or the 2nd.
   final String? format;
   final StatementDates _dates;
+
+  /// An amount such as 5.12 is one too, when the days have no year.
+  bool isDay(String text) => _formats.any((dates) => dates.read(text) != null);
+
+  late final _formats = [
+    for (final format in statementDateFormats)
+      if (format != 'dd.MM' || this.format == 'dd.MM')
+        StatementDates(format, _lastDay),
+  ];
 
   bool isIn(List<String> cells) =>
       column <= cells.length && _dates.read(cells[column - 1]) != null;

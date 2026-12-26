@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -283,6 +284,145 @@ void main() {
     await app.waitFor(find.text('2 read, 0 not read'));
     await save(app);
     expect(saved(app)['columnCount'], 4);
+  });
+
+  testApp('another number of columns than before is said', (tester, app) async {
+    app.server.addTemplate(_bare);
+    app.parser = const PatientRunner();
+    await openTemplates(app);
+    await app.tap(find.text('december'));
+    await app.tap(find.text('Choose a sample file'));
+    await tester.pumpAndSettle();
+    app.files.next = csv(['2026-12-01;Shop;-1.00;x'], header: '');
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.text('1 read, 0 not read'));
+    expect(
+      find.text('The file has 4 columns, the template was made for 3'),
+      findsOneWidget,
+    );
+
+    await app.tap(find.text('Another sample file'));
+    await tester.pumpAndSettle();
+    app.files.next = csv([
+      '2026-12-01;Shop;-1.00;',
+      '2026-12-02;Invoice; 12;-23.60',
+    ], header: '');
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.text('1 read, 1 not read'));
+    expect(find.textContaining('the template was made for'), findsNothing);
+    await save(app);
+    expect(saved(app)['columnCount'], 3);
+  });
+
+  testApp('the text of a table is read in another way: a file is needed', (
+    tester,
+    app,
+  ) async {
+    app.server.addTemplate(_bare);
+    await openTemplates(app);
+    await app.tap(find.text('december'));
+    await tester.pumpAndSettle();
+    expect(app.canSubmit, isTrue);
+    await app.tap(find.widgetWithText(Chip, 'Text'));
+
+    for (final change in [
+      {'separator': 'comma'},
+      {'encoding': 'windows1250'},
+    ]) {
+      await typeIn(
+        app,
+        'Text of the template',
+        jsonEncode({..._bare, ...change}),
+      );
+      expect(app.canSubmit, isFalse, reason: '$change');
+      expect(find.textContaining('Choose a sample file:'), findsOneWidget);
+    }
+
+    await typeIn(app, 'Text of the template', jsonEncode(_bare));
+    expect(app.canSubmit, isTrue);
+
+    // The names of the columns say it.
+    await typeIn(
+      app,
+      'Text of the template',
+      jsonEncode(
+        {..._bare, 'header': 'Date;Text;Amount'}..remove('columnCount'),
+      ),
+    );
+    expect(app.canSubmit, isTrue);
+  });
+
+  testApp('a template that reads nothing in the file is not saved', (
+    tester,
+    app,
+  ) async {
+    app.server.addTemplate(_bare);
+    app.parser = const PatientRunner();
+    await openTemplates(app);
+    await app.tap(find.text('december'));
+    await app.tap(find.text('Choose a sample file'));
+    await tester.pumpAndSettle();
+    app.files.next = csv(['2026-12-01;Shop;none'], header: '');
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.text('0 read, 1 not read'));
+
+    expect(app.canSubmit, isFalse);
+    expect(find.text('Nothing is read from this file yet.'), findsOneWidget);
+  });
+
+  testApp('what is changed while a file is read stays', (tester, app) async {
+    final runner = app.parser = HeldRunner();
+    await openTemplates(app);
+    await newTemplate(app, forStatements: true);
+    app.files.next = csv(_rows, header: _header);
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.byType(StatementTemplateScreen));
+    await typeIn(app, 'Name in the list', 'My bank');
+
+    final hold = Completer<void>();
+    runner.held = hold.future;
+    await app.tap(find.widgetWithText(Chip, 'without a minus'));
+    await app.tap(find.widgetWithText(Chip, 'with a minus'));
+    expect(app.canSubmit, isFalse);
+    runner.held = null;
+    hold.complete();
+
+    await app.waitFor(find.text('3 read, 0 not read'));
+    expect(find.text('-23.60'), findsOneWidget);
+    await save(app);
+    expect(saved(app)['sign'], 'minusIsExpense');
+  });
+
+  testApp('an answer about the file before is not taken for another one', (
+    tester,
+    app,
+  ) async {
+    final runner = app.parser = HeldRunner();
+    await openTemplates(app);
+    await newTemplate(app, forStatements: true);
+    app.files.next = (
+      name: 'december.pdf',
+      bytes: File('test/fixtures/statements/plain.pdf').readAsBytesSync(),
+    );
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.text('Mark the columns'));
+
+    final hold = Completer<void>();
+    runner.held = hold.future;
+    await typeIn(app, 'Recognize by the text on page 1', 'Grocery store');
+    runner.held = null;
+    await app.tap(find.text('Another sample file'));
+    await tester.pumpAndSettle();
+    app.files.next = csv(_rows, header: _header);
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.text('december.csv'));
+    hold.complete();
+
+    await app.waitFor(
+      find.text('Could not read the file: the template is for another file'),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mark the columns'), findsNothing);
   });
 
   testApp('a template of somebody else is tried on a file first', (

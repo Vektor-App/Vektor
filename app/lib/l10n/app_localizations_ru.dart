@@ -6457,4 +6457,20 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get statementFormSample =>
       'Выберите файл для примера: из него берётся число столбцов.';
+
+  @override
+  String statementTrialColumns(int now, int was) {
+    String _temp0 = intl.Intl.pluralLogic(
+      now,
+      locale: localeName,
+      other: 'В файле $now столбцов',
+      few: 'В файле $now столбца',
+      one: 'В файле $now столбец',
+    );
+    return '$_temp0, а шаблон сделан для $was';
+  }
+
+  @override
+  String get statementTrialColumnsText =>
+      'Если сохранить, шаблон будет читать такие файлы, как этот, а прежние может не прочитать.';
 }

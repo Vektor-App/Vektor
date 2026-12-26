@@ -258,6 +258,9 @@ class _Reading {
   /// The cells of the longest of them.
   var _mostCells = 0;
 
+  /// The cells that most rows with the balance have, the most of them.
+  var _wholeCells = 0;
+
   /// The columns before the amounts in which most rows have a number too, such
   /// as the amount in the currency of the shop.
   var _numbersBefore = const <int>{};
@@ -446,6 +449,15 @@ class _Reading {
     final whole = dated
         .where((row) => _cell(row, _template.balance).isNotEmpty)
         .toList();
+    final wholeCounts = <int, int>{};
+    for (final StatementRow(:cells) in whole) {
+      wholeCounts[cells.length] = (wholeCounts[cells.length] ?? 0) + 1;
+    }
+    final most = wholeCounts.values.fold(0, max);
+    _wholeCells = [
+      for (final MapEntry(key: cells, value: count) in wholeCounts.entries)
+        if (count == most) cells,
+    ].fold(0, max);
     final of = whole.isEmpty ? dated : whole;
     _numbersBefore = {
       for (var column = 1; column < _amountColumns.reduce(min); column++)
@@ -692,16 +704,22 @@ class _Reading {
   bool _lacksCell(StatementRow row, int count) {
     if (_dates.read(_cell(row, _template.date)) == null) return false;
 
+    final before = _amountColumns.reduce(min) - 1;
     final isShorter = row.cells.length < count;
     final hasNoBalance =
         _template.balance != null && _cell(row, _template.balance).isEmpty;
 
-    return isShorter && hasNoBalance ||
+    // Also when the bank ends its rows with a separator.
+    return hasNoBalance && (isShorter || row.cells.length < _wholeCells) ||
+        isShorter &&
+            before > 0 &&
+            before != _template.date &&
+            _isWrittenAmount(_cell(row, before)) ||
         (isShorter || hasNoBalance) &&
-            [for (var i = 1; i < _amountColumns.reduce(min); i++) i].any(
+            [for (var i = 1; i <= before; i++) i].any(
               (column) =>
                   column != _template.date &&
-                  !_numbersBefore.contains(column) &&
+                  (isShorter || !_numbersBefore.contains(column)) &&
                   _isNumber(_cell(row, column)),
             );
   }

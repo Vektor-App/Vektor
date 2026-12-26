@@ -6464,4 +6464,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statementFormSample =>
       'Choose a sample file: the number of columns is taken from it.';
+
+  @override
+  String statementTrialColumns(int now, int was) {
+    String _temp0 = intl.Intl.pluralLogic(
+      now,
+      locale: localeName,
+      other: '$now columns',
+      one: '1 column',
+    );
+    return 'The file has $_temp0, the template was made for $was';
+  }
+
+  @override
+  String get statementTrialColumnsText =>
+      'If you save it, the template will read files like this one, and may not read the ones before.';
 }

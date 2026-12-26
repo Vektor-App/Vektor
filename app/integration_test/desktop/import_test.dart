@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart' show Size, SnackBar;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -67,23 +69,52 @@ void main() {
 
   Future<void> tap(WidgetTester tester, String text) async {
     await waitFor(tester, find.text(text));
+    // A message is over the lower part of the screen.
+    while (find.byType(SnackBar).evaluate().isNotEmpty) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     await tester.ensureVisible(find.text(text).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(text).last);
     await tester.pump();
   }
 
-  /// Signs in and chooses the file with [rows].
-  Future<void> openFile(WidgetTester tester, List<String> rows) async {
-    dialogs.choose('december.csv', utf8.encode([_header, ...rows].join('\n')));
+  /// Signs in and chooses the file.
+  Future<void> openImport(WidgetTester tester) async {
     await openApp(tester, login);
     await waitFor(tester, find.text('You can spend'));
     await tap(tester, 'More');
     await tap(tester, 'Import a statement');
     await waitFor(tester, find.text('Card'));
     await tap(tester, 'Choose a file');
+  }
+
+  /// Signs in and chooses the file with [rows], which a template fits.
+  Future<void> openFile(WidgetTester tester, List<String> rows) async {
+    dialogs.choose('december.csv', utf8.encode([_header, ...rows].join('\n')));
+    await openImport(tester);
     await waitFor(tester, find.text('Check the statement'));
   }
+
+  void setWindow(WidgetTester tester, Size size) {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+  }
+
+  /// Saves the form, which goes on with the import.
+  Future<void> nameTemplate(WidgetTester tester) async {
+    await tester.enterText(field('Name in the list'), 'My bank');
+    await tester.pump();
+    await tap(tester, 'Save the template');
+    await waitFor(tester, find.text('Check the statement'));
+  }
+
+  Future<Set<(Object?, Object?)>> imported(ApiClient device) async => {
+    for (final row in await rowsOf(device, 'transactions'))
+      if (row['merchant'] != null) (row['merchant'], row['amount']),
+  };
 
   testWidgets('S-17 97 lines of a statement are imported, 3 are left out', (
     tester,
@@ -133,6 +164,94 @@ void main() {
 
     await closeApp(tester);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  for (final (name, size) in const [
+    ('a phone', Size(390, 844)),
+    ('a wide window', Size(1280, 720)),
+  ]) {
+    testWidgets('S-17 the first statement of a bank makes its template, the '
+        'next one is read with it: $name', (tester) async {
+      setWindow(tester, size);
+      final other = await seed(client, login);
+      final today = todayOfUser();
+      void choose(String name, List<String> rows) =>
+          dialogs.choose(name, utf8.encode([_header, ...rows].join('\n')));
+
+      choose('december.csv', [
+        '$today;Grocery store;-23.60',
+        '$today;Refund;54.00',
+      ]);
+      await openImport(tester);
+      await waitFor(tester, find.text('2 read, 0 not read'));
+      await nameTemplate(tester);
+      expect(await rowsOf(other, 'transactions'), isEmpty);
+      await tap(tester, 'Import');
+      await waitFor(tester, find.text('2 transactions recorded'));
+
+      expect(await imported(other), {
+        ('Grocery store', -2360),
+        ('Refund', 5400),
+      });
+      final template = (await rowsOf(other, 'templates')).single;
+      expect(
+        template['body'],
+        allOf(
+          containsPair('name', 'My bank'),
+          containsPair('header', _header),
+          containsPair('kind', 'statement'),
+        ),
+      );
+      expect('$template', isNot(contains('Grocery')));
+
+      choose('january.csv', ['$today;Pharmacy;-8.10']);
+      await tap(tester, 'Import another file');
+      await waitFor(tester, find.text('Card'));
+      await tap(tester, 'Choose a file');
+      await waitFor(tester, find.text('Check the statement'));
+      await waitFor(tester, find.text('New 1'));
+      await tap(tester, 'Import');
+      await waitFor(tester, find.text('1 transaction recorded'));
+
+      expect(await imported(other), hasLength(3));
+      expect(await imported(other), contains(('Pharmacy', -810)));
+      expect(await rowsOf(other, 'templates'), hasLength(1));
+
+      await closeApp(tester);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    testWidgets('S-17 a template is made with a PDF: $name', (tester) async {
+      setWindow(tester, size);
+      final other = await seed(client, login);
+      dialogs.choose(
+        'december.pdf',
+        File('test/fixtures/statements/plain.pdf').readAsBytesSync(),
+      );
+
+      await openImport(tester);
+      await waitFor(tester, find.text('Mark the columns'));
+      const recognized = 'Recognize by the text on page 1';
+      await tester.enterText(field(recognized), 'Grocery store');
+      await waitFor(tester, find.text('2 read, 2 not read'));
+      await nameTemplate(tester);
+      await tap(tester, 'Import the rest');
+      await waitFor(tester, find.text('2 transactions recorded'));
+
+      expect(
+        (await rowsOf(other, 'transactions')).map((row) => row['amount']),
+        unorderedEquals([-2360, 150000]),
+      );
+      expect(
+        (await rowsOf(other, 'templates')).single['body'],
+        allOf(
+          containsPair('name', 'My bank'),
+          containsPair('fileType', 'pdf'),
+          containsPair('columnStarts', hasLength(3)),
+        ),
+      );
+
+      await closeApp(tester);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+  }
 
   testWidgets('S-19 a notification and its line two days later are merged', (
     tester,

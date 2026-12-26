@@ -16,6 +16,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../templates/templates_support.dart' show submit, typeIn;
+import '../templates/statement_template_support.dart' show choiceOf;
 import 'statement_support.dart';
 
 const _preview = 'POST /v1/import/preview';
@@ -311,6 +312,35 @@ void main() {
     await app.tap(find.text('november'));
 
     await app.waitFor(check());
+  });
+
+  testApp('a chosen template that does not fit is corrected', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate({...page, 'name': 'My bank'});
+    await openStatement(app);
+    await choose(
+      app,
+      csv([rows.first]),
+      find.text('No template fits this file'),
+    );
+    await app.tap(find.text('My bank'));
+    await app.waitFor(
+      find.text('Could not read the file: the template is for another file'),
+    );
+
+    await app.tap(find.text('Fix the template'));
+    await app.waitFor(find.byType(StatementTemplateScreen));
+    await app.tap(choiceOf('File type'));
+    await app.tap(find.text('CSV'));
+    await app.waitFor(find.text('1 read, 0 not read'));
+    await app.tap(find.text('Save the template'));
+
+    await app.waitFor(check());
+    expect(app.server.templates, hasLength(1));
   });
 
   testApp('until the templates are read nothing is said about them', (

@@ -1688,7 +1688,7 @@
   "statementFieldDate": "Дата",
   "statementFieldDescription": "Описание",
   "statementFieldDescriptionText": "Тексты этих столбцов соединяются в том порядке, в каком вы их выбираете.",
-  "statementFieldAmounts": "Суммы",
+  "statementFieldAmounts": "Суммы записаны",
   "statementAmountsOne": "в одном столбце",
   "statementAmountsTwo": "расходы и доходы отдельно",
   "statementFieldAmount": "Сумма",

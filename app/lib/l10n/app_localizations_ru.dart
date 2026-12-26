@@ -6323,7 +6323,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Тексты этих столбцов соединяются в том порядке, в каком вы их выбираете.';
 
   @override
-  String get statementFieldAmounts => 'Суммы';
+  String get statementFieldAmounts => 'Суммы записаны';
 
   @override
   String get statementAmountsOne => 'в одном столбце';

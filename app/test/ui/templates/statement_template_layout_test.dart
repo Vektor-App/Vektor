@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../history/history_support.dart';
 import 'statement_template_support.dart';
 
@@ -24,8 +25,9 @@ void main() {
             isEmpty,
             reason: screen,
           );
+          await expectTextsReadable(tester, reason: screen);
+
           for (final guideline in [
-            textContrastGuideline,
             iOSTapTargetGuideline,
             labeledTapTargetGuideline,
           ]) {

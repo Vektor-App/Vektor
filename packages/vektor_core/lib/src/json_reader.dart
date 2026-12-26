@@ -135,6 +135,12 @@ String readReason(Object? json, JsonPlace at) {
   return _isText(text, maxReasonLength) ? text : throw at.invalid();
 }
 
+String readStatementLine(Object? json, JsonPlace at) {
+  final text = readString(json, at);
+
+  return _isText(text, maxStatementLineLength) ? text : throw at.invalid();
+}
+
 Currency readCurrency(Object? json, JsonPlace at) =>
     currencies[json] ?? (throw at.invalid());
 

@@ -24,7 +24,7 @@ Future<void> insertTransaction(
   required String id,
   required String accountId,
   required int amount,
-  required DateTime occurredAt,
+  required DateTime? occurredAt,
   required String occurredOn,
   required String source,
   String? sourceRef,

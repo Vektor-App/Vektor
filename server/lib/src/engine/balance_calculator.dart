@@ -1,5 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import 'period_calendar.dart';
+import 'purchase.dart';
 import 'user_state.dart';
 
 class AccountBalance {
@@ -49,7 +51,9 @@ abstract final class BalanceCalculator {
           : null,
       source: snapshot.source,
       asOf: snapshot.moment.rank == 0
-          ? snapshot.moment.at.subtract(const Duration(seconds: 1))
+          ? state.timeZone
+                .startOf(dayAfter(_dayOf(state, snapshot.moment)))
+                .subtract(const Duration(seconds: 1))
           : snapshot.moment.at,
       holds: holds.fold(zero, (sum, t) => sum + t.amount),
     );
@@ -75,13 +79,37 @@ abstract final class BalanceCalculator {
   ) {
     final purchase = state.purchaseOf(transaction);
     final posting = snapshot.isPosted ? purchase.posting : null;
+    final made = purchase.made;
+    if (posting == null && _isLineAfter(snapshot, made)) return false;
 
     return posting == null
         ? purchase.has(snapshot.transactionId) ||
-              _isBefore(state, purchase.made, snapshot.moment)
+              _isBefore(state, made, snapshot.moment)
         : snapshot.transactionId == posting.id ||
-              _isBefore(state, posting, snapshot.moment);
+              _isBefore(state, posting, snapshot.moment) &&
+                  !_isPostedAfter(state, snapshot, purchase, posting);
   }
+
+  /// Whether [posting], a line with only a date, came after the posted
+  /// [snapshot] of its day: the hold did, or the balance was compared with it.
+  static bool _isPostedAfter(
+    UserState state,
+    BalanceSnapshot snapshot,
+    Purchase purchase,
+    Transaction posting,
+  ) =>
+      posting.occurredAt == null &&
+      (!_isBefore(state, purchase.made, snapshot.moment) ||
+          posting.recordedRev >= snapshot.rev &&
+              posting.occurredOn == _dayOf(state, snapshot.moment) &&
+              purchase.records.any(
+                (record) => record.isHold && record.recordedRev < snapshot.rev,
+              ));
+
+  /// Whether [made] is a line with only a date that came after [snapshot], a
+  /// balance of its day.
+  static bool _isLineAfter(BalanceSnapshot snapshot, Transaction made) =>
+      made.occurredAt == null && snapshot.unseen[made.id] == made.id;
 
   /// Whether the posted [snapshot] lacks [transaction] because it was a hold
   /// then.
@@ -113,17 +141,25 @@ abstract final class BalanceCalculator {
       return state.momentOf(id).compareTo(moment) <= 0;
     }
 
-    if (transaction.occurredAt case final at?) {
+    // Two statements of a bank agree about the day, whatever the time is.
+    final isOfStatements =
+        moment.date != null && transaction.source == BalanceSource.statement;
+
+    if (transaction.occurredAt case final at? when !isOfStatements) {
       return SnapshotMoment(at, 1).compareTo(moment) <= 0;
     }
 
-    // The end of a statement day is the start of the next one.
-    final last = moment.rank == 0
-        ? moment.at.subtract(const Duration(seconds: 1))
-        : moment.at;
-
-    return transaction.occurredOn.compareTo(state.timeZone.dateOf(last)) <= 0;
+    return transaction.occurredOn.compareTo(_dayOf(state, moment)) <= 0;
   }
+
+  /// The end of a day is the start of the next one.
+  static LocalDate _dayOf(UserState state, SnapshotMoment moment) =>
+      moment.date ??
+      state.timeZone.dateOf(
+        moment.rank == 0
+            ? moment.at.subtract(const Duration(seconds: 1))
+            : moment.at,
+      );
 
   static BalanceSnapshot? _freshest(
     UserState state,
@@ -152,8 +188,8 @@ abstract final class BalanceCalculator {
     return byMoment != 0 ? byMoment : a.recordedAt.compareTo(b.recordedAt);
   }
 
-  /// [snapshot] with the transactions after it, up to [until]. A posted one
-  /// does not have the holds before it, so they are added too (item 3).
+  /// [snapshot] with the transactions after it, up to [until]. A posted one does
+  /// not have the holds before it, so they are added too (item 3).
   static Money _from(
     UserState state,
     BalanceSnapshot snapshot,
@@ -163,7 +199,12 @@ abstract final class BalanceCalculator {
       .where(
         (t) => isIncluded(state, snapshot, t)
             ? snapshot.isPosted && t.status == TransactionStatus.hold
-            : until == null || isBefore(state, t, until),
+            : until == null ||
+                  isBefore(state, t, until) &&
+                      // Another balance of its day.
+                      !(until.rank == 1 &&
+                          _dayOf(state, until) == t.occurredOn &&
+                          _isLineAfter(snapshot, state.purchaseOf(t).made)),
       )
       .fold(snapshot.amount, (sum, t) => sum + t.amount);
 }

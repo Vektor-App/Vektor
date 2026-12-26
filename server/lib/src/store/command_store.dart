@@ -31,6 +31,22 @@ class CommandStore {
 
     return result;
   }
+
+  /// The same, but nothing of it stays.
+  Future<T> trial<T>(
+    UserId userId,
+    Future<T> Function(ScopedDb db) run, {
+    SessionId? sessionId,
+    required String? ip,
+  }) => _db.transaction((tx) async {
+    await lockUser(tx, userId);
+    final result = await run(
+      ScopedDb(tx, userId, sessionId: sessionId, ip: ip),
+    );
+    await tx.rollback();
+
+    return result;
+  });
 }
 
 /// The answer of a command that was applied before.

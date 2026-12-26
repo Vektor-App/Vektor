@@ -23,7 +23,8 @@ class HandlerRegistry {
       _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
-      _templates = TemplatesHandler(clock, random);
+      _templates = TemplatesHandler(clock, random),
+      _statements = LedgerHandler(clock, random);
 
   final AccountsHandler _accounts;
   final CommandHandler _ledger;
@@ -34,6 +35,10 @@ class HandlerRegistry {
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
   final TemplatesHandler _templates;
+  final LedgerHandler _statements;
+
+  Future<ImportPreview> previewImport(ScopedDb db, ImportRequest request) =>
+      _statements.previewImport(db, request);
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
@@ -43,7 +48,8 @@ class HandlerRegistry {
     EditTransaction() ||
     DeleteTransaction() ||
     RecordBalance() ||
-    RecordNotification() => _ledger,
+    RecordNotification() ||
+    ImportStatement() => _ledger,
     AddPlanItem() ||
     RevisePlanItem() ||
     DeletePlanItem() ||

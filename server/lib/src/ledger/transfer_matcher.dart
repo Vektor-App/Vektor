@@ -28,7 +28,7 @@ abstract final class TransferMatcher {
       for (final account in state.activeAccounts)
         if (account.id != t.accountId &&
             (otherAccountId == null || account.id == otherAccountId))
-          for (final other in state.transactionsOf(account.id))
+          for (final other in state.transactionsNear(account.id, t.occurredOn))
             if (other.amount == opposite &&
                 !(withoutEveryday && isAnsweredEveryday(other)) &&
                 (withOutside || !isFromOutside(state, other)) &&
@@ -60,11 +60,7 @@ abstract final class TransferMatcher {
   /// Not when the user has said what it was for. An unknown transaction of a
   /// balance is one side only after the user has said so.
   static bool _isFree(UserState state, Transaction t) {
-    if (t.transferId != null) {
-      return !state.transactions.any(
-        (other) => other.id != t.id && other.transferId == t.transferId,
-      );
-    }
+    if (t.transferId != null) return !state.hasOtherSide(t);
 
     return t.discrepancyOf == null &&
         (t.assignment == null || t.assignment is Everyday);

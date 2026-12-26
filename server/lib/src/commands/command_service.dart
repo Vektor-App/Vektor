@@ -2,6 +2,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../store/command_store.dart';
+import '../store/scoped_db.dart';
 import 'handler_registry.dart';
 
 class CommandService {
@@ -18,10 +19,7 @@ class CommandService {
       _store.transaction(
         ctx.userId,
         (db) async {
-          // It may have ended while the command waited for the lock.
-          if (!await db.isSessionOpen(ctx.sessionId)) {
-            throw const SessionTerminated();
-          }
+          await _checkSession(db, ctx);
 
           final applied = await findAppliedCommand(db, command.id);
           if (applied != null) return applied;
@@ -39,4 +37,22 @@ class CommandService {
         sessionId: ctx.sessionId,
         ip: ctx.ip,
       );
+
+  /// What [request] would do as a command. Nothing of it stays (D-10).
+  Future<ImportPreview> previewImport(AuthContext ctx, ImportRequest request) =>
+      _store.trial(
+        ctx.userId,
+        (db) async {
+          await _checkSession(db, ctx);
+
+          return _handlers.previewImport(db, request);
+        },
+        sessionId: ctx.sessionId,
+        ip: ctx.ip,
+      );
+
+  /// It may have ended while the request waited for the lock.
+  static Future<void> _checkSession(ScopedDb db, AuthContext ctx) async {
+    if (!await db.isSessionOpen(ctx.sessionId)) throw const SessionTerminated();
+  }
 }

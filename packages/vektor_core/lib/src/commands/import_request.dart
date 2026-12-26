@@ -45,3 +45,50 @@ typedef ImportPeriod = ({LocalDate from, LocalDate to});
 
 /// The posted balance at the end of a day.
 typedef StatementBalance = ({Money amount, LocalDate date});
+
+/// What the client sends of a statement (UC-16), to see what an import would do
+/// and to import it.
+class ImportRequest {
+  const ImportRequest({
+    required this.accountId,
+    required this.fileName,
+    required this.fileHash,
+    required this.period,
+    required this.lines,
+    this.balance,
+    required this.templateId,
+    this.signatureInvalidAccepted = false,
+  });
+
+  final String accountId;
+  final String fileName;
+
+  /// SHA-256 of the file, in hex.
+  final String fileHash;
+  final ImportPeriod period;
+
+  /// Every line has its own number.
+  final List<ImportLine> lines;
+  final StatementBalance? balance;
+  final String templateId;
+
+  /// The signature of the file is not valid, and the user imports it anyway.
+  final bool signatureInvalidAccepted;
+
+  Map<String, Object?> toJson() => {
+    'accountId': accountId,
+    'fileName': fileName,
+    'fileHash': fileHash,
+    'period': {'from': '${period.from}', 'to': '${period.to}'},
+    'lines': [for (final line in lines) line.toJson()],
+    'balance': ?switch (balance) {
+      null => null,
+      (:final amount, :final date) => {
+        'amount': amount.toJson(),
+        'date': '$date',
+      },
+    },
+    'templateId': templateId,
+    'signatureInvalidAccepted': signatureInvalidAccepted,
+  };
+}

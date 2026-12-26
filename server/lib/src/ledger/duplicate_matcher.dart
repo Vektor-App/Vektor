@@ -7,16 +7,16 @@ import '../limits.dart';
 /// One purchase that came from several sources (UC-18). The transaction in
 /// question may be not in the state yet.
 abstract final class DuplicateMatcher {
-  /// The one of [others], all of the account by default, that may be the same
+  /// The one of [among], all of the account by default, that may be the same
   /// as [t].
   static Transaction? candidate(
     UserState state,
     Transaction t, {
-    List<Transaction>? others,
+    List<Transaction>? among,
   }) => _nearest(
     state,
     t,
-    others,
+    among,
     (own, other) =>
         other.source == own.source &&
             (other.source != BalanceSource.notification ||
@@ -30,11 +30,11 @@ abstract final class DuplicateMatcher {
   static Transaction? holdFor(
     UserState state,
     Transaction t, {
-    List<Transaction>? others,
+    List<Transaction>? among,
   }) => _nearest(
     state,
     t,
-    others,
+    among,
     (own, other) => own.isHold ? _settles(other, own) : _settles(own, other),
   );
 
@@ -66,15 +66,24 @@ abstract final class DuplicateMatcher {
   static Transaction? _nearest(
     UserState state,
     Transaction t,
-    List<Transaction>? others,
+    List<Transaction>? among,
     bool Function(Transaction own, Transaction other) isMatch,
   ) {
     final own = state.purchaseOf(t).records;
     bool isApart(Transaction other) =>
         own.any((a) => _isLike(a, other) || state.isDismissed(a.id, other.id));
     final firstOf = <Transaction, Transaction>{};
+    // The key of a notification says more than its day.
+    final others =
+        among ??
+        (own.any((a) => a.source == BalanceSource.notification)
+            ? state.transactionsOf(t.accountId)
+            : {
+                for (final Transaction(:occurredOn) in own)
+                  ...state.transactionsNear(t.accountId, occurredOn),
+              });
 
-    for (final other in others ?? state.transactionsOf(t.accountId)) {
+    for (final other in others) {
       if (other.id == t.id) continue;
 
       final purchase = state.purchaseOf(other);

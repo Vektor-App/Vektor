@@ -53,19 +53,32 @@ class Purchase {
             )
             .toList()
           ..sort((a, b) => a.occurredAt!.compareTo(b.occurredAt!));
-    final line = others
-        .where((record) => record.source == BalanceSource.statement)
-        .firstOrNull;
+    if (notified.isNotEmpty) return notified.first;
 
-    return notified.firstOrNull ??
-        // A line has only a day.
-        (line != null && line.occurredOn != first.occurredOn ? line : first);
+    bool isLine(Transaction record) =>
+        record.source == BalanceSource.statement &&
+        record.discrepancyOf == null;
+    final line = records.where(isLine).firstOrNull;
+    if (line?.occurredAt != null) return line!;
+
+    // One with only a day: on that day the others know the time, and so does the
+    // balance with an unknown one.
+    return line == null
+        ? first
+        : records
+                  .where(
+                    (record) =>
+                        !isLine(record) && record.occurredOn == line.occurredOn,
+                  )
+                  .firstOrNull ??
+              (first.discrepancyOf == null ? line : first);
   }
 
   /// The posting of what was a hold: a posted balance has it only from here on.
   Transaction? get posting =>
       records.any((record) => record.isHold) ? _postings.firstOrNull : null;
 
+  /// On one day first those with a time.
   late final List<Transaction> _postings =
       records
           .where(
@@ -74,5 +87,10 @@ class Purchase {
                 record.status == TransactionStatus.posted,
           )
           .toList()
-        ..sort((a, b) => a.occurredOn.compareTo(b.occurredOn));
+        ..sort((a, b) {
+          final byDay = a.occurredOn.compareTo(b.occurredOn);
+          int hasNoTime(Transaction t) => t.occurredAt == null ? 1 : 0;
+
+          return byDay != 0 ? byDay : hasNoTime(a) - hasNoTime(b);
+        });
 }

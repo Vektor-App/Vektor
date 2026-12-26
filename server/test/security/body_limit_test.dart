@@ -85,6 +85,91 @@ void main() {
       expect(await login(_mebibyte), 401);
     });
 
+    test('S-16f: only an import can be larger: $kind', () async {
+      final server = await AuthHarness.start();
+      await server.createUser('anna', 'correct horse');
+      final token = await server.token('anna', 'correct horse');
+      const money = {'minor': 100000, 'currency': 'EUR'};
+      await server.command(token, 'updateSettings', {
+        'primaryCurrency': 'EUR',
+        'timeZone': 'Etc/UTC',
+      });
+      final account = await server.command(token, 'createAccount', {
+        'name': 'Card',
+        'type': 'everyday',
+        'currencyRole': 'primary',
+        'balance': money,
+      });
+      final template = server.random.uuid();
+      await server.rows('''
+        INSERT INTO templates (user_id, id, kind, body, version)
+        SELECT id, '$template', 'statement', '{}', 1 FROM users
+      ''');
+      final statement = {
+        'accountId': (account.json!['result']! as Map)['accountId'],
+        'fileName': 'statement.csv',
+        'fileHash': 'a1' * 32,
+        'period': {'from': '2026-12-01', 'to': '2026-12-31'},
+        'lines': <Object>[],
+        'balance': {
+          'amount': {'minor': 1, 'currency': 'EUR'},
+          'date': '2026-12-01',
+        },
+        'templateId': template,
+        'signatureInvalidAccepted': false,
+      };
+      Map<String, Object?> command(String type, Object payload) => {
+        'id': server.random.uuid(),
+        'type': type,
+        'payload': payload,
+      };
+      final before = await server.dump();
+      Future<int> send(String path, int length, Object body, {String? by}) =>
+          post(
+            server.handler,
+            path,
+            length,
+            isChunked: isChunked,
+            body: jsonEncode(body),
+            token: by ?? token,
+          );
+
+      const commands = '/v1/commands';
+      const preview = '/v1/import/preview';
+      final settings = command('updateSettings', {'language': 'en'});
+      final import = command('importStatement', statement);
+      for (final (path, length, body) in [
+        (commands, _mebibyte + 1, settings),
+        // The type is only in the payload, or after it.
+        (
+          commands,
+          _mebibyte + 1,
+          command('updateSettings', {'type': 'importStatement'}),
+        ),
+        (
+          commands,
+          _mebibyte + 1,
+          {'payload': statement, 'type': 'importStatement', 'id': template},
+        ),
+        // Not even JSON: it is not parsed.
+        (commands, _mebibyte + 1, 'importStatement'),
+        (commands, 16 * _mebibyte + 1, import),
+        (preview, 16 * _mebibyte + 1, statement),
+      ]) {
+        expect(await send(path, length, body), 413, reason: '$path $length');
+      }
+      expect(await server.dump(), before);
+
+      // Whoever has no session cannot send much.
+      for (final path in [commands, preview]) {
+        expect(await send(path, 2 * _mebibyte, import, by: 'x'), 401);
+      }
+
+      expect(await send(commands, _mebibyte, settings), 200);
+      expect(await send(preview, 16 * _mebibyte, statement), 200);
+      expect(await send(commands, 16 * _mebibyte, import), 200);
+    });
+
     test('a path can have its own body limit: $kind', () async {
       final handler = const Pipeline()
           .addMiddleware(bodyLimit(byPath: {'/large': 2 * _mebibyte}))

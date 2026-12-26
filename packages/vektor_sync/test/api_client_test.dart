@@ -75,6 +75,54 @@ void main() {
     expect(result.mustChangePassword, isTrue);
   });
 
+  test('previewImport sends the lines and reads what would be done', () async {
+    late http.Request sent;
+    var answer =
+        '{"lines": [{"lineNo": 3, "status": "hold", "news": 1}], '
+        '"total": {"minor": -4500, "currency": "EUR"}}';
+    final api = _client((request) async {
+      sent = request;
+
+      return http.Response(answer, 200);
+    });
+    final request = ImportRequest(
+      accountId: _id,
+      fileName: 'statement.csv',
+      fileHash: 'a1' * 32,
+      period: (from: LocalDate(2026, 12, 1), to: LocalDate(2026, 12, 31)),
+      lines: [
+        ImportLine(
+          lineNo: 3,
+          amount: Money(-4500, currencies['EUR']!),
+          occurredOn: LocalDate(2026, 12, 15),
+          statementLine: 'Кофейня',
+        ),
+      ],
+      templateId: _id,
+    );
+
+    final preview = await api.previewImport(request);
+
+    expect(sent.method, 'POST');
+    expect(sent.url, Uri.parse('https://vektor.example/v1/import/preview'));
+    expect(sent.headers, containsPair('authorization', 'Bearer $_token'));
+    expect(jsonDecode(utf8.decode(sent.bodyBytes)), request.toJson());
+    expect(preview.lines, [
+      (lineNo: 3, status: ImportLineStatus.hold, isForReview: false),
+    ]);
+    expect(preview.total.minor, -4500);
+
+    // Of a newer server, or not from the server at all.
+    for (final other in ['{}', answer.replaceFirst('hold', 'split')]) {
+      answer = other;
+      await expectLater(
+        api.previewImport(request),
+        _throwsCode(DomainErrorCode.serverUnavailable),
+        reason: other,
+      );
+    }
+  });
+
   test('sync sends its arguments and reads the page', () async {
     late http.Request sent;
     final api = _client((request) async {

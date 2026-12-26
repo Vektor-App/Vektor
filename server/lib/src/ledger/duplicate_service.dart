@@ -147,14 +147,14 @@ class DuplicateService {
     if (!counted.any((t) => t.id == id)) return;
 
     // Only one without a purpose can wait for the user.
-    String? matchOf(Transaction t, {List<Transaction>? others}) =>
+    String? matchOf(Transaction t, {List<Transaction>? among}) =>
         t.discrepancyOf == null && t.assignment == null && t.transferId == null
-        ? (DuplicateMatcher.holdFor(state, t, others: others) ??
-                  DuplicateMatcher.candidate(state, t, others: others))
+        ? (DuplicateMatcher.holdFor(state, t, among: among) ??
+                  DuplicateMatcher.candidate(state, t, among: among))
               ?.id
         : null;
     bool isLater(Transaction t) =>
-        matchOf(t, others: [first]) == id && !state.isAwaited(t);
+        matchOf(t, among: [first]) == id && !state.isAwaited(t);
     final later = counted.where(isLater).firstOrNull ?? first;
     final firstId = later.id != id
         ? id

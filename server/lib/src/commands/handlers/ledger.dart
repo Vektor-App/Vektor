@@ -5,11 +5,13 @@ import '../../ledger/assignment_service.dart';
 import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
+import '../../store/import_store.dart';
 import '../../store/ledger_store.dart';
 import '../../store/notification_source_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../../store/state_store.dart';
+import '../../store/template_store.dart';
 import '../account_currency.dart';
 import '../command_handler.dart';
 
@@ -30,6 +32,7 @@ class LedgerHandler implements CommandHandler {
     DeleteTransaction() => _deleteTransaction(db, command),
     RecordBalance() => _recordBalance(db, command),
     RecordNotification() => _recordNotification(db, command),
+    ImportStatement() => _importStatement(db, command.request),
     _ => throw ArgumentError.value(command, 'command'),
   };
 
@@ -369,6 +372,119 @@ class LedgerHandler implements CommandHandler {
     return null;
   }
 
+  /// What [request] does with each line.
+  Future<ImportPreview> previewImport(
+    ScopedDb db,
+    ImportRequest request,
+  ) async {
+    final (:role, timeZone: _) = await _checkImport(db, request);
+    final importedAt = await findImportedAt(db, request.fileHash);
+    final lines = importedAt == null
+        ? await _import(db, request, role)
+        : [
+            for (final _ in request.lines)
+              (status: ImportLineStatus.known, isForReview: false),
+          ];
+    final currency = accountCurrency(await loadSettings(db), role);
+
+    return ImportPreview(
+      lines: [
+        for (final (i, (:status, :isForReview)) in lines.indexed)
+          (
+            lineNo: request.lines[i].lineNo,
+            status: status,
+            isForReview: isForReview,
+          ),
+      ],
+      total: request.lines.fold(
+        Money(0, currencies[currency]!),
+        (sum, line) => sum + line.amount,
+      ),
+      alreadyImportedAt: importedAt,
+    );
+  }
+
+  Future<Object?> _importStatement(ScopedDb db, ImportRequest request) async {
+    final (:role, :timeZone) = await _checkImport(db, request);
+
+    if (await findImportedAt(db, request.fileHash) case final at?) {
+      throw DomainError(DomainErrorCode.fileAlreadyImported, {
+        'date': '${timeZone.dateOf(at)}',
+      });
+    }
+
+    await _import(db, request, role);
+
+    return null;
+  }
+
+  Future<List<ImportedLine>> _import(
+    ScopedDb db,
+    ImportRequest request,
+    CurrencyRole role,
+  ) async {
+    final id = _random.uuid();
+    await insertImport(db, id, request, at: _clock.now());
+
+    return _ingestor.recordStatement(
+      db,
+      IncomingStatement(
+        importId: id,
+        accountId: request.accountId,
+        currencyRole: role,
+        lines: request.lines,
+        balance: request.balance,
+      ),
+    );
+  }
+
+  /// The account and the template are those of the user, and every amount and
+  /// day of the statement is possible.
+  Future<({CurrencyRole role, TimeZone timeZone})> _checkImport(
+    ScopedDb db,
+    ImportRequest request,
+  ) async {
+    final ImportRequest(:accountId, :lines, :balance, :templateId) = request;
+    final role = await _checkActive(db, accountId);
+
+    if (!await hasTemplate(db, templateId, kind: 'statement')) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    final currency = accountCurrency(await loadSettings(db), role);
+
+    for (final (place, amount) in [
+      if (balance != null) ('balance', balance.amount),
+      for (final (i, line) in lines.indexed) ('lines[$i]', line.amount),
+    ]) {
+      if (amount.currency.code != currency) {
+        throw DomainError.invalidPayload('payload.$place.amount');
+      }
+    }
+
+    if (lines.any((line) => line.amount.minor == 0)) {
+      throw const DomainError(DomainErrorCode.zeroAmount);
+    }
+
+    final name = (await loadFeedUser(db)).timeZone;
+    if (name == null) throw DomainError.invalidPayload('payload.period');
+
+    final timeZone = TimeZone(name);
+    final today = timeZone.dateOf(_clock.now());
+
+    if ([
+      ?balance?.date,
+      for (final ImportLine(:occurredOn, :occurredAt) in lines) ...[
+        occurredOn,
+        if (occurredAt != null) timeZone.dateOf(occurredAt),
+      ],
+    ].any((date) => date.compareTo(today) > 0)) {
+      throw const DomainError(DomainErrorCode.futureDate);
+    }
+
+    return (role: role, timeZone: timeZone);
+  }
+
   /// A wrong template or a payment in another currency: an account has only its
   /// own.
   Future<bool> _canTake(
@@ -393,13 +509,11 @@ class LedgerHandler implements CommandHandler {
     Money amount, {
     bool mayBeArchived = false,
   }) async {
-    final account = await findAccount(db, accountId);
-
-    if (account == null || !account.isActive && !mayBeArchived) {
-      throw const DomainError(DomainErrorCode.notFound);
-    }
-
-    final role = CurrencyRole.values.byName(account.currencyRole);
+    final role = await _checkActive(
+      db,
+      accountId,
+      mayBeArchived: mayBeArchived,
+    );
     final currency = accountCurrency(await loadSettings(db), role);
 
     if (amount.currency.code != currency) {
@@ -407,6 +521,20 @@ class LedgerHandler implements CommandHandler {
     }
 
     return role;
+  }
+
+  Future<CurrencyRole> _checkActive(
+    ScopedDb db,
+    String accountId, {
+    bool mayBeArchived = false,
+  }) async {
+    final account = await findAccount(db, accountId);
+
+    if (account == null || !account.isActive && !mayBeArchived) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    return CurrencyRole.values.byName(account.currencyRole);
   }
 
   /// [moment] is not later than today in the calendar of the user. The clock of a

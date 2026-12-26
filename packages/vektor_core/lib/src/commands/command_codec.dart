@@ -14,6 +14,7 @@ import '../template/template_validator.dart';
 import '../time/local_date.dart';
 import 'command.dart';
 import 'command_id.dart';
+import 'import_request.dart';
 import 'move_to.dart';
 import 'parsed_notification.dart';
 
@@ -32,6 +33,7 @@ abstract final class CommandCodec {
           'deleteTransaction' => _deleteTransaction,
           'recordBalance' => _recordBalance,
           'recordNotification' => _recordNotification,
+          'importStatement' => _importStatement,
           'addPlanItem' => _addPlanItem,
           'revisePlanItem' => _revisePlanItem,
           'deletePlanItem' => _deletePlanItem,
@@ -66,6 +68,10 @@ abstract final class CommandCodec {
           (json, at) => readObject(json, at, (payload) => read(id, payload)),
         );
       });
+
+  /// The payload of `importStatement` on its own, for the preview.
+  static ImportRequest decodeImport(Object? json) =>
+      readObject(json, const JsonPlace('payload', strict: true), _readImport);
 
   static Map<String, Object?> encode(Command command) {
     final (type, payload) = switch (command) {
@@ -148,6 +154,7 @@ abstract final class CommandCodec {
           'parsed': ?command.parsed?.toJson(),
         },
       ),
+      ImportStatement() => ('importStatement', command.request.toJson()),
       AddPlanItem() => (
         'addPlanItem',
         {
@@ -407,6 +414,69 @@ Command _recordNotification(CommandId id, JsonFields payload) =>
       postedAt: payload.required('postedAt', _readMoment),
       parsed: payload.optional('parsed', ParsedNotification.fromJson),
     );
+
+Command _importStatement(CommandId id, JsonFields payload) =>
+    ImportStatement(id, _readImport(payload));
+
+ImportRequest _readImport(JsonFields payload) {
+  final lines = payload.required(
+    'lines',
+    readList(_readImportLine, max: maxImportLines),
+  );
+  final balance = payload.optional('balance', _readStatementBalance);
+  if (lines.isEmpty && balance == null ||
+      {for (final line in lines) line.lineNo}.length != lines.length) {
+    throw payload.invalid('lines');
+  }
+
+  return ImportRequest(
+    accountId: payload.required('accountId', readUuid),
+    fileName: payload.required('fileName', readName),
+    fileHash: payload.required('fileHash', _readSha256),
+    period: payload.required('period', _readImportPeriod),
+    lines: lines,
+    balance: balance,
+    templateId: payload.required('templateId', readUuid),
+    signatureInvalidAccepted: payload.required(
+      'signatureInvalidAccepted',
+      readBool,
+    ),
+  );
+}
+
+StatementBalance _readStatementBalance(Object? json, JsonPlace at) =>
+    readObject(
+      json,
+      at,
+      (balance) => (
+        amount: balance.required('amount', readMoney),
+        date: balance.required('date', _readDay),
+      ),
+    );
+
+ImportPeriod _readImportPeriod(Object? json, JsonPlace at) =>
+    readObject(json, at, (period) {
+      final from = period.required('from', _readDay);
+      final to = period.required('to', _readDay);
+
+      return from.compareTo(to) <= 0
+          ? (from: from, to: to)
+          : throw period.invalid('to');
+    });
+
+ImportLine _readImportLine(Object? json, JsonPlace at) => readObject(
+  json,
+  at,
+  (line) => ImportLine(
+    lineNo: line.required('lineNo', readInt),
+    amount: line.required('amount', readMoney),
+    occurredOn: line.required('occurredOn', _readDay),
+    occurredAt: line.optional('occurredAt', _readMoment),
+    merchant: line.optional('merchant', readName),
+    externalId: line.optional('externalId', readName),
+    statementLine: line.required('statementLine', readStatementLine),
+  ),
+);
 
 Command _addPlanItem(CommandId id, JsonFields payload) {
   final kind = payload.required('kind', readString);

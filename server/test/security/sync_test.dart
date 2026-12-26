@@ -151,6 +151,20 @@ Future<List<(Entity, String)>> _addRows(
       'com.$login.bank', 'Bank', '${ids[Entity.templates]}', '$account',
       now(), 3, false)
     ''',
+    '''
+    INSERT INTO imports (user_id, id, file_name, file_hash, period_from,
+      period_to, line_count, template_id, imported_at)
+    VALUES (${key(Entity.imports)}, '$login.csv', 'hash', '2026-12-01',
+      '2026-12-31', 1, '${ids[Entity.templates]}', now())
+    ''',
+    '''
+    UPDATE balance_snapshots SET date = '2026-12-23',
+      import_id = '${ids[Entity.imports]}' WHERE user_id = '$user'
+    ''',
+    '''
+    UPDATE transactions SET import_id = '${ids[Entity.imports]}'
+    WHERE user_id = '$user'
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -228,6 +242,18 @@ void main() {
       ),
       // The app of boris on the same phone: see S-13b.
       RecordNotification: null,
+      ImportStatement: (id) => ImportStatement(
+        id,
+        ImportRequest(
+          accountId: _accountB,
+          fileName: 'statement.csv',
+          fileHash: 'a1' * 32,
+          period: (from: from, to: from),
+          lines: const [],
+          balance: (amount: Money(1, currencies['EUR']!), date: from),
+          templateId: template,
+        ),
+      ),
       AddPlanItem: (id) => AddPlanItem(
         id,
         data: const IncomeSchedule(day: 15, accountId: _accountB),
@@ -433,6 +459,9 @@ void main() {
         ('item_marks', 'occurrence', '2026-12-20'),
         ('deviations', 'occurrence', '2026-12-20'),
         ('savings_events', 'recovery_date', '2027-02-15'),
+        ('balance_snapshots', 'date', '2026-12-23'),
+        ('imports', 'period_from', '2026-12-01'),
+        ('imports', 'period_to', '2026-12-31'),
       ]) {
         final change = changes.singleWhere((c) => c.entity == table);
         expect(change.row, containsPair(column, date), reason: table);
@@ -456,7 +485,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(32));
+    expect(references, hasLength(34));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

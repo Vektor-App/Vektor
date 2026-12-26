@@ -83,4 +83,12 @@ class ScopedDb {
 
   Future<void> record(Entity entity, String id, ChangeOp op) async =>
       revs.addAll(await ChangeLog.record(_tx, [userId], entity, id, op));
+
+  /// See [ChangeLog.recordAll]. Returns the first rev.
+  Future<int> recordAll(Entity entity, List<String> ids) async {
+    final (first, last) = await ChangeLog.recordAll(_tx, userId, entity, ids);
+    revs[userId] = last;
+
+    return first;
+  }
 }

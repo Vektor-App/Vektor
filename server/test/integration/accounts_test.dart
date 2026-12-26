@@ -110,6 +110,8 @@ void main() {
             'source': 'manual',
             'moment': '2026-12-24T00:00:00.000Z',
             'moment_rank': 1,
+            'import_id': null,
+            'date': null,
             'recorded_at': '2026-12-24T00:00:00.000Z',
             'transaction_id': null,
           },

@@ -7,6 +7,7 @@ import '../support/auth_harness.dart';
 
 const _password = 'correct horse';
 const _bank = 'com.example.bank';
+const _otherBank = 'com.example.other';
 const _threshold = 20000;
 const _day = '2026-12-24';
 
@@ -26,7 +27,14 @@ const _never = 99;
 /// What has really happened. The bank knows all of it, the app only what it was
 /// told.
 class _Operation {
-  _Operation(this.account, this.kind, this.amount, this.hour, this.postedAt);
+  _Operation(
+    this.account,
+    this.kind,
+    this.amount,
+    this.hour,
+    this.postedAt, {
+    int? held,
+  }) : held = held ?? amount;
 
   final String account;
   final _Kind kind;
@@ -36,7 +44,11 @@ class _Operation {
   /// Later than [hour] for a hold, [_never] when it is still open.
   final int postedAt;
 
+  /// The amount of the hold: a tip or a rate can change it.
+  final int held;
+
   bool get isHold => postedAt > hour;
+  bool get hasTip => held != amount;
 }
 
 /// One message or entry about an operation. The user can be wrong.
@@ -49,6 +61,7 @@ class _Told {
     this.hour, {
     this.key,
     this.isSecondPhone = false,
+    this.isLine = false,
   });
 
   final String id;
@@ -60,13 +73,24 @@ class _Told {
   /// Of a notification.
   final String? key;
   final bool isSecondPhone;
+
+  /// Of a statement.
+  final bool isLine;
   bool isGone = false;
   bool isMerged = false;
 
-  bool get isEntered => key == null;
+  /// An entry that was wrong while a line was there: they are not compared again.
+  bool isApart = false;
+
+  bool get isEntered => key == null && !isLine;
+
+  /// A phone has got it.
+  bool get isCaught => key != null;
 
   bool get isRight =>
-      account == of.account && amount == of.amount && hour == of.hour;
+      account == of.account &&
+      amount == (isLine ? of.amount : of.held) &&
+      hour == of.hour;
 }
 
 class _Balance {
@@ -88,6 +112,7 @@ void main() {
   late AuthHarness server;
   late String token;
   late String secondPhone;
+  late String template;
 
   /// What has been done, for a test that fails.
   final steps = <String>[];
@@ -118,6 +143,11 @@ void main() {
     steps.clear();
     server = await AuthHarness.start();
     await server.createUser('anna', _password);
+    template = server.random.uuid();
+    await server.rows('''
+      INSERT INTO templates (user_id, id, kind, body, version)
+      SELECT id, '$template', 'statement', '{}', 1 FROM users
+    ''');
     token = await server.token('anna', _password);
     secondPhone = await server.token('anna', _password, deviceId: deviceB);
     await send('updateSettings', {
@@ -154,12 +184,13 @@ void main() {
     required String key,
     bool isHold = false,
     String? by,
+    String package = _bank,
   }) async {
     final ref = server.random.uuid();
     await send('recordNotification', {
       'sourceRef': ref,
       'notificationKey': key,
-      'package': _bank,
+      'package': package,
       'postedAt': moment(hour),
       'parsed': {
         'amount': _money(amount),
@@ -204,11 +235,15 @@ void main() {
       (id! as String, left! as int),
   ];
 
-  for (var seed = 0; seed < 60; seed++) {
+  for (var seed = 0; seed < 140; seed++) {
     test('all that was told and answered is what happened, seed $seed', () async {
       final random = Random(seed);
       T pick<T>(List<T> of) => of[random.nextInt(of.length)];
       bool isOnceIn(int times) => random.nextInt(times) == 0;
+
+      // Notifications on both accounts, tips, holds that the bank gives back and
+      // merges that are undone.
+      final isRich = seed >= 100;
 
       final card = await createAccount('Card');
       final second = await createAccount('Second');
@@ -232,19 +267,28 @@ void main() {
       });
 
       for (final phone in [token, secondPhone]) {
-        await send('saveNotificationSource', {
-          'package': _bank,
-          'appLabel': 'Bank',
-          'accountId': card,
-          'silenceDays': 3,
-          'warningHidden': false,
-        }, by: phone);
+        for (final (package, account) in [
+          (_bank, card),
+          if (isRich) (_otherBank, second),
+        ]) {
+          await send('saveNotificationSource', {
+            'package': package,
+            'appLabel': 'Bank',
+            'accountId': account,
+            'silenceDays': 3,
+            'warningHidden': false,
+          }, by: phone);
+        }
       }
 
       server.clock.advance(const Duration(hours: 22));
 
       // The unknown one is explained in parts, with more than one answer.
-      final isInParts = seed % 4 == 3;
+      final isInParts = seed % 4 == 3 && seed < 60;
+
+      // The last ones have statements, half of them without the time of a line.
+      final hasStatements = seed >= 60 && (seed < 100 || seed % 4 < 2);
+      final hasTimes = seed.isEven;
 
       // What happened. No two amounts are equal.
       _Operation happened(int i, _Kind kind, String account) {
@@ -261,7 +305,19 @@ void main() {
                   ? 8 + random.nextInt(6)
                   : 15 + random.nextInt(4)
             : 8 + random.nextInt(11);
-        final isHold = account == card && !isMissed && isOnceIn(3);
+        final isHold = (account == card || isRich) && !isMissed && isOnceIn(3);
+        final isOpen = isHold && isOnceIn(3);
+        // Only a line has another amount than the hold.
+        final hasTip =
+            isRich &&
+            hasStatements &&
+            hasTimes &&
+            isHold &&
+            !isOpen &&
+            // A payment or a transfer with another amount is assigned anew.
+            kind != _Kind.payment &&
+            kind != _Kind.transfer &&
+            isOnceIn(2);
 
         return _Operation(
           account,
@@ -269,10 +325,11 @@ void main() {
           minor,
           hour,
           isHold
-              ? isOnceIn(3)
+              ? isOpen
                     ? _never
                     : hour + 1 + random.nextInt(3)
               : hour,
+          held: hasTip ? minor * 97 ~/ 100 : null,
         );
       }
 
@@ -281,13 +338,30 @@ void main() {
           _Kind.everyday,
           _Kind.everyday,
           _Kind.large,
-          pick([_Kind.large, _Kind.income]),
+          pick([
+            _Kind.large,
+            // Lines with only a date that a balance has with both signs do not
+            // tell which of them it has.
+            hasStatements && !hasTimes ? _Kind.large : _Kind.income,
+          ]),
           _Kind.payment,
           _Kind.transfer,
         ].indexed)
           happened(i, kind, card),
         happened(6, _Kind.everyday, second),
         happened(7, _Kind.large, second),
+      ];
+      // Holds that the bank gives back at once.
+      final givenBack = [
+        if (isRich)
+          for (final (i, account) in [card, second].indexed)
+            _Operation(
+              account,
+              _Kind.everyday,
+              -(23000 + random.nextInt(4) * 5000 + 109 * i),
+              8 + random.nextInt(11),
+              _never,
+            ),
       ];
       final told = <_Told>[];
       final balances = <_Balance>[];
@@ -304,7 +378,7 @@ void main() {
             for (final operation in operations)
               if (operation.account == account &&
                   (isPosted ? operation.postedAt : operation.hour) <= hour)
-                operation.amount,
+                operation.postedAt <= hour ? operation.amount : operation.held,
           ]);
 
       /// The balance that has shown [operation] to the app.
@@ -363,6 +437,17 @@ void main() {
         ];
       }
 
+      void findApart() {
+        for (final each in told) {
+          if (each.isEntered &&
+              (each.account != each.of.account ||
+                  each.amount != each.of.amount) &&
+              toldOf(each.of).any((other) => other.isLine)) {
+            each.isApart = true;
+          }
+        }
+      }
+
       Future<void> markEveryday(String id) async {
         final [[itemId]] = await server.rows(
           "SELECT id::text FROM review_items WHERE transaction_id = '$id' "
@@ -397,6 +482,7 @@ void main() {
           hold.of.postedAt,
           key: hold.key!,
           by: hold.isSecondPhone ? secondPhone : null,
+          package: hold.account == card ? _bank : _otherBank,
         );
         final [[isMerged]] = await server.rows(
           "SELECT merged_into IS NOT NULL FROM transactions WHERE id = '$id'",
@@ -405,7 +491,7 @@ void main() {
           _Told(
             id,
             hold.of,
-            card,
+            hold.account,
             hold.amount,
             hold.hour,
             key: hold.key,
@@ -425,31 +511,38 @@ void main() {
       }) async {
         final key = server.random.uuid().replaceAll('-', '') * 2;
         final id = await notify(
-          operation.amount,
+          operation.held,
           operation.hour,
           key: key,
           isHold: operation.isHold,
           by: isSecond ? secondPhone : null,
+          package: operation.account == card ? _bank : _otherBank,
         );
         final hold = _Told(
           id,
           operation,
-          card,
-          operation.amount,
+          operation.account,
+          operation.held,
           operation.hour,
           key: key,
           isSecondPhone: isSecond,
         );
         told.add(hold);
         steps.add(
-          'notified $id ${operation.amount} at ${operation.hour} '
+          'notified $id ${operation.held} at ${operation.hour} '
           'hold ${operation.isHold} second $isSecond',
         );
 
         // STATE.md, after phase 54: a posting must not come after a posted balance
         // that has it.
         if (operation.isHold &&
-            balances.any((b) => b.isPosted && b.hour >= operation.postedAt)) {
+            !operation.hasTip &&
+            balances.any(
+              (b) =>
+                  b.account == operation.account &&
+                  b.isPosted &&
+                  b.hour >= operation.postedAt,
+            )) {
           await post(hold);
         }
       }
@@ -460,7 +553,7 @@ void main() {
       }) async {
         var (account, minor, hour) = (
           operation.account,
-          operation.amount,
+          operation.held,
           operation.hour,
         );
         final isWrong =
@@ -498,6 +591,7 @@ void main() {
           other: operation.kind == _Kind.transfer ? savings : null,
         );
         told.add(_Told(id, operation, account, minor, hour));
+        findApart();
         steps.add(
           'entered $id $minor at $hour on ${account == card ? 'card' : 'second'}'
           ' of ${operation.kind.name} ${operation.amount} at ${operation.hour}',
@@ -507,17 +601,15 @@ void main() {
         // that follows a posted one without it.
         if (operation.isHold &&
             toldOf(operation).every((each) => each.isEntered) &&
-            balances.any((b) => b.isPosted && b.hour >= operation.hour)) {
+            balances.any(
+              (b) =>
+                  b.account == operation.account &&
+                  b.isPosted &&
+                  b.hour >= operation.hour,
+            )) {
           await catchIt(operation, isSecond: false);
         }
       }
-
-      Future<void> tell(_Operation operation, {bool canBeWrong = true}) =>
-          operation.account == card &&
-              random.nextBool() &&
-              toldOf(operation).every((each) => each.isEntered)
-          ? catchIt(operation, isSecond: random.nextBool())
-          : enterIt(operation, canBeWrong: canBeWrong);
 
       Future<void> edit(
         _Told each, {
@@ -529,6 +621,7 @@ void main() {
           ..account = account ?? each.account
           ..amount = minor ?? each.amount
           ..hour = hour ?? each.hour;
+        findApart();
         await send('editTransaction', {
           'transactionId': each.id,
           'accountId': each.account,
@@ -541,44 +634,41 @@ void main() {
         );
       }
 
-      Future<void> remove(_Told each) async {
-        await send('deleteTransaction', {'transactionId': each.id});
-        each.isGone = true;
-        steps.add('deleted ${each.id}');
+      /// The user sees that first: the time says which balance has it.
+      bool hasWrongHour(_Told each) =>
+          each.isEntered &&
+          each.account == each.of.account &&
+          each.amount == each.of.held &&
+          each.hour != each.of.hour;
+
+      Future<bool> areSame(String laterId, String firstId) async {
+        final later = told.firstWhere((each) => each.id == laterId);
+        final first = told.where((each) => each.id == firstId).firstOrNull;
+        if (first != null) return first.of == later.of;
+
+        if (confirmed[firstId] case final said?) return said == later.of;
+
+        if (givenBack.contains(later.of)) return false;
+
+        // An unknown one of a balance.
+        final [[balanceId]] = await server.rows(
+          'SELECT discrepancy_of_snapshot::text FROM transactions '
+          "WHERE id = '$firstId'",
+        );
+
+        return later.isRight && shownBy(later.of)?.id == balanceId;
       }
-
-      /// Entered while a phone has caught it too.
-      bool isTwice(_Told each) =>
-          toldOf(each.of).any((other) => other != each && !other.isEntered);
-
-      Future<void> correct(_Told each) => isTwice(each)
-          ? remove(each)
-          : edit(
-              each,
-              account: each.of.account,
-              minor: each.of.amount,
-              hour: each.of.hour,
-            );
 
       Future<void> answer((String, String, String) pair) async {
         final (itemId, laterId, firstId) = pair;
         final later = told.firstWhere((each) => each.id == laterId);
-        final first = told.where((each) => each.id == firstId).firstOrNull;
-        final bool isSame;
+        final isSame = await areSame(laterId, firstId);
+        if (isSame && told.every((each) => each.id != firstId)) {
+          confirmed[firstId] = later.of;
+        }
 
-        if (first != null) {
-          isSame = first.of == later.of;
-        } else {
-          // An unknown one of a balance.
-          final [[balanceId]] = await server.rows(
-            'SELECT discrepancy_of_snapshot::text FROM transactions '
-            "WHERE id = '$firstId'",
-          );
-          isSame =
-              confirmed[firstId] == later.of ||
-              later.isRight && shownBy(later.of)?.id == balanceId;
-
-          if (isSame) confirmed[firstId] = later.of;
+        if (seed >= 60 && hasWrongHour(later)) {
+          return edit(later, hour: later.of.hour);
         }
 
         await send('resolveDuplicate', {
@@ -587,6 +677,66 @@ void main() {
         });
         steps.add('$laterId is $firstId: $isSame');
         later.isMerged = isSame;
+      }
+
+      /// One that waits does not count, or waits for another purchase than its own:
+      /// two of similar amounts, of which one is a line.
+      Future<void> tellApart() async {
+        while (true) {
+          (String, String, String)? wrong;
+
+          for (final pair in await pairs()) {
+            final later = told.firstWhere((each) => each.id == pair.$2);
+
+            if (later.of.hasTip ||
+                hasWrongHour(later) ||
+                !await areSame(pair.$2, pair.$3)) {
+              wrong = pair;
+              break;
+            }
+          }
+          if (wrong == null) break;
+
+          await answer(wrong);
+        }
+      }
+
+      Future<void> tell(_Operation operation, {bool canBeWrong = true}) async {
+        // An unknown one waits for one answer at a time.
+        if (seed >= 60) await tellApart();
+
+        await ((operation.account == card || isRich) &&
+                (operation.hasTip || random.nextBool()) &&
+                toldOf(operation).every((each) => each.isEntered)
+            ? catchIt(operation, isSecond: random.nextBool())
+            : enterIt(operation, canBeWrong: canBeWrong));
+      }
+
+      Future<void> remove(_Told each) async {
+        await send('deleteTransaction', {'transactionId': each.id});
+        each.isGone = true;
+        steps.add('deleted ${each.id}');
+      }
+
+      /// Entered while a phone has caught it too.
+      bool isTwice(_Told each) => toldOf(each.of).any(
+        (other) =>
+            other != each &&
+            // A line with only a date needs the time of the entry.
+            (other.isCaught || other.isLine && (hasTimes || each.isApart)),
+      );
+
+      Future<void> correct(_Told each) async {
+        if (seed >= 60) await tellApart();
+
+        await (isTwice(each)
+            ? remove(each)
+            : edit(
+                each,
+                account: each.of.account,
+                minor: each.of.held,
+                hour: each.of.hour,
+              ));
       }
 
       /// The unknown ones that wait, with their balance.
@@ -616,21 +766,172 @@ void main() {
         steps.add('unknown $id $left is ${kind.name} ${operation?.amount}');
       }
 
-      Future<void> say(String account, int hour, {bool? asPosted}) async {
-        final isPosted = asPosted ?? (account == card && isOnceIn(3));
+      Future<void> bring(
+        String account,
+        List<_Operation> lines, {
+        int? closing,
+      }) async {
+        await send('importStatement', {
+          'accountId': account,
+          'fileName': 'statement.csv',
+          'fileHash': server.random.uuid().replaceAll('-', '') * 2,
+          'period': {'from': _day, 'to': _day},
+          'lines': [
+            for (final (i, operation) in lines.indexed)
+              {
+                'lineNo': i,
+                'amount': _money(operation.amount),
+                'occurredOn': _day,
+                'occurredAt': ?(hasTimes ? moment(operation.postedAt) : null),
+                'statementLine': 'Operation ${operations.indexOf(operation)}',
+              },
+          ],
+          if (closing != null)
+            'balance': {'amount': _money(closing), 'date': _day},
+          'templateId': template,
+          'signatureInvalidAccepted': false,
+        });
+        steps.add(
+          'statement of ${account == card ? 'card' : 'second'} '
+          '${[for (final line in lines) line.amount]} closing $closing',
+        );
+        // One that is known is not there again.
+        final added = await server.rows('''
+          SELECT id::text, amount, merged_into IS NOT NULL FROM transactions
+          WHERE import_id = (SELECT id FROM imports ORDER BY rev DESC LIMIT 1)
+          ORDER BY rev
+        ''');
 
-        // STATE.md, after phase 54: that it was a hold must not come after a posted
-        // balance that has it.
+        for (final [id, minor, isMerged] in added) {
+          final of = lines.firstWhere((each) => each.amount == minor);
+          expect(toldOf(of).any((each) => each.isLine), isFalse);
+          told.add(
+            _Told(id! as String, of, account, of.amount, of.hour, isLine: true)
+              ..isMerged = isMerged! as bool,
+          );
+          steps.add('line $id ${of.amount} at ${of.hour}, ${of.postedAt}');
+        }
+        findApart();
+      }
+
+      Future<void> giveBack(_Operation hold) async {
+        for (final each in [...toldOf(hold)]) {
+          // It can be offered as another one again.
+          while (true) {
+            final waiting = (await pairs())
+                .where((pair) => pair.$2 == each.id)
+                .firstOrNull;
+            if (waiting == null) break;
+
+            await answer(waiting);
+          }
+
+          await send('resolveHold', {
+            'transactionId': each.id,
+            'decision': 'cancelled',
+          });
+          each.isGone = true;
+          steps.add('given back ${each.id}');
+        }
+      }
+
+      /// Of a purchase with one entry that was merged by the user.
+      Future<void> unmergeOne() async {
+        for (final [laterId, firstId] in await server.rows('''
+          SELECT t.id::text, t.merged_into::text FROM transactions t
+          WHERE t.merged_into IS NOT NULL AND t.deleted_at IS NULL
+            AND (SELECT count(*) FROM transactions o
+              WHERE o.merged_into = t.merged_into) = 1
+            AND NOT EXISTS (SELECT 1 FROM review_items r
+              WHERE r.other_transaction_id = t.merged_into
+                AND r.status = 'waiting')
+          ORDER BY t.rev
+        ''')) {
+          final later = told.firstWhere((each) => each.id == laterId);
+          final first = told.where((each) => each.id == firstId).firstOrNull;
+          if (first == null ||
+              later.isEntered == first.isEntered ||
+              later.of.kind == _Kind.payment ||
+              later.of.kind == _Kind.transfer ||
+              // The line would lose the time of the entry.
+              later.isLine && !hasTimes ||
+              first.isLine && !hasTimes) {
+            continue;
+          }
+
+          await send('unmerge', {'transactionId': laterId});
+          later.isMerged = false;
+          (later.isEntered ? later : first).isApart = true;
+          steps.add('unmerged $laterId from $firstId');
+
+          return;
+        }
+      }
+
+      /// A line with only a date says nothing about a balance that has it when that
+      /// has nothing unknown, so a purchase below the threshold has to be told
+      /// with its time.
+      Future<void> tellSilent() async {
+        for (final operation in operations) {
+          if (toldOf(operation).isEmpty &&
+              shownBy(operation) == balances.last) {
+            await enterIt(operation, canBeWrong: false);
+          }
+        }
+      }
+
+      /// What a balance needs, see STATE.md, after phase 54.
+      Future<void> prepare(
+        String account,
+        int hour, {
+        required bool isPosted,
+      }) async {
+        for (final hold in givenBack) {
+          if (hold.account == account) await giveBack(hold);
+        }
+
+        // The hold is in the balances until its posting, which has the tip. What
+        // is unknown must not be mixed with that.
+        for (final operation in operations) {
+          if (operation.account != account ||
+              !operation.hasTip ||
+              operation.hour > hour) {
+            continue;
+          }
+
+          if (!toldOf(operation).any((each) => each.isCaught)) {
+            await catchIt(operation, isSecond: false);
+          }
+
+          if (operation.postedAt > hour) continue;
+
+          if (!toldOf(operation).any((each) => each.isLine)) {
+            await bring(account, [operation]);
+          }
+
+          for (final other in operations) {
+            if (other.account == account &&
+                other.hour <= hour &&
+                !confirmed.containsValue(other) &&
+                toldOf(other).isEmpty) {
+              await tell(other, canBeWrong: false);
+            }
+          }
+        }
+
+        // That it was a hold must not come after a posted balance that has it.
         for (final operation in operations) {
           if (isPosted &&
               operation.account == account &&
               operation.isHold &&
               operation.hour <= hour &&
-              toldOf(operation).isNotEmpty &&
-              toldOf(operation).every((each) => each.isEntered)) {
+              (seed >= 60 || toldOf(operation).isNotEmpty) &&
+              !toldOf(operation).any((each) => each.isCaught)) {
             await catchIt(operation, isSecond: false);
           }
         }
+
+        if (seed >= 60) await tellApart();
 
         // What a balance has calculated with is not calculated again. One that
         // waits as a possible duplicate counts once.
@@ -644,13 +945,20 @@ void main() {
         }
 
         for (final each in [...told]) {
-          if (!each.isEntered &&
+          if (each.isCaught &&
               each.of.isHold &&
+              !each.of.hasTip &&
               each.of.postedAt <= hour &&
               !hasPosting(each)) {
             await post(each);
           }
         }
+      }
+
+      Future<void> say(String account, int hour, {bool? asPosted}) async {
+        final isPosted =
+            asPosted ?? ((account == card || isRich) && isOnceIn(3));
+        await prepare(account, hour, isPosted: isPosted);
 
         final last = balances.where((b) => b.account == account).lastOrNull;
         final minor = atBank(account, hour, isPosted: isPosted);
@@ -662,14 +970,100 @@ void main() {
         if (last != null && last.hour > hour) return;
 
         balances.add(_Balance(id, account, hour, isPosted: isPosted));
+
+        if (hasStatements && (await unknownOf(id)).isEmpty) {
+          await tellSilent();
+        }
+      }
+
+      /// The balances of the day that are still to come, [isLater] when it was
+      /// before the one that is known already.
+      final ahead = [
+        (account: card, hour: 11, isLater: false),
+        (account: second, hour: 13, isLater: false),
+        (account: card, hour: 14, isLater: false),
+        (account: card, hour: 12, isLater: true),
+        (account: card, hour: 17, isLater: false),
+        (account: second, hour: 16, isLater: false),
+      ];
+
+      /// Whether a statement can have it. That one was a hold is known before it is
+      /// posted.
+      bool isListed(_Operation operation) =>
+          // A statement has what was before the next balance.
+          !ahead.any(
+            (next) =>
+                next.account == operation.account &&
+                !next.isLater &&
+                next.hour < operation.postedAt,
+          ) &&
+          operation.postedAt != _never &&
+          (!operation.isHold || toldOf(operation).any((each) => each.isCaught));
+
+      /// With everything of the day that was posted.
+      Future<void> close(String account) async {
+        await prepare(account, 24, isPosted: true);
+        final lines = [
+          for (final operation in operations)
+            if (operation.account == account && operation.postedAt != _never)
+              operation,
+        ]..shuffle(random);
+
+        for (final operation in lines) {
+          if (operation.isHold &&
+              !toldOf(operation).any((each) => each.isCaught)) {
+            await catchIt(operation, isSecond: false);
+          }
+        }
+        // A pair that is no pair is answered before the balance.
+        if (lines.isNotEmpty) await bring(account, lines);
+        await prepare(account, 24, isPosted: true);
+
+        await bring(
+          account,
+          lines,
+          closing: atBank(account, 24, isPosted: true),
+        );
+        final [[id]] = await server.rows(
+          "SELECT id::text FROM balance_snapshots WHERE account_id = '$account' "
+          'ORDER BY rev DESC LIMIT 1',
+        );
+        balances.add(_Balance(id! as String, account, 24, isPosted: true));
       }
 
       Future<void> step() async {
+        if (isRich && isOnceIn(5)) {
+          final hold = pick(givenBack);
+          if (random.nextBool()) return unmergeOne();
+
+          return toldOf(hold).isEmpty
+              ? catchIt(hold, isSecond: random.nextBool())
+              : giveBack(hold);
+        }
+
+        if (hasStatements && isOnceIn(4)) {
+          final account = pick([card, card, second]);
+          final lines = [
+            for (final operation in operations)
+              if (operation.account == account && isListed(operation))
+                operation,
+          ]..shuffle(random);
+          if (lines.isEmpty) return;
+
+          return bring(
+            account,
+            lines.take(1 + random.nextInt(lines.length)).toList(),
+          );
+        }
+
         final untold = operations
             .where((each) => toldOf(each).isEmpty)
             .toList();
         final toldOnce = operations
-            .where((each) => each.account == card && toldOf(each).length == 1)
+            .where(
+              (each) =>
+                  (each.account == card || isRich) && toldOf(each).length == 1,
+            )
             .toList();
         final canCorrect = await correctable();
         final wrong = canCorrect
@@ -677,6 +1071,11 @@ void main() {
             .toList();
         final right = canCorrect
             .where((each) => each.isRight && !confirmed.containsValue(each.of))
+            // Then a line with only a date would come after a balance that has
+            // nothing unknown.
+            .where(
+              (each) => !hasStatements || hasTimes || shownBy(each.of) == null,
+            )
             .toList();
         final toAnswer = await pairs();
         final open = await unknown();
@@ -731,15 +1130,10 @@ void main() {
         }
       }
 
-      for (final (account, hour, isLater) in [
-        (card, 11, false),
-        (second, 13, false),
-        (card, 14, false),
-        (card, 12, true),
-        (card, 17, false),
-        (second, 16, false),
-      ]) {
-        if (hour == 11 && (isInParts || isOnceIn(2))) continue;
+      if (isInParts || isOnceIn(2)) ahead.removeAt(0);
+
+      while (ahead.isNotEmpty) {
+        final (:account, :hour, :isLater) = ahead.first;
 
         for (var i = 0; i < 3 && (!isInParts || hour > 14 || isLater); i++) {
           await step();
@@ -750,6 +1144,8 @@ void main() {
           hour,
           asPosted: isInParts && hour == 14 ? false : null,
         );
+
+        ahead.removeAt(0);
 
         if (isInParts && hour == 14 && !isLater) {
           // One entry has the amount of three, so what is left is the payment.
@@ -789,6 +1185,13 @@ void main() {
         await step();
       }
 
+      if (hasStatements) {
+        for (final account in [card, second]) {
+          await close(account);
+          await step();
+        }
+      }
+
       // The rest is told and answered.
       while (true) {
         final untold = operations
@@ -802,13 +1205,17 @@ void main() {
         final hold = told
             .where(
               (e) =>
-                  !e.isEntered &&
+                  e.isCaught &&
                   e.of.isHold &&
+                  !e.of.hasTip &&
                   e.of.postedAt != _never &&
                   !hasPosting(e),
             )
             .firstOrNull;
         final pair = (await pairs()).firstOrNull;
+        final back = givenBack
+            .where((each) => toldOf(each).isNotEmpty)
+            .firstOrNull;
 
         if (untold != null) {
           await tell(untold, canBeWrong: false);
@@ -818,6 +1225,8 @@ void main() {
           await post(hold);
         } else if (pair != null) {
           await answer(pair);
+        } else if (back != null) {
+          await giveBack(back);
         } else {
           break;
         }
@@ -829,7 +1238,8 @@ void main() {
           SELECT id::text, coalesce(remaining, amount),
             merged_into::text
           FROM transactions
-          WHERE deleted_at IS NULL AND account_id IN ('$card', '$second')
+          WHERE deleted_at IS NULL AND status <> 'cancelled'
+            AND account_id IN ('$card', '$second')
         '''))
           if (into == null) id! as String: minor! as int,
       };
@@ -922,6 +1332,68 @@ void main() {
       );
       expect(await unknown(), isEmpty, reason: reason);
     }, timeout: const Timeout(Duration(minutes: 3)));
+  }
+
+  // The user enters some purchases with a wrong hour, before a balance that was
+  // told late and does not have them: that one shows how much was missing by then.
+  for (var seed = 0; seed < 15; seed++) {
+    test('a balance told late limits what is explained, seed $seed', () async {
+      final random = Random(seed);
+      final account = await createAccount('Card');
+      await send('updateSettings', {'setupStep': 'done'});
+      server.clock.advance(const Duration(hours: 22));
+      // All of different amounts: nothing is offered as the same.
+      final bought = [
+        for (var i = 0; i < 6; i++)
+          (
+            amount: -(8000 + 4000 * i + 100 * random.nextInt(20)),
+            hour: i == 0 ? 13 : 8 + random.nextInt(6),
+          ),
+      ];
+      int atBank(int hour) =>
+          100000 +
+          _sum([
+            for (final (:amount, hour: at) in bought)
+              if (at <= hour) amount,
+          ]);
+
+      final unknown = await balance(account, atBank(14), 14);
+      await balance(account, atBank(11), 11);
+      final entered = <int, (String, int)>{};
+
+      Future<int> left() async =>
+          _sum([for (final (_, minor) in await unknownOf(unknown)) minor]);
+      int enteredAt(bool Function(int hour) isMeant) => _sum([
+        for (final MapEntry(key: i, value: (_, hour)) in entered.entries)
+          if (isMeant(hour)) bought[i].amount,
+      ]);
+
+      for (final i in [0, 1, 2, 3, 4, 5]..shuffle(random)) {
+        final hour = i == 0 || random.nextBool()
+            ? 8 + random.nextInt(3)
+            : bought[i].hour;
+        entered[i] = (await enter(account, bought[i].amount, hour), hour);
+
+        // By 11 no more was spent than the bank says.
+        final before = max(enteredAt((at) => at <= 11), atBank(11) - 100000);
+        final after = enteredAt((at) => at > 11);
+        expect(
+          await left(),
+          min(0, atBank(14) - 100000 - before - after),
+          reason: '$bought $entered',
+        );
+      }
+
+      for (final MapEntry(key: i, value: (id, hour)) in entered.entries) {
+        if (hour == bought[i].hour) continue;
+
+        await send('editTransaction', {
+          'transactionId': id,
+          'time': '${'${bought[i].hour}'.padLeft(2, '0')}:00',
+        });
+      }
+      expect(await left(), 0, reason: '$bought');
+    });
   }
 
   for (var seed = 0; seed < 15; seed++) {

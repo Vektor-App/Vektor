@@ -57,7 +57,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     snapshots: _rows(
       await db.query(r'''
       SELECT id::text, account_id::text, amount, kind, source, moment,
-        moment_rank, recorded_at, transaction_id::text, rev
+        moment_rank, recorded_at, transaction_id::text, rev, date
       FROM balance_snapshots WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),
@@ -74,7 +74,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
         source, notification_key, statement_key, merged_into::text,
         deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text,
         device_id::text, own_amount, own_status, recorded_rev,
-        amount AS difference
+        amount AS difference, import_id::text
       FROM transactions WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),

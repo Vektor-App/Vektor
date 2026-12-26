@@ -21,30 +21,47 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'basics_step.dart';
+import 'notifications_step.dart';
 
 /// Shows the step that the account is at. A saved step comes back through the
 /// replica and opens the next one, so the setup goes on where it was left, also
 /// on another device and after "back".
 class SetupScreen extends StatefulWidget {
-  const SetupScreen({required this.data, required this.settings, super.key});
+  const SetupScreen({
+    required this.data,
+    required this.settings,
+    this.onConnect,
+    super.key,
+  });
 
   final UserData data;
   final Settings settings;
+
+  /// Connects the notifications. Null where none are read: there is no such
+  /// step.
+  final VoidCallback? onConnect;
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  static const _steps = [
+  List<SetupStep> get _steps => [
     SetupStep.language,
     SetupStep.accounts,
     SetupStep.threshold,
     SetupStep.income,
+    if (widget.onConnect != null) SetupStep.notifications,
   ];
 
+  /// Another device can have offered the notifications already.
+  SetupStep get _open => switch (widget.settings.openStep) {
+    SetupStep.notifications when widget.onConnect == null => SetupStep.income,
+    final step => step,
+  };
+
   /// What it was opened at.
-  late final _first = widget.settings.openStep;
+  late final _first = _open;
 
   /// One before the open step, after "back". Null: the open one.
   SetupStep? _earlier;
@@ -52,7 +69,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   /// Only on this screen: what is saved does not go back.
   void _show(int index) => setState(() {
-    final isOpen = index >= _steps.indexOf(widget.settings.openStep);
+    final isOpen = index >= _steps.indexOf(_open);
     _earlier = isOpen ? null : _steps[index];
     _hasMoved = true;
   });
@@ -61,13 +78,14 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final SetupScreen(:data, :settings) = widget;
-    final open = settings.openStep;
+    final steps = _steps;
+    final open = _open;
     final earlier = _earlier;
     final step = earlier ?? open;
-    final index = _steps.indexOf(step);
+    final index = steps.indexOf(step);
     // An earlier step saves its values, but not itself as the last one.
-    final nextStep = earlier == null && step != SetupStep.income
-        ? _steps[index + 1]
+    final nextStep = earlier == null
+        ? steps.elementAtOrNull(index + 1) ?? SetupStep.done
         : null;
     void handleBack() => _show(index - 1);
     // Without "back" the replica opens the next step.
@@ -78,6 +96,7 @@ class _SetupScreenState extends State<SetupScreen> {
     Widget Function(bool) header(String title, [String? subtitle]) =>
         (isRunning) => _StepHeader(
           index: index,
+          count: steps.length,
           title: title,
           subtitle: subtitle,
           isRunning: isRunning,
@@ -127,8 +146,15 @@ class _SetupScreenState extends State<SetupScreen> {
         currency: settings.primaryCurrency!,
         timeZone: settings.timeZone!,
         header: header(texts.setupIncome),
-        isSetup: true,
+        setupStep: nextStep ?? steps[index + 1],
+        onDone: handleDone,
         above: resumed,
+      ),
+      SetupStep.notifications => NotificationsStep(
+        key: ValueKey(step),
+        data: data,
+        header: header(texts.setupNotifications),
+        onConnect: widget.onConnect!,
       ),
       _ => BasicsStep(
         key: ValueKey(step),
@@ -147,6 +173,7 @@ class _SetupScreenState extends State<SetupScreen> {
 class _StepHeader extends StatelessWidget {
   const _StepHeader({
     required this.index,
+    required this.count,
     required this.title,
     required this.subtitle,
     required this.isRunning,
@@ -154,6 +181,7 @@ class _StepHeader extends StatelessWidget {
   });
 
   final int index;
+  final int count;
   final String title;
   final String? subtitle;
   final bool isRunning;
@@ -169,7 +197,7 @@ class _StepHeader extends StatelessWidget {
     },
     child: StepBar(
       step: index + 1,
-      count: _SetupScreenState._steps.length,
+      count: count,
       title: title,
       subtitle: subtitle,
       leading: onBack == null

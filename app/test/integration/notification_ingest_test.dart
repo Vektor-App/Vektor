@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
@@ -206,7 +207,18 @@ void main() {
 
       await phone.ingest.rerun(corrected());
 
+      // Neither is lost: the user is asked whether they are one.
       expect(await phone.amounts(), [-2360, -4500, -4500]);
+      expect(
+        [
+          for (final row in await phone.serverRows('review_items'))
+            (row['kind'], row['status']),
+        ],
+        unorderedEquals([
+          ('unrecognized', 'reviewed'),
+          ('duplicate', 'waiting'),
+        ]),
+      );
     });
 
     test('a dismissed one does not come back', () async {
@@ -351,10 +363,14 @@ void main() {
 
     expect([for (final one in await data.originals()) one.text], [purchase]);
     expect(phone.client.notifications, hasLength(1));
+    // Again after a restart of the phone: that is not another one.
+    phone.post(code, ago: _minute);
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+
     // Not without a word: how many of the app, and on which day.
-    final dropped = await phone.db.select(phone.db.droppedTexts).get();
-    expect({for (final row in dropped) row.package}, {bank});
-    expect(dropped.fold(0, (sum, row) => sum + row.count), 3);
+    expect(await data.droppedCounts.first, {bank: 3});
     expect('${phone.client.sent}', isNot(contains('ropped')));
     for (final file in phone.storage.databases) {
       expect(latin1.decode(file.readAsBytesSync()), isNot(contains('482913')));
@@ -478,6 +494,25 @@ void main() {
     expect(await phone.amounts(), [-2360]);
   });
 
+  for (final isSummaryFirst in [true, false]) {
+    test('a summary of one line with the title in it is not a second payment '
+        '(first: $isSummaryFirst)', () async {
+      await phone.choose();
+      final texts = [
+        ('summary', 'Payment: $purchase'),
+        ('child', 'Payment\n$purchase'),
+      ];
+      for (final (key, text) in isSummaryFirst ? texts : texts.reversed) {
+        phone.post(text, key: key);
+      }
+      phone.startCapture();
+      await phone.settled();
+
+      expect(await phone.amounts(), [-2360]);
+      expect(await phone.itemStatuses(), ['waiting']);
+    });
+  }
+
   group('while the user signs out', () {
     test('nothing is sent until the answer, then everything', () async {
       await phone.choose();
@@ -539,9 +574,14 @@ void main() {
       expect(phone.app.state, isA<SignedOut>());
       expect(phone.storage.databases, isEmpty);
       expect(phone.client.commands, hasLength(sent));
-      expect(phone.channel.isEmpty, isFalse);
+      // The capture has found nobody signed in.
+      expect(phone.channel.isEmpty, isTrue);
+      expect(phone.channel.watchedPackages, isEmpty);
 
-      // They can be of another user than the next one.
+      // What nobody has taken can be of another user than the next one.
+      await phone.channel.setWatchedPackages([bank]);
+      phone.post(purchase, ago: _minute * 3);
+      expect(phone.channel.isEmpty, isFalse);
       await phone.signInOnPhone();
       expect(phone.channel.isEmpty, isTrue);
       expect(await phone.amounts(), [-2360]);
@@ -576,9 +616,79 @@ void main() {
 
         expect(await phone.amounts(), [-2360]);
         expect(phone.storage.keyring, isEmpty);
+        // Nothing is read until somebody signs in.
+        expect(phone.channel.watchedPackages, isEmpty);
+        expect(phone.channel.silenceConfig!.items, isEmpty);
         phone.app.resume();
         await until(() async => phone.app.state is SignedOut);
       },
     );
+
+    group('that is over', () {
+      setUp(() async {
+        await phone.choose();
+        await phone.app.signOut(confirmedUnsent: true);
+        // The process has died before the last step: the app is still read.
+        expect(phone.channel.watchedPackages, [bank]);
+        phone.post(purchase);
+        expect(phone.channel.isEmpty, isFalse);
+      });
+
+      test('the next start of the capture deletes what was caught', () async {
+        phone.startCapture();
+        await until(() async => phone.channel.watchedPackages.isEmpty);
+
+        expect(phone.channel.isEmpty, isTrue);
+        expect(phone.channel.silenceConfig!.items, isEmpty);
+        expect(await phone.amounts(), isEmpty);
+      });
+
+      test('the apps of the next user are read', () async {
+        final opened = Completer<void>();
+        final goOn = Completer<void>();
+        phone.storage.beforeOpened = () {
+          phone.storage.beforeOpened = null;
+          opened.complete();
+
+          return goOn.future;
+        };
+        phone.startCapture();
+        // It has found nobody signed in.
+        await opened.future;
+
+        var isDone = false;
+        final signedIn = phone.signInOnPhone().then((_) async {
+          await phone.channel.setWatchedPackages([bank]);
+          isDone = true;
+        });
+        // It waits for the capture, or does not.
+        await until(
+          () async =>
+              isDone ||
+              IsolateNameServer.lookupPortByName('vektor_capture/paused') !=
+                  null,
+        );
+        // The capture has got the question.
+        await phone.amounts();
+        goOn.complete();
+        await signedIn;
+        await phone.stopCapture();
+
+        expect(phone.channel.watchedPackages, [bank]);
+      });
+    });
+
+    test('a token that the keyring does not give deletes nothing', () async {
+      phone.storage.removeKeyring();
+      phone.post(purchase);
+      final opened = Completer<void>();
+      phone.storage.beforeOpened = () async => opened.complete();
+      phone.startCapture();
+      await opened.future;
+      await phone.stopCapture();
+
+      expect(phone.channel.watchedPackages, [bank]);
+      expect(phone.channel.isEmpty, isFalse);
+    });
   });
 }

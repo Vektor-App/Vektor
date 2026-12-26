@@ -15,6 +15,7 @@ void main() {
       final phone = AndroidPhone();
       await phone.setAccess(isGranted: false);
       await ask('clear');
+      await ask('keepInbox');
 
       await check(phone);
     });
@@ -23,6 +24,7 @@ void main() {
   patrolTest('the capture runs until no app is chosen', ($) async {
     final phone = AndroidPhone();
     await ask('clear');
+    await ask('keepInbox');
     await phone.setAccess(isGranted: true);
     await phone.channel.setWatchedPackages([phone.package]);
     expect(await ask('isCapturing'), 'false');

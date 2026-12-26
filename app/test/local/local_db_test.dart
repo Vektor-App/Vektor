@@ -466,13 +466,18 @@ void main() {
       () async {
         final db = await openFile();
         final today = LocalDate(2026, 12, 24);
-        for (final (package, day) in [
-          ('com.bank', today),
-          ('com.bank', today),
-          ('com.bank', LocalDate(2026, 9, 24)),
-          ('com.shop', today),
+        for (final (key, day, package) in [
+          ('a', today, 'com.bank'),
+          ('b', today, 'com.bank'),
+          // Comes again.
+          ('b', today, 'com.bank'),
+          ('c', LocalDate(2026, 9, 24), 'com.bank'),
+          ('a', today, 'com.shop'),
         ]) {
-          await db.countDropped(package, day);
+          await db.saveDropped(
+            original('secret text', clock.now(), package: package, key: key),
+            day,
+          );
         }
 
         await db.purgeOriginals(
@@ -480,10 +485,11 @@ void main() {
           until: DateTime.utc(2027),
         );
 
-        final rows = await db.select(db.droppedTexts).get();
+        final counts = db.watchDroppedCounts();
+        expect(await counts.first, {'com.bank': 2, 'com.shop': 1});
         expect(
-          {for (final row in rows) (row.package, row.day): row.count},
-          {('com.bank', '2026-12-24'): 2, ('com.shop', '2026-12-24'): 1},
+          latin1.decode(file.readAsBytesSync()),
+          isNot(contains('secret text')),
         );
       },
     );
@@ -889,7 +895,7 @@ void main() {
       await fill();
       sqlite3.open(file.path)
         ..execute('DROP TABLE original_notifications')
-        ..execute('DROP TABLE dropped_texts')
+        ..execute('DROP TABLE dropped_notifications')
         ..execute('PRAGMA user_version = 12')
         ..close();
 
@@ -899,6 +905,31 @@ void main() {
       await db.saveOriginal(original('a', clock.now()), testCommand(2));
       expect(await db.watchOriginals(from: clock.now()).first, hasLength(1));
       expect(await pendingIds(db), [testCommand(0).id, testCommand(2).id]);
+    });
+
+    test('from the version that only counted the dropped texts', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE dropped_notifications')
+        ..execute(
+          'CREATE TABLE dropped_texts (package TEXT, day TEXT, count INTEGER)',
+        )
+        ..execute('PRAGMA user_version = 13')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      await db.saveDropped(original('a', clock.now()), LocalDate(2026, 12, 24));
+      expect(await db.watchDroppedCounts().first, hasLength(1));
+      expect(
+        await db
+            .customSelect(
+              "SELECT 1 FROM sqlite_master WHERE name LIKE 'dropped_t%'",
+            )
+            .get(),
+        isEmpty,
+      );
     });
 
     test('that fails in the middle loses nothing and is repeated', () async {
@@ -1228,10 +1259,12 @@ OriginalNotification original(
   String text,
   DateTime postedAt, {
   String ref = _anna,
+  String package = 'com.bank',
+  String key = 'key',
 }) => OriginalNotification(
   sourceRef: ref,
-  package: 'com.bank',
-  key: 'key',
+  package: package,
+  key: key,
   text: text,
   postedAt: postedAt,
   isRecognized: false,

@@ -66,6 +66,7 @@ void main() {
     expect(readUnrecognizedItem(row), (
       id: '1',
       isWaiting: true,
+      isDismissed: false,
       isUnbound: true,
       package: 'com.bank',
       deviceId: 'phone',
@@ -73,10 +74,14 @@ void main() {
       sourceRef: 'ref',
       postedAt: DateTime.utc(2026, 12, 24, 10),
     ));
-    expect(
-      readUnrecognizedItem({...row, 'status': 'dismissed'}).isWaiting,
-      isFalse,
-    );
+    for (final (status, isDismissed) in [
+      ('dismissed', true),
+      ('reviewed', false),
+    ]) {
+      final item = readUnrecognizedItem({...row, 'status': status});
+      expect(item.isWaiting, isFalse);
+      expect(item.isDismissed, isDismissed);
+    }
     expect(
       () => readUnrecognizedItem({...row, 'kind': 'large'}),
       throwsFormatException,

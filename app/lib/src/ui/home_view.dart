@@ -5,8 +5,10 @@ import 'package:vektor_sync/vektor_sync.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
+import 'app_scope.dart';
 import 'main_screen.dart';
 import 'more/sign_out_screen.dart';
+import 'notifications/connect_screen.dart';
 import 'refusal_block.dart';
 import 'setup/setup_screen.dart';
 import 'theme.dart';
@@ -27,7 +29,23 @@ class HomeView extends StatelessWidget {
       session: session,
       settings: settings,
     ),
-    final settings => SetupScreen(data: session.data, settings: settings),
+    final settings => SetupScreen(
+      data: session.data,
+      settings: settings,
+      onConnect: switch (AppScope.of(context).notifications) {
+        null => null,
+        final channel => () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ConnectScreen(
+              session: session,
+              currency: settings.primaryCurrency!,
+              channel: channel,
+              isSetup: true,
+            ),
+          ),
+        ),
+      },
+    ),
   };
 }
 

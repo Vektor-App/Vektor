@@ -4,11 +4,13 @@ import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
 import '../../local/settings.dart';
+import '../../local/template_row.dart';
 import '../accounts/accounts_screen.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../auth/devices_screen.dart';
 import '../entry.dart';
+import '../notifications/sources_screen.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
 import '../templates/templates_screen.dart';
@@ -58,6 +60,46 @@ class MoreSection extends StatelessWidget {
     );
   }
 
+  void _handleSources(BuildContext context) {
+    final channel = AppScope.of(context).notifications;
+    final apps = _appLabels(channel);
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SourcesScreen(
+          session: session,
+          currency: settings.primaryCurrency!,
+          timeZone: settings.timeZone!,
+          channel: channel,
+          apps: apps,
+          onReview: onReview,
+        ),
+      ),
+    );
+  }
+
+  /// What is read on this device.
+  String _sourcesText(
+    BuildContext context,
+    List<NotificationSource>? sources, {
+    required bool isOff,
+  }) {
+    final texts = AppLocalizations.of(context);
+    if (AppScope.of(context).notifications == null) {
+      return texts.sourcesAndroidShort;
+    }
+
+    final count = (sources ?? const [])
+        .where((source) => source.deviceId == session.deviceId.value)
+        .length;
+
+    return count == 0
+        ? texts.sourcesNoneShort
+        : isOff
+        ? texts.sourcesNoAccess
+        : texts.sourcesCount(count);
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -95,6 +137,22 @@ class MoreSection extends StatelessWidget {
             child: Column(
               spacing: AppSpace.inline,
               children: [
+                StreamBuilder(
+                  stream: AppScope.of(context).notifications?.accessGranted,
+                  builder: (_, access) => StreamBuilder(
+                    stream: session.data.notificationSources,
+                    builder: (context, snapshot) => Entry(
+                      title: texts.sources,
+                      text: _sourcesText(
+                        context,
+                        snapshot.data,
+                        // Before the first answer nobody knows that it is off.
+                        isOff: access.hasError || !(access.data ?? true),
+                      ),
+                      onTap: () => _handleSources(context),
+                    ),
+                  ),
+                ),
                 Entry(
                   title: texts.templates,
                   text: texts.templatesText,

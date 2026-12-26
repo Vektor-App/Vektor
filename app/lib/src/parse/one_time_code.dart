@@ -7,7 +7,8 @@ import 'bank_text.dart';
 bool hasOneTimeCode(String text) {
   final plain = plainBankText(text);
   final hasAmount = _amount.hasMatch(plain);
-  var rest = plain.replaceAll(_amount, ' ').replaceAll(_otherCode, ' ');
+  final withoutAmounts = plain.replaceAll(_amount, ' ');
+  var rest = withoutAmounts.replaceAll(_otherCode, ' ');
   if (hasAmount) rest = rest.replaceAll(_warning, ' ');
 
   if (!_secret.hasMatch(rest)) {
@@ -16,7 +17,10 @@ bool hasOneTimeCode(String text) {
     if (_done.hasMatch(rest)) rest = rest.replaceAll(_blik, ' ');
   }
 
-  return _ofVerb.hasMatch(rest) ||
+  return _newPin.hasMatch(withoutAmounts) ||
+      _ofVerb.hasMatch(rest) ||
+      _afterPurpose.hasMatch(rest) ||
+      _password.hasMatch(rest) ||
       _word.hasMatch(rest) && _number.hasMatch(rest) ||
       _withLetters
           .allMatches(rest)
@@ -38,7 +42,10 @@ const _codeWord =
     '$_start(?:$_code|(?:passcodes?|otp(?! bank)|passwords?|passwort|kennwort|'
     '(?:sicherheits|bestätigungs|freigabe|verifizierungs|aktivierungs|zugangs|'
     'einmal|login|sms)-?(?:codes?|passwort|kennwort|pin|tan)|'
-    '(?:m|sms|push|chip|photo)-?tan|'
+    '(?:m|sms|push|chip|photo)-?tan|sms-?kod(?:u|em|y)?|'
+    '(?:activation|verification|security|access) number|'
+    'número de (?:activación|verificación|seguridad|acceso)|'
+    '$_pin de (?:un solo uso|seguridad|acceso|verificación)|'
     r'парол\p{L}{1,3}|hasł(?:o|a|u|em)|clave|contraseña)'
     '$_end|'
     // A shop can have such a name too.
@@ -65,12 +72,14 @@ final _amount = RegExp(
 );
 
 final _otherCode = _rule(
-  '$_start(?:(?:qr|bar|штрих|promo|промо|discount|coupon|referral|zip|postal|'
+  '$_start(?:(?:qr|bar|штрих|promo|промо|discount|coupon|referral|zip|postal|cash-?back|mandate|'
   r'post|поштов\p{L}{2}|почтов\p{L}{2}|[mм][cс][cс]|merchant|sort|swift|bic|'
   'country|currency|product|item|tax|error)[ -]?$_code|'
+  'za $_code|категор\\p{L}{1,4} (?:з|із|с) $_code|'
   '$_code (?:qr|[mм][cс][cс]|swift|bic|pocztow|rabatow|promoc|kreskow|terminal|'
-  'produkt|towar|kraj|walut|błęd|товар|терм[иі]нал|стран|валют|магазин|postal|'
-  r'de barras|de producto)\p{L}{0,8})'
+  'operator|(?:de )?descuento|de comercio|'
+  'produkt|towar|kraj|walut|błęd|товар|терм[иі]нал|стран|валют|магазин|категор|квитанц|чек|postal|'
+  r'de barras|de producto|de mandato)\p{L}{0,8})'
   '$_own|'
   '$_start(?:at|bei) (?:code|pin|tan|password|clave)$_end|'
   r'(?:card|karte|kart[aąyę]|tarjeta|карт\p{L}{1,2})[ .:#№]{0,3}\d{4}(?!\d)|'
@@ -87,7 +96,8 @@ final _warning = _rule(
 
 /// Of a code that is still to be used.
 final _secret = _rule(
-  '$_start(?:never|do not|don.?t|никому|нікому|nikomu|nie podawaj|niemand|'
+  '$_start(?:verification $_code|'
+  'never|do not|don.?t|никому|нікому|nikomu|nie podawaj|niemand|'
   'nicht weiter|nadie|no l[oa] compart|не (?:сообщ|повідомл|говор|передав|каж)|'
   'valid|expires?|minut|минут|хвилин|ważn[aey]|действ(?:ует|ител)|дійсн|gültig|'
   'válid|caduca|'
@@ -100,9 +110,13 @@ final _secret = _rule(
 );
 
 final _codeOfPayment = _rule(
-  '$_start(?:(?:auth|appr|approval|авт|transaction|operation|trx)[. -]{0,2}'
+  '$_start(?:(?:auth|appr|approval|ref|reference|авт|transaction|operation|'
+  'order|trx)[. -]{0,2}'
   '$_code|$_code (?:de )?'
-  r'(?:операц|транзакц|operac|transac|transakc)\p{L}{1,4}|'
+  r'(?:операц|транзакц|operac|transac|transakc|referenc)\p{L}{1,4}|'
+  // What the sender of a transfer has written.
+  '(?:призначенн|назначени)\\p{L}(?: платеж\\p{L})?: ?$_code(?= \\d)|'
+  'парол\\p{L}{1,3} от wi-?fi$_end|'
   // The number of a store or of an order.
   '(?<!$_code )(?:terminal|ref|rrn|order|invoice|receipt|store|shop|no|nr|'
   r'терм[иі]нал|заказ|замовлення|чек|магазин|zamówieni|faktur|bestellung|'
@@ -120,13 +134,33 @@ final _authorization = _rule(
 final _blik = _rule('$_start(?:blik $_code|$_code blik)$_own');
 final _done = _rule('$_start(?:zrealizowan|wykonan|zapłacon|pobran)');
 
-/// `Use 482913 to confirm`.
+const _useNumber =
+    '$_start(?:use|enter|type|введіть|введите|вкажіть|укажите|используйте|'
+    'використайте|wpisz|podaj|użyj|geben sie|verwenden sie|introduce|'
+    'introduzca|ingresa|ingrese|usa|utilice) '
+    '(?:[^.\\d\\n]{0,20} )?$_digits';
+
+/// `Use 482913 to confirm`, `Enter 482913 on the website to confirm`.
 final _ofVerb = _rule(
-  '$_start(?:use|enter|type|введіть|введите|вкажіть|укажите|используйте|'
-  'використайте|wpisz|podaj|użyj|geben sie|verwenden sie|introduce|introduzca|'
-  'usa|use|utilice) '
-  '(?:[^.\\d\\n]{0,20} )?$_digits,? '
+  '$_useNumber,? (?:(?:on|in|на|в|у|na|w|en|auf) [^.\\d\\n]{1,30} )?'
   '(?:to|для|aby|żeby|ein|um|zur|para|чтобы|щоб)$_end',
+);
+
+/// `To confirm the payment at Shop.com, enter 482913`.
+final _afterPurpose = _rule(
+  '$_start(?:to|для|aby|żeby|um|para|чтобы|щоб) [^\\n]{3,80}?[ ,]$_useNumber$_end',
+);
+
+/// `PIN of the new card: 7392`: that is not the number of the card.
+final _newPin = _rule(
+  '$_start(?:pin|пин|пін)$_end[^\\d\\n:.,]{0,30}: ?\\d{4,8}(?!\\d)',
+);
+
+/// It can have small letters too, so only after a colon.
+final _password = _rule(
+  '$_start(?:passwords?|passwort|kennwort|парол\\p{L}{1,3}|hasło|contraseña|clave)'
+  r'[^\d\n:]{0,30}: ?(?=[a-z]{0,11}\d)(?=\d{0,11}[a-z])[a-z\d]{4,12}'
+  '$_end',
 );
 
 /// A code with letters stands next to its word.

@@ -59,7 +59,15 @@ void main() {
       ..applied.clear()
       ..change();
     await openReviewTab(app);
-    await app.waitFor(find.byType(UnrecognizedCard));
+    // Until the original is read, the card says nothing about its text.
+    await app.waitFor(
+      find.descendant(
+        of: find.byType(UnrecognizedCard),
+        matching: find.textContaining(
+          RegExp(r'on this device|^Text on device|этом устройстве|^Текст на'),
+        ),
+      ),
+    );
     await app.settle();
 
     return id;
@@ -191,6 +199,28 @@ void main() {
     expect(find.text(purchase), findsOneWidget);
     expect(find.text(nothing), findsNothing);
   });
+
+  for (final (answer, status) in [
+    ('entered', 'reviewed'),
+    ('recognized', 'resolved'),
+  ]) {
+    testApp(
+      'one that another device has $answer meanwhile does not say that it '
+      'is dismissed',
+      (tester, app) async {
+        final id = await open(app, device: _elsewhere);
+        await app.tap(find.text('Dismiss'));
+        await app.waitFor(find.byType(DismissScreen));
+        app.server.reviewItems[id]!['status'] = status;
+        app.server.change();
+        await submit(app);
+        await app.waitFor(find.text('Nothing to review'));
+        await app.settle();
+
+        expect(find.text('Dismissed, nothing is recorded'), findsNothing);
+      },
+    );
+  }
 
   testApp('a refused dismissal says so and can be repeated', (
     tester,
@@ -443,6 +473,22 @@ void main() {
       });
     }
 
+    testApp('does not bring back an app that was given up meanwhile', (
+      tester,
+      app,
+    ) async {
+      await start(app);
+      app.server.removeSource('com.bank', app.session.deviceId.value);
+      await app.settle();
+      await app.tap(find.text(run));
+      await app.waitFor(
+        find.text('This device does not read this app any more'),
+      );
+
+      expect(sent(app), ['saveTemplate']);
+      expect(app.server.notificationSources, isEmpty);
+    });
+
     testApp('is the same one after the way back from the result', (
       tester,
       app,
@@ -475,12 +521,12 @@ void main() {
       expect(app.server.templates, hasLength(1));
     });
 
-    testApp('without an account says that it comes later', (tester, app) async {
+    testApp('without an account asks for it', (tester, app) async {
       await start(app, hasAccount: false);
       await app.tap(find.text(run));
       await app.waitFor(find.text('This app has no account'));
 
-      expect(find.textContaining('later version'), findsOneWidget);
+      expect(find.text('Choose the account'), findsOneWidget);
       await app.tap(find.text('Back to the template'));
       await tester.pumpAndSettle();
       await app.tap(find.byTooltip('Back'));
@@ -489,6 +535,37 @@ void main() {
       expect(find.text(create), findsNothing);
       expect(find.text('Correct the template'), findsOneWidget);
     });
+  });
+
+  testApp('the account of an app is chosen on the card, and its notifications '
+      'are read', (tester, app) async {
+    app.parser = const PatientRunner();
+    await openFeed(app);
+    await keepText(app, purchase);
+    final template = app.server.addTemplate(templateOf(purchase));
+    app.server
+      ..addAccount('Wallet')
+      ..addSource(
+        'com.bank',
+        deviceId: app.session.deviceId.value,
+        appLabel: 'My bank',
+        templateId: template,
+      )
+      ..addUnrecognized(_ref, reason: 'unbound')
+      ..change();
+    await openReviewTab(app);
+    await app.waitFor(find.text('Not bound to an account'));
+
+    await app.tap(find.text('Choose the account'));
+    await app.tap(find.text('Choose'));
+    await app.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    await app.submit();
+    await app.waitFor(find.text('1 new transaction'));
+
+    await app.submit();
+    await app.waitFor(find.text('Nothing to review'));
+    expect(find.text('Choose the account'), findsNothing);
   });
 
   testApp('a template of the app that nobody uses here is taken', (
@@ -507,6 +584,31 @@ void main() {
     await app.waitFor(find.byType(TemplateScreen));
 
     expect(tester.widget<TemplateScreen>(find.byType(TemplateScreen)).id, id);
+  });
+
+  testApp('a template that another phone reads the app with is not changed', (
+    tester,
+    app,
+  ) async {
+    await openFeed(app);
+    await keepText(app, purchase);
+    final id = app.server.addTemplate(templateOf(purchase));
+    app.server
+      ..addSource('com.bank', deviceId: app.session.deviceId.value)
+      ..addSource('com.bank', deviceId: _elsewhere.id, templateId: id)
+      ..addUnrecognized(_ref)
+      ..change();
+    await openReviewTab(app);
+    await app.waitFor(find.byType(UnrecognizedCard));
+    await app.settle();
+    expect(find.text('Correct the template'), findsNothing);
+
+    await app.tap(find.text(create));
+    await app.waitFor(find.byType(TemplateScreen));
+    expect(
+      tester.widget<TemplateScreen>(find.byType(TemplateScreen)).id,
+      isNull,
+    );
   });
 
   for (final (language, brightness) in [

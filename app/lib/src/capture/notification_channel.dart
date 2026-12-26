@@ -76,6 +76,22 @@ class SilenceConfig {
 /// and not every one is a date.
 final _latest = DateTime.utc(9999);
 
+/// What [read] gives now, and again when the user comes back to the app.
+Stream<T> atEveryReturn<T>(Future<T> Function() read) =>
+    Stream.multi((listener) {
+      Future<void> check() async {
+        try {
+          listener.add(await read());
+        } on Object catch (error, stack) {
+          listener.addError(error, stack);
+        }
+      }
+
+      final lifecycle = AppLifecycleListener(onResume: check);
+      listener.onCancel = lifecycle.dispose;
+      unawaited(check());
+    });
+
 /// The bank notifications that Android has caught. Only on Android.
 class NotificationChannel {
   static const _channel = MethodChannel('vektor/notifications');
@@ -85,19 +101,7 @@ class NotificationChannel {
   late final Stream<void> caught = _createCaught().stream;
 
   /// The access now, and again when the user comes back to the app.
-  late final Stream<bool> accessGranted = Stream.multi((listener) {
-    Future<void> check() async {
-      try {
-        listener.add(await isAccessGranted());
-      } on Object catch (error, stack) {
-        listener.addError(error, stack);
-      }
-    }
-
-    final lifecycle = AppLifecycleListener(onResume: check);
-    listener.onCancel = lifecycle.dispose;
-    unawaited(check());
-  });
+  late final Stream<bool> accessGranted = atEveryReturn(isAccessGranted);
 
   /// Everything that is waiting, the oldest one first. Each one is deleted when
   /// the next one is asked for, so what was being handled when the process died
@@ -128,6 +132,9 @@ class NotificationChannel {
   Future<void> openAccessSettings() =>
       _channel.invokeMethod('openAccessSettings');
 
+  /// The page of this app in the settings of the phone.
+  Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+
   /// Every other app with a launcher icon, by name.
   Future<List<AppInfo>> listApps() async => [
     for (final app in (await _channel.invokeListMethod<Map<Object?, Object?>>(
@@ -139,15 +146,22 @@ class NotificationChannel {
       ),
   ];
 
+  /// [listApps] now, and again when the user comes back to the app: a bank can be
+  /// installed meanwhile.
+  Stream<List<AppInfo>> watchApps() => atEveryReturn(listApps);
+
   /// Nothing else is written down. What has been caught from other packages is
   /// deleted; without any package the capture stops.
   Future<void> setWatchedPackages(List<String> packages) =>
       _channel.invokeMethod('setWatchedPackages', packages);
 
-  /// Deletes what has been caught, whoever it is of. It does not come again
-  /// while it is still shown.
+  /// Deletes what has been caught, whoever it is of. What is still shown does
+  /// not come again, unless its app updates it: then it is a new notification
+  /// and goes to whoever is signed in and reads that app.
   Future<void> clear() => _channel.invokeMethod('clear');
 
+  /// With the first app the phone asks the user whether this one may show
+  /// notifications.
   Future<void> setSilenceConfig(SilenceConfig config) =>
       _channel.invokeMethod('setSilenceConfig', jsonEncode(config.toJson()));
 

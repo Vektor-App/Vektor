@@ -8,6 +8,7 @@ import '../parse/one_time_code.dart';
 import '../parse/parse_runner.dart';
 import '../parse/read_notification.dart';
 import 'notification_channel.dart';
+import 'same_payment.dart';
 
 /// Android puts the summary of a group next to its notifications: two of them
 /// with the same words, posted within this time, can be one payment.
@@ -220,9 +221,9 @@ class NotificationIngest {
     }
   }
 
-  /// Only the number: the user can see that something was not kept.
+  /// Not its text: the user can see how many were not kept.
   Future<void> _countDropped(OriginalNotification original) async =>
-      _session.db.countDropped(original.package, await _dayOf(original));
+      _session.db.saveDropped(original, await _dayOf(original));
 
   Future<LocalDate> _dayOf(OriginalNotification original) async =>
       dayOf(inTimeZone(_momentOf(original), await _session.data.timeZone()));
@@ -244,17 +245,9 @@ class NotificationIngest {
       (other) =>
           other.isRecognized &&
           other.key != original.key &&
-          (_hasLines(other.text, _withoutTitle(original.text)) ||
-              _hasLines(original.text, _withoutTitle(other.text))),
+          canBeSamePayment(other.text, original.text),
     );
   }
-
-  /// Whole ones: `Shop` is not `Shopville`.
-  static bool _hasLines(String text, String lines) =>
-      '\n$text\n'.contains('\n$lines\n');
-
-  static String _withoutTitle(String text) =>
-      text.substring(text.indexOf('\n') + 1);
 
   RecordNotification _commandOf(
     OriginalNotification original,

@@ -40,6 +40,9 @@ class RemoteCapture implements CaptureControl {
     IsolateNameServer.removePortNameMapping(_paused);
     IsolateNameServer.lookupPortByName(_capture)?.send(null);
   }
+
+  @override
+  void stopped() => IsolateNameServer.removePortNameMapping(_capture);
 }
 
 /// Of the engine of the capture.
@@ -55,18 +58,27 @@ class CapturePort {
       await onPause();
       message.send(null);
     });
-    IsolateNameServer.removePortNameMapping(_capture);
-    IsolateNameServer.registerPortWithName(_port.sendPort, _capture);
+    show();
   }
 
   final _port = ReceivePort();
 
-  bool get isPaused => IsolateNameServer.lookupPortByName(_paused) != null;
+  /// So that the other engine finds it.
+  void show() {
+    IsolateNameServer.removePortNameMapping(_capture);
+    IsolateNameServer.registerPortWithName(_port.sendPort, _capture);
+  }
 
-  void close() {
+  void hide() {
     if (IsolateNameServer.lookupPortByName(_capture) == _port.sendPort) {
       IsolateNameServer.removePortNameMapping(_capture);
     }
+  }
+
+  bool get isPaused => IsolateNameServer.lookupPortByName(_paused) != null;
+
+  void close() {
+    hide();
     _port.close();
   }
 }

@@ -4625,7 +4625,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templateNoAccount =>
-      'You will choose the account when you turn on the reading of notifications';
+      'The account is chosen in “Bank notifications”';
 
   @override
   String get templateNew => 'New template';
@@ -5280,7 +5280,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rerunNoAccountText =>
-      'The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.';
+      'The template is saved. Choose the account, then the saved notifications are read.';
 
   @override
   String get rerunFailed => 'Not everything was read';
@@ -5293,8 +5293,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unrecognizedTitle => 'Unrecognized notification';
 
   @override
-  String get unrecognizedUnbound =>
-      'Not bound to an account. You will be able to choose one in a later version.';
+  String get unrecognizedUnbound => 'Not bound to an account';
 
   @override
   String get unrecognizedHere => 'The text is only on this device.';
@@ -5338,4 +5337,323 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unrecognizedDismissText =>
       'Nothing will be recorded. This cannot be undone.';
+
+  @override
+  String get sources => 'Bank notifications';
+
+  @override
+  String get sourcesNoneShort => 'Not connected';
+
+  @override
+  String sourcesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apps are read',
+      one: '$count app is read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sourcesAndroidShort => 'Only on Android';
+
+  @override
+  String get sourcesThisPhone => 'This phone';
+
+  @override
+  String get sourcesNone => 'No banking apps connected';
+
+  @override
+  String get sourcesNoneText =>
+      'Balances and purchases can come from the notifications of your bank.';
+
+  @override
+  String get sourcesConnect => 'Connect';
+
+  @override
+  String get sourcesConnectAnother => 'Connect another app';
+
+  @override
+  String get sourcesOff => 'Bank notifications are not being read';
+
+  @override
+  String get sourcesOffText =>
+      'Vektor has no access to notifications on this phone.';
+
+  @override
+  String get sourcesRestore => 'Restore';
+
+  @override
+  String get sourcesEachPhone => 'Each phone has its own list of apps.';
+
+  @override
+  String get sourcesAndroid =>
+      'Auto-entry from notifications is available only on Android';
+
+  @override
+  String get sourcesAndroidText =>
+      'On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.';
+
+  @override
+  String get sourceRead => 'read';
+
+  @override
+  String get sourceNotRead => 'not read';
+
+  @override
+  String get sourceLast => 'Last notification';
+
+  @override
+  String get sourceNever => 'never';
+
+  @override
+  String get sourceNoAccount => 'Not bound to an account';
+
+  @override
+  String get sourceNoAccountText =>
+      'Its notifications wait in review until you choose the account.';
+
+  @override
+  String get sourceNoTemplate => 'no template yet';
+
+  @override
+  String get sourceGone => 'This app is not on the phone any more.';
+
+  @override
+  String get sourceDroppedText =>
+      'They looked like a message with a one-time code, or had the words that the template skips. Their texts are not kept. If a payment is missing, enter it by hand.';
+
+  @override
+  String get sourceTitle => 'Notification source';
+
+  @override
+  String get sourceAccount => 'Account';
+
+  @override
+  String get sourceTemplate => 'Template';
+
+  @override
+  String get sourceTemplateNone => 'Without a template';
+
+  @override
+  String get sourceTemplateNoneText =>
+      'Its notifications come to review. Make a template from the first one, and the next ones are read by themselves.';
+
+  @override
+  String get sourceTemplateSame => 'The template of this app';
+
+  @override
+  String sourceTemplateNumber(int number) {
+    return 'Template $number';
+  }
+
+  @override
+  String get sourceConnected => 'Connected';
+
+  @override
+  String get sourceAccountMissing => 'Choose the account.';
+
+  @override
+  String get sourceChooseAccount => 'Choose the account';
+
+  @override
+  String get sourceSaved => 'Saved';
+
+  @override
+  String get sourceStop => 'Stop reading this app';
+
+  @override
+  String get sourceStopTitle => 'Stop reading this app?';
+
+  @override
+  String get sourceStopText =>
+      'Its new notifications will not be read. Recorded transactions stay. The saved texts stay on this phone until they are 90 days old.';
+
+  @override
+  String get sourceStopAction => 'Stop reading';
+
+  @override
+  String get sourceStopped => 'The app is not read any more';
+
+  @override
+  String get connectRead => 'What the app will read';
+
+  @override
+  String get connectReadChosen =>
+      'Only notifications of the banking apps you choose.';
+
+  @override
+  String get connectReadHere => 'They are parsed on this phone.';
+
+  @override
+  String get connectReadKept =>
+      'The original text stays only on this phone, for 90 days.';
+
+  @override
+  String get connectReadServer =>
+      'The server gets parsed transactions and which apps are read: their names and packages. For an unrecognized notification it gets only a mark, without the text.';
+
+  @override
+  String get connectNotNow => 'Not now';
+
+  @override
+  String get connectOpenSettings => 'Open the settings';
+
+  @override
+  String get connectDone => 'Done, continue';
+
+  @override
+  String get connectRestricted => 'Allow restricted settings';
+
+  @override
+  String get connectRestricted1 =>
+      'Open the page of this app in the phone settings.';
+
+  @override
+  String get connectRestricted2 => 'Tap the three dots at the top.';
+
+  @override
+  String get connectRestricted3 => 'Choose “Allow restricted settings”.';
+
+  @override
+  String get connectRestrictedWhy => 'Why this is needed';
+
+  @override
+  String get connectRestrictedWhyText =>
+      'The app was installed from a file, not from a store.';
+
+  @override
+  String get connectRestrictedNone => 'Is there no such item?';
+
+  @override
+  String get connectRestrictedNoneText =>
+      'Go on to the next step. If the phone does not let you switch Vektor on there, come back: the item appears after that.';
+
+  @override
+  String get connectAccess => 'Give access to notifications';
+
+  @override
+  String get connectAccess1 =>
+      'Open the list of apps with notification access.';
+
+  @override
+  String get connectAccess2 => 'Switch on Vektor.';
+
+  @override
+  String get connectAccess3 => 'Come back here.';
+
+  @override
+  String get connectAccessWarning => 'The phone will warn you';
+
+  @override
+  String get connectAccessWarningText =>
+      'It says that Vektor could read all notifications. Vektor reads and keeps only those of the apps you choose. You can take the access back in the same list at any time.';
+
+  @override
+  String get connectNotGranted => 'Access not granted';
+
+  @override
+  String get connectNotGrantedText =>
+      'The setup stopped at this step. Switch on Vektor in the list. If the phone does not allow it, allow restricted settings first.';
+
+  @override
+  String get connectGranted => 'Access granted';
+
+  @override
+  String get connectGrantedText =>
+      'Now the phone must not put the app to sleep.';
+
+  @override
+  String get connectAwake => 'Keep the app awake';
+
+  @override
+  String get connectAwake1 => 'Switch off battery optimization for Vektor.';
+
+  @override
+  String get connectAwake2 =>
+      'Allow autostart, if your phone has this setting.';
+
+  @override
+  String get connectAwakeHint => 'Where to find it';
+
+  @override
+  String get connectAwakeHintText =>
+      'Usually: Battery, “Unrestricted”.\nXiaomi, Redmi, POCO: “Autostart”, and Battery saver, “No restrictions”.\nHuawei, Honor: Battery, App launch, manage manually.';
+
+  @override
+  String get connectChoose => 'Choose banking apps';
+
+  @override
+  String get connectChooseNone => 'Choose at least one app.';
+
+  @override
+  String get connectAppMissing =>
+      'Is your bank not in the list? Install its app on this phone and sign in to it first.';
+
+  @override
+  String get connectAppsFailed => 'The list of apps could not be read';
+
+  @override
+  String connectAccountOf(String app) {
+    return 'Choose the account of $app.';
+  }
+
+  @override
+  String get connectAsks =>
+      'Then the phone may ask whether Vektor may show notifications. That is only to warn you when a bank goes silent. Everything else works without it.';
+
+  @override
+  String connectReadApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Read $count apps',
+      one: 'Read $count app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupNotifications => 'Let the balance update itself';
+
+  @override
+  String get setupNotificationsText =>
+      'The app can read the notifications of your bank. Everyday purchases then need no entry at all.';
+
+  @override
+  String get setupNotificationsNote =>
+      'Only the apps you choose, and the texts stay on this phone. You can do it later: “More”, “Bank notifications”.';
+
+  @override
+  String get setupNotificationsConnect => 'Connect notifications';
+
+  @override
+  String get setupNotificationsSkip => 'Skip';
+
+  @override
+  String sourceDropped(int count) {
+    return 'Notifications skipped in 90 days: $count';
+  }
+
+  @override
+  String get sourceDroppedShort => 'codes and skipped words';
+
+  @override
+  String get sourceGoneText =>
+      'If you do not need it, choose “Stop reading this app”.';
+
+  @override
+  String get sourcesNoAccess => 'No access';
+
+  @override
+  String get sourcesSavedNoAccess =>
+      'Saved. Vektor has no access to notifications';
+
+  @override
+  String get sourcesAccessLeft => 'Vektor still has access to notifications';
+
+  @override
+  String get sourcesAccessLeftText =>
+      'Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.';
 }

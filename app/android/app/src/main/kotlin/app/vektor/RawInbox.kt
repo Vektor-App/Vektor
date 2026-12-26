@@ -5,12 +5,17 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
 import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONObject
 
 /**
  * In milliseconds: a new notification comes here a moment after its time, and a
  * phone corrects its clock by itself.
  */
 private const val CLOCK_SLACK = 10_000L
+
+/** Of what nobody has taken: as long as the app keeps a text, and not without end. */
+private const val KEPT_FOR = 90L * 24 * 60 * 60 * 1000
+private const val KEPT_ROWS = 1000
 
 /** A notification as it is in the inbox. */
 class RawRow(
@@ -27,7 +32,7 @@ class RawRow(
  * a notification is saved and a package is given up one after the other.
  */
 class RawInbox(context: Context, name: String = "raw_inbox.db") :
-    SQLiteOpenHelper(context, name, null, 1) {
+    SQLiteOpenHelper(context, name, null, 2) {
 
     init {
         // A second file would keep the texts after they are deleted here.
@@ -50,6 +55,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
                 key TEXT NOT NULL,
                 text TEXT NOT NULL,
                 posted_at INTEGER NOT NULL,
+                caught_at INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (package, key, text, posted_at)
             )
             """,
@@ -59,14 +65,19 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
             CREATE TABLE watched (
                 package TEXT PRIMARY KEY,
                 since INTEGER NOT NULL,
-                last_caught_at INTEGER
+                last_caught_at INTEGER,
+                earlier INTEGER NOT NULL DEFAULT 0
             )
             """,
         )
         db.execSQL("CREATE TABLE silence (id INTEGER PRIMARY KEY, config TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("ALTER TABLE inbox ADD COLUMN caught_at INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE inbox SET caught_at = posted_at")
+        db.execSQL("ALTER TABLE watched ADD COLUMN earlier INTEGER NOT NULL DEFAULT 0")
+    }
 
     /**
      * [postedAt] is of the bank, [caughtAt] of the system. False when it is not
@@ -82,18 +93,19 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         now: Long = System.currentTimeMillis(),
     ): Boolean = inTransaction {
         // The system gives an old one again when it groups them.
-        val since = choiceOf(packageName, now) ?: return@inTransaction false
+        val choice = choiceOf(packageName, now) ?: return@inTransaction false
         execSQL(
-            "UPDATE watched SET since = ? WHERE package = ? AND since <> ?",
-            arrayOf<Any>(since, packageName, since),
+            "UPDATE watched SET since = ?, earlier = ? WHERE package = ?",
+            arrayOf<Any>(choice.since, choice.earlier, packageName),
         )
-        if (caughtAt !in since..now + CLOCK_SLACK) return@inTransaction false
+        if (!choice.includes(caughtAt, now)) return@inTransaction false
 
         val row = ContentValues().apply {
             put("package", packageName)
             put("key", key)
             put("text", text)
             put("posted_at", postedAt)
+            put("caught_at", caughtAt)
         }
         val id = insertWithOnConflict("inbox", null, row, CONFLICT_IGNORE)
         execSQL(
@@ -101,6 +113,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
                 "WHERE package = ?",
             arrayOf<Any>(caughtAt, packageName),
         )
+        purge(now)
 
         id != -1L
     }
@@ -118,9 +131,9 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         caughtAt: Long,
         now: Long = System.currentTimeMillis(),
     ): Boolean {
-        val since = readableDatabase.choiceOf(packageName, now) ?: return false
+        val choice = readableDatabase.choiceOf(packageName, now) ?: return false
 
-        return caughtAt in since..now + CLOCK_SLACK && readableDatabase.has(
+        return choice.includes(caughtAt, now) && readableDatabase.has(
             // One that is still to come is from before the clock was put back.
             "SELECT 1 FROM watched WHERE package = ? " +
                 "AND (COALESCE(last_caught_at, 0) <= CAST(? AS INTEGER) " +
@@ -145,6 +158,9 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         }
     }
 
+    /** Also when nothing more comes. */
+    fun deleteOld(now: Long) = inTransaction { purge(now) }
+
     fun isEmpty(): Boolean = !readableDatabase.has("SELECT 1 FROM inbox LIMIT 1")
 
     /** Also deletes everything of the packages that are not in [packages]. */
@@ -164,16 +180,32 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
 
     /**
      * Deletes everything that was caught, for the end of a session. What is still
-     * shown is from before [now], so it is not caught again.
+     * shown is from before [now], so it is not caught again unless its app shows
+     * it anew.
      */
     fun clear(now: Long) = inTransaction {
         delete("inbox", null, null)
-        execSQL("UPDATE watched SET since = ?", arrayOf<Any>(now))
+        execSQL("UPDATE watched SET earlier = MAX(earlier, since), since = ?", arrayOf<Any>(now))
     }
 
-    /** The JSON of `SilenceConfig`. */
-    fun setSilenceConfig(config: String) = inTransaction {
+    /** The JSON of `SilenceConfig`. True: it has the first app in it. */
+    fun setSilenceConfig(config: String): Boolean = inTransaction {
+        val before = rawQuery("SELECT config FROM silence", null).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
         execSQL("INSERT OR REPLACE INTO silence (id, config) VALUES (1, ?)", arrayOf(config))
+
+        hasItems(config) && (before == null || !hasItems(before))
+    }
+
+    private fun hasItems(config: String) = JSONObject(config).getJSONArray("items").length() > 0
+
+    private fun SQLiteDatabase.purge(now: Long) {
+        delete("inbox", "caught_at < ?", arrayOf("${now - KEPT_FOR}"))
+        execSQL(
+            "DELETE FROM inbox WHERE id <= " +
+                "(SELECT id FROM inbox ORDER BY id DESC LIMIT 1 OFFSET $KEPT_ROWS)",
+        )
     }
 
     private fun SQLiteDatabase.watched(): Set<String> =
@@ -182,16 +214,28 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         }
 
     /**
-     * Since when the package is watched, null when it is not. When the clock was
-     * put back before the choice, that counts from now on. What is still to come
-     * then is from before that too.
+     * Since when a package is watched. When the clock was put back before that,
+     * [since] is the moment of now, and until [earlier] the clock has times for the
+     * second time: something from before the choice can have them too.
      */
-    private fun SQLiteDatabase.choiceOf(packageName: String, now: Long): Long? =
-        rawQuery("SELECT since FROM watched WHERE package = ?", arrayOf(packageName)).use {
-            if (!it.moveToFirst()) return null
-            val since = it.getLong(0)
+    private class Choice(val since: Long, val earlier: Long) {
+        /** At a time that comes twice only what is given at once is new. */
+        fun includes(caughtAt: Long, now: Long): Boolean =
+            caughtAt in since..now + CLOCK_SLACK &&
+                (caughtAt > earlier || caughtAt >= now - CLOCK_SLACK)
+    }
 
-            if (since > now + CLOCK_SLACK) now - CLOCK_SLACK else since
+    /** Null when the package is not watched. */
+    private fun SQLiteDatabase.choiceOf(packageName: String, now: Long): Choice? =
+        rawQuery(
+            "SELECT since, earlier FROM watched WHERE package = ?",
+            arrayOf(packageName),
+        ).use {
+            if (!it.moveToFirst()) return null
+            val (since, earlier) = it.getLong(0) to it.getLong(1)
+
+            if (since > now + CLOCK_SLACK) Choice(now - CLOCK_SLACK, maxOf(since, earlier))
+            else Choice(since, earlier)
         }
 
     private fun SQLiteDatabase.has(sql: String, vararg args: String): Boolean =

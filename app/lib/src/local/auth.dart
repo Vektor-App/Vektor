@@ -76,11 +76,18 @@ class StartFailed extends AuthState {
 }
 
 class SignedOut extends AuthState {
-  const SignedOut({required this.serverUrl, required this.login});
+  const SignedOut({
+    required this.serverUrl,
+    required this.login,
+    this.isTokenUnread = false,
+  });
 
   /// Of the last sign-in.
   final ServerUrl? serverUrl;
   final String? login;
+
+  /// Somebody can be signed in, but this engine cannot know it.
+  final bool isTokenUnread;
 }
 
 /// The session was started with a temporary password.
@@ -176,7 +183,13 @@ class Auth {
       final prefs = _prefs ??= await SessionPrefs.open(_random);
 
       if (!_hasSession(prefs)) {
-        _set(_signedOut(prefs));
+        _set(
+          SignedOut(
+            serverUrl: prefs.serverUrl,
+            login: prefs.login,
+            isTokenUnread: prefs.isTokenUnread,
+          ),
+        );
         return;
       }
 
@@ -226,6 +239,9 @@ class Auth {
     }
 
     try {
+      // A capture that has found nobody signed in ends first: it empties the
+      // list of the apps.
+      await _capture?.pause();
       // Caught while nobody was signed in, or of the user before.
       await _clearCaught?.call();
       await prefs.saveSession(

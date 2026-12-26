@@ -327,7 +327,8 @@ void main() {
     expect(find.byType(TemplateScreen), findsOneWidget);
   });
 
-  testApp('a re-run of an app without an account says so', (tester, app) async {
+  testApp('a re-run of an app without an account goes on when it is '
+      'chosen', (tester, app) async {
     await open(app);
     addBank(app, hasAccount: false);
     await save(app, [purchase]);
@@ -336,6 +337,13 @@ void main() {
 
     await app.waitFor(find.text('This app has no account'));
     expect(app.server.applied.single['type'], 'saveTemplate');
+
+    await app.tap(find.text('Choose the account'));
+    await app.tap(find.text('Choose'));
+    await app.tap(find.text('Card'));
+    await tester.pumpAndSettle();
+    await app.submit();
+    await app.waitFor(find.text('1 new transaction'));
   });
 
   testApp('a re-run of an app that is not read any more says so', (

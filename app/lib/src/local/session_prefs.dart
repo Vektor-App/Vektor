@@ -34,6 +34,7 @@ class SessionPrefs {
     required this._login,
     required this._token,
     required this._mustChangePassword,
+    required this.isTokenUnread,
   });
 
   /// Reads everything, and creates the [deviceId] at the first start.
@@ -45,14 +46,18 @@ class SessionPrefs {
       await file.setString(_deviceIdKey, deviceId.value);
     }
 
+    final sessionId = await file.getString(_sessionIdKey);
+    final token = await _readToken(sessionId);
+
     return SessionPrefs._(
       file,
       random,
       deviceId: deviceId,
       serverUrl: _readServerUrl(await file.getString(_serverUrlKey)),
       login: await file.getString(_loginKey),
-      token: await _readToken(await file.getString(_sessionIdKey)),
+      token: token,
       mustChangePassword: await file.getBool(_mustChangePasswordKey) ?? false,
+      isTokenUnread: sessionId != null && token == null,
     );
   }
 
@@ -73,6 +78,10 @@ class SessionPrefs {
 
   /// Null when nobody is signed in.
   String? get token => _token;
+
+  /// At the start: there is a session, but the keyring did not give its token.
+  /// Another engine of the app can still have it in memory.
+  final bool isTokenUnread;
 
   /// The session was started with a temporary password that is still in use.
   bool get mustChangePassword => _mustChangePassword;

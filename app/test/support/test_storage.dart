@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 
 /// Storage of its own for a test: it never touches the settings, the keyring and
 /// the data of the person who runs it.
@@ -16,8 +17,9 @@ class TestStorage {
     FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
       keyring,
     );
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({'deviceId': deviceId});
+    SharedPreferencesAsyncPlatform.instance = _Preferences({
+      'deviceId': deviceId,
+    }, () => beforeOpened?.call());
     // A test opens the same data again, as after a restart.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   }
@@ -29,6 +31,9 @@ class TestStorage {
   final Directory directory;
   final keyring = <String, String>{};
 
+  /// Runs before `SessionPrefs` has read the last of its values.
+  Future<void> Function()? beforeOpened;
+
   /// Without a writable directory nothing can be changed or deleted.
   Future<void> setWritable({required bool isWritable}) =>
       Process.run('chmod', [isWritable ? '755' : '555', directory.path]);
@@ -39,6 +44,19 @@ class TestStorage {
   Iterable<File> get databases => directory.listSync().whereType<File>();
 
   void delete() => directory.deleteSync(recursive: true);
+}
+
+base class _Preferences extends InMemorySharedPreferencesAsync {
+  _Preferences(super.data, this._beforeOpened) : super.withData();
+
+  final Future<void>? Function() _beforeOpened;
+
+  @override
+  Future<bool?> getBool(String key, SharedPreferencesOptions options) async {
+    await _beforeOpened();
+
+    return super.getBool(key, options);
+  }
 }
 
 class _NoKeyring extends TestFlutterSecureStoragePlatform {

@@ -18,6 +18,8 @@ class RerunScreen extends StatefulWidget {
     required this.report,
     required this.onRepeat,
     required this.onReview,
+    this.onAccount,
+    this.isAfterTemplate = true,
     super.key,
   });
 
@@ -33,6 +35,12 @@ class RerunScreen extends StatefulWidget {
   /// Opens the "review" queue. Null: it is under the template.
   final VoidCallback? onReview;
 
+  /// Lets the user choose the account of the app. True: it is chosen.
+  final Future<bool> Function()? onAccount;
+
+  /// The template is under it. Else the app is.
+  final bool isAfterTemplate;
+
   @override
   State<RerunScreen> createState() => _RerunScreenState();
 }
@@ -43,6 +51,12 @@ class _RerunScreenState extends State<RerunScreen> {
   void _handleRepeat() => setState(() {
     _report = widget.onRepeat()..ignore();
   });
+
+  Future<void> _handleAccount(Future<bool> Function() onAccount) async {
+    final isChosen = await onAccount();
+
+    if (mounted && isChosen) _handleRepeat();
+  }
 
   void _handleReview(VoidCallback onReview) {
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -59,7 +73,7 @@ class _RerunScreenState extends State<RerunScreen> {
       final hasReview =
           report != null && report.recorded + report.unrecognized > 0;
       final back = SecondaryButton(
-        label: texts.rerunBack,
+        label: widget.isAfterTemplate ? texts.rerunBack : texts.back,
         onPressed: () => Navigator.of(context).pop(),
       );
       void close() => Navigator.of(context).pop(true);
@@ -71,7 +85,15 @@ class _RerunScreenState extends State<RerunScreen> {
             back
           else if (report == null) ...[
             if (snapshot.error is! RerunRefused)
-              MainButton(label: texts.tryAgain, onPressed: _handleRepeat),
+              MainButton(label: texts.tryAgain, onPressed: _handleRepeat)
+            else if ((snapshot.error, widget.onAccount) case (
+              RerunRefused(reason: RerunRefusal.noAccount),
+              final onAccount?,
+            ))
+              MainButton(
+                label: texts.sourceChooseAccount,
+                onPressed: () => _handleAccount(onAccount),
+              ),
             back,
           ] else if (hasReview) ...[
             MainButton(

@@ -44,7 +44,20 @@ class VektorListenerServiceTest {
     }
 
     @Test
+    fun emptiesTheInboxWhenNobodyIsSignedIn() {
+        watch()
+        inbox.save(SHELL, "key", "of the user before", 1, System.currentTimeMillis())
+
+        TestPhone.setAccess(true)
+
+        TestPhone.waitFor("end") { !inbox.isWatched(SHELL) }
+        assertTrue(inbox.isEmpty())
+        TestPhone.waitFor("stop") { !TestPhone.onMain { CaptureEngine.isRunning } }
+    }
+
+    @Test
     fun startsTheCaptureWithoutTheUi() {
+        TestPhone.keepInbox()
         watch()
         TestPhone.setAccess(true)
         assertFalse(TestPhone.onMain { CaptureEngine.isRunning })
@@ -74,6 +87,7 @@ class VektorListenerServiceTest {
 
     @Test
     fun catchesWhatCameWhileTheAccessWasOff() {
+        TestPhone.keepInbox()
         TestPhone.post("zero", "Bank", "before_the_choice")
         watch()
         TestPhone.setAccess(true)
@@ -96,6 +110,7 @@ class VektorListenerServiceTest {
 
     @Test
     fun wakesTheCaptureForWhatWasLeft() {
+        TestPhone.keepInbox()
         watch()
         inbox.save(SHELL, "key", "from before the kill", 1, System.currentTimeMillis())
 
@@ -107,6 +122,7 @@ class VektorListenerServiceTest {
     /** The shell cannot group, so they are of this app. */
     @Test
     fun takesASummaryOnlyWhenItIsAlone() {
+        TestPhone.keepInbox()
         val manager = context.getSystemService(NotificationManager::class.java)
         TestPhone.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         manager.createNotificationChannel(

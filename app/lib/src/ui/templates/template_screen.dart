@@ -43,6 +43,7 @@ class TemplateScreen extends StatefulWidget {
     required this.samples,
     required this.tried,
     required this.onRerun,
+    required this.onAccount,
     this.onReview,
     this.id,
     this.appLabel,
@@ -62,6 +63,9 @@ class TemplateScreen extends StatefulWidget {
 
   /// See [NotificationIngest.rerun].
   final Future<RerunReport> Function(NotificationTemplate template) onRerun;
+
+  /// Lets the user choose the account of the app `package`. True: it is chosen.
+  final Future<bool> Function(BuildContext context, String package) onAccount;
 
   /// Opens the "review" queue. Null: it is under this screen.
   final VoidCallback? onReview;
@@ -293,6 +297,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
           name: _name,
           report: report,
           onRepeat: () => widget.onRerun(template),
+          onAccount: () => widget.onAccount(context, template.package),
           onReview: widget.onReview,
         ),
       ),

@@ -8,6 +8,7 @@ import '../../parse/parse_runner.dart';
 import '../../parse/template_draft.dart';
 import '../../parse/template_preview.dart';
 import '../app_scope.dart';
+import '../notifications/source_screen.dart';
 import 'template_screen.dart';
 import 'tried_sample.dart';
 
@@ -40,6 +41,7 @@ Future<void> openTemplate(
         samples: samples,
         tried: trySamples(parser, saved.template, samples, currency),
         onRerun: NotificationIngest(session, parser).rerun,
+        onAccount: _chooseAccount(session, currency),
         onReview: onReview,
         device: device,
       ),
@@ -75,11 +77,35 @@ Future<Route<void>?> draftRoute(
       tried: tried,
       appLabel: appLabel,
       onRerun: NotificationIngest(session, parser).rerun,
+      onAccount: _chooseAccount(session, currency),
       onReview: onReview,
       device: device,
     ),
   );
 }
+
+Future<bool> Function(BuildContext, String) _chooseAccount(
+  Session session,
+  Currency currency,
+) => (context, package) async {
+  final navigator = Navigator.of(context);
+  final timeZone = await session.data.timeZone();
+  if (!navigator.mounted) return false;
+
+  final isChosen = await navigator.push(
+    MaterialPageRoute<bool>(
+      builder: (_) => SourceScreen(
+        session: session,
+        currency: currency,
+        timeZone: timeZone,
+        package: package,
+        isRerun: false,
+      ),
+    ),
+  );
+
+  return isChosen ?? false;
+};
 
 Future<NotificationTemplate> _draft(
   ParseRunner parser,

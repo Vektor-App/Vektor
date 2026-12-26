@@ -191,12 +191,14 @@ enum ParseStatus { recognized, unrecognized }
 
 /// The last feed of the server as JSON, and the commands of this device that it
 /// does not have yet, in the order of their creation. With them come the rows of
-/// the replica that say what they change: the apps that are read and the holds.
+/// the replica that say what they change: the apps that are read, the
+/// transactions of the same notifications and what waits as a possible duplicate.
 typedef CachedFeed = ({
   Map<String, Object?>? feed,
   List<Command> unsent,
   List<Map<String, Object?>> sources,
-  List<Map<String, Object?>> holds,
+  List<Map<String, Object?>> recorded,
+  List<Map<String, Object?>> undecided,
 });
 
 typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
@@ -331,30 +333,56 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
   static const _hasUnsent = 'EXISTS (SELECT 1 FROM outbox)';
 
-  /// One query, so a record is never in both or in none of them.
+  /// Of the JSON in [column]. Null in a row that is broken: SQLite would refuse
+  /// the whole query.
+  static String _in(String column, String path) =>
+      "CASE WHEN json_valid($column) THEN json_extract($column, '\$.$path') END";
+
+  static String _ofUnsent(String path) =>
+      "SELECT ${_in('command', 'payload.$path')} FROM outbox";
+
+  /// One query, so a record that was sent and answered is never in both or in
+  /// none of them. While its answer is lost it can be in both.
   late final Stream<CachedFeed> _feed =
       customSelect(
         'SELECT 0 AS seq, json FROM feed_cache UNION ALL '
         'SELECT seq, command FROM outbox WHERE failure IS NULL UNION ALL '
         'SELECT -1, json FROM notification_sources WHERE $_hasUnsent UNION ALL '
         'SELECT -2, json FROM transactions WHERE $_hasUnsent '
-        "AND json_extract(json, '\$.status') = 'hold' "
-        "AND json_extract(json, '\$.deleted_at') IS NULL ORDER BY seq",
-        readsFrom: {feedCache, outbox, notificationSources, transactions},
+        "AND ${_in('json', 'notification_key')} "
+        "IN (${_ofUnsent('notificationKey')}) "
+        "AND (${_in('json', 'amount')} IN (${_ofUnsent('parsed.amount.minor')}) "
+        "OR ${_in('json', 'source_ref')} IN (${_ofUnsent('sourceRef')})) "
+        'UNION ALL '
+        'SELECT -3, json FROM review_items WHERE $_hasUnsent '
+        "AND ${_in('json', 'kind')} = 'duplicate' "
+        "AND ${_in('json', 'status')} = 'waiting' ORDER BY seq",
+        readsFrom: {
+          feedCache,
+          outbox,
+          notificationSources,
+          transactions,
+          reviewItems,
+        },
       ).watch().map((rows) {
         Map<String, Object?>? feed;
         final unsent = <Command>[];
         final sources = <Map<String, Object?>>[];
-        final holds = <Map<String, Object?>>[];
+        final recorded = <Map<String, Object?>>[];
+        final undecided = <Map<String, Object?>>[];
 
         for (final row in rows) {
           final json = row.read<String>('json');
 
           switch (row.read<int>('seq')) {
+            case -3:
+              undecided.add(_decode(json));
             case -2:
-              holds.add(_decode(json));
+              recorded.add(_decode(json));
             case -1:
-              sources.add(_decode(json));
+              if (_tryRead(() => _decode(json)) case final source?) {
+                sources.add(source);
+              }
             case 0:
               feed = _tryRead(() => _decode(json));
             default:
@@ -362,7 +390,13 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           }
         }
 
-        return (feed: feed, unsent: unsent, sources: sources, holds: holds);
+        return (
+          feed: feed,
+          unsent: unsent,
+          sources: sources,
+          recorded: recorded,
+          undecided: undecided,
+        );
       });
 
   Future<void> load() async => _syncPoint = await _readSyncPoint();

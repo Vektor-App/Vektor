@@ -82,27 +82,31 @@ void main() {
     await phone.waitForTransactions([-3000]);
   });
 
-  patrolTest('a summary with the line of its notification records nothing, '
-      'whichever comes first', ($) async {
-    final phone = await _Phone.start($.tester);
-    await phone.readBank();
+  patrolTest(
+    'a summary is not saved after its notification; when it comes first '
+    'it is the purchase, and the notification waits for the user',
+    ($) async {
+      final phone = await _Phone.start($.tester);
+      await phone.readBank();
 
-    await _show(_purchase, id: 1, group: 'a');
-    await _show(_purchase, id: 2, group: 'a', isSummary: true);
-    await _show('Purchase 40.00 EUR at Cafe', id: 3);
-    await phone.waitForTransactions([-3000, -4000]);
-    expect(await phone.serverRows('review_items'), isEmpty);
+      await _show(_purchase, id: 1, group: 'a');
+      await _show(_purchase, id: 2, group: 'a', isSummary: true);
+      await _show('Purchase 40.00 EUR at Cafe', id: 3);
+      await phone.waitForTransactions([-3000, -4000]);
+      expect(await phone.serverRows('review_items'), isEmpty);
 
-    await _show(
-      'Purchase 50.00 EUR at Bakery',
-      id: 4,
-      group: 'b',
-      isSummary: true,
-    );
-    await _show('Purchase 50.00 EUR at Bakery', id: 5, group: 'b');
-    await _show('Purchase 60.00 EUR at Museum', id: 6);
-    await phone.waitForTransactions([-3000, -4000, -5000, -6000]);
-  });
+      await _show(
+        'Purchase 50.00 EUR at Bakery',
+        id: 4,
+        group: 'b',
+        isSummary: true,
+      );
+      await _show('Purchase 50.00 EUR at Bakery', id: 5, group: 'b');
+      await _show('Purchase 60.00 EUR at Museum', id: 6);
+      await phone.waitForTransactions([-3000, -4000, -5000, -6000]);
+      await phone.waitForItems(1);
+    },
+  );
 
   patrolTest('a one-time code is not kept, only counted', ($) async {
     final phone = await _Phone.start($.tester);
@@ -169,9 +173,11 @@ void main() {
 
     final first = await _show(_purchase, id: 1);
     await phone.waitForCanSpend('970.00');
-    // Sooner it could be the summary of the first one.
+    // Within 5 s it could be the summary of the first one, also after 5.0009 s:
+    // the times of Android are in whole milliseconds.
     await _until(
-      () async => DateTime.now().difference(first) > const Duration(seconds: 5),
+      () async =>
+          DateTime.now().difference(first) > const Duration(milliseconds: 5001),
     );
     final second = DateTime.now();
     await _show(_purchase, id: 2, when: second);
@@ -305,9 +311,33 @@ class _Phone {
     final waited = Stopwatch()..start();
 
     while (shown.evaluate().isEmpty) {
-      if (waited.elapsed > const Duration(minutes: 1)) fail('No $amount');
+      if (waited.elapsed > const Duration(minutes: 1)) {
+        fail('No $amount, found:\n${await _state()}');
+      }
       await _tester.pump(const Duration(milliseconds: 50));
     }
+  }
+
+  /// Where a notification can be on its way from the inbox to the feed.
+  Future<String> _state() async {
+    final Session(:data, :db) = _session;
+    final waiting = [
+      'now: ${DateTime.now()}',
+      'inbox: ${await ask('inbox')}, is capturing: ${await ask('isCapturing')}',
+      for (final original in await data.originals())
+        'original: ${original.postedAt}, recognized: ${original.isRecognized}',
+      'unsent: ${await db.countUnsent()}',
+      for (final entity in ['transactions', 'review_items'])
+        for (final row in await serverRows(entity)) '$entity: $row',
+    ];
+    final feed = (await data.feed.first).view;
+
+    return [
+      ...waiting,
+      for (final balance in feed?.current.balances ?? <BalanceView>[])
+        'balance: ${balance.available}, as of ${balance.asOf}',
+      'can spend: ${feed?.canSpend.untilPayout}',
+    ].join('\n');
   }
 
   Future<List<Map<String, Object?>>> serverRows(String entity) async => [

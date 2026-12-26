@@ -51,7 +51,8 @@ class PendingBalance extends PendingRecord {
 
 /// The numbers of the server with what this device has not sent yet (D-2).
 abstract final class ProvisionalFeed {
-  /// The [records] are in the order of their creation. Throws [MoneyOutOfRange]
+  /// The [records] are in the order of their creation, one can be from before
+  /// another: like the server this goes by their time. Throws [MoneyOutOfRange]
   /// like every sum.
   static FeedView apply(FeedView feed, List<PendingRecord> records) {
     if (records.isEmpty) return feed;
@@ -60,9 +61,9 @@ abstract final class ProvisionalFeed {
     final balances = {
       for (final balance in current.balances) balance.accountId: balance,
     };
-    final holds = <(String, String?, Money)>[];
+    final holds = <PendingTransaction>[];
 
-    for (final record in records) {
+    for (final record in _byTime(records)) {
       final balance = balances[record.accountId];
       if (balance == null) continue;
 
@@ -96,20 +97,44 @@ abstract final class ProvisionalFeed {
     );
   }
 
+  static List<PendingRecord> _byTime(List<PendingRecord> records) {
+    DateTime timeOf(PendingRecord record) => switch (record) {
+      PendingTransaction(:final occurredAt) => occurredAt,
+      PendingBalance(:final at) => at,
+    };
+    final sorted = records.indexed.toList()
+      ..sort((a, b) {
+        final byTime = timeOf(a.$2).compareTo(timeOf(b.$2));
+
+        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+      });
+
+    return [for (final (_, record) in sorted) record];
+  }
+
   /// [holds] are the unsent ones without a posting.
   static BalanceView _add(
     BalanceView balance,
     PendingTransaction record,
-    List<(String, String?, Money)> holds,
+    List<PendingTransaction> holds,
   ) {
     final PendingTransaction(:accountId, :amount, :isHold, :notificationKey) =
         record;
     final BalanceView(:available, :posted) = balance;
-    final hold = (accountId, notificationKey, amount);
-    final isReplacing =
-        record.replacesKnownHold ||
-        !isHold && notificationKey != null && holds.remove(hold);
-    if (isHold) holds.add(hold);
+    final hold = isHold || notificationKey == null || record.replacesKnownHold
+        ? null
+        : holds
+              .where(
+                (hold) =>
+                    hold.accountId == accountId &&
+                    hold.notificationKey == notificationKey &&
+                    hold.amount == amount &&
+                    !hold.occurredAt.isAfter(record.occurredAt),
+              )
+              .firstOrNull;
+    holds.remove(hold);
+    final isReplacing = record.replacesKnownHold || hold != null;
+    if (isHold) holds.add(record);
 
     // Else the balance of the account has it already.
     final isAfter = record.occurredAt.isAfter(balance.asOf);
@@ -117,7 +142,12 @@ abstract final class ProvisionalFeed {
 
     return BalanceView(
       accountId: accountId,
-      available: isCounted ? available + amount : available,
+      available: isCounted
+          ? available + amount
+          // The balance has the posting, its hold is still next to it.
+          : isReplacing && posted != null && !isAfter
+          ? available - amount
+          : available,
       posted: posted != null && !isHold && isAfter ? posted + amount : posted,
       source: balance.source,
       asOf: balance.asOf,

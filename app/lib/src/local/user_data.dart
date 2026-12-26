@@ -681,16 +681,20 @@ String _readSourceRef(Map<String, Object?> row) => switch (row['source_ref']) {
 };
 
 SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
-  final (feed: json, :unsent, sources: _, holds: _) = cached;
+  final (feed: json, :unsent, sources: _, recorded: _, undecided: _) = cached;
   final hasUnsent = unsent.isNotEmpty;
   if (json == null) {
     return (view: null, isUnreadable: false, hasUnsent: hasUnsent);
   }
 
   try {
+    final feed = FeedView.fromJson(json);
     final view = ProvisionalFeed.apply(
-      FeedView.fromJson(json),
-      _pendingRecords(cached, device),
+      feed,
+      _pendingRecords(cached, device, {
+        for (final BalanceView(:accountId, :available) in feed.current.balances)
+          accountId: available.currency,
+      }),
     );
 
     return (view: view, isUnreadable: false, hasUnsent: hasUnsent);
@@ -701,16 +705,26 @@ SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
   }
 }
 
-/// Without those that do not change a number of the feed.
-List<PendingRecord> _pendingRecords(CachedFeed cached, DeviceId? device) {
+/// Without those that do not change a number of the feed, or are not in the
+/// currency of their account.
+List<PendingRecord> _pendingRecords(
+  CachedFeed cached,
+  DeviceId? device,
+  Map<String, Currency> currencyOf,
+) {
   final accountOf = {
     for (final source in cached.sources)
       if (source['device_id'] == device?.value)
         source['package']: source['account_id'],
   };
-  final holds = [...cached.holds];
+  final known = {for (final row in cached.recorded) row['source_ref']};
+  final holds = _openHolds(cached, device);
+  bool isInCurrency(PendingRecord record) => switch (record) {
+    PendingTransaction(:final amount) || PendingBalance(:final amount) =>
+      amount.currency == currencyOf[record.accountId],
+  };
 
-  return [
+  return <PendingRecord>[
     for (final command in cached.unsent)
       ...switch (command) {
         RecordTransaction(:final accountId, :final amount, :final occurredAt) =>
@@ -736,30 +750,69 @@ List<PendingRecord> _pendingRecords(CachedFeed cached, DeviceId? device) {
               source: BalanceSource.manual,
             ),
           ],
-        RecordNotification(:final package, :final parsed?) =>
+        RecordNotification(:final package, :final sourceRef, :final parsed?)
+            // Only its answer is missing.
+            when !known.contains(sourceRef) =>
           switch (accountOf[package]) {
             final String accountId => _caught(
               command,
               parsed,
               accountId,
               holds,
+              currencyOf[accountId],
             ),
             _ => const [],
           },
         _ => const [],
       },
+  ].where(isInCurrency).toList();
+}
+
+/// The holds of the server that a posting of this [device] can still settle, as
+/// its `DuplicateMatcher` sees it: not those that have one, also while the user
+/// has not said yet that the two are one.
+List<Map<String, Object?>> _openHolds(CachedFeed cached, DeviceId? device) {
+  final recorded = cached.recorded.where((row) => row['deleted_at'] == null);
+  final waitsFor = {
+    for (final item in cached.undecided)
+      item['transaction_id']: item['other_transaction_id'],
+  };
+  Object? purchaseOf(Map<String, Object?> row) {
+    final id = row['merged_into'] ?? row['id'];
+
+    return waitsFor[id] ?? id;
+  }
+
+  final settled = {
+    for (final row in recorded)
+      if (row['status'] == 'posted' &&
+          row['source'] == 'notification' &&
+          row['device_id'] == device?.value)
+        purchaseOf(row),
+  };
+
+  return [
+    for (final row in recorded)
+      if (row['status'] == 'hold' && !settled.contains(purchaseOf(row))) row,
   ];
 }
 
-/// A posting takes its hold out of [holds], those of the server.
+/// A posting takes its hold out of [holds].
 List<PendingRecord> _caught(
   RecordNotification command,
   ParsedNotification parsed,
   String accountId,
   List<Map<String, Object?>> holds,
+  Currency? currency,
 ) {
   final RecordNotification(:notificationKey, :postedAt) = command;
   final ParsedNotification(:amount, :isHold, :balance, :balanceKind) = parsed;
+  // The server would not recognize it.
+  if (amount.minor == 0 ||
+      [amount, ?balance].any((money) => money.currency != currency)) {
+    return const [];
+  }
+
   final hold = isHold
       ? null
       : holds
@@ -767,7 +820,10 @@ List<PendingRecord> _caught(
               (row) =>
                   row['account_id'] == accountId &&
                   row['notification_key'] == notificationKey &&
-                  row['amount'] == amount.minor,
+                  row['amount'] == amount.minor &&
+                  DateTime.tryParse('${row['occurred_at']}')
+                          ?.isAfter(postedAt) ==
+                      false,
             )
             .firstOrNull;
   holds.remove(hold);

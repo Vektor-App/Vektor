@@ -31,7 +31,10 @@ adb install -r -g "$poster/build/outputs/apk/debug/notification_poster-debug.apk
 # broadcast and most of the CPU has been free for 15 s.
 # shellcheck disable=SC2016
 adb shell '
-  am wait-for-broadcast-idle > /dev/null
+  if ! timeout 300 am wait-for-broadcast-idle > /dev/null; then
+    echo "The device is still sending broadcasts after 5 minutes." >&2
+    exit 1
+  fi
   free=0
   for i in $(seq 120); do
     read -r _ u n s idle w q o _ < /proc/stat

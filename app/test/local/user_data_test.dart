@@ -213,18 +213,20 @@ void main() {
         int? minor = -3000,
         bool isHold = false,
         int? balance,
+        String currency = 'EUR',
+        String? ofKey,
         int hour = 10,
       }) => data.record(
         RecordNotification(
           data.newCommandId(),
           sourceRef: SeededRandomSource(hour).uuid(),
-          notificationKey: key,
+          notificationKey: ofKey ?? key,
           package: package,
           postedAt: DateTime.utc(2026, 12, 24, hour),
           parsed: minor == null
               ? null
               : ParsedNotification(
-                  amount: Money(minor, currencies['EUR']!),
+                  amount: Money(minor, currencies[currency]!),
                   isHold: isHold,
                   balance: balance == null
                       ? null
@@ -275,6 +277,140 @@ void main() {
               .source,
           BalanceSource.notification,
         );
+      });
+
+      Future<int> canSpend() async =>
+          (await data.feed.first).view!.canSpend.untilPayout.minor;
+
+      Map<String, Object?> caught({String? ref, bool isHold = false}) => {
+        'source': 'notification',
+        'source_ref': ref,
+        'notification_key': key,
+        'device_id': device.value,
+        if (isHold) 'status': 'hold',
+      };
+
+      test('S-1b: a hold that has its posting takes no other one', () async {
+        final hold = server.addTransaction(
+          card,
+          -3000,
+          columns: caught(isHold: true),
+        );
+        final posting = server.addTransaction(card, -3000, columns: caught());
+        final item = server.addToReview(posting, kind: 'duplicate');
+        server.reviewItems[item]!['other_transaction_id'] = hold;
+        await load();
+        final before = await canSpend();
+
+        await record(hour: 11);
+
+        expect(await canSpend(), before - 3000);
+      });
+
+      test('S-1b: a hold takes a posting again when the user has said that the '
+          'first one is another purchase', () async {
+        final hold = server.addTransaction(
+          card,
+          -3000,
+          columns: caught(isHold: true),
+        );
+        final posting = server.addTransaction(card, -3000, columns: caught());
+        final item = server.addToReview(posting, kind: 'duplicate');
+        server.reviewItems[item]!['other_transaction_id'] = hold;
+        server.resolveDuplicate(item, isOne: false);
+        await load();
+        final before = await canSpend();
+
+        await record(hour: 11);
+
+        expect(await canSpend(), before);
+      });
+
+      test('S-1b: a posting takes no hold that comes after it', () async {
+        server.addTransaction(
+          card,
+          -3000,
+          at: '2026-12-24T10:30:00.000Z',
+          columns: caught(isHold: true),
+        );
+        await load();
+        final before = await canSpend();
+
+        await record();
+        expect(await canSpend(), before - 3000);
+
+        await record(hour: 11);
+        expect(await canSpend(), before - 3000);
+      });
+
+      test('S-1b: a posting takes no hold of another notification', () async {
+        server.addTransaction(
+          card,
+          -3000,
+          at: '2026-12-24T09:30:00.000Z',
+          columns: caught(isHold: true),
+        );
+        await load();
+        final before = await canSpend();
+
+        await record(minor: -1000);
+        await record(ofKey: 'b' * 64);
+
+        expect(await canSpend(), before - 4000);
+      });
+
+      test('that is on the server already is not counted again', () async {
+        // Its answer was lost.
+        server.addTransaction(
+          card,
+          -3000,
+          columns: caught(ref: SeededRandomSource(10).uuid()),
+        );
+        await load();
+        final before = await canSpend();
+
+        await record();
+
+        expect((await shown()).canSpend.untilPayout.minor, before);
+      });
+
+      test('in another currency or of nothing changes nothing, as on the '
+          'server', () async {
+        await load();
+
+        await record(currency: 'PLN');
+        await record(balance: 90000, currency: 'PLN', hour: 11);
+        await record(minor: 0, balance: 90000, hour: 12);
+        await data.record(
+          RecordTransaction(
+            data.newCommandId(),
+            accountId: card,
+            amount: Money(-3000, currencies['PLN']!),
+            occurredAt: DateTime.utc(2026, 12, 24, 10),
+            intent: EntryIntent.everyday,
+          ),
+        );
+
+        expect((await shown()).canSpend.untilPayout.minor, 105000);
+        await record(hour: 13);
+        expect(await canSpend(), 102000);
+      });
+
+      test('is counted next to rows that cannot be read', () async {
+        await load();
+        for (final table in [
+          'transactions',
+          'review_items',
+          'notification_sources',
+        ]) {
+          await db.customStatement(
+            "INSERT INTO $table (id, json) VALUES ('x', '{')",
+          );
+        }
+
+        await record();
+
+        expect((await shown()).canSpend.untilPayout.minor, 102000);
       });
 
       test('S-1b: a posting takes the place of its hold, once', () async {

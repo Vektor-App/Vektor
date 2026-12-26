@@ -24,6 +24,8 @@ class RawRow(
     val key: String,
     val text: String,
     val postedAt: Long,
+    /** Of a group. Null: saved before that was written down. */
+    val isSummary: Boolean?,
 )
 
 /**
@@ -32,7 +34,7 @@ class RawRow(
  * a notification is saved and a package is given up one after the other.
  */
 class RawInbox(context: Context, name: String = "raw_inbox.db") :
-    SQLiteOpenHelper(context, name, null, 2) {
+    SQLiteOpenHelper(context, name, null, 3) {
 
     init {
         // A second file would keep the texts after they are deleted here.
@@ -56,6 +58,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
                 text TEXT NOT NULL,
                 posted_at INTEGER NOT NULL,
                 caught_at INTEGER NOT NULL DEFAULT 0,
+                is_summary INTEGER,
                 UNIQUE (package, key, text, posted_at)
             )
             """,
@@ -74,9 +77,12 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("ALTER TABLE inbox ADD COLUMN caught_at INTEGER NOT NULL DEFAULT 0")
-        db.execSQL("UPDATE inbox SET caught_at = posted_at")
-        db.execSQL("ALTER TABLE watched ADD COLUMN earlier INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE inbox ADD COLUMN caught_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE inbox SET caught_at = posted_at")
+            db.execSQL("ALTER TABLE watched ADD COLUMN earlier INTEGER NOT NULL DEFAULT 0")
+        }
+        db.execSQL("ALTER TABLE inbox ADD COLUMN is_summary INTEGER")
     }
 
     /**
@@ -91,6 +97,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         postedAt: Long,
         caughtAt: Long,
         now: Long = System.currentTimeMillis(),
+        isSummary: Boolean = false,
     ): Boolean = inTransaction {
         // The system gives an old one again when it groups them.
         val choice = choiceOf(packageName, now) ?: return@inTransaction false
@@ -106,6 +113,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
             put("text", text)
             put("posted_at", postedAt)
             put("caught_at", caughtAt)
+            put("is_summary", isSummary)
         }
         val id = insertWithOnConflict("inbox", null, row, CONFLICT_IGNORE)
         execSQL(
@@ -149,12 +157,19 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         if (done != null) delete("inbox", "id = ?", arrayOf("$done"))
 
         rawQuery(
-            "SELECT id, package, key, text, posted_at FROM inbox ORDER BY id LIMIT 1",
+            "SELECT id, package, key, text, posted_at, is_summary FROM inbox ORDER BY id LIMIT 1",
             null,
         ).use {
             if (!it.moveToFirst()) return@inTransaction null
 
-            RawRow(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getLong(4))
+            RawRow(
+                id = it.getLong(0),
+                packageName = it.getString(1),
+                key = it.getString(2),
+                text = it.getString(3),
+                postedAt = it.getLong(4),
+                isSummary = if (it.isNull(5)) null else it.getInt(5) != 0,
+            )
         }
     }
 

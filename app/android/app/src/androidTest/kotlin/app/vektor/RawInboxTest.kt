@@ -248,6 +248,41 @@ class RawInboxTest {
     }
 
     @Test
+    fun knowsTheSummariesButNotOfTheVersionBefore() {
+        inbox.setWatched(listOf(BANK), 0)
+        save("before")
+        inbox.writableDatabase.run {
+            execSQL("ALTER TABLE inbox RENAME TO old")
+            execSQL(
+                "CREATE TABLE inbox (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "package TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, " +
+                    "posted_at INTEGER NOT NULL, caught_at INTEGER NOT NULL DEFAULT 0, " +
+                    "UNIQUE (package, key, text, posted_at))",
+            )
+            execSQL(
+                "INSERT INTO inbox " +
+                    "SELECT id, package, key, text, posted_at, caught_at FROM old",
+            )
+            execSQL("DROP TABLE old")
+            version = 2
+        }
+        inbox.close()
+        inbox = RawInbox(context, FILE)
+
+        save("one")
+        inbox.save(BANK, "group", "summary", 1, 2000, now = 2000, isSummary = true)
+
+        val rows = buildList {
+            var row = inbox.next(null)
+            while (row != null) {
+                add(row.text to row.isSummary)
+                row = inbox.next(row.id)
+            }
+        }
+        assertEquals(listOf("before" to null, "one" to false, "summary" to true), rows)
+    }
+
+    @Test
     fun knowsTheFirstApp() {
         fun config(vararg packages: String) = JSONObject()
             .put("language", "en")

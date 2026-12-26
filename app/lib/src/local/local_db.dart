@@ -160,6 +160,9 @@ class OriginalNotifications extends Table {
   IntColumn get receivedAt => integer()();
   TextColumn get parseStatus => textEnum<ParseStatus>()();
 
+  /// Null in a row of before it was written down.
+  BoolColumn get isSummary => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -190,8 +193,16 @@ class DroppedNotifications extends Table {
 enum ParseStatus { recognized, unrecognized }
 
 /// The last feed of the server as JSON, and the commands of this device that it
-/// does not have yet, in the order of their creation.
-typedef CachedFeed = ({Map<String, Object?>? feed, List<Command> unsent});
+/// does not have yet, in the order of their creation. With them come the rows of
+/// the replica that say what they change: the apps that are read, the
+/// transactions of the same notifications and what waits as a possible duplicate.
+typedef CachedFeed = ({
+  Map<String, Object?>? feed,
+  List<Command> unsent,
+  List<Map<String, Object?>> sources,
+  List<Map<String, Object?>> recorded,
+  List<Map<String, Object?>> undecided,
+});
 
 typedef _SyncPoint = ({int rev, DateTime? lastSyncAt});
 
@@ -302,7 +313,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -314,6 +325,13 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     onUpgrade: (m, from, to) => transaction(() async {
       await m.createAll();
       if (from == 13) await m.deleteTable('dropped_texts');
+      // An older version of the app can have kept the column.
+      if (!await _hasSummaries()) {
+        await m.addColumn(
+          originalNotifications,
+          originalNotifications.isSummary,
+        );
+      }
       if (from < 3) {
         await m.alterTable(
           TableMigration(outbox, newColumns: [outbox.sentRev]),
@@ -323,27 +341,81 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     }),
   );
 
-  /// One query, so a record is never in both or in none of them.
+  Future<bool> _hasSummaries() async {
+    final columns = await customSelect(
+      "SELECT 1 FROM pragma_table_info('original_notifications') "
+      "WHERE name = 'is_summary'",
+    ).get();
+
+    return columns.isNotEmpty;
+  }
+
+  static const _hasUnsent = 'EXISTS (SELECT 1 FROM outbox)';
+
+  /// Of the JSON in [column]. Null in a row that is broken: SQLite would refuse
+  /// the whole query.
+  static String _in(String column, String path) =>
+      "CASE WHEN json_valid($column) THEN json_extract($column, '\$.$path') END";
+
+  static String _ofUnsent(String path) =>
+      "SELECT ${_in('command', 'payload.$path')} FROM outbox";
+
+  /// One query, so a record that was sent and answered is never in both or in
+  /// none of them. While its answer is lost it can be in both.
   late final Stream<CachedFeed> _feed =
       customSelect(
         'SELECT 0 AS seq, json FROM feed_cache UNION ALL '
-        'SELECT seq, command FROM outbox WHERE failure IS NULL ORDER BY seq',
-        readsFrom: {feedCache, outbox},
+        'SELECT seq, command FROM outbox WHERE failure IS NULL UNION ALL '
+        'SELECT -1, json FROM notification_sources WHERE $_hasUnsent UNION ALL '
+        'SELECT -2, json FROM transactions WHERE $_hasUnsent '
+        "AND ${_in('json', 'notification_key')} "
+        "IN (${_ofUnsent('notificationKey')}) "
+        "AND (${_in('json', 'amount')} IN (${_ofUnsent('parsed.amount.minor')}) "
+        "OR ${_in('json', 'source_ref')} IN (${_ofUnsent('sourceRef')})) "
+        'UNION ALL '
+        'SELECT -3, json FROM review_items WHERE $_hasUnsent '
+        "AND ${_in('json', 'kind')} = 'duplicate' "
+        "AND ${_in('json', 'status')} = 'waiting' ORDER BY seq",
+        readsFrom: {
+          feedCache,
+          outbox,
+          notificationSources,
+          transactions,
+          reviewItems,
+        },
       ).watch().map((rows) {
         Map<String, Object?>? feed;
         final unsent = <Command>[];
+        final sources = <Map<String, Object?>>[];
+        final recorded = <Map<String, Object?>>[];
+        final undecided = <Map<String, Object?>>[];
 
         for (final row in rows) {
           final json = row.read<String>('json');
 
-          if (row.read<int>('seq') == 0) {
-            feed = _tryRead(() => _decode(json));
-          } else if (_readCommand(json) case final command?) {
-            unsent.add(command);
+          switch (row.read<int>('seq')) {
+            case -3:
+              undecided.add(_decode(json));
+            case -2:
+              recorded.add(_decode(json));
+            case -1:
+              if (_tryRead(() => _decode(json)) case final source?) {
+                sources.add(source);
+              }
+            case 0:
+              feed = _tryRead(() => _decode(json));
+            default:
+              if (_readCommand(json) case final command?) unsent.add(command);
           }
         }
 
-        return (feed: feed, unsent: unsent);
+        return (
+          feed: feed,
+          unsent: unsent,
+          sources: sources,
+          recorded: recorded,
+          undecided: undecided,
+        );
       });
 
   Future<void> load() async => _syncPoint = await _readSyncPoint();
@@ -556,6 +628,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
             postedAt: original.postedAt.millisecondsSinceEpoch,
             receivedAt: _clock.now().millisecondsSinceEpoch,
             parseStatus: _statusOf(original.isRecognized),
+            isSummary: Value(original.isSummary),
           ),
         );
         await enqueue(command);
@@ -653,6 +726,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           isUtc: true,
         ),
         isRecognized: row.parseStatus == ParseStatus.recognized,
+        isSummary: row.isSummary,
       );
 
   static ParseStatus _statusOf(bool isRecognized) =>

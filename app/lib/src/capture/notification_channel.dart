@@ -12,6 +12,7 @@ class RawNotification {
     required this.key,
     required this.text,
     required this.postedAt,
+    required this.isSummary,
   });
 
   /// The app it is from.
@@ -25,6 +26,9 @@ class RawNotification {
 
   /// `Notification.when`, UTC.
   final DateTime postedAt;
+
+  /// Of a group. Null: caught before that was written down.
+  final bool? isSummary;
 }
 
 /// An app that can be chosen.
@@ -121,6 +125,7 @@ class NotificationChannel {
           min(row['postedAt']! as int, _latest.millisecondsSinceEpoch),
           isUtc: true,
         ),
+        isSummary: row['isSummary'] as bool?,
       );
       done = row['id']! as int;
     }

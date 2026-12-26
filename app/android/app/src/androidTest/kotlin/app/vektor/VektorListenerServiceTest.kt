@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.res.Resources
+import android.os.Build
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -145,11 +146,18 @@ class VektorListenerServiceTest {
             show(1, "alone", "paid 30", isSummary = true)
             show(2, "both", "paid 31", isSummary = false)
             TestPhone.waitFor("row") { TestPhone.isInInbox("paid 31") }
+            // Android 16 puts what is alone in its group into one of its own.
+            if (Build.VERSION.SDK_INT >= 36) {
+                TestPhone.waitFor("other group") {
+                    manager.activeNotifications.any { it.id == 2 && "both" !in it.groupKey }
+                }
+            }
             show(3, "both", "1 new: paid 31", isSummary = true)
             // They come one after the other.
             show(4, "last", "paid 32", isSummary = false)
             TestPhone.waitFor("row") { TestPhone.isInInbox("paid 32") }
 
+            assertEquals(true, inbox.next(null)!!.isSummary)
             assertEquals(
                 listOf("Bank\npaid 30", "Bank\npaid 31", "Bank\npaid 32"),
                 takeAll(),

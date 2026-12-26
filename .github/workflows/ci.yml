@@ -320,7 +320,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/modules-2
-          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/**/gradle.lockfile', 'pubspec.lock') }}
+          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/**/gradle.lockfile', 'tool/notification_poster/*.gradle.kts', 'pubspec.lock') }}
           restore-keys: gradle-
 
       # Creates local.properties, which Gradle needs, and the APK for the check.
@@ -347,6 +347,7 @@ jobs:
           PATROL_ANALYTICS_ENABLED: "false"
         run: |
           patrol build android --target integration_test/android
+          android/gradlew --project-dir ../tool/notification_poster assembleDebug
           android/gradlew --project-dir android --stop
 
       - name: KVM for the emulator

@@ -69,8 +69,8 @@ class RecordingClient extends http.BaseClient {
 
   final sent = <SentRequest>[];
 
-  /// The next answer from this path does not come, after everything is done.
-  String? losesAnswer;
+  /// The server gets a request of these, but its answer does not come.
+  bool Function(http.BaseRequest request)? losesAnswer;
 
   /// Runs before each request goes out.
   Future<void> Function(http.BaseRequest request)? before;
@@ -93,15 +93,13 @@ class RecordingClient extends http.BaseClient {
 
     await before?.call(request);
     sent.add(SentRequest(request));
-
-    final response = await _client.send(request);
-    if (losesAnswer == request.url.path) {
-      losesAnswer = null;
-      await response.stream.drain<void>();
-      throw http.ClientException('Connection reset');
+    final answer = await _client.send(request);
+    if (losesAnswer?.call(request) ?? false) {
+      await answer.stream.drain<void>();
+      throw http.ClientException('lost');
     }
 
-    return response;
+    return answer;
   }
 
   @override
@@ -284,12 +282,14 @@ class CaptureHarness {
     Duration ago = const Duration(minutes: 5),
     String key = 'one',
     String package = bank,
+    bool? isSummary = false,
   }) => channel.post(
     RawNotification(
       package: package,
       key: key,
       text: text,
       postedAt: now.subtract(ago),
+      isSummary: isSummary,
     ),
   );
 

@@ -166,6 +166,33 @@ void main() {
     expect(feed.provisional, isFalse);
   });
 
+  test('S-1b: a posting that a posted balance has already ends its hold', () {
+    final shown = ProvisionalFeed.apply(
+      _feed(card: _balance(_card, 900, posted: 1000, holds: -100)),
+      [_spent(100, hour: 8, replacesKnownHold: true)],
+    );
+
+    expect(_on(shown).available, _eur(1000));
+    expect(_on(shown).posted, _eur(1000));
+    expect(_on(shown).holds, _eur(0));
+  });
+
+  test('what comes late is counted by its time', () {
+    for (final (records, left) in [
+      // The balance does not have the purchase in it.
+      ([_spent(30, hour: 11), _entered(700)], 670),
+      ([_spent(30, hour: 11), _spent(20), _entered(700)], 670),
+      // The hold comes after its posting.
+      (
+        [_spent(45, key: 'a', hour: 11), _spent(45, isHold: true, key: 'a')],
+        955,
+      ),
+    ]) {
+      final shown = ProvisionalFeed.apply(_feed(), records);
+      expect(_on(shown).available, _eur(left));
+    }
+  });
+
   test('S-1b: an unsent posting replaces the unsent hold', () {
     final hold = _spent(45, isHold: true, key: 'a');
     final held = ProvisionalFeed.apply(_feed(), [hold]);
@@ -201,6 +228,12 @@ void main() {
       _spent(45, key: 'a'),
     ]);
     expect(twice.canSpend.untilPayout, _eur(810));
+
+    final before = ProvisionalFeed.apply(_feed(), [
+      _spent(45, isHold: true, key: 'a', hour: 11),
+      _spent(45, key: 'a'),
+    ]);
+    expect(before.canSpend.untilPayout, _eur(810));
   });
 
   test('a posting replaces a hold that the server has', () {

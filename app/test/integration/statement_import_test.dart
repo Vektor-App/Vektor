@@ -170,7 +170,9 @@ void main() {
   test('after a lost answer the same import is sent again, once is all that '
       'is recorded', () async {
     final shown = await preview('december.csv', utf8.encode(_text));
-    phone.client.losesAnswer = '/v1/commands';
+    var isLost = false;
+    phone.client.losesAnswer = (request) =>
+        !isLost && (isLost = request.url.path == '/v1/commands');
     await expectLater(
       import.confirm(shown),
       throwsA(

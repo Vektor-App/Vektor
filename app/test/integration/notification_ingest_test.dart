@@ -475,10 +475,32 @@ void main() {
     expect(await phone.itemStatuses(), isEmpty);
   });
 
+  test('two equal purchases are two, however close', () async {
+    await phone.choose();
+    phone.post('Card\n$purchase', key: 'one');
+    phone.post('Card\n$purchase', key: 'two');
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(await phone.itemStatuses(), isEmpty);
+  });
+
+  test('a bank that shows only summaries has every purchase', () async {
+    await phone.choose();
+    phone.post(purchase, key: 'one', isSummary: true);
+    phone.post(purchase, key: 'two', isSummary: true);
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(await phone.itemStatuses(), isEmpty);
+  });
+
   test('the summary of a group next to its notification is not a second '
       'payment', () async {
     await phone.choose();
-    phone.post('Card\n$purchase', key: 'summary');
+    phone.post('Card\n$purchase', key: 'summary', isSummary: true);
     phone.post(
       'Payment\n$purchase',
       key: 'child',
@@ -494,6 +516,20 @@ void main() {
     expect(await phone.amounts(), [-2360]);
   });
 
+  test('a summary stands for one of two equal purchases', () async {
+    await phone.choose();
+    phone.post(purchase, key: 'summary', isSummary: true);
+    phone.post(purchase, key: 'one');
+    phone.post(purchase, key: 'two');
+    phone.startCapture();
+    await phone.settled();
+
+    expect(await phone.amounts(), [-2360, -2360]);
+    expect(await phone.itemStatuses(), ['waiting']);
+    await phone.ingest.rerun(CaptureHarness.templateOf(purchase));
+    expect(await phone.amounts(), [-2360, -2360]);
+  });
+
   for (final isSummaryFirst in [true, false]) {
     test('a summary of one line with the title in it is not a second payment '
         '(first: $isSummaryFirst)', () async {
@@ -503,8 +539,22 @@ void main() {
         ('child', 'Payment\n$purchase'),
       ];
       for (final (key, text) in isSummaryFirst ? texts : texts.reversed) {
-        phone.post(text, key: key);
+        phone.post(text, key: key, isSummary: key == 'summary');
       }
+      phone.startCapture();
+      await phone.settled();
+
+      expect(await phone.amounts(), [-2360]);
+      expect(await phone.itemStatuses(), ['waiting']);
+    });
+  }
+
+  for (final isSummary in [true, false, null]) {
+    test('one that was caught before the update can be a summary, the user '
+        'decides (the other one: $isSummary)', () async {
+      await phone.choose();
+      phone.post(purchase, key: 'old', isSummary: null);
+      phone.post(purchase, key: 'new', isSummary: isSummary);
       phone.startCapture();
       await phone.settled();
 

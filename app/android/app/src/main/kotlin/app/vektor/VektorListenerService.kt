@@ -41,6 +41,7 @@ class VektorListenerService : NotificationListenerService() {
                 // A repeated notification keeps it, unlike `postTime`.
                 postedAt = shown.notification.`when`.takeIf { it > 0 } ?: shown.postTime,
                 caughtAt = shown.postTime,
+                isSummary = shown.isSummary,
             )
         } catch (error: SQLiteException) {
             // Such as a full disk. Nothing of the notification goes to the log.
@@ -56,8 +57,13 @@ class VektorListenerService : NotificationListenerService() {
  */
 private fun NotificationListenerService.isSummaryOfOthers(shown: StatusBarNotification) =
     shown.isSummary && activeNotifications.orEmpty().any {
-        it.groupKey == shown.groupKey && !it.isSummary && textOf(it.notification) != null
+        it.isOfGroup(shown) && !it.isSummary && textOf(it.notification) != null
     }
+
+/** By the group of the app: Android 16 changes `groupKey` after some seconds. */
+private fun StatusBarNotification.isOfGroup(other: StatusBarNotification) =
+    notification.group != null && notification.group == other.notification.group &&
+        packageName == other.packageName && user == other.user
 
 private val StatusBarNotification.isSummary: Boolean
     get() = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0

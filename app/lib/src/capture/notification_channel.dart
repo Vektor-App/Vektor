@@ -128,6 +128,9 @@ class NotificationChannel {
   Future<void> openAccessSettings() =>
       _channel.invokeMethod('openAccessSettings');
 
+  /// The page of this app in the settings of the phone.
+  Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+
   /// Every other app with a launcher icon, by name.
   Future<List<AppInfo>> listApps() async => [
     for (final app in (await _channel.invokeListMethod<Map<Object?, Object?>>(
@@ -148,6 +151,8 @@ class NotificationChannel {
   /// while it is still shown.
   Future<void> clear() => _channel.invokeMethod('clear');
 
+  /// With the first app the phone asks the user whether this one may show
+  /// notifications.
   Future<void> setSilenceConfig(SilenceConfig config) =>
       _channel.invokeMethod('setSilenceConfig', jsonEncode(config.toJson()));
 

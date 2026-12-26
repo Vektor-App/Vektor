@@ -38,6 +38,7 @@ class CommandForm extends StatefulWidget {
     this.onFailed,
     this.isDestructive = false,
     this.staysAboveKeyboard = false,
+    this.isLong = false,
     this.mainAction,
     this.others = const [],
     this.onOtherDone,
@@ -112,6 +113,9 @@ class CommandForm extends StatefulWidget {
   /// Of the button, see [ScreenLayout.keyboardAction].
   final bool staysAboveKeyboard;
 
+  /// The content is a long list: the button is always seen.
+  final bool isLong;
+
   /// Takes the place of the main button, the one of the command is under it.
   final ({String label, VoidCallback onPressed})? mainAction;
 
@@ -166,6 +170,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   /// The answer to [_last] was lost: it may have been applied.
   var _isUnconfirmed = false;
   var _isDone = false;
+
+  /// [_last] was sent more than once.
+  var _isRepeated = false;
   var _isConfirming = false;
 
   /// The fields still hold what was sent last.
@@ -222,11 +229,13 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
     String? other,
   }) {
     // With the same id the server does not apply it again.
-    final command = _isLast(next) ? _last! : next(widget.data.newCommandId());
+    final isRepeated = _isLast(next);
+    final command = isRepeated ? _last! : next(widget.data.newCommandId());
 
     start(() async {
       _last = command;
       _lastOther = other;
+      _isRepeated = isRepeated;
       _sentFields = _fields;
       widget.onSubmit?.call();
 
@@ -311,6 +320,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                   code == DomainErrorCode.loginBusy) &&
               (others.isEmpty || _isSame);
 
+      // It does not move under the finger while it runs again.
+      final isHeld = widget.isLong || canRepeat || isRunning && _isRepeated;
+
       final submitLabel = isRunning
           ? widget.runningLabel
           // The name of the action says what is tried, "Continue" does not.
@@ -382,8 +394,13 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
                   ),
           ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
         ],
-        keyboardAction: widget.staysAboveKeyboard ? main ?? button : null,
-        keyboardNote: widget.staysAboveKeyboard ? note : null,
+        isHeld: isHeld,
+        keyboardAction: isHeld
+            ? button
+            : widget.staysAboveKeyboard
+            ? main ?? button
+            : null,
+        keyboardNote: isHeld || widget.staysAboveKeyboard ? note : null,
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)

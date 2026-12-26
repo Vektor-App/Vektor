@@ -166,17 +166,22 @@ class OriginalNotifications extends Table {
   ];
 }
 
-/// How many texts of an app were not kept, by the day of the user: there was a
-/// one-time code in them, or the words of the template that skip one. Nothing of
-/// a text is here.
-@DataClassName('DroppedTextsRow')
-class DroppedTexts extends Table {
+/// The notifications whose texts were not kept: there was a one-time code in
+/// them, or the words of the template that skip one. Nothing of a text is here,
+/// a repeated one is found by its key and time.
+@DataClassName('DroppedNotificationRow')
+class DroppedNotifications extends Table {
   TextColumn get package => text()();
+  TextColumn get keyHash => text()();
+
+  /// In milliseconds, as in [OriginalNotifications].
+  IntColumn get postedAt => integer()();
+
+  /// Of the user.
   TextColumn get day => text()();
-  IntColumn get count => integer()();
 
   @override
-  Set<Column> get primaryKey => {package, day};
+  Set<Column> get primaryKey => {package, keyHash, postedAt};
 }
 
 enum ParseStatus { recognized, unrecognized }
@@ -215,7 +220,7 @@ const _start = (rev: 0, lastSyncAt: null);
     LastAccount,
     TemplateSamples,
     OriginalNotifications,
-    DroppedTexts,
+    DroppedNotifications,
   ],
 )
 class LocalDb extends _$LocalDb implements ReplicaStore {
@@ -292,7 +297,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -303,6 +308,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     // replica never change, another one is migrated here.
     onUpgrade: (m, from, to) => transaction(() async {
       await m.createAll();
+      if (from == 13) await m.deleteTable('dropped_texts');
       if (from < 3) {
         await m.alterTable(
           TableMigration(outbox, newColumns: [outbox.sentRev]),
@@ -581,18 +587,36 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           .watch()
           .map((rows) => [for (final row in rows) _originalOf(row)]);
 
-  Future<void> countDropped(String package, LocalDate day) => customUpdate(
-    'INSERT INTO dropped_texts (package, day, count) VALUES (?, ?, 1) '
-    'ON CONFLICT (package, day) DO UPDATE SET count = count + 1',
-    variables: [Variable(package), Variable('$day')],
-    updates: {droppedTexts},
-  );
+  /// Without its text. [day] is of the user.
+  Future<void> saveDropped(OriginalNotification notification, LocalDate day) =>
+      into(droppedNotifications).insert(
+        DroppedNotificationsCompanion.insert(
+          package: notification.package,
+          keyHash: OriginalNotification.hashOf(notification.key),
+          postedAt: notification.postedAt.millisecondsSinceEpoch,
+          day: '$day',
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+  /// By the package, those that [purgeOriginals] has left.
+  Stream<Map<String, int>> watchDroppedCounts() {
+    final package = droppedNotifications.package;
+    final count = countAll();
+    final counts = selectOnly(droppedNotifications)
+      ..addColumns([package, count])
+      ..groupBy([package]);
+
+    return counts.watch().map(
+      (rows) => {for (final row in rows) row.read(package)!: row.read(count)!},
+    );
+  }
 
   Future<void> deleteOriginal(String sourceRef) => (delete(
     originalNotifications,
   )..where((row) => row.id.equals(sourceRef))).go();
 
-  /// Also the counters of the dropped texts, by the same days. The originals are
+  /// Also what is known of the dropped ones, by the same days. The originals are
   /// those from before [from], and those that a wrong clock has put after
   /// [until]: they would never be old.
   Future<void> purgeOriginals({
@@ -609,7 +633,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
         ))
         .go();
     await (delete(
-      droppedTexts,
+      droppedNotifications,
     )..where((row) => row.day.isSmallerThanValue('${dayOf(from)}'))).go();
   }
 

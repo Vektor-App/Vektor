@@ -42,7 +42,7 @@ void main() {
       (read(step: 'accounts', threshold: null), 'accounts'),
       (read(step: 'threshold', threshold: null), 'threshold'),
       (read(step: 'income'), 'income'),
-      (read(step: 'notifications'), 'income'),
+      (read(step: 'notifications'), 'notifications'),
       (read(), 'done'),
       // It cannot end without them.
       (read(step: 'income', currency: null), 'language'),

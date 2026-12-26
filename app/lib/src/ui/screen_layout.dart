@@ -8,7 +8,8 @@ import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
 /// the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay above
-/// the keyboard. On a wide window it is a column of phone size.
+/// the keyboard, with [isHeld] also without one. On a wide window it is a column
+/// of phone size.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
@@ -16,6 +17,7 @@ class ScreenLayout extends StatelessWidget {
     this.actions = const [],
     this.keyboardAction,
     this.keyboardNote,
+    this.isHeld = false,
     super.key,
   });
 
@@ -29,13 +31,17 @@ class ScreenLayout extends StatelessWidget {
   /// The one of [actions] that says why [keyboardAction] cannot be pressed.
   final Widget? keyboardNote;
 
+  /// [keyboardAction] is always seen: a message at the top asks for it.
+  final bool isHeld;
+
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height - keyboard;
     // On less than [min] it would leave no line of the field.
     bool hasRoom(double min) =>
-        keyboard > 0 && height >= MediaQuery.textScalerOf(context).scale(min);
+        (isHeld || keyboard > 0) &&
+        height >= MediaQuery.textScalerOf(context).scale(min);
     final held = [
       if (hasRoom(180)) ?keyboardNote,
       if (hasRoom(140)) ?keyboardAction,

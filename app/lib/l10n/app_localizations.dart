@@ -7488,7 +7488,7 @@ abstract class AppLocalizations {
   /// No description provided for @templateNoAccount.
   ///
   /// In en, this message translates to:
-  /// **'You will choose the account when you turn on the reading of notifications'**
+  /// **'The account is chosen in “Bank notifications”'**
   String get templateNoAccount;
 
   /// No description provided for @templateNew.
@@ -8598,7 +8598,7 @@ abstract class AppLocalizations {
   /// No description provided for @rerunNoAccountText.
   ///
   /// In en, this message translates to:
-  /// **'The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.'**
+  /// **'The template is saved. Choose the account, then the saved notifications are read.'**
   String get rerunNoAccountText;
 
   /// No description provided for @rerunFailed.
@@ -8622,7 +8622,7 @@ abstract class AppLocalizations {
   /// No description provided for @unrecognizedUnbound.
   ///
   /// In en, this message translates to:
-  /// **'Not bound to an account. You will be able to choose one in a later version.'**
+  /// **'Not bound to an account'**
   String get unrecognizedUnbound;
 
   /// No description provided for @unrecognizedHere.
@@ -8702,6 +8702,510 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing will be recorded. This cannot be undone.'**
   String get unrecognizedDismissText;
+
+  /// No description provided for @sources.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank notifications'**
+  String get sources;
+
+  /// No description provided for @sourcesNoneShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get sourcesNoneShort;
+
+  /// No description provided for @sourcesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} app is read} other{{count} apps are read}}'**
+  String sourcesCount(int count);
+
+  /// No description provided for @sourcesAndroidShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on Android'**
+  String get sourcesAndroidShort;
+
+  /// No description provided for @sourcesThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get sourcesThisPhone;
+
+  /// No description provided for @sourcesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No banking apps connected'**
+  String get sourcesNone;
+
+  /// No description provided for @sourcesNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances and purchases can come from the notifications of your bank.'**
+  String get sourcesNoneText;
+
+  /// No description provided for @sourcesConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get sourcesConnect;
+
+  /// No description provided for @sourcesConnectAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect another app'**
+  String get sourcesConnectAnother;
+
+  /// No description provided for @sourcesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank notifications are not being read'**
+  String get sourcesOff;
+
+  /// No description provided for @sourcesOffText.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor has no access to notifications on this phone.'**
+  String get sourcesOffText;
+
+  /// No description provided for @sourcesRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get sourcesRestore;
+
+  /// No description provided for @sourcesEachPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Each phone has its own list of apps.'**
+  String get sourcesEachPhone;
+
+  /// No description provided for @sourcesAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-entry from notifications is available only on Android'**
+  String get sourcesAndroid;
+
+  /// No description provided for @sourcesAndroidText.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.'**
+  String get sourcesAndroidText;
+
+  /// No description provided for @sourceRead.
+  ///
+  /// In en, this message translates to:
+  /// **'read'**
+  String get sourceRead;
+
+  /// No description provided for @sourceNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'not read'**
+  String get sourceNotRead;
+
+  /// No description provided for @sourceLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last notification'**
+  String get sourceLast;
+
+  /// No description provided for @sourceNever.
+  ///
+  /// In en, this message translates to:
+  /// **'never'**
+  String get sourceNever;
+
+  /// No description provided for @sourceNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Not bound to an account'**
+  String get sourceNoAccount;
+
+  /// No description provided for @sourceNoAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'Its notifications wait in review until you choose the account.'**
+  String get sourceNoAccountText;
+
+  /// No description provided for @sourceNoTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'no template yet'**
+  String get sourceNoTemplate;
+
+  /// No description provided for @sourceGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This app is not on the phone any more.'**
+  String get sourceGone;
+
+  /// No description provided for @sourceDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept in 90 days'**
+  String get sourceDropped;
+
+  /// No description provided for @sourceDroppedText.
+  ///
+  /// In en, this message translates to:
+  /// **'They looked like a message with a one-time code, or had the words that the template skips. Their texts are not kept. If a payment is missing, enter it by hand.'**
+  String get sourceDroppedText;
+
+  /// No description provided for @sourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification source'**
+  String get sourceTitle;
+
+  /// No description provided for @sourceAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get sourceAccount;
+
+  /// No description provided for @sourceTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get sourceTemplate;
+
+  /// No description provided for @sourceTemplateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a template'**
+  String get sourceTemplateNone;
+
+  /// No description provided for @sourceTemplateNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Its notifications come to review. Make a template from the first one, and the next ones are read by themselves.'**
+  String get sourceTemplateNoneText;
+
+  /// No description provided for @sourceTemplateSame.
+  ///
+  /// In en, this message translates to:
+  /// **'The template of this app'**
+  String get sourceTemplateSame;
+
+  /// No description provided for @sourceTemplateNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Template {number}'**
+  String sourceTemplateNumber(int number);
+
+  /// No description provided for @sourceConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get sourceConnected;
+
+  /// No description provided for @sourceAccountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the account.'**
+  String get sourceAccountMissing;
+
+  /// No description provided for @sourceChooseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the account'**
+  String get sourceChooseAccount;
+
+  /// No description provided for @sourceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get sourceSaved;
+
+  /// No description provided for @sourceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading this app'**
+  String get sourceStop;
+
+  /// No description provided for @sourceStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading this app?'**
+  String get sourceStopTitle;
+
+  /// No description provided for @sourceStopText.
+  ///
+  /// In en, this message translates to:
+  /// **'Its new notifications will not be read. Recorded transactions stay. The saved texts stay on this phone until they are 90 days old.'**
+  String get sourceStopText;
+
+  /// No description provided for @sourceStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get sourceStopAction;
+
+  /// No description provided for @sourceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The app is not read any more'**
+  String get sourceStopped;
+
+  /// No description provided for @connectRead.
+  ///
+  /// In en, this message translates to:
+  /// **'What the app will read'**
+  String get connectRead;
+
+  /// No description provided for @connectReadChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Only notifications of the banking apps you choose.'**
+  String get connectReadChosen;
+
+  /// No description provided for @connectReadHere.
+  ///
+  /// In en, this message translates to:
+  /// **'They are parsed on this phone.'**
+  String get connectReadHere;
+
+  /// No description provided for @connectReadKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The original text stays only on this phone, for 90 days.'**
+  String get connectReadKept;
+
+  /// No description provided for @connectReadServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server gets parsed transactions. For an unrecognized notification it gets only a mark, without the text.'**
+  String get connectReadServer;
+
+  /// No description provided for @connectNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get connectNotNow;
+
+  /// No description provided for @connectOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings'**
+  String get connectOpenSettings;
+
+  /// No description provided for @connectDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done, continue'**
+  String get connectDone;
+
+  /// No description provided for @connectRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow restricted settings'**
+  String get connectRestricted;
+
+  /// No description provided for @connectRestricted1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the page of this app in the phone settings.'**
+  String get connectRestricted1;
+
+  /// No description provided for @connectRestricted2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the three dots at the top.'**
+  String get connectRestricted2;
+
+  /// No description provided for @connectRestricted3.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Allow restricted settings”.'**
+  String get connectRestricted3;
+
+  /// No description provided for @connectRestrictedWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why this is needed'**
+  String get connectRestrictedWhy;
+
+  /// No description provided for @connectRestrictedWhyText.
+  ///
+  /// In en, this message translates to:
+  /// **'The app was installed from a file, not from a store.'**
+  String get connectRestrictedWhyText;
+
+  /// No description provided for @connectRestrictedNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Is there no such item?'**
+  String get connectRestrictedNone;
+
+  /// No description provided for @connectRestrictedNoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Go on to the next step. If the phone does not let you switch Vektor on there, come back: the item appears after that.'**
+  String get connectRestrictedNoneText;
+
+  /// No description provided for @connectAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Give access to notifications'**
+  String get connectAccess;
+
+  /// No description provided for @connectAccess1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the list of apps with notification access.'**
+  String get connectAccess1;
+
+  /// No description provided for @connectAccess2.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch on Vektor.'**
+  String get connectAccess2;
+
+  /// No description provided for @connectAccess3.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back here.'**
+  String get connectAccess3;
+
+  /// No description provided for @connectAccessWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone will warn you'**
+  String get connectAccessWarning;
+
+  /// No description provided for @connectAccessWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'It says that Vektor could read all notifications. Vektor reads and keeps only those of the apps you choose. You can take the access back in the same list at any time.'**
+  String get connectAccessWarningText;
+
+  /// No description provided for @connectNotGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Access not granted'**
+  String get connectNotGranted;
+
+  /// No description provided for @connectNotGrantedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The setup stopped at this step. Switch on Vektor in the list. If the phone does not allow it, allow restricted settings first.'**
+  String get connectNotGrantedText;
+
+  /// No description provided for @connectGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Access granted'**
+  String get connectGranted;
+
+  /// No description provided for @connectGrantedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Now the phone must not put the app to sleep.'**
+  String get connectGrantedText;
+
+  /// No description provided for @connectAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the app awake'**
+  String get connectAwake;
+
+  /// No description provided for @connectAwake1.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch off battery optimization for Vektor.'**
+  String get connectAwake1;
+
+  /// No description provided for @connectAwake2.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow autostart, if your phone has this setting.'**
+  String get connectAwake2;
+
+  /// No description provided for @connectAwakeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where to find it'**
+  String get connectAwakeHint;
+
+  /// No description provided for @connectAwakeHintText.
+  ///
+  /// In en, this message translates to:
+  /// **'Usually: Battery, “Unrestricted”.\nXiaomi, Redmi, POCO: “Autostart”, and Battery saver, “No restrictions”.\nHuawei, Honor: Battery, App launch, manage manually.'**
+  String get connectAwakeHintText;
+
+  /// No description provided for @connectChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose banking apps'**
+  String get connectChoose;
+
+  /// No description provided for @connectChooseNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one app.'**
+  String get connectChooseNone;
+
+  /// No description provided for @connectAppMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Is your bank not in the list? Install its app on this phone and sign in to it first.'**
+  String get connectAppMissing;
+
+  /// No description provided for @connectAppsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of apps could not be read'**
+  String get connectAppsFailed;
+
+  /// No description provided for @connectAccountOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the account of {app}.'**
+  String connectAccountOf(String app);
+
+  /// No description provided for @connectAsks.
+  ///
+  /// In en, this message translates to:
+  /// **'Then the phone may ask whether Vektor may show notifications. That is only to warn you when a bank goes silent. Everything else works without it.'**
+  String get connectAsks;
+
+  /// No description provided for @connectReadApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Read {count} app} other{Read {count} apps}}'**
+  String connectReadApps(int count);
+
+  /// No description provided for @setupNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the balance update itself'**
+  String get setupNotifications;
+
+  /// No description provided for @setupNotificationsText.
+  ///
+  /// In en, this message translates to:
+  /// **'The app can read the notifications of your bank. Everyday purchases then need no entry at all.'**
+  String get setupNotificationsText;
+
+  /// No description provided for @setupNotificationsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the apps you choose, and the texts stay on this phone.'**
+  String get setupNotificationsNote;
+
+  /// No description provided for @setupNotificationsConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect notifications'**
+  String get setupNotificationsConnect;
+
+  /// No description provided for @setupNotificationsSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get setupNotificationsSkip;
 }
 
 class _AppLocalizationsDelegate

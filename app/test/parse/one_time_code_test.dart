@@ -22,6 +22,9 @@ const _codes = {
     'Your code: 482-913',
     'Your PIN is 4829',
     'mTAN: 482913',
+    'To authorise EUR 45.00 at AMAZON with card ending 1234, enter 482913.',
+    'Your card activation number is 482913',
+    'Verification code for Amazon.com order. 482913',
   ],
   'ru': [
     'Ваш код 123456',
@@ -37,6 +40,7 @@ const _codes = {
     'Код: 7F3K9A. Действует 5 минут',
     '482913 - пароль для оплаты 1500 RUB',
     'Оплата 1500 RUB. Код авторизации: 482913',
+    'Пароль: k7Fm2q',
   ],
   'uk': [
     'Нікому не кажіть про коді 482913',
@@ -57,6 +61,7 @@ const _codes = {
     'Kod BLIK: 482913. Ważny 2 minuty',
     'Twój kod BLIK 482 913',
     'Kod nr 482913 do logowania',
+    'Santander: smsKod: 482913 dla przelewu 23,60 PLN',
   ],
   'de': [
     'Ihre TAN 482913',
@@ -72,6 +77,10 @@ const _codes = {
     'Clave para confirmar el pago de 23,60 EUR en Tienda.es: 482913',
     'Su contraseña de un solo uso: 482913',
     'Introduce 482913 para confirmar',
+    'PIN de un solo uso: 482913',
+    'PIN de seguridad: 4829',
+    'Tu número de verificación es 482913',
+    'Ingresa 482913 para autorizar tu compra',
   ],
 };
 
@@ -96,6 +105,9 @@ const _payments = {
     'Purchase 23.60 EUR on 25 Dec 2026. We never ask for your password',
     'Use card 1234 to pay in Shop.com',
     '1Password subscription 3599 JPY, order 48291357',
+    'Purchase 23.60 EUR. Ref code 123456',
+    'Direct debit 45.00 EUR Vodafone, mandate code 482913',
+    'Cashback code SAVE2026',
   ],
   'ru': [
     'Код авторизации 123456. Покупка 23,60 EUR',
@@ -109,12 +121,15 @@ const _payments = {
     'МСС-код 5411',
     'Оплата 1 500 руб. Промокод 2026',
     'Зачислено 45000 р. Никому не сообщайте код из СМС',
+    'Покупка 1500 RUB, АЗС 48291. Кэшбэк по коду категории',
   ],
   'uk': [
     'Оплата за QR-кодом 1500 грн',
     'Код операції 482913. Сплачено 1500 UAH',
     'Штрих-код 48291357',
     'Поштовий код 01001, 1500 UAH',
+    'Сплачено 300 UAH. Код квитанції P24A482913',
+    'Кешбек 15 UAH за категорією з кодом 5411',
   ],
   'pl': [
     'Płatność 23,60 PLN, kod pocztowy 00950',
@@ -122,6 +137,7 @@ const _payments = {
     'Kod transakcji 482913',
     'Płatność 1500 zł, kod terminala 48291357',
     'Kod rabatowy 2026',
+    'Przelew przychodzący 23,60 PLN, tytuł: za kod 4829',
   ],
   'de': [
     'PIN-los 2025',
@@ -134,6 +150,8 @@ const _payments = {
     'Compra 23,60 EUR, código postal 28013',
     'Pago con código QR 1500 EUR',
     'Código de operación 482913. Pagaste 23,60 EUR',
+    'Recibo domiciliado 60,00€, código de mandato 48291357',
+    'Compra 23,60 EUR. Código de referencia 482913',
   ],
 };
 
@@ -161,7 +179,7 @@ void main() {
       for (final part in [
         '9', '1 ', '123 ', 'code ', 'your ', 'use 1', 'A1', 'EUR 1', ' ', //
         'auth ', 'transaction code ', '12345678', 'order ', 'kod blik ',
-        '1.', 'never ', 'a',
+        '1.', 'never ', 'a', 'to ', 'to use 1 ', 'password ', 'password: a',
       ])
         part * (20000 ~/ part.length),
     ];

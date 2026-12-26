@@ -3481,7 +3481,7 @@
   "templatesNone": "No templates yet",
   "templatesNoneText": "A template tells the app where the amount, the shop and the balance are in the notifications of your bank. Paste one of them, and Vektor makes a template from it.",
   "templatesOffline": "Templates can be changed only with a connection.",
-  "templateNoAccount": "You will choose the account when you turn on the reading of notifications",
+  "templateNoAccount": "The account is chosen in “Bank notifications”",
   "templateNew": "New template",
   "templateImport": "Import from a file",
   "sampleTitle": "Paste a notification",
@@ -3855,11 +3855,11 @@
   "rerunNotChosen": "This device does not read this app any more",
   "rerunNotChosenText": "The template is saved. Nothing is recorded from the saved notifications until the app is read again.",
   "rerunNoAccount": "This app has no account",
-  "rerunNoAccountText": "The template is saved. You will be able to choose the account in a later version, then run it again. Until then enter the transactions by hand.",
+  "rerunNoAccountText": "The template is saved. Choose the account, then the saved notifications are read.",
   "rerunFailed": "Not everything was read",
   "rerunFailedText": "What is recorded already stays, and nothing is recorded twice.",
   "unrecognizedTitle": "Unrecognized notification",
-  "unrecognizedUnbound": "Not bound to an account. You will be able to choose one in a later version.",
+  "unrecognizedUnbound": "Not bound to an account",
   "unrecognizedHere": "The text is only on this device.",
   "unrecognizedGone": "The text is not on this device any more.",
   "unrecognizedElsewhere": "Text on device {name}",
@@ -3879,5 +3879,117 @@
   "unrecognizedRun": "Save and run again",
   "unrecognizedDismissTitle": "Dismiss the notification?",
   "unrecognizedDismissExpense": "The expense will not be recorded. This cannot be undone.",
-  "unrecognizedDismissText": "Nothing will be recorded. This cannot be undone."
+  "unrecognizedDismissText": "Nothing will be recorded. This cannot be undone.",
+  "sources": "Bank notifications",
+  "sourcesNoneShort": "Not connected",
+  "sourcesCount": "{count, plural, one{{count} app is read} other{{count} apps are read}}",
+  "@sourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourcesAndroidShort": "Only on Android",
+  "sourcesThisPhone": "This phone",
+  "sourcesNone": "No banking apps connected",
+  "sourcesNoneText": "Balances and purchases can come from the notifications of your bank.",
+  "sourcesConnect": "Connect",
+  "sourcesConnectAnother": "Connect another app",
+  "sourcesOff": "Bank notifications are not being read",
+  "sourcesOffText": "Vektor has no access to notifications on this phone.",
+  "sourcesRestore": "Restore",
+  "sourcesEachPhone": "Each phone has its own list of apps.",
+  "sourcesAndroid": "Auto-entry from notifications is available only on Android",
+  "sourcesAndroidText": "On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.",
+  "sourceRead": "read",
+  "sourceNotRead": "not read",
+  "sourceLast": "Last notification",
+  "sourceNever": "never",
+  "sourceNoAccount": "Not bound to an account",
+  "sourceNoAccountText": "Its notifications wait in review until you choose the account.",
+  "sourceNoTemplate": "no template yet",
+  "sourceGone": "This app is not on the phone any more.",
+  "sourceDropped": "Not kept in 90 days",
+  "sourceDroppedText": "They looked like a message with a one-time code, or had the words that the template skips. Their texts are not kept. If a payment is missing, enter it by hand.",
+  "sourceTitle": "Notification source",
+  "sourceAccount": "Account",
+  "sourceTemplate": "Template",
+  "sourceTemplateNone": "Without a template",
+  "sourceTemplateNoneText": "Its notifications come to review. Make a template from the first one, and the next ones are read by themselves.",
+  "sourceTemplateSame": "The template of this app",
+  "sourceTemplateNumber": "Template {number}",
+  "@sourceTemplateNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceConnected": "Connected",
+  "sourceAccountMissing": "Choose the account.",
+  "sourceChooseAccount": "Choose the account",
+  "sourceSaved": "Saved",
+  "sourceStop": "Stop reading this app",
+  "sourceStopTitle": "Stop reading this app?",
+  "sourceStopText": "Its new notifications will not be read. Recorded transactions stay. The saved texts stay on this phone until they are 90 days old.",
+  "sourceStopAction": "Stop reading",
+  "sourceStopped": "The app is not read any more",
+  "connectRead": "What the app will read",
+  "connectReadChosen": "Only notifications of the banking apps you choose.",
+  "connectReadHere": "They are parsed on this phone.",
+  "connectReadKept": "The original text stays only on this phone, for 90 days.",
+  "connectReadServer": "The server gets parsed transactions. For an unrecognized notification it gets only a mark, without the text.",
+  "connectNotNow": "Not now",
+  "connectOpenSettings": "Open the settings",
+  "connectDone": "Done, continue",
+  "connectRestricted": "Allow restricted settings",
+  "connectRestricted1": "Open the page of this app in the phone settings.",
+  "connectRestricted2": "Tap the three dots at the top.",
+  "connectRestricted3": "Choose “Allow restricted settings”.",
+  "connectRestrictedWhy": "Why this is needed",
+  "connectRestrictedWhyText": "The app was installed from a file, not from a store.",
+  "connectRestrictedNone": "Is there no such item?",
+  "connectRestrictedNoneText": "Go on to the next step. If the phone does not let you switch Vektor on there, come back: the item appears after that.",
+  "connectAccess": "Give access to notifications",
+  "connectAccess1": "Open the list of apps with notification access.",
+  "connectAccess2": "Switch on Vektor.",
+  "connectAccess3": "Come back here.",
+  "connectAccessWarning": "The phone will warn you",
+  "connectAccessWarningText": "It says that Vektor could read all notifications. Vektor reads and keeps only those of the apps you choose. You can take the access back in the same list at any time.",
+  "connectNotGranted": "Access not granted",
+  "connectNotGrantedText": "The setup stopped at this step. Switch on Vektor in the list. If the phone does not allow it, allow restricted settings first.",
+  "connectGranted": "Access granted",
+  "connectGrantedText": "Now the phone must not put the app to sleep.",
+  "connectAwake": "Keep the app awake",
+  "connectAwake1": "Switch off battery optimization for Vektor.",
+  "connectAwake2": "Allow autostart, if your phone has this setting.",
+  "connectAwakeHint": "Where to find it",
+  "connectAwakeHintText": "Usually: Battery, “Unrestricted”.\nXiaomi, Redmi, POCO: “Autostart”, and Battery saver, “No restrictions”.\nHuawei, Honor: Battery, App launch, manage manually.",
+  "connectChoose": "Choose banking apps",
+  "connectChooseNone": "Choose at least one app.",
+  "connectAppMissing": "Is your bank not in the list? Install its app on this phone and sign in to it first.",
+  "connectAppsFailed": "The list of apps could not be read",
+  "connectAccountOf": "Choose the account of {app}.",
+  "@connectAccountOf": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "connectAsks": "Then the phone may ask whether Vektor may show notifications. That is only to warn you when a bank goes silent. Everything else works without it.",
+  "connectReadApps": "{count, plural, one{Read {count} app} other{Read {count} apps}}",
+  "@connectReadApps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupNotifications": "Let the balance update itself",
+  "setupNotificationsText": "The app can read the notifications of your bank. Everyday purchases then need no entry at all.",
+  "setupNotificationsNote": "Only the apps you choose, and the texts stay on this phone.",
+  "setupNotificationsConnect": "Connect notifications",
+  "setupNotificationsSkip": "Skip"
 }

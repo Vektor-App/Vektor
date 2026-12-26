@@ -137,6 +137,7 @@ class FakeServer {
   final _deletedDeviations = <String>{};
   final _deletedTransfers = <String>{};
   final _deletedTemplates = <String>{};
+  final _deletedSources = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -596,6 +597,16 @@ class FakeServer {
     change();
   }
 
+  /// The app [package] is not read any more on the device.
+  void removeSource(String package, String deviceId) {
+    final row = notificationSources.firstWhere(
+      (row) => row['package'] == package && row['device_id'] == deviceId,
+    );
+    notificationSources.remove(row);
+    _deletedSources.add(row['id']! as String);
+    change();
+  }
+
   /// The app [package] is read on a device of the user.
   void addSource(
     String package, {
@@ -605,6 +616,7 @@ class FakeServer {
     String? accountId,
     int silenceDays = 3,
     bool warningHidden = false,
+    String? lastNotificationAt,
   }) {
     notificationSources
       ..removeWhere(
@@ -620,7 +632,7 @@ class FakeServer {
         'template_id': templateId,
         'account_id': accountId,
         'chosen_at': '2026-12-24T12:00:00.000Z',
-        'last_notification_at': null,
+        'last_notification_at': lastNotificationAt,
         'silence_days': silenceDays,
         'warning_hidden': warningHidden,
       });
@@ -986,6 +998,7 @@ class FakeServer {
           ('transfers', _deletedTransfers),
           ('transfer_rules', _deletedRules),
           ('templates', _deletedTemplates),
+          ('notification_sources', _deletedSources),
           ('deviations', _deletedDeviations),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
@@ -1520,6 +1533,10 @@ class FakeServer {
           warningHidden: payload['warningHidden']! as bool,
         );
         change();
+
+        return null;
+      case 'deleteNotificationSource':
+        removeSource(payload['package']! as String, deviceId!);
 
         return null;
       case 'recordNotification':

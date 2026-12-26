@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -15,8 +16,15 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import java.text.Collator
 
-/** Answers the `NotificationChannel` of one engine. */
-fun notificationChannel(context: Context, messenger: BinaryMessenger): MethodChannel {
+/**
+ * Answers the `NotificationChannel` of one engine. [onFirstApp] asks the user for
+ * the permission to show notifications, where there is a screen for that.
+ */
+fun notificationChannel(
+    context: Context,
+    messenger: BinaryMessenger,
+    onFirstApp: () -> Unit = {},
+): MethodChannel {
     val channel = MethodChannel(
         messenger,
         "vektor/notifications",
@@ -24,7 +32,7 @@ fun notificationChannel(context: Context, messenger: BinaryMessenger): MethodCha
         // The names of all apps take a while.
         messenger.makeBackgroundTaskQueue(),
     )
-    val methods = NotificationMethods(context)
+    val methods = NotificationMethods(context, onFirstApp)
     channel.setMethodCallHandler { call, result ->
         if (call.method in methods.names) result.success(methods.answer(call))
         else result.notImplemented()
@@ -33,11 +41,15 @@ fun notificationChannel(context: Context, messenger: BinaryMessenger): MethodCha
     return channel
 }
 
-private class NotificationMethods(private val context: Context) {
+private class NotificationMethods(
+    private val context: Context,
+    private val onFirstApp: () -> Unit,
+) {
     val names = setOf(
         "next",
         "isAccessGranted",
         "openAccessSettings",
+        "openAppSettings",
         "listApps",
         "clear",
         "setWatchedPackages",
@@ -54,10 +66,17 @@ private class NotificationMethods(private val context: Context) {
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
+            "openAppSettings" -> context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
             "listApps" -> return listApps()
             "clear" -> inbox.clear(System.currentTimeMillis())
             "setWatchedPackages" -> setWatchedPackages(call.arguments<List<String>>()!!)
-            "setSilenceConfig" -> inbox.setSilenceConfig(call.arguments<String>()!!)
+            "setSilenceConfig" ->
+                if (inbox.setSilenceConfig(call.arguments<String>()!!)) onFirstApp()
         }
 
         return null

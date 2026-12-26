@@ -365,6 +365,10 @@ class UserData {
           .where((original) => original.sourceRef == sourceRef)
           .firstOrNull;
 
+  /// How many notifications of each app were not kept, by the package, for as
+  /// long as the texts of the others are kept.
+  late final Stream<Map<String, int>> droppedCounts = _db.watchDroppedCounts();
+
   Future<void> purgeOriginals() async => _db.purgeOriginals(
     from: await _oldestOriginal(),
     until: now().add(const Duration(days: originalsKeptDays)),

@@ -7,4 +7,8 @@ abstract interface class CaptureControl {
 
   /// It opens the session of now, and takes what has come meanwhile.
   void resume();
+
+  /// Android has stopped its engine, which cannot answer any more. The next one
+  /// is found when it starts.
+  void stopped();
 }

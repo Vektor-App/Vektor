@@ -59,8 +59,6 @@ class Settings {
       SetupStep.modules => SetupStep.accounts,
       SetupStep.income ||
       SetupStep.notifications when threshold == null => SetupStep.threshold,
-      // Only for the notifications of an Android phone.
-      SetupStep.notifications => SetupStep.income,
       final step => step,
     };
   }

@@ -7,6 +7,7 @@ import '../parse/parse_runner.dart';
 import 'capture_port.dart';
 import 'notification_channel.dart';
 import 'notification_ingest.dart';
+import 'watched_apps.dart';
 
 /// Records what is caught, also without the UI. The session is open only while
 /// there is something to save or to send, so it is always the one of now.
@@ -69,10 +70,12 @@ class Capture {
   /// Never fails: the notifications stay in the inbox until the next time.
   Future<void> _work() async {
     final auth = _openAuth();
+    var wasSignedIn = false;
 
     try {
       await auth.open();
       if (auth.state case SignedIn(:final session)) {
+        wasSignedIn = true;
         await _drain(auth, session);
       }
     } on Object catch (error) {
@@ -80,6 +83,23 @@ class Capture {
       debugPrint('Error: ${error.runtimeType}');
     } finally {
       await auth.close();
+    }
+
+    // It can have ended at any moment until now.
+    if (wasSignedIn && auth.state is SignedOut) await _end();
+  }
+
+  /// The server has ended the session. With this Android stops the engine, so
+  /// nobody has to wait for it any more.
+  Future<void> _end() async {
+    _port.hide();
+
+    try {
+      await forgetApps(_channel);
+      _isClosed = true;
+    } on Exception catch (error) {
+      debugPrint('Error: ${error.runtimeType}');
+      _port.show();
     }
   }
 

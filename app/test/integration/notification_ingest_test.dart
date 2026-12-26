@@ -206,7 +206,18 @@ void main() {
 
       await phone.ingest.rerun(corrected());
 
+      // Neither is lost: the user is asked whether they are one.
       expect(await phone.amounts(), [-2360, -4500, -4500]);
+      expect(
+        [
+          for (final row in await phone.serverRows('review_items'))
+            (row['kind'], row['status']),
+        ],
+        unorderedEquals([
+          ('unrecognized', 'reviewed'),
+          ('duplicate', 'waiting'),
+        ]),
+      );
     });
 
     test('a dismissed one does not come back', () async {
@@ -351,10 +362,14 @@ void main() {
 
     expect([for (final one in await data.originals()) one.text], [purchase]);
     expect(phone.client.notifications, hasLength(1));
+    // Again after a restart of the phone: that is not another one.
+    phone.post(code, ago: _minute);
+    phone.startCapture();
+    await phone.settled();
+    await phone.stopCapture();
+
     // Not without a word: how many of the app, and on which day.
-    final dropped = await phone.db.select(phone.db.droppedTexts).get();
-    expect({for (final row in dropped) row.package}, {bank});
-    expect(dropped.fold(0, (sum, row) => sum + row.count), 3);
+    expect(await data.droppedCounts.first, {bank: 3});
     expect('${phone.client.sent}', isNot(contains('ropped')));
     for (final file in phone.storage.databases) {
       expect(latin1.decode(file.readAsBytesSync()), isNot(contains('482913')));
@@ -478,6 +493,25 @@ void main() {
     expect(await phone.amounts(), [-2360]);
   });
 
+  for (final isSummaryFirst in [true, false]) {
+    test('a summary of one line with the title in it is not a second payment '
+        '(first: $isSummaryFirst)', () async {
+      await phone.choose();
+      final texts = [
+        ('summary', 'Payment: $purchase'),
+        ('child', 'Payment\n$purchase'),
+      ];
+      for (final (key, text) in isSummaryFirst ? texts : texts.reversed) {
+        phone.post(text, key: key);
+      }
+      phone.startCapture();
+      await phone.settled();
+
+      expect(await phone.amounts(), [-2360]);
+      expect(await phone.itemStatuses(), ['waiting']);
+    });
+  }
+
   group('while the user signs out', () {
     test('nothing is sent until the answer, then everything', () async {
       await phone.choose();
@@ -576,6 +610,9 @@ void main() {
 
         expect(await phone.amounts(), [-2360]);
         expect(phone.storage.keyring, isEmpty);
+        // Nothing is read until somebody signs in.
+        expect(phone.channel.watchedPackages, isEmpty);
+        expect(phone.channel.silenceConfig!.items, isEmpty);
         phone.app.resume();
         await until(() async => phone.app.state is SignedOut);
       },

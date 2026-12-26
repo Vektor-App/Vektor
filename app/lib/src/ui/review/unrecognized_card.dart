@@ -21,6 +21,7 @@ class UnrecognizedCard extends StatefulWidget {
     required this.isOwn,
     required this.hasTemplate,
     required this.isBusy,
+    required this.onAccount,
     required this.onTemplate,
     required this.onEnter,
     required this.onDismiss,
@@ -41,6 +42,9 @@ class UnrecognizedCard extends StatefulWidget {
 
   /// An action of any card is on its way.
   final bool isBusy;
+
+  /// Chooses the account of the app. Null: it has one, or it is not read here.
+  final VoidCallback? onAccount;
 
   /// Gets the text. Null: not now.
   final ValueChanged<String>? onTemplate;
@@ -69,6 +73,7 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
       :isOwn,
       :hasTemplate,
       :isBusy,
+      :onAccount,
       :onTemplate,
       :onEnter,
       :onDismiss,
@@ -101,7 +106,7 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
                         style: textTheme.titleMedium!,
                       ),
                       Text(origin, style: muted),
-                      if (item.isUnbound)
+                      if (item.isUnbound && (!isOwn || onAccount != null))
                         Text(texts.unrecognizedUnbound, style: muted),
                     ],
                   ),
@@ -115,6 +120,12 @@ class _UnrecognizedCardState extends State<UnrecognizedCard> {
                           : texts.unrecognizedElsewhere(item.deviceName)),
                 ),
               if (text != null) Text(texts.unrecognizedHere, style: muted),
+              if (onAccount != null)
+                SecondaryButton(
+                  label: texts.sourceChooseAccount,
+                  semanticsLabel: '${texts.sourceChooseAccount}, $origin',
+                  onPressed: isBusy ? null : onAccount,
+                ),
               if (text != null)
                 SecondaryButton(
                   label: hasTemplate

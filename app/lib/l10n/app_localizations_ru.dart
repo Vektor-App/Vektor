@@ -4606,8 +4606,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Шаблоны можно менять только при соединении с сервером.';
 
   @override
-  String get templateNoAccount =>
-      'Счёт выберете, когда включите чтение уведомлений';
+  String get templateNoAccount => 'Счёт выбирается в «Уведомлениях банков»';
 
   @override
   String get templateNew => 'Новый шаблон';
@@ -5267,7 +5266,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get rerunNoAccountText =>
-      'Шаблон сохранён. Выбор счёта появится в одной из следующих версий, тогда и повторите. А пока вводите операции вручную.';
+      'Шаблон сохранён. Выберите счёт, и сохранённые уведомления прочитаются.';
 
   @override
   String get rerunFailed => 'Прочитано не всё';
@@ -5280,8 +5279,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unrecognizedTitle => 'Нераспознанное уведомление';
 
   @override
-  String get unrecognizedUnbound =>
-      'Не привязано к счёту. Выбор счёта появится в одной из следующих версий.';
+  String get unrecognizedUnbound => 'Не привязано к счёту';
 
   @override
   String get unrecognizedHere => 'Текст есть только на этом устройстве.';
@@ -5325,4 +5323,305 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get unrecognizedDismissText =>
       'Ничего не будет записано, вернуть нельзя.';
+
+  @override
+  String get sources => 'Уведомления банков';
+
+  @override
+  String get sourcesNoneShort => 'Не подключены';
+
+  @override
+  String sourcesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Читаются $count приложения',
+      many: 'Читаются $count приложений',
+      few: 'Читаются $count приложения',
+      one: 'Читается $count приложение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sourcesAndroidShort => 'Только на Android';
+
+  @override
+  String get sourcesThisPhone => 'Этот телефон';
+
+  @override
+  String get sourcesNone => 'Банковские приложения не подключены';
+
+  @override
+  String get sourcesNoneText =>
+      'Остатки и покупки могут приходить из уведомлений вашего банка.';
+
+  @override
+  String get sourcesConnect => 'Подключить';
+
+  @override
+  String get sourcesConnectAnother => 'Подключить ещё приложение';
+
+  @override
+  String get sourcesOff => 'Уведомления банков не читаются';
+
+  @override
+  String get sourcesOffText =>
+      'На этом телефоне у Vektor нет доступа к уведомлениям.';
+
+  @override
+  String get sourcesRestore => 'Восстановить';
+
+  @override
+  String get sourcesEachPhone => 'У каждого телефона свой список приложений.';
+
+  @override
+  String get sourcesAndroid =>
+      'Автоввод из уведомлений доступен только на Android';
+
+  @override
+  String get sourcesAndroidText =>
+      'На этом устройстве вводите операции вручную. То, что Vektor прочитает на телефоне с Android, появится и здесь.';
+
+  @override
+  String get sourceRead => 'читается';
+
+  @override
+  String get sourceNotRead => 'не читается';
+
+  @override
+  String get sourceLast => 'Последнее уведомление';
+
+  @override
+  String get sourceNever => 'ещё не было';
+
+  @override
+  String get sourceNoAccount => 'Не привязано к счёту';
+
+  @override
+  String get sourceNoAccountText =>
+      'Его уведомления ждут в разборе, пока вы не выберете счёт.';
+
+  @override
+  String get sourceNoTemplate => 'шаблона пока нет';
+
+  @override
+  String get sourceGone => 'Этого приложения больше нет на телефоне.';
+
+  @override
+  String get sourceDropped => 'Не сохранено за 90 дней';
+
+  @override
+  String get sourceDroppedText =>
+      'Они похожи на сообщение с одноразовым кодом, или в них есть слова, которые пропускает шаблон. Их тексты не сохранены. Если какой-то покупки не хватает, введите её вручную.';
+
+  @override
+  String get sourceTitle => 'Источник уведомлений';
+
+  @override
+  String get sourceAccount => 'Счёт';
+
+  @override
+  String get sourceTemplate => 'Шаблон';
+
+  @override
+  String get sourceTemplateNone => 'Без шаблона';
+
+  @override
+  String get sourceTemplateNoneText =>
+      'Уведомления попадут в разбор. Сделайте шаблон из первого, и следующие прочитаются сами.';
+
+  @override
+  String get sourceTemplateSame => 'Шаблон этого приложения';
+
+  @override
+  String sourceTemplateNumber(int number) {
+    return 'Шаблон $number';
+  }
+
+  @override
+  String get sourceConnected => 'Подключено';
+
+  @override
+  String get sourceAccountMissing => 'Выберите счёт.';
+
+  @override
+  String get sourceChooseAccount => 'Выбрать счёт';
+
+  @override
+  String get sourceSaved => 'Сохранено';
+
+  @override
+  String get sourceStop => 'Не читать это приложение';
+
+  @override
+  String get sourceStopTitle => 'Больше не читать это приложение?';
+
+  @override
+  String get sourceStopText =>
+      'Новые уведомления не будут читаться. Записанные операции останутся. Сохранённые тексты останутся на этом телефоне, пока им не исполнится 90 дней.';
+
+  @override
+  String get sourceStopAction => 'Не читать';
+
+  @override
+  String get sourceStopped => 'Приложение больше не читается';
+
+  @override
+  String get connectRead => 'Что прочитает приложение';
+
+  @override
+  String get connectReadChosen =>
+      'Только уведомления банков, которые вы выберете.';
+
+  @override
+  String get connectReadHere => 'Разбираются они на этом телефоне.';
+
+  @override
+  String get connectReadKept =>
+      'Исходный текст хранится только на этом телефоне, 90 дней.';
+
+  @override
+  String get connectReadServer =>
+      'Сервер получает готовые операции. О нераспознанном уведомлении он получает только отметку, без текста.';
+
+  @override
+  String get connectNotNow => 'Не сейчас';
+
+  @override
+  String get connectOpenSettings => 'Открыть настройки';
+
+  @override
+  String get connectDone => 'Готово, дальше';
+
+  @override
+  String get connectRestricted => 'Разрешите ограниченные настройки';
+
+  @override
+  String get connectRestricted1 =>
+      'Откройте страницу этого приложения в настройках телефона.';
+
+  @override
+  String get connectRestricted2 => 'Нажмите на три точки вверху.';
+
+  @override
+  String get connectRestricted3 =>
+      'Выберите «Разрешить ограниченные настройки».';
+
+  @override
+  String get connectRestrictedWhy => 'Зачем это нужно';
+
+  @override
+  String get connectRestrictedWhyText =>
+      'Приложение установлено из файла, а не из магазина.';
+
+  @override
+  String get connectRestrictedNone => 'Такого пункта нет?';
+
+  @override
+  String get connectRestrictedNoneText =>
+      'Переходите к следующему шагу. Если телефон не даст включить там Vektor, вернитесь сюда: после этого пункт появится.';
+
+  @override
+  String get connectAccess => 'Дайте доступ к уведомлениям';
+
+  @override
+  String get connectAccess1 =>
+      'Откройте список приложений с доступом к уведомлениям.';
+
+  @override
+  String get connectAccess2 => 'Включите Vektor.';
+
+  @override
+  String get connectAccess3 => 'Вернитесь сюда.';
+
+  @override
+  String get connectAccessWarning => 'Телефон предупредит вас';
+
+  @override
+  String get connectAccessWarningText =>
+      'Он скажет, что Vektor сможет читать все уведомления. Vektor читает и хранит только уведомления выбранных приложений. Забрать доступ можно в том же списке в любой момент.';
+
+  @override
+  String get connectNotGranted => 'Доступ не дан';
+
+  @override
+  String get connectNotGrantedText =>
+      'Подключение остановилось на этом шаге. Включите Vektor в списке. Если телефон не даёт, сначала разрешите ограниченные настройки.';
+
+  @override
+  String get connectGranted => 'Доступ дан';
+
+  @override
+  String get connectGrantedText =>
+      'Теперь телефон не должен усыплять приложение.';
+
+  @override
+  String get connectAwake => 'Не давайте приложению уснуть';
+
+  @override
+  String get connectAwake1 => 'Отключите для Vektor экономию батареи.';
+
+  @override
+  String get connectAwake2 =>
+      'Разрешите автозапуск, если на телефоне есть такая настройка.';
+
+  @override
+  String get connectAwakeHint => 'Где это найти';
+
+  @override
+  String get connectAwakeHintText =>
+      'Обычно: Батарея, «Без ограничений».\nXiaomi, Redmi, POCO: «Автозапуск», и Контроль активности, «Нет ограничений».\nHuawei, Honor: Батарея, Запуск приложений, управление вручную.';
+
+  @override
+  String get connectChoose => 'Выберите приложения банков';
+
+  @override
+  String get connectChooseNone => 'Выберите хотя бы одно приложение.';
+
+  @override
+  String get connectAppMissing =>
+      'Банка нет в списке? Сначала установите его приложение на этот телефон и войдите в него.';
+
+  @override
+  String get connectAppsFailed => 'Не удалось получить список приложений';
+
+  @override
+  String connectAccountOf(String app) {
+    return 'Выберите счёт для $app.';
+  }
+
+  @override
+  String get connectAsks =>
+      'Потом телефон может спросить, можно ли Vektor показывать уведомления. Это нужно, только чтобы предупредить, если банк замолчит. Всё остальное работает и без этого.';
+
+  @override
+  String connectReadApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Читать $count приложения',
+      many: 'Читать $count приложений',
+      few: 'Читать $count приложения',
+      one: 'Читать $count приложение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupNotifications => 'Пусть остаток обновляется сам';
+
+  @override
+  String get setupNotificationsText =>
+      'Приложение может читать уведомления вашего банка. Тогда повседневные покупки не нужно вводить совсем.';
+
+  @override
+  String get setupNotificationsNote =>
+      'Только приложения, которые вы выберете, и тексты остаются на этом телефоне.';
+
+  @override
+  String get setupNotificationsConnect => 'Подключить уведомления';
+
+  @override
+  String get setupNotificationsSkip => 'Пропустить';
 }

@@ -39,6 +39,7 @@ Map<String, String> waitingOf(
 typedef UnrecognizedItem = ({
   String id,
   bool isWaiting,
+  bool isDismissed,
 
   /// The app had no account when it came.
   bool isUnbound,
@@ -67,6 +68,7 @@ UnrecognizedItem readUnrecognizedItem(Map<String, Object?> json) =>
         (
           id: id,
           isWaiting: status == 'waiting',
+          isDismissed: status == 'dismissed',
           isUnbound: reason == 'unbound',
           package: package,
           deviceId: deviceId,

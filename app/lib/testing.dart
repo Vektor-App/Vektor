@@ -16,7 +16,7 @@ class FakeNotificationChannel implements NotificationChannel {
   FakeNotificationChannel({this.apps = const []});
 
   /// By name.
-  final List<AppInfo> apps;
+  List<AppInfo> apps;
 
   final _inbox = <RawNotification>[];
   final _access = StreamController<bool>.broadcast();
@@ -27,8 +27,15 @@ class FakeNotificationChannel implements NotificationChannel {
 
   /// How often the user was sent to the settings.
   var openedSettings = 0;
+  var openedAppSettings = 0;
 
   List<String> get watchedPackages => _watched;
+
+  /// Runs before the list changes.
+  void Function(List<String> packages)? onWatched;
+
+  /// Once, instead of the next change of the list.
+  Exception? watchedError;
 
   /// The user changes it in the settings and comes back.
   void setAccess({required bool isGranted}) {
@@ -81,10 +88,19 @@ class FakeNotificationChannel implements NotificationChannel {
   Future<void> openAccessSettings() async => openedSettings++;
 
   @override
+  Future<void> openAppSettings() async => openedAppSettings++;
+
+  @override
   Future<List<AppInfo>> listApps() async => apps;
 
   @override
   Future<void> setWatchedPackages(List<String> packages) async {
+    if (watchedError case final error?) {
+      watchedError = null;
+      throw error;
+    }
+
+    onWatched?.call(packages);
     _watched = [...packages];
     _inbox.removeWhere((other) => !packages.contains(other.package));
   }

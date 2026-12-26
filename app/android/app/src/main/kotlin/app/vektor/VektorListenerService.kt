@@ -18,6 +18,7 @@ class VektorListenerService : NotificationListenerService() {
             .sortedBy { it.postTime }
 
         for (notification in missed) save(notification)
+        inbox.deleteOld(System.currentTimeMillis())
         // Some can be left from the time before the process was killed.
         if (!inbox.isEmpty()) CaptureEngine.wake(this)
     }

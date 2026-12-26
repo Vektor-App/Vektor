@@ -799,10 +799,7 @@ void main() {
     await app.waitFor(find.text('My bank'));
     expect(find.text('com.bank'), findsNothing);
     expect(
-      find.text(
-        'You will choose the account when you turn on the reading of '
-        'notifications',
-      ),
+      find.text('The account is chosen in “Bank notifications”'),
       findsOneWidget,
     );
   });

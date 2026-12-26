@@ -4164,12 +4164,12 @@ class OriginalNotificationsCompanion
   }
 }
 
-class $DroppedTextsTable extends DroppedTexts
-    with TableInfo<$DroppedTextsTable, DroppedTextsRow> {
+class $DroppedNotificationsTable extends DroppedNotifications
+    with TableInfo<$DroppedNotificationsTable, DroppedNotificationRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $DroppedTextsTable(this.attachedDatabase, [this._alias]);
+  $DroppedNotificationsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _packageMeta = const VerificationMeta(
     'package',
   );
@@ -4181,6 +4181,28 @@ class $DroppedTextsTable extends DroppedTexts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _keyHashMeta = const VerificationMeta(
+    'keyHash',
+  );
+  @override
+  late final GeneratedColumn<String> keyHash = GeneratedColumn<String>(
+    'key_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _postedAtMeta = const VerificationMeta(
+    'postedAt',
+  );
+  @override
+  late final GeneratedColumn<int> postedAt = GeneratedColumn<int>(
+    'posted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
   static const VerificationMeta _dayMeta = const VerificationMeta('day');
   @override
   late final GeneratedColumn<String> day = GeneratedColumn<String>(
@@ -4190,25 +4212,16 @@ class $DroppedTextsTable extends DroppedTexts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _countMeta = const VerificationMeta('count');
   @override
-  late final GeneratedColumn<int> count = GeneratedColumn<int>(
-    'count',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [package, day, count];
+  List<GeneratedColumn> get $columns => [package, keyHash, postedAt, day];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'dropped_texts';
+  static const String $name = 'dropped_notifications';
   @override
   VerificationContext validateIntegrity(
-    Insertable<DroppedTextsRow> instance, {
+    Insertable<DroppedNotificationRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -4221,6 +4234,22 @@ class $DroppedTextsTable extends DroppedTexts
     } else if (isInserting) {
       context.missing(_packageMeta);
     }
+    if (data.containsKey('key_hash')) {
+      context.handle(
+        _keyHashMeta,
+        keyHash.isAcceptableOrUnknown(data['key_hash']!, _keyHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyHashMeta);
+    }
+    if (data.containsKey('posted_at')) {
+      context.handle(
+        _postedAtMeta,
+        postedAt.isAcceptableOrUnknown(data['posted_at']!, _postedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_postedAtMeta);
+    }
     if (data.containsKey('day')) {
       context.handle(
         _dayMeta,
@@ -4229,79 +4258,85 @@ class $DroppedTextsTable extends DroppedTexts
     } else if (isInserting) {
       context.missing(_dayMeta);
     }
-    if (data.containsKey('count')) {
-      context.handle(
-        _countMeta,
-        count.isAcceptableOrUnknown(data['count']!, _countMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_countMeta);
-    }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {package, day};
+  Set<GeneratedColumn> get $primaryKey => {package, keyHash, postedAt};
   @override
-  DroppedTextsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  DroppedNotificationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return DroppedTextsRow(
+    return DroppedNotificationRow(
       package: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}package'],
+      )!,
+      keyHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key_hash'],
+      )!,
+      postedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}posted_at'],
       )!,
       day: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}day'],
       )!,
-      count: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}count'],
-      )!,
     );
   }
 
   @override
-  $DroppedTextsTable createAlias(String alias) {
-    return $DroppedTextsTable(attachedDatabase, alias);
+  $DroppedNotificationsTable createAlias(String alias) {
+    return $DroppedNotificationsTable(attachedDatabase, alias);
   }
 }
 
-class DroppedTextsRow extends DataClass implements Insertable<DroppedTextsRow> {
+class DroppedNotificationRow extends DataClass
+    implements Insertable<DroppedNotificationRow> {
   final String package;
+  final String keyHash;
+
+  /// In milliseconds, as in [OriginalNotifications].
+  final int postedAt;
+
+  /// Of the user.
   final String day;
-  final int count;
-  const DroppedTextsRow({
+  const DroppedNotificationRow({
     required this.package,
+    required this.keyHash,
+    required this.postedAt,
     required this.day,
-    required this.count,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['package'] = Variable<String>(package);
+    map['key_hash'] = Variable<String>(keyHash);
+    map['posted_at'] = Variable<int>(postedAt);
     map['day'] = Variable<String>(day);
-    map['count'] = Variable<int>(count);
     return map;
   }
 
-  DroppedTextsCompanion toCompanion(bool nullToAbsent) {
-    return DroppedTextsCompanion(
+  DroppedNotificationsCompanion toCompanion(bool nullToAbsent) {
+    return DroppedNotificationsCompanion(
       package: Value(package),
+      keyHash: Value(keyHash),
+      postedAt: Value(postedAt),
       day: Value(day),
-      count: Value(count),
     );
   }
 
-  factory DroppedTextsRow.fromJson(
+  factory DroppedNotificationRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return DroppedTextsRow(
+    return DroppedNotificationRow(
       package: serializer.fromJson<String>(json['package']),
+      keyHash: serializer.fromJson<String>(json['keyHash']),
+      postedAt: serializer.fromJson<int>(json['postedAt']),
       day: serializer.fromJson<String>(json['day']),
-      count: serializer.fromJson<int>(json['count']),
     );
   }
   @override
@@ -4309,89 +4344,107 @@ class DroppedTextsRow extends DataClass implements Insertable<DroppedTextsRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'package': serializer.toJson<String>(package),
+      'keyHash': serializer.toJson<String>(keyHash),
+      'postedAt': serializer.toJson<int>(postedAt),
       'day': serializer.toJson<String>(day),
-      'count': serializer.toJson<int>(count),
     };
   }
 
-  DroppedTextsRow copyWith({String? package, String? day, int? count}) =>
-      DroppedTextsRow(
-        package: package ?? this.package,
-        day: day ?? this.day,
-        count: count ?? this.count,
-      );
-  DroppedTextsRow copyWithCompanion(DroppedTextsCompanion data) {
-    return DroppedTextsRow(
+  DroppedNotificationRow copyWith({
+    String? package,
+    String? keyHash,
+    int? postedAt,
+    String? day,
+  }) => DroppedNotificationRow(
+    package: package ?? this.package,
+    keyHash: keyHash ?? this.keyHash,
+    postedAt: postedAt ?? this.postedAt,
+    day: day ?? this.day,
+  );
+  DroppedNotificationRow copyWithCompanion(DroppedNotificationsCompanion data) {
+    return DroppedNotificationRow(
       package: data.package.present ? data.package.value : this.package,
+      keyHash: data.keyHash.present ? data.keyHash.value : this.keyHash,
+      postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
       day: data.day.present ? data.day.value : this.day,
-      count: data.count.present ? data.count.value : this.count,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('DroppedTextsRow(')
+    return (StringBuffer('DroppedNotificationRow(')
           ..write('package: $package, ')
-          ..write('day: $day, ')
-          ..write('count: $count')
+          ..write('keyHash: $keyHash, ')
+          ..write('postedAt: $postedAt, ')
+          ..write('day: $day')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(package, day, count);
+  int get hashCode => Object.hash(package, keyHash, postedAt, day);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is DroppedTextsRow &&
+      (other is DroppedNotificationRow &&
           other.package == this.package &&
-          other.day == this.day &&
-          other.count == this.count);
+          other.keyHash == this.keyHash &&
+          other.postedAt == this.postedAt &&
+          other.day == this.day);
 }
 
-class DroppedTextsCompanion extends UpdateCompanion<DroppedTextsRow> {
+class DroppedNotificationsCompanion
+    extends UpdateCompanion<DroppedNotificationRow> {
   final Value<String> package;
+  final Value<String> keyHash;
+  final Value<int> postedAt;
   final Value<String> day;
-  final Value<int> count;
   final Value<int> rowid;
-  const DroppedTextsCompanion({
+  const DroppedNotificationsCompanion({
     this.package = const Value.absent(),
+    this.keyHash = const Value.absent(),
+    this.postedAt = const Value.absent(),
     this.day = const Value.absent(),
-    this.count = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  DroppedTextsCompanion.insert({
+  DroppedNotificationsCompanion.insert({
     required String package,
+    required String keyHash,
+    required int postedAt,
     required String day,
-    required int count,
     this.rowid = const Value.absent(),
   }) : package = Value(package),
-       day = Value(day),
-       count = Value(count);
-  static Insertable<DroppedTextsRow> custom({
+       keyHash = Value(keyHash),
+       postedAt = Value(postedAt),
+       day = Value(day);
+  static Insertable<DroppedNotificationRow> custom({
     Expression<String>? package,
+    Expression<String>? keyHash,
+    Expression<int>? postedAt,
     Expression<String>? day,
-    Expression<int>? count,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (package != null) 'package': package,
+      if (keyHash != null) 'key_hash': keyHash,
+      if (postedAt != null) 'posted_at': postedAt,
       if (day != null) 'day': day,
-      if (count != null) 'count': count,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  DroppedTextsCompanion copyWith({
+  DroppedNotificationsCompanion copyWith({
     Value<String>? package,
+    Value<String>? keyHash,
+    Value<int>? postedAt,
     Value<String>? day,
-    Value<int>? count,
     Value<int>? rowid,
   }) {
-    return DroppedTextsCompanion(
+    return DroppedNotificationsCompanion(
       package: package ?? this.package,
+      keyHash: keyHash ?? this.keyHash,
+      postedAt: postedAt ?? this.postedAt,
       day: day ?? this.day,
-      count: count ?? this.count,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4402,11 +4455,14 @@ class DroppedTextsCompanion extends UpdateCompanion<DroppedTextsRow> {
     if (package.present) {
       map['package'] = Variable<String>(package.value);
     }
+    if (keyHash.present) {
+      map['key_hash'] = Variable<String>(keyHash.value);
+    }
+    if (postedAt.present) {
+      map['posted_at'] = Variable<int>(postedAt.value);
+    }
     if (day.present) {
       map['day'] = Variable<String>(day.value);
-    }
-    if (count.present) {
-      map['count'] = Variable<int>(count.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -4416,10 +4472,11 @@ class DroppedTextsCompanion extends UpdateCompanion<DroppedTextsRow> {
 
   @override
   String toString() {
-    return (StringBuffer('DroppedTextsCompanion(')
+    return (StringBuffer('DroppedNotificationsCompanion(')
           ..write('package: $package, ')
+          ..write('keyHash: $keyHash, ')
+          ..write('postedAt: $postedAt, ')
           ..write('day: $day, ')
-          ..write('count: $count, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4457,7 +4514,8 @@ abstract class _$LocalDb extends GeneratedDatabase {
   );
   late final $OriginalNotificationsTable originalNotifications =
       $OriginalNotificationsTable(this);
-  late final $DroppedTextsTable droppedTexts = $DroppedTextsTable(this);
+  late final $DroppedNotificationsTable droppedNotifications =
+      $DroppedNotificationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4486,7 +4544,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     lastAccount,
     templateSamples,
     originalNotifications,
-    droppedTexts,
+    droppedNotifications,
   ];
 }
 
@@ -7897,24 +7955,26 @@ typedef $$OriginalNotificationsTableProcessedTableManager =
       OriginalNotificationRow,
       PrefetchHooks Function()
     >;
-typedef $$DroppedTextsTableCreateCompanionBuilder =
-    DroppedTextsCompanion Function({
+typedef $$DroppedNotificationsTableCreateCompanionBuilder =
+    DroppedNotificationsCompanion Function({
       required String package,
+      required String keyHash,
+      required int postedAt,
       required String day,
-      required int count,
       Value<int> rowid,
     });
-typedef $$DroppedTextsTableUpdateCompanionBuilder =
-    DroppedTextsCompanion Function({
+typedef $$DroppedNotificationsTableUpdateCompanionBuilder =
+    DroppedNotificationsCompanion Function({
       Value<String> package,
+      Value<String> keyHash,
+      Value<int> postedAt,
       Value<String> day,
-      Value<int> count,
       Value<int> rowid,
     });
 
-class $$DroppedTextsTableFilterComposer
-    extends Composer<_$LocalDb, $DroppedTextsTable> {
-  $$DroppedTextsTableFilterComposer({
+class $$DroppedNotificationsTableFilterComposer
+    extends Composer<_$LocalDb, $DroppedNotificationsTable> {
+  $$DroppedNotificationsTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -7926,20 +7986,25 @@ class $$DroppedTextsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get keyHash => $composableBuilder(
+    column: $table.keyHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get day => $composableBuilder(
     column: $table.day,
     builder: (column) => ColumnFilters(column),
   );
-
-  ColumnFilters<int> get count => $composableBuilder(
-    column: $table.count,
-    builder: (column) => ColumnFilters(column),
-  );
 }
 
-class $$DroppedTextsTableOrderingComposer
-    extends Composer<_$LocalDb, $DroppedTextsTable> {
-  $$DroppedTextsTableOrderingComposer({
+class $$DroppedNotificationsTableOrderingComposer
+    extends Composer<_$LocalDb, $DroppedNotificationsTable> {
+  $$DroppedNotificationsTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -7951,20 +8016,25 @@ class $$DroppedTextsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get keyHash => $composableBuilder(
+    column: $table.keyHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get day => $composableBuilder(
     column: $table.day,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<int> get count => $composableBuilder(
-    column: $table.count,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
-class $$DroppedTextsTableAnnotationComposer
-    extends Composer<_$LocalDb, $DroppedTextsTable> {
-  $$DroppedTextsTableAnnotationComposer({
+class $$DroppedNotificationsTableAnnotationComposer
+    extends Composer<_$LocalDb, $DroppedNotificationsTable> {
+  $$DroppedNotificationsTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -7974,74 +8044,96 @@ class $$DroppedTextsTableAnnotationComposer
   GeneratedColumn<String> get package =>
       $composableBuilder(column: $table.package, builder: (column) => column);
 
+  GeneratedColumn<String> get keyHash =>
+      $composableBuilder(column: $table.keyHash, builder: (column) => column);
+
+  GeneratedColumn<int> get postedAt =>
+      $composableBuilder(column: $table.postedAt, builder: (column) => column);
+
   GeneratedColumn<String> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
-
-  GeneratedColumn<int> get count =>
-      $composableBuilder(column: $table.count, builder: (column) => column);
 }
 
-class $$DroppedTextsTableTableManager
+class $$DroppedNotificationsTableTableManager
     extends
         RootTableManager<
           _$LocalDb,
-          $DroppedTextsTable,
-          DroppedTextsRow,
-          $$DroppedTextsTableFilterComposer,
-          $$DroppedTextsTableOrderingComposer,
-          $$DroppedTextsTableAnnotationComposer,
-          $$DroppedTextsTableCreateCompanionBuilder,
-          $$DroppedTextsTableUpdateCompanionBuilder,
+          $DroppedNotificationsTable,
+          DroppedNotificationRow,
+          $$DroppedNotificationsTableFilterComposer,
+          $$DroppedNotificationsTableOrderingComposer,
+          $$DroppedNotificationsTableAnnotationComposer,
+          $$DroppedNotificationsTableCreateCompanionBuilder,
+          $$DroppedNotificationsTableUpdateCompanionBuilder,
           (
-            DroppedTextsRow,
-            BaseReferences<_$LocalDb, $DroppedTextsTable, DroppedTextsRow>,
+            DroppedNotificationRow,
+            BaseReferences<
+              _$LocalDb,
+              $DroppedNotificationsTable,
+              DroppedNotificationRow
+            >,
           ),
-          DroppedTextsRow,
+          DroppedNotificationRow,
           PrefetchHooks Function()
         > {
-  $$DroppedTextsTableTableManager(_$LocalDb db, $DroppedTextsTable table)
-    : super(
+  $$DroppedNotificationsTableTableManager(
+    _$LocalDb db,
+    $DroppedNotificationsTable table,
+  ) : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$DroppedTextsTableFilterComposer($db: db, $table: table),
+              $$DroppedNotificationsTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$DroppedTextsTableOrderingComposer($db: db, $table: table),
+              $$DroppedNotificationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
           createComputedFieldComposer: () =>
-              $$DroppedTextsTableAnnotationComposer($db: db, $table: table),
+              $$DroppedNotificationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<String> package = const Value.absent(),
+                Value<String> keyHash = const Value.absent(),
+                Value<int> postedAt = const Value.absent(),
                 Value<String> day = const Value.absent(),
-                Value<int> count = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => DroppedTextsCompanion(
+              }) => DroppedNotificationsCompanion(
                 package: package,
+                keyHash: keyHash,
+                postedAt: postedAt,
                 day: day,
-                count: count,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String package,
+                required String keyHash,
+                required int postedAt,
                 required String day,
-                required int count,
                 Value<int> rowid = const Value.absent(),
-              }) => DroppedTextsCompanion.insert(
+              }) => DroppedNotificationsCompanion.insert(
                 package: package,
+                keyHash: keyHash,
+                postedAt: postedAt,
                 day: day,
-                count: count,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$DroppedTextsTable, DroppedTextsRow>(table),
+                  e.readTable<
+                    $DroppedNotificationsTable,
+                    DroppedNotificationRow
+                  >(table),
                   BaseReferences<
                     _$LocalDb,
-                    $DroppedTextsTable,
-                    DroppedTextsRow
+                    $DroppedNotificationsTable,
+                    DroppedNotificationRow
                   >(db, table, e),
                 ),
               )
@@ -8051,21 +8143,25 @@ class $$DroppedTextsTableTableManager
       );
 }
 
-typedef $$DroppedTextsTableProcessedTableManager =
+typedef $$DroppedNotificationsTableProcessedTableManager =
     ProcessedTableManager<
       _$LocalDb,
-      $DroppedTextsTable,
-      DroppedTextsRow,
-      $$DroppedTextsTableFilterComposer,
-      $$DroppedTextsTableOrderingComposer,
-      $$DroppedTextsTableAnnotationComposer,
-      $$DroppedTextsTableCreateCompanionBuilder,
-      $$DroppedTextsTableUpdateCompanionBuilder,
+      $DroppedNotificationsTable,
+      DroppedNotificationRow,
+      $$DroppedNotificationsTableFilterComposer,
+      $$DroppedNotificationsTableOrderingComposer,
+      $$DroppedNotificationsTableAnnotationComposer,
+      $$DroppedNotificationsTableCreateCompanionBuilder,
+      $$DroppedNotificationsTableUpdateCompanionBuilder,
       (
-        DroppedTextsRow,
-        BaseReferences<_$LocalDb, $DroppedTextsTable, DroppedTextsRow>,
+        DroppedNotificationRow,
+        BaseReferences<
+          _$LocalDb,
+          $DroppedNotificationsTable,
+          DroppedNotificationRow
+        >,
       ),
-      DroppedTextsRow,
+      DroppedNotificationRow,
       PrefetchHooks Function()
     >;
 
@@ -8118,6 +8214,6 @@ class $LocalDbManager {
       $$TemplateSamplesTableTableManager(_db, _db.templateSamples);
   $$OriginalNotificationsTableTableManager get originalNotifications =>
       $$OriginalNotificationsTableTableManager(_db, _db.originalNotifications);
-  $$DroppedTextsTableTableManager get droppedTexts =>
-      $$DroppedTextsTableTableManager(_db, _db.droppedTexts);
+  $$DroppedNotificationsTableTableManager get droppedNotifications =>
+      $$DroppedNotificationsTableTableManager(_db, _db.droppedNotifications);
 }

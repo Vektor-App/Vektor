@@ -363,10 +363,13 @@ void main() {
       final id = (await data.templates.first).single.id;
       expect((await data.notificationSources.first).single, (
         deviceId: annaDevice,
+        deviceName: 'Phone',
         package: 'com.bank',
         appLabel: 'Bank',
         templateId: id,
         accountId: card,
+        chosenAt: DateTime.utc(2026, 12, 24, 12),
+        lastNotificationAt: null,
         silenceDays: 3,
         warningHidden: false,
       ));

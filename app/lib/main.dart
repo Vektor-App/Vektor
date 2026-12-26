@@ -8,6 +8,7 @@ import 'l10n/app_localizations.dart';
 import 'src/capture/capture_port.dart'
     if (dart.library.js_interop) 'src/capture/no_capture.dart';
 import 'src/capture/notification_channel.dart';
+import 'src/capture/watched_apps.dart';
 import 'src/import/file_access.dart';
 import 'src/local/auth.dart';
 import 'src/local/device_time_zone.dart';
@@ -34,15 +35,23 @@ Future<void> main() async {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android
       ? NotificationChannel()
       : null;
+  final capture = openCaptureControl();
+  final apps = notifications == null
+      ? null
+      : WatchedApps(notifications, capture: capture);
   final auth = Auth(
     http.Client(),
     const SystemClock(),
     SecureRandomSource(),
     files.deleteCopies,
-    capture: openCaptureControl(),
-    clearCaught: notifications?.clear,
+    capture: capture,
+    clearCaught: apps?.forget,
   );
   await auth.open();
+  if (apps != null) {
+    apps.follow(auth.state);
+    auth.states.listen(apps.follow);
+  }
   final deviceTimeZone = await readDeviceTimeZone();
   final theme = await ThemeSetting.read();
 

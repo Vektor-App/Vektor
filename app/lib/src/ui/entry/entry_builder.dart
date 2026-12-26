@@ -98,7 +98,9 @@ class AccountField extends StatelessWidget {
   });
 
   final List<Account> accounts;
-  final Account value;
+
+  /// Null: not chosen yet.
+  final Account? value;
   final ValueChanged<Account> onChanged;
 
   /// "Account" by default.
@@ -113,7 +115,7 @@ class AccountField extends StatelessWidget {
         builder: (_) => ChoiceScreen(
           title: label ?? texts.entryAccount,
           values: byId.keys.toList(),
-          selected: value.id,
+          selected: value?.id,
           labelOf: (id) => byId[id]!.name,
           noteOf: (_, id) => switch (byId[id]!.type) {
             AccountType.everyday => texts.accountEverydayNote,
@@ -129,7 +131,7 @@ class AccountField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LabeledField.choice(
     label: label ?? AppLocalizations.of(context).entryAccount,
-    value: value.name,
+    value: value?.name ?? AppLocalizations.of(context).choose,
     error: error,
     onTap: () => _handleTap(context),
   );

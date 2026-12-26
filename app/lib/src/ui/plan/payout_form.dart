@@ -26,7 +26,8 @@ class PayoutForm extends StatefulWidget {
     required this.currency,
     required this.timeZone,
     required this.header,
-    this.isSetup = false,
+    this.setupStep,
+    this.onDone,
     this.above,
     super.key,
   });
@@ -40,8 +41,12 @@ class PayoutForm extends StatefulWidget {
   final String timeZone;
   final Widget Function(bool isRunning) header;
 
-  /// The setup ends with it, also without payouts.
-  final bool isSetup;
+  /// The step of the setup after it, also without payouts. Null outside the
+  /// setup.
+  final SetupStep? setupStep;
+
+  /// Closes the screen by default.
+  final VoidCallback? onDone;
 
   /// Not above the fields: they and the buttons take a whole phone.
   final Widget? above;
@@ -68,6 +73,11 @@ class _PayoutFormState extends State<PayoutForm> {
     super.dispose();
   }
 
+  bool get _isSetup => widget.setupStep != null;
+
+  Command _done(CommandId id) =>
+      UpdateSettings(id, setupStep: widget.setupStep);
+
   /// Everything that is missing, one after another.
   Future<void> _handleSend(Command command, AddPlanItem? schedule) async {
     final data = widget.data;
@@ -82,7 +92,7 @@ class _PayoutFormState extends State<PayoutForm> {
       }
 
       await data.submit(command);
-      if (!widget.isSetup) return;
+      if (!_isSetup) return;
 
       command = _done(data.newCommandId());
     }
@@ -116,7 +126,8 @@ class _PayoutFormState extends State<PayoutForm> {
     List<PlanItem> items,
   ) {
     final texts = AppLocalizations.of(context);
-    final PayoutForm(:data, :currency, :isSetup, :header, :above) = widget;
+    final PayoutForm(:data, :currency, :header, :onDone, :above) = widget;
+    final isSetup = _isSetup;
     final today = dayOf(inTimeZone(data.now(), widget.timeZone));
     final saved = (
       schedule: planItemOf<IncomeSchedule>(items, today),
@@ -134,6 +145,7 @@ class _PayoutFormState extends State<PayoutForm> {
         currency: currency,
         header: header,
         later: later,
+        onDone: onDone,
         above: above,
       );
     }
@@ -146,6 +158,7 @@ class _PayoutFormState extends State<PayoutForm> {
         header: header,
         label: isSetup ? texts.continueAction : texts.save,
         runningLabel: texts.saving,
+        onDone: onDone,
         builder: (_, _) => [?above],
       );
     }
@@ -188,6 +201,7 @@ class _PayoutFormState extends State<PayoutForm> {
       runningLabel: texts.saving,
       staysAboveKeyboard: true,
       others: [?later],
+      onDone: onDone,
       onSubmit: () => _sending = saved,
       onFailed: ({required isUnconfirmed}) => setState(() => _sending = null),
       builder: (_, _) => [
@@ -214,8 +228,6 @@ class _PayoutFormState extends State<PayoutForm> {
   }
 }
 
-Command _done(CommandId id) => UpdateSettings(id, setupStep: SetupStep.done);
-
 /// The payouts need an account first.
 class _NoAccount extends StatelessWidget {
   const _NoAccount({
@@ -223,6 +235,7 @@ class _NoAccount extends StatelessWidget {
     required this.currency,
     required this.header,
     required this.later,
+    required this.onDone,
     required this.above,
   });
 
@@ -232,6 +245,7 @@ class _NoAccount extends StatelessWidget {
 
   /// Null outside the setup.
   final OtherCommand? later;
+  final VoidCallback? onDone;
   final Widget? above;
 
   @override
@@ -260,6 +274,7 @@ class _NoAccount extends StatelessWidget {
         label: label,
         runningLabel: texts.saving,
         mainAction: (label: texts.addAccount, onPressed: handleAdd),
+        onDone: onDone,
         builder: (_, _) => [?above, note],
       ),
     };

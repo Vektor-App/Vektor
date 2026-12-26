@@ -19,6 +19,8 @@ void main() {
     List<String>? done,
     Future<bool> Function()? confirm,
     int Function()? minor,
+    double contentHeight = 0,
+    DomainError? failure,
   }) async {
     final sent = <Command>[];
     app.server.addAccount('Cash');
@@ -41,7 +43,9 @@ void main() {
               data: app.session.data,
               send: (command) async {
                 sent.add(command);
-                if (sent.length == 1) throw const ServerUnavailable();
+                if (sent.length > 1) return;
+                if (failure != null) throw failure;
+                throw const ServerUnavailable();
               },
               command: isUnchanged
                   ? null
@@ -61,7 +65,7 @@ void main() {
               onDone: () => done?.add('Save'),
               onOtherDone: () => done?.add('Another'),
               runningLabel: 'Saving',
-              builder: (_, _) => const [],
+              builder: (_, _) => [SizedBox(height: contentHeight)],
             ),
           ),
         ),
@@ -85,6 +89,37 @@ void main() {
     expect(sent, hasLength(2));
     expect(sent.last, same(sent.first));
   });
+
+  for (final (unconfirmedText, failure) in [
+    ('Maybe saved', null),
+    (null, null),
+    (null, const DomainError(DomainErrorCode.connectionNeeded)),
+  ]) {
+    testApp('in a long form the message and the button that sends it again are '
+        'seen together ($unconfirmedText, ${failure?.code})', (
+      tester,
+      app,
+    ) async {
+      await openForm(
+        app,
+        unconfirmedText: unconfirmedText,
+        failure: failure,
+        contentHeight: 2000,
+      );
+      if (failure != null) await app.goOffline();
+      await app.submit();
+      final message = find.text(
+        failure == null ? 'Server unavailable' : 'Server connection needed',
+      );
+      await app.waitFor(message);
+      await app.settle();
+      await tester.pumpAndSettle();
+      final button = find.text(unconfirmedText == null ? 'Save' : 'Try again');
+
+      expect(message.hitTestable(), findsOneWidget);
+      expect(button.hitTestable(), findsOneWidget);
+    });
+  }
 
   testApp(
     'a locked form can send it again also when there is nothing to change '

@@ -498,8 +498,8 @@ void main() {
     await app.tap(find.byIcon(Icons.more_horiz_rounded));
     await app.waitFor(find.byIcon(Icons.chevron_right_rounded));
     await check('more');
-    // After the accounts, the templates and the settings.
-    await app.tap(find.byIcon(Icons.chevron_right_rounded).at(3));
+    // After the accounts, the notifications, the templates and the settings.
+    await app.tap(find.byIcon(Icons.chevron_right_rounded).at(4));
     await app.waitFor(find.text('Телефон Android'));
     await check('devices');
     await app.tap(find.byType(TextButton).first);

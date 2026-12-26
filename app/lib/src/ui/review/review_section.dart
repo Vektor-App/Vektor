@@ -30,6 +30,7 @@ import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
 import '../history/history_screen.dart';
 import '../history/transaction_screen.dart';
+import '../notifications/source_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
 import '../savings/savings_text.dart';
@@ -220,6 +221,22 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     }
   }
 
+  /// Then the saved notifications of the app are read.
+  void _handleAccount(Session session, NotificationSource source) {
+    final ReviewSection(:currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SourceScreen(
+          session: session,
+          currency: currency,
+          timeZone: timeZone,
+          package: source.package,
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleTemplate(
     Session session,
     UnrecognizedItem item,
@@ -227,7 +244,12 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     String sample,
   ) async {
     final currency = widget.currency;
-    final saved = _templateOf(item, source, await session.data.templates.first);
+    final saved = _templateOf(
+      item,
+      source,
+      await session.data.notificationSources.first,
+      await session.data.templates.first,
+    );
     if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
 
     if (saved != null) {
@@ -658,7 +680,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             templates,
             isBusy: isRunning,
           )
-        else if (_dismissed.contains(item.id) || _entered.contains(item.id))
+        else if (_entered.contains(item.id) ||
+            // Another device can have been first, with a transaction.
+            _dismissed.contains(item.id) && item.isDismissed)
           UnrecognizedDone(
             key: ValueKey(item.id),
             origin: _originOf(context, item, shown, sources),
@@ -692,8 +716,16 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
         item: item,
         origin: origin,
         isOwn: isOwn,
-        hasTemplate: isOwn && _templateOf(item, source, templates) != null,
+        hasTemplate:
+            isOwn && _templateOf(item, source, sources, templates) != null,
         isBusy: isBusy,
+        onAccount:
+            session == null ||
+                !isOwn ||
+                source == null ||
+                source.accountId != null
+            ? null
+            : () => _handleAccount(session, source),
         onTemplate: isOffline || session == null
             ? null
             : (text) => _handleTemplate(session, item, source, text),
@@ -708,15 +740,21 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     );
   }
 
-  /// Of the app: the one that it is read with, or one that waits for that.
+  /// Of the app: the one that it is read with, or one that waits for that. Not
+  /// the one of another device: it would read differently there.
   static SavedTemplate? _templateOf(
     UnrecognizedItem item,
     NotificationSource? source,
+    List<NotificationSource> sources,
     List<SavedTemplate> templates,
   ) =>
       templates.where((saved) => saved.id == source?.templateId).firstOrNull ??
       templates
-          .where((saved) => saved.template.package == item.package)
+          .where(
+            (saved) =>
+                saved.template.package == item.package &&
+                sources.every((other) => other.templateId != saved.id),
+          )
           .firstOrNull;
 
   /// Of the device that has caught it.

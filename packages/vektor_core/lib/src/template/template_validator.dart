@@ -41,6 +41,7 @@ abstract final class TemplateValidator {
 
   static List<FieldError> _ofStatement(StatementTemplate template) {
     final StatementTemplate(
+      :name,
       :header,
       :fileName,
       :columnCount,
@@ -68,6 +69,11 @@ abstract final class TemplateValidator {
         column == null || columns == null || column >= 1 && column <= columns;
 
     return [
+      if (name != null &&
+          (name.trim().isEmpty ||
+              name.length > maxNameLength ||
+              !_canBeStored(name)))
+        const FieldError('name'),
       if (header == null && fileName == null ||
           !_isMark(header, maxStatementLineLength))
         const FieldError('header'),

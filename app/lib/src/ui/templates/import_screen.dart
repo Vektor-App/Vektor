@@ -23,7 +23,7 @@ import '../warning_block.dart';
 /// The template is null when the file has none that this version can read.
 typedef TemplateFile = ({
   String name,
-  NotificationTemplate? template,
+  Template? template,
 
   /// Of its app, if it is on this phone.
   String? appLabel,
@@ -44,8 +44,9 @@ Future<TemplateFile?> pickTemplate(
     final template = TemplateExport.fromPortable(
       utf8.decode(await file.read(maxBytes: maxTemplateBytes)),
     );
-    // Those of statements have no screens yet (phase 57).
-    if (template is! NotificationTemplate) throw const TemplateUnreadable();
+    if (template is! NotificationTemplate) {
+      return (name: name, template: template, appLabel: null);
+    }
 
     final apps = await notifications?.listApps() ?? const <AppInfo>[];
 
@@ -62,12 +63,14 @@ Future<TemplateFile?> pickTemplate(
   }
 }
 
-/// Adds a template from a file, for an account of the user (UC-17).
+/// Adds a template from a file (UC-17): one for notifications for an account of
+/// the user, one for statements after it has been tried on a file.
 class ImportScreen extends StatefulWidget {
   const ImportScreen({
     required this.data,
     required this.device,
     required this.file,
+    required this.formOf,
     super.key,
   });
 
@@ -76,6 +79,7 @@ class ImportScreen extends StatefulWidget {
   /// This one.
   final DeviceId device;
   final TemplateFile file;
+  final Widget Function(StatementTemplate template) formOf;
 
   @override
   State<ImportScreen> createState() => _ImportScreenState();
@@ -116,7 +120,9 @@ class _ImportScreenState extends State<ImportScreen> {
     final texts = AppLocalizations.of(context);
     final (:name, :template, :appLabel) = _file;
 
-    if (template == null) {
+    if (template is StatementTemplate) return widget.formOf(template);
+
+    if (template is! NotificationTemplate) {
       return ScreenLayout(
         header: BackHeader(
           title: texts.templateImportTitle,

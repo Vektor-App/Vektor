@@ -34,6 +34,7 @@ sealed class Template {
             fields.optional('merchantInAnyCase', readBool) ?? false,
       ),
       'statement' => StatementTemplate(
+        name: fields.optional('name', readString),
         fileType: fields.required(
           'fileType',
           readEnum(StatementFileType.values),
@@ -171,6 +172,7 @@ const statementDateFormats = [
 /// [separator], those of a PDF are where the [columnStarts] say.
 class StatementTemplate extends Template {
   const StatementTemplate({
+    this.name,
     required this.fileType,
     this.header,
     this.fileName,
@@ -193,6 +195,9 @@ class StatementTemplate extends Template {
     this.balanceAfter,
   });
 
+  /// How the user calls it in the lists. It can be a name of a person, so it
+  /// does not get into the exported file.
+  final String? name;
   final StatementFileType fileType;
 
   /// What the file is recognized by: the line of a table with the names of the
@@ -245,6 +250,7 @@ class StatementTemplate extends Template {
   @override
   Map<String, Object?> toJson() => {
     'kind': 'statement',
+    'name': ?name,
     'fileType': fileType.name,
     'header': ?header,
     'fileName': ?fileName,

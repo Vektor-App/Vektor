@@ -68,6 +68,14 @@ class StatementRefused extends ChosenStatement {
   final DomainError error;
 }
 
+/// What a template for the file is made with. [today] is the day of the user.
+typedef StatementSample = ({
+  String fileName,
+  Unpacked unpacked,
+  Currency currency,
+  LocalDate today,
+});
+
 /// What the template has read, and what the server would do with it.
 class StatementPreview extends ChosenStatement {
   const StatementPreview._(
@@ -186,6 +194,10 @@ class StatementImport {
 
   ValueListenable<ImportState> get state => _state;
 
+  /// The contents of the file, for a template. Null until they are open, and
+  /// after [clear]. [retry] opens the file again.
+  StatementSample? get sample => _attempt?.sample;
+
   /// Reads the [file] and asks the server what an import into the account would
   /// do. Throws `notFound` when the account is not active any more.
   Future<void> preview(
@@ -300,7 +312,9 @@ class StatementImport {
 
   /// Takes the place of the last reading, and forgets its file.
   T _begin<T extends _Attempt?>(T attempt) {
-    _attempt?.bytes = null;
+    _attempt
+      ?..bytes = null
+      ..sample = null;
     _attempt = attempt;
 
     return attempt;
@@ -326,6 +340,15 @@ class StatementImport {
       // After the end of the session the database is closed.
       if (attempt != _attempt) return;
 
+      final today = dayOf(inTimeZone(data.now(), await data.timeZone()));
+      if (attempt != _attempt) return;
+
+      attempt.sample = (
+        fileName: attempt.name,
+        unpacked: unpacked,
+        currency: currency,
+        today: today,
+      );
       final templates = await data.statementTemplates.first;
       final template = attempt.templateId == null
           ? await TemplateMatcher(runner).pick(
@@ -347,12 +370,8 @@ class StatementImport {
         );
       }
 
-      final statement = await StatementParser(runner).parse(
-        saved.template,
-        unpacked,
-        currency: currency,
-        today: dayOf(inTimeZone(data.now(), await data.timeZone())),
-      );
+      final statement = await StatementParser(runner)
+          .parse(saved.template, unpacked, currency: currency, today: today);
       final preview = StatementPreview._(
         attempt.file,
         attempt,
@@ -449,6 +468,7 @@ class _Attempt {
 
   /// A picked file is read once: Android deletes its copy then.
   Uint8List? bytes;
+  StatementSample? sample;
 
   StatementFile get file =>
       (name: name, size: bytes?.length, accountId: accountId);

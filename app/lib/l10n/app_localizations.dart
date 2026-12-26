@@ -8790,7 +8790,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourcesAndroidText.
   ///
   /// In en, this message translates to:
-  /// **'On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.'**
+  /// **'On this device you can import a statement or add transactions by hand. What Vektor reads on an Android phone shows up here too.'**
   String get sourcesAndroidText;
 
   /// No description provided for @sourceRead.
@@ -9920,6 +9920,570 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Press “Try again” to see what is new in it.'**
   String get statementUncheckedText;
+
+  /// No description provided for @templateForNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'For notifications'**
+  String get templateForNotifications;
+
+  /// No description provided for @templateForNotificationsText.
+  ///
+  /// In en, this message translates to:
+  /// **'The app reads them on this phone'**
+  String get templateForNotificationsText;
+
+  /// No description provided for @templateForStatements.
+  ///
+  /// In en, this message translates to:
+  /// **'For statements'**
+  String get templateForStatements;
+
+  /// No description provided for @templateForStatementsText.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV or PDF files from the bank'**
+  String get templateForStatementsText;
+
+  /// No description provided for @templateOfStatements.
+  ///
+  /// In en, this message translates to:
+  /// **'Template for statements'**
+  String get templateOfStatements;
+
+  /// No description provided for @templateStatementRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Statements, {type}'**
+  String templateStatementRow(String type);
+
+  /// No description provided for @statementCreateTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a template'**
+  String get statementCreateTemplate;
+
+  /// No description provided for @statementFixTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix the template'**
+  String get statementFixTemplate;
+
+  /// No description provided for @statementSampleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a statement'**
+  String get statementSampleTitle;
+
+  /// No description provided for @statementSampleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Take any statement of this bank: the template is made with it, and you see at once what is read from it.'**
+  String get statementSampleText;
+
+  /// No description provided for @statementSamplePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the template is saved: where the date, the amount and the name are, and what the file is recognized by.'**
+  String get statementSamplePrivate;
+
+  /// No description provided for @statementSampleNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no text in this file'**
+  String get statementSampleNoText;
+
+  /// No description provided for @statementSampleNoTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be a scan. Download the statement from the bank as CSV or PDF.'**
+  String get statementSampleNoTextHint;
+
+  /// No description provided for @statementSampleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a statement to see what is read from it.'**
+  String get statementSampleNone;
+
+  /// No description provided for @statementSampleChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a sample file'**
+  String get statementSampleChoose;
+
+  /// No description provided for @statementSampleAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sample file'**
+  String get statementSampleAnother;
+
+  /// No description provided for @statementTrialMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the marked fields to see what is read.'**
+  String get statementTrialMissing;
+
+  /// No description provided for @statementTrialLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines'**
+  String get statementTrialLines;
+
+  /// No description provided for @statementTrialCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{read} read, {unread} not read'**
+  String statementTrialCount(int read, int unread);
+
+  /// No description provided for @statementTrialReason.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 line} other{{count} lines}}: {reason}'**
+  String statementTrialReason(int count, String reason);
+
+  /// No description provided for @statementTrialBalanceOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance on {date}'**
+  String statementTrialBalanceOn(String date);
+
+  /// No description provided for @statementTrialNoBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'not read'**
+  String get statementTrialNoBalance;
+
+  /// No description provided for @statementTrialOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The template would not find this file'**
+  String get statementTrialOther;
+
+  /// No description provided for @statementTrialOtherText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check what the file is recognized by.'**
+  String get statementTrialOtherText;
+
+  /// No description provided for @statementTrialBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'The column of the balance may not fit'**
+  String get statementTrialBalance;
+
+  /// No description provided for @statementTrialBalanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Without it 1 line is read.} other{Without it {count} lines are read.}} The balance of the account will not be taken from the file then.'**
+  String statementTrialBalanceText(int count);
+
+  /// No description provided for @statementTrialBalanceOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not read the balance'**
+  String get statementTrialBalanceOff;
+
+  /// No description provided for @statementTrialAllIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'If something was spent here, change what a minus means or choose another column.'**
+  String get statementTrialAllIncomeText;
+
+  /// No description provided for @statementFormMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in what is marked.'**
+  String get statementFormMissing;
+
+  /// No description provided for @statementFormNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is read from this file yet.'**
+  String get statementFormNothing;
+
+  /// No description provided for @statementFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name in the list'**
+  String get statementFieldName;
+
+  /// No description provided for @statementFieldNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, the name of the bank. It does not get into an exported file.'**
+  String get statementFieldNameHint;
+
+  /// No description provided for @statementFieldNameWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is too long.'**
+  String get statementFieldNameWrong;
+
+  /// No description provided for @statementFieldType.
+  ///
+  /// In en, this message translates to:
+  /// **'File type'**
+  String get statementFieldType;
+
+  /// No description provided for @statementFieldHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognize by the header'**
+  String get statementFieldHeader;
+
+  /// No description provided for @statementFieldNoHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no such row in the file'**
+  String get statementFieldNoHeader;
+
+  /// No description provided for @statementFieldPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognize by the text on page 1'**
+  String get statementFieldPage;
+
+  /// No description provided for @statementFieldPageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A text that is the same in every statement of this bank, such as its title. Not your name or a number.'**
+  String get statementFieldPageHint;
+
+  /// No description provided for @statementFieldFileName.
+  ///
+  /// In en, this message translates to:
+  /// **'And by a part of the file name'**
+  String get statementFieldFileName;
+
+  /// No description provided for @statementFieldFileNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The part that is the same every month. It can stay empty when the file is recognized by a text in it.'**
+  String get statementFieldFileNameHint;
+
+  /// No description provided for @statementFieldFileNameOf.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is “{name}”. Enter the part that is the same every month. It can stay empty when the file is recognized by a text in it.'**
+  String statementFieldFileNameOf(String name);
+
+  /// No description provided for @statementFieldMark.
+  ///
+  /// In en, this message translates to:
+  /// **'It is too long or has a long number, such as that of a card. Take a part without it.'**
+  String get statementFieldMark;
+
+  /// No description provided for @statementFieldEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoding'**
+  String get statementFieldEncoding;
+
+  /// No description provided for @statementFieldSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **'Separator'**
+  String get statementFieldSeparator;
+
+  /// No description provided for @statementSemicolon.
+  ///
+  /// In en, this message translates to:
+  /// **'; semicolon'**
+  String get statementSemicolon;
+
+  /// No description provided for @statementComma.
+  ///
+  /// In en, this message translates to:
+  /// **', comma'**
+  String get statementComma;
+
+  /// No description provided for @statementTab.
+  ///
+  /// In en, this message translates to:
+  /// **'tab'**
+  String get statementTab;
+
+  /// No description provided for @statementPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'. point'**
+  String get statementPoint;
+
+  /// No description provided for @statementFieldDecimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Decimal sign'**
+  String get statementFieldDecimal;
+
+  /// No description provided for @statementFieldDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Date format'**
+  String get statementFieldDates;
+
+  /// No description provided for @statementDateLetters.
+  ///
+  /// In en, this message translates to:
+  /// **'DMY'**
+  String get statementDateLetters;
+
+  /// No description provided for @statementFieldDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get statementFieldDate;
+
+  /// No description provided for @statementFieldDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get statementFieldDescription;
+
+  /// No description provided for @statementFieldDescriptionText.
+  ///
+  /// In en, this message translates to:
+  /// **'The texts of these columns are joined in the order in which you choose them.'**
+  String get statementFieldDescriptionText;
+
+  /// No description provided for @statementFieldAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts are'**
+  String get statementFieldAmounts;
+
+  /// No description provided for @statementAmountsOne.
+  ///
+  /// In en, this message translates to:
+  /// **'in one column'**
+  String get statementAmountsOne;
+
+  /// No description provided for @statementAmountsTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'expenses and incomes apart'**
+  String get statementAmountsTwo;
+
+  /// No description provided for @statementFieldAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get statementFieldAmount;
+
+  /// No description provided for @statementFieldSign.
+  ///
+  /// In en, this message translates to:
+  /// **'An expense is written'**
+  String get statementFieldSign;
+
+  /// No description provided for @statementSignMinus.
+  ///
+  /// In en, this message translates to:
+  /// **'with a minus'**
+  String get statementSignMinus;
+
+  /// No description provided for @statementSignPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'without a minus'**
+  String get statementSignPlus;
+
+  /// No description provided for @statementFieldExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get statementFieldExpense;
+
+  /// No description provided for @statementFieldIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomes'**
+  String get statementFieldIncome;
+
+  /// No description provided for @statementFieldCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get statementFieldCurrency;
+
+  /// No description provided for @statementFieldCurrencyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'With it only the lines in the currency of the account are read.'**
+  String get statementFieldCurrencyHint;
+
+  /// No description provided for @statementFieldBankId.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of the transaction at the bank'**
+  String get statementFieldBankId;
+
+  /// No description provided for @statementFieldBankIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It helps not to record a transaction twice.'**
+  String get statementFieldBankIdHint;
+
+  /// No description provided for @statementFieldNone.
+  ///
+  /// In en, this message translates to:
+  /// **'no such column'**
+  String get statementFieldNone;
+
+  /// No description provided for @statementFieldBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get statementFieldBalance;
+
+  /// No description provided for @statementBalanceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'do not read'**
+  String get statementBalanceNone;
+
+  /// No description provided for @statementBalanceColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'in a column'**
+  String get statementBalanceColumn;
+
+  /// No description provided for @statementBalanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'after a text'**
+  String get statementBalanceText;
+
+  /// No description provided for @statementFieldBalanceColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column of the balance'**
+  String get statementFieldBalanceColumn;
+
+  /// No description provided for @statementFieldBalanceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The newest line is'**
+  String get statementFieldBalanceLine;
+
+  /// No description provided for @statementBalanceFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'at the top'**
+  String get statementBalanceFirst;
+
+  /// No description provided for @statementBalanceLast.
+  ///
+  /// In en, this message translates to:
+  /// **'at the bottom'**
+  String get statementBalanceLast;
+
+  /// No description provided for @statementFieldBalanceAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The text before the balance'**
+  String get statementFieldBalanceAfter;
+
+  /// No description provided for @statementFieldBalanceAfterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, “Closing balance”.'**
+  String get statementFieldBalanceAfterHint;
+
+  /// No description provided for @statementFieldMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in this field.'**
+  String get statementFieldMissing;
+
+  /// No description provided for @statementColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'column {number}'**
+  String statementColumn(int number);
+
+  /// No description provided for @statementColumnNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'column {number}, {name}'**
+  String statementColumnNamed(int number, String name);
+
+  /// No description provided for @statementColumnEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get statementColumnEmpty;
+
+  /// No description provided for @statementColumnHas.
+  ///
+  /// In en, this message translates to:
+  /// **'In it: {samples}'**
+  String statementColumnHas(String samples);
+
+  /// No description provided for @statementColumnsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get statementColumnsDone;
+
+  /// No description provided for @statementPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark the columns'**
+  String get statementPageTitle;
+
+  /// No description provided for @statementPageText.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the lines between the columns, then say what each column is.'**
+  String get statementPageText;
+
+  /// No description provided for @statementPageLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Line to the left'**
+  String get statementPageLeft;
+
+  /// No description provided for @statementPageRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Line to the right'**
+  String get statementPageRight;
+
+  /// No description provided for @statementPageAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Split the column'**
+  String get statementPageAdd;
+
+  /// No description provided for @statementPageRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with the one before'**
+  String get statementPageRemove;
+
+  /// No description provided for @statementExportText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has only this. Check that there is no name or number of yours in it.'**
+  String get statementExportText;
+
+  /// No description provided for @statementTemplateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded transactions stay. The next statement of this bank will need another template.'**
+  String get statementTemplateDelete;
+
+  /// No description provided for @statementJsonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The form shows the same template. The number of columns always comes from the file.'**
+  String get statementJsonHint;
+
+  /// No description provided for @statementFormSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a sample file: the number of columns is taken from it.'**
+  String get statementFormSample;
 }
 
 class _AppLocalizationsDelegate

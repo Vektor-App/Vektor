@@ -6,6 +6,9 @@ import '../../import/signed_file.dart';
 import '../../import/statement_import.dart';
 import '../../parse/statement_parser.dart';
 
+/// Of the files with a statement.
+const statementExtensions = ['csv', 'pdf', 'p7s'];
+
 /// How much of a list is shown at first, and with each press on "more".
 const firstLines = 8;
 const moreLines = 100;
@@ -18,15 +21,18 @@ bool hasNew(StatementPreview preview) =>
 String refusedFileText(AppLocalizations texts, DomainError error) =>
     error.code == DomainErrorCode.fileTooLarge
     ? texts.statementTooLarge
-    : texts.statementUnreadable(switch (unreadableReason(error)) {
-        UnreadableReason.tooLarge => texts.statementReasonTooLarge,
-        UnreadableReason.timeout => texts.statementReasonTimeout,
-        UnreadableReason.damaged => texts.statementReasonDamaged,
-        UnreadableReason.unsupported => texts.statementReasonProtection,
-        UnreadableReason.noContent => texts.statementReasonNoContent,
-        UnreadableReason.wrongTemplate => texts.statementReasonTemplate,
-        UnreadableReason.failed || null => texts.statementReasonFailed,
-      });
+    : unreadableText(texts, unreadableReason(error));
+
+String unreadableText(AppLocalizations texts, UnreadableReason? reason) =>
+    texts.statementUnreadable(switch (reason) {
+      UnreadableReason.tooLarge => texts.statementReasonTooLarge,
+      UnreadableReason.timeout => texts.statementReasonTimeout,
+      UnreadableReason.damaged => texts.statementReasonDamaged,
+      UnreadableReason.unsupported => texts.statementReasonProtection,
+      UnreadableReason.noContent => texts.statementReasonNoContent,
+      UnreadableReason.wrongTemplate => texts.statementReasonTemplate,
+      UnreadableReason.failed || null => texts.statementReasonFailed,
+    });
 
 /// Null when the file is only too large.
 UnreadableReason? unreadableReason(DomainError error) =>
@@ -71,7 +77,7 @@ String fileSizeText(AppLocalizations texts, int bytes) => bytes < 1000000
 
 /// A template of statements in a list.
 String statementTemplateName(StatementTemplate template) =>
-    template.fileName ?? template.header!;
+    template.name ?? template.fileName ?? template.header!;
 
 /// The column of a table that says whether an operation is finished, as the bank
 /// calls it. The template does not read it.

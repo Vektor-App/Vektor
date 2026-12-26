@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -20,6 +22,8 @@ import '../labeled_field.dart';
 import '../leave_form_screen.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
+import '../templates/statement_sample_screen.dart';
+import '../templates/statement_template_screen.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -61,8 +65,6 @@ class StatementScreen extends StatefulWidget {
 }
 
 class _StatementScreenState extends State<StatementScreen> {
-  static const _extensions = ['csv', 'pdf', 'p7s'];
-
   late final _import = StatementImport(widget.session, widget.parser);
   final _password = TextEditingController();
   String? _accountId;
@@ -103,7 +105,7 @@ class _StatementScreenState extends State<StatementScreen> {
     final PickedFile? file;
 
     try {
-      file = await files.pick(_extensions);
+      file = await files.pick(statementExtensions);
     } on Exception {
       if (mounted) {
         _run(
@@ -121,7 +123,7 @@ class _StatementScreenState extends State<StatementScreen> {
     if (!mounted) return file.discard();
 
     _password.clear();
-    _run(_import.preview(file, accountId: accountId));
+    _run(_read(_import.preview(file, accountId: accountId)));
   }
 
   void _handlePassword() {
@@ -129,7 +131,68 @@ class _StatementScreenState extends State<StatementScreen> {
     if (password.isEmpty) return;
 
     _password.clear();
-    _run(_import.retry(password: password));
+    _run(_read(_import.retry(password: password)));
+  }
+
+  /// Who has no template for statements yet comes to the form at once.
+  Future<void> _read(Future<void> reading) async {
+    await reading;
+    final state = _import.state.value;
+    if (!mounted || state is! TemplateNeeded) return;
+
+    final data = widget.session.data;
+    if (!data.isLoaded || (await data.statementTemplates.first).isNotEmpty) {
+      return;
+    }
+    if (mounted && _import.state.value == state) await _makeTemplate();
+  }
+
+  /// Tries the [saved] template on the file, or what the file says itself, and
+  /// opens the form.
+  Future<void> _makeTemplate([SavedStatementTemplate? saved]) async {
+    final sample = _import.sample;
+    if (sample == null) return;
+
+    final tried = await tryStatement(
+      widget.parser,
+      sample,
+      fields: saved?.template.toJson()?..remove('name'),
+    );
+    if (!mounted || _import.sample != sample) return;
+
+    if (saved == null && tried.trial == null) {
+      throw switch (tried.failure) {
+        null => const NoStatementText(),
+        final reason => DomainError(DomainErrorCode.couldNotReadFile, {
+          'reason': reason.name,
+        }),
+      };
+    }
+
+    unawaited(_openForm(sample, tried, saved));
+  }
+
+  /// The file is read again with the template that was saved.
+  Future<void> _openForm(
+    StatementSample sample,
+    TriedStatement tried,
+    SavedStatementTemplate? saved,
+  ) async {
+    final id = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => StatementTemplateScreen(
+          data: widget.session.data,
+          parser: widget.parser,
+          currency: sample.currency,
+          id: saved?.id,
+          template: saved?.template,
+          sample: sample,
+          tried: tried,
+        ),
+      ),
+    );
+
+    if (id != null && mounted) _run(_import.retry(templateId: id));
   }
 
   void _handleImport(StatementPreview preview) => _run(_confirm(preview));
@@ -231,6 +294,7 @@ class _StatementScreenState extends State<StatementScreen> {
                         error,
                       _ => null,
                     },
+                    hasNoText: action.error is NoStatementText,
                   ),
                 ),
               ),
@@ -251,6 +315,7 @@ class _StatementScreenState extends State<StatementScreen> {
     required bool isOffline,
     required bool isRunning,
     required DomainError? error,
+    required bool hasNoText,
   }) {
     if (state is! ChosenStatement) {
       final active = accounts?.where((account) => !account.isArchived).toList();
@@ -286,6 +351,10 @@ class _StatementScreenState extends State<StatementScreen> {
     final another = MainButton(
       label: texts.templateImportAgain,
       onPressed: onAnother,
+    );
+    final create = MainButton(
+      label: isRunning ? texts.statementReading : texts.statementCreateTemplate,
+      onPressed: isRunning ? null : () => _run(_makeTemplate()),
     );
     Widget screen(List<Widget> children, List<Widget> actions) => ScreenLayout(
       header: BackHeader(title: texts.statementTitle, onBack: _handleBack),
@@ -336,20 +405,29 @@ class _StatementScreenState extends State<StatementScreen> {
           ],
         );
       case TemplateNeeded():
-        return screen([
-          ?refusal,
-          WarningBlock(
-            tone: Tone.warn,
-            title: texts.statementNoTemplate,
-            text: switch (templates) {
-              null => null,
-              [] => texts.statementNoTemplates,
-              _ => texts.statementNoTemplateText,
-            },
-          ),
-          if (templates != null && templates.isNotEmpty)
-            _buildTemplates(templates),
-        ], const []);
+        return screen(
+          [
+            ?refusal,
+            if (hasNoText)
+              WarningBlock(
+                tone: Tone.bad,
+                title: texts.statementSampleNoText,
+                text: texts.statementSampleNoTextHint,
+              ),
+            WarningBlock(
+              tone: Tone.warn,
+              title: texts.statementNoTemplate,
+              text: switch (templates) {
+                null => null,
+                [] => texts.statementNoTemplates,
+                _ => texts.statementNoTemplateText,
+              },
+            ),
+            if (templates != null && templates.isNotEmpty)
+              _buildTemplates(templates),
+          ],
+          [create],
+        );
       case StatementRefused(:final error):
         final reason = unreadableReason(error);
         final isAgain =
@@ -372,6 +450,11 @@ class _StatementScreenState extends State<StatementScreen> {
           ],
           [
             another,
+            if (reason == UnreadableReason.wrongTemplate)
+              SecondaryButton(
+                label: texts.statementCreateTemplate,
+                onPressed: isRunning ? null : () => _run(_makeTemplate()),
+              ),
             // Else there is nothing to read again.
             if (isAgain && state.file.size != null)
               SecondaryButton(
@@ -411,13 +494,14 @@ class _StatementScreenState extends State<StatementScreen> {
           ],
         );
       case StatementPreview():
+        final saved = templates
+            ?.where((saved) => saved.id == state.templateId)
+            .firstOrNull;
+
         return StatementPreviewView(
           preview: state,
           accountName: accountName ?? texts.transactionNoAccount,
-          template: templates
-              ?.where((saved) => saved.id == state.templateId)
-              .firstOrNull
-              ?.template,
+          template: saved?.template,
           today: today,
           balance: switch (balances[state.file.accountId]) {
             null => null,
@@ -457,6 +541,14 @@ class _StatementScreenState extends State<StatementScreen> {
                 onPressed: isRunning || isOffline
                     ? null
                     : () => _run(_import.check(state)),
+              ),
+            // With another one the import that may be done would not be known.
+            if (saved != null)
+              SecondaryButton(
+                label: texts.statementFixTemplate,
+                onPressed: isRunning || _mayBeImported
+                    ? null
+                    : () => _run(_makeTemplate(saved)),
               ),
           ],
         );

@@ -369,7 +369,7 @@ void main() {
       await save(app, [purchase, _spices, purchase]);
       await save(app, ['Bizum'], package: 'com.other', from: 9);
       await app.waitFor(find.text('My bank'));
-      await app.tap(find.text('New template'));
+      await newTemplate(app);
       await app.waitFor(find.text('Choose a notification'));
 
       expect(find.text('The last 90 days.'), findsOneWidget);
@@ -409,7 +409,7 @@ void main() {
     testApp('of many: the last ones, and more on demand', (tester, app) async {
       await open(app);
       await save(app, [for (var i = 0; i < 30; i++) 'Text number $i']);
-      await app.tap(find.text('New template'));
+      await newTemplate(app);
       await app.waitFor(find.text('Saved on this device'));
       expect(find.textContaining('Text number'), findsNWidgets(5));
 
@@ -426,7 +426,7 @@ void main() {
     ) async {
       await open(app);
       await save(app, [purchase], ago: const Duration(days: 91));
-      await app.tap(find.text('New template'));
+      await newTemplate(app);
       await app.waitFor(find.text('Paste a notification'));
       await app.settle();
 
@@ -467,15 +467,17 @@ void main() {
       addBank(app);
       await save(app, [purchase, _spices, 'Hello']);
       await app.waitFor(find.text('My bank'));
-      await app.tap(find.text(isRu ? 'Новый шаблон' : 'New template'));
+      await newTemplate(app);
       await app.waitFor(
         find.text(
           isRu ? 'Сохранённые на этом устройстве' : 'Saved on this device',
         ),
       );
       await check('the saved ones');
-      await app.tap(find.byTooltip(isRu ? 'Назад' : 'Back'));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        await app.tap(find.byTooltip(isRu ? 'Назад' : 'Back'));
+        await tester.pumpAndSettle();
+      }
 
       await openBank(app);
       await app.tap(

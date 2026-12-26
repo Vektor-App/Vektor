@@ -5393,7 +5393,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourcesAndroidText =>
-      'On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.';
+      'On this device you can import a statement or add transactions by hand. What Vektor reads on an Android phone shows up here too.';
 
   @override
   String get sourceRead => 'read';
@@ -6133,4 +6133,335 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statementUncheckedText =>
       'Press “Try again” to see what is new in it.';
+
+  @override
+  String get templateForNotifications => 'For notifications';
+
+  @override
+  String get templateForNotificationsText => 'The app reads them on this phone';
+
+  @override
+  String get templateForStatements => 'For statements';
+
+  @override
+  String get templateForStatementsText => 'CSV or PDF files from the bank';
+
+  @override
+  String get templateOfStatements => 'Template for statements';
+
+  @override
+  String templateStatementRow(String type) {
+    return 'Statements, $type';
+  }
+
+  @override
+  String get statementCreateTemplate => 'Create a template';
+
+  @override
+  String get statementFixTemplate => 'Fix the template';
+
+  @override
+  String get statementSampleTitle => 'Choose a statement';
+
+  @override
+  String get statementSampleText =>
+      'Take any statement of this bank: the template is made with it, and you see at once what is read from it.';
+
+  @override
+  String get statementSamplePrivate =>
+      'Only the template is saved: where the date, the amount and the name are, and what the file is recognized by.';
+
+  @override
+  String get statementSampleNoText => 'There is no text in this file';
+
+  @override
+  String get statementSampleNoTextHint =>
+      'It may be a scan. Download the statement from the bank as CSV or PDF.';
+
+  @override
+  String get statementSampleNone =>
+      'Choose a statement to see what is read from it.';
+
+  @override
+  String get statementSampleChoose => 'Choose a sample file';
+
+  @override
+  String get statementSampleAnother => 'Another sample file';
+
+  @override
+  String get statementTrialMissing =>
+      'Fill in the marked fields to see what is read.';
+
+  @override
+  String get statementTrialLines => 'Lines';
+
+  @override
+  String statementTrialCount(int read, int unread) {
+    return '$read read, $unread not read';
+  }
+
+  @override
+  String statementTrialReason(int count, String reason) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$_temp0: $reason';
+  }
+
+  @override
+  String statementTrialBalanceOn(String date) {
+    return 'Balance on $date';
+  }
+
+  @override
+  String get statementTrialNoBalance => 'not read';
+
+  @override
+  String get statementTrialOther => 'The template would not find this file';
+
+  @override
+  String get statementTrialOtherText => 'Check what the file is recognized by.';
+
+  @override
+  String get statementTrialBalance => 'The column of the balance may not fit';
+
+  @override
+  String statementTrialBalanceText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Without it $count lines are read.',
+      one: 'Without it 1 line is read.',
+    );
+    return '$_temp0 The balance of the account will not be taken from the file then.';
+  }
+
+  @override
+  String get statementTrialBalanceOff => 'Do not read the balance';
+
+  @override
+  String get statementTrialAllIncomeText =>
+      'If something was spent here, change what a minus means or choose another column.';
+
+  @override
+  String get statementFormMissing => 'Fill in what is marked.';
+
+  @override
+  String get statementFormNothing => 'Nothing is read from this file yet.';
+
+  @override
+  String get statementFieldName => 'Name in the list';
+
+  @override
+  String get statementFieldNameHint =>
+      'For example, the name of the bank. It does not get into an exported file.';
+
+  @override
+  String get statementFieldNameWrong => 'This name is too long.';
+
+  @override
+  String get statementFieldType => 'File type';
+
+  @override
+  String get statementFieldHeader => 'Recognize by the header';
+
+  @override
+  String get statementFieldNoHeader => 'There is no such row in the file';
+
+  @override
+  String get statementFieldPage => 'Recognize by the text on page 1';
+
+  @override
+  String get statementFieldPageHint =>
+      'A text that is the same in every statement of this bank, such as its title. Not your name or a number.';
+
+  @override
+  String get statementFieldFileName => 'And by a part of the file name';
+
+  @override
+  String get statementFieldFileNameHint =>
+      'The part that is the same every month. It can stay empty when the file is recognized by a text in it.';
+
+  @override
+  String statementFieldFileNameOf(String name) {
+    return 'This file is “$name”. Enter the part that is the same every month. It can stay empty when the file is recognized by a text in it.';
+  }
+
+  @override
+  String get statementFieldMark =>
+      'It is too long or has a long number, such as that of a card. Take a part without it.';
+
+  @override
+  String get statementFieldEncoding => 'Encoding';
+
+  @override
+  String get statementFieldSeparator => 'Separator';
+
+  @override
+  String get statementSemicolon => '; semicolon';
+
+  @override
+  String get statementComma => ', comma';
+
+  @override
+  String get statementTab => 'tab';
+
+  @override
+  String get statementPoint => '. point';
+
+  @override
+  String get statementFieldDecimal => 'Decimal sign';
+
+  @override
+  String get statementFieldDates => 'Date format';
+
+  @override
+  String get statementDateLetters => 'DMY';
+
+  @override
+  String get statementFieldDate => 'Date';
+
+  @override
+  String get statementFieldDescription => 'Description';
+
+  @override
+  String get statementFieldDescriptionText =>
+      'The texts of these columns are joined in the order in which you choose them.';
+
+  @override
+  String get statementFieldAmounts => 'Amounts are';
+
+  @override
+  String get statementAmountsOne => 'in one column';
+
+  @override
+  String get statementAmountsTwo => 'expenses and incomes apart';
+
+  @override
+  String get statementFieldAmount => 'Amount';
+
+  @override
+  String get statementFieldSign => 'An expense is written';
+
+  @override
+  String get statementSignMinus => 'with a minus';
+
+  @override
+  String get statementSignPlus => 'without a minus';
+
+  @override
+  String get statementFieldExpense => 'Expenses';
+
+  @override
+  String get statementFieldIncome => 'Incomes';
+
+  @override
+  String get statementFieldCurrency => 'Currency';
+
+  @override
+  String get statementFieldCurrencyHint =>
+      'With it only the lines in the currency of the account are read.';
+
+  @override
+  String get statementFieldBankId => 'Number of the transaction at the bank';
+
+  @override
+  String get statementFieldBankIdHint =>
+      'It helps not to record a transaction twice.';
+
+  @override
+  String get statementFieldNone => 'no such column';
+
+  @override
+  String get statementFieldBalance => 'Balance';
+
+  @override
+  String get statementBalanceNone => 'do not read';
+
+  @override
+  String get statementBalanceColumn => 'in a column';
+
+  @override
+  String get statementBalanceText => 'after a text';
+
+  @override
+  String get statementFieldBalanceColumn => 'Column of the balance';
+
+  @override
+  String get statementFieldBalanceLine => 'The newest line is';
+
+  @override
+  String get statementBalanceFirst => 'at the top';
+
+  @override
+  String get statementBalanceLast => 'at the bottom';
+
+  @override
+  String get statementFieldBalanceAfter => 'The text before the balance';
+
+  @override
+  String get statementFieldBalanceAfterHint =>
+      'For example, “Closing balance”.';
+
+  @override
+  String get statementFieldMissing => 'Fill in this field.';
+
+  @override
+  String statementColumn(int number) {
+    return 'column $number';
+  }
+
+  @override
+  String statementColumnNamed(int number, String name) {
+    return 'column $number, $name';
+  }
+
+  @override
+  String get statementColumnEmpty => 'empty';
+
+  @override
+  String statementColumnHas(String samples) {
+    return 'In it: $samples';
+  }
+
+  @override
+  String get statementColumnsDone => 'Done';
+
+  @override
+  String get statementPageTitle => 'Mark the columns';
+
+  @override
+  String get statementPageText =>
+      'Move the lines between the columns, then say what each column is.';
+
+  @override
+  String get statementPageLeft => 'Line to the left';
+
+  @override
+  String get statementPageRight => 'Line to the right';
+
+  @override
+  String get statementPageAdd => 'Split the column';
+
+  @override
+  String get statementPageRemove => 'Join with the one before';
+
+  @override
+  String get statementExportText =>
+      'The file has only this. Check that there is no name or number of yours in it.';
+
+  @override
+  String get statementTemplateDelete =>
+      'Recorded transactions stay. The next statement of this bank will need another template.';
+
+  @override
+  String get statementJsonHint =>
+      'The form shows the same template. The number of columns always comes from the file.';
+
+  @override
+  String get statementFormSample =>
+      'Choose a sample file: the number of columns is taken from it.';
 }

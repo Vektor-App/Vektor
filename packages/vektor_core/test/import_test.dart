@@ -220,20 +220,25 @@ void main() {
     });
   });
 
-  test('a line with an id of the bank is known by it and the amount', () {
+  test('a line with an id of the bank is known by it and the amount, also a '
+      'few days away', () {
     final line = _read('Coffee', {'externalId': 'tx-1'});
     final key = StatementKey.of(_id, line, 0);
+    ImportLine on(int day) =>
+        _read('Tea', {'externalId': 'tx-1', 'occurredOn': '2026-12-$day'});
 
+    expect(StatementKey.of(_id, on(15), 3), key);
     expect(
-      StatementKey.of(
-        _id,
-        _read('Tea', {'externalId': 'tx-1', 'occurredOn': '2026-12-16'}),
-        3,
-      ),
-      key,
+      [
+        for (final day in [11, 12, 15, 18, 19])
+          StatementKey.near(_id, on(day), 3).contains(key),
+      ],
+      [false, true, true, true, false],
     );
+    expect(StatementKey.near(_id, _read('Coffee'), 3), isEmpty);
     expect({
       key,
+      StatementKey.of(_id, on(16), 0),
       StatementKey.of(_id, _read('Coffee', {'externalId': 'tx-2'}), 0),
       StatementKey.of(
         _id,
@@ -242,7 +247,7 @@ void main() {
       ),
       // Two banks can give the same one.
       StatementKey.of(_otherId, line, 0),
-    }, hasLength(4));
+    }, hasLength(5));
   });
 
   test('an id that comes twice in a statement is no id', () {

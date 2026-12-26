@@ -236,6 +236,7 @@ class Ingestor {
     late final savings = <SavingsTarget, int>{};
     final busy = Stopwatch()..start();
     var chunk = <NewLine>[];
+    var isCounted = false;
 
     Future<void> flush() async {
       if (chunk.isEmpty) return;
@@ -257,12 +258,18 @@ class Ingestor {
         busy.reset();
       }
 
-      if (!known.add(key)) {
+      final line = lines[i];
+
+      if (known.contains(key) ||
+          StatementKey.near(
+            accountId,
+            line,
+            matchingDays,
+          ).any(known.contains)) {
         done.add((status: ImportLineStatus.known, isForReview: false));
         continue;
       }
 
-      final line = lines[i];
       final transaction = Transaction(
         id: _random.uuid(),
         accountId: accountId,
@@ -319,7 +326,12 @@ class Ingestor {
       if (first != null) earlier.take(first);
       state.add(transaction, firstId: first?.id);
       if (transfer != null) _addTransfer(state, transfer);
-      if (chunk.length == importChunk) await flush();
+
+      if (chunk.length == importChunk) {
+        await flush();
+        if (!isCounted) await refreshStatistics(db);
+        isCounted = true;
+      }
 
       done.add((
         status: first == null

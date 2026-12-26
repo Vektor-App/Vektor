@@ -94,7 +94,7 @@ void main() {
 
   setUp(() async {
     files = 0;
-    server = await AuthHarness.start();
+    server = await AuthHarness.start(slotWait: const Duration(minutes: 1));
     await signUp('anna');
     go('2026-12-28 18:00');
   });
@@ -579,6 +579,43 @@ void main() {
       await resolve(later, 'merge');
       expect(await numbers(), (954, 46, 0));
       expect(await import(statement([purchase])), isEmpty);
+    });
+
+    for (final isNewFirst in [false, true]) {
+      test('with another amount is the last word of the bank, the last one '
+          'answered first: $isNewFirst', () async {
+        await enter(-45, '25 12:00');
+        final [first] = await import(statement([purchase]));
+        final [last] = await import(
+          statement([line(1, -50, 25, text: 'Shop', id: 'tx-1')]),
+        );
+
+        for (final later in isNewFirst ? [last, first] : [first, last]) {
+          await resolve(later, 'merge');
+        }
+
+        expect(await numbers(), (950, 50, 0));
+      });
+    }
+
+    test('that is only the number of the line says nothing about one of other '
+        'days', () async {
+      go('2026-12-29 18:00');
+      final old = [line(1, -45, 25, id: '1'), line(2, -30, 25, id: '2')];
+      final next = [
+        line(1, -45, 29, text: 'Tea', id: '1'),
+        line(2, -31, 29, text: 'Tea', id: '2'),
+      ];
+      await import(statement(old));
+      expect(await preview(statement(next)), ['new', 'new']);
+      await import(statement(next));
+      expect(await numbers(), (849, 151, 0));
+
+      expect(await import(statement(old)), isEmpty);
+      expect(await import(statement(next)), isEmpty);
+      // The bank has moved it.
+      expect(await preview(statement([line(1, -45, 28, id: '1')])), ['known']);
+      expect(await numbers(), (849, 151, 0));
     });
 
     test('with another amount is another one when both are there, or when the '
@@ -1254,6 +1291,51 @@ void main() {
     expect(await queue(), isEmpty);
     expect(await numbers(), (722, 8, 0));
   });
+
+  test(
+    'a rule that was cancelled does not come back with the line of the other '
+    'side',
+    () async {
+      await send('addPlanItem', {
+        'kind': 'cushion',
+        'data': {
+          'type': 'cushion',
+          'accountId': savings,
+          'size': _money(3000),
+          'contribution': _money(100),
+        },
+        'effectiveFrom': '2026-12-28',
+      });
+      await send('saveTransferRule', {
+        'toAccountId': savings,
+        'amount': _money(100),
+        'target': _cushion,
+      });
+      final [credit] = await import(
+        statement([line(1, 100, 25, text: 'In')], on: savings),
+      );
+      await send('unassign', {
+        'transactionId': credit,
+        'assignment': {
+          'type': 'toSavings',
+          'splits': [
+            {'target': _cushion, 'amount': _money(100)},
+          ],
+        },
+      });
+      expect((await feed()).savings.single.accumulated.minor, 0);
+
+      await import(statement([line(1, -100, 25)]));
+
+      expect((await feed()).savings.single.accumulated.minor, 0);
+      expect(await server.rows('SELECT by_rule, assignment FROM transfers'), [
+        [
+          false,
+          {'type': 'ownTransfer'},
+        ],
+      ]);
+    },
+  );
 
   test('one other side is that of one line', () async {
     await enter(70, '26 10:00', on: savings);
@@ -2573,6 +2655,39 @@ void main() {
     expect((await askPreview(sent)).status, 200);
   });
 
+  test('the next import is of the one who has waited, not of the one who asks '
+      'again', () async {
+    final others = <String>[];
+    for (var i = 0; i < maxConcurrentImports; i++) {
+      await server.createUser('user$i', _password);
+      others.add(await server.token('user$i', _password));
+    }
+    final sent = statement([line(1, -45, 27)]);
+    var isAnswered = false;
+
+    Future<void> askAgain(String by) async {
+      while (!isAnswered) {
+        // The account is of another user.
+        expect(await askPreview(sent, by: by), isError(422, 'notFound'));
+      }
+    }
+
+    late final List<Future<void>> asking;
+    late final Future<Reply> own;
+    await whileLocked('user0', () async {
+      await whileLocked('user1', () async {
+        asking = [for (final by in others) askAgain(by)];
+        await waitForLock(server.db, 2);
+        own = askPreview(sent).whenComplete(() => isAnswered = true);
+        // It has taken its place in the queue.
+        await server.sync(token);
+      });
+    });
+
+    expect((await own).status, 200);
+    await asking.wait;
+  });
+
   test('the commands of a user wait without connections', () async {
     await server.createUser('eve', _password);
     final other = await server.token('eve', _password);
@@ -2589,6 +2704,65 @@ void main() {
     });
 
     expect((await sent.wait).map((reply) => reply.status).toSet(), {200});
+  });
+
+  for (final (kind, oks) in [
+    ('sign-ins', databaseConnections + 2),
+    ('changes of the password', 1),
+    ('first requests of a day', databaseConnections + 2),
+  ]) {
+    test('the $kind of a user wait without connections', () async {
+      await server.createUser('eve', _password);
+      late final Future<List<Reply>> sent;
+
+      await whileLocked('anna', () async {
+        if (kind == 'first requests of a day') {
+          server.clock.advance(const Duration(days: 1));
+        }
+
+        sent = [
+          for (var i = 0; i < databaseConnections + 2; i++)
+            switch (kind) {
+              'sign-ins' => server.login('anna', _password),
+              'first requests of a day' => server.sync(token),
+              _ => server.changePassword(token, _password, 'another horse'),
+            },
+        ].wait;
+
+        // The passwords are hashed in their order, so those before are done. A
+        // change needs two, with requests between them.
+        for (var i = 0; i < 5; i++) {
+          expect((await server.login('eve', _password)).status, 200);
+        }
+      });
+
+      final statuses = [for (final reply in await sent) reply.status];
+      expect(statuses.where((status) => status < 300), hasLength(oks));
+      expect(statuses, isNot(contains(503)));
+    });
+  }
+
+  test('only some requests of a user wait, the others are refused', () async {
+    late final List<Future<Reply>> sent;
+
+    await whileLocked('anna', () async {
+      sent = [
+        for (var i = 0; i < maxWaitingRequests + 3; i++)
+          server.command(token, 'updateSettings', {
+            'thresholds': {'primary': _money(200 + i)},
+          }),
+      ];
+      final refused = await Future.any(sent);
+      expect(refused, isError(429, 'loginBusy'));
+    });
+
+    final statuses = [for (final reply in await sent.wait) reply.status];
+    // One of them runs.
+    expect(
+      statuses.where((status) => status == 200),
+      hasLength(maxWaitingRequests + 1),
+    );
+    expect(statuses.where((status) => status == 429), hasLength(2));
   });
 
   test('S-16h: the sum of the lines has the limit of an amount', () async {
@@ -2610,6 +2784,27 @@ void main() {
     );
     expect(reply.status, 200);
     expect(reply.json!['total'], _money(0));
+  });
+
+  // For zero rows it reads everything of the user to check a reference: a
+  // statement could take a minute.
+  test('PostgreSQL knows how many rows a large statement has', () async {
+    await server.rows('ANALYZE');
+    final reply = await askPreview(
+      statement([
+        for (var i = 0; i <= importChunk; i++) line(i, -1, 25, text: '$i'),
+      ]),
+    );
+
+    expect(reply.status, 200);
+    expect(
+      await server.rows(
+        "SELECT reltuples::int FROM pg_class WHERE relname = 'transactions'",
+      ),
+      [
+        [importChunk],
+      ],
+    );
   });
 
   // A search through all of them for each line took minutes, and the others

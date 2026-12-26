@@ -48,6 +48,14 @@ Future<void> insertImport(
   await db.record(Entity.imports, id, ChangeOp.upsert);
 }
 
+/// Counts the rows of the tables that a large statement fills, also those of
+/// this transaction. PostgreSQL can have counted while they were not committed
+/// or after a preview: for zero rows it does not use the primary key, and each
+/// check of a reference reads everything of the user. Until the end nothing
+/// else counts them, another import waits for it.
+Future<void> refreshStatistics(ScopedDb db) =>
+    db.query('ANALYZE transactions, transfers');
+
 /// A line of a statement to insert as a transaction.
 typedef NewLine = ({
   String id,

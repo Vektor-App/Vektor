@@ -39,7 +39,8 @@ class Purchase {
                 first)
             .amount;
 
-  /// The first line of a statement, or what the bank has corrected it to.
+  /// The first line of a statement, or what the bank has corrected it to: of the
+  /// lines with its id the one that was recorded last.
   Transaction? get _line {
     final lines = records.where(
       (record) => record.source == BalanceSource.statement,
@@ -48,7 +49,9 @@ class Purchase {
 
     return id == null
         ? lines.firstOrNull
-        : lines.lastWhere((line) => line.externalId == id);
+        : lines
+              .where((line) => line.externalId == id)
+              .reduce((a, b) => b.recordedRev > a.recordedRev ? b : a);
   }
 
   /// The record with the time when the money was spent: the bank knows it

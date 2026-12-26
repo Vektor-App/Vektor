@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -9,6 +7,7 @@ import 'package:pointycastle/key_derivators/argon2.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../limits.dart';
+import '../slots.dart';
 
 const _memoryKiB = 19 * 1024;
 const _iterations = 2;
@@ -23,7 +22,8 @@ final _format = RegExp(
 /// Hashes passwords with argon2id into the standard
 /// `$argon2id$v=19$m=…,t=…,p=…$salt$hash`.
 class PasswordHasher {
-  PasswordHasher(this._random, {this._slotWait = hashSlotWait});
+  PasswordHasher(this._random, {Duration slotWait = hashSlotWait})
+    : _slots = Slots(maxConcurrentHashes, wait: slotWait);
 
   /// Matches no password. Checked for an unknown login, so the answer takes as
   /// long as for a known one.
@@ -32,9 +32,7 @@ class PasswordHasher {
       r'$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
   final RandomSource _random;
-  final Duration _slotWait;
-  final _waiting = Queue<Completer<void>>();
-  int _running = 0;
+  final Slots _slots;
 
   /// Throws `loginBusy` if no slot is free in time, like [verify].
   Future<String> hash(String password) async {
@@ -76,7 +74,7 @@ class PasswordHasher {
     required int iterations,
     required int lanes,
     required int length,
-  }) => _inSlot(
+  }) => _slots.run(
     () => Isolate.run(() {
       final generator = Argon2BytesGenerator()
         ..init(
@@ -93,33 +91,6 @@ class PasswordHasher {
       return generator.process(utf8.encode(password));
     }),
   );
-
-  Future<T> _inSlot<T>(Future<T> Function() run) async {
-    if (_running < maxConcurrentHashes) {
-      _running++;
-    } else {
-      final slot = Completer<void>();
-      _waiting.add(slot);
-      await slot.future.timeout(
-        _slotWait,
-        onTimeout: () {
-          _waiting.remove(slot);
-          throw const DomainError(DomainErrorCode.loginBusy);
-        },
-      );
-    }
-
-    try {
-      return await run();
-    } finally {
-      // The slot goes to the next one in the queue.
-      if (_waiting.isEmpty) {
-        _running--;
-      } else {
-        _waiting.removeFirst().complete();
-      }
-    }
-  }
 }
 
 bool _equalInConstantTime(Uint8List a, Uint8List b) {

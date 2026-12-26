@@ -78,9 +78,7 @@ class AuthService {
       mustChangePassword: user.temporaryUntil != null,
     );
 
-    final error = await _store.transaction((tx) async {
-      await tx.lockUser(user.id);
-
+    final error = await _store.transaction(of: user.id, (tx) async {
       if (_hasExpired(user.temporaryUntil)) {
         final lock = await _lockError(tx, login, log);
         if (lock != null) return lock;
@@ -169,12 +167,12 @@ class AuthService {
       final before = session.lastSeenAt;
       final isSameDay = zone.dateOf(now) == zone.dateOf(before);
 
-      await _store.transaction((tx) async {
-        if (isSameDay) return tx.setLastSeen(session.id, now);
-
-        await tx.lockUser(userId);
-        await tx.setLastSeenDay(userId, session.id, now, before: before);
-      });
+      await _store.transaction(
+        of: isSameDay ? null : userId,
+        (tx) => isSameDay
+            ? tx.setLastSeen(session.id, now)
+            : tx.setLastSeenDay(userId, session.id, now, before: before),
+      );
     }
 
     return AuthContext(
@@ -235,8 +233,7 @@ class AuthService {
     );
     final newHash = await _hasher.hash(next);
 
-    await _store.transaction((tx) async {
-      await tx.lockUser(user.id);
+    await _store.transaction(of: user.id, (tx) async {
       final isOpen = await tx.makeSessionPermanent(ctx.sessionId);
       if (!isOpen) throw const SessionTerminated();
 
@@ -392,8 +389,7 @@ class AuthService {
     SessionId sessionId,
     EndReason reason,
     String? ip,
-  ) => _store.transaction((tx) async {
-    await tx.lockUser(userId);
+  ) => _store.transaction(of: userId, (tx) async {
     final user = await tx.userById(userId);
     final session = await tx.endSession(
       userId,

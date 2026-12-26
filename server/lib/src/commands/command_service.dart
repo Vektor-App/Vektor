@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../auth/auth_context.dart';
 import '../ids.dart';
 import '../limits.dart';
+import '../slots.dart';
 import '../store/command_store.dart';
 import '../store/scoped_db.dart';
 import 'handler_registry.dart';
@@ -15,7 +16,9 @@ class CommandService {
   final Clock _clock;
   final HandlerRegistry _handlers;
 
-  /// Who previews or imports a statement now.
+  final _imports = Slots(maxConcurrentImports, wait: importSlotWait);
+
+  /// Who previews or imports a statement now, or waits for it.
   final Set<UserId> _importing = {};
 
   /// Applies the command once: a repeated one gets the first answer (D-4). All
@@ -64,16 +67,15 @@ class CommandService {
         ),
       );
 
-  /// A statement takes seconds: the ones above the limit are refused before they
-  /// take a connection.
+  /// A statement takes seconds: the ones above the limit wait in their order
+  /// without a connection. The second one of a user is refused.
   Future<T> _import<T>(AuthContext ctx, Future<T> Function() run) async {
-    if (_importing.length >= maxConcurrentImports ||
-        !_importing.add(ctx.userId)) {
+    if (!_importing.add(ctx.userId)) {
       throw const DomainError(DomainErrorCode.loginBusy);
     }
 
     try {
-      return await run();
+      return await _imports.run(run);
     } finally {
       _importing.remove(ctx.userId);
     }

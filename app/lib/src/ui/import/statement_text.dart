@@ -3,7 +3,16 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../import/pdf_reader.dart';
 import '../../import/signed_file.dart';
+import '../../import/statement_import.dart';
 import '../../parse/statement_parser.dart';
+
+/// How much of a list is shown at first, and with each press on "more".
+const firstLines = 8;
+const moreLines = 100;
+
+/// Whether the import would record a line that nobody knows yet.
+bool hasNew(StatementPreview preview) =>
+    preview.result!.lines.any((line) => line.status != ImportLineStatus.known);
 
 /// Why the file cannot be imported, from a `StatementRefused`.
 String refusedFileText(AppLocalizations texts, DomainError error) =>

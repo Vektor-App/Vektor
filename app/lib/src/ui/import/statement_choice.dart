@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/imported_file.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
+import '../../parse/statement_text.dart';
 import '../app_card.dart';
 import '../day_text.dart';
 import '../entry.dart';
@@ -165,7 +166,8 @@ class _Before extends StatelessWidget {
           ),
           for (final file in imports.take(_max))
             Entry(
-              title: file.fileName,
+              // One that an earlier version has sent can have line breaks.
+              title: oneLine(file.fileName),
               text: texts.statementLines(
                 dayText(
                   context,

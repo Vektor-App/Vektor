@@ -5811,7 +5811,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file looks like a signed one, but nobody has signed it.';
 
   @override
-  String get statementAnyway => 'Import anyway';
+  String get statementAnyway => 'Read it anyway';
 
   @override
   String get statementCheck => 'Check the statement';
@@ -5840,7 +5840,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statementTotal(String amount) {
-    return 'Total $amount';
+    return 'New ones add up to $amount';
   }
 
   @override
@@ -6094,6 +6094,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statementSavedText(String name) {
-    return 'The texts of these lines as you see them, also with names and account numbers, the numbers that the bank gives them, the balance and the file name “$name”.';
+    return 'The texts of the lines that were read, also with names and account numbers, the numbers that the bank gives them, the balance, the file name “$name”, the first and the last day, the number of lines, and a fingerprint of the file, by which the same file is known again. The file itself is not sent.';
+  }
+
+  @override
+  String get statementLeaveTitle => 'Leave the import?';
+
+  @override
+  String get statementLeftOutText =>
+      'If these are transactions, enter them by hand.';
+
+  @override
+  String statementBalanceNew(String now, String amount, String date) {
+    return 'Now the account has $now. After the import the app counts from $amount at the end of $date. A difference that it cannot explain goes to everyday spending, a large one to “Review”.';
+  }
+
+  @override
+  String statementBalanceOld(String now) {
+    return 'The account has a newer balance, so the import does not change it: $now.';
+  }
+
+  @override
+  String statementBalanceKept(String now) {
+    return 'The import does not change the balance of the account: $now.';
+  }
+
+  @override
+  String statementBalanceLater(String now, String date) {
+    return 'Now the account has $now. Only the new transactions after $date change it.';
   }
 }

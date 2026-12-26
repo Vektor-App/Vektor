@@ -9504,7 +9504,7 @@ abstract class AppLocalizations {
   /// No description provided for @statementAnyway.
   ///
   /// In en, this message translates to:
-  /// **'Import anyway'**
+  /// **'Read it anyway'**
   String get statementAnyway;
 
   /// No description provided for @statementCheck.
@@ -9540,7 +9540,7 @@ abstract class AppLocalizations {
   /// No description provided for @statementTotal.
   ///
   /// In en, this message translates to:
-  /// **'Total {amount}'**
+  /// **'New ones add up to {amount}'**
   String statementTotal(String amount);
 
   /// No description provided for @statementNew.
@@ -9864,8 +9864,44 @@ abstract class AppLocalizations {
   /// No description provided for @statementSavedText.
   ///
   /// In en, this message translates to:
-  /// **'The texts of these lines as you see them, also with names and account numbers, the numbers that the bank gives them, the balance and the file name “{name}”.'**
+  /// **'The texts of the lines that were read, also with names and account numbers, the numbers that the bank gives them, the balance, the file name “{name}”, the first and the last day, the number of lines, and a fingerprint of the file, by which the same file is known again. The file itself is not sent.'**
   String statementSavedText(String name);
+
+  /// No description provided for @statementLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the import?'**
+  String get statementLeaveTitle;
+
+  /// No description provided for @statementLeftOutText.
+  ///
+  /// In en, this message translates to:
+  /// **'If these are transactions, enter them by hand.'**
+  String get statementLeftOutText;
+
+  /// No description provided for @statementBalanceNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Now the account has {now}. After the import the app counts from {amount} at the end of {date}. A difference that it cannot explain goes to everyday spending, a large one to “Review”.'**
+  String statementBalanceNew(String now, String amount, String date);
+
+  /// No description provided for @statementBalanceOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The account has a newer balance, so the import does not change it: {now}.'**
+  String statementBalanceOld(String now);
+
+  /// No description provided for @statementBalanceKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The import does not change the balance of the account: {now}.'**
+  String statementBalanceKept(String now);
+
+  /// No description provided for @statementBalanceLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Now the account has {now}. Only the new transactions after {date} change it.'**
+  String statementBalanceLater(String now, String date);
 }
 
 class _AppLocalizationsDelegate

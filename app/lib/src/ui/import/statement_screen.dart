@@ -37,6 +37,7 @@ class StatementScreen extends StatefulWidget {
     required this.session,
     required this.parser,
     required this.timeZone,
+    required this.usualAccount,
     required this.onReview,
     required this.onFeed,
     super.key,
@@ -47,6 +48,9 @@ class StatementScreen extends StatefulWidget {
 
   /// Of the user.
   final String timeZone;
+
+  /// The one to start with.
+  final Future<Account?> usualAccount;
 
   /// Opens the "review" queue.
   final VoidCallback onReview;
@@ -60,7 +64,6 @@ class _StatementScreenState extends State<StatementScreen> {
   static const _extensions = ['csv', 'pdf', 'p7s'];
 
   late final _import = StatementImport(widget.session, widget.parser);
-  late final _usualAccount = widget.session.data.entryAccount();
   final _password = TextEditingController();
   String? _accountId;
 
@@ -114,7 +117,8 @@ class _StatementScreenState extends State<StatementScreen> {
       return;
     }
 
-    if (file == null || !mounted) return;
+    if (file == null) return;
+    if (!mounted) return file.discard();
 
     _password.clear();
     _run(_import.preview(file, accountId: accountId));
@@ -151,6 +155,7 @@ class _StatementScreenState extends State<StatementScreen> {
       final leaves = await Navigator.of(context).push(
         MaterialPageRoute<bool>(
           builder: (_) => LeaveFormScreen(
+            title: texts.statementLeaveTitle,
             warning: texts.statementLeave,
             text: texts.statementLeaveText,
           ),
@@ -195,32 +200,38 @@ class _StatementScreenState extends State<StatementScreen> {
       builder: (_, accounts) => StreamBuilder(
         stream: data.statementTemplates,
         builder: (_, templates) => StreamBuilder(
-          stream: data.engine.status,
-          builder: (_, status) => ValueListenableBuilder(
-            valueListenable: _import.state,
-            builder: (_, state, _) => FutureBuilder(
-              future: _action,
-              builder: (context, action) => PopScope(
-                canPop: state is NoStatement || state is StatementImported,
-                onPopInvokedWithResult: (didPop, _) {
-                  if (!didPop) _handleBack();
-                },
-                child: _buildState(
-                  context,
-                  state,
-                  accounts: accounts.data,
-                  // After an update of the app they come with the next sync.
-                  templates: data.isLoaded || (templates.data ?? []).isNotEmpty
-                      ? templates.data
-                      : null,
-                  isOffline: status.data?.online == false,
-                  isRunning: action.connectionState == ConnectionState.waiting,
-                  error: switch (action.error) {
-                    final DomainError error
-                        when action.connectionState == ConnectionState.done =>
-                      error,
-                    _ => null,
+          stream: data.balances,
+          builder: (_, balances) => StreamBuilder(
+            stream: data.engine.status,
+            builder: (_, status) => ValueListenableBuilder(
+              valueListenable: _import.state,
+              builder: (_, state, _) => FutureBuilder(
+                future: _action,
+                builder: (context, action) => PopScope(
+                  canPop: state is NoStatement || state is StatementImported,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop) _handleBack();
                   },
+                  child: _buildState(
+                    context,
+                    state,
+                    accounts: accounts.data,
+                    // After an update of the app they come with the next sync.
+                    templates:
+                        data.isLoaded || (templates.data ?? []).isNotEmpty
+                        ? templates.data
+                        : null,
+                    balances: balances.data ?? const {},
+                    isOffline: status.data?.online == false,
+                    isRunning:
+                        action.connectionState == ConnectionState.waiting,
+                    error: switch (action.error) {
+                      final DomainError error
+                          when action.connectionState == ConnectionState.done =>
+                        error,
+                      _ => null,
+                    },
+                  ),
                 ),
               ),
             ),
@@ -236,6 +247,7 @@ class _StatementScreenState extends State<StatementScreen> {
     ImportState state, {
     required List<Account>? accounts,
     required List<SavedStatementTemplate>? templates,
+    required Map<String, BalanceView> balances,
     required bool isOffline,
     required bool isRunning,
     required DomainError? error,
@@ -247,7 +259,7 @@ class _StatementScreenState extends State<StatementScreen> {
         data: widget.session.data,
         timeZone: widget.timeZone,
         accounts: active,
-        usualAccount: _usualAccount,
+        usualAccount: widget.usualAccount,
         accountId: _accountId,
         refusal: _refusal(
           AppLocalizations.of(context),
@@ -269,6 +281,8 @@ class _StatementScreenState extends State<StatementScreen> {
     final onAnother = isRunning && state is! ReadingStatement
         ? null
         : () => _handleChoose(state.file.accountId);
+    // Nothing here needs the connection, only the account can be gone.
+    final refusal = _refusal(texts, error, isOffline: false);
     final another = MainButton(
       label: texts.templateImportAgain,
       onPressed: onAnother,
@@ -310,7 +324,7 @@ class _StatementScreenState extends State<StatementScreen> {
         );
       case PasswordNeeded(:final isWrong):
         return screen(
-          [_buildPassword(texts, isWrong: isWrong)],
+          [?refusal, _buildPassword(texts, isWrong: isWrong)],
           [
             ListenableBuilder(
               listenable: _password,
@@ -323,6 +337,7 @@ class _StatementScreenState extends State<StatementScreen> {
         );
       case TemplateNeeded():
         return screen([
+          ?refusal,
           WarningBlock(
             tone: Tone.warn,
             title: texts.statementNoTemplate,
@@ -343,6 +358,7 @@ class _StatementScreenState extends State<StatementScreen> {
 
         return screen(
           [
+            ?refusal,
             Semantics(
               liveRegion: true,
               child: WarningBlock(
@@ -403,6 +419,13 @@ class _StatementScreenState extends State<StatementScreen> {
               .firstOrNull
               ?.template,
           today: today,
+          balance: switch (balances[state.file.accountId]) {
+            null => null,
+            final now => (
+              now: now.available,
+              day: dayOf(inTimeZone(now.asOf, widget.timeZone)),
+            ),
+          },
           onBack: _handleBack,
           refusal: _refusal(texts, error, isOffline: isOffline),
           actions: [
@@ -412,7 +435,7 @@ class _StatementScreenState extends State<StatementScreen> {
               MainButton(
                 label: isRunning
                     ? texts.statementImporting
-                    : state.statement.unparsed.isEmpty
+                    : state.statement.unparsed.isEmpty || !hasNew(state)
                     ? texts.statementImport
                     : texts.statementImportRest,
                 onPressed: isRunning || isOffline

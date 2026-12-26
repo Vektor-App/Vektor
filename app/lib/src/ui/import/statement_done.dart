@@ -10,6 +10,7 @@ import '../entry.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import 'statement_unread.dart';
 
 /// What the import has recorded, and what is left to do.
 class StatementDone extends StatelessWidget {
@@ -95,14 +96,24 @@ class StatementDone extends StatelessWidget {
                     title: texts.statementBalanceOn(
                       dayText(context, date, today: today),
                     ),
-                    value: texts.templatePosted(moneyText(context, amount)),
+                    value: moneyText(context, amount),
                     onTap: null,
                   ),
                 if (statement.unparsed.length case final count when count > 0)
                   Entry(
                     title: texts.statementUnreadLines,
                     value: '$count',
-                    onTap: null,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => ScreenLayout(
+                          header: BackHeader(
+                            title: texts.statementUnreadLines,
+                            subtitle: file.name,
+                          ),
+                          children: [StatementUnread(statement.unparsed)],
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),

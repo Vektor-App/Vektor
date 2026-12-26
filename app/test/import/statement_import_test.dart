@@ -84,6 +84,9 @@ class _OnceReadFile implements PickedFile {
         ? throw const FileTooLarge()
         : Uint8List.fromList(_bytes);
   }
+
+  @override
+  Future<void> discard() async => _isRead = true;
 }
 
 /// The real one, which a test can hold or hurry.
@@ -578,7 +581,7 @@ void main() {
     final name = '${'a\u0000' * 300}.csv';
     await preview(utf8.encode('$_header\n$_line'), name: name);
 
-    expect(now<StatementPreview>().file.name, name);
+    expect(now<StatementPreview>().file.name, '${'a' * 300}.csv');
     expect(server.statements.single.fileName, 'a' * 200);
   });
 
@@ -724,8 +727,32 @@ void main() {
       );
       now<NoStatement>();
       expect(runner.timeouts, isEmpty);
+
+      // Nothing of it stays on the device either.
+      final file = _OnceReadFile('december.csv', utf8.encode(_line));
+      await expectLater(
+        import.preview(file, accountId: card),
+        throwsA(_hasCode(DomainErrorCode.notFound)),
+      );
+      await expectLater(
+        file.read(maxBytes: 1000),
+        throwsA(isA<FileSystemException>()),
+      );
     },
   );
+
+  test('a file that is forgotten before the reading leaves no copy', () async {
+    final file = _OnceReadFile('december.csv', utf8.encode(_line));
+    final reading = import.preview(file, accountId: card);
+    import.clear();
+    await reading;
+
+    expect(runner.timeouts, isEmpty);
+    await expectLater(
+      file.read(maxBytes: 1000),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
 
   test('another file takes the place of one that is being read', () async {
     final held = Completer<void>();

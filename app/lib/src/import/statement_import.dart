@@ -141,7 +141,7 @@ class StatementPreview extends ChosenStatement {
 
     return ImportRequest(
       accountId: file.accountId,
-      fileName: cutText(file.name.replaceAll('\u0000', ''), maxNameLength),
+      fileName: cutText(file.name, maxNameLength),
       fileHash: _fileHash,
       // One with only a balance has no other day.
       period: period ?? (from: balance!.date, to: balance.date),
@@ -194,10 +194,17 @@ class StatementImport {
     String? password,
   }) async {
     final call = ++_calls;
-    final currency = await _currencyOf(accountId);
-    if (call != _calls) return;
+    final Currency currency;
+    try {
+      currency = await _currencyOf(accountId);
+    } on DomainError {
+      await file.discard();
+      rethrow;
+    }
+    if (call != _calls) return file.discard();
 
-    final attempt = _begin(_Attempt(file.name, accountId));
+    // The system lets a name have line breaks and marks of the direction.
+    final attempt = _begin(_Attempt(oneLine(file.name), accountId));
     _show(attempt, ReadingStatement(attempt.file));
 
     try {

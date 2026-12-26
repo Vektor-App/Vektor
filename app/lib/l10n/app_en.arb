@@ -4072,7 +4072,7 @@
   "statementSignatureWeak": "It is of an old kind that can be forged.",
   "statementSignatureNobody": "The file does not say whose signature it is.",
   "statementSignatureNone": "The file looks like a signed one, but nobody has signed it.",
-  "statementAnyway": "Import anyway",
+  "statementAnyway": "Read it anyway",
   "statementCheck": "Check the statement",
   "statementChecking": "Checking",
   "statementRead": "{count, plural, =1{line read} other{lines read}}",
@@ -4098,7 +4098,7 @@
       }
     }
   },
-  "statementTotal": "Total {amount}",
+  "statementTotal": "New ones add up to {amount}",
   "@statementTotal": {
     "placeholders": {
       "amount": {
@@ -4284,10 +4284,53 @@
     }
   },
   "statementSaved": "What the server saves with the import",
-  "statementSavedText": "The texts of these lines as you see them, also with names and account numbers, the numbers that the bank gives them, the balance and the file name “{name}”.",
+  "statementSavedText": "The texts of the lines that were read, also with names and account numbers, the numbers that the bank gives them, the balance, the file name “{name}”, the first and the last day, the number of lines, and a fingerprint of the file, by which the same file is known again. The file itself is not sent.",
   "@statementSavedText": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statementLeaveTitle": "Leave the import?",
+  "statementLeftOutText": "If these are transactions, enter them by hand.",
+  "statementBalanceNew": "Now the account has {now}. After the import the app counts from {amount} at the end of {date}. A difference that it cannot explain goes to everyday spending, a large one to “Review”.",
+  "@statementBalanceNew": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "statementBalanceOld": "The account has a newer balance, so the import does not change it: {now}.",
+  "@statementBalanceOld": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "statementBalanceKept": "The import does not change the balance of the account: {now}.",
+  "@statementBalanceKept": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "statementBalanceLater": "Now the account has {now}. Only the new transactions after {date} change it.",
+  "@statementBalanceLater": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "date": {
         "type": "String"
       }
     }

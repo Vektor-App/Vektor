@@ -137,15 +137,23 @@ class FakeFileAccess implements FileAccess {
   /// How many times [deleteCopies] was called.
   var deletions = 0;
 
+  /// Of the picked files that were neither read nor discarded.
+  var copies = 0;
+
+  /// The dialog stays open until it completes.
+  Future<void>? held;
+
   @override
   Future<PickedFile?> pick(List<String> extensions) async {
     if (error case final error?) throw error;
+
+    await held;
 
     return switch (next) {
       (:final name, :final bytes)
           when !isCancelling &&
               extensions.any((end) => name.endsWith('.$end')) =>
-        _FakePickedFile(name, Uint8List.fromList(bytes)),
+        _FakePickedFile(this, name, Uint8List.fromList(bytes)),
       _ => null,
     };
   }
@@ -161,19 +169,32 @@ class FakeFileAccess implements FileAccess {
   }
 
   @override
-  Future<void> deleteCopies() async => deletions++;
+  Future<void> deleteCopies() async {
+    deletions++;
+    copies = 0;
+  }
 }
 
 class _FakePickedFile implements PickedFile {
-  const _FakePickedFile(this.name, this._bytes);
+  _FakePickedFile(this._files, this.name, this._bytes) {
+    _files.copies++;
+  }
+
+  final FakeFileAccess _files;
 
   @override
   final String name;
   final Uint8List _bytes;
 
   @override
-  Future<Uint8List> read({required int maxBytes}) async =>
-      _bytes.length > maxBytes ? throw const FileTooLarge() : _bytes;
+  Future<Uint8List> read({required int maxBytes}) async {
+    await discard();
+
+    return _bytes.length > maxBytes ? throw const FileTooLarge() : _bytes;
+  }
+
+  @override
+  Future<void> discard() async => _files.copies = 0;
 }
 
 /// Knows only the files that it is given.

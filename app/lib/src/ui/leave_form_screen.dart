@@ -8,7 +8,15 @@ import 'warning_block.dart';
 /// Asks before a form is left whose command may have been applied. Closes with
 /// true to leave it.
 class LeaveFormScreen extends StatelessWidget {
-  const LeaveFormScreen({required this.warning, required this.text, super.key});
+  const LeaveFormScreen({
+    required this.warning,
+    required this.text,
+    this.title,
+    super.key,
+  });
+
+  /// Names what is left when it is not a form.
+  final String? title;
 
   /// What may be there already.
   final String warning;
@@ -21,7 +29,7 @@ class LeaveFormScreen extends StatelessWidget {
     final texts = AppLocalizations.of(context);
 
     return ScreenLayout(
-      header: BackHeader(title: texts.accountLeaveTitle),
+      header: BackHeader(title: title ?? texts.accountLeaveTitle),
       actions: [
         MainButton(
           label: texts.accountLeave,

@@ -233,6 +233,18 @@ Future<void> walkStatement(
     });
   server.change();
   await app.settle();
+  server.busy = ('loginBusy', const {});
+  await pick(
+    csv([
+      '01.12;Grocery store;-23.60;done',
+      '05.12;Commission;;done',
+    ], header: 'Date;Text;Amount;Status'),
+    find.text(texts.serverBusy),
+  );
+  await check('busy preview');
+  server.busy = null;
+  await back();
+
   await pick(
     csv([
       '01.12;Grocery store;-23.60;done',
@@ -275,6 +287,12 @@ Future<void> walkStatement(
   await tap(texts.statementImportRest);
   await app.waitFor(find.text(texts.statementDone));
   await check('done');
+  await app.tap(find.text(texts.statementUnreadLines));
+  await app.waitFor(find.text(texts.statementLeftOut));
+  await app.tester.pumpAndSettle();
+  await check('not read');
+  await app.tap(find.byTooltip(texts.back));
+  await app.tester.pumpAndSettle();
 
   await tap(texts.statementAgain);
   await tap(texts.statementChooseFile);

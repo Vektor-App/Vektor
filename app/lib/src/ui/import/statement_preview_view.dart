@@ -20,14 +20,13 @@ import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
 import 'statement_text.dart';
+import 'statement_unread.dart';
 
 /// The list beside the rest: it is at least as wide as a phone.
 const _twoColumnsFrom =
     2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
-/// How much of a list is shown at first, and with each press on "more".
-const _firstLines = 8;
-const _moreLines = 100;
+typedef AccountBalance = ({Money now, LocalDate day});
 
 /// What is in the statement, and what the import would do with every line of it.
 class StatementPreviewView extends StatefulWidget {
@@ -36,6 +35,7 @@ class StatementPreviewView extends StatefulWidget {
     required this.accountName,
     required this.template,
     required this.today,
+    required this.balance,
     required this.onBack,
     required this.refusal,
     required this.actions,
@@ -48,6 +48,9 @@ class StatementPreviewView extends StatefulWidget {
   /// Null when it was deleted meanwhile.
   final StatementTemplate? template;
   final LocalDate today;
+
+  /// Of the account now, and the day that it is of. Null until it is known.
+  final AccountBalance? balance;
   final VoidCallback onBack;
 
   /// Why the last action was refused.
@@ -60,12 +63,11 @@ class StatementPreviewView extends StatefulWidget {
 
 class _StatementPreviewViewState extends State<StatementPreviewView> {
   ImportLineStatus? _chosen;
-  var _shownLines = _firstLines;
-  var _shownUnread = _firstLines;
+  var _shownLines = firstLines;
 
   void _handleStatus(ImportLineStatus status) => setState(() {
     _chosen = status;
-    _shownLines = _firstLines;
+    _shownLines = firstLines;
   });
 
   @override
@@ -79,8 +81,12 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
       subtitle: preview.file.name,
       onBack: widget.onBack,
     );
+    // Until the server has answered the lines say nothing of the import: what is
+    // wrong and what to do stand first then, not below all of them.
+    final isChecked = isEmpty || result != null;
     final actions = [?refusal, ...widget.actions];
     final notes = [
+      if (!isChecked) ...actions,
       if (isEmpty)
         WarningBlock(
           tone: Tone.warn,
@@ -90,7 +96,8 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
       else ...[
         _Summary(
           statement: statement,
-          total: result?.total,
+          added: _added,
+          hasNew: result == null || hasNew(preview),
           accountName: widget.accountName,
           today: today,
         ),
@@ -107,14 +114,9 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
         ? const <Widget>[]
         : _lines(texts, result);
     final rest = [
-      if (statement.unparsed.isNotEmpty)
-        _Unread(
-          lines: statement.unparsed,
-          shown: _shownUnread,
-          onMore: () => setState(() => _shownUnread += _moreLines),
-        ),
+      if (statement.unparsed.isNotEmpty) StatementUnread(statement.unparsed),
       if (!isEmpty) ...[
-        _Balance(balance: statement.balance, today: today),
+        _Balance(statement: statement, account: widget.balance, today: today),
         WarningBlock(
           tone: Tone.info,
           title: texts.statementSaved,
@@ -128,7 +130,7 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
           constraints.maxWidth < _twoColumnsFrom || lines.isEmpty
           ? ScreenLayout(
               header: header,
-              actions: actions,
+              actions: isChecked ? actions : const [],
               children: [...notes, ...lines, ...rest],
             )
           : Scaffold(
@@ -143,12 +145,20 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
                       children: [
                         SizedBox(
                           width: Section.width,
-                          child: _Column([
-                            header,
-                            ...notes,
-                            ...rest,
-                            ...actions,
-                          ]),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: _Column([header, ...notes, ...rest]),
+                              ),
+                              // Always seen, however long the lists are.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight / 2,
+                                ),
+                                child: _Column(actions),
+                              ),
+                            ],
+                          ),
                         ),
                         Expanded(child: _Column(lines, isPrimary: true)),
                       ],
@@ -158,6 +168,20 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
               ),
             ),
     );
+  }
+
+  /// The sum of the lines that will be recorded for sure. Null when there are
+  /// none, or it is not known yet.
+  Money? get _added {
+    final StatementPreview(:statement, :result) = widget.preview;
+    final amounts = [
+      if (result != null)
+        for (final (index, line) in result.lines.indexed)
+          if (line.status == ImportLineStatus.added)
+            statement.lines[index].amount,
+    ];
+
+    return amounts.isEmpty ? null : amounts.reduce((sum, next) => sum + next);
   }
 
   /// What a template can read wrongly without a word.
@@ -246,9 +270,9 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
               ),
             if (rest > 0)
               TextButton(
-                onPressed: () => setState(() => _shownLines += _moreLines),
+                onPressed: () => setState(() => _shownLines += moreLines),
                 child: Text(
-                  texts.statementMore(rest < _moreLines ? rest : _moreLines),
+                  texts.statementMore(rest < moreLines ? rest : moreLines),
                 ),
               ),
           ],
@@ -299,15 +323,18 @@ class _Column extends StatelessWidget {
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.statement,
-    required this.total,
+    required this.added,
+    required this.hasNew,
     required this.accountName,
     required this.today,
   });
 
   final ParsedStatement statement;
 
-  /// Null until the server has counted it.
-  final Money? total;
+  /// The sum of the new lines. Null when there are none, or nobody has said yet
+  /// which they are.
+  final Money? added;
+  final bool hasNew;
   final String accountName;
   final LocalDate today;
 
@@ -345,8 +372,10 @@ class _Summary extends StatelessWidget {
                         day(period.to),
                       ),
               ),
-              if (total case final total? when lines.isNotEmpty)
-                Text(texts.statementTotal(signedText(context, total))),
+              if (added case final added?)
+                Text(texts.statementTotal(signedText(context, added)))
+              else if (!hasNew && lines.isNotEmpty)
+                Text(texts.statementNoNew),
             ],
           ),
         ],
@@ -436,91 +465,29 @@ class _LineRow extends StatelessWidget {
   }
 }
 
-class _Unread extends StatelessWidget {
-  const _Unread({
-    required this.lines,
-    required this.shown,
-    required this.onMore,
-  });
-
-  final List<UnparsedLine> lines;
-  final int shown;
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final rest = lines.length - shown;
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
-        children: [
-          Semantics(
-            header: true,
-            child: WholeWords(
-              texts.statementLeftOut,
-              style: textTheme.titleMedium!,
-            ),
-          ),
-          for (final (:lineNo, :text, :reason) in lines.take(shown))
-            MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    texts.statementLine(lineNo, unparsedText(texts, reason)),
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    text,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (rest > 0)
-            TextButton(
-              onPressed: onMore,
-              child: Text(
-                texts.statementMore(rest < _moreLines ? rest : _moreLines),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// What becomes of the balance of the account.
 class _Balance extends StatelessWidget {
-  const _Balance({required this.balance, required this.today});
+  const _Balance({
+    required this.statement,
+    required this.account,
+    required this.today,
+  });
 
-  final StatementBalance? balance;
+  final ParsedStatement statement;
+  final AccountBalance? account;
   final LocalDate today;
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final (title, text) = switch (balance) {
-      null => (texts.statementNoBalance, texts.statementNoBalanceNote),
-      (:final amount, :final date) => (
-        texts.statementBalance(
-          dayText(context, date, today: today),
-          moneyText(context, amount),
-        ),
-        texts.statementBalanceNote,
-      ),
-    };
+    final balance = statement.balance;
+    final title = balance == null
+        ? texts.statementNoBalance
+        : texts.statementBalance(
+            dayText(context, balance.date, today: today),
+            moneyText(context, balance.amount),
+          );
 
     return AppCard(
       child: Column(
@@ -531,7 +498,7 @@ class _Balance extends StatelessWidget {
             style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           Text(
-            text,
+            _note(context, texts),
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -539,5 +506,38 @@ class _Balance extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The balance of a statement is that at the end of its day, so it is newer
+  /// than any other one of that day (spec.md, "Account balance").
+  String _note(BuildContext context, AppLocalizations texts) {
+    final ParsedStatement(:balance, :period) = statement;
+    final account = this.account;
+    if (account == null) {
+      return balance == null
+          ? texts.statementNoBalanceNote
+          : texts.statementBalanceNote;
+    }
+
+    final (now: money, :day) = account;
+    final now = moneyText(context, money);
+
+    if (balance != null && balance.date.compareTo(day) >= 0) {
+      return texts.statementBalanceNew(
+        now,
+        moneyText(context, balance.amount),
+        dayText(context, balance.date, today: today),
+      );
+    }
+    if (period != null && period.to.compareTo(day) > 0) {
+      return texts.statementBalanceLater(
+        now,
+        dayText(context, day, today: today),
+      );
+    }
+
+    return balance == null
+        ? texts.statementBalanceKept(now)
+        : texts.statementBalanceOld(now);
   }
 }

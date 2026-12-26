@@ -5798,7 +5798,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Файл выглядит как подписанный, но подписи в нём нет.';
 
   @override
-  String get statementAnyway => 'Импортировать всё равно';
+  String get statementAnyway => 'Всё равно прочитать';
 
   @override
   String get statementCheck => 'Проверьте выписку';
@@ -5828,7 +5828,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String statementTotal(String amount) {
-    return 'Итого $amount';
+    return 'Новых на $amount';
   }
 
   @override
@@ -6086,6 +6086,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String statementSavedText(String name) {
-    return 'Тексты этих строк как вы их видите, и с именами, и с номерами счетов, номера операций из банка, остаток и имя файла «$name».';
+    return 'Тексты прочитанных строк, в том числе с именами и номерами счетов, номера, которые даёт им банк, остаток, имя файла «$name», первый и последний день, число строк и отпечаток файла, по которому тот же файл узнаётся снова. Сам файл не отправляется.';
+  }
+
+  @override
+  String get statementLeaveTitle => 'Закрыть импорт?';
+
+  @override
+  String get statementLeftOutText => 'Если это операции, введите их вручную.';
+
+  @override
+  String statementBalanceNew(String now, String amount, String date) {
+    return 'Сейчас на счёте $now. После импорта приложение считает от $amount на конец дня $date. Разницу, которую оно не может объяснить, оно отнесёт к повседневным тратам, крупную отправит в «Разбор».';
+  }
+
+  @override
+  String statementBalanceOld(String now) {
+    return 'У счёта есть более новый остаток, импорт его не изменит: $now.';
+  }
+
+  @override
+  String statementBalanceKept(String now) {
+    return 'Импорт не изменит остаток на счёте: $now.';
+  }
+
+  @override
+  String statementBalanceLater(String now, String date) {
+    return 'Сейчас на счёте $now. Его изменят только новые операции после $date.';
   }
 }

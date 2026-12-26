@@ -1565,13 +1565,13 @@
   "statementSignatureWeak": "Она старого вида, её можно подделать.",
   "statementSignatureNobody": "В файле не сказано, чья это подпись.",
   "statementSignatureNone": "Файл выглядит как подписанный, но подписи в нём нет.",
-  "statementAnyway": "Импортировать всё равно",
+  "statementAnyway": "Всё равно прочитать",
   "statementCheck": "Проверьте выписку",
   "statementChecking": "Проверяем",
   "statementRead": "{count, plural, one{строка прочитана} few{строки прочитаны} other{строк прочитано}}",
   "statementUnread": "не прочитано",
   "statementPeriod": "{account}, {from} – {to}",
-  "statementTotal": "Итого {amount}",
+  "statementTotal": "Новых на {amount}",
   "statementNew": "Новые {count}",
   "statementNewNote": "{count, plural, =0{Они будут записаны.} one{Они будут записаны. {count} из них будет ждать в «Разборе».} few{Они будут записаны. {count} из них будут ждать в «Разборе».} other{Они будут записаны. {count} из них будут ждать в «Разборе».}}",
   "statementNoNew": "Нового в файле нет.",
@@ -1625,5 +1625,11 @@
   "statementSizeKb": "{size} КБ",
   "statementSizeMb": "{size} МБ",
   "statementSaved": "Что сервер сохранит при импорте",
-  "statementSavedText": "Тексты этих строк как вы их видите, и с именами, и с номерами счетов, номера операций из банка, остаток и имя файла «{name}»."
+  "statementSavedText": "Тексты прочитанных строк, в том числе с именами и номерами счетов, номера, которые даёт им банк, остаток, имя файла «{name}», первый и последний день, число строк и отпечаток файла, по которому тот же файл узнаётся снова. Сам файл не отправляется.",
+  "statementLeaveTitle": "Закрыть импорт?",
+  "statementLeftOutText": "Если это операции, введите их вручную.",
+  "statementBalanceNew": "Сейчас на счёте {now}. После импорта приложение считает от {amount} на конец дня {date}. Разницу, которую оно не может объяснить, оно отнесёт к повседневным тратам, крупную отправит в «Разбор».",
+  "statementBalanceOld": "У счёта есть более новый остаток, импорт его не изменит: {now}.",
+  "statementBalanceKept": "Импорт не изменит остаток на счёте: {now}.",
+  "statementBalanceLater": "Сейчас на счёте {now}. Его изменят только новые операции после {date}."
 }

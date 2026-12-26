@@ -83,6 +83,7 @@ class MoreSection extends StatelessWidget {
 
   void _handleStatement(BuildContext context) {
     final parser = AppScope.of(context).parser;
+    final usualAccount = session.data.entryAccount();
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -90,6 +91,7 @@ class MoreSection extends StatelessWidget {
           session: session,
           parser: parser,
           timeZone: settings.timeZone!,
+          usualAccount: usualAccount,
           onReview: onReview,
           onFeed: onFeed,
         ),

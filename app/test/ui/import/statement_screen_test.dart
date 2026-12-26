@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/local/account.dart';
+import 'package:vektor_app/src/local/local_db.dart' show SyncStateCompanion;
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/import/statement_choice.dart';
 import 'package:vektor_app/src/ui/import/statement_screen.dart';
@@ -36,9 +38,11 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('Card, Dec 30, 2025 to Dec 5'), findsOneWidget);
-    expect(find.text('Total -287.70'), findsOneWidget);
+    // Only of those that are new.
+    expect(find.text('New ones add up to -256.00'), findsOneWidget);
     expect(find.text('line 6: no amount'), findsOneWidget);
     expect(find.text('2026-12-05;Commission;'), findsOneWidget);
+    expect(find.textContaining('enter them by hand'), findsOneWidget);
     expect(find.text('line 7: date not recognized'), findsOneWidget);
     expect(find.text('Balance at the end of Dec 5: 1,612.40'), findsOneWidget);
     expect(find.textContaining('the file name “december.csv”'), findsOneWidget);
@@ -64,12 +68,59 @@ void main() {
     expect(find.text('1 was known already.'), findsOneWidget);
     expect(find.text('1 transaction to review'), findsOneWidget);
     expect(find.text('1 possible duplicate to review'), findsOneWidget);
-    expect(find.text('1,612.40, posted'), findsOneWidget);
+    expect(find.text('1,612.40'), findsOneWidget);
+
+    await app.tap(find.text('Lines not read'));
+    await tester.pumpAndSettle();
+    expect(find.text('line 6: no amount'), findsOneWidget);
+    expect(find.text('2026-12-05;Commission;'), findsOneWidget);
+    expect(find.textContaining('enter them by hand'), findsOneWidget);
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
     await app.tap(find.text('Go to review'));
     await tester.pumpAndSettle();
     expect(find.byType(StatementScreen), findsNothing);
     await app.waitFor(find.text('Nothing to review'));
+  });
+
+  testApp('a file with nothing new says so', (tester, app) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table)
+      ..lineStatuses.addAll({
+        for (var i = 2; i <= 5; i++)
+          i: (status: ImportLineStatus.known, isForReview: false),
+      });
+    await openStatement(app);
+    await choose(app, csv(rows), check());
+
+    expect(find.text('There is nothing new in the file.'), findsOneWidget);
+    expect(find.textContaining('add up to'), findsNothing);
+    expect(find.text('Import the rest'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
+  });
+
+  testApp('the preview says what becomes of the balance', (tester, app) async {
+    app.server
+      ..addAccount('Card', minor: 100000)
+      ..addTemplate(table);
+    await openStatement(app);
+
+    // The balance of the account is of December 24.
+    for (final (lines, text) in [
+      ([rows.first, 'Closing balance 1612.40'], 'does not change it: 1,000.00'),
+      (
+        ['2026-12-24;Shop;-23.60', 'Closing balance 1612.40'],
+        'Now the account has 1,000.00. After the import the app counts from '
+            '1,612.40',
+      ),
+      ([rows.first], 'does not change the balance of the account: 1,000.00'),
+    ]) {
+      await choose(app, csv(lines), find.textContaining(text));
+      await app.tap(find.byTooltip('Back'));
+      await app.waitFor(find.text('Choose the file from your bank'));
+    }
   });
 
   testApp('after an import with nothing to review the feed is opened', (
@@ -187,7 +238,7 @@ void main() {
     expect(app.server.statements, isEmpty);
     expect(find.text('Import'), findsNothing);
 
-    await app.tap(find.text('Import anyway'));
+    await app.tap(find.text('Read it anyway'));
     await app.waitFor(check());
     expect(find.text('Signature invalid'), findsOneWidget);
     expect(app.server.statements.single.signatureInvalidAccepted, isTrue);
@@ -232,6 +283,53 @@ void main() {
     await app.tap(find.text('november'));
 
     await app.waitFor(check());
+  });
+
+  testApp('until the templates are read nothing is said about them', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Card');
+    await openStatement(app);
+    // As after an update of the app.
+    final db = app.session.db;
+    await app.act(() async {
+      await db
+          .update(db.syncState)
+          .write(const SyncStateCompanion(rev: Value(0)));
+      await db.load();
+    });
+
+    await choose(
+      app,
+      csv([rows.first]),
+      find.text('No template fits this file'),
+    );
+    expect(find.textContaining('You have none for statements'), findsNothing);
+
+    app.server.change();
+    await app.waitFor(find.textContaining('You have none for statements'));
+  });
+
+  testApp('an account that is gone is said at the choice of a template', (
+    tester,
+    app,
+  ) async {
+    final card = app.server.addAccount('Card');
+    app.server.addTemplate(page);
+    await openStatement(app);
+    await choose(
+      app,
+      csv([rows.first]),
+      find.text('No template fits this file'),
+    );
+    app.server.accounts[card]!['status'] = 'archived';
+    app.server.change();
+    await app.settle();
+
+    await app.tap(find.text('Grocery store'));
+
+    await app.waitFor(find.text('This account is not here any more'));
   });
 
   testApp('without a template it says what one is for', (tester, app) async {
@@ -649,23 +747,28 @@ void main() {
     await openStatement(app);
     await choose(
       app,
-      csv([rows.first]),
+      csv([rows.first, rows[4]]),
       find.text('Server busy, try again later'),
     );
     expect(find.text('Nothing was recorded.'), findsOneWidget);
+    // At the top: below the lines nobody would look for it.
+    expect(
+      tester.getTopLeft(find.text('Try again')).dy,
+      lessThan(tester.getTopLeft(find.text('Not read, will be left out')).dy),
+    );
     app.server.busy = null;
     await app.tap(find.text('Try again'));
-    await app.waitFor(find.text('Import'));
+    await app.waitFor(find.text('Import the rest'));
 
     app.server.losesAnswerTo = _commands;
-    await app.tap(find.text('Import'));
+    await app.tap(find.text('Import the rest'));
     await app.waitFor(find.textContaining('may have been imported already'));
 
     await app.tap(find.byTooltip('Back'));
-    await app.waitFor(find.text('Leave the form?'));
+    await app.waitFor(find.text('Leave the import?'));
     await app.tap(find.text('Stay'));
     await tester.pumpAndSettle();
-    await app.tap(find.text('Import'));
+    await app.tap(find.text('Import the rest'));
     await app.waitFor(find.text('1 transaction recorded'));
     expect(app.server.transactions, hasLength(1));
   });
@@ -685,6 +788,69 @@ void main() {
     expect(find.text('Nothing was recorded.'), findsOneWidget);
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('Choose the file from your bank'));
+  });
+
+  testApp('on a wide window the import needs no scrolling', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table);
+    await openStatement(app, size: const Size(1280, 800));
+
+    await choose(
+      app,
+      csv([...rows, for (var i = 0; i < 20; i++) '2026-12-32;Bus $i;-18.00']),
+      check(),
+    );
+
+    expect(find.text('Import the rest').hitTestable(), findsOneWidget);
+  });
+
+  testApp('the name of a file is one line of plain text', (tester, app) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table)
+      ..importRows.add({
+        'id': '00000000-0000-4000-9100-000000000001',
+        'file_name': 'nov\u202Efdp\n.csv',
+        'line_count': 1,
+        'imported_at': '2025-11-30T12:00:00.000Z',
+      });
+    await openStatement(app);
+    await app.waitFor(find.text('novfdp .csv'));
+
+    await choose(
+      app,
+      csv([rows.first], name: 'dec\u202Efdp\n.csv'),
+      find.text('decfdp .csv'),
+    );
+    await app.waitFor(check());
+
+    expect(app.server.statements.single.fileName, 'decfdp .csv');
+  });
+
+  testApp('a file that is chosen after the screen has gone leaves no copy', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Card');
+    await openStatement(app);
+    await app.waitUntil(() => app.canSubmit);
+    final dialog = Completer<void>();
+    app.files
+      ..held = dialog.future
+      ..next = csv([rows.first]);
+    await app.tap(find.text('Choose a file'));
+
+    Navigator.of(tester.element(find.byType(StatementScreen)))
+        .popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    dialog.complete();
+    await app.settle();
+
+    expect(app.files.copies, 0);
   });
 
   testApp('on a wide window the lines are beside the rest', (

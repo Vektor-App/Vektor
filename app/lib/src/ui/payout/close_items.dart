@@ -31,9 +31,7 @@ class OpenItemCard extends StatelessWidget {
 
   final OpenItem item;
   final List<PlanItem> plan;
-
-  /// Null until they are read.
-  final OneOffs? oneOffs;
+  final OneOffs oneOffs;
 
   /// Of a contribution.
   final SavingsView? view;

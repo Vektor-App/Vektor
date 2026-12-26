@@ -97,12 +97,21 @@ void main() {
     await app.tap(find.text('Confirm the payout'));
     await app.waitFor(find.text('Received'));
     await type(app, {'Received': '2500'});
-    await next(app, _close);
+
+    /// The first frame of a step has the right day already: the user can
+    /// answer at once.
+    Future<void> next() async {
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+    }
+
+    await next();
     expect(find.text('Yearly event, Dec 12'), findsOneWidget);
     await app.tap(inCard('Birthday gift', 'Carry over to the new period'));
 
-    await next(app, _share);
-    await app.waitFor(find.text('Birthday gift, Dec 12'));
+    await next();
+    expect(find.text('Birthday gift, Dec 12'), findsOneWidget);
     expect(find.text('Birthday gift, Dec 9'), findsNothing);
   });
 

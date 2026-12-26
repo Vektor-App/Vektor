@@ -287,7 +287,12 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
       payout.commandId != null && payout.commandId == _sent?.id.value;
 
   @override
-  Widget build(BuildContext context) => PayoutDataBuilder(
+  Widget build(BuildContext context) => OneOffBuilder(
+    data: widget.data,
+    builder: (_, oneOffs) => _buildSteps(oneOffs),
+  );
+
+  Widget _buildSteps(OneOffs? oneOffs) => PayoutDataBuilder(
     data: widget.data,
     timeZone: widget.timeZone,
     builder: (context, latest) {
@@ -295,7 +300,8 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
       // What was asked must not change under the hand.
       final shown = _isSending ? _asked : latest;
       final header = BackHeader(title: texts.payoutConfirm);
-      if (shown == null) {
+      // Without them an event that was moved would have its old day.
+      if (shown == null || oneOffs == null) {
         return ScreenLayout(
           header: header,
           children: [AppCard(child: Text(texts.devicesLoading))],
@@ -362,14 +368,8 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           child: switch (_step) {
             _Step.income => _buildIncome(shown, feed),
             _Step.none => _buildNone(shown, feed),
-            _Step.close => OneOffBuilder(
-              data: widget.data,
-              builder: (_, oneOffs) => _buildClose(shown, feed, oneOffs),
-            ),
-            _Step.share => OneOffBuilder(
-              data: widget.data,
-              builder: (_, oneOffs) => _buildShare(shown, feed, oneOffs),
-            ),
+            _Step.close => _buildClose(shown, feed, oneOffs),
+            _Step.share => _buildShare(shown, feed, oneOffs),
           },
         ),
       );
@@ -551,7 +551,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
   }
 
   /// What the period leaves (UC-9.2).
-  Widget _buildClose(PayoutData data, FeedView feed, OneOffs? oneOffs) {
+  Widget _buildClose(PayoutData data, FeedView feed, OneOffs oneOffs) {
     final texts = AppLocalizations.of(context);
     final PayoutData(:shown, :items) = data;
     final ConfirmPayoutScreen(:currency, :timeZone) = widget;
@@ -652,7 +652,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
   }
 
   /// Where the money goes (UC-9.3), and the only button that saves.
-  Widget _buildShare(PayoutData data, FeedView feed, OneOffs? oneOffs) {
+  Widget _buildShare(PayoutData data, FeedView feed, OneOffs oneOffs) {
     final texts = AppLocalizations.of(context);
     final PayoutData(:shown, :items) = data;
     final today = dayOf(shown.now);

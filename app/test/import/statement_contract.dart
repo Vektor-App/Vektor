@@ -10,6 +10,7 @@ import 'package:vektor_app/src/import/signed_file.dart';
 import 'package:vektor_app/src/import/unpack_task.dart';
 import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/parse/statement_parser.dart';
+import 'package:vektor_app/src/parse/statement_trial.dart';
 import 'package:vektor_app/src/parse/template_matcher.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -893,6 +894,157 @@ void testStatements(
       [
         [-100, -500],
         <Object?>[],
+      ],
+    );
+  });
+
+  test('the form of a template shows what is read in a page', () async {
+    final files = (await unpack(await read('plain.pdf'))).files;
+    Future<StatementTrial?> tried([StatementFields? fields]) => create().run(
+      StatementTrialTask(
+        files,
+        fileName: 'december.pdf',
+        currency: currencies['EUR']!,
+        today: LocalDate(2026, 12, 20),
+        fields: fields,
+      ),
+      const Duration(minutes: 1),
+    );
+
+    final first = (await tried())!;
+    expect(first.fields['columnStarts'], hasLength(3));
+    expect(first.page, isNotNull);
+
+    final trial = (await tried({...first.fields, 'header': 'Grocery store'}))!;
+    expect(trial.statement!.lines, isNotEmpty);
+    expect(trial.isRecognized, isTrue);
+  });
+
+  test('an ordinary statement is read as a whole', () async {
+    const last = {'balance': 4, 'balanceLine': 'last'};
+
+    for (final (name, header, rows, changes, minor) in [
+      (
+        'a day before the amount',
+        'Date;Text;Booked;Amount;Balance',
+        [
+          '01.12.2026;Shop;02.12.2026;-1.00;',
+          '01.12.2026;Rent;02.12.2026;-5.00;94.00',
+          '03.12.2026;Shop;04.12.2026;-2.00;',
+        ],
+        {
+          'dateFormat': 'dd.MM.yyyy',
+          'amount': 4,
+          'balance': 5,
+          'balanceLine': 'last',
+        },
+        [-100, -500, -200],
+      ),
+      (
+        'the amount in the currency of the shop',
+        'Date;Text;Original;Amount;Balance',
+        [
+          '2026-12-01;Shop;-4.00 PLN;-1.00;',
+          '2026-12-01;Rent;-5.00;-5.00;94.00',
+          '2026-12-02;Shop;-8.00 PLN;-2.00;',
+        ],
+        {'amount': 4, 'balance': 5, 'balanceLine': 'last'},
+        [-100, -500, -200],
+      ),
+      (
+        'the balance of the end of the day in every row',
+        '$_header;Balance',
+        [
+          '2026-12-01;A;-1.00;99.00',
+          '2026-12-02;B;-2.00;94.00',
+          '2026-12-02;C;-3.00;94.00',
+          '2026-12-03;D;10.00;104.00',
+        ],
+        last,
+        [-100, -200, -300, 1000],
+      ),
+      (
+        'whole amounts and a separator at the end',
+        _header,
+        ['2026-12-01;Shop;12;', '2026-12-02;Rent;120;'],
+        const <String, Object?>{},
+        [1200, 12000],
+      ),
+      (
+        'whole amounts with a balance and a separator at the end',
+        '$_header;Balance',
+        ['2026-12-01;Shop;12;500;', '2026-12-02;Rent;120;620;'],
+        last,
+        [1200, 12000],
+      ),
+    ]) {
+      expect(await readRows(header, rows, changes), [
+        minor,
+        <Object?>[],
+      ], reason: name);
+    }
+
+    // An amount is left out, and the balance stands in its place. The bank ends
+    // its rows with a separator.
+    const last5 = {'amount': 4, 'balance': 5, 'balanceLine': 'last'};
+    const two = 'Date;Text;Original;Amount;Balance';
+    const lacking = '2026-12-02;Cafe;-1.00;91.00;';
+    expect(
+      await readRows(two, [
+        '2026-12-01;Rent;-5.00;-5.00;94.00;',
+        '2026-12-01;Shop;-2.00;-2.00;92.00;',
+        lacking,
+      ], last5),
+      [
+        [-500, -200],
+        [(4, 'movedCells')],
+      ],
+    );
+    // Of two rows nobody knows how the bank ends them.
+    expect(
+      await readRows(two, [
+        '2026-12-01;Rent;-5.00;-5.00;92.00;',
+        lacking,
+      ], last5),
+      [
+        <int>[],
+        [(2, 'movedCells'), (3, 'movedCells')],
+      ],
+    );
+    // The same without a balance and a separator.
+    expect(
+      await readRows(
+        'Date;Text;Original;Kind;Amount;Note',
+        ['2026-12-01;Rent;-5.00;Card;-5.00;', '2026-12-02;Cafe;-1.00;Card;12'],
+        {'amount': 5},
+      ),
+      [
+        [-500],
+        [(3, 'movedCells')],
+      ],
+    );
+    // The text is left out, although the bank writes two amounts.
+    expect(
+      await readRows(
+        'Date;Text;Original;Amount;Balance',
+        ['2026-12-01;Shop;-1.00;-1.00;99.00', '2026-12-02;-5.00;-5.00;94.00;'],
+        {'amount': 4, 'balance': 5, 'balanceLine': 'last'},
+      ),
+      [
+        [-100],
+        [(3, 'movedCells')],
+      ],
+    );
+    // A row with a cell more than the bank writes.
+    expect(
+      await readRows(_header, [
+        '2026-12-01;Shop;12;',
+        '2026-12-02;Rent;120;',
+        '2026-12-03;Invoice;7;;',
+      ]),
+      [
+        [1200, 12000],
+        [(4, 'movedCells')],
       ],
     );
   });

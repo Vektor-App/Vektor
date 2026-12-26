@@ -31,6 +31,8 @@ void main() {
     );
     await check('no templates');
     await open(find.text('Новый шаблон'));
+    await check('kind');
+    await open(find.byType(FilledButton));
     await check('sample');
     await typeIn(app, 'Текст уведомления', 'Bizum 40,00 EUR\ngrocery store');
     await open(find.text('Взять этот текст'));
@@ -84,7 +86,7 @@ void main() {
     await open(find.byTooltip('Назад'));
     await open(find.byTooltip('Назад'));
 
-    await open(find.text('Новый шаблон'));
+    await newTemplate(app);
     await typeIn(
       app,
       'Текст уведомления',

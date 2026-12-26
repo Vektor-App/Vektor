@@ -252,8 +252,18 @@ class _Reading {
   /// The cells that most rows with a day have.
   var _usualCells = 0;
 
+  /// How many rows have them.
+  var _usualRows = 0;
+
   /// The cells of the longest of them.
   var _mostCells = 0;
+
+  /// The cells that most rows with the balance have, the most of them.
+  var _wholeCells = 0;
+
+  /// The columns before the amounts in which most rows have a number too, such
+  /// as the amount in the currency of the shop.
+  var _numbersBefore = const <int>{};
 
   /// The texts after [_balanceAfter], each with its row. `isInAmount`: the
   /// number is in the column of the amounts.
@@ -425,14 +435,36 @@ class _Reading {
       _mostCells = max(_mostCells, cells.length);
     }
 
-    var most = 0;
     // Of two the one with less cells.
     for (final MapEntry(key: cells, value: count) in counts.entries) {
-      if (count < most || count == most && cells > _usualCells) continue;
+      if (count < _usualRows || count == _usualRows && cells > _usualCells) {
+        continue;
+      }
 
-      most = count;
+      _usualRows = count;
       _usualCells = cells;
     }
+
+    // One with the balance has all its cells.
+    final whole = dated
+        .where((row) => _cell(row, _template.balance).isNotEmpty)
+        .toList();
+    final wholeCounts = <int, int>{};
+    for (final StatementRow(:cells) in whole) {
+      wholeCounts[cells.length] = (wholeCounts[cells.length] ?? 0) + 1;
+    }
+    final most = wholeCounts.values.fold(0, max);
+    _wholeCells = [
+      for (final MapEntry(key: cells, value: count) in wholeCounts.entries)
+        if (count == most) cells,
+    ].fold(0, max);
+    final of = whole.isEmpty ? dated : whole;
+    _numbersBefore = {
+      for (var column = 1; column < _amountColumns.reduce(min); column++)
+        if (of.where((row) => _isNumber(_cell(row, column))).length * 2 >
+            of.length)
+          column,
+    };
   }
 
   /// What is neither a transaction nor a part of one is not a line: a page has
@@ -597,6 +629,17 @@ class _Reading {
       (_signAtStart.hasMatch(text) ||
           text.contains(_template.decimal == DecimalSign.comma ? ',' : '.'));
 
+  /// An amount and nothing else.
+  bool _isNumber(String text) {
+    final (:money, :isOther) = statementAmount(
+      text,
+      _currency,
+      _template.decimal,
+    );
+
+    return _isWrittenAmount(text) && (money != null || isOther);
+  }
+
   /// A separator in a text without quotes, or a cell that the bank has left
   /// out, has moved the cells out of their columns.
   bool _isMoved(StatementRow row) {
@@ -616,6 +659,8 @@ class _Reading {
   /// or the last columns were empty before the cells have moved.
   bool _isLonger(StatementRow row, int width) {
     final StatementRow(:cells) = row;
+    if (_hasUsualEnd(row, width)) return false;
+
     final isWritten = _isWritten(row);
     final hasNumberAfter = _amountColumns.any(
       (column) => cells
@@ -632,20 +677,51 @@ class _Reading {
     return !isWritten || cells.length > width + 1 || cells.length > _usualCells;
   }
 
+  /// The bank ends its rows so, and what is after the amount is the balance: a
+  /// whole amount without a sign says nothing then.
+  bool _hasUsualEnd(StatementRow row, int width) {
+    final StatementRow(:cells) = row;
+    if (_usualRows < 2 || cells.length > _usualCells) return false;
+
+    final amounts = _amountColumns
+        .map((column) => _cell(row, column))
+        .where((text) => text.isNotEmpty);
+    final balance = _cell(row, _template.balance);
+    final last = _amountColumns.reduce(max);
+
+    return amounts.isNotEmpty &&
+        amounts.every((text) => _money(text).money != null) &&
+        !_signAtStart.hasMatch(balance) &&
+        !cells.indexed.any(
+          (cell) =>
+              cell.$1 >= last &&
+              cell.$1 + 1 != _template.balance &&
+              cell.$2.contains(_digit),
+        );
+  }
+
   /// The balance is not there, or an amount is before the column of them.
   bool _lacksCell(StatementRow row, int count) {
     if (_dates.read(_cell(row, _template.date)) == null) return false;
 
+    final before = _amountColumns.reduce(min) - 1;
     final isShorter = row.cells.length < count;
     final hasNoBalance =
         _template.balance != null && _cell(row, _template.balance).isEmpty;
-    final before = _amountColumns.reduce(min) - 1;
 
-    return isShorter && hasNoBalance ||
-        (isShorter || hasNoBalance) &&
+    // Also when the bank ends its rows with a separator.
+    return hasNoBalance && (isShorter || row.cells.length < _wholeCells) ||
+        isShorter &&
             before > 0 &&
             before != _template.date &&
-            _isWrittenAmount(_cell(row, before));
+            _isWrittenAmount(_cell(row, before)) ||
+        (isShorter || hasNoBalance) &&
+            [for (var i = 1; i <= before; i++) i].any(
+              (column) =>
+                  column != _template.date &&
+                  (isShorter || !_numbersBefore.contains(column)) &&
+                  _isNumber(_cell(row, column)),
+            );
   }
 
   /// `-1,234.50` without quotes is two cells of a table with commas.
@@ -688,6 +764,8 @@ class _Reading {
         : _money(_cell(record.row, _template.balance)).money?.minor;
 
     final own = records.where((record) => !_isForeign(record.row)).toList();
+    if (_isOfDays(own, balanceOf)) return const {};
+
     final all = own.map(balanceOf).nonNulls.toSet();
     final found = <_Record>{};
     var good = 0;
@@ -723,6 +801,29 @@ class _Reading {
     }
 
     return good >= bad ? found : const {};
+  }
+
+  /// Every line of a day has the same balance, the one at its end: an amount
+  /// changes it, so it is not the balance after the line.
+  static bool _isOfDays(
+    List<_Record> records,
+    int? Function(_Record record) balanceOf,
+  ) {
+    final balances = <LocalDate, int>{};
+    var hasTwo = false;
+
+    for (final record in records) {
+      final balance = balanceOf(record);
+      if (balance == null) continue;
+
+      final known = balances[record.date!];
+      if (known != null && known != balance) return false;
+
+      hasTwo |= known != null;
+      balances[record.date!] = balance;
+    }
+
+    return hasTwo;
   }
 
   /// The balance of the newest line, if that is of the last day of the file.

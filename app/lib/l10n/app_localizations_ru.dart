@@ -5381,7 +5381,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sourcesAndroidText =>
-      'На этом устройстве вводите операции вручную. То, что Vektor прочитает на телефоне с Android, появится и здесь.';
+      'На этом устройстве можно импортировать выписку или ввести операции вручную. То, что Vektor прочитает на телефоне с Android, появится и здесь.';
 
   @override
   String get sourceRead => 'читается';
@@ -6124,4 +6124,401 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get statementUncheckedText =>
       'Нажмите «Повторить», чтобы увидеть, что в ней нового.';
+
+  @override
+  String get templateForNotifications => 'Для уведомлений';
+
+  @override
+  String get templateForNotificationsText =>
+      'Приложение читает их на этом телефоне';
+
+  @override
+  String get templateForStatements => 'Для выписок';
+
+  @override
+  String get templateForStatementsText => 'Файлы CSV или PDF из банка';
+
+  @override
+  String get templateOfStatements => 'Шаблон для выписок';
+
+  @override
+  String templateStatementRow(String type) {
+    return 'Выписки, $type';
+  }
+
+  @override
+  String get statementCreateTemplate => 'Создать шаблон';
+
+  @override
+  String get statementFixTemplate => 'Исправить шаблон';
+
+  @override
+  String get statementSampleTitle => 'Выберите выписку';
+
+  @override
+  String get statementSampleText =>
+      'Возьмите любую выписку этого банка: по ней составляется шаблон, и сразу видно, что из неё прочитано.';
+
+  @override
+  String get statementSamplePrivate =>
+      'Сохраняется только шаблон: где в файле дата, сумма и название и по чему файл узнаётся.';
+
+  @override
+  String get statementSampleNoText => 'В этом файле нет текста';
+
+  @override
+  String get statementSampleNoTextHint =>
+      'Возможно, это скан. Скачайте выписку из банка в CSV или PDF.';
+
+  @override
+  String get statementSampleNone =>
+      'Выберите выписку, чтобы увидеть, что из неё прочитано.';
+
+  @override
+  String get statementSampleChoose => 'Выбрать файл для примера';
+
+  @override
+  String get statementSampleAnother => 'Другой файл для примера';
+
+  @override
+  String get statementTrialMissing =>
+      'Заполните отмеченные поля, и станет видно, что прочитано.';
+
+  @override
+  String get statementTrialLines => 'Строки';
+
+  @override
+  String statementTrialCount(int read, int unread) {
+    return 'прочитано $read, не прочитано $unread';
+  }
+
+  @override
+  String statementTrialReason(int count, String reason) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count строк',
+      few: '$count строки',
+      one: '$count строка',
+    );
+    return '$_temp0: $reason';
+  }
+
+  @override
+  String statementTrialBalanceOn(String date) {
+    return 'Остаток на $date';
+  }
+
+  @override
+  String get statementTrialNoBalance => 'не прочитан';
+
+  @override
+  String get statementTrialOther => 'Шаблон не узнает этот файл';
+
+  @override
+  String get statementTrialOtherText => 'Проверьте, по чему он узнаёт файл.';
+
+  @override
+  String get statementTrialBalance => 'Столбец остатка, возможно, не подходит';
+
+  @override
+  String statementTrialBalanceText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Без него читается $count строк.',
+      few: 'Без него читаются $count строки.',
+      one: 'Без него читается $count строка.',
+    );
+    return '$_temp0 Но тогда остаток на счёте из файла не возьмётся.';
+  }
+
+  @override
+  String get statementTrialBalanceOff => 'Не читать остаток';
+
+  @override
+  String get statementTrialAllIncomeText =>
+      'Если здесь были расходы, измените, что означает минус, или выберите другой столбец.';
+
+  @override
+  String get statementFormNothing => 'Из этого файла пока ничего не прочитано.';
+
+  @override
+  String get statementFieldName => 'Название в списке';
+
+  @override
+  String get statementFieldNameHint =>
+      'Например, название банка. В файл при выгрузке оно не попадает.';
+
+  @override
+  String get statementFieldNameWrong => 'Название слишком длинное.';
+
+  @override
+  String get statementFieldType => 'Тип файла';
+
+  @override
+  String get statementFieldHeader => 'Узнавать по строке с названиями столбцов';
+
+  @override
+  String get statementFieldNoHeader => 'Такой строки в файле нет';
+
+  @override
+  String get statementFieldPage => 'Узнавать по тексту на странице 1';
+
+  @override
+  String get statementFieldPageHint =>
+      'Текст, который одинаков во всех выписках этого банка, например заголовок. Не ваше имя и не номер: он сохранится на сервере и попадёт в выгруженный файл.';
+
+  @override
+  String get statementFieldFileName => 'И по части имени файла';
+
+  @override
+  String get statementFieldFileNameHint =>
+      'Та часть, что одинакова каждый месяц. Можно оставить пустым, если файл узнаётся по тексту внутри.';
+
+  @override
+  String statementFieldFileNameOf(String name) {
+    return 'Этот файл называется «$name». Введите часть, которая одинакова каждый месяц. Можно оставить пустым, если файл узнаётся по тексту внутри.';
+  }
+
+  @override
+  String get statementFieldMark =>
+      'Слишком длинно, или в тексте длинный номер, например карты. Возьмите часть без него.';
+
+  @override
+  String get statementFieldEncoding => 'Кодировка';
+
+  @override
+  String get statementFieldSeparator => 'Разделитель';
+
+  @override
+  String get statementSemicolon => '; точка с запятой';
+
+  @override
+  String get statementComma => ', запятая';
+
+  @override
+  String get statementTab => 'табуляция';
+
+  @override
+  String get statementPoint => '. точка';
+
+  @override
+  String get statementFieldDecimal => 'Дробная часть после';
+
+  @override
+  String get statementFieldDates => 'Формат даты';
+
+  @override
+  String get statementDateLetters => 'ДМГ';
+
+  @override
+  String get statementFieldDate => 'Дата';
+
+  @override
+  String get statementFieldDescription => 'Описание';
+
+  @override
+  String get statementFieldDescriptionText =>
+      'Тексты этих столбцов соединяются в том порядке, в каком вы их выбираете.';
+
+  @override
+  String get statementFieldAmounts => 'Суммы записаны';
+
+  @override
+  String get statementAmountsOne => 'в одном столбце';
+
+  @override
+  String get statementAmountsTwo => 'расходы и доходы отдельно';
+
+  @override
+  String get statementFieldAmount => 'Сумма';
+
+  @override
+  String get statementFieldSign => 'Расход записан';
+
+  @override
+  String get statementSignMinus => 'с минусом';
+
+  @override
+  String get statementSignPlus => 'без минуса';
+
+  @override
+  String get statementFieldExpense => 'Расходы';
+
+  @override
+  String get statementFieldIncome => 'Доходы';
+
+  @override
+  String get statementFieldCurrency => 'Валюта';
+
+  @override
+  String get statementFieldCurrencyHint =>
+      'С ней читаются только строки в валюте счёта.';
+
+  @override
+  String get statementFieldBankId => 'Номер операции в банке';
+
+  @override
+  String get statementFieldBankIdHint =>
+      'Помогает не записать операцию дважды.';
+
+  @override
+  String get statementFieldNone => 'нет такого столбца';
+
+  @override
+  String get statementFieldBalance => 'Остаток';
+
+  @override
+  String get statementBalanceNone => 'не читать';
+
+  @override
+  String get statementBalanceColumn => 'в столбце';
+
+  @override
+  String get statementBalanceText => 'после текста';
+
+  @override
+  String get statementFieldBalanceColumn => 'Столбец остатка';
+
+  @override
+  String get statementFieldBalanceLine => 'Самая новая строка';
+
+  @override
+  String get statementBalanceFirst => 'вверху';
+
+  @override
+  String get statementBalanceLast => 'внизу';
+
+  @override
+  String get statementFieldBalanceAfter => 'Текст перед остатком';
+
+  @override
+  String get statementFieldBalanceAfterHint => 'Например, «Исходящий остаток».';
+
+  @override
+  String get statementFieldMissing => 'Заполните это поле.';
+
+  @override
+  String statementColumn(int number) {
+    return 'столбец $number';
+  }
+
+  @override
+  String statementColumnNamed(int number, String name) {
+    return 'столбец $number, $name';
+  }
+
+  @override
+  String get statementColumnEmpty => 'пусто';
+
+  @override
+  String statementColumnHas(String samples) {
+    return 'В нём: $samples';
+  }
+
+  @override
+  String get statementColumnsDone => 'Готово';
+
+  @override
+  String get statementPageTitle => 'Отметьте столбцы';
+
+  @override
+  String get statementPageText =>
+      'Передвиньте линии между столбцами, затем скажите, что в каждом.';
+
+  @override
+  String get statementPageLeft => 'Линию левее';
+
+  @override
+  String get statementPageRight => 'Линию правее';
+
+  @override
+  String get statementPageAdd => 'Разделить столбец';
+
+  @override
+  String get statementPageRemove => 'Соединить с предыдущим';
+
+  @override
+  String get statementExportText =>
+      'В файле только это. Проверьте, что в нём нет вашего имени и номеров.';
+
+  @override
+  String get statementTemplateDelete =>
+      'Записанные операции останутся. Для следующей выписки этого банка понадобится другой шаблон.';
+
+  @override
+  String get statementJsonHint =>
+      'Форма показывает тот же шаблон. Число столбцов всегда берётся из файла.';
+
+  @override
+  String get statementFormSample =>
+      'Выберите файл для примера: из него берётся число столбцов.';
+
+  @override
+  String statementTrialColumns(int now, int was) {
+    String _temp0 = intl.Intl.pluralLogic(
+      now,
+      locale: localeName,
+      other: 'В файле $now столбцов',
+      few: 'В файле $now столбца',
+      one: 'В файле $now столбец',
+    );
+    return '$_temp0, а шаблон сделан для $was';
+  }
+
+  @override
+  String get statementTrialColumnsText =>
+      'Если сохранить, шаблон будет читать такие файлы, как этот, а прежние может не прочитать.';
+
+  @override
+  String statementFormFields(String fields) {
+    return 'Заполните: $fields.';
+  }
+
+  @override
+  String statementFormFieldsMore(String fields, int count) {
+    return 'Заполните: $fields и ещё $count.';
+  }
+
+  @override
+  String statementFormOtherCurrency(String currency) {
+    return 'Все строки в другой валюте. Счёт – в $currency.';
+  }
+
+  @override
+  String get statementCurrencies => 'В файле несколько столбцов с валютой';
+
+  @override
+  String statementCurrenciesText(String currency) {
+    return 'Выберите столбец с суммами в $currency, валюте счёта, и столбец с валютой этих сумм.';
+  }
+
+  @override
+  String get statementFormMore => 'Дополнительно';
+
+  @override
+  String get statementPageWide =>
+      'Таблица шире экрана: подвиньте её вбок, чтобы увидеть остальное.';
+
+  @override
+  String get statementFieldBalanceSeen =>
+      'Похоже, в файле есть столбец остатка. С ним приложение замечает строки, в которых съехали ячейки.';
+
+  @override
+  String get statementFieldNoFile =>
+      'Чтобы изменить столбцы, выберите файл для примера.';
+
+  @override
+  String get statementFieldHeaderHint =>
+      'Этот текст сохранится на сервере и попадёт в выгруженный файл. Выберите строку с названиями столбцов, а не с вашим именем или номером.';
+
+  @override
+  String get statementHeaderOwn =>
+      'Проверьте, нет ли здесь вашего имени или номера счёта';
+
+  @override
+  String statementHeaderOwnText(String none) {
+    return 'Если строки с названиями столбцов нет, выберите «$none».';
+  }
 }

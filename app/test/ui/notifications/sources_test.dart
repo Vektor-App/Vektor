@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
+import 'package:vektor_app/src/ui/import/statement_screen.dart';
 import 'package:vektor_app/src/ui/notifications/connect_screen.dart';
 import 'package:vektor_app/src/ui/notifications/sources_screen.dart';
 import 'package:vektor_app/src/ui/templates/rerun_screen.dart';
@@ -64,6 +65,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Connect'), findsNothing);
+
+    await app.tap(find.text('Import a statement'));
+    await app.waitFor(find.byType(StatementScreen));
   });
 
   testApp('S-14c: an app that has sent nothing says never', (

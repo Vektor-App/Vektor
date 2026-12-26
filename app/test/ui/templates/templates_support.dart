@@ -2,10 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/parse/isolate_parse_runner.dart';
 import 'package:vektor_app/src/parse/parse_runner.dart';
 import 'package:vektor_app/src/parse/template_draft.dart';
+import 'package:vektor_app/src/ui/templates/template_kind_screen.dart';
 import 'package:vektor_app/src/ui/templates/template_screen.dart';
+import 'package:vektor_app/src/ui/templates/templates_screen.dart';
 
 import 'package:vektor_core/vektor_core.dart';
 
@@ -65,9 +68,21 @@ Future<void> submit(AppHarness app) async {
   await app.submit();
 }
 
+/// Asks for a new one, for notifications or [forStatements].
+Future<void> newTemplate(AppHarness app, {bool forStatements = false}) async {
+  final texts = AppLocalizations.of(
+    app.tester.element(find.byType(TemplatesScreen)),
+  );
+  await app.tap(find.text(texts.templateNew));
+  await app.waitFor(find.byType(TemplateKindScreen));
+  if (forStatements) await app.tap(find.text(texts.templateForStatements));
+  await submit(app);
+  await app.tester.pumpAndSettle();
+}
+
 /// A new template from this [text].
 Future<void> startFrom(AppHarness app, String text) async {
-  await app.tap(find.text('New template'));
+  await newTemplate(app);
   await typeIn(app, 'Text of the notification', text);
   await submit(app);
   await app.waitFor(find.byType(TemplateScreen));
@@ -88,7 +103,6 @@ List<int> portableOf(String text) => utf8.encode(
   TemplateExport.toPortable(TemplateDraft.fromText(text, package: 'com.bank')),
 );
 
-/// Read by the app, but without screens until phase 57.
 const statementTemplate = StatementTemplate(
   fileType: StatementFileType.csv,
   header: 'Date;Text;Amount',

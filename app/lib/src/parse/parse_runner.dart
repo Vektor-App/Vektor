@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../import/unpack_task.dart';
 import 'read_notification.dart';
 import 'statement_parser.dart';
+import 'statement_trial.dart';
 import 'template_matcher.dart';
 import 'template_preview.dart';
 
@@ -97,6 +98,13 @@ Future<TaskMessage?> performTask(
 
         return (
           json: jsonEncode(StatementTask.perform(json, task.files)),
+          files: const <Uint8List>[],
+        );
+      case StatementTrialTask.type:
+        onStart?.call();
+
+        return (
+          json: jsonEncode(StatementTrialTask.perform(json, task.files)),
           files: const <Uint8List>[],
         );
       case MatchTask.type:

@@ -29,6 +29,7 @@ class SourcesScreen extends StatelessWidget {
     required this.channel,
     required this.apps,
     required this.onReview,
+    required this.onStatement,
     super.key,
   });
 
@@ -48,6 +49,9 @@ class SourcesScreen extends StatelessWidget {
 
   /// Opens the "review" queue.
   final VoidCallback onReview;
+
+  /// Opens the import of a statement.
+  final VoidCallback onStatement;
 
   void _handleConnect(
     BuildContext context,
@@ -96,6 +100,7 @@ class SourcesScreen extends StatelessWidget {
           EmptyState(
             title: texts.sourcesAndroid,
             text: texts.sourcesAndroidText,
+            action: (label: texts.statementTitle, onPressed: onStatement),
           ),
         ],
       );

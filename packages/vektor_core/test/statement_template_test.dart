@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 const _csv = <String, Object?>{
   'kind': 'statement',
+  'name': 'Card, statement',
   'fileType': 'csv',
   'header': 'Date;Description;Amount;Balance',
   'fileName': 'statement',
@@ -83,6 +84,9 @@ void main() {
         {'header': null, 'columnCount': 6},
         'bankId',
       ),
+      ('an empty name', _csv, {'name': ' '}, 'name'),
+      ('a long name', _csv, {'name': 'a' * 201}, 'name'),
+      ('half of a character', _csv, {'name': 'a\uD800'}, 'name'),
       ('an empty header', _csv, {'header': ' '}, 'header'),
       ('a long header', _csv, {'header': long}, 'header'),
       ('half of a character', _csv, {'header': 'a\uD800'}, 'header'),
@@ -214,20 +218,25 @@ void main() {
   test('S-18b test_portable_template_has_no_personal_fields of statements', () {
     for (final json in [_csv, _headless, _pdf]) {
       final text = TemplateExport.toPortable(Template.fromJson(json));
+      // The name is a text of the user.
+      final shared = _with(json, {'name': null});
 
       // Exactly these: a new field of a template needs a decision here.
-      expect(jsonDecode(text), {'vektorTemplate': 1, ...json});
-      expect(TemplateExport.fromPortable(text).toJson(), json);
-      expect(
-        () => TemplateExport.fromPortable(
-          jsonEncode({
-            'vektorTemplate': 1,
-            ...json,
-            'accountId': '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
-          }),
-        ),
-        throwsA(isA<TemplateUnreadable>()),
-      );
+      expect(jsonDecode(text), {'vektorTemplate': 1, ...shared});
+      expect(TemplateExport.fromPortable(text).toJson(), shared);
+
+      for (final (field, value) in [
+        ('accountId', '3f2504e0-4f89-41d3-9a0c-0305e82c3301'),
+        ('name', 'Card'),
+      ]) {
+        expect(
+          () => TemplateExport.fromPortable(
+            jsonEncode({'vektorTemplate': 1, ...shared, field: value}),
+          ),
+          throwsA(isA<TemplateUnreadable>()),
+          reason: field,
+        );
+      }
     }
   });
 

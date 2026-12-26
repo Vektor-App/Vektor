@@ -4407,7 +4407,6 @@
   },
   "statementTrialBalanceOff": "Do not read the balance",
   "statementTrialAllIncomeText": "If something was spent here, change what a minus means or choose another column.",
-  "statementFormMissing": "Fill in what is marked.",
   "statementFormNothing": "Nothing is read from this file yet.",
   "statementFieldName": "Name in the list",
   "statementFieldNameHint": "For example, the name of the bank. It does not get into an exported file.",
@@ -4515,5 +4514,44 @@
       }
     }
   },
-  "statementTrialColumnsText": "If you save it, the template will read files like this one, and may not read the ones before."
+  "statementTrialColumnsText": "If you save it, the template will read files like this one, and may not read the ones before.",
+  "statementFormFields": "Fill in: {fields}.",
+  "@statementFormFields": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "statementFormFieldsMore": "Fill in: {fields} and {count} more.",
+  "@statementFormFieldsMore": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementFormOtherCurrency": "Every line is in another currency. The account is in {currency}.",
+  "@statementFormOtherCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "statementCurrencies": "Several columns have a currency",
+  "statementCurrenciesText": "Choose the column with the amounts in {currency}, the currency of the account, and the column with the currency of these amounts.",
+  "@statementCurrenciesText": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "statementFormMore": "More settings",
+  "statementPageWide": "The table is wider than the screen: move it sideways to see the rest.",
+  "statementFieldBalanceSeen": "The file seems to have a column of the balance. With it the app finds lines whose cells have moved."
 }

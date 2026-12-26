@@ -333,13 +333,3 @@ Future<void> walkStatement(
   await app.waitFor(find.text(texts.statementAlreadyText));
   await check('already');
 }
-
-/// Leaves the form of a template without saving it.
-Future<void> leaveForm(AppHarness app) async {
-  await app.tester.pumpAndSettle();
-  await app.tap(find.byTooltip('Back'));
-  await app.waitFor(find.text('Leave the form?'));
-  await app.tester.pumpAndSettle();
-  await app.tap(find.text('Leave'));
-  await app.tester.pumpAndSettle();
-}

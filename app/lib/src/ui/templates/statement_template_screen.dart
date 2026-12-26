@@ -14,6 +14,7 @@ import '../../parse/statement_trial.dart';
 import '../app_card.dart';
 import '../chip.dart';
 import '../command_form.dart';
+import '../control.dart';
 import '../done_message.dart';
 import '../import/statement_text.dart';
 import '../labeled_field.dart';
@@ -22,6 +23,7 @@ import '../screen_layout.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import '../whole_words.dart';
 import 'delete_template_screen.dart';
 import 'export_screen.dart';
 import 'page_columns.dart';
@@ -117,6 +119,11 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
   /// Of the fields that are to be made from the file anew.
   StatementFileType? _newType;
 
+  /// What was not filled in when the file was opened, with the name. It stays
+  /// at the top when it is: what somebody types in does not move.
+  late final _asked = {StatementPart.name, ..._partsToFill};
+  var _hasMore = false;
+
   /// What is wrong in the text. Then [_fields] are the last right ones.
   String? _jsonError;
   String? _savedId;
@@ -178,6 +185,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
       _isOld = false;
       setState(() => _isReading = true);
       final type = _newType;
+      final isNew = type != null || _tried == null;
       _newType = null;
       final tried = await tryStatement(
         widget.parser,
@@ -197,6 +205,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
 
         _fields = {...fields, 'name': ?_fields['name']};
         if (type != null) _show();
+        if (isNew) _asked.addAll(_partsToFill);
       });
     }
   }
@@ -299,25 +308,93 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
       ? texts.templateNew
       : statementTemplateName(widget.template!);
 
+  Set<String> get _wrong => {
+    if (widget.id == null && _fields['name'] == null) 'name',
+    ...wrongFields(_fields),
+  };
+
+  bool get _isPdf => _fields['fileType'] == StatementFileType.pdf.name;
+
+  Set<StatementPart> get _partsToFill {
+    final wrong = _wrong;
+
+    return {
+      for (final part in StatementPart.values)
+        if (part.fields.intersection(wrong).isNotEmpty) part,
+      // A table without a header is known by the name of its file.
+      if (wrong.contains('header') && !_isPdf) StatementPart.fileName,
+      if (_hasCurrencies) StatementPart.currency,
+      if (_isOtherType) StatementPart.type,
+    };
+  }
+
+  /// Which of them belongs to the amount nobody has said yet.
+  bool get _hasCurrencies =>
+      (_tried?.trial?.hasCurrencies ?? false) && _fields['currency'] == null;
+
+  bool get _isOtherType {
+    final types = _tried?.trial?.types ?? const [];
+
+    return types.isNotEmpty &&
+        types.every((type) => type.name != _fields['fileType']);
+  }
+
   /// Null when it can be saved.
   String? _missing(AppLocalizations texts) {
     if (_jsonError case final error?) return error;
 
-    final wrong = wrongFields(_fields);
-    if (widget.id == null && _fields['name'] == null) wrong.add('name');
+    final wrong = _wrong;
     // Only a file tells it.
     final needsFile = wrong.remove('columnCount') && _sample == null;
 
     return wrong.isNotEmpty
-        ? texts.statementFormMissing
+        ? _missingFields(texts, wrong)
         : needsFile
         ? texts.statementFormSample
         : _isReading
         ? texts.sampleReading
         : _sample != null && !_isRead
-        ? texts.statementFormNothing
+        ? _nothingRead(texts)
         : null;
   }
+
+  static const _mostNames = 3;
+
+  /// In the order of the form.
+  String _missingFields(AppLocalizations texts, Set<String> wrong) {
+    final fields = {
+      for (final part in StatementPart.values)
+        ...part.fields.where(wrong.contains),
+      ...wrong,
+    };
+    final names = fields
+        .take(_mostNames)
+        .map((field) => statementFieldName(texts, field, isPdf: _isPdf))
+        .join(', ');
+
+    return fields.length > _mostNames
+        ? texts.statementFormFieldsMore(names, fields.length - _mostNames)
+        : texts.statementFormFields(names);
+  }
+
+  String _nothingRead(AppLocalizations texts) {
+    final unparsed = _tried?.trial?.statement?.unparsed ?? const [];
+
+    return unparsed.isNotEmpty &&
+            unparsed.every(
+              (line) => line.reason == UnparsedReason.otherCurrency,
+            )
+        ? texts.statementFormOtherCurrency(_sample!.currency.code)
+        : texts.statementFormNothing;
+  }
+
+  /// How much is read, seen wherever something is chosen.
+  String? _count(AppLocalizations texts) =>
+      switch (_isReading ? null : _tried?.trial?.statement) {
+        null => null,
+        ParsedStatement(:final lines, :final unparsed) =>
+          texts.statementTrialCount(lines.length, unparsed.length),
+      };
 
   bool get _isRead => switch (_tried?.trial?.statement) {
     null => false,
@@ -325,13 +402,20 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _buildForm(
+      context,
+      isWide: constraints.maxWidth >= ScreenLayout.twoColumnsFrom,
+    ),
+  );
+
+  Widget _buildForm(BuildContext context, {required bool isWide}) {
     final texts = AppLocalizations.of(context);
     final StatementTemplateScreen(:data, :id) = widget;
-    final sample = _sample;
-    final trial = _tried?.trial;
     final missing = _missing(texts);
+    final count = _count(texts);
     final template = missing == null ? statementTemplateOf(_fields) : null;
+    final read = _buildRead();
 
     return CommandForm(
       data: data,
@@ -339,7 +423,10 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
           ? null
           : (commandId) =>
                 SaveTemplate(commandId, templateId: id, template: template),
-      missing: missing,
+      missing: missing == null ? null : [?count, missing].join('\n'),
+      note: count,
+      isLong: true,
+      side: isWide ? read : const [],
       send: (command) async => _savedId = await data.saveTemplate(
         command as SaveTemplate,
         // A file is not kept.
@@ -367,104 +454,191 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
           ? WarningBlock(tone: Tone.bad, title: texts.templateGone)
           : null,
       onDone: () => closeWith(context, texts.templateSaved, _savedId),
-      secondary: ({required mayBeApplied}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextButton(
-            onPressed: mayBeApplied || template == null
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ExportScreen(template: template),
-                    ),
-                  ),
-            child: Text(texts.templateExport),
-          ),
-          if (id != null)
-            TextButton(
-              onPressed: mayBeApplied ? null : _handleDelete,
-              child: Text(texts.templateDelete),
-            ),
-        ],
-      ),
       builder: (_, _) => [
-        Wrap(
-          spacing: AppSpace.inline,
-          children: [
-            Chip(
-              label: texts.templateForm,
-              isSelected: !_isText,
-              // It cannot show what is wrong in the text.
-              onTap: _jsonError == null
-                  ? () => _handleTab(isText: false)
-                  : null,
-            ),
-            Chip(
-              label: texts.templateText,
-              isSelected: _isText,
-              // A field that is not filled in has no text.
-              onTap: _isText
-                  ? () {}
-                  : statementTemplateOf(_fields) == null
-                  ? null
-                  : () => _handleTab(isText: true),
-            ),
-          ],
-        ),
-        if (_jsonError != null) Text(texts.templateTextFirst),
-        if (_isText)
-          AppCard(
-            child: LabeledField(
-              label: texts.templateJson,
-              controller: _json,
-              hint: texts.statementJsonHint,
-              error: _jsonError,
-              maxLines: 12,
-              isVerbatim: true,
-              keyboardType: TextInputType.multiline,
-              onChanged: _handleJson,
-            ),
-          ),
-        StatementTrialCard(
-          trial: trial,
-          failure: _tried?.failure,
-          fileName: sample?.fileName,
-          today: sample?.today,
-          isReading: _isReading,
-          columnsWere: id == null ? null : widget.template!.columnCount,
-          onAnother: _handleSample,
-          onBalanceOff: _handleBalanceOff,
-        ),
-        if (!_isText)
-          if ((sample, trial?.page)
-              case (final sample?, (:final file, :final page, :final top))
-              when _fields['fileType'] == StatementFileType.pdf.name)
-            PageColumns(
-              page: (sample.unpacked.files[file] as PdfFile).pages[page],
-              top: top,
-              columns: trial!.columns,
-              fields: _fields,
-              onChanged: _change,
-            ),
-        if (!_isText)
-          StatementTemplateFields(
-            input: _input,
-            fields: _fields,
-            trial: trial,
-            sampleName: sample?.fileName,
-            isNameNeeded: id == null,
-            onName: _handleName,
-            onType: _handleType,
-            onChanged: _change,
+        if (_isText) ...[
+          if (!isWide) ...read,
+          ..._buildText(texts, template),
+        ] else
+          ..._buildFields(texts, template, isWide ? const [] : read),
+        if (id != null)
+          TextButton(
+            onPressed: _handleDelete,
+            child: Text(texts.templateDelete),
           ),
       ],
     );
   }
 
+  /// What the file gives, and where its columns are.
+  List<Widget> _buildRead() {
+    final sample = _sample;
+    final trial = _tried?.trial;
+
+    return [
+      StatementTrialCard(
+        trial: trial,
+        failure: _tried?.failure,
+        fileName: sample?.fileName,
+        today: sample?.today,
+        isReading: _isReading,
+        columnsWere: widget.id == null ? null : widget.template!.columnCount,
+        onAnother: _handleSample,
+        onBalanceOff: _handleBalanceOff,
+      ),
+      if (!_isText)
+        if ((sample, trial?.page)
+            case (final sample?, (:final file, :final page, :final top))
+            when _isPdf)
+          PageColumns(
+            page: (sample.unpacked.files[file] as PdfFile).pages[page],
+            top: top,
+            columns: trial!.columns,
+            fields: _fields,
+            onChanged: _change,
+          ),
+    ];
+  }
+
+  /// First what the user has to say, then what the file has said: the main
+  /// columns, and the rest only when it is asked for.
+  List<Widget> _buildFields(
+    AppLocalizations texts,
+    StatementTemplate? template,
+    List<Widget> read,
+  ) {
+    final rest = [
+      for (final part in StatementPart.values)
+        if (!_asked.contains(part)) part,
+    ];
+    final main = rest.where(StatementPart.main.contains);
+    final more = rest.where((part) => !StatementPart.main.contains(part));
+    final wrong = _wrong;
+    final isOpen =
+        _hasMore ||
+        more.any((part) => part.fields.intersection(wrong).isNotEmpty);
+
+    return [
+      if (_hasCurrencies)
+        WarningBlock(
+          tone: Tone.warn,
+          title: texts.statementCurrencies,
+          text: texts.statementCurrenciesText(_sample!.currency.code),
+        ),
+      AppCard(
+        child: _buildParts([
+          for (final part in StatementPart.values)
+            if (_asked.contains(part)) part,
+        ]),
+      ),
+      ...read,
+      if (main.isNotEmpty) AppCard(child: _buildParts(main)),
+      AppCard(
+        hasRows: true,
+        child: MergeSemantics(
+          child: Semantics(
+            expanded: isOpen,
+            child: Control(
+              onTap: () => setState(() => _hasMore = !isOpen),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCard.rowPadding,
+                vertical: 6,
+              ),
+              child: Row(
+                spacing: AppSpace.inline,
+                children: [
+                  Expanded(
+                    child: WholeWords(
+                      texts.statementFormMore,
+                      style: Theme.of(context).textTheme.titleMedium!,
+                    ),
+                  ),
+                  Icon(
+                    isOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (isOpen) ...[
+        AppCard(child: _buildParts(more)),
+        ..._buildText(texts, template),
+      ],
+    ];
+  }
+
+  Widget _buildParts(Iterable<StatementPart> parts) => StatementTemplateFields(
+    parts: parts,
+    input: _input,
+    fields: _fields,
+    trial: _tried?.trial,
+    sampleName: _sample?.fileName,
+    isNameNeeded: widget.id == null,
+    onName: _handleName,
+    onType: _handleType,
+    onChanged: _change,
+  );
+
+  /// The template as a text, on the screen or in a file.
+  List<Widget> _buildText(
+    AppLocalizations texts,
+    StatementTemplate? template,
+  ) => [
+    Wrap(
+      spacing: AppSpace.inline,
+      children: [
+        Chip(
+          label: texts.templateForm,
+          isSelected: !_isText,
+          // It cannot show what is wrong in the text.
+          onTap: _jsonError == null ? () => _handleTab(isText: false) : null,
+        ),
+        Chip(
+          label: texts.templateText,
+          isSelected: _isText,
+          // A field that is not filled in has no text.
+          onTap: _isText
+              ? () {}
+              : statementTemplateOf(_fields) == null
+              ? null
+              : () => _handleTab(isText: true),
+        ),
+      ],
+    ),
+    if (_jsonError != null) Text(texts.templateTextFirst),
+    if (_isText)
+      AppCard(
+        child: LabeledField(
+          label: texts.templateJson,
+          controller: _json,
+          hint: texts.statementJsonHint,
+          error: _jsonError,
+          maxLines: 12,
+          isVerbatim: true,
+          keyboardType: TextInputType.multiline,
+          onChanged: _handleJson,
+        ),
+      ),
+    TextButton(
+      onPressed: template == null
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ExportScreen(template: template),
+              ),
+            ),
+      child: Text(texts.templateExport),
+    ),
+  ];
+
   /// Something would be lost without a question.
   bool get _isChanged =>
-      widget.id == null ||
       _jsonError != null ||
-      jsonEncode(statementTemplateOf(_fields)?.toJson()) !=
-          jsonEncode(widget.template!.toJson());
+      (widget.id == null
+          ? jsonEncode(_fields) != jsonEncode(_firstFields)
+          : jsonEncode(statementTemplateOf(_fields)?.toJson()) !=
+                jsonEncode(widget.template!.toJson()));
 }

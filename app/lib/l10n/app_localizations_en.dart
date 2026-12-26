@@ -6247,9 +6247,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'If something was spent here, change what a minus means or choose another column.';
 
   @override
-  String get statementFormMissing => 'Fill in what is marked.';
-
-  @override
   String get statementFormNothing => 'Nothing is read from this file yet.';
 
   @override
@@ -6479,4 +6476,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statementTrialColumnsText =>
       'If you save it, the template will read files like this one, and may not read the ones before.';
+
+  @override
+  String statementFormFields(String fields) {
+    return 'Fill in: $fields.';
+  }
+
+  @override
+  String statementFormFieldsMore(String fields, int count) {
+    return 'Fill in: $fields and $count more.';
+  }
+
+  @override
+  String statementFormOtherCurrency(String currency) {
+    return 'Every line is in another currency. The account is in $currency.';
+  }
+
+  @override
+  String get statementCurrencies => 'Several columns have a currency';
+
+  @override
+  String statementCurrenciesText(String currency) {
+    return 'Choose the column with the amounts in $currency, the currency of the account, and the column with the currency of these amounts.';
+  }
+
+  @override
+  String get statementFormMore => 'More settings';
+
+  @override
+  String get statementPageWide =>
+      'The table is wider than the screen: move it sideways to see the rest.';
+
+  @override
+  String get statementFieldBalanceSeen =>
+      'The file seems to have a column of the balance. With it the app finds lines whose cells have moved.';
 }

@@ -87,7 +87,8 @@ class _PageColumnsState extends State<PageColumns> {
   static const _above = 26.0;
   static const _height = 150.0;
 
-  /// Below it the texts are too small to read, then the page scrolls.
+  /// Below it, with the font of the user, the texts are too small to read: then
+  /// the page scrolls.
   static const _minScale = 1.1;
 
   /// Beside the texts, in points.
@@ -305,7 +306,11 @@ class _PageColumnsState extends State<PageColumns> {
         runs.map((run) => run.right).fold<num>(starts.last, max) + _margin,
       );
       final width = end - left;
-      final scale = max(_minScale, constraints.maxWidth / width);
+      final scale = max(
+        MediaQuery.textScalerOf(context).scale(_minScale),
+        constraints.maxWidth / width,
+      );
+      final isWider = width * scale > constraints.maxWidth + 1;
       double xOf(int index) =>
           ((_dragged?.index == index ? _dragged!.x : starts[index]) - left) *
           scale;
@@ -313,95 +318,119 @@ class _PageColumnsState extends State<PageColumns> {
           ? width * scale
           : xOf(selected + 1);
 
-      return ClipRRect(
+      final table = ClipRRect(
         borderRadius: const BorderRadius.all(AppRadius.inner),
         child: ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
-          child: SingleChildScrollView(
+          child: RawScrollbar(
             controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: width * scale,
-              height: _height * scale,
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: xOf(selected),
-                    width: max(0, right - xOf(selected)),
-                    top: 0,
-                    bottom: 0,
-                    child: ColoredBox(color: colorScheme.primaryContainer),
-                  ),
-                  for (final run in runs)
+            thumbVisibility: isWider,
+            thumbColor: colorScheme.primary,
+            radius: AppRadius.inner,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: width * scale,
+                height: _height * scale,
+                child: Stack(
+                  children: [
                     Positioned(
-                      left: (run.left - left) * scale,
-                      width: (run.right - run.left) * scale,
-                      top: (run.top - from) * scale - 2,
-                      height: (run.bottom - run.top) * scale + 4,
-                      child: FittedBox(
-                        child: Text(run.text, textScaler: TextScaler.noScaling),
-                      ),
-                    ),
-                  for (var i = 0; i < starts.length; i++)
-                    Positioned(
-                      left: i == 0 ? 0 : xOf(i - 1),
-                      width: max(0, xOf(i) - (i == 0 ? 0 : xOf(i - 1))),
+                      left: xOf(selected),
+                      width: max(0, right - xOf(selected)),
                       top: 0,
                       bottom: 0,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: i == 0
-                            ? null
-                            : () => setState(() => _selected = i - 1),
-                      ),
+                      child: ColoredBox(color: colorScheme.primaryContainer),
                     ),
-                  Positioned(
-                    left: xOf(starts.length - 1),
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          setState(() => _selected = starts.length - 1),
-                    ),
-                  ),
-                  for (var i = 0; i < starts.length; i++)
-                    Positioned(
-                      left: xOf(i) - AppSize.touchTarget / 2,
-                      width: AppSize.touchTarget,
-                      top: 0,
-                      bottom: 0,
-                      child: GestureDetector(
-                        key: ValueKey(i),
-                        behavior: HitTestBehavior.opaque,
-                        onHorizontalDragStart: (_) => setState(() {
-                          _selected = i;
-                          _dragged = (index: i, x: starts[i].toDouble());
-                        }),
-                        onHorizontalDragUpdate: (details) => setState(() {
-                          _dragged = (
-                            index: i,
-                            x: _dragged!.x + details.delta.dx / scale,
-                          );
-                        }),
-                        onHorizontalDragEnd: (_) => _handleDragEnd(),
-                        onHorizontalDragCancel: () =>
-                            setState(() => _dragged = null),
-                        child: Center(
-                          child: CustomPaint(
-                            size: Size(3, _height * scale),
-                            painter: _DashedLine(colorScheme.primary),
+                    for (final run in runs)
+                      Positioned(
+                        left: (run.left - left) * scale,
+                        width: (run.right - run.left) * scale,
+                        top: (run.top - from) * scale - 2,
+                        height: (run.bottom - run.top) * scale + 4,
+                        child: FittedBox(
+                          child: Text(
+                            run.text,
+                            textScaler: TextScaler.noScaling,
                           ),
                         ),
                       ),
+                    for (var i = 0; i < starts.length; i++)
+                      Positioned(
+                        left: i == 0 ? 0 : xOf(i - 1),
+                        width: max(0, xOf(i) - (i == 0 ? 0 : xOf(i - 1))),
+                        top: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: i == 0
+                              ? null
+                              : () => setState(() => _selected = i - 1),
+                        ),
+                      ),
+                    Positioned(
+                      left: xOf(starts.length - 1),
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () =>
+                            setState(() => _selected = starts.length - 1),
+                      ),
                     ),
-                ],
+                    for (var i = 0; i < starts.length; i++)
+                      Positioned(
+                        left: xOf(i) - AppSize.touchTarget / 2,
+                        width: AppSize.touchTarget,
+                        top: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          key: ValueKey(i),
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragStart: (_) => setState(() {
+                            _selected = i;
+                            _dragged = (index: i, x: starts[i].toDouble());
+                          }),
+                          onHorizontalDragUpdate: (details) => setState(() {
+                            _dragged = (
+                              index: i,
+                              x: _dragged!.x + details.delta.dx / scale,
+                            );
+                          }),
+                          onHorizontalDragEnd: (_) => _handleDragEnd(),
+                          onHorizontalDragCancel: () =>
+                              setState(() => _dragged = null),
+                          child: Center(
+                            child: CustomPaint(
+                              size: Size(3, _height * scale),
+                              painter: _DashedLine(colorScheme.primary),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       );
+
+      return isWider
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.inline,
+              children: [
+                table,
+                Text(
+                  AppLocalizations.of(context).statementPageWide,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            )
+          : table;
     },
   );
 }

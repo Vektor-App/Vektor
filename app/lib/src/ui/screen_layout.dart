@@ -3,13 +3,15 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'read_whole.dart';
+import 'section.dart';
 import 'theme.dart';
 import 'whole_words.dart';
 
 /// Blocks from the top and the main action at the bottom. When they do not fit,
 /// the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay above
 /// the keyboard, with [isHeld] also without one, and then the [heldActions] too.
-/// On a wide window it is a column of phone size.
+/// On a wide window it is a column of phone size, with the [side] beside it.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
@@ -19,8 +21,14 @@ class ScreenLayout extends StatelessWidget {
     this.keyboardNote,
     this.isHeld = false,
     this.heldActions = const [],
+    this.side = const [],
     super.key,
   });
+
+  /// From this width there is room for two columns: the second one is at least
+  /// as wide as a phone.
+  static const twoColumnsFrom =
+      2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
   final Widget? header;
   final List<Widget> children;
@@ -38,6 +46,9 @@ class ScreenLayout extends StatelessWidget {
   /// Those of [actions] that are under the [keyboardAction]. While the user types
   /// they are at the end of the screen: the content needs the room.
   final List<Widget> heldActions;
+
+  /// The second column. Only from [twoColumnsFrom].
+  final List<Widget> side;
 
   @override
   Widget build(BuildContext context) {
@@ -57,55 +68,89 @@ class ScreenLayout extends StatelessWidget {
         if (!held.contains(action)) action,
     ];
 
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Not `SliverFillRemaining`: it asks for the height before the
+        // layout, which the `LayoutBuilder` of a title cannot tell.
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.screenEdge,
+                vertical: AppSpace.cardPadding,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: max(
+                    0,
+                    constraints.maxHeight - 2 * AppSpace.cardPadding,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 2 * AppSpace.betweenCards,
+                  children: [
+                    _Blocks([?header, ...children]),
+                    if (rest.isNotEmpty) _Blocks(rest),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (held.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.screenEdge,
+              vertical: AppSpace.inline,
+            ),
+            // On the web a touch outside the field closes the keyboard:
+            // the button would move away from under the finger.
+            child: TextFieldTapRegion(child: _Blocks(held)),
+          ),
+      ],
+    );
+
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390, maxHeight: 844),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Not `SliverFillRemaining`: it asks for the height before the
-                // layout, which the `LayoutBuilder` of a title cannot tell.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.screenEdge,
-                        vertical: AppSpace.cardPadding,
+          child: side.isEmpty
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: Section.width,
+                    maxHeight: 844,
+                  ),
+                  child: column,
+                )
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 3 * Section.width,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: Section.width,
+                        child: ReadWhole(child: column),
                       ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: max(
-                            0,
-                            constraints.maxHeight - 2 * AppSpace.cardPadding,
+                      Expanded(
+                        child: ReadWhole(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.screenEdge,
+                                vertical: AppSpace.cardPadding,
+                              ),
+                              child: _Blocks(side),
+                            ),
                           ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          spacing: 2 * AppSpace.betweenCards,
-                          children: [
-                            _Blocks([?header, ...children]),
-                            if (rest.isNotEmpty) _Blocks(rest),
-                          ],
-                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-                if (held.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.screenEdge,
-                      vertical: AppSpace.inline,
-                    ),
-                    // On the web a touch outside the field closes the keyboard:
-                    // the button would move away from under the finger.
-                    child: TextFieldTapRegion(child: _Blocks(held)),
-                  ),
-              ],
-            ),
-          ),
         ),
       ),
     );

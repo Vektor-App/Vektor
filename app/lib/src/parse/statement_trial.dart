@@ -36,6 +36,10 @@ Set<String> wrongFields(StatementFields fields) => switch (statementTemplateOf(
     for (final field in const ['decimal', 'dateFormat', 'date', 'description'])
       if (fields[field] == null) field,
     if (fields['amount'] == null && fields['expense'] == null) 'amount',
+    if (fields['amount'] != null && fields['sign'] == null) 'sign',
+    // 0 is a column that is not chosen yet.
+    for (final field in const ['expense', 'income'])
+      if (fields[field] == 0) field,
     if (fields['header'] == null && fields['fileName'] == null) 'header',
   },
 };
@@ -58,6 +62,8 @@ class StatementTrial {
     required this.error,
     required this.isRecognized,
     required this.linesWithoutBalance,
+    required this.hasCurrencies,
+    required this.hasBalance,
   });
 
   /// The template, with what only the file tells.
@@ -83,6 +89,12 @@ class StatementTrial {
   /// How many lines are read without the column of the balance. Null: it is not
   /// in doubt.
   final int? linesWithoutBalance;
+
+  /// Several columns have a currency: each can be that of another amount.
+  final bool hasCurrencies;
+
+  /// A column that the template does not read looks like the balance.
+  final bool hasBalance;
 }
 
 /// Tries the [StatementFields] on the files of a statement. Without them it
@@ -169,6 +181,8 @@ class StatementTrialTask extends ParseTask<StatementTrial?> {
       error: error,
       isRecognized: result['isRecognized']! as bool,
       linesWithoutBalance: result['linesWithoutBalance'] as int?,
+      hasCurrencies: result['hasCurrencies']! as bool,
+      hasBalance: result['hasBalance']! as bool,
     );
   }
 
@@ -229,6 +243,8 @@ class StatementTrialTask extends ParseTask<StatementTrial?> {
       'statement': statement,
       'isRecognized': template == null || _finds(template, files, json),
       'linesWithoutBalance': without,
+      'hasCurrencies': _Layout._currencyColumns(layout._rows).length > 1,
+      'hasBalance': layout._hasOtherBalance(currency),
     };
   }
 
@@ -251,6 +267,9 @@ class StatementTrialTask extends ParseTask<StatementTrial?> {
       field == 'balance' || field == 'balanceLine';
 }
 
+/// What a row says of the balance after it.
+typedef _Counted = ({int? amount, int? balance});
+
 StatementFileType _typeOf(UnpackedFile file) => switch (file) {
   PlainFile() => StatementFileType.csv,
   PdfFile() => StatementFileType.pdf,
@@ -261,6 +280,7 @@ class _Layout {
   const _Layout(
     this.fields,
     this.columns, {
+    this._rows = const [],
     this.headers = const [],
     this._dated = 0,
     this._file,
@@ -269,6 +289,9 @@ class _Layout {
 
   final StatementFields fields;
   final List<StatementColumn> columns;
+
+  /// Those with a day, if there are any.
+  final List<StatementRow> _rows;
   final List<String> headers;
 
   /// How many rows of it have a day.
@@ -376,6 +399,7 @@ class _Layout {
         if (header == null) 'columnCount': _countOf(fields, shown),
       },
       _columnsOf(shown, at < 0 ? null : rows[at]),
+      rows: shown,
       headers: _headersIn(rows),
       dated: dated.length,
       file: file,
@@ -411,6 +435,7 @@ class _Layout {
     return _Layout(
       fields,
       _columnsOf(table, at < 1 ? null : rows[at - 1].row),
+      rows: table,
       dated: at < 0 ? 0 : table.length,
       file: file,
       place: first == null ? null : (page: first.page, top: first.top),
@@ -461,9 +486,17 @@ class _Layout {
         'encoding': encoding.name,
         'separator': best.separator.name,
         if (header == null) 'columnCount': _widthOf(dated),
-        if (days != null) ..._found(dated, days, currency, header: header),
+        if (days != null)
+          ..._found(
+            dated,
+            days,
+            currency,
+            header: header,
+            names: header?.cells ?? const [],
+          ),
       },
       _columnsOf(dated, header),
+      rows: dated,
       headers: _headersIn(rows),
       dated: days == null ? 0 : dated.length,
       file: file,
@@ -502,6 +535,12 @@ class _Layout {
             ],
             days,
             currency,
+            names:
+                cells
+                    .takeWhile((row) => !days.isIn(row.row.cells))
+                    .map((row) => row.row.cells)
+                    .lastOrNull ??
+                const [],
           ),
       },
       file,
@@ -538,11 +577,14 @@ class _Layout {
   static const _gap = 6;
 
   /// Only what is clear in the rows with a day. What can be in two columns is
-  /// left to the user: a wrong one reads other amounts without a word.
+  /// left to the user: a wrong one reads other amounts without a word. The
+  /// [names] of the columns say more than what is in them, unless two of them say
+  /// the same or the balances show that it is not so.
   static StatementFields _found(
     List<StatementRow> rows,
     _Days days,
     Currency currency, {
+    required List<String> names,
     StatementRow? header,
   }) {
     // Without the names an income can be in a column that most rows do not have.
@@ -562,6 +604,14 @@ class _Layout {
     bool isMostly(int column, bool Function(String text) test) =>
         texts(column).where(test).length * 2 > texts(column).length;
 
+    // In a row that is longer than the names each can be of another column.
+    final isNamed = _widthOf(rows) <= filledWidth(names);
+    List<int> named(RegExp name) => [
+      if (isNamed)
+        for (final (i, text) in names.indexed)
+          if (i < width && name.hasMatch(oneLine(text))) i + 1,
+    ];
+
     final daysIn = {
       for (var column = 1; column <= width; column++)
         if (column == days.column || isMostly(column, days.isDay)) column,
@@ -575,6 +625,15 @@ class _Layout {
             cell.$2 == row[days.column - 1],
       ),
     );
+    final date = switch (named(_dateName)) {
+      [] => isDayClear ? days.column : null,
+      [final column]
+          when daysIn.contains(column) &&
+              (isDayClear || !_bookedName.hasMatch(names[column - 1])) &&
+              texts(column).where(days.isDay).every(days.reads) =>
+        column,
+      _ => null,
+    };
     final rest = [
       for (var column = 1; column <= width; column++)
         if (texts(column).isNotEmpty && !daysIn.contains(column)) column,
@@ -597,33 +656,67 @@ class _Layout {
         ))
           column,
     ];
-    final amounts = <({int column, Map<int, BalanceLine> balances})>[
-      for (final column in numbers)
-        if (column <= usual &&
-            texts(column).every((text) => moneyOf(text) != null) &&
-            texts(column).any(_fraction.hasMatch) &&
-            texts(column).any((text) => moneyOf(text)!.isNegative))
-          (
-            column: column,
-            balances: {
-              for (final other in numbers)
-                if (other != column)
-                  other: ?_balanceLine([
-                    for (final row in cells)
-                      (
-                        amount: moneyOf(row[column - 1])?.minor,
-                        balance: moneyOf(row[other - 1])?.minor,
-                      ),
-                  ]),
-            },
-          ),
-    ].where((found) => found.balances.length == numbers.length - 1).toList();
-    final amount = amounts.length == 1 ? amounts.single : null;
-    final codes = [
+    // Such as `23 kr.`, which nothing here reads: the amounts can be there.
+    final likeNumbers = {
+      ...numbers,
       for (final column in rest)
-        if (texts(column).every((text) => currenciesOf(text).isNotEmpty))
-          column,
-    ];
+        if (isMostly(column, _isLikeNumber)) column,
+    };
+    final codes = _currencyColumns(rows);
+    final balances = named(_balanceName);
+    final usualCells = _usualCells(rows);
+    final whole = rows.where((row) => row.cells.length == usualCells);
+    final byName = _namedAmount(
+      cells,
+      moneyOf,
+      // In another row the minus can be of a cell that has moved.
+      isSigned: (column) =>
+          whole.length * 2 > rows.length &&
+          column <= usualCells &&
+          whole.any(
+            (row) =>
+                moneyOf(oneLine(row.cells[column - 1]))?.isNegative ?? false,
+          ),
+      numbers: numbers,
+      hasUnread: likeNumbers.any(
+        (column) =>
+            !numbers.contains(column) &&
+            isMostly(column, _markedNumber.hasMatch),
+      ),
+      balances: balances,
+      expenses: named(_expenseName),
+      incomes: named(_incomeName),
+      amounts: named(_amountName)
+          .where((column) => !codes.contains(column))
+          .where((column) => !_feeName.hasMatch(names[column - 1]))
+          .toList(),
+    );
+    final amounts =
+        <({int column, Map<int, BalanceLine> balances})>[
+              for (final column in numbers)
+                if (column <= usual &&
+                    !balances.contains(column) &&
+                    texts(column).every((text) => moneyOf(text) != null) &&
+                    texts(column).any(_fraction.hasMatch) &&
+                    texts(column).any((text) => moneyOf(text)!.isNegative))
+                  (
+                    column: column,
+                    balances: {
+                      for (final other in likeNumbers)
+                        if (other != column)
+                          other: ?_balanceLine([
+                            for (final row in cells)
+                              (
+                                amount: moneyOf(row[column - 1])?.minor,
+                                balance: moneyOf(row[other - 1])?.minor,
+                              ),
+                          ]),
+                    },
+                  ),
+            ]
+            .where((found) => found.balances.length == likeNumbers.length - 1)
+            .toList();
+    final amount = amounts.length == 1 ? amounts.single : null;
     final words = [
       for (final column in rest)
         if (!codes.contains(column) &&
@@ -631,24 +724,284 @@ class _Layout {
             texts(column).any(_letters.hasMatch))
           column,
     ];
+    final descriptions = switch (named(_descriptionName)) {
+      [] => words.length == 1 && words.single <= usual ? words : null,
+      [final column] when words.contains(column) => [column],
+      _ => null,
+    };
 
     return {
       'decimal': ?decimal?.name,
       'dateFormat': ?days.format,
-      if (isDayClear) 'date': days.column,
-      if (words.length == 1 && words.single <= usual) 'description': words,
-      if (amount != null) ...{
-        'amount': amount.column,
-        'sign': AmountSign.minusIsExpense.name,
-      },
+      'date': ?date,
+      'description': ?descriptions,
+      // Of which currency an amount is only the user knows then.
+      if (codes.length < 2)
+        if (byName != null)
+          ...byName
+        else if (amount != null) ...{
+          'amount': amount.column,
+          'sign': AmountSign.minusIsExpense.name,
+          if (amount.balances.entries.singleOrNull
+              case MapEntry(:final key, :final value)?) ...{
+            'balance': key,
+            'balanceLine': value.name,
+          },
+        },
       if (codes.length == 1 && codes.single <= usual) 'currency': codes.single,
-      if (amount?.balances.entries.singleOrNull
-          case MapEntry(:final key, :final value)?) ...{
-        'balance': key,
-        'balanceLine': value.name,
-      },
     };
   }
+
+  /// The fields of the amount and of the balance that the names of the columns
+  /// say. Null when no name says it, empty when two do or the balances show that
+  /// it is not so.
+  static StatementFields? _namedAmount(
+    List<List<String>> cells,
+    Money? Function(String text) moneyOf, {
+    required bool Function(int column) isSigned,
+    required List<int> numbers,
+    required bool hasUnread,
+    required List<int> balances,
+    required List<int> expenses,
+    required List<int> incomes,
+    required List<int> amounts,
+  }) {
+    final hasTwo = expenses.isNotEmpty || incomes.isNotEmpty;
+    // "Debit amount" is not one more amount.
+    final sums = amounts
+        .where((column) => !expenses.contains(column))
+        .where((column) => !incomes.contains(column));
+    if (!hasTwo && sums.isEmpty) return null;
+
+    final columns = [...sums, ...expenses, ...incomes];
+    if (hasTwo
+        ? sums.isNotEmpty ||
+              expenses.length != 1 ||
+              incomes.length != 1 ||
+              expenses.single == incomes.single
+        : columns.length != 1) {
+      return const {};
+    }
+
+    int? minorIn(List<String> row, int column) =>
+        moneyOf(row[column - 1])?.minor;
+    int? amountOf(List<String> row) {
+      if (!hasTwo) return minorIn(row, columns.single);
+
+      return _ofTwo([
+        for (final column in columns)
+          row[column - 1].isEmpty ? 0 : minorIn(row, column),
+      ]);
+    }
+
+    List<_Counted> counted(int? Function(List<String>) amountOf, int balance) =>
+        [
+          for (final row in cells)
+            (amount: amountOf(row), balance: minorIn(row, balance)),
+        ];
+    bool isWrong(int column) =>
+        balances.contains(column) ||
+        !numbers.contains(column) &&
+            cells.any((row) => row[column - 1].isNotEmpty) ||
+        // Of another currency, when another column can have that of the account.
+        numbers.any((other) => ![...columns, ...balances].contains(other)) &&
+            cells.any(
+              (row) =>
+                  minorIn(row, column) == null &&
+                  _letters.hasMatch(row[column - 1]),
+            ) ||
+        // It is a balance itself.
+        numbers.any(
+          (other) =>
+              !columns.contains(other) &&
+              _isChangedBy(counted((row) => minorIn(row, other), column)),
+        );
+    final shown = [
+      for (final balance in balances)
+        (
+          isSame: _follow(counted(amountOf, balance)),
+          isOpposite: _follow(_opposite(counted(amountOf, balance))),
+        ),
+    ];
+    bool hasMinus(int column) =>
+        cells.any((row) => (minorIn(row, column) ?? 0) < 0);
+    if (columns.any(isWrong) ||
+        // These can be the amounts, and nothing checks the name then.
+        hasUnread ||
+        hasTwo && hasMinus(incomes.single) ||
+        shown.isNotEmpty &&
+            shown.every(
+              (shown) =>
+                  shown.isSame == false &&
+                  (hasTwo || shown.isOpposite == false),
+            )) {
+      return const {};
+    }
+
+    final lines = {
+      for (final column in balances.isEmpty ? numbers : balances)
+        if (!columns.contains(column))
+          column: ?_balanceLine(counted(amountOf, column)),
+    };
+
+    return {
+      if (hasTwo) ...{
+        'expense': expenses.single,
+        'income': incomes.single,
+      } else ...{
+        'amount': columns.single,
+        if (isSigned(columns.single) &&
+            !shown.any((shown) => shown.isOpposite == true))
+          'sign': AmountSign.minusIsExpense.name,
+      },
+      if (balances.length < 2)
+        if (lines.entries.singleOrNull
+            case MapEntry(:final key, :final value)?) ...{
+          'balance': key,
+          'balanceLine': value.name,
+        },
+    };
+  }
+
+  /// Of the column of the expenses and that of the incomes, 0 for an empty cell.
+  static int? _ofTwo(List<int?> minors) => switch (minors) {
+    [final int expense, final int income] =>
+      expense == 0 ? income : 0 - expense.abs(),
+    _ => null,
+  };
+
+  static List<_Counted> _opposite(List<_Counted> rows) => [
+    for (final (:amount, :balance) in rows)
+      (amount: amount == null ? null : 0 - amount, balance: balance),
+  ];
+
+  /// By its name, or because it changes by the amounts that the [fields] say.
+  bool _hasOtherBalance(Currency currency) {
+    if (fields['balance'] != null || fields['balanceAfter'] != null) {
+      return false;
+    }
+    if (columns.any((column) => _balanceName.hasMatch(column.name))) {
+      return true;
+    }
+
+    final decimal = DecimalSign.values.asNameMap()[fields['decimal']];
+    final amounts = switch (fields) {
+      {'amount': final int column} => [column],
+      {'expense': final int expense, 'income': final int income} => [
+        expense,
+        income,
+      ],
+      _ => const <int>[],
+    };
+    if (decimal == null || amounts.isEmpty || amounts.any((i) => i < 1)) {
+      return false;
+    }
+
+    String cell(StatementRow row, int column) =>
+        column <= row.cells.length ? row.cells[column - 1] : '';
+    int? minorIn(StatementRow row, int column) =>
+        statementAmount(cell(row, column), currency, decimal).money?.minor;
+
+    return Iterable<int>.generate(
+      columns.length,
+      (i) => i + 1,
+    ).where((column) => !amounts.contains(column)).any((column) {
+      final rows = [
+        for (final row in _rows)
+          (
+            amount: amounts.length == 1
+                ? minorIn(row, amounts.single)
+                : _ofTwo([
+                    for (final amount in amounts)
+                      oneLine(cell(row, amount)).isEmpty
+                          ? 0
+                          : minorIn(row, amount),
+                  ]),
+            balance: minorIn(row, column),
+          ),
+      ];
+
+      return _follow(rows) == true || _follow(_opposite(rows)) == true;
+    });
+  }
+
+  /// The balances change by the amounts, whatever sign these have. Not in every
+  /// row: one can have moved cells.
+  static bool _isChangedBy(List<_Counted> rows) {
+    bool isMostly(Iterable<_Counted> rows) {
+      var same = 0;
+      var other = 0;
+      int? last;
+
+      for (final (:amount, :balance) in rows) {
+        if (last != null && balance != null && amount != null && amount != 0) {
+          (balance - last).abs() == amount.abs() ? same++ : other++;
+        }
+        last = balance;
+      }
+
+      return same > 0 && same >= other;
+    }
+
+    return isMostly(rows) || isMostly(rows.reversed);
+  }
+
+  /// Whether each balance that is there is the one before it with the amounts
+  /// between them, from the first row or from the last. Null when nothing shows
+  /// it.
+  static bool? _follow(List<_Counted> rows) {
+    bool? isShown(Iterable<_Counted> rows) {
+      bool? isShown;
+      int? last;
+      int? sum = 0;
+
+      for (final (:amount, :balance) in rows) {
+        sum = sum == null || amount == null ? null : sum + amount;
+        if (balance == null) continue;
+
+        if (last != null && sum != null) {
+          if (last + sum != balance) return false;
+          if (sum != 0) isShown = true;
+        }
+        last = balance;
+        sum = 0;
+      }
+
+      return isShown;
+    }
+
+    final fromFirst = isShown(rows);
+    final fromLast = isShown(rows.reversed);
+
+    return fromFirst == true || fromLast == true
+        ? true
+        : fromFirst == false && fromLast == false
+        ? false
+        : null;
+  }
+
+  /// Those with only the names of currencies.
+  static List<int> _currencyColumns(List<StatementRow> rows) => [
+    for (var i = 0; i < _fullWidthOf(rows); i++)
+      if ([
+            for (final row in rows)
+              if (i < row.cells.length)
+                if (oneLine(row.cells[i]) case final text when text.isNotEmpty)
+                  currenciesOf(text).isNotEmpty,
+          ]
+          case final found
+          when found.where((isOne) => isOne).length * 2 > found.length)
+        i + 1,
+  ];
+
+  /// It begins with a digit, also after a sign and a currency.
+  static bool _isLikeNumber(String text) =>
+      switch (_numberStart.firstMatch(text)) {
+        null => false,
+        final start =>
+          !_time.hasMatch(text) &&
+              (start[1]!.isEmpty || currenciesOf(start[1]!).isNotEmpty),
+      };
 
   /// Null when both are there, or none.
   static DecimalSign? _decimalOf(List<String> texts) {
@@ -663,8 +1016,8 @@ class _Layout {
 
   /// Where the newest balance is, when each balance is the one before it with
   /// the amount. Null when it is not so, or when no amount shows it.
-  static BalanceLine? _balanceLine(List<({int? amount, int? balance})> rows) {
-    bool follow(Iterable<({int? amount, int? balance})> rows) {
+  static BalanceLine? _balanceLine(List<_Counted> rows) {
+    bool follow(Iterable<_Counted> rows) {
       var isShown = false;
       int? last;
       for (final (:amount, :balance) in rows) {
@@ -839,6 +1192,8 @@ class _Days {
         StatementDates(format, _lastDay),
   ];
 
+  bool reads(String text) => _dates.read(text) != null;
+
   bool isIn(List<String> cells) =>
       column <= cells.length && _dates.read(cells[column - 1]) != null;
 
@@ -886,4 +1241,42 @@ class _Days {
 final _lastDay = LocalDate(9999, 12, 31);
 final _letters = RegExp(r'\p{L}', unicode: true);
 final _onlyNumber = RegExp(r'^[+\-−–]?[\d.,/  -]+$');
+final _numberStart = RegExp(r'^[+\-−–]? ?([^\d\s+\-−–]*) ?[+\-−–]? ?\d');
+
+/// `23 kr.`
+final _markedNumber = RegExp(r"^[+\-−–]?[\d.,'’ ]*\d[^\d:]{1,5}$");
+final _time = RegExp(r'^\d{1,2}:\d{2}');
 final _fraction = RegExp(r'([.,])\d{2}(?!\d|[.,])');
+
+final _dateName = _name('дата|date');
+
+/// Not the day of the purchase.
+final _bookedName = _name(
+  'проводки|обработки|валютирования|'
+  'value|posting|posted|booking|booked|processing|processed',
+);
+final _descriptionName = _name(
+  'описание|назначение|детали|контрагент|получатель|'
+  'description|details|merchant|payee|narrative',
+);
+final _amountName = _name('сумма|amount');
+final _feeName = _name(
+  'комиссия|комиссии|налог|налога|кэшбэк|кэшбэка|бонус|бонусов|'
+  r'fees?|commission|tax|cashback|bonus',
+);
+final _expenseName = _name(
+  'дебет|расход|расходы|списание|списания|списано|'
+  r'debits?|withdrawals?|expenses?|(?:paid|money) out',
+);
+final _incomeName = _name(
+  'кредит|приход|поступление|поступления|зачисление|зачисления|зачислено|'
+  r'credits?|deposits?|income|(?:paid|money) in',
+);
+final _balanceName = _name('остаток|баланс|сальдо|balance');
+
+/// One of the [words], not a part of another one.
+RegExp _name(String words) => RegExp(
+  '(?:^|\\P{L})(?:$words)(?!\\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);

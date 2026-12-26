@@ -118,12 +118,12 @@ void main() {
         ),
         (
           'two columns have expenses',
-          ['Date;Text;Original;Amount', '2026-12-01;Shop;-4.00;-1.00'],
+          ['Date;Text;Original;Value', '2026-12-01;Shop;-4.00;-1.00'],
           'amount',
         ),
         (
           'no amount has a minus',
-          ['Date;Text;Amount', '2026-12-01;Shop;1.00'],
+          ['Date;Text;Value', '2026-12-01;Shop;1.00'],
           'amount',
         ),
         (
@@ -133,13 +133,17 @@ void main() {
         ),
         (
           'the only column with a minus is the balance',
-          [_header, '2026-12-01;A;23.60;-123.60', '2026-12-02;B;8.10;-131.70'],
+          [
+            'Date;Text;Value;Total',
+            '2026-12-01;A;23.60;-123.60',
+            '2026-12-02;B;8.10;-131.70',
+          ],
           'amount',
         ),
         (
           'the only column with a minus is a fee',
           [
-            'Date;Text;Amount;Fee',
+            'Date;Text;Value;Fee',
             '2026-12-01;A;23.60;0.00',
             '2026-12-02;B;8.10;-0.50',
           ],
@@ -147,21 +151,17 @@ void main() {
         ),
         (
           'the fee has decimals and the amount has none',
-          ['Date;Text;Amount;Fee', '2026-12-01;A;-23;-0.50'],
+          ['Date;Text;Value;Fee', '2026-12-01;A;-23;-0.50'],
           'amount',
         ),
         (
           'the amounts are in another currency',
-          ['Date;Text;Original;Amount', '2026-12-01;A;-4.00 PLN;-1.00'],
+          ['Date;Text;Original;Value', '2026-12-01;A;-4.00 PLN;-1.00'],
           'amount',
         ),
         (
           'the incomes are in a column of their own',
-          [
-            'Date;Text;Debit;Credit',
-            '2026-12-01;A;-5.00;',
-            '2026-12-02;B;;7.00',
-          ],
+          ['Date;Text;Out;In', '2026-12-01;A;-5.00;', '2026-12-02;B;;7.00'],
           'amount',
         ),
         (
@@ -171,7 +171,7 @@ void main() {
         ),
         (
           'the day of the purchase and the one of the booking',
-          ['Date;Booked;Text;Amount', '2026-12-01;2026-12-03;A;-1.00'],
+          ['Day;Booked;Text;Amount', '2026-12-01;2026-12-03;A;-1.00'],
           'date',
         ),
         (
@@ -183,6 +183,16 @@ void main() {
             '2026-12-01;Shop 5;-1.00;gift',
           ],
           'description',
+        ),
+        (
+          'the amounts are written in a way that is not read',
+          ['Date;Text;Value;Total', '2026-12-01;Shop;23 kr.;-123.00'],
+          'amount',
+        ),
+        (
+          'the amounts have a dash and no minus',
+          ['Date;Text;Value;Total', '2026-12-01;Shop;23.-;-123.00'],
+          'amount',
         ),
         (
           'the balance does not follow',
@@ -203,6 +213,227 @@ void main() {
       }
     });
 
+    test('are those that the names of the columns say', () async {
+      const signed = {'sign': 'minusIsExpense'};
+      for (final (header, rows, fields) in [
+        // The minus alone does not say which.
+        (
+          'Дата;Описание;Категория;Комиссия;Сумма',
+          ['2026-12-01;Кафе;Еда;-0.50;-4.00'],
+          {
+            'date': 1,
+            'description': [2],
+            'amount': 5,
+            ...signed,
+          },
+        ),
+        (
+          'Posted;Date;Type;Description;Number;AMOUNT, EUR',
+          ['2026-12-03;2026-12-01;Card;Cafe;100200;-4.00'],
+          {
+            'date': 2,
+            'description': [4],
+            'amount': 6,
+            ...signed,
+          },
+        ),
+        (
+          'Date;Details;Amount;Balance;Limit',
+          ['2026-12-01;A;-1.00;9.00;500.00', '2026-12-02;B;-2.00;7.00;500.00'],
+          {'amount': 3, ...signed, 'balance': 4, 'balanceLine': 'last'},
+        ),
+        (
+          'Дата;Описание;Сумма комиссии;Сумма',
+          ['2026-12-01;A;-0.50;-1.00'],
+          {'amount': 4, ...signed},
+        ),
+        // Whether they are expenses is still a question.
+        (
+          'Дата;Описание;Сумма',
+          ['2026-12-01;Кафе;4.00'],
+          {'amount': 3, 'sign': null},
+        ),
+        (
+          'Date;Details;Amount;Original',
+          ['2026-12-01;1.00;-1.00', '2026-12-02;B;2.00;-2.00'],
+          {'amount': 3, 'sign': null},
+        ),
+        (
+          'Date;Details;Amount;Original',
+          [
+            '2026-12-01;A;1.00;-1.00',
+            '2026-12-02;2.00;-2.00',
+            '2026-12-03;C;3.00;-3.00',
+          ],
+          {'amount': 3, 'sign': null},
+        ),
+        (
+          'Date;Details;Amount;Balance',
+          ['2026-12-01;A;-1.00;11.00', '2026-12-02;B;2.00;9.00'],
+          {'amount': 3, 'sign': null, 'balance': null},
+        ),
+        (
+          'Дата;Описание;Дебет;Кредит;Остаток',
+          ['2026-12-01;A;5.00;;95.00', '2026-12-02;B;;7.00;102.00'],
+          {'expense': 3, 'income': 4, 'balance': 5, 'balanceLine': 'last'},
+        ),
+        (
+          'Date;Details;Paid out;Paid in',
+          ['2026-12-01;A;5.00;0.00', '2026-12-02;B;0.00;7.00'],
+          {'expense': 3, 'income': 4, 'amount': null},
+        ),
+        (
+          'Дата;Описание;Сумма списания;Сумма зачисления',
+          ['2026-12-01;A;5.00;'],
+          {'expense': 3, 'income': 4, 'amount': null},
+        ),
+      ]) {
+        final trial = await _tryRows([header, ...rows]);
+
+        for (final MapEntry(:key, :value) in fields.entries) {
+          expect(trial.fields[key], value, reason: '$header: $key');
+        }
+      }
+    });
+
+    test('are left out when the names do not say it clearly', () async {
+      for (final (header, rows, fields) in [
+        (
+          'Дата;Описание;Сумма;Сумма в валюте счёта',
+          ['2026-12-01;A;4.00;-1.00'],
+          ['amount'],
+        ),
+        (
+          'Дата операции;Дата проводки;Описание;Сумма',
+          ['2026-12-01;2026-12-01;A;-1.00'],
+          ['date'],
+        ),
+        (
+          'Когда;Дата проводки;Описание;Сумма',
+          ['2026-12-01;2026-12-03;A;-1.00'],
+          ['date'],
+        ),
+        (
+          'Date;Details;Merchant;Amount',
+          ['2026-12-01;1234;A;-1.00'],
+          ['description'],
+        ),
+        (
+          'Date;Text;Description;Amount',
+          ['2026-12-01;A;12;-1.00'],
+          ['description'],
+        ),
+        (
+          'Date;Details;Amount;Debit;Credit',
+          ['2026-12-01;A;-1.00;1.00;'],
+          ['amount', 'expense', 'income'],
+        ),
+        ('Date;Details;Debit', ['2026-12-01;A;-1.00'], ['amount', 'expense']),
+        // The name is above the balance.
+        (
+          'Дата;Описание;Операция;Сумма',
+          ['2026-12-01;A;-5.00;-95.00', '2026-12-02;B;-7.00;-102.00'],
+          ['amount'],
+        ),
+        (
+          'Дата;Описание;Остаток;Сумма',
+          [
+            '2026-12-01;A;-5.00;-95.00',
+            '2026-12-02;B;-7.00;x',
+            '2026-12-03;C;-1.00;-103.00',
+          ],
+          ['amount', 'balance'],
+        ),
+        // The amounts have no signs, and a row has moved cells.
+        (
+          'Сумма;Операция;Описание;Дата',
+          [
+            '100.00;5.00;A;2026-12-01',
+            '-7.00;107.00;B;2026-12-02',
+            '-4.00;A;2026-12-03',
+            '-5.00;1.00;B;2026-12-04',
+          ],
+          ['amount'],
+        ),
+        // The balance counts the fee too.
+        (
+          'Date;Details;Amount;Fee;Balance',
+          ['2026-12-01;A;-1.00;0.00;9.00', '2026-12-02;B;-1.00;-0.50;7.50'],
+          ['amount', 'balance'],
+        ),
+        // The view of the bank, not that of the user.
+        (
+          'Дата;Описание;Дебет;Кредит;Остаток',
+          ['2026-12-01;A;5.00;;95.00', '2026-12-02;B;;7.00;88.00'],
+          ['expense', 'income', 'balance'],
+        ),
+        (
+          'Date;Details;Amount;Credit card',
+          ['2026-12-01;A;-1.00;*1234'],
+          ['amount'],
+        ),
+        (
+          'Дата;Описание;Приход;Расход',
+          ['2026-12-01;A;-1.00;'],
+          ['expense', 'income'],
+        ),
+        (
+          'Date;Details;Amount;Charged',
+          ['2026-12-01;A;-4.00 PLN;-1.00'],
+          ['amount'],
+        ),
+        (
+          'Date;Details;Value;Fee amount',
+          ['2026-12-01;A;1.00;-0.50'],
+          ['amount'],
+        ),
+        // Nothing checks the name: the other amounts are not read.
+        (
+          'Дата;Описание;Операция;Сумма',
+          ['2026-12-01;A;-948 kr.;29.80', '2026-12-02;B;-90 kr.;-60.20'],
+          ['amount'],
+        ),
+        // The names are of other columns.
+        (
+          'Date;Amount;Balance',
+          ['2026-12-01;-0.50;-1.00;9.00', '2026-12-02;0.00;-1.00;8.00'],
+          ['amount'],
+        ),
+      ]) {
+        final trial = await _tryRows([header, ...rows]);
+
+        for (final field in fields) {
+          expect(trial.fields, isNot(contains(field)), reason: header);
+        }
+      }
+    });
+
+    test('have no amount when several columns have a currency', () async {
+      const file = [
+        'Date;Details;Amount;Currency;Charged;Account currency',
+        '2026-12-01;A;-4.00;PLN;-1.00;EUR',
+        '2026-12-02;B;-9.00;EUR;-9.00;EUR',
+      ];
+      final trial = await _tryRows(file);
+
+      expect(trial.hasCurrencies, isTrue);
+      for (final field in ['amount', 'sign', 'currency']) {
+        expect(trial.fields, isNot(contains(field)));
+      }
+
+      final chosen = await _tryRows(
+        file,
+        fields: {
+          ...trial.fields,
+          'amount': 5,
+          'sign': 'minusIsExpense',
+          'currency': 6,
+        },
+      );
+      expect(_minors(chosen), [-100, -900]);
+      expect((await _tryRows([_header, ..._rows])).hasCurrencies, isFalse);
+    });
+
     test('of the tables of other systems', () async {
       final polish = await _try(_fixture('windows1250.csv'), currency: 'PLN');
       expect(polish.fields, containsPair('encoding', 'windows1250'));
@@ -220,8 +451,9 @@ void main() {
         'Дебет',
         'Кредит',
       ]);
-      // Which of the two columns has the expenses is not clear.
-      expect(wrongFields(ukrainian.fields), {'amount'});
+      expect(ukrainian.fields, containsPair('expense', 3));
+      expect(ukrainian.fields, containsPair('income', 4));
+      expect(_minors(ukrainian), [-4500, 120050]);
 
       for (final (separator, name) in [(',', 'comma'), ('\t', 'tab')]) {
         final trial = await _tryRows([
@@ -378,6 +610,37 @@ void main() {
     expect(trial.linesWithoutBalance, 4);
   });
 
+  test('reads an amount that ends with a dash', () async {
+    final trial = await _tryRows([
+      'Date;Text;Amount',
+      '2026-12-01;Shop;-23.-',
+      "2026-12-01;Shop;-1'200.–",
+      '2026-12-01;Shop;-5.50',
+    ]);
+
+    expect(_minors(trial), [-2300, -120000, -550]);
+  });
+
+  test('says that a column looks like the balance', () async {
+    final fields = {
+      ...(await _tryRows([_header, ..._rows])).fields,
+      'header': 'Date;Text;Amount;Total',
+    };
+    final without = {...fields}
+      ..removeWhere((field, _) => field == 'balance' || field == 'balanceLine');
+    Future<bool> says(StatementFields fields, String last) async =>
+        (await _tryRows([
+          '${fields['header']}',
+          ..._rows.take(2),
+          last,
+        ], fields: fields)).hasBalance;
+
+    expect(await says(without, _rows.last), isTrue);
+    expect(await says({...without, 'header': _header}, 'x'), isTrue);
+    expect(await says(fields, _rows.last), isFalse);
+    expect(await says(without, '2026-12-02;Salary;10.00;5.00'), isFalse);
+  });
+
   test('says that the template is for another file', () async {
     final fields = (await _tryRows([_header, ..._rows])).fields;
 
@@ -403,6 +666,32 @@ void main() {
   });
 }
 
+/// By what is in the column, also names that say nothing.
+const _names = {
+  'Date': ['Date', 'Дата операции', 'Day'],
+  'Booked': ['Booked', 'Дата проводки', 'Value date'],
+  'Text': ['Text', 'Описание', 'Details'],
+  'Kind': ['Kind', 'Тип', 'Description'],
+  'Amount': ['Amount', 'Сумма', 'Value', 'Сумма в валюте счёта'],
+  'Debit': ['Debit', 'Дебет', 'Out', 'Сумма списания'],
+  'Credit': ['Credit', 'Кредит', 'In', 'Сумма зачисления'],
+  'Fee': ['Fee', 'Комиссия', 'Сумма комиссии'],
+  'Original': ['Original', 'Сумма операции', 'Amount in currency'],
+  'Number': ['Number', 'Номер'],
+  'Balance': ['Balance', 'Остаток', 'Total'],
+  'Note': ['Note', 'Комментарий'],
+};
+
+/// Names of another column.
+const _deceptive = {
+  'Amount': ['Остаток', 'Операция'],
+  'Balance': ['Сумма', 'Amount'],
+  'Debit': ['Credit', 'Приход'],
+  'Credit': ['Debit', 'Расход'],
+  'Booked': ['Date'],
+  'Number': ['Description'],
+};
+
 /// Whether the fields that the file gives are enough for a template. Then every
 /// line has the day and the amount of its row.
 bool _checkGuess(int seed) {
@@ -416,7 +705,13 @@ bool _checkGuess(int seed) {
 
   final separator = one([';', ',', '\t']);
   final hasSigns = !isRare();
-  final names = [
+  // How the bank writes 23 without a fraction.
+  final writing = isRare() ? one(['.-', '.–', ' kr.']) : null;
+  String amountText(int minor) => writing == null
+      ? money(minor)
+      : '${minor < 0 ? '-' : ''}${minor.abs() ~/ 100}$writing';
+  final count = 1 + random.nextInt(8);
+  final kinds = [
     'Date',
     'Text',
     if (isRare()) 'Booked',
@@ -428,34 +723,45 @@ bool _checkGuess(int seed) {
     if (random.nextBool()) 'Balance',
     if (isRare()) 'Note',
   ];
-  if (random.nextBool()) names.shuffle(random);
+  if (random.nextBool()) kinds.shuffle(random);
+  // Without a balance nothing shows it.
+  final isDeceptive = isRare() && count > 3 && kinds.contains('Balance');
+  final names = [
+    for (final kind in kinds)
+      one(
+        isDeceptive && _deceptive.containsKey(kind)
+            ? _deceptive[kind]!
+            : _names[kind]!,
+      ),
+  ];
   final hasHeader = random.nextInt(3) > 0;
   // Two separators at the end of a row without names are not read: a cell can
   // have moved.
-  final end = !hasHeader && const {'Note', 'Fee', 'Credit'}.contains(names.last)
+  final end = !hasHeader && const {'Note', 'Fee', 'Credit'}.contains(kinds.last)
       ? ''
       : one(['', separator]);
-  final count = 1 + random.nextInt(8);
   final broken = random.nextBool() ? random.nextInt(count) : null;
   final rows = <String>[];
   final expected = <int, (String, int)>{};
   var balance = minor() * 10;
 
   for (var i = 0; i < count; i++) {
-    final value = one([-1, -1, 1]) * minor();
+    final value =
+        one([-1, -1, 1]) *
+        (writing == null ? minor() : 100 * (1 + random.nextInt(999)));
     balance += value;
     final day = '2026-12-${'${1 + i}'.padLeft(2, '0')}';
     final cells = [
-      for (final name in names)
-        switch (name) {
+      for (final kind in kinds)
+        switch (kind) {
           'Date' => day,
           'Booked' =>
             '2026-12-${'${1 + i + random.nextInt(3)}'.padLeft(2, '0')}',
           'Text' => one(['Shop $i', 'Rent', '4070$i', 'Cafe 12.50']),
           'Kind' => one(['Card', 'Transfer']),
-          'Amount' => money(hasSigns ? value : value.abs()),
-          'Debit' => value > 0 ? '' : money(hasSigns ? value : -value),
-          'Credit' => value > 0 ? money(value) : '',
+          'Amount' => amountText(hasSigns ? value : value.abs()),
+          'Debit' => value > 0 ? '' : amountText(hasSigns ? value : -value),
+          'Credit' => value > 0 ? amountText(value) : '',
           'Fee' => one(['0.00', '-0.50', '']),
           'Original' => one([money(value), '${money(value)} PLN', '-4.00 PLN']),
           'Number' => '${100000 + i}',

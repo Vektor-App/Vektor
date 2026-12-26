@@ -10089,12 +10089,6 @@ abstract class AppLocalizations {
   /// **'If something was spent here, change what a minus means or choose another column.'**
   String get statementTrialAllIncomeText;
 
-  /// No description provided for @statementFormMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Fill in what is marked.'**
-  String get statementFormMissing;
-
   /// No description provided for @statementFormNothing.
   ///
   /// In en, this message translates to:
@@ -10496,6 +10490,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you save it, the template will read files like this one, and may not read the ones before.'**
   String get statementTrialColumnsText;
+
+  /// No description provided for @statementFormFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in: {fields}.'**
+  String statementFormFields(String fields);
+
+  /// No description provided for @statementFormFieldsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in: {fields} and {count} more.'**
+  String statementFormFieldsMore(String fields, int count);
+
+  /// No description provided for @statementFormOtherCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Every line is in another currency. The account is in {currency}.'**
+  String statementFormOtherCurrency(String currency);
+
+  /// No description provided for @statementCurrencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Several columns have a currency'**
+  String get statementCurrencies;
+
+  /// No description provided for @statementCurrenciesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the column with the amounts in {currency}, the currency of the account, and the column with the currency of these amounts.'**
+  String statementCurrenciesText(String currency);
+
+  /// No description provided for @statementFormMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More settings'**
+  String get statementFormMore;
+
+  /// No description provided for @statementPageWide.
+  ///
+  /// In en, this message translates to:
+  /// **'The table is wider than the screen: move it sideways to see the rest.'**
+  String get statementPageWide;
+
+  /// No description provided for @statementFieldBalanceSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'The file seems to have a column of the balance. With it the app finds lines whose cells have moved.'**
+  String get statementFieldBalanceSeen;
 }
 
 class _AppLocalizationsDelegate

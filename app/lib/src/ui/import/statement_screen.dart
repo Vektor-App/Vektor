@@ -404,16 +404,22 @@ class _StatementScreenState extends State<StatementScreen> {
             ),
           ],
         );
+      // No template can read it.
+      case TemplateNeeded() when hasNoText:
+        return screen(
+          [
+            WarningBlock(
+              tone: Tone.bad,
+              title: texts.statementSampleNoText,
+              text: texts.statementSampleNoTextHint,
+            ),
+          ],
+          [another],
+        );
       case TemplateNeeded():
         return screen(
           [
             ?refusal,
-            if (hasNoText)
-              WarningBlock(
-                tone: Tone.bad,
-                title: texts.statementSampleNoText,
-                text: texts.statementSampleNoTextHint,
-              ),
             WarningBlock(
               tone: Tone.warn,
               title: texts.statementNoTemplate,

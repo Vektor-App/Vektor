@@ -22,10 +22,6 @@ import '../whole_words.dart';
 import 'statement_text.dart';
 import 'statement_unread.dart';
 
-/// The list beside the rest: it is at least as wide as a phone.
-const _twoColumnsFrom =
-    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
-
 typedef AccountBalance = ({Money now, LocalDate day});
 
 /// What is in the statement, and what the import would do with every line of it.
@@ -128,7 +124,7 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
 
     return LayoutBuilder(
       builder: (context, constraints) =>
-          constraints.maxWidth < _twoColumnsFrom || lines.isEmpty
+          constraints.maxWidth < ScreenLayout.twoColumnsFrom || lines.isEmpty
           ? ScreenLayout(
               header: header,
               actions: isChecked ? actions : const [],

@@ -17,6 +17,15 @@ Finder choiceOf(String label) => find.descendant(
   matching: find.byType(InkWell),
 );
 
+/// Opens what the form hides: how the file is read, and the text.
+Future<void> openMore(AppHarness app) async {
+  final texts = lookupAppLocalizations(
+    Localizations.localeOf(app.tester.element(find.byType(Scaffold).last)),
+  );
+  await app.tap(find.text(texts.statementFormMore));
+  await app.tester.pumpAndSettle();
+}
+
 /// Every state of the form of a template for statements, with long texts. Calls
 /// [check] on each.
 Future<void> walkStatementTemplate(
@@ -70,6 +79,8 @@ Future<void> walkStatementTemplate(
   await tester.pumpAndSettle();
   await check('fields missing');
 
+  await openMore(app);
+  await check('more');
   await tap(choiceOf(texts.statementFieldAmount));
   await check('columns');
   final third = find.textContaining(texts.statementColumn(3));
@@ -103,6 +114,17 @@ Future<void> walkStatementTemplate(
   await tap(find.text(texts.accountLeave));
 
   await newTemplate(app, forStatements: true);
+  await pick(
+    csv([
+      '01.02.2026;Cafe;-5,00;PLN;-1,20;EUR',
+    ], header: 'Дата;Описание;Сумма;Валюта;Списано;Валюта счёта'),
+  );
+  await app.waitFor(find.text(texts.statementCurrencies));
+  await tester.pumpAndSettle();
+  await check('currencies');
+  await back();
+
+  await newTemplate(app, forStatements: true);
   await pick((
     name: 'december.pdf',
     bytes: File('test/fixtures/statements/plain.pdf').readAsBytesSync(),
@@ -115,6 +137,7 @@ Future<void> walkStatementTemplate(
   await app.waitFor(find.text(texts.statementTrialLines));
   await tester.pumpAndSettle();
   await check('page read');
+  await openMore(app);
   await tap(find.widgetWithText(Chip, texts.templateText));
   await check('text');
   await tap(find.text(texts.templateExport));

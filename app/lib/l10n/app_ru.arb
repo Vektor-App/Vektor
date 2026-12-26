@@ -1663,7 +1663,6 @@
   "statementTrialBalanceText": "{count, plural, one{Без него читается {count} строка.} few{Без него читаются {count} строки.} other{Без него читается {count} строк.}} Но тогда остаток на счёте из файла не возьмётся.",
   "statementTrialBalanceOff": "Не читать остаток",
   "statementTrialAllIncomeText": "Если здесь были расходы, измените, что означает минус, или выберите другой столбец.",
-  "statementFormMissing": "Заполните отмеченное.",
   "statementFormNothing": "Из этого файла пока ничего не прочитано.",
   "statementFieldName": "Название в списке",
   "statementFieldNameHint": "Например, название банка. В файл при выгрузке оно не попадает.",
@@ -1730,5 +1729,13 @@
   "statementJsonHint": "Форма показывает тот же шаблон. Число столбцов всегда берётся из файла.",
   "statementFormSample": "Выберите файл для примера: из него берётся число столбцов.",
   "statementTrialColumns": "{now, plural, one{В файле {now} столбец} few{В файле {now} столбца} other{В файле {now} столбцов}}, а шаблон сделан для {was}",
-  "statementTrialColumnsText": "Если сохранить, шаблон будет читать такие файлы, как этот, а прежние может не прочитать."
+  "statementTrialColumnsText": "Если сохранить, шаблон будет читать такие файлы, как этот, а прежние может не прочитать.",
+  "statementFormFields": "Заполните: {fields}.",
+  "statementFormFieldsMore": "Заполните: {fields} и ещё {count}.",
+  "statementFormOtherCurrency": "Все строки в другой валюте. Счёт – в {currency}.",
+  "statementCurrencies": "В файле несколько столбцов с валютой",
+  "statementCurrenciesText": "Выберите столбец с суммами в {currency}, валюте счёта, и столбец с валютой этих сумм.",
+  "statementFormMore": "Дополнительно",
+  "statementPageWide": "Таблица шире экрана: подвиньте её вбок, чтобы увидеть остальное.",
+  "statementFieldBalanceSeen": "Похоже, в файле есть столбец остатка. С ним приложение замечает строки, в которых съехали ячейки."
 }

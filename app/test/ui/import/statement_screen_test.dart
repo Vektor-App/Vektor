@@ -402,7 +402,10 @@ void main() {
 
     // The way to go on is open at once.
     await choose(app, csv([rows.first]), find.text('What is recognized'));
-    await leaveForm(app);
+    // Nothing is filled in yet.
+    await tester.pumpAndSettle();
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
     await app.waitFor(find.text('No template fits this file'));
     expect(find.textContaining('You have none for statements'), findsOneWidget);
@@ -432,7 +435,13 @@ void main() {
     ), find.text('There is no text in this file'));
 
     expect(find.byType(StatementTemplateScreen), findsNothing);
+    expect(find.text('No template fits this file'), findsNothing);
+    expect(find.text('Create a template'), findsNothing);
     expect(app.server.statements, isEmpty);
+
+    app.files.next = csv([rows.first]);
+    await app.tap(find.widgetWithText(FilledButton, 'Choose another file'));
+    await app.waitFor(find.text('What is recognized'));
   });
 
   testApp('a template that reads wrongly is corrected in the import', (

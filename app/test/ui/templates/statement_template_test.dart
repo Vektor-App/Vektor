@@ -81,15 +81,14 @@ void main() {
     for (final text in ['Dec 1', 'Grocery store', '-23.60', '+54.00']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.text('3 read, 0 not read'), findsOneWidget);
+    expect(find.textContaining('3 read, 0 not read'), findsNWidgets(2));
     expect(find.text('Balance on Dec 3'), findsOneWidget);
     expect(find.text('1,022.30, posted'), findsOneWidget);
-    expect(find.text(_header), findsOneWidget);
     expect(find.text('column 3, Amount'), findsOneWidget);
 
     // A name says more than the header of a table.
     expect(app.canSubmit, isFalse);
-    expect(find.text('Fill in what is marked.'), findsOneWidget);
+    expect(find.textContaining('Fill in: Name in the list.'), findsOneWidget);
     await typeIn(app, 'Name in the list', 'My bank');
     expect(app.canSubmit, isTrue);
     expect(app.server.applied, isEmpty);
@@ -208,7 +207,7 @@ void main() {
     await typeIn(app, 'Name in the list', 'My bank');
     await typeIn(app, 'Recognize by the text on page 1', 'Grocery store');
     await app.waitFor(find.textContaining(' read, '));
-    final all = tester.widget<Text>(find.textContaining(' read, ')).data!;
+    final all = tester.widget<Text>(find.textContaining(' read, ').first).data!;
 
     // One column more: what the others are does not change.
     await app.tap(find.widgetWithText(Chip, 'column 1'));
@@ -254,6 +253,7 @@ void main() {
     await app.tap(find.text('december'));
     await tester.pumpAndSettle();
 
+    await openMore(app);
     await app.tap(find.widgetWithText(Chip, 'Text'));
     await typeIn(
       app,
@@ -275,6 +275,7 @@ void main() {
     ], header: '');
     await app.tap(find.text('Choose a file'));
     await app.waitFor(find.text('2 read, 0 not read'));
+    await openMore(app);
     await app.tap(find.widgetWithText(Chip, 'Text'));
     await typeIn(
       app,
@@ -323,6 +324,7 @@ void main() {
     await app.tap(find.text('december'));
     await tester.pumpAndSettle();
     expect(app.canSubmit, isTrue);
+    await openMore(app);
     await app.tap(find.widgetWithText(Chip, 'Text'));
 
     for (final change in [
@@ -367,7 +369,10 @@ void main() {
     await app.waitFor(find.text('0 read, 1 not read'));
 
     expect(app.canSubmit, isFalse);
-    expect(find.text('Nothing is read from this file yet.'), findsOneWidget);
+    expect(
+      find.textContaining('Nothing is read from this file yet.'),
+      findsOneWidget,
+    );
   });
 
   testApp('what is changed while a file is read stays', (tester, app) async {
@@ -416,7 +421,16 @@ void main() {
     app.files.next = csv(_rows, header: _header);
     await app.tap(find.text('Choose a file'));
     await app.waitFor(find.text('december.csv'));
+    await tester.pumpAndSettle();
+
+    // The answer about the first file comes before the one about the second.
+    final next = Completer<void>();
+    runner.held = next.future;
     hold.complete();
+    await app.settle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mark the columns'), findsNothing);
+    next.complete();
 
     await app.waitFor(
       find.text('Could not read the file: the template is for another file'),
@@ -443,6 +457,7 @@ void main() {
     expect(find.textContaining('Choose a sample file:'), findsOneWidget);
 
     // Its text does not say how many columns there are either.
+    await openMore(app);
     await app.tap(find.widgetWithText(Chip, 'Text'));
     await typeIn(
       app,
@@ -470,6 +485,7 @@ void main() {
     app.server.addTemplate({..._bare, 'name': 'My bank'});
     await openTemplates(app);
     await app.tap(find.text('My bank'));
+    await openMore(app);
     await app.tap(find.text('Export to a file'));
     await tester.pumpAndSettle();
     expect(find.textContaining('My bank'), findsNothing);
@@ -543,6 +559,164 @@ void main() {
     await typeIn(app, 'Password of the file', 'пароль-1');
     await submit(app);
     await app.waitFor(find.byType(StatementTemplateScreen));
+  });
+
+  testApp('first comes what the user has to say, the rest is what the file '
+      'has said', (tester, app) async {
+    await open(
+      app,
+      csv([
+        '2026-12-01;Shop;Food;5.00',
+        '2026-12-02;Cafe;Food;6.00',
+      ], header: 'Date;Text;Kind;Amount'),
+    );
+    double topOf(Finder finder) => tester.getTopLeft(finder).dy;
+
+    expect(
+      find.text(
+        'Fill in: Name in the list, Description, An expense is written.',
+      ),
+      findsOneWidget,
+    );
+    final tops = [
+      topOf(find.text('Name in the list')),
+      topOf(find.text('An expense is written')),
+      topOf(find.text('What is recognized')),
+      topOf(find.text('Date')),
+      topOf(find.text('More settings')),
+    ];
+    expect(tops, [...tops]..sort());
+    for (final label in ['Encoding', 'Decimal sign', 'Export to a file']) {
+      expect(find.text(label), findsNothing);
+    }
+
+    // What is filled in stays where it was.
+    await app.tap(find.widgetWithText(Chip, 'without a minus'));
+    await app.waitUntil(
+      () => find
+          .text('Fill in: Name in the list, Description.')
+          .evaluate()
+          .isNotEmpty,
+    );
+    expect(
+      topOf(find.text('An expense is written')),
+      lessThan(topOf(find.text('What is recognized'))),
+    );
+
+    await openMore(app);
+    for (final label in ['Encoding', 'Decimal sign', 'Export to a file']) {
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testApp('a field that is wrong is not hidden', (tester, app) async {
+    await open(app, csv(['01/02/2026;Shop;-5.00'], header: 'Date;Text;Amount'));
+
+    expect(find.text('Date format'), findsOneWidget);
+    expect(find.text('Encoding'), findsNothing);
+  });
+
+  testApp('at the button it says why nothing can be saved', (
+    tester,
+    app,
+  ) async {
+    await open(
+      app,
+      csv(['2026-12-01;Shop;-1.00 USD'], header: 'Date;Text;Amount'),
+    );
+    await typeIn(app, 'Name in the list', 'My bank');
+    await app.tap(find.widgetWithText(Chip, 'with a minus'));
+    await app.waitFor(find.textContaining('0 read'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '0 read, 1 not read\n'
+        'Every line is in another currency. The account is in EUR.',
+      ),
+      findsOneWidget,
+    );
+    expect(app.canSubmit, isFalse);
+  });
+
+  testApp('several currencies are a question', (tester, app) async {
+    await open(
+      app,
+      csv([
+        '2026-12-01;Shop;-4.00;PLN;-1.00;EUR',
+      ], header: 'Date;Text;Amount;Currency;Charged;Account currency'),
+    );
+    await typeIn(app, 'Name in the list', 'My bank');
+
+    expect(find.text('Several columns have a currency'), findsOneWidget);
+    expect(app.canSubmit, isFalse);
+
+    await choose(app, 'Amount', 'column 5');
+    await app.tap(find.widgetWithText(Chip, 'with a minus'));
+    await app.waitFor(find.text('1 read, 0 not read'));
+    expect(find.text('Several columns have a currency'), findsOneWidget);
+
+    await choose(app, 'Currency', 'column 6');
+    await app.waitUntil(
+      () =>
+          find.text('Several columns have a currency').evaluate().isEmpty &&
+          app.canSubmit,
+    );
+    await save(app);
+    expect(saved(app), containsPair('amount', 5));
+    expect(saved(app), containsPair('currency', 6));
+  });
+
+  testApp('a column that looks like the balance is said', (tester, app) async {
+    await open(app, csv(_rows, header: _header));
+    expect(find.textContaining('seems to have a column'), findsNothing);
+
+    await app.tap(find.widgetWithText(Chip, 'do not read'));
+    await app.waitFor(find.textContaining('seems to have a column'));
+  });
+
+  testApp('only what the user has changed is asked about', (tester, app) async {
+    await open(app, csv(_rows, header: _header));
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TemplatesScreen), findsOneWidget);
+
+    await newTemplate(app, forStatements: true);
+    app.files.next = csv(_rows, header: _header);
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.byType(StatementTemplateScreen));
+    await typeIn(app, 'Name in the list', 'My bank');
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('Leave the form?'));
+  });
+
+  testApp('a table that is wider than the screen says so', (tester, app) async {
+    final page = (
+      name: 'december.pdf',
+      bytes: File('test/fixtures/statements/plain.pdf').readAsBytesSync(),
+    );
+    await open(app, page);
+    expect(find.textContaining('move it sideways'), findsOneWidget);
+    expect(
+      tester.widget<RawScrollbar>(find.byType(RawScrollbar)).thumbVisibility,
+      isTrue,
+    );
+    final amount = find.text('-23.60');
+    expect(tester.getRect(amount).left, greaterThan(376));
+
+    await app.tap(find.widgetWithText(Chip, 'column 3'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(amount).right, lessThan(376));
+
+    // Beside the form there is room for all of it.
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('move it sideways'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Mark the columns')).dx,
+      greaterThan(tester.getTopRight(find.text('Save the template')).dx),
+    );
+    expect(tester.getRect(find.text('Save the template')).bottom < 800, isTrue);
   });
 
   testApp('without a connection what is filled in stays', (tester, app) async {

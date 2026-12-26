@@ -6241,9 +6241,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Если здесь были расходы, измените, что означает минус, или выберите другой столбец.';
 
   @override
-  String get statementFormMissing => 'Заполните отмеченное.';
-
-  @override
   String get statementFormNothing => 'Из этого файла пока ничего не прочитано.';
 
   @override
@@ -6473,4 +6470,38 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get statementTrialColumnsText =>
       'Если сохранить, шаблон будет читать такие файлы, как этот, а прежние может не прочитать.';
+
+  @override
+  String statementFormFields(String fields) {
+    return 'Заполните: $fields.';
+  }
+
+  @override
+  String statementFormFieldsMore(String fields, int count) {
+    return 'Заполните: $fields и ещё $count.';
+  }
+
+  @override
+  String statementFormOtherCurrency(String currency) {
+    return 'Все строки в другой валюте. Счёт – в $currency.';
+  }
+
+  @override
+  String get statementCurrencies => 'В файле несколько столбцов с валютой';
+
+  @override
+  String statementCurrenciesText(String currency) {
+    return 'Выберите столбец с суммами в $currency, валюте счёта, и столбец с валютой этих сумм.';
+  }
+
+  @override
+  String get statementFormMore => 'Дополнительно';
+
+  @override
+  String get statementPageWide =>
+      'Таблица шире экрана: подвиньте её вбок, чтобы увидеть остальное.';
+
+  @override
+  String get statementFieldBalanceSeen =>
+      'Похоже, в файле есть столбец остатка. С ним приложение замечает строки, в которых съехали ячейки.';
 }

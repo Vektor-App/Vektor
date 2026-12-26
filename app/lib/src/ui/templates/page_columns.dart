@@ -422,12 +422,12 @@ class _PageColumnsState extends State<PageColumns> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.inline,
               children: [
-                table,
                 Text(
                   AppLocalizations.of(context).statementPageWide,
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
+                table,
               ],
             )
           : table;

@@ -121,7 +121,7 @@ void main() {
       csv([
         '01.02.2026;Shop;5.00;7.00',
         '03.04.2026;Cafe;6.00;8.00',
-      ], header: 'Day;What;One;Two'),
+      ], header: 'Day;Narrative;Value;Total'),
     );
 
     expect(find.textContaining('read,'), findsNothing);
@@ -653,8 +653,13 @@ void main() {
 
     await choose(app, 'Amount', 'column 5');
     await app.tap(find.widgetWithText(Chip, 'with a minus'));
-    await app.waitFor(find.text('1 read, 0 not read'));
+    await app.waitFor(find.textContaining('1 read, 0 not read'));
+    await tester.pumpAndSettle();
     expect(find.text('Several columns have a currency'), findsOneWidget);
+    // Zlotys would be saved as euros.
+    expect(app.canSubmit, isFalse);
+    expect(find.text('1 read, 0 not read\nFill in: Currency.'), findsOneWidget);
+    expect(find.text('Fill in this field.'), findsOneWidget);
 
     await choose(app, 'Currency', 'column 6');
     await app.waitUntil(
@@ -665,6 +670,76 @@ void main() {
     await save(app);
     expect(saved(app), containsPair('amount', 5));
     expect(saved(app), containsPair('currency', 6));
+  });
+
+  testApp('several currencies in another file are a question of a saved '
+      'template too', (tester, app) async {
+    const header = 'Date;Text;Amount;Currency;Charged;Account currency';
+    app.server.addTemplate(
+      {..._bare, 'header': header, 'name': 'My bank'}..remove('columnCount'),
+    );
+    app.parser = const PatientRunner();
+    await openTemplates(app);
+    await app.tap(find.text('My bank'));
+    await tester.pumpAndSettle();
+    expect(app.canSubmit, isTrue);
+    expect(find.textContaining('To change the columns'), findsNWidgets(3));
+
+    // The first file has nothing in the last column.
+    for (final (button, row, canSubmit) in [
+      ('Choose a sample file', '2026-12-01;Shop;-4.00;PLN;-1.00;', true),
+      ('Another sample file', '2026-12-05;Cafe;-4.00;PLN;-1.00;EUR', false),
+    ]) {
+      await app.tap(find.text(button));
+      await tester.pumpAndSettle();
+      app.files.next = csv([row], header: header);
+      await app.tap(find.text('Choose a file'));
+      await app.waitFor(find.text(row.split(';')[1]));
+      await tester.pumpAndSettle();
+
+      expect(app.canSubmit, canSubmit, reason: button);
+    }
+    expect(find.textContaining('Fill in: Currency.'), findsOneWidget);
+    expect(find.textContaining('To change the columns'), findsNothing);
+
+    // Nor as a text.
+    await openMore(app);
+    await app.tap(find.widgetWithText(Chip, 'Text'));
+    await tester.pumpAndSettle();
+    expect(app.canSubmit, isFalse);
+  });
+
+  testApp('a header is seen before it is saved, and only names of columns are '
+      'one by themselves', (tester, app) async {
+    await open(
+      app,
+      csv([
+        'Клиент;Иванов Иван;',
+        '2026-12-01;Shop;-1.00',
+      ], header: 'Date;Details;Amount'),
+    );
+    const note = 'This text is saved on the server';
+    expect(find.text('Date;Details;Amount'), findsOneWidget);
+    expect(find.textContaining(note), findsOneWidget);
+    expect(find.text('Encoding'), findsNothing);
+    await typeIn(app, 'Name in the list', 'My bank');
+    await save(app);
+    expect('${app.server.applied}', isNot(contains('Иванов')));
+    expect(saved(app)['header'], 'Date;Details;Amount');
+
+    // A file without such a row does not bring one into a saved template either.
+    await app.waitFor(find.text('My bank'));
+    await app.tap(find.text('My bank'));
+    await app.tap(find.text('Choose a sample file'));
+    await tester.pumpAndSettle();
+    app.files.next = csv([
+      '2026-12-01;Shop;-1.00',
+    ], header: 'Клиент;Иванов Иван;');
+    await app.tap(find.text('Choose a file'));
+    await app.waitFor(find.textContaining('1 read, 1 not read'));
+    await save(app);
+    expect('${app.server.applied}', isNot(contains('Иванов')));
+    expect(saved(app)['header'], 'Date;Details;Amount');
   });
 
   testApp('a column that looks like the balance is said', (tester, app) async {

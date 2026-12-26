@@ -190,6 +190,11 @@ void main() {
           'amount',
         ),
         (
+          'the amounts have a currency that nobody knows',
+          ['Datum;Text;Betrag;Saldo', '2026-12-01;Shop;Fr. 23.-;-123.00'],
+          'amount',
+        ),
+        (
           'the amounts have a dash and no minus',
           ['Date;Text;Value;Total', '2026-12-01;Shop;23.-;-123.00'],
           'amount',
@@ -234,8 +239,16 @@ void main() {
             'date': 2,
             'description': [4],
             'amount': 6,
-            ...signed,
           },
+        ),
+        // The balances say what the minus is.
+        (
+          'Type;Completed Date;Description;Amount;Fee;Currency;State;Balance',
+          [
+            'CARD;2026-12-01;A;-1.00;0.00;EUR;DONE;9.00',
+            'TOPUP;2026-12-02;B;5.00;0.00;EUR;DONE;14.00',
+          ],
+          {'amount': 4, ...signed, 'currency': 6, 'balance': 8},
         ),
         (
           'Date;Details;Amount;Balance;Limit',
@@ -386,6 +399,23 @@ void main() {
           'Date;Details;Value;Fee amount',
           ['2026-12-01;A;1.00;-0.50'],
           ['amount'],
+        ),
+        // Which of the two was paid?
+        (
+          'Date;Details;Amount;Charged',
+          ['2026-12-01;A;-25.00;-23.60'],
+          ['amount'],
+        ),
+        // The kind says what is an expense, the minus is of a refund.
+        (
+          'Date;Details;Type;Amount',
+          ['2026-12-01;A;Purchase;5.00', '2026-12-02;B;Refund;-7.00'],
+          ['sign'],
+        ),
+        (
+          'Дата;Описание;Вид операции;Списано',
+          ['2026-12-01;A;Покупка;5.00', '2026-12-02;B;Возврат;-7.00'],
+          ['sign'],
         ),
         // Nothing checks the name: the other amounts are not read.
         (
@@ -589,6 +619,148 @@ void main() {
     });
   });
 
+  group('nothing of the user leaves the device:', () {
+    for (final (name, rows, header) in [
+      (
+        'the name above the lines',
+        [
+          'Клиент;Иванов Иван Иванович;',
+          '01.12.2026;Магазин;-100,50',
+          '02.12.2026;Кафе;-20,00',
+        ],
+        null,
+      ),
+      (
+        'a line that has no day yet',
+        [
+          'Дата;Сумма;Описание',
+          'В обработке;-1 500,00 RUB;Перевод Петрову Петру',
+          '01.12.2026;-100,50;Магазин',
+        ],
+        'Дата;Сумма;Описание',
+      ),
+      (
+        'the name under the header',
+        [
+          'Дата;Описание;Сумма',
+          'Клиент;Иванов Иван;',
+          '01.12.2026;Магазин;-100,50',
+        ],
+        'Дата;Описание;Сумма',
+      ),
+      (
+        'the card, the name and the balance',
+        [
+          'Карта *1234;Иванов И.И.;Остаток: 5 000,12 р.',
+          '01.12.2026;Магазин;-100,50',
+        ],
+        null,
+      ),
+      (
+        'the name beside the names of the columns',
+        ['Дата;Описание;Сумма;Иванов Иван', '01.12.2026;Магазин;-100,50;'],
+        null,
+      ),
+      (
+        'the number beside the names of the columns',
+        ['Дата;Описание;Сумма, карта 1234', '01.12.2026;Магазин;-100,50'],
+        null,
+      ),
+    ]) {
+      test(name, () async {
+        final trial = await _tryRows(rows, currency: 'RUB');
+
+        expect(trial.fields['header'], header);
+        for (final sent in _sent(trial.fields)) {
+          for (final text in ['Иван', 'Петров', '1234', '5 000', 'обработке']) {
+            expect(sent, isNot(contains(text)));
+          }
+        }
+      });
+    }
+
+    test('what is offered as a header has no amount and no day', () async {
+      final trial = await _tryRows([
+        'Клиент;Иванов Иван;',
+        'Период;с 01.12.2026;',
+        'Дата;Сумма;Описание',
+        'В обработке;-100,00 RUB;Перевод',
+        'В обработке;100 RUB;Перевод',
+        '01.12.2026;-100,50;Магазин',
+      ], currency: 'RUB');
+
+      expect(trial.headers, ['Клиент;Иванов Иван;', 'Дата;Сумма;Описание']);
+    });
+
+    test('no cell of a random file', () {
+      final random = Random(1);
+      T one<T>(List<T> of) => of[random.nextInt(of.length)];
+      var known = 0;
+
+      for (var i = 0; i < 3000; i++) {
+        String person() => one([
+          'Иванов Иван',
+          'Anna Smith',
+          'PL6110901014',
+          'Карта *1234',
+          'ООО Ромашка',
+          'Client: J. Doe',
+        ]);
+        final cells = <String>{};
+        String own(String text) {
+          cells.add(text);
+
+          return text;
+        }
+
+        List<String> about() => [
+          for (var n = 1 + random.nextInt(4); n > 0; n--)
+            // Such a word can be beside a name, and it says nothing alone.
+            random.nextInt(3) == 0
+                ? one(['Счёт', 'Account', 'Остаток', ''])
+                : own(person()),
+        ];
+        List<String> line(int day) => [
+          one([own('2026-12-0$day'), own('В обработке')]),
+          own(one(['Перевод Петрову', 'Shop 5', person()])),
+          own('-${1 + random.nextInt(99)}.${10 + random.nextInt(89)}'),
+        ];
+        final header = one([
+          ['Дата', 'Описание', 'Сумма'],
+          ['Date', 'Details', 'Amount'],
+          ['Дата', 'Описание', own('Сумма Иванова')],
+          null,
+        ]);
+        final rows = [
+          for (var n = random.nextInt(3); n > 0; n--) about(),
+          ?header,
+          for (var n = random.nextInt(2); n > 0; n--) about(),
+          for (var day = 1; day < 5; day++) line(day),
+          for (var n = random.nextInt(2); n > 0; n--) about(),
+        ];
+        final text = rows.map((row) => row.join(';')).join('\n');
+        final task = StatementTrialTask(
+          [PlainFile(null, utf8.encode(text))],
+          fileName: 'december.csv',
+          currency: currencies['EUR']!,
+          today: LocalDate(2026, 12, 20),
+        );
+        final result =
+            StatementTrialTask.perform(task.toJson(), task.files)!
+                as Map<String, Object?>;
+        final fields = result['fields']! as StatementFields;
+
+        if (fields['header'] != null) known++;
+        for (final sent in _sent(fields)) {
+          for (final cell in cells) {
+            expect(sent, isNot(contains(cell)), reason: text);
+          }
+        }
+      }
+      expect(known, greaterThan(300));
+    });
+  });
+
   test('says what is read without a balance that is in doubt', () async {
     // The bank writes the balance only after the last line of a day.
     final trial = await _tryRows(
@@ -664,6 +836,34 @@ void main() {
     // Else it would show nothing.
     expect(ready, greaterThan(300));
   });
+}
+
+/// What leaves the device with the template: the command and the export. What the
+/// file does not say is filled in.
+List<String> _sent(StatementFields fields) {
+  final template = Template.fromJson({
+    'decimal': 'point',
+    'dateFormat': 'yyyy-MM-dd',
+    'date': 1,
+    'description': [2],
+    if (fields['header'] == null) 'fileName': 'december',
+    if (fields['amount'] == null && fields['expense'] == null) 'amount': 3,
+    if (fields['expense'] == null) 'sign': 'minusIsExpense',
+    ...fields,
+  }) as StatementTemplate;
+  expect(TemplateValidator.validate(template), isEmpty);
+
+  return [
+    jsonEncode(
+      CommandCodec.encode(
+        SaveTemplate(
+          CommandId.random(SecureRandomSource()),
+          template: template,
+        ),
+      ),
+    ),
+    TemplateExport.toPortable(template),
+  ];
 }
 
 /// By what is in the column, also names that say nothing.

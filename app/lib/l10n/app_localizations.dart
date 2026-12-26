@@ -10140,7 +10140,7 @@ abstract class AppLocalizations {
   /// No description provided for @statementFieldPageHint.
   ///
   /// In en, this message translates to:
-  /// **'A text that is the same in every statement of this bank, such as its title. Not your name or a number.'**
+  /// **'A text that is the same in every statement of this bank, such as its title. Not your name or a number: it is saved on the server and goes into an exported file.'**
   String get statementFieldPageHint;
 
   /// No description provided for @statementFieldFileName.
@@ -10538,6 +10538,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The file seems to have a column of the balance. With it the app finds lines whose cells have moved.'**
   String get statementFieldBalanceSeen;
+
+  /// No description provided for @statementFieldNoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'To change the columns, choose a sample file.'**
+  String get statementFieldNoFile;
+
+  /// No description provided for @statementFieldHeaderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.'**
+  String get statementFieldHeaderHint;
 }
 
 class _AppLocalizationsDelegate

@@ -4415,7 +4415,7 @@
   "statementFieldHeader": "Recognize by the header",
   "statementFieldNoHeader": "There is no such row in the file",
   "statementFieldPage": "Recognize by the text on page 1",
-  "statementFieldPageHint": "A text that is the same in every statement of this bank, such as its title. Not your name or a number.",
+  "statementFieldPageHint": "A text that is the same in every statement of this bank, such as its title. Not your name or a number: it is saved on the server and goes into an exported file.",
   "statementFieldFileName": "And by a part of the file name",
   "statementFieldFileNameHint": "The part that is the same every month. It can stay empty when the file is recognized by a text in it.",
   "statementFieldFileNameOf": "This file is “{name}”. Enter the part that is the same every month. It can stay empty when the file is recognized by a text in it.",
@@ -4553,5 +4553,7 @@
   },
   "statementFormMore": "More settings",
   "statementPageWide": "The table is wider than the screen: move it sideways to see the rest.",
-  "statementFieldBalanceSeen": "The file seems to have a column of the balance. With it the app finds lines whose cells have moved."
+  "statementFieldBalanceSeen": "The file seems to have a column of the balance. With it the app finds lines whose cells have moved.",
+  "statementFieldNoFile": "To change the columns, choose a sample file.",
+  "statementFieldHeaderHint": "This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number."
 }

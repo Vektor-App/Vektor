@@ -6,6 +6,7 @@ import '../../import/pdf_reader.dart';
 import '../../parse/statement_parser.dart';
 import '../../parse/statement_trial.dart';
 import '../app_card.dart';
+import '../control.dart';
 import '../day_text.dart';
 import '../import/statement_text.dart';
 import '../money_text.dart';
@@ -192,7 +193,7 @@ class _StatementTrialCardState extends State<StatementTrialCard> {
 
   Widget _more(AppLocalizations texts, int rest, VoidCallback onMore) =>
       TextButton(
-        onPressed: () => setState(onMore),
+        onPressed: Locked.of(context) ? null : () => setState(onMore),
         child: Text(texts.statementMore(rest < _moreLines ? rest : _moreLines)),
       );
 

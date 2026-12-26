@@ -310,6 +310,8 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
 
   Set<String> get _wrong => {
     if (widget.id == null && _fields['name'] == null) 'name',
+    // Without it the amounts of another currency would be read as of this one.
+    if (_hasCurrencies) 'currency',
     ...wrongFields(_fields),
   };
 
@@ -323,7 +325,6 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
         if (part.fields.intersection(wrong).isNotEmpty) part,
       // A table without a header is known by the name of its file.
       if (wrong.contains('header') && !_isPdf) StatementPart.fileName,
-      if (_hasCurrencies) StatementPart.currency,
       if (_isOtherType) StatementPart.type,
     };
   }
@@ -461,9 +462,11 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
         ] else
           ..._buildFields(texts, template, isWide ? const [] : read),
         if (id != null)
-          TextButton(
-            onPressed: _handleDelete,
-            child: Text(texts.templateDelete),
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: Locked.of(context) ? null : _handleDelete,
+              child: Text(texts.templateDelete),
+            ),
           ),
       ],
     );
@@ -574,6 +577,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
     parts: parts,
     input: _input,
     fields: _fields,
+    wrong: _wrong,
     trial: _tried?.trial,
     sampleName: _sample?.fileName,
     isNameNeeded: widget.id == null,
@@ -622,15 +626,17 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
           onChanged: _handleJson,
         ),
       ),
-    TextButton(
-      onPressed: template == null
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ExportScreen(template: template),
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: template == null || Locked.of(context)
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ExportScreen(template: template),
+                ),
               ),
-            ),
-      child: Text(texts.templateExport),
+        child: Text(texts.templateExport),
+      ),
     ),
   ];
 

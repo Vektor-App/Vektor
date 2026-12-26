@@ -6267,7 +6267,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get statementFieldPageHint =>
-      'Текст, который одинаков во всех выписках этого банка, например заголовок. Не ваше имя и не номер.';
+      'Текст, который одинаков во всех выписках этого банка, например заголовок. Не ваше имя и не номер: он сохранится на сервере и попадёт в выгруженный файл.';
 
   @override
   String get statementFieldFileName => 'И по части имени файла';
@@ -6504,4 +6504,12 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get statementFieldBalanceSeen =>
       'Похоже, в файле есть столбец остатка. С ним приложение замечает строки, в которых съехали ячейки.';
+
+  @override
+  String get statementFieldNoFile =>
+      'Чтобы изменить столбцы, выберите файл для примера.';
+
+  @override
+  String get statementFieldHeaderHint =>
+      'Этот текст сохранится на сервере и попадёт в выгруженный файл. Выберите строку с названиями столбцов, а не с вашим именем или номером.';
 }

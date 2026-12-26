@@ -52,7 +52,8 @@ enum StatementPart {
 
   const StatementPart(this.fields);
 
-  static const main = {date, description, amount, balance};
+  /// The header too: it leaves the device, and is seen before that.
+  static const main = {date, description, amount, balance, header};
 
   final Set<String> fields;
 }
@@ -91,6 +92,7 @@ class StatementTemplateFields extends StatelessWidget {
     required this.parts,
     required this.input,
     required this.fields,
+    required this.wrong,
     required this.trial,
     required this.sampleName,
     required this.isNameNeeded,
@@ -103,6 +105,9 @@ class StatementTemplateFields extends StatelessWidget {
   final Iterable<StatementPart> parts;
   final StatementInput input;
   final StatementFields fields;
+
+  /// The names of those that are missing or wrong.
+  final Set<String> wrong;
 
   /// Null without a file: then its columns are not known.
   final StatementTrial? trial;
@@ -128,7 +133,6 @@ class StatementTemplateFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final wrong = wrongFields(fields);
     final types = trial?.types ?? const [];
     final hasTwo = fields['expense'] != null || fields['income'] != null;
     final hasText = fields['balanceAfter'] != null;
@@ -168,6 +172,7 @@ class StatementTemplateFields extends StatelessWidget {
             ].join('; '),
             _ => texts.choose,
           },
+          hint: sampleName == null ? texts.statementFieldNoFile : null,
           error: _missing(texts, 'description', wrong),
           onTap: _columns.isEmpty ? null : () => _handleDescription(context),
         ),
@@ -279,6 +284,7 @@ class StatementTemplateFields extends StatelessWidget {
         else
           LabeledField.choice(
             label: texts.statementFieldHeader,
+            hint: texts.statementFieldHeaderHint,
             value: fields['header'] as String? ?? texts.statementFieldNoHeader,
             error: fields['header'] == null ? null : markError('header'),
             onTap: trial == null ? null : () => _handleHeader(context),
@@ -448,7 +454,7 @@ class StatementTemplateFields extends StatelessWidget {
           : none
           ? texts.statementFieldNone
           : texts.choose,
-      hint: hint,
+      hint: sampleName == null ? texts.statementFieldNoFile : hint,
       error: _missing(texts, field, wrong),
       // Its columns are seen only in a file.
       onTap: _columns.isEmpty

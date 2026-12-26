@@ -7,6 +7,7 @@ import '../import/container_unpacker.dart';
 import '../import/pdf_reader.dart';
 import '../import/unpack_task.dart';
 import 'amount_text.dart';
+import 'column_words.dart';
 import 'parse_runner.dart';
 import 'statement_parser.dart';
 import 'statement_text.dart';
@@ -469,14 +470,25 @@ class _Layout {
     final first = days == null
         ? rows.length
         : rows.indexWhere((row) => days.isIn(row.cells));
-    final header = days == null
-        ? null
+    final above = days == null
+        ? const <StatementRow>[]
         : rows
               .take(min(first, maxRowsToHeader))
               .where(_isHeader)
               // Above the table there are the name and the account.
               .where((row) => row.cells.length + 1 >= _widthOf(dated))
-              .lastOrNull;
+              .toList();
+    // Another one can be of the user, and the header leaves the device: only the
+    // user chooses it.
+    final header = above
+        .where((row) => areColumnNames(row.cells))
+        .fold<StatementRow?>(
+          null,
+          (best, next) =>
+              best != null && filledWidth(best.cells) > filledWidth(next.cells)
+              ? best
+              : next,
+        );
 
     return _Layout(
       {
@@ -492,7 +504,8 @@ class _Layout {
             days,
             currency,
             header: header,
-            names: header?.cells ?? const [],
+            // These stay here.
+            names: (header ?? above.lastOrNull)?.cells ?? const [],
           ),
       },
       _columnsOf(dated, header),
@@ -666,6 +679,8 @@ class _Layout {
     final balances = named(_balanceName);
     final usualCells = _usualCells(rows);
     final whole = rows.where((row) => row.cells.length == usualCells);
+    // It can say what is an expense, and a minus is then of a refund.
+    final hasKinds = named(_kindName).isNotEmpty;
     final byName = _namedAmount(
       cells,
       moneyOf,
@@ -684,6 +699,8 @@ class _Layout {
             isMostly(column, _markedNumber.hasMatch),
       ),
       balances: balances,
+      fees: named(_feeName),
+      hasKinds: hasKinds,
       expenses: named(_expenseName),
       incomes: named(_incomeName),
       amounts: named(_amountName)
@@ -741,7 +758,8 @@ class _Layout {
           ...byName
         else if (amount != null) ...{
           'amount': amount.column,
-          'sign': AmountSign.minusIsExpense.name,
+          if (!hasKinds || amount.balances.isNotEmpty)
+            'sign': AmountSign.minusIsExpense.name,
           if (amount.balances.entries.singleOrNull
               case MapEntry(:final key, :final value)?) ...{
             'balance': key,
@@ -762,6 +780,8 @@ class _Layout {
     required List<int> numbers,
     required bool hasUnread,
     required List<int> balances,
+    required List<int> fees,
+    required bool hasKinds,
     required List<int> expenses,
     required List<int> incomes,
     required List<int> amounts,
@@ -825,7 +845,20 @@ class _Layout {
     ];
     bool hasMinus(int column) =>
         cells.any((row) => (minorIn(row, column) ?? 0) < 0);
+
+    /// Has amounts of its own, such as those in the other currency.
+    bool isOther(int column) =>
+        ![...columns, ...balances, ...fees].contains(column) &&
+        hasMinus(column) &&
+        _follow(counted(amountOf, column)) != true &&
+        cells.any(
+          (row) => switch ((amountOf(row), minorIn(row, column))) {
+            (final amount?, final other?) => amount.abs() != other.abs(),
+            _ => false,
+          },
+        );
     if (columns.any(isWrong) ||
+        numbers.any(isOther) ||
         // These can be the amounts, and nothing checks the name then.
         hasUnread ||
         hasTwo && hasMinus(incomes.single) ||
@@ -851,6 +884,9 @@ class _Layout {
       } else ...{
         'amount': columns.single,
         if (isSigned(columns.single) &&
+            (!hasKinds ||
+                lines.isNotEmpty ||
+                shown.any((shown) => shown.isSame == true)) &&
             !shown.any((shown) => shown.isOpposite == true))
           'sign': AmountSign.minusIsExpense.name,
       },
@@ -1000,7 +1036,9 @@ class _Layout {
         null => false,
         final start =>
           !_time.hasMatch(text) &&
-              (start[1]!.isEmpty || currenciesOf(start[1]!).isNotEmpty),
+              (start[1]!.isEmpty ||
+                  currenciesOf(start[1]!).isNotEmpty ||
+                  _markedNumber.hasMatch(text)),
       };
 
   /// Null when both are there, or none.
@@ -1082,7 +1120,15 @@ class _Layout {
   static bool _isHeader(StatementRow row) =>
       row.text.length <= maxStatementLineLength &&
       row.cells.where(_letters.hasMatch).length > 1 &&
-      !row.cells.any((cell) => _onlyNumber.hasMatch(oneLine(cell)));
+      !row.cells
+          .map(oneLine)
+          .any(
+            (cell) =>
+                _onlyNumber.hasMatch(cell) ||
+                _isLikeNumber(cell) ||
+                _amountInside.hasMatch(cell) ||
+                _dateInside.hasMatch(cell),
+          );
 
   static List<String> _headersIn(List<StatementRow> rows) => [
     for (final row in rows.take(maxRowsToHeader))
@@ -1240,11 +1286,17 @@ class _Days {
 /// Only whether a text is a day matters, not which year it is of.
 final _lastDay = LocalDate(9999, 12, 31);
 final _letters = RegExp(r'\p{L}', unicode: true);
+final _amountInside = RegExp(r'\d[.,]\d{1,2}(?!\d)');
+final _dateInside = RegExp(r'\d{1,4}[./-]\d{1,2}[./-]\d{1,4}');
 final _onlyNumber = RegExp(r'^[+\-−–]?[\d.,/  -]+$');
 final _numberStart = RegExp(r'^[+\-−–]? ?([^\d\s+\-−–]*) ?[+\-−–]? ?\d');
 
-/// `23 kr.`
-final _markedNumber = RegExp(r"^[+\-−–]?[\d.,'’ ]*\d[^\d:]{1,5}$");
+/// `23 kr.`, `Fr. 23.-`
+final _markedNumber = RegExp(
+  r"^[+\-−–]? ?(?:[\d.,'’ ]*\d[^\d:]{1,5}|"
+  r"\p{L}{1,3}\.? ?[+\-−–]?[\d.,'’ ]*\d[^\d:]{0,5})$",
+  unicode: true,
+);
 final _time = RegExp(r'^\d{1,2}:\d{2}');
 final _fraction = RegExp(r'([.,])\d{2}(?!\d|[.,])');
 
@@ -1260,6 +1312,7 @@ final _descriptionName = _name(
   'description|details|merchant|payee|narrative',
 );
 final _amountName = _name('сумма|amount');
+final _kindName = _name('тип|вид|type|kind|direction');
 final _feeName = _name(
   'комиссия|комиссии|налог|налога|кэшбэк|кэшбэка|бонус|бонусов|'
   r'fees?|commission|tax|cashback|bonus',

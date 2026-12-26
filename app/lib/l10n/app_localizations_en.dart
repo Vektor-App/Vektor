@@ -6273,7 +6273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statementFieldPageHint =>
-      'A text that is the same in every statement of this bank, such as its title. Not your name or a number.';
+      'A text that is the same in every statement of this bank, such as its title. Not your name or a number: it is saved on the server and goes into an exported file.';
 
   @override
   String get statementFieldFileName => 'And by a part of the file name';
@@ -6510,4 +6510,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statementFieldBalanceSeen =>
       'The file seems to have a column of the balance. With it the app finds lines whose cells have moved.';
+
+  @override
+  String get statementFieldNoFile =>
+      'To change the columns, choose a sample file.';
+
+  @override
+  String get statementFieldHeaderHint =>
+      'This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.';
 }

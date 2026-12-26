@@ -929,6 +929,47 @@ void main() {
       expect(await pendingIds(db), [testCommand(0).id, testCommand(2).id]);
     });
 
+    for (final (version, hasColumn) in [
+      (13, false),
+      (14, false),
+      (15, false),
+      (15, true),
+    ]) {
+      test('from version $version without the summaries of groups '
+          '(the column is there: $hasColumn)', () async {
+        await fill();
+        final before = await openFile();
+        await before.saveOriginal(original('a', clock.now()), testCommand(2));
+        await before.close();
+        final raw = sqlite3.open(file.path)
+          ..execute('PRAGMA user_version = $version');
+        if (!hasColumn) {
+          raw.execute('ALTER TABLE original_notifications DROP is_summary');
+        }
+        raw.close();
+
+        final db = await openFile();
+
+        final [old] = await db.watchOriginals(from: clock.now()).first;
+        expect((old.text, old.isSummary), ('a', null));
+        await db.saveOriginal(
+          original(
+            'b',
+            clock.now(),
+            ref: testCommand(3).id.value,
+            isSummary: true,
+          ),
+          testCommand(3),
+        );
+        expect(
+          (await db.watchOriginals(from: clock.now()).first).map(
+            (original) => (original.text, original.isSummary),
+          ),
+          unorderedEquals([('a', null), ('b', true)]),
+        );
+      });
+    }
+
     test('from the version that only counted the dropped texts', () async {
       await fill();
       await catchText();
@@ -1287,6 +1328,7 @@ OriginalNotification original(
   String ref = _anna,
   String package = 'com.bank',
   String key = 'key',
+  bool? isSummary,
 }) => OriginalNotification(
   sourceRef: ref,
   package: package,
@@ -1294,6 +1336,7 @@ OriginalNotification original(
   text: text,
   postedAt: postedAt,
   isRecognized: false,
+  isSummary: isSummary,
 );
 
 DomainError _readFailure(Object? json) => switch (json) {

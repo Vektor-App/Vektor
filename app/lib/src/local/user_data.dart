@@ -770,8 +770,12 @@ List<PendingRecord> _pendingRecords(
 
 /// The holds of the server that a posting of this [device] can still settle, as
 /// its `DuplicateMatcher` sees it: not those that have one, also while the user
-/// has not said yet that the two are one.
-List<Map<String, Object?>> _openHolds(CachedFeed cached, DeviceId? device) {
+/// has not said yet that the two are one. The records of one purchase together:
+/// two phones can have caught it.
+List<List<Map<String, Object?>>> _openHolds(
+  CachedFeed cached,
+  DeviceId? device,
+) {
   final recorded = cached.recorded.where((row) => row['deleted_at'] == null);
   final waitsFor = {
     for (final item in cached.undecided)
@@ -791,10 +795,15 @@ List<Map<String, Object?>> _openHolds(CachedFeed cached, DeviceId? device) {
         purchaseOf(row),
   };
 
-  return [
-    for (final row in recorded)
-      if (row['status'] == 'hold' && !settled.contains(purchaseOf(row))) row,
-  ];
+  final holds = <Object?, List<Map<String, Object?>>>{};
+  for (final row in recorded) {
+    final purchase = purchaseOf(row);
+    if (row['status'] == 'hold' && !settled.contains(purchase)) {
+      (holds[purchase] ??= []).add(row);
+    }
+  }
+
+  return [...holds.values];
 }
 
 /// A posting takes its hold out of [holds].
@@ -802,7 +811,7 @@ List<PendingRecord> _caught(
   RecordNotification command,
   ParsedNotification parsed,
   String accountId,
-  List<Map<String, Object?>> holds,
+  List<List<Map<String, Object?>>> holds,
   Currency? currency,
 ) {
   final RecordNotification(:notificationKey, :postedAt) = command;
@@ -813,19 +822,14 @@ List<PendingRecord> _caught(
     return const [];
   }
 
+  bool isSettled(Map<String, Object?> hold) =>
+      hold['account_id'] == accountId &&
+      hold['notification_key'] == notificationKey &&
+      hold['amount'] == amount.minor &&
+      DateTime.tryParse('${hold['occurred_at']}')?.isAfter(postedAt) == false;
   final hold = isHold
       ? null
-      : holds
-            .where(
-              (row) =>
-                  row['account_id'] == accountId &&
-                  row['notification_key'] == notificationKey &&
-                  row['amount'] == amount.minor &&
-                  DateTime.tryParse('${row['occurred_at']}')
-                          ?.isAfter(postedAt) ==
-                      false,
-            )
-            .firstOrNull;
+      : holds.where((purchase) => purchase.any(isSettled)).firstOrNull;
   holds.remove(hold);
 
   return [

@@ -3857,6 +3857,20 @@ class $OriginalNotificationsTable extends OriginalNotifications
       ).withConverter<ParseStatus>(
         $OriginalNotificationsTable.$converterparseStatus,
       );
+  static const VerificationMeta _isSummaryMeta = const VerificationMeta(
+    'isSummary',
+  );
+  @override
+  late final GeneratedColumn<bool> isSummary = GeneratedColumn<bool>(
+    'is_summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_summary" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3867,6 +3881,7 @@ class $OriginalNotificationsTable extends OriginalNotifications
     postedAt,
     receivedAt,
     parseStatus,
+    isSummary,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3933,6 +3948,12 @@ class $OriginalNotificationsTable extends OriginalNotifications
     } else if (isInserting) {
       context.missing(_receivedAtMeta);
     }
+    if (data.containsKey('is_summary')) {
+      context.handle(
+        _isSummaryMeta,
+        isSummary.isAcceptableOrUnknown(data['is_summary']!, _isSummaryMeta),
+      );
+    }
     return context;
   }
 
@@ -3983,6 +4004,10 @@ class $OriginalNotificationsTable extends OriginalNotifications
           data['${effectivePrefix}parse_status'],
         )!,
       ),
+      isSummary: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_summary'],
+      ),
     );
   }
 
@@ -4009,6 +4034,9 @@ class OriginalNotificationRow extends DataClass
   /// When it was saved: nothing is later than this, whatever the bank says.
   final int receivedAt;
   final ParseStatus parseStatus;
+
+  /// Null in a row of before it was written down.
+  final bool? isSummary;
   const OriginalNotificationRow({
     required this.id,
     required this.package,
@@ -4018,6 +4046,7 @@ class OriginalNotificationRow extends DataClass
     required this.postedAt,
     required this.receivedAt,
     required this.parseStatus,
+    this.isSummary,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4034,6 +4063,9 @@ class OriginalNotificationRow extends DataClass
         $OriginalNotificationsTable.$converterparseStatus.toSql(parseStatus),
       );
     }
+    if (!nullToAbsent || isSummary != null) {
+      map['is_summary'] = Variable<bool>(isSummary);
+    }
     return map;
   }
 
@@ -4047,6 +4079,9 @@ class OriginalNotificationRow extends DataClass
       postedAt: Value(postedAt),
       receivedAt: Value(receivedAt),
       parseStatus: Value(parseStatus),
+      isSummary: isSummary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isSummary),
     );
   }
 
@@ -4066,6 +4101,7 @@ class OriginalNotificationRow extends DataClass
       parseStatus: $OriginalNotificationsTable.$converterparseStatus.fromJson(
         serializer.fromJson<String>(json['parseStatus']),
       ),
+      isSummary: serializer.fromJson<bool?>(json['isSummary']),
     );
   }
   @override
@@ -4082,6 +4118,7 @@ class OriginalNotificationRow extends DataClass
       'parseStatus': serializer.toJson<String>(
         $OriginalNotificationsTable.$converterparseStatus.toJson(parseStatus),
       ),
+      'isSummary': serializer.toJson<bool?>(isSummary),
     };
   }
 
@@ -4094,6 +4131,7 @@ class OriginalNotificationRow extends DataClass
     int? postedAt,
     int? receivedAt,
     ParseStatus? parseStatus,
+    Value<bool?> isSummary = const Value.absent(),
   }) => OriginalNotificationRow(
     id: id ?? this.id,
     package: package ?? this.package,
@@ -4103,6 +4141,7 @@ class OriginalNotificationRow extends DataClass
     postedAt: postedAt ?? this.postedAt,
     receivedAt: receivedAt ?? this.receivedAt,
     parseStatus: parseStatus ?? this.parseStatus,
+    isSummary: isSummary.present ? isSummary.value : this.isSummary,
   );
   OriginalNotificationRow copyWithCompanion(
     OriginalNotificationsCompanion data,
@@ -4120,6 +4159,7 @@ class OriginalNotificationRow extends DataClass
       parseStatus: data.parseStatus.present
           ? data.parseStatus.value
           : this.parseStatus,
+      isSummary: data.isSummary.present ? data.isSummary.value : this.isSummary,
     );
   }
 
@@ -4133,7 +4173,8 @@ class OriginalNotificationRow extends DataClass
           ..write('original: $original, ')
           ..write('postedAt: $postedAt, ')
           ..write('receivedAt: $receivedAt, ')
-          ..write('parseStatus: $parseStatus')
+          ..write('parseStatus: $parseStatus, ')
+          ..write('isSummary: $isSummary')
           ..write(')'))
         .toString();
   }
@@ -4148,6 +4189,7 @@ class OriginalNotificationRow extends DataClass
     postedAt,
     receivedAt,
     parseStatus,
+    isSummary,
   );
   @override
   bool operator ==(Object other) =>
@@ -4160,7 +4202,8 @@ class OriginalNotificationRow extends DataClass
           other.original == this.original &&
           other.postedAt == this.postedAt &&
           other.receivedAt == this.receivedAt &&
-          other.parseStatus == this.parseStatus);
+          other.parseStatus == this.parseStatus &&
+          other.isSummary == this.isSummary);
 }
 
 class OriginalNotificationsCompanion
@@ -4173,6 +4216,7 @@ class OriginalNotificationsCompanion
   final Value<int> postedAt;
   final Value<int> receivedAt;
   final Value<ParseStatus> parseStatus;
+  final Value<bool?> isSummary;
   final Value<int> rowid;
   const OriginalNotificationsCompanion({
     this.id = const Value.absent(),
@@ -4183,6 +4227,7 @@ class OriginalNotificationsCompanion
     this.postedAt = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.parseStatus = const Value.absent(),
+    this.isSummary = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OriginalNotificationsCompanion.insert({
@@ -4194,6 +4239,7 @@ class OriginalNotificationsCompanion
     required int postedAt,
     required int receivedAt,
     required ParseStatus parseStatus,
+    this.isSummary = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        package = Value(package),
@@ -4212,6 +4258,7 @@ class OriginalNotificationsCompanion
     Expression<int>? postedAt,
     Expression<int>? receivedAt,
     Expression<String>? parseStatus,
+    Expression<bool>? isSummary,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4223,6 +4270,7 @@ class OriginalNotificationsCompanion
       if (postedAt != null) 'posted_at': postedAt,
       if (receivedAt != null) 'received_at': receivedAt,
       if (parseStatus != null) 'parse_status': parseStatus,
+      if (isSummary != null) 'is_summary': isSummary,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4236,6 +4284,7 @@ class OriginalNotificationsCompanion
     Value<int>? postedAt,
     Value<int>? receivedAt,
     Value<ParseStatus>? parseStatus,
+    Value<bool?>? isSummary,
     Value<int>? rowid,
   }) {
     return OriginalNotificationsCompanion(
@@ -4247,6 +4296,7 @@ class OriginalNotificationsCompanion
       postedAt: postedAt ?? this.postedAt,
       receivedAt: receivedAt ?? this.receivedAt,
       parseStatus: parseStatus ?? this.parseStatus,
+      isSummary: isSummary ?? this.isSummary,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4282,6 +4332,9 @@ class OriginalNotificationsCompanion
         ),
       );
     }
+    if (isSummary.present) {
+      map['is_summary'] = Variable<bool>(isSummary.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4299,6 +4352,7 @@ class OriginalNotificationsCompanion
           ..write('postedAt: $postedAt, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('parseStatus: $parseStatus, ')
+          ..write('isSummary: $isSummary, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7947,6 +8001,7 @@ typedef $$OriginalNotificationsTableCreateCompanionBuilder =
       required int postedAt,
       required int receivedAt,
       required ParseStatus parseStatus,
+      Value<bool?> isSummary,
       Value<int> rowid,
     });
 typedef $$OriginalNotificationsTableUpdateCompanionBuilder =
@@ -7959,6 +8014,7 @@ typedef $$OriginalNotificationsTableUpdateCompanionBuilder =
       Value<int> postedAt,
       Value<int> receivedAt,
       Value<ParseStatus> parseStatus,
+      Value<bool?> isSummary,
       Value<int> rowid,
     });
 
@@ -8011,6 +8067,11 @@ class $$OriginalNotificationsTableFilterComposer
     column: $table.parseStatus,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnFilters<bool> get isSummary => $composableBuilder(
+    column: $table.isSummary,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$OriginalNotificationsTableOrderingComposer
@@ -8061,6 +8122,11 @@ class $$OriginalNotificationsTableOrderingComposer
     column: $table.parseStatus,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isSummary => $composableBuilder(
+    column: $table.isSummary,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OriginalNotificationsTableAnnotationComposer
@@ -8100,6 +8166,9 @@ class $$OriginalNotificationsTableAnnotationComposer
         column: $table.parseStatus,
         builder: (column) => column,
       );
+
+  GeneratedColumn<bool> get isSummary =>
+      $composableBuilder(column: $table.isSummary, builder: (column) => column);
 }
 
 class $$OriginalNotificationsTableTableManager
@@ -8156,6 +8225,7 @@ class $$OriginalNotificationsTableTableManager
                 Value<int> postedAt = const Value.absent(),
                 Value<int> receivedAt = const Value.absent(),
                 Value<ParseStatus> parseStatus = const Value.absent(),
+                Value<bool?> isSummary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OriginalNotificationsCompanion(
                 id: id,
@@ -8166,6 +8236,7 @@ class $$OriginalNotificationsTableTableManager
                 postedAt: postedAt,
                 receivedAt: receivedAt,
                 parseStatus: parseStatus,
+                isSummary: isSummary,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8178,6 +8249,7 @@ class $$OriginalNotificationsTableTableManager
                 required int postedAt,
                 required int receivedAt,
                 required ParseStatus parseStatus,
+                Value<bool?> isSummary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OriginalNotificationsCompanion.insert(
                 id: id,
@@ -8188,6 +8260,7 @@ class $$OriginalNotificationsTableTableManager
                 postedAt: postedAt,
                 receivedAt: receivedAt,
                 parseStatus: parseStatus,
+                isSummary: isSummary,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

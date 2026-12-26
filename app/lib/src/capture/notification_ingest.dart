@@ -10,8 +10,8 @@ import '../parse/read_notification.dart';
 import 'notification_channel.dart';
 import 'same_payment.dart';
 
-/// Android puts the summary of a group next to its notifications: two of them
-/// with the same words, posted within this time, can be one payment.
+/// Android puts the summary of a group next to its notifications: it and one of
+/// them with the same words, posted within this time, can be one payment.
 const _sameEvent = Duration(seconds: 5);
 
 /// What a re-run has done with the saved notifications of an app.
@@ -86,7 +86,7 @@ class NotificationIngest {
 
   /// False: it is not known yet what to do with it.
   Future<bool> _take(RawNotification raw) async {
-    final RawNotification(:package, :key, :text, :postedAt) = raw;
+    final RawNotification(:package, :key, :text, :postedAt, :isSummary) = raw;
     final Session(:data, :db, :engine) = _session;
     final source = await _sourceOf(package);
 
@@ -108,6 +108,7 @@ class NotificationIngest {
       text: text,
       postedAt: postedAt,
       isRecognized: false,
+      isSummary: isSummary,
     );
     final result = await _read(
       original,
@@ -230,7 +231,8 @@ class NotificationIngest {
 
   /// Whether the payment is recorded from the summary of the group, or from the
   /// notification of this summary. It can also be a second payment like it, so
-  /// the user decides.
+  /// the user decides. One summary stands for one notification: the next one
+  /// with the same words is another payment.
   Future<bool> _isRepeated(OriginalNotification original) async {
     final moment = _momentOf(original);
     final near = await _session.db
@@ -241,13 +243,25 @@ class NotificationIngest {
         )
         .first;
 
-    return near.any(
+    final same = near.where(
       (other) =>
-          other.isRecognized &&
           other.key != original.key &&
           canBeSamePayment(other.text, original.text),
     );
+    final recorded = same.where(
+      (other) => other.isRecognized && _canBePair(other, original),
+    );
+    final waiting = same.where(
+      (other) => !other.isRecognized && !_canBePair(other, original),
+    );
+
+    return recorded.length > waiting.length;
   }
+
+  /// A summary and a notification. One that was caught before the app wrote down
+  /// which it is can be both.
+  static bool _canBePair(OriginalNotification a, OriginalNotification b) =>
+      a.isSummary == null || b.isSummary == null || a.isSummary != b.isSummary;
 
   RecordNotification _commandOf(
     OriginalNotification original,

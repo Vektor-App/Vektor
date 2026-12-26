@@ -282,12 +282,14 @@ class CaptureHarness {
     Duration ago = const Duration(minutes: 5),
     String key = 'one',
     String package = bank,
+    bool? isSummary = false,
   }) => channel.post(
     RawNotification(
       package: package,
       key: key,
       text: text,
       postedAt: now.subtract(ago),
+      isSummary: isSummary,
     ),
   );
 

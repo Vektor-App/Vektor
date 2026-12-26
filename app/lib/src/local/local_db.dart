@@ -160,6 +160,9 @@ class OriginalNotifications extends Table {
   IntColumn get receivedAt => integer()();
   TextColumn get parseStatus => textEnum<ParseStatus>()();
 
+  /// Null in a row of before it was written down.
+  BoolColumn get isSummary => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -310,7 +313,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -322,6 +325,13 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
     onUpgrade: (m, from, to) => transaction(() async {
       await m.createAll();
       if (from == 13) await m.deleteTable('dropped_texts');
+      // An older version of the app can have kept the column.
+      if (!await _hasSummaries()) {
+        await m.addColumn(
+          originalNotifications,
+          originalNotifications.isSummary,
+        );
+      }
       if (from < 3) {
         await m.alterTable(
           TableMigration(outbox, newColumns: [outbox.sentRev]),
@@ -330,6 +340,15 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       await update(syncState).write(const SyncStateCompanion(rev: Value(0)));
     }),
   );
+
+  Future<bool> _hasSummaries() async {
+    final columns = await customSelect(
+      "SELECT 1 FROM pragma_table_info('original_notifications') "
+      "WHERE name = 'is_summary'",
+    ).get();
+
+    return columns.isNotEmpty;
+  }
 
   static const _hasUnsent = 'EXISTS (SELECT 1 FROM outbox)';
 
@@ -609,6 +628,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
             postedAt: original.postedAt.millisecondsSinceEpoch,
             receivedAt: _clock.now().millisecondsSinceEpoch,
             parseStatus: _statusOf(original.isRecognized),
+            isSummary: Value(original.isSummary),
           ),
         );
         await enqueue(command);
@@ -706,6 +726,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
           isUtc: true,
         ),
         isRecognized: row.parseStatus == ParseStatus.recognized,
+        isSummary: row.isSummary,
       );
 
   static ParseStatus _statusOf(bool isRecognized) =>

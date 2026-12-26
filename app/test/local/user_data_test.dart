@@ -307,6 +307,31 @@ void main() {
         expect(await canSpend(), before - 3000);
       });
 
+      test('S-1b: a hold that two phones have caught takes one posting, also '
+          'by the record of this phone', () async {
+        final first = server.addTransaction(
+          card,
+          -3000,
+          at: '2026-12-24T10:30:00.000Z',
+          columns: {...caught(isHold: true), 'device_id': 'other'},
+        );
+        final second = server.addTransaction(
+          card,
+          -3000,
+          columns: caught(isHold: true),
+        );
+        final item = server.addToReview(second, kind: 'duplicate');
+        server.reviewItems[item]!['other_transaction_id'] = first;
+        await load();
+        final before = await canSpend();
+
+        await record();
+        expect(await canSpend(), before);
+
+        await record(hour: 11);
+        expect(await canSpend(), before - 3000);
+      });
+
       test('S-1b: a hold takes a posting again when the user has said that the '
           'first one is another purchase', () async {
         final hold = server.addTransaction(

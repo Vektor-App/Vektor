@@ -102,18 +102,23 @@ void main() {
             'key': 'key',
             'text': 'paid 30',
             'postedAt': 1000,
+            'isSummary': [true, null][asked.length - 1],
           };
         });
         final handled = <int>[];
+        final summaries = <bool?>[];
 
         await for (final one in NotificationChannel().drain()) {
           await pumpEventQueue();
           handled.add(asked.length);
+          summaries.add(one.isSummary);
           expect(one.postedAt, DateTime.utc(1970, 1, 1, 0, 0, 1));
         }
 
         expect(handled, [1, 2]);
         expect(asked, [null, 7, 8]);
+        // The second one is from before it was written down.
+        expect(summaries, [true, null]);
       },
     );
 
@@ -164,6 +169,7 @@ class _FakePhone implements Phone {
       key: '0|$package|$tag',
       text: '$title\n$text',
       postedAt: DateTime.now().toUtc(),
+      isSummary: false,
     ),
   );
 

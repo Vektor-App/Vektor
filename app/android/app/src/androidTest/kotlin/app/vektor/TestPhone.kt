@@ -115,6 +115,9 @@ object TestPhone {
     /** One command a connection, for `support.dart` of the Dart tests. */
     @JvmStatic
     fun serve() {
+        // Turns the accessibility on. During the first test that would look like
+        // something that the test has left behind.
+        UiDevice.getInstance(instrumentation)
         val server = ServerSocket(47613, 10, InetAddress.getByName("127.0.0.1"))
 
         thread(isDaemon = true) {

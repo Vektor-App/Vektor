@@ -14,6 +14,7 @@ class OriginalNotification {
     required this.text,
     required this.postedAt,
     required this.isRecognized,
+    this.isSummary,
   });
 
   /// What was recorded from it has the same one.
@@ -28,6 +29,9 @@ class OriginalNotification {
   /// Whether an amount was found in it.
   final bool isRecognized;
 
+  /// Of a group. Null: not known.
+  final bool? isSummary;
+
   OriginalNotification recognized() => OriginalNotification(
     sourceRef: sourceRef,
     package: package,
@@ -35,6 +39,7 @@ class OriginalNotification {
     text: text,
     postedAt: postedAt,
     isRecognized: true,
+    isSummary: isSummary,
   );
 
   /// Of the [text] or the [key].

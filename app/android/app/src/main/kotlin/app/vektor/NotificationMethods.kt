@@ -82,13 +82,14 @@ private class NotificationMethods(
         return null
     }
 
-    private fun next(done: Long?): Map<String, Any>? = inbox.next(done)?.let {
+    private fun next(done: Long?): Map<String, Any?>? = inbox.next(done)?.let {
         mapOf(
             "id" to it.id,
             "package" to it.packageName,
             "key" to it.key,
             "text" to it.text,
             "postedAt" to it.postedAt,
+            "isSummary" to it.isSummary,
         )
     }
 

@@ -171,6 +171,57 @@ void main() {
     });
   }
 
+  group('is what the server says when another phone has caught', () {
+    setUp(
+      () => phone.other.command(
+        SaveNotificationSource(
+          data().newCommandId(),
+          package: bank,
+          appLabel: 'Bank',
+          templateId: null,
+          accountId: card,
+          silenceDays: defaultSilenceDays,
+          warningHidden: false,
+        ),
+      ),
+    );
+
+    /// How much each of [last] takes, all of them unsent.
+    Future<List<int>> take(List<Command> last) async {
+      await settle();
+      final shown = await follow();
+      final [before] = shown;
+      final taken = <int>[];
+      allow(0);
+      for (final command in last) {
+        await data().record(command);
+        await read();
+        taken.add(before - shown.last);
+      }
+      final unsent = shown.last;
+      await settle();
+      expect(shown.last, unsent);
+
+      return taken;
+    }
+
+    test('the same hold: it takes one posting', () async {
+      await data().record(caught(3000, isHold: true));
+      await settle();
+      await phone.other.command(caught(3000, isHold: true));
+
+      expect(await take([caught(3000), caught(3000)]), [0, 3000]);
+    });
+
+    test('the posting: the hold of this phone still takes its own', () async {
+      await data().record(caught(3000, isHold: true));
+      await settle();
+      await phone.other.command(caught(3000));
+
+      expect(await take([caught(3000), caught(3000)]), [0, 3000]);
+    });
+  });
+
   group('differs from the server until the answer when', () {
     /// What is shown with [last] unsent, then what the server says, both from
     /// what was shown after [first].

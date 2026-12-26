@@ -102,6 +102,7 @@ void main() {
       key: text,
       text: text,
       postedAt: DateTime.utc(2026, 12, 24),
+      isSummary: false,
     ),
   );
 

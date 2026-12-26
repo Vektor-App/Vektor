@@ -104,6 +104,7 @@ void main() {
       await _show('Purchase 50.00 EUR at Bakery', id: 5, group: 'b');
       await _show('Purchase 60.00 EUR at Museum', id: 6);
       await phone.waitForTransactions([-3000, -4000, -5000, -6000]);
+      // The notification of the summary that came first.
       await phone.waitForItems(1);
     },
   );
@@ -166,44 +167,22 @@ void main() {
     await phone.waitForTransactions([-3000, -5000]);
   });
 
-  patrolTest('two equal purchases are two, the same notification again is not '
-      'a third', ($) async {
+  patrolTest('two equal purchases at once are two, the same notification again '
+      'is not a third', ($) async {
     final phone = await _Phone.start($.tester);
     await phone.readBank();
+    final when = DateTime.now();
 
-    final first = await _show(_purchase, id: 1);
+    await _show(_purchase, id: 1, when: when);
     await phone.waitForCanSpend('970.00');
-    // Within 5 s it could be the summary of the first one, also after 5.0009 s:
-    // the times of Android are in whole milliseconds.
-    await _until(
-      () async =>
-          DateTime.now().difference(first) > const Duration(milliseconds: 5001),
-    );
-    final second = DateTime.now();
-    await _show(_purchase, id: 2, when: second);
+    await _show(_purchase, id: 2, when: when);
     await phone.waitForCanSpend('940.00');
-    await _show(_purchase, id: 2, when: second);
+    await _show(_purchase, id: 2, when: when);
     await _show('Purchase 40.00 EUR at Cafe', id: 3);
 
     await phone.waitForCanSpend('900.00');
     await phone.waitForTransactions([-3000, -3000, -4000]);
     expect(await phone.serverRows('review_items'), isEmpty);
-  });
-
-  patrolTest('of two equal purchases within 5 s the second waits for the user, '
-      'as it can be the summary of the first', ($) async {
-    final phone = await _Phone.start($.tester);
-    await phone.readBank();
-    final first = DateTime.now();
-
-    await _show(_purchase, id: 1, when: first);
-    await phone.waitForCanSpend('970.00');
-    await _show(_purchase, id: 2, when: first.add(const Duration(seconds: 1)));
-    await waitFor($.tester, find.text('1 thing to review'));
-
-    await phone.waitForItems(1);
-    await phone.waitForTransactions([-3000]);
-    expect(await phone.originals(), hasLength(2));
   });
 
   // The last one: just after its start the emulator is busy with itself.

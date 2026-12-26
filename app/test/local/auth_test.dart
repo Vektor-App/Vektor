@@ -112,6 +112,7 @@ void main() {
       key: text,
       text: text,
       postedAt: _original.postedAt,
+      isSummary: false,
     ),
   );
 

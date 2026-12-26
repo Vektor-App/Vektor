@@ -2034,8 +2034,8 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateKeptText.
   ///
   /// In en, this message translates to:
-  /// **'Both count.'**
-  String get duplicateKeptText;
+  /// **'Both count. Check what each of them was for. The second one: {name} ({date}).'**
+  String duplicateKeptText(String name, String date);
 
   /// No description provided for @duplicateKeptWaits.
   ///
@@ -2076,13 +2076,13 @@ abstract class AppLocalizations {
   /// No description provided for @reviewLateExpense.
   ///
   /// In en, this message translates to:
-  /// **'After you sorted the difference of {amount}, an expense from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say where the money came from.'**
+  /// **'After you sorted the difference of {amount}, expenses from before that balance were added. If you entered one of them by hand and it is already a part of the {amount}, delete it. Else say where the money came from.'**
   String reviewLateExpense(String amount);
 
   /// No description provided for @reviewLateIncome.
   ///
   /// In en, this message translates to:
-  /// **'After you sorted the difference of {amount}, an income from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say what the money was spent on.'**
+  /// **'After you sorted the difference of {amount}, incomes from before that balance were added. If you entered one of them by hand and it is already a part of the {amount}, delete it. Else say what the money was spent on.'**
   String reviewLateIncome(String amount);
 
   /// No description provided for @staleHold.
@@ -2166,8 +2166,8 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateSecondWaits.
   ///
   /// In en, this message translates to:
-  /// **'The second one waits in the review.'**
-  String get duplicateSecondWaits;
+  /// **'The second one waits for your answer in the review: {name} ({date}).'**
+  String duplicateSecondWaits(String name, String date);
 
   /// No description provided for @joinedTitle.
   ///
@@ -2178,7 +2178,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinedText.
   ///
   /// In en, this message translates to:
-  /// **'It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.'**
+  /// **'It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.'**
   String get joinedText;
 
   /// No description provided for @joinedClosed.
@@ -2240,6 +2240,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the income'**
   String get reviewLateIncomeOpen;
+
+  /// No description provided for @reviewLateHistoryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the history of the account'**
+  String get reviewLateHistoryOpen;
 
   /// No description provided for @staleHoldTitle.
   ///

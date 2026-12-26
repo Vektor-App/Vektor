@@ -278,6 +278,13 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
       context,
       isMerged ? first.transaction : later.transaction,
     );
+    final name = transactionName(texts, later.transaction);
+    final moment = transactionMomentText(
+      context,
+      later.transaction,
+      widget.now,
+      widget.timeZone,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -298,10 +305,10 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
               text: isMerged
                   ? texts.duplicateMergedText
                   : widget.isLaterAwaited
-                  ? texts.duplicateSecondWaits
+                  ? texts.duplicateSecondWaits(name, moment)
                   : widget.isLaterWaiting
                   ? texts.duplicateKeptWaits
-                  : texts.duplicateKeptText,
+                  : texts.duplicateKeptText(name, moment),
               actions: [
                 if (!isMerged)
                   for (final (label, id) in [

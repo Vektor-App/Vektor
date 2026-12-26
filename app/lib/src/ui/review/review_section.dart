@@ -28,6 +28,7 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
+import '../history/history_screen.dart';
 import '../history/transaction_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
@@ -266,6 +267,21 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           currency: currency,
           timeZone: timeZone,
           id: id,
+        ),
+      ),
+    );
+  }
+
+  void _handleOpenHistory(Account account) {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HistoryScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account,
         ),
       ),
     );
@@ -600,6 +616,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
               final late = sorted == null
                   ? null
                   : lateFor(sorted, transactions, records);
+              final account = shown.accounts
+                  .where((account) => account.id == transaction.accountId)
+                  .firstOrNull;
 
               return ReviewCard(
                 summary: summaryOf(transaction),
@@ -621,7 +640,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 isSavedFor: saved != null,
                 sorted: sorted,
                 late: late,
-                onOpenLate: late == null ? null : () => _handleOpen(late.id),
+                onOpenLate: late != null
+                    ? () => _handleOpen(late.id)
+                    : sorted != null && account != null
+                    ? () => _handleOpenHistory(account)
+                    : null,
               );
             },
           ),

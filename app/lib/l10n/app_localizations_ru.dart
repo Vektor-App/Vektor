@@ -1234,7 +1234,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get duplicateKeptText => 'Учтены обе.';
+  String duplicateKeptText(String name, String date) {
+    return 'Учтены обе. Проверьте, на что была каждая. Вторая: $name ($date).';
+  }
 
   @override
   String get duplicateKeptWaits =>
@@ -1264,12 +1266,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String reviewLateExpense(String amount) {
-    return 'После того как вы разобрали разницу $amount, добавилась трата, которая была до того остатка. Если вы внесли её вручную и она уже входит в эти $amount, удалите её в истории счёта. Иначе скажите, откуда пришли деньги.';
+    return 'После того как вы разобрали разницу $amount, добавились траты, которые были до того остатка. Если какую-то из них вы внесли вручную и она уже входит в эти $amount, удалите её. Иначе скажите, откуда пришли деньги.';
   }
 
   @override
   String reviewLateIncome(String amount) {
-    return 'После того как вы разобрали разницу $amount, добавился доход, который был до того остатка. Если вы внесли его вручную и он уже входит в эти $amount, удалите его в истории счёта. Иначе скажите, на что ушли деньги.';
+    return 'После того как вы разобрали разницу $amount, добавились доходы, которые были до того остатка. Если какой-то из них вы внесли вручную и он уже входит в эти $amount, удалите его. Иначе скажите, на что ушли деньги.';
   }
 
   @override
@@ -1323,14 +1325,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get duplicateOpenSecond => 'Открыть вторую';
 
   @override
-  String get duplicateSecondWaits => 'Вторая ждёт в разборе.';
+  String duplicateSecondWaits(String name, String date) {
+    return 'Вторая ждёт вашего ответа в разборе: $name ($date).';
+  }
 
   @override
   String get joinedTitle => 'Из чего она сложилась';
 
   @override
   String get joinedText =>
-      'Она учтена один раз. Если разъединить, учтены будут обе, и вопроса больше не будет. То, что сказано о ней, останется у первой записи: проверьте, на что была каждая.';
+      'Она учтена один раз. Если разъединить, учтены будут обе, объединить их снова будет нельзя. Назначение останется у первой записи: проверьте обе.';
 
   @override
   String get joinedClosed =>
@@ -1374,6 +1378,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reviewLateIncomeOpen => 'Открыть доход';
+
+  @override
+  String get reviewLateHistoryOpen => 'Открыть историю счёта';
 
   @override
   String get staleHoldTitle => 'Что стало с этой блокировкой?';

@@ -17,6 +17,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
 import 'record_summary.dart';
+import 'transaction_text.dart';
 
 /// The records that were merged into the [transaction], with a way back (UC-18).
 /// Nothing for one without them.
@@ -163,6 +164,7 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                               .firstOrNull,
                         ),
                       ),
+                      if (record.id == merged.first.id) Text(texts.joinedText),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: SecondaryButton(
@@ -181,7 +183,6 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                         ),
                       ),
                     ],
-                    Text(texts.joinedText),
                     // A lost answer can be here after all.
                     if (code != null && separated == null)
                       _refusal(context, code),
@@ -212,9 +213,17 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
     List<DuplicateItem> duplicates,
   ) {
     final texts = AppLocalizations.of(context);
-    final isWaiting =
-        widget.isWaiting(record.id) ||
-        duplicates.any((item) => item.isWaiting && item.laterId == record.id);
+    // Then it is in no list, and has no page.
+    final isAwaited = duplicates.any(
+      (item) => item.isWaiting && item.laterId == record.id,
+    );
+    final name = transactionName(texts, record.transaction);
+    final moment = transactionMomentText(
+      context,
+      record.transaction,
+      widget.now,
+      widget.timeZone,
+    );
 
     return SeenWhole(
       child: Semantics(
@@ -222,14 +231,15 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
         child: WarningBlock(
           tone: Tone.ok,
           title: texts.duplicateKept(signedText(context, _amountOf(record))),
-          text: isWaiting
-              ? texts.duplicateSecondWaits
-              : texts.duplicateKeptText,
+          text: isAwaited || widget.isWaiting(record.id)
+              ? texts.duplicateSecondWaits(name, moment)
+              : texts.duplicateKeptText(name, moment),
           actions: [
-            TextButton(
-              onPressed: () => widget.onOpen(record.id),
-              child: Text(texts.duplicateOpenSecond),
-            ),
+            if (!isAwaited)
+              TextButton(
+                onPressed: () => widget.onOpen(record.id),
+                child: Text(texts.duplicateOpenSecond),
+              ),
           ],
         ),
       ),

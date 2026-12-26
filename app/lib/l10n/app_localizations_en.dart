@@ -1231,7 +1231,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get duplicateKeptText => 'Both count.';
+  String duplicateKeptText(String name, String date) {
+    return 'Both count. Check what each of them was for. The second one: $name ($date).';
+  }
 
   @override
   String get duplicateKeptWaits =>
@@ -1267,12 +1269,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewLateExpense(String amount) {
-    return 'After you sorted the difference of $amount, an expense from before that balance was added. If you entered it by hand and it is already a part of the $amount, delete it in the history of the account. Else say where the money came from.';
+    return 'After you sorted the difference of $amount, expenses from before that balance were added. If you entered one of them by hand and it is already a part of the $amount, delete it. Else say where the money came from.';
   }
 
   @override
   String reviewLateIncome(String amount) {
-    return 'After you sorted the difference of $amount, an income from before that balance was added. If you entered it by hand and it is already a part of the $amount, delete it in the history of the account. Else say what the money was spent on.';
+    return 'After you sorted the difference of $amount, incomes from before that balance were added. If you entered one of them by hand and it is already a part of the $amount, delete it. Else say what the money was spent on.';
   }
 
   @override
@@ -1326,14 +1328,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateOpenSecond => 'Open the second one';
 
   @override
-  String get duplicateSecondWaits => 'The second one waits in the review.';
+  String duplicateSecondWaits(String name, String date) {
+    return 'The second one waits for your answer in the review: $name ($date).';
+  }
 
   @override
   String get joinedTitle => 'What it is made of';
 
   @override
   String get joinedText =>
-      'It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.';
+      'It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.';
 
   @override
   String get joinedClosed =>
@@ -1377,6 +1381,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewLateIncomeOpen => 'Open the income';
+
+  @override
+  String get reviewLateHistoryOpen => 'Open the history of the account';
 
   @override
   String get staleHoldTitle => 'What became of this hold?';

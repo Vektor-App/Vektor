@@ -746,7 +746,17 @@
       }
     }
   },
-  "duplicateKeptText": "Both count.",
+  "duplicateKeptText": "Both count. Check what each of them was for. The second one: {name} ({date}).",
+  "@duplicateKeptText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "duplicateKeptWaits": "Both count. Say below what the second one was.",
   "duplicateMoved": "The first one, {amount}, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.",
   "@duplicateMoved": {
@@ -774,7 +784,7 @@
   },
   "duplicatesWaitingText": "Until you decide, only the first of the two is counted and shown.",
   "duplicatesOpen": "Open the review",
-  "reviewLateExpense": "After you sorted the difference of {amount}, an expense from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say where the money came from.",
+  "reviewLateExpense": "After you sorted the difference of {amount}, expenses from before that balance were added. If you entered one of them by hand and it is already a part of the {amount}, delete it. Else say where the money came from.",
   "@reviewLateExpense": {
     "placeholders": {
       "amount": {
@@ -782,7 +792,7 @@
       }
     }
   },
-  "reviewLateIncome": "After you sorted the difference of {amount}, an income from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say what the money was spent on.",
+  "reviewLateIncome": "After you sorted the difference of {amount}, incomes from before that balance were added. If you entered one of them by hand and it is already a part of the {amount}, delete it. Else say what the money was spent on.",
   "@reviewLateIncome": {
     "placeholders": {
       "amount": {
@@ -824,9 +834,19 @@
   "duplicateMergeAnswers": "“Merge” also answers what it was: the first one becomes everyday, as you have entered it.",
   "duplicateOpenFirst": "Open the first one",
   "duplicateOpenSecond": "Open the second one",
-  "duplicateSecondWaits": "The second one waits in the review.",
+  "duplicateSecondWaits": "The second one waits for your answer in the review: {name} ({date}).",
+  "@duplicateSecondWaits": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "joinedTitle": "What it is made of",
-  "joinedText": "It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.",
+  "joinedText": "It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.",
   "joinedClosed": "A closed period is counted with it, so it stays as it is.",
   "joinedSources": "{first} and {last}",
   "@joinedSources": {
@@ -887,6 +907,7 @@
   "reviewLateIncomeBank": "Together they are more than was found. Say what the rest of the money was spent on.",
   "reviewLateExpenseOpen": "Open the expense",
   "reviewLateIncomeOpen": "Open the income",
+  "reviewLateHistoryOpen": "Open the history of the account",
   "staleHoldTitle": "What became of this hold?",
   "staleHoldPaid": "If the bank has cancelled it, the payment that it paid becomes unpaid again.",
   "paymentAdd": "Add a payment",

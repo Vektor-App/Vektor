@@ -82,9 +82,17 @@ void main() {
     expect(find.text('-36.00'), findsOneWidget);
     expect(find.text('Card · Dec 23, 11:05'), findsOneWidget);
     expect(find.text('notification, other large'), findsOneWidget);
+    final warning = find.text(
+      'It counts once. If you take it apart, both count, and they cannot be '
+      'merged again. What it was for stays with the first record: check both.',
+    );
     expect(
-      find.textContaining('check what each of them was for'),
-      findsOneWidget,
+      tester.getRect(warning).bottom,
+      lessThan(tester.getRect(apart()).top),
+    );
+    expect(
+      tester.getRect(warning).top,
+      greaterThan(tester.getRect(find.text('-38.40').last).bottom),
     );
     expect(find.textContaining('First take them apart'), findsOneWidget);
 
@@ -93,7 +101,13 @@ void main() {
 
     expect(app.server.applied.last['type'], 'unmerge');
     expect(app.server.applied.last['payload'], {'transactionId': later});
-    expect(find.text('Both count.'), findsOneWidget);
+    expect(
+      find.text(
+        'Both count. Check what each of them was for. '
+        'The second one: Bakery (Dec 23, 11:05).',
+      ),
+      findsOneWidget,
+    );
     expect(apart(), findsNothing);
     // The one that was entered by hand is as any other now.
     expect(find.text('Delete'), findsOneWidget);
@@ -110,7 +124,35 @@ void main() {
     await app.tap(apart());
     await app.waitFor(find.text('-38.40: two transactions'));
 
-    await app.waitFor(find.text('The second one waits in the review.'));
+    await app.waitFor(
+      find.text(
+        'The second one waits for your answer in the review: Bakery '
+        '(Dec 23, 11:05).',
+      ),
+    );
+    expect(find.text('Open the second one'), findsOneWidget);
+  });
+
+  testApp('the other one can be a possible duplicate again', (
+    tester,
+    app,
+  ) async {
+    final (first: _, :later) = await openJoined(app);
+    final other = app.server.addTransaction(
+      app.server.transactions[later]!['account_id']! as String,
+      -3840,
+    );
+    app.server.addDuplicate(later, other);
+
+    await app.tap(apart());
+    await app.waitFor(find.text('-38.40: two transactions'));
+
+    expect(
+      find.textContaining('waits for your answer in the review: Bakery'),
+      findsOneWidget,
+    );
+    // It has no page until then.
+    expect(find.text('Open the second one'), findsNothing);
   });
 
   testApp('its meaning can be changed while it is joined', (tester, app) async {
@@ -152,6 +194,8 @@ void main() {
       )
       ..change();
     await app.waitUntil(() => apart().evaluate().length == 2);
+    // Said once, above the first button.
+    expect(find.textContaining('cannot be merged again'), findsOneWidget);
     final sync = Completer<void>();
     app.server
       ..losesAnswerTo = 'POST /v1/commands'

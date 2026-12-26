@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
+import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -70,7 +72,13 @@ void main() {
       'reviewItemId': item,
       'decision': 'different',
     });
-    expect(find.text('Both count.'), findsOneWidget);
+    expect(
+      find.text(
+        'Both count. Check what each of them was for. '
+        'The second one: Expense (Dec 23, 11:05).',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Take apart'), findsNothing);
   });
 
@@ -94,8 +102,13 @@ void main() {
     await app.tap(find.text('These are different').first);
     await app.waitFor(find.text('-64.00: two transactions'));
 
-    expect(find.text('The second one waits in the review.'), findsOneWidget);
-    expect(find.text('Both count.'), findsNothing);
+    expect(
+      find.text(
+        'The second one waits for your answer in the review: Expense (Dec 23, 11:05).',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Both count'), findsNothing);
   });
 
   for (final (name, first, later, minors, reason, amount) in [
@@ -219,7 +232,13 @@ void main() {
     app.server.change();
     await app.waitFor(find.text('-64.00: already reviewed'));
 
-    expect(find.text('Both count.'), findsOneWidget);
+    expect(
+      find.text(
+        'Both count. Check what each of them was for. '
+        'The second one: Expense (Dec 23, 11:05).',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('The server has refused the request'), findsNothing);
   });
 
@@ -426,10 +445,29 @@ void main() {
       await openRest(app, late: [(-10000, const {}), (-15000, const {})]);
 
       expect(
-        find.textContaining('an expense from before that balance was added'),
+        find.textContaining('expenses from before that balance were added'),
         findsOneWidget,
       );
       expect(find.text('Open the expense'), findsNothing);
+
+      await app.tap(find.text('Open the history of the account'));
+      await app.waitFor(find.byType(HistoryScreen));
+      expect(find.widgetWithText(BackHeader, 'Card'), findsOneWidget);
+    });
+
+    testApp('the way to it is right under the advice', (tester, app) async {
+      await openRest(app, late: [(-25000, const {})]);
+
+      final open = tester.getRect(find.text('Open the expense'));
+      expect(
+        open.top,
+        greaterThan(tester.getRect(find.textContaining('delete it')).bottom),
+      );
+      expect(
+        open.bottom,
+        lessThan(tester.getRect(find.textContaining('It lowers').last).top),
+      );
+      expect(open.left, tester.getRect(find.textContaining('delete it')).left);
     });
   });
 

@@ -321,11 +321,20 @@ void main() {
     testApp('begins with the account of the app', (tester, app) async {
       final (:card, :cash, savings: _) = await openFeed(app);
       app.server
-        ..addSource('com.bank', deviceId: _elsewhere.id, accountId: cash)
+        ..addSource(
+          'com.bank',
+          deviceId: _elsewhere.id,
+          accountId: cash,
+          appLabel: 'My bank',
+        )
         ..addUnrecognized(_ref, device: _elsewhere)
         ..change();
       await openReviewTab(app);
-      await app.waitFor(find.byType(UnrecognizedCard));
+      await app.waitUntil(
+        () => find.byType(UnrecognizedCard).evaluate().isNotEmpty,
+      );
+      // The first card has it already: the user can answer at once.
+      expect(find.text('My bank, today 11:00'), findsOneWidget);
       await app.tap(find.text(enter));
       await app.waitFor(find.byType(EntryScreen));
 

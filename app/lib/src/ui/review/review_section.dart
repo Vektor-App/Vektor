@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/auth.dart';
+import '../../local/duplicate.dart';
 import '../../local/review_item.dart';
 import '../../local/savings_event.dart';
 import '../../local/template_row.dart';
@@ -27,6 +28,8 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
+import '../history/history_screen.dart';
+import '../history/transaction_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
 import '../savings/savings_text.dart';
@@ -40,6 +43,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'decided_card.dart';
 import 'dismiss_screen.dart';
+import 'duplicate_card.dart';
 import 'review_builder.dart';
 import 'review_card.dart';
 import 'unrecognized_card.dart';
@@ -74,7 +78,12 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
   /// the user leaves, so that the list does not move and it can be undone.
   final _decided = <String, Assignment>{};
 
-  /// The transaction or the notification of the last action, and whether it was an undo.
+  /// The items of the possible duplicates that were answered here: their cards
+  /// stay as well.
+  final _answered = <String>{};
+
+  /// The transaction, the notification or the possible duplicate of the last
+  /// action, and whether it was an undo.
   ({String id, bool isUndo})? _last;
 
   /// What was done here with the notifications, by the id of the item. Their
@@ -248,6 +257,36 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     }
   }
 
+  void _handleOpen(String id) {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          id: id,
+        ),
+      ),
+    );
+  }
+
+  void _handleOpenHistory(Account account) {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HistoryScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          account: account,
+        ),
+      ),
+    );
+  }
+
   void _handleEdit(AccountTransaction transaction) {
     final ReviewSection(:data, :currency, :timeZone) = widget;
 
@@ -313,6 +352,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                       }
 
                       final count = waitingCount(review);
+                      // The others are in no balance yet.
+                      final isAllCounted =
+                          count > 0 && count == review.waiting.length;
                       final last = _last;
 
                       return buildAction(
@@ -326,18 +368,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                               : texts.feedReview(count),
                           subtitle: shown.offlineSince != null
                               ? dataAsOfText(texts, shown)
-                              : count == 0 ||
-                                    // Those are in no balance.
-                                    review.waitingUnrecognized.isNotEmpty
+                              : !isAllCounted
                               ? null
                               : texts.reviewNote,
                           child: _Queue(
-                            done:
-                                last?.isUndo ==
-                                    (review.waiting.containsKey(last?.id) ||
-                                        review.waitingUnrecognized.contains(
-                                          last?.id,
-                                        ))
+                            done: last?.isUndo == isWaiting(review, last?.id)
                                 ? last
                                 : null,
                             children: _content(
@@ -392,9 +427,19 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     required DomainError? error,
   }) {
     final texts = AppLocalizations.of(context);
-    final (:waiting, :transactions, :waitingUnrecognized, :unrecognized) =
-        review;
+    final (
+      :waiting,
+      :transactions,
+      :waitingUnrecognized,
+      :unrecognized,
+      :pairs,
+      :records,
+    ) = review;
     final isEmpty = waitingCount(review) == 0;
+    final shownPairs = [
+      for (final pair in pairs)
+        if (pair.item.isWaiting || _answered.contains(pair.item.id)) pair,
+    ];
     final isOffline = shown.offlineSince != null;
     ReviewSummary summaryOf(AccountTransaction transaction) => ReviewSummary(
       transaction: transaction,
@@ -412,7 +457,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     };
 
     return [
-      if (isOffline && (!isEmpty || decided.isNotEmpty))
+      if (isOffline &&
+          (!isEmpty || decided.isNotEmpty || shownPairs.isNotEmpty))
         WarningBlock(
           tone: Tone.warn,
           title: texts.connectionNeeded,
@@ -445,6 +491,35 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           )
         else if (!isOffline)
           AppCard(child: Text(texts.devicesLoading)),
+      for (final pair in shownPairs)
+        _Place(
+          key: ValueKey(pair.item.id),
+          builder: (takeFocus) => DuplicateCard(
+            data: widget.data,
+            pair: pair,
+            amountAfter: Money(minorAfterMerge(pair, records), widget.currency),
+            firstPurpose:
+                transferOf(transfers, pair.first.transaction)?.assignment ??
+                pair.first.transaction.assignment,
+            accounts: shown.accounts,
+            currency: widget.currency,
+            now: shown.now,
+            timeZone: widget.timeZone,
+            isOffline: isOffline,
+            isLaterWaiting: waiting.containsKey(pair.later.id),
+            isLaterAwaited: pairs.any(
+              (other) =>
+                  other.item.isWaiting && other.later.id == pair.later.id,
+            ),
+            isLast: pair.item.id == _last?.id,
+            onOpen: _handleOpen,
+            onAnswer: () {
+              takeFocus();
+              _answered.add(pair.item.id);
+              _last = (id: pair.item.id, isUndo: false);
+            },
+          ),
+        ),
       for (final transaction in transactions)
         if (waiting.containsKey(transaction.id) ||
             decided.containsKey(transaction.id))
@@ -537,6 +612,14 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 itemId: waiting[transaction.id],
               );
 
+              final sorted = sortedBefore(transaction, records);
+              final late = sorted == null
+                  ? null
+                  : lateFor(sorted, transactions, records);
+              final account = shown.accounts
+                  .where((account) => account.id == transaction.accountId)
+                  .firstOrNull;
+
               return ReviewCard(
                 summary: summaryOf(transaction),
                 threshold: threshold,
@@ -555,6 +638,13 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                     ? () => _handleEdit(transaction)
                     : null,
                 isSavedFor: saved != null,
+                sorted: sorted,
+                late: late,
+                onOpenLate: late != null
+                    ? () => _handleOpen(late.id)
+                    : sorted != null && account != null
+                    ? () => _handleOpenHistory(account)
+                    : null,
               );
             },
           ),

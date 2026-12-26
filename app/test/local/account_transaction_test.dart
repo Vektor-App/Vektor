@@ -114,6 +114,46 @@ void main() {
     expect(transaction.canBeCorrected, isFalse);
   });
 
+  test('what was merged gives its name and its source', () {
+    final [transaction] = _read([
+      _row('a'),
+      _row('b', {
+        'merged_into': 'a',
+        'source': 'notification',
+        'merchant': 'Bakery',
+      }),
+      _row('gone', {
+        'merged_into': 'a',
+        'source': 'statement',
+        'deleted_at': '2026-12-24T11:00:00.000Z',
+      }),
+    ]);
+
+    expect(transaction.merchant, 'Bakery');
+    expect(transaction.sources, {
+      BalanceSource.manual,
+      BalanceSource.notification,
+    });
+  });
+
+  test('its own name goes first', () {
+    final [transaction] = _read([
+      _row('a', {'merchant': 'BAKERY 24'}),
+      _row('b', {'merged_into': 'a', 'merchant': 'Bakery'}),
+    ]);
+
+    expect(transaction.merchant, 'BAKERY 24');
+  });
+
+  test('a merged one can still wait for the user', () {
+    final [transaction] = _read([
+      _row('a', {'kind': 'large'}),
+      _row('b', {'merged_into': 'a'}),
+    ]);
+
+    expect(transaction.isWaiting, isTrue);
+  });
+
   test('a row of a newer version throws', () {
     for (final columns in [
       {'kind': 'other'},

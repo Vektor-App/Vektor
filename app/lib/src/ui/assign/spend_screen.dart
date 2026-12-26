@@ -516,7 +516,6 @@ bool canBeTaken(
   List<SavingsView> savings,
 ) =>
     debit.minor < 0 &&
-    !debit.isMerged &&
     debit.kind != TransactionKind.discrepancy &&
     savings.any((view) => view.accountId == debit.accountId) &&
     switch (assignment) {

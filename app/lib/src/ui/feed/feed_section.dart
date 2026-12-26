@@ -260,6 +260,13 @@ class FeedSection extends StatelessWidget {
                 ),
               );
 
+        final duplicates =
+            feed.warnings
+                .whereType<DuplicatesWaiting>()
+                .firstOrNull
+                ?.reviewItemIds
+                .length ??
+            0;
         final top = [
           ?offline,
           // What was entered is not in the numbers.
@@ -316,7 +323,9 @@ class FeedSection extends StatelessWidget {
                 ),
           ?takenBack,
           // Until the queue is here too, there is nothing to open.
-          if (current.reviewCount > 0 && data.isLoaded)
+          if (duplicates > 0 && data.isLoaded)
+            DuplicatesNote(count: duplicates, onOpen: onReview),
+          if (current.reviewCount > duplicates && data.isLoaded)
             _ReviewButton(count: current.reviewCount, onPressed: onReview),
           for (final warning in feed.warnings)
             if (warning case NotOnTrack(:final goalId))

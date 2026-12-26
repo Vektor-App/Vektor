@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/duplicate.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
@@ -17,6 +18,7 @@ import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../read_whole.dart';
+import '../review/review_section.dart';
 import '../screen_layout.dart';
 import '../section.dart';
 import '../sun_block.dart';
@@ -25,6 +27,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'history_builder.dart';
 import 'joined_notes.dart';
+import 'stale_hold_card.dart';
 import 'transaction_line.dart';
 import 'transaction_screen.dart';
 import 'transaction_text.dart';
@@ -63,8 +66,20 @@ class HistoryScreen extends StatelessWidget {
       valueListenable: data.joined,
       builder: (_, _, _) => StreamBuilder(
         stream: data.transfers,
-        builder: (context, transfers) =>
-            _build(context, shown, all, transfers.data ?? const []),
+        builder: (_, transfers) => StreamBuilder(
+          stream: data.records,
+          builder: (_, records) => StreamBuilder(
+            stream: data.duplicates,
+            builder: (context, duplicates) => _build(
+              context,
+              shown,
+              all,
+              transfers.data ?? const [],
+              records.data ?? const [],
+              duplicates.data,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -74,6 +89,8 @@ class HistoryScreen extends StatelessWidget {
     FeedData shown,
     List<AccountTransaction> all,
     List<Transfer> transfers,
+    List<TransactionRecord> records,
+    List<DuplicateItem>? duplicates,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -110,6 +127,33 @@ class HistoryScreen extends StatelessWidget {
 
       (days[transaction.occurredOn] ??= []).add(transaction);
     }
+
+    final undecided = pairsOf(duplicates ?? const [], records)
+        .where(
+          (pair) =>
+              pair.item.isWaiting &&
+              pair.later.transaction.accountId == account.id,
+        )
+        .length;
+
+    // Until they are read, a hold can be one of them.
+    final staleHolds = duplicates == null
+        ? const <AccountTransaction>[]
+        : staleHoldsOf(
+            records,
+            all,
+            duplicates,
+            accountId: account.id,
+            today: dayOf(shown.now),
+          );
+    void handleOpen(AccountTransaction transaction) => open(
+      TransactionScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        id: transaction.id,
+      ),
+    );
 
     final top = [
       BackHeader(
@@ -167,6 +211,28 @@ class HistoryScreen extends StatelessWidget {
           title: texts.historyUnsent,
           text: texts.historyUnsentText,
         ),
+      if (undecided > 0)
+        DuplicatesNote(
+          count: undecided,
+          onOpen: () => open(
+            ReviewSection(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+              isScreen: true,
+            ),
+          ),
+        ),
+      for (final hold in staleHolds)
+        StaleHoldCard(
+          key: ValueKey(hold.id),
+          data: data,
+          hold: hold,
+          currency: currency,
+          today: dayOf(shown.now),
+          isOffline: shown.offlineSince != null,
+          onOpen: () => handleOpen(hold),
+        ),
       if (days.isEmpty && !data.isLoaded)
         WarningBlock(
           tone: Tone.info,
@@ -182,26 +248,22 @@ class HistoryScreen extends StatelessWidget {
     ];
     final list = [
       for (final MapEntry(key: day, value: transactions) in days.entries)
-        _Day(
-          title: day == dayOf(shown.now)
-              ? texts.today
-              : dayText(context, day, today: dayOf(shown.now)),
-          transactions: transactions,
-          otherAccountOf: (transaction) =>
-              otherAccountName(transaction, all, shown.accounts),
-          purposeOf: (transaction) =>
-              transferOf(transfers, transaction)?.assignment,
-          currency: currency,
-          timeZone: timeZone,
-          onOpen: (transaction) => open(
-            TransactionScreen(
-              data: data,
-              currency: currency,
-              timeZone: timeZone,
-              id: transaction.id,
-            ),
+        // Those with a card are not here as well.
+        if (transactions.where((one) => !staleHolds.contains(one)).toList()
+            case final transactions when transactions.isNotEmpty)
+          _Day(
+            title: day == dayOf(shown.now)
+                ? texts.today
+                : dayText(context, day, today: dayOf(shown.now)),
+            transactions: transactions,
+            otherAccountOf: (transaction) =>
+                otherAccountName(transaction, all, shown.accounts),
+            purposeOf: (transaction) =>
+                transferOf(transfers, transaction)?.assignment,
+            currency: currency,
+            timeZone: timeZone,
+            onOpen: handleOpen,
           ),
-        ),
     ];
 
     return Scaffold(

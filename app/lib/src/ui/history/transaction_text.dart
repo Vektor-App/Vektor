@@ -130,6 +130,22 @@ String purposeText(
   _ => texts.transactionOtherPurpose,
 };
 
+String sourceText(AppLocalizations texts, BalanceSource source) =>
+    switch (source) {
+      BalanceSource.notification => texts.balanceNotification,
+      BalanceSource.statement => texts.balanceStatement,
+      BalanceSource.manual => texts.balanceManual,
+    };
+
+/// `by hand and notification`.
+String sourcesText(AppLocalizations texts, Set<BalanceSource> sources) {
+  final [...first, last] = [
+    for (final source in sources) sourceText(texts, source),
+  ];
+
+  return first.isEmpty ? last : texts.joinedSources(first.join(', '), last);
+}
+
 /// Why a transaction cannot be edited or deleted.
 String transactionLockText(
   AppLocalizations texts,

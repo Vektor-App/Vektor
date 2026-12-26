@@ -4,7 +4,9 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/time_zone.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../history/transaction_text.dart';
 import '../history/transfer_route.dart';
 import '../money_text.dart';
@@ -34,6 +36,9 @@ class ReviewCard extends StatelessWidget {
     required this.actions,
     required this.onEdit,
     this.isSavedFor = false,
+    this.sorted,
+    this.late,
+    this.onOpenLate,
     this.threshold,
     this.isAgain = false,
     this.refusal,
@@ -58,6 +63,17 @@ class ReviewCard extends StatelessWidget {
   /// Null: it cannot be corrected.
   final VoidCallback? onEdit;
 
+  /// Of the same balance, with the other sign: it was decided before, and this one
+  /// is what does not fit it.
+  final AccountTransaction? sorted;
+
+  /// The only one that has come after [sorted] and before its balance.
+  final AccountTransaction? late;
+
+  /// Opens [late], or the history of the account when it is null. Null: the
+  /// account is not among those of the user.
+  final VoidCallback? onOpenLate;
+
   /// The money for it can still be in the savings, on another account.
   final bool isSavedFor;
 
@@ -75,22 +91,41 @@ class ReviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.betweenCards,
         children: [
-          for (final child in [
-            if (isAgain)
-              SeenWhole(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
-                  children: [
-                    summary,
-                    Semantics(liveRegion: true, child: Text(texts.reviewAgain)),
-                  ],
-                ),
-              )
-            else
-              summary,
-            for (final text in _why(context)) Text(text),
-            ?refusal,
+          _inset(
+            isAgain
+                ? SeenWhole(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpace.betweenCards,
+                      children: [
+                        summary,
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(texts.reviewAgain),
+                        ),
+                      ],
+                    ),
+                  )
+                : summary,
+          ),
+          if (sorted case final sorted?)
+            _inset(Text(_whyLate(context, sorted))),
+          // In line with the text.
+          if (onOpenLate case final onOpenLate?)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onOpenLate,
+                child: Text(switch (late?.minor) {
+                  null => texts.reviewLateHistoryOpen,
+                  < 0 => texts.reviewLateExpenseOpen,
+                  _ => texts.reviewLateIncomeOpen,
+                }),
+              ),
+            ),
+          for (final text in _why(context)) _inset(Text(text)),
+          if (refusal case final refusal?) _inset(refusal),
+          _inset(
             Wrap(
               spacing: AppSpace.inline,
               runSpacing: AppSpace.inline,
@@ -103,14 +138,7 @@ class ReviewCard extends StatelessWidget {
                   ),
               ],
             ),
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppCard.rowPadding,
-              ),
-              child: child,
-            ),
-          // In line with them.
+          ),
           if (onEdit != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -127,6 +155,41 @@ class ReviewCard extends StatelessWidget {
     );
   }
 
+  Widget _inset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),
+    child: child,
+  );
+
+  String _whyLate(BuildContext context, AccountTransaction sorted) {
+    final texts = AppLocalizations.of(context);
+    String sizeOf(AccountTransaction transaction) =>
+        moneyText(context, Money(transaction.minor.abs(), summary.currency));
+    final amount = sizeOf(sorted);
+    final isExpense = sorted.minor < 0;
+    final late = this.late;
+
+    if (late == null) {
+      return isExpense
+          ? texts.reviewLateExpense(amount)
+          : texts.reviewLateIncome(amount);
+    }
+
+    final day = dayText(context, late.occurredOn, today: dayOf(summary.now));
+    final (one, delete, bank) = isExpense
+        ? (
+            texts.reviewLateExpenseOne(amount, sizeOf(late), day),
+            texts.reviewLateExpenseDelete(amount),
+            texts.reviewLateExpenseBank,
+          )
+        : (
+            texts.reviewLateIncomeOne(amount, sizeOf(late), day),
+            texts.reviewLateIncomeDelete(amount),
+            texts.reviewLateIncomeBank,
+          );
+
+    return '$one ${late.canBeCorrected ? delete : bank}';
+  }
+
   /// Why it is here, and what a choice changes.
   List<String> _why(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -136,9 +199,10 @@ class ReviewCard extends StatelessWidget {
     final isDifference = transaction.kind == TransactionKind.discrepancy;
 
     return [
-      if (isDifference)
-        isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher
-      else if (threshold != null)
+      if (isDifference) ...[
+        if (sorted == null)
+          isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher,
+      ] else if (threshold != null)
         isBelowThreshold(transaction, threshold)
             ? texts.reviewBelowThreshold(moneyText(context, threshold))
             : texts.reviewThreshold(moneyText(context, threshold)),
@@ -150,7 +214,7 @@ class ReviewCard extends StatelessWidget {
       else if (account != null)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
       if (isSavedFor) texts.reviewSavedFor,
-      if (isDifference && account != null)
+      if (isDifference && account != null && sorted == null)
         isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
     ];
   }

@@ -94,6 +94,43 @@ void main() {
     expect(await phone.amounts(), [-2360]);
   });
 
+  test('entered by hand and caught, it is one after the answer', () async {
+    await phone.choose();
+    final data = phone.session.data;
+    await data.record(
+      RecordTransaction(
+        data.newCommandId(),
+        accountId: await phone.card,
+        amount: Money(-2360, eur),
+        occurredAt: phone.now.subtract(_minute),
+        intent: EntryIntent.everyday,
+      ),
+    );
+    phone.post(purchase);
+    phone.startCapture();
+    await phone.settled();
+
+    // Both came, one is shown.
+    expect(await phone.amounts(), [-2360, -2360]);
+    final item = (await data.duplicates.firstWhere((items) => items.isNotEmpty))
+        .single;
+    expect(item.isWaiting, isTrue);
+    expect((await data.transactions.first).map((row) => row.id), [
+      item.firstId,
+    ]);
+
+    await data.submit(
+      ResolveDuplicate(
+        data.newCommandId(),
+        reviewItemId: item.id,
+        decision: DuplicateDecision.merge,
+      ),
+    );
+
+    final only = (await data.transactions.first).single;
+    expect((only.id, only.minor), (item.firstId, -2360));
+  });
+
   test('S-18c: without the template the next one is unrecognized', () async {
     await phone.choose();
     phone.post(purchase);

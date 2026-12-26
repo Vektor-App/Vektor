@@ -366,7 +366,15 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                     data: widget.data,
                     timeZone: widget.timeZone,
                     builder: (context, shown) {
-                      if (review == null || shown == null) {
+                      // Without the sources a card would have the wrong app and
+                      // account, without the others wrong names and answers.
+                      if (review == null ||
+                          shown == null ||
+                          !items.hasData ||
+                          !transfers.hasData ||
+                          !events.hasData ||
+                          !sources.hasData ||
+                          !templates.hasData) {
                         return _layout(
                           title: texts.review,
                           child: AppCard(child: Text(texts.devicesLoading)),
@@ -402,11 +410,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                               review,
                               shown,
                               settings.data?.threshold,
-                              items.data ?? const [],
-                              transfers.data ?? const [],
-                              events.data ?? const [],
-                              sources.data ?? const [],
-                              templates.data ?? const [],
+                              items.requireData,
+                              transfers.requireData,
+                              events.requireData,
+                              sources.requireData,
+                              templates.requireData,
                               isRunning: isRunning,
                               error: error,
                             ),

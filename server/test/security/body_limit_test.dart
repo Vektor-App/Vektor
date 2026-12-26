@@ -130,7 +130,7 @@ void main() {
             path,
             length,
             isChunked: isChunked,
-            body: jsonEncode(body),
+            body: body is String ? body : jsonEncode(body),
             token: by ?? token,
           );
 
@@ -140,6 +140,13 @@ void main() {
       final import = command('importStatement', statement);
       for (final (path, length, body) in [
         (commands, _mebibyte + 1, settings),
+        // The last of two types counts.
+        (
+          commands,
+          _mebibyte + 1,
+          jsonEncode(settings)
+              .replaceFirst('"type"', '"type":"importStatement","type"'),
+        ),
         // The type is only in the payload, or after it.
         (
           commands,

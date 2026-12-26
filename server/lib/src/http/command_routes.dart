@@ -20,6 +20,11 @@ class CommandRoutes {
     if (body.length > maxBodyBytes && !_isImport(body)) return Response(413);
 
     final command = CommandCodec.decode(parseJson(request, body));
+    // The last of two types counts.
+    if (body.length > maxBodyBytes && command is! ImportStatement) {
+      return Response(413);
+    }
+
     final result = await _commands.execute(auth, command);
 
     return jsonResponse(200, result.toJson());

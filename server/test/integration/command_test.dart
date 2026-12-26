@@ -236,7 +236,6 @@ void main() {
           }, id: _commandId),
       ]),
       [],
-      requests: 2,
     );
 
     for (final reply in replies) {

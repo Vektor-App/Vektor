@@ -116,19 +116,23 @@ class _Join {
     required this.isByRule,
     this.otherAccountId,
     this.again,
+    this.isChanged = false,
   });
 
   /// The other side. Null while only a rule tells it.
   final Transaction? pair;
 
   /// The transfer of [pair], when it has one already.
-  final StoredTransfer? to;
+  final Transfer? to;
   final Assignment? assignment;
   final bool isByRule;
   final String? otherAccountId;
 
   /// The rule that goes before the one that has set [to] aside.
   final TransferRule? again;
+
+  /// [assignment] is not that of [to] any more.
+  final bool isChanged;
 }
 
 /// Everything that changes a balance comes through here, in the order of the
@@ -217,15 +221,20 @@ class Ingestor {
       :importId,
       :accountId,
       currencyRole: role,
-      :lines,
       :balance,
     ) = incoming;
+    final lines = StatementKey.withOwnIds(incoming.lines);
+    final keys = StatementKey.ofAll(accountId, lines);
     final threshold = await loadThreshold(db, role);
-    var state = (await StateLoader.load(db, role: role))!;
+    final state = (await StateLoader.load(db, role: role))!;
     final rules = await _rules(db, state, role);
     final known = {for (final t in state.transactions) ?t.statementKey};
     final done = <ImportedLine>[];
-    final apart = <(int, LocalDate), Set<(String, LocalDate)>>{};
+    final apart = await findKeptApart(db, accountId: accountId);
+    final earlier = LineMatcher(state, accountId, importId);
+    late final wereSetAside = findSetAside(db);
+    late final savings = <SavingsTarget, int>{};
+    final busy = Stopwatch()..start();
     var chunk = <NewLine>[];
 
     Future<void> flush() async {
@@ -241,7 +250,13 @@ class Ingestor {
       chunk = [];
     }
 
-    for (final (i, key) in StatementKey.ofAll(accountId, lines).indexed) {
+    for (final (i, key) in keys.indexed) {
+      if (busy.elapsed > importSlice) {
+        // The other requests have their turn.
+        await Future<void>.delayed(Duration.zero);
+        busy.reset();
+      }
+
       if (!known.add(key)) {
         done.add((status: ImportLineStatus.known, isForReview: false));
         continue;
@@ -259,24 +274,20 @@ class Ingestor {
         },
         occurredOn: line.occurredOn,
         statementKey: key,
+        externalId: line.externalId,
         importId: importId,
         recordedRev: state.rev,
       );
-      // Most of the lines are no side of a transfer.
-      final canJoin =
-          TransferMatcher.pair(state, transaction, withOutside: true) != null ||
-          _match(rules, transaction, null) != null;
-      final keptApart = canJoin
-          ? apart[(line.amount.minor, line.occurredOn)] ??= await _keptApart(
-              db,
-              transaction,
-            )
-          : const <(String, LocalDate)>{};
+      final keptApart = apart[(line.amount.minor, line.occurredOn)] ?? const {};
       final isOfOutside = _isOnlyOfOutside(state, transaction, keptApart);
       final isLarge = isAbove(threshold, line.amount.minor) || isOfOutside;
-      final first = _firstOf(state, transaction, isLabelled: isLarge);
-      final isPosting = DuplicateMatcher.holdFor(state, transaction) != null;
-      final join = first != null || isOfOutside || !canJoin
+      final hold = earlier.holdFor(transaction);
+      final first =
+          hold ??
+          earlier.corrected(transaction) ??
+          earlier.candidate(transaction) ??
+          _decided(state, transaction, isLabelled: isLarge);
+      final join = first != null || isOfOutside
           ? null
           : await _findJoin(
               db,
@@ -286,12 +297,11 @@ class Ingestor {
               keptApart,
               threshold: threshold,
               isEveryday: false,
+              wasSetAside: (id) async => (await wereSetAside).contains(id),
             );
-      // It can change more than the transfer itself.
-      final isAlone = join?.again != null;
-      final transfer = join == null || isAlone
+      final transfer = join == null
           ? null
-          : _transferOf(state, transaction, join);
+          : _transferOf(transaction, _chosenAgain(state, savings, join));
 
       chunk.add((
         id: transaction.id,
@@ -306,20 +316,15 @@ class Ingestor {
         transfer: transfer,
       ));
 
-      if (isAlone) {
-        await flush();
-        await _join(db, transaction, join!);
-        state = (await StateLoader.load(db, role: role))!;
-      } else {
-        state.add(transaction, firstId: first?.id);
-        if (transfer != null) _addTransfer(state, transaction, transfer);
-        if (chunk.length == importChunk) await flush();
-      }
+      if (first != null) earlier.take(first);
+      state.add(transaction, firstId: first?.id);
+      if (transfer != null) _addTransfer(state, transfer);
+      if (chunk.length == importChunk) await flush();
 
       done.add((
         status: first == null
             ? ImportLineStatus.added
-            : isPosting
+            : hold != null
             ? ImportLineStatus.hold
             : ImportLineStatus.duplicate,
         isForReview:
@@ -354,11 +359,62 @@ class Ingestor {
     return done;
   }
 
+  /// What [_chooseAgain] does with [join], when it can. [savings]: what is in
+  /// the goals and the cushion with the lines until now.
+  _Join _chosenAgain(
+    UserState state,
+    Map<SavingsTarget, int> savings,
+    _Join join,
+  ) {
+    int savedIn(SavingsTarget target) =>
+        savings[target] ??= SavingsLedger.sumOf(state, target).minor;
+    void change(Assignment? assignment, int sign) {
+      if (assignment case ToSavings(:final splits)) {
+        for (final Split(:target, :amount) in splits) {
+          savings[target] = savedIn(target) + sign * amount.minor;
+        }
+      }
+    }
+
+    final _Join(:pair, :to, :assignment, :again) = join;
+
+    if (again == null) {
+      if (to == null) change(assignment, 1);
+
+      return join;
+    }
+
+    final next = ToSavings([Split(again.target, again.amount)]);
+    final before = {
+      if (assignment case ToSavings(:final splits))
+        for (final Split(:target) in splits) target,
+    };
+    change(assignment, -1);
+    change(next, 1);
+
+    // The money is spent already.
+    if (before.any((target) => savedIn(target) < 0)) {
+      change(next, -1);
+      change(assignment, 1);
+
+      return join;
+    }
+
+    return _Join(
+      pair: pair,
+      to: to,
+      assignment: next,
+      isByRule: true,
+      isChanged: true,
+    );
+  }
+
   /// What [_join] writes for [t] with [join], to write it with other lines.
-  NewTransfer _transferOf(UserState state, Transaction t, _Join join) {
-    final _Join(:pair, :to, :assignment) = join;
+  NewTransfer _transferOf(Transaction t, _Join join) {
+    final _Join(:pair, :to, :assignment, :isChanged) = join;
     final (debit, credit) = t.amount.isNegative ? (t, pair) : (pair, t);
     final was = to == null ? pair?.assignment : to.assignment;
+    final isNew = to == null || isChanged;
 
     return (
       transfer: StoredTransfer(
@@ -383,21 +439,18 @@ class Ingestor {
               became: assignment,
             ),
       ],
-      isSettled: to == null && assignment != null,
-      reviewItemId: to == null && assignment == null ? _random.uuid() : null,
+      isSettled: isNew && assignment != null,
+      reviewItemId: isNew && assignment == null ? _random.uuid() : null,
     );
   }
 
-  static void _addTransfer(
-    UserState state,
-    Transaction t,
-    NewTransfer transfer,
-  ) {
+  static void _addTransfer(UserState state, NewTransfer transfer) {
     final StoredTransfer(
       :id,
       :debitId,
       :creditId,
       :assignment,
+      :isByRule,
       :otherAccountId,
     ) = transfer.transfer;
 
@@ -410,15 +463,8 @@ class Ingestor {
           debitId: debitId,
           creditId: creditId,
           otherAccountId: otherAccountId,
+          isByRule: isByRule,
         ),
-      );
-    }
-
-    if (transfer.isSettled) {
-      state.reviewItems.removeWhere(
-        (item) =>
-            item.kind != ReviewItemKind.duplicate &&
-            (item.transactionId == debitId || item.transactionId == creditId),
       );
     }
   }
@@ -731,12 +777,12 @@ class Ingestor {
   static Future<Set<(String, LocalDate)>> _keptApart(
     ScopedDb db,
     Transaction t,
-  ) => findKeptApart(
-    db,
-    accountId: t.accountId,
-    amount: t.amount.minor,
-    occurredOn: '${t.occurredOn}',
-  );
+  ) async =>
+      (await findKeptApart(db, accountId: t.accountId))[(
+        t.amount.minor,
+        t.occurredOn,
+      )] ??
+      const {};
 
   /// Whether [t], which is not in [state] yet, is a side of a transfer.
   Future<bool> _joinTransfer(
@@ -754,6 +800,7 @@ class Ingestor {
       await _keptApart(db, t),
       threshold: await loadThreshold(db, role),
       isEveryday: isEveryday,
+      wasSetAside: (id) => findWasSetAside(db, id),
     );
     if (join != null) await _join(db, t, join);
 
@@ -771,11 +818,21 @@ class Ingestor {
     Set<(String, LocalDate)> apart, {
     required int? threshold,
     required bool isEveryday,
+    required Future<bool> Function(String id) wasSetAside,
   }) async {
     // The user has deleted the transfer of an expense and calls it everyday
     // spending: that is stronger than a rule.
     final isSpent = isEveryday && t.amount.isNegative;
     var pair = TransferMatcher.pair(state, t, apart: apart);
+
+    // Applied only once: not after its assignment was cancelled.
+    Future<TransferRule?> ruleFor(Transaction? pair) async {
+      final rule = _match(rules, t, pair);
+
+      return rule != null && pair != null && await wasSetAside(pair.id)
+          ? null
+          : rule;
+    }
 
     // What the user has answered in the review is stronger than a rule: another
     // expense is the other side then, or none.
@@ -787,14 +844,14 @@ class Ingestor {
         withoutEveryday: true,
       );
 
-      if (await _ruleFor(db, rules, t, pair) != null ||
+      if (await ruleFor(pair) != null ||
           other != null && _match(rules, t, other) != null) {
         pair = other;
       }
     }
 
     if (pair?.transferId != null) {
-      final transfer = (await findTransferOf(db, pair!.id))!;
+      final transfer = state.transferOf(pair!)!;
 
       if (isSpent &&
           transfer.isByRule &&
@@ -815,7 +872,7 @@ class Ingestor {
       );
     }
 
-    var rule = await _ruleFor(db, rules, t, pair);
+    var rule = await ruleFor(pair);
 
     if (pair == null && rule != null) {
       final to = rule.toAccountId;
@@ -830,7 +887,7 @@ class Ingestor {
         withoutEveryday: true,
       );
       if (pair != null && await _isCalledEveryday(db, state, pair)) pair = null;
-      if (pair != null) rule = await _ruleFor(db, rules, t, pair);
+      if (pair != null) rule = await ruleFor(pair);
       if (rule == null) return null;
     }
 
@@ -923,20 +980,6 @@ class Ingestor {
     }
 
     return false;
-  }
-
-  /// Applied only once: not after its assignment was cancelled.
-  static Future<TransferRule?> _ruleFor(
-    ScopedDb db,
-    List<TransferRule> rules,
-    Transaction t,
-    Transaction? pair,
-  ) async {
-    final rule = _match(rules, t, pair);
-
-    return rule != null && pair != null && await wasSetAside(db, pair.id)
-        ? null
-        : rule;
   }
 
   static TransferRule? _match(

@@ -13,7 +13,7 @@ abstract final class StatementKey {
       .convert(
         utf8.encode(
           switch (line.externalId) {
-            final id? => ['id', accountId, id],
+            final id? => ['id', accountId, '${line.amount.minor}', id],
             null => [
               'line',
               accountId,
@@ -27,13 +27,32 @@ abstract final class StatementKey {
       )
       .toString();
 
-  /// Those of the [lines] of one file, in their order.
+  /// The [lines] of one file without the ids that are there twice: such an id is
+  /// not of one transaction. A purchase and its fee can have one, or a column
+  /// says something else, such as the card.
+  static List<ImportLine> withOwnIds(List<ImportLine> lines) {
+    final counts = <String, int>{};
+
+    for (final ImportLine(:externalId) in lines) {
+      if (externalId != null) {
+        counts[externalId] = (counts[externalId] ?? 0) + 1;
+      }
+    }
+
+    return [
+      for (final line in lines)
+        (counts[line.externalId] ?? 0) > 1 ? line.withoutId() : line,
+    ];
+  }
+
+  /// Those of the [lines] of one file, in their order, see [withOwnIds].
   static List<String> ofAll(String accountId, List<ImportLine> lines) {
     final keys = <int, String>{};
     final counts = <Object, int>{};
 
-    for (final line
-        in lines.toList()..sort((a, b) => a.lineNo.compareTo(b.lineNo))) {
+    for (final line in withOwnIds(
+      lines,
+    )..sort((a, b) => a.lineNo.compareTo(b.lineNo))) {
       final kind = (
         line.occurredOn,
         line.amount.minor,

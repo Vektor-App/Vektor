@@ -155,7 +155,7 @@ abstract final class BalanceCalculator {
   /// The end of a day is the start of the next one.
   static LocalDate _dayOf(UserState state, SnapshotMoment moment) =>
       moment.date ??
-      state.timeZone.dateOf(
+      state.dateOf(
         moment.rank == 0
             ? moment.at.subtract(const Duration(seconds: 1))
             : moment.at,

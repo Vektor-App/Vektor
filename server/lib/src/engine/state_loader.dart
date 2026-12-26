@@ -66,6 +66,7 @@ abstract final class StateLoader {
             debitId: row['debit_tx'] as String?,
             creditId: row['credit_tx'] as String?,
             otherAccountId: row['other_account'] as String?,
+            isByRule: row['by_rule']! as bool,
             ruleAppliedAt: row['rule_applied_at'] as DateTime?,
           ),
       ],
@@ -215,6 +216,7 @@ abstract final class StateLoader {
     discrepancyOf: row['discrepancy_of_snapshot'] as String?,
     notificationKey: row['notification_key'] as String?,
     statementKey: row['statement_key'] as String?,
+    externalId: row['external_id'] as String?,
     importId: row['import_id'] as String?,
     deviceId: row['device_id'] as String?,
     ownAmount: switch (row['own_amount']) {

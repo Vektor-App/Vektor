@@ -377,7 +377,7 @@ class LedgerHandler implements CommandHandler {
     ScopedDb db,
     ImportRequest request,
   ) async {
-    final (:role, timeZone: _) = await _checkImport(db, request);
+    final (:role, timeZone: _, :total) = await _checkImport(db, request);
     final importedAt = await findImportedAt(db, request.fileHash);
     final lines = importedAt == null
         ? await _import(db, request, role)
@@ -385,7 +385,6 @@ class LedgerHandler implements CommandHandler {
             for (final _ in request.lines)
               (status: ImportLineStatus.known, isForReview: false),
           ];
-    final currency = accountCurrency(await loadSettings(db), role);
 
     return ImportPreview(
       lines: [
@@ -396,16 +395,13 @@ class LedgerHandler implements CommandHandler {
             isForReview: isForReview,
           ),
       ],
-      total: request.lines.fold(
-        Money(0, currencies[currency]!),
-        (sum, line) => sum + line.amount,
-      ),
+      total: total,
       alreadyImportedAt: importedAt,
     );
   }
 
   Future<Object?> _importStatement(ScopedDb db, ImportRequest request) async {
-    final (:role, :timeZone) = await _checkImport(db, request);
+    final (:role, :timeZone, total: _) = await _checkImport(db, request);
 
     if (await findImportedAt(db, request.fileHash) case final at?) {
       throw DomainError(DomainErrorCode.fileAlreadyImported, {
@@ -439,8 +435,8 @@ class LedgerHandler implements CommandHandler {
   }
 
   /// The account and the template are those of the user, and every amount and
-  /// day of the statement is possible.
-  Future<({CurrencyRole role, TimeZone timeZone})> _checkImport(
+  /// day of the statement is possible, also the sum of the lines.
+  Future<({CurrencyRole role, TimeZone timeZone, Money total})> _checkImport(
     ScopedDb db,
     ImportRequest request,
   ) async {
@@ -466,6 +462,15 @@ class LedgerHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.zeroAmount);
     }
 
+    final total = lines.fold(
+      BigInt.zero,
+      (sum, line) => sum + BigInt.from(line.amount.minor),
+    );
+
+    if (total.abs() > BigInt.from(maxAmountMinor)) {
+      throw DomainError.invalidPayload('payload.lines');
+    }
+
     final name = (await loadFeedUser(db)).timeZone;
     if (name == null) throw DomainError.invalidPayload('payload.period');
 
@@ -482,7 +487,11 @@ class LedgerHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.futureDate);
     }
 
-    return (role: role, timeZone: timeZone);
+    return (
+      role: role,
+      timeZone: timeZone,
+      total: Money(total.toInt(), currencies[currency]!),
+    );
   }
 
   /// A wrong template or a payment in another currency: an account has only its

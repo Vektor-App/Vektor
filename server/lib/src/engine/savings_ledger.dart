@@ -206,13 +206,25 @@ abstract final class SavingsLedger {
     LocalDate? before,
     bool withUndone = true,
   }) {
-    final zero = Money(0, state.currency);
+    final sum = sumOf(state, target, before: before, withUndone: withUndone);
+
+    return sum.isNegative ? Money(0, state.currency) : sum;
+  }
+
+  /// The same, but it can be below 0.
+  static Money sumOf(
+    UserState state,
+    SavingsTarget target, {
+    LocalDate? before,
+    bool withUndone = true,
+  }) {
     final events = state.savingsEvents.where((event) => event.target == target);
     bool isBefore(SavingsEvent event) =>
         before == null ||
         event.kind == SavingsEventKind.opening ||
         state.timeZone.dateOf(event.at).compareTo(before) < 0;
-    final amount = events
+
+    return events
         .where(
           (event) =>
               isBefore(event) ||
@@ -230,8 +242,6 @@ abstract final class SavingsLedger {
               _deposited(state, target, before: before, isFromOutside: true),
           (sum, event) => sum + event.amount,
         );
-
-    return amount.isNegative ? zero : amount;
   }
 
   /// The opening amount of a goal or of the cushion, 0 without one.

@@ -1,8 +1,26 @@
+import 'dart:collection';
+
 import 'package:vektor_core/vektor_core.dart';
 
 import '../limits.dart';
+import 'period_calendar.dart';
 import 'purchase.dart';
 import 'time_zone.dart';
+
+/// What decides whether a free side of a transfer fits another one, besides the
+/// account, the amount and the day.
+typedef FreeSideKind = ({
+  bool isEveryday,
+  bool isInTransfer,
+  bool isFromOutside,
+  String? otherAccountId,
+});
+
+typedef _FreeSides =
+    Map<
+      (String, int, int),
+      Map<FreeSideKind, SplayTreeMap<String, Transaction>>
+    >;
 
 /// All data of one user that the engine computes from. Nothing here is computed
 /// from the current time. It does not change, except for [add].
@@ -102,6 +120,11 @@ class UserState {
     for (final transaction in transactions) transaction.id: transaction,
   };
 
+  /// Where they are in [transactions].
+  late final Map<String, int> _places = {
+    for (final (i, transaction) in transactions.indexed) transaction.id: i,
+  };
+
   late final Map<String, SnapshotMoment> _moments = {
     for (final snapshot in snapshots) snapshot.id: snapshot.moment,
   };
@@ -132,6 +155,18 @@ class UserState {
   /// were recorded.
   late final Set<String> notCompared = _findNotCompared();
 
+  /// Those of [timeZone], remembered: each balance is compared with many
+  /// transactions.
+  LocalDate dateOf(DateTime moment) =>
+      _dates[moment] ??= timeZone.dateOf(moment);
+
+  /// The start of the next day.
+  DateTime endOf(LocalDate day) =>
+      _ends[day] ??= timeZone.startOf(dayAfter(day));
+
+  late final Map<DateTime, LocalDate> _dates = {};
+  late final Map<LocalDate, DateTime> _ends = {};
+
   SnapshotMoment momentOf(String snapshotId) => _moments[snapshotId]!;
 
   PeriodRef? get openPeriod =>
@@ -151,6 +186,12 @@ class UserState {
     }.map((id) => counted![id]!);
   }
 
+  /// The ids of the unknown ones of a balance that wait for the user.
+  late final Set<String?> waitingUnknown = {
+    for (final item in reviewItems)
+      if (item.kind == ReviewItemKind.discrepancy) item.transactionId,
+  };
+
   /// Those of them that stand for the difference of a balance.
   List<Transaction> unknownOf(String accountId) =>
       _unknown[accountId] ?? const [];
@@ -164,9 +205,11 @@ class UserState {
     // Before the lists change.
     final counted = _countedTransactions[accountId] ??= {};
     final all = byId;
+    final places = _places;
     final days = _byDay[(accountId, _epoch.daysUntil(occurredOn))] ??= {};
     final waiting = _undecided;
     final purchases = _purchases;
+    places[id] = transactions.length;
     transactions.add(transaction);
     all[id] = transaction;
 
@@ -193,9 +236,18 @@ class UserState {
     final counted = _countedTransactions[accountId]!;
     final joined = byId[id]!.inTransfer(transfer.id);
     final sides = _sides;
+    final free = _freeSides;
+    Iterable<Transaction> changed() => {
+      id,
+      ...?sides[transfer.id],
+    }.map((id) => _countedTransactions[byId[id]!.accountId]?[id]).nonNulls;
+
+    for (final side in changed()) {
+      free[_dayKeyOf(side)]?[_kindOf(side)]?.remove(side.id);
+    }
+
     _transfers[transfer.id] = transfer;
-    transactions[transactions.lastIndexWhere((other) => other.id == id)] =
-        joined;
+    transactions[_places[id]!] = joined;
     byId[id] = joined;
     counted[id] = counted[id]!.inTransfer(transfer.id);
     if (_purchases[id] case final purchase?) {
@@ -203,6 +255,57 @@ class UserState {
     }
     sides[was]?.remove(id);
     (sides[transfer.id] ??= {}).add(id);
+
+    for (final side in changed()) {
+      if (isFreeSide(side)) _addFreeSide(free, side);
+    }
+  }
+
+  /// Whether another transaction can be the other side of [t]. Not when the user
+  /// has said what it was for. An unknown transaction of a balance is one side
+  /// only after the user has said so.
+  bool isFreeSide(Transaction t) => t.transferId != null
+      ? !hasOtherSide(t)
+      : t.discrepancyOf == null &&
+            (t.assignment == null || t.assignment is Everyday);
+
+  /// The free sides of an account with this amount, [shift] days after [day], by
+  /// what they are and then by id: a statement can have thousands of equal ones.
+  Iterable<MapEntry<FreeSideKind, SplayTreeMap<String, Transaction>>>
+  freeSidesOf(String accountId, int minor, LocalDate day, {int shift = 0}) =>
+      _freeSides[(accountId, minor, _epoch.daysUntil(day) + shift)]?.entries ??
+      const [];
+
+  late final _FreeSides _freeSides = _sortFreeSides();
+
+  _FreeSides _sortFreeSides() {
+    final _FreeSides sorted = {};
+
+    for (final counted in _countedTransactions.values) {
+      counted.values.where(isFreeSide).forEach((t) => _addFreeSide(sorted, t));
+    }
+
+    return sorted;
+  }
+
+  void _addFreeSide(_FreeSides sides, Transaction t) =>
+      ((sides[_dayKeyOf(t)] ??= {})[_kindOf(t)] ??= SplayTreeMap())[t.id] = t;
+
+  static (String, int, int) _dayKeyOf(Transaction t) =>
+      (t.accountId, t.amount.minor, _epoch.daysUntil(t.occurredOn));
+
+  FreeSideKind _kindOf(Transaction t) {
+    final transfer = transferOf(t);
+
+    return (
+      isEveryday: t.assignment is Everyday,
+      isInTransfer: transfer != null,
+      isFromOutside: switch (transfer?.assignment) {
+        final ToSavings it => it.isFromOutside,
+        _ => false,
+      },
+      otherAccountId: transfer?.otherAccountId,
+    );
   }
 
   /// Whether another transaction is in the transfer of [t].
@@ -495,6 +598,7 @@ class Transaction {
     this.discrepancyOf,
     this.notificationKey,
     this.statementKey,
+    this.externalId,
     this.importId,
     this.deviceId,
     this.ownAmount,
@@ -532,6 +636,9 @@ class Transaction {
   /// Which line of a statement it is, and the import that brought it.
   final String? statementKey;
   final String? importId;
+
+  /// The id that the bank has given the line.
+  final String? externalId;
 
   /// The phone that caught the notification.
   final String? deviceId;
@@ -589,6 +696,7 @@ class Transaction {
     discrepancyOf: discrepancyOf,
     notificationKey: notificationKey,
     statementKey: statementKey,
+    externalId: externalId,
     importId: importId,
     deviceId: deviceId,
     ownAmount: ownAmount,
@@ -607,6 +715,7 @@ class Transfer {
     this.debitId,
     this.creditId,
     this.otherAccountId,
+    this.isByRule = false,
     this.ruleAppliedAt,
   });
 
@@ -618,7 +727,10 @@ class Transfer {
   /// Of the side that is not visible yet, when it is known.
   final String? otherAccountId;
 
-  /// When a rule set [assignment]. Null when the user did.
+  /// A rule has set [assignment].
+  final bool isByRule;
+
+  /// When it did. Null when the user did.
   final DateTime? ruleAppliedAt;
 }
 

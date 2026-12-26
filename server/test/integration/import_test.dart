@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
+import 'package:vektor_server/src/ids.dart';
+import 'package:vektor_server/src/limits.dart';
+import 'package:vektor_server/src/store/user_lock.dart';
 
 import '../support/auth_harness.dart';
 
@@ -536,6 +540,104 @@ void main() {
     );
     expect(await numbers(), (955, 45, 0));
     expect(await transactionsOf('true'), [first]);
+  });
+
+  group('an id of the bank', () {
+    final purchase = line(1, -45, 25, text: 'Shop', id: 'tx-1');
+    final fee = line(2, -1, 25, text: 'Fee', id: 'tx-1');
+
+    test('that a purchase and its fee share loses neither', () async {
+      expect(await import(statement([purchase, fee])), hasLength(2));
+      expect(await numbers(), (954, 46, 0));
+
+      // In every other statement too.
+      expect(await import(statement([purchase, fee])), isEmpty);
+      expect(await preview(statement([fee])), ['duplicate']);
+      expect(await numbers(), (954, 46, 0));
+    });
+
+    test('that is of all lines says nothing', () async {
+      Json at(int day, num euros) => line(day, euros, day, id: 'card-1');
+      await import(statement([at(25, -45), at(26, -45), at(27, -7)]));
+      await import(statement([at(26, -45), at(27, -7), at(28, -45)]));
+
+      expect(await numbers(), (858, 142, 0));
+    });
+
+    test('with another amount is for the user', () async {
+      await import(statement([purchase]));
+
+      final [later] = await import(
+        statement([line(1, -46, 26, text: 'Corrected', id: 'tx-1')]),
+      );
+      expect(await server.rows('SELECT kind, status FROM review_items'), [
+        ['duplicate', 'waiting'],
+      ]);
+      expect(await numbers(), (955, 45, 1));
+
+      // The bank has corrected it.
+      await resolve(later, 'merge');
+      expect(await numbers(), (954, 46, 0));
+      expect(await import(statement([purchase])), isEmpty);
+    });
+
+    test('with another amount is another one when both are there, or when the '
+        'money comes back', () async {
+      await import(statement([purchase]));
+
+      // Without an id now, the purchase is a line with the same words.
+      expect(await preview(statement([purchase, fee])), ['duplicate', 'new']);
+      expect(await preview(statement([line(1, 45, 26, id: 'tx-1')])), ['new']);
+    });
+  });
+
+  for (final isOnSavings in [false, true]) {
+    test('a line that explains the first one of two balances of a day does so '
+        'after another import, savings: $isOnSavings', () async {
+      final on = isOnSavings ? savings : card;
+      Future<void> bring(List<Json> lines, num balance) =>
+          import(statement(lines, balance: (balance, 28), on: on));
+      await bring([], 700);
+      await bring([], 300);
+      expect(await queue(), [('discrepancy', -300), ('discrepancy', -400)]);
+
+      final lines = [line(1, -45, 28)];
+      await bring(lines, 300);
+      final waiting = await queue();
+      expect(waiting, hasLength(2));
+      expect(waiting.fold<num>(0, (sum, item) => sum + item.$2), -655);
+
+      await bring(lines, 300);
+      expect(await queue(), waiting);
+    });
+  }
+
+  test(
+    'one that does not fit into the first difference as a whole is a part of '
+    'the second',
+    () async {
+      await import(statement([], balance: (700, 28)));
+      await import(statement([], balance: (300, 28)));
+      final lines = [
+        line(1, -180, 28, text: 'Fits'),
+        line(2, -150, 28, text: 'Not any more'),
+      ];
+
+      for (var i = 0; i < 2; i++) {
+        await import(statement(lines, balance: (300, 28)));
+        expect(await queue(), [('discrepancy', -120), ('discrepancy', -250)]);
+      }
+    },
+  );
+
+  test('a preview of a session that has just ended is refused', () async {
+    await server.sync(token);
+    final reply = await server.overtake(
+      () => askPreview(statement([line(1, -45, 27)])),
+      ["UPDATE sessions SET ended_at = now(), end_reason = 'logout'"],
+    );
+
+    expect(reply, isError(401, 'sessionTerminated'));
   });
 
   group('S-17h:', () {
@@ -1392,6 +1494,76 @@ void main() {
     });
   }
 
+  test(
+    'the rule of the account of the debits goes first for each line, as long '
+    'as the money is there',
+    () async {
+      Future<Object?> add(String kind, Json data) => send('addPlanItem', {
+        'kind': kind,
+        'data': {
+          'type': kind,
+          'accountId': savings,
+          'contribution': _money(100),
+          ...data,
+        },
+        'effectiveFrom': '2026-12-28',
+      });
+      await add('cushion', {'size': _money(3000)});
+      final goal = await add('goal', {
+        'name': 'Trip',
+        'target': _money(2000),
+        'kind': 'asap',
+      });
+      final trip = {'type': 'goal', 'itemId': (goal! as Json)['itemId']};
+      Future<void> ruleFor(Json target, {String? from}) =>
+          send('saveTransferRule', {
+            'toAccountId': savings,
+            'fromAccountId': ?from,
+            'amount': _money(100),
+            'target': target,
+          });
+      await ruleFor(_cushion);
+      await import(
+        statement([
+          for (final day in [25, 26, 27]) line(day, 100, day),
+        ], on: savings),
+      );
+      // 240 is left, not enough for the third one.
+      final spent = await enter(-60, '27 12:00', intent: 'review', on: savings);
+      await send('assign', {
+        'transactionId': spent,
+        'assignment': {'type': 'fromCushion', 'reason': 'Repair'},
+      });
+      await ruleFor(trip, from: card);
+
+      await import(
+        statement([
+          for (final day in [25, 26, 27]) line(day, -100, day),
+        ]),
+      );
+
+      expect(
+        {
+          for (final pot in (await feed()).savings)
+            pot.target.toJson()['type']: pot.accumulated.minor,
+        },
+        {'cushion': 4000, 'goal': 20000},
+      );
+      expect(
+        await server.rows("""
+        SELECT t.occurred_on::text, t.source, h.was #>> '{splits,0,target,type}',
+          h.became #>> '{splits,0,target,type}'
+        FROM transaction_history h JOIN transactions t ON t.id = h.transaction_id
+        WHERE t.amount = 10000 AND h.was IS NOT NULL ORDER BY 1
+      """),
+        [
+          ['2026-12-25', 'statement', 'cushion', 'goal'],
+          ['2026-12-26', 'statement', 'cushion', 'goal'],
+        ],
+      );
+    },
+  );
+
   test('a debit that fits only money from outside is asked about, no rule '
       'takes it', () async {
     await send('addPlanItem', {
@@ -2163,43 +2335,74 @@ void main() {
     ], contains(-700));
   });
 
-  group('two imports at once', () {
+  /// Runs [act] while something else has the lock of [login].
+  Future<void> whileLocked(String login, Future<void> Function() act) async {
+    // The first request of a day waits for the lock before all others.
+    await server.sync(token);
+    final [[id]] = await server.rows(
+      "SELECT id::text FROM users WHERE login = '$login'",
+    );
+    final isLocked = Completer<void>();
+    final end = Completer<void>();
+    final lock = server.db.transaction((tx) async {
+      await lockUser(tx, UserId(id! as String));
+      isLocked.complete();
+      await end.future;
+    });
+    await isLocked.future;
+
+    try {
+      await act();
+    } finally {
+      end.complete();
+      await lock;
+    }
+  }
+
+  group('two imports at once, the second one is asked for again,', () {
+    /// The first one waits for the lock while the second one is refused.
+    Future<List<Reply>> both(
+      Future<Reply> Function() ask,
+      Future<Reply> Function() askNext,
+    ) async {
+      late final Future<Reply> first;
+      await whileLocked('anna', () async {
+        first = ask();
+        await waitForLock(server.db);
+        expect(await askNext(), isError(429, 'loginBusy'));
+      });
+
+      return [await first, await askNext()];
+    }
+
     for (final isSameFile in [true, false]) {
       test('record each line once, one file: $isSameFile', () async {
         final lines = [line(1, -45, 25), line(2, -45, 25), line(3, -300, 25)];
-        final sent = [
-          statement(lines, file: 1),
-          statement(lines, file: isSameFile ? 1 : 2),
+        final [first, next] = [
+          for (final file in [1, isSameFile ? 1 : 2])
+            () => server.command(
+              token,
+              'importStatement',
+              statement(lines, file: file),
+            ),
         ];
-        final replies = await server.overtake(
-          () => Future.wait([
-            for (final one in sent)
-              server.command(token, 'importStatement', one),
-          ]),
-          [],
-          requests: 2,
-        );
+        final replies = await both(first, next);
 
-        expect([
-          for (final reply in replies) reply.status,
-        ], unorderedEquals([200, isSameFile ? 422 : 200]));
+        expect(
+          [for (final reply in replies) reply.status],
+          [200, isSameFile ? 422 : 200],
+        );
         expect(await transactionsOf('true'), hasLength(3));
         expect(await numbers(), (610, 390, 1));
       });
     }
 
-    test('a preview that waits sees what was imported', () async {
-      final sent = statement([line(1, -45, 25)], file: 1);
-      final replies = await server.overtake(
-        () async {
-          final first = server.command(token, 'importStatement', sent);
-          await waitForLock(server.db);
-          final second = askPreview(statement([line(1, -45, 25)], file: 2));
-
-          return [await first, await second];
-        },
-        [],
-        requests: 2,
+    test('a preview sees what was imported', () async {
+      final lines = [line(1, -45, 25)];
+      final replies = await both(
+        () =>
+            server.command(token, 'importStatement', statement(lines, file: 1)),
+        () => askPreview(statement(lines, file: 2)),
       );
 
       expect(replies.first.status, 200);
@@ -2311,6 +2514,140 @@ void main() {
     expect(reply.json!['lines'], hasLength(10000));
     expect(reply.json!['total'], _money(-100));
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('one import of a user at once, the others keep no connection', () async {
+    await server.createUser('eve', _password);
+    final other = await server.token('eve', _password);
+    final sent = statement([line(1, -45, 27)]);
+    final id = server.random.uuid();
+    late final Future<Reply> first;
+    late final List<Reply> more;
+
+    await whileLocked('anna', () async {
+      first = askPreview(sent);
+      await waitForLock(server.db);
+      final asked = [
+        for (var i = 0; i < 12; i++) askPreview(sent),
+        server.command(token, 'importStatement', sent, id: id),
+      ];
+      expect((await server.sync(other)).status, 200);
+      more = await asked.wait;
+    });
+
+    expect((await first).status, 200);
+    expect(more, everyElement(isError(429, 'loginBusy')));
+    // The import is not lost.
+    final done = await server.command(token, 'importStatement', sent, id: id);
+    expect(done.status, 200);
+    expect(await server.rows('SELECT 1 FROM imports'), hasLength(1));
+  });
+
+  test('only some imports at once on the server, a refused one gives its '
+      'place back', () async {
+    final tokens = <String>[];
+    for (var i = 0; i < maxConcurrentImports; i++) {
+      await server.createUser('user$i', _password);
+      tokens.add(await server.token('user$i', _password));
+    }
+    final sent = statement([line(1, -45, 27)]);
+
+    await whileLocked('user0', () async {
+      final waiting = askPreview(sent, by: tokens.first);
+      await waitForLock(server.db);
+      // The account is of another user.
+      for (var i = 0; i < 3; i++) {
+        expect(
+          await askPreview(sent, by: tokens.last),
+          isError(422, 'notFound'),
+        );
+      }
+      expect((await askPreview(sent)).status, 200);
+      await whileLocked('user1', () async {
+        final second = askPreview(sent, by: tokens.last);
+        await waitForLock(server.db, 2);
+        expect(await askPreview(sent), isError(429, 'loginBusy'));
+        expect(waiting, completes);
+        expect(second, completes);
+      });
+    });
+    expect((await askPreview(sent)).status, 200);
+  });
+
+  test('the commands of a user wait without connections', () async {
+    await server.createUser('eve', _password);
+    final other = await server.token('eve', _password);
+    late final List<Future<Reply>> sent;
+
+    await whileLocked('anna', () async {
+      sent = [
+        for (var i = 0; i < 20; i++)
+          server.command(token, 'updateSettings', {
+            'thresholds': {'primary': _money(200 + i)},
+          }),
+      ];
+      expect((await server.sync(other)).status, 200);
+    });
+
+    expect((await sent.wait).map((reply) => reply.status).toSet(), {200});
+  });
+
+  test('S-16h: the sum of the lines has the limit of an amount', () async {
+    const most = maxAmountMinor / 100;
+    final sent = statement([line(1, -most, 25), line(2, -0.01, 25)]);
+
+    await refuses(sent, 'invalidPayload', {'field': 'payload.lines'});
+    await refuses(
+      statement([for (var i = 0; i < 10000; i++) line(i, -most, 25)]),
+      'invalidPayload',
+      {'field': 'payload.lines'},
+    );
+    // Only the whole sum counts.
+    final reply = await askPreview(
+      statement([
+        for (var i = 0; i < 10; i++) line(i, -most, 25),
+        for (var i = 10; i < 20; i++) line(i, most, 25),
+      ]),
+    );
+    expect(reply.status, 200);
+    expect(reply.json!['total'], _money(0));
+  });
+
+  // A search through all of them for each line took minutes, and the others
+  // waited for up to 20 seconds.
+  for (final (kind, account, amount) in [
+    ('transfers', 'savings', 10000),
+    ('duplicates', 'everyday', -10000),
+  ]) {
+    test('10,000 equal $kind do not hold up the server', () async {
+      await server.createUser('eve', _password);
+      final other = await server.token('eve', _password);
+      await server.rows("""
+        INSERT INTO transactions (user_id, id, account_id, amount, occurred_on,
+          source, status, kind, rev, recorded_rev)
+        SELECT user_id, gen_random_uuid(), id, $amount, '2026-12-25', 'manual',
+          'posted', 'everyday', 1, 0
+        FROM accounts, generate_series(1, 10000) WHERE type = '$account'
+      """);
+      final sent = statement([
+        for (var i = 0; i < 10000; i++) line(i, -100, 25, text: 'Line $i'),
+      ]);
+
+      var isDone = false;
+      var longest = Duration.zero;
+      final all = Stopwatch()..start();
+      final reply = askPreview(sent).whenComplete(() => isDone = true);
+
+      while (!isDone) {
+        final one = Stopwatch()..start();
+        expect((await server.sync(other)).status, 200);
+        if (one.elapsed > longest) longest = one.elapsed;
+      }
+
+      expect((await reply).status, 200);
+      expect(all.elapsed, lessThan(const Duration(seconds: 60)));
+      expect(longest, lessThan(const Duration(seconds: 5)));
+    }, timeout: const Timeout(Duration(minutes: 8)));
+  }
 
   // The bank knows only the purchases. The user gets notifications, enters some
   // of them and imports statements that overlap, some with other descriptions.

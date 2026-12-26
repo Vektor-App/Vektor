@@ -15,16 +15,18 @@ import 'handlers/templates.dart';
 
 class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
+    : this._(clock, random, LedgerHandler(clock, random));
+
+  HandlerRegistry._(Clock clock, RandomSource random, this._statements)
     : _accounts = AccountsHandler(clock, random),
-      _ledger = _Resolving(LedgerHandler(clock, random), clock, random),
+      _ledger = _Resolving(_statements, clock, random),
       _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
       _review = _Resolving(ReviewHandler(clock, random), clock, random),
       _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
-      _templates = TemplatesHandler(clock, random),
-      _statements = LedgerHandler(clock, random);
+      _templates = TemplatesHandler(clock, random);
 
   final AccountsHandler _accounts;
   final CommandHandler _ledger;

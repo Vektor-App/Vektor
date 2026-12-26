@@ -68,7 +68,7 @@ void main() {
                 'amount': {'minor': -100 * i, 'currency': 'EUR'},
                 'occurredOn': '2026-12-24',
                 'statementLine': '$_text$i',
-                'externalId': _text,
+                'externalId': '$_text$i',
                 'merchant': _text,
               },
           ],
@@ -96,7 +96,8 @@ void main() {
       ),
       [
         [_text, null, null],
-        [_text, '${_text}1', _text],
+        [_text, '${_text}1', '${_text}1'],
+        [_text, '${_text}2', '${_text}2'],
       ],
     );
     expect(await server.rows('SELECT file_name FROM imports'), [

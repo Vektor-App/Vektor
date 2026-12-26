@@ -252,39 +252,96 @@ Future<void> _saveTransfers(
     );
   }
 
-  for (final NewTransfer(:joined, :reviewItemId) in all) {
-    if (reviewItemId != null) {
-      await putInReview(db, joined, newId: reviewItemId);
-    }
-  }
+  await _updateReview(db, all);
+}
 
-  final items = await db.query(
+/// The same as `putInReview` and `takeOutOfReview`, for all of [all] at once.
+Future<void> _updateReview(ScopedDb db, List<NewTransfer> all) async {
+  final user = db.userId.value;
+  final changed = [
+    for (final transfer in all)
+      if (transfer.isSettled || transfer.reviewItemId != null) transfer,
+  ];
+  final rows = await db.query(
     r'''
-    SELECT id::text FROM review_items
+    SELECT transaction_id::text, id::text, status FROM review_items
     WHERE user_id = $1::uuid AND transaction_id = ANY($2)
-      AND kind IN ('large', 'discrepancy') AND status <> 'resolved'
+      AND kind IN ('large', 'discrepancy')
+    ORDER BY status <> 'waiting', status <> 'reviewed', rev
     ''',
     [
       user,
-      uuids([
-        for (final transfer in all)
-          if (transfer.isSettled) ...transfer.transfer.sides,
+      TypedValue(Type.uuidArray, [
+        for (final NewTransfer(:transfer) in changed) ...transfer.sides,
       ]),
     ],
   );
-  if (items.isEmpty) return;
+  final transferOf = {
+    for (final NewTransfer(:transfer) in changed)
+      for (final side in transfer.sides) side: transfer.id,
+  };
+  final items = <String, List<({String id, String status})>>{};
 
-  final itemIds = [for (final [id] in items) id! as String];
-  await db.query(
-    r'''
-    UPDATE review_items i SET status = 'resolved', rev = $2 + n - 1
-    FROM unnest($3) WITH ORDINALITY AS item (id, n)
-    WHERE i.user_id = $1::uuid AND i.id = item.id
-    ''',
-    [
-      user,
-      rev(await db.recordAll(Entity.reviewItems, itemIds)),
-      uuids(itemIds),
-    ],
-  );
+  for (final [side, id, status] in rows) {
+    (items[transferOf[side]!] ??= []).add((
+      id: id! as String,
+      status: status! as String,
+    ));
+  }
+
+  final added = <({String id, String side})>[];
+  final next = <({String id, String status})>[];
+
+  for (final NewTransfer(:transfer, :joined, :reviewItemId) in changed) {
+    final found = items[transfer.id] ?? const [];
+
+    if (reviewItemId != null && found.isEmpty) {
+      added.add((id: reviewItemId, side: joined.first));
+    }
+
+    for (final (i, (:id, :status)) in found.indexed) {
+      final to = reviewItemId != null && i == 0 ? 'waiting' : 'resolved';
+      if (status != to) next.add((id: id, status: to));
+    }
+  }
+
+  if (added.isNotEmpty) {
+    final ids = [for (final item in added) item.id];
+    await db.query(
+      r'''
+      INSERT INTO review_items (user_id, status, kind, rev, id, transaction_id)
+      SELECT $1::uuid, 'waiting', 'large', $2 + n - 1, id, side
+      FROM unnest($3, $4) WITH ORDINALITY AS item (id, side, n)
+      ''',
+      [
+        user,
+        TypedValue(
+          Type.bigInteger,
+          await db.recordAll(Entity.reviewItems, ids),
+        ),
+        TypedValue(Type.uuidArray, ids),
+        TypedValue(Type.uuidArray, [for (final item in added) item.side]),
+      ],
+    );
+  }
+
+  if (next.isNotEmpty) {
+    final ids = [for (final item in next) item.id];
+    await db.query(
+      r'''
+      UPDATE review_items i SET status = item.status, rev = $2 + n - 1
+      FROM unnest($3, $4) WITH ORDINALITY AS item (id, status, n)
+      WHERE i.user_id = $1::uuid AND i.id = item.id
+      ''',
+      [
+        user,
+        TypedValue(
+          Type.bigInteger,
+          await db.recordAll(Entity.reviewItems, ids),
+        ),
+        TypedValue(Type.uuidArray, ids),
+        TypedValue(Type.textArray, [for (final item in next) item.status]),
+      ],
+    );
+  }
 }

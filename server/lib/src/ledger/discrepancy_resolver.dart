@@ -1,7 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../engine/balance_calculator.dart';
-import '../engine/period_calendar.dart';
 import '../engine/user_state.dart';
 
 /// What is unknown of the balance [snapshot] now: what is left of its [unknown]
@@ -66,7 +65,7 @@ abstract final class DiscrepancyResolver {
   /// The lines with only a date that are before the new balance [snapshot] and
   /// can be before or after the other balances of their day: nothing unknown of
   /// those is explained by them, so they came after all of those. Also after a
-  /// statement of that day: it did not have them.
+  /// statement of that day that lacks nothing: it did not have them.
   static Map<BalanceSnapshot, List<Transaction>> linesAfter(
     UserState state,
     BalanceSnapshot snapshot, {
@@ -90,7 +89,12 @@ abstract final class DiscrepancyResolver {
       final homes = _homes(state, t);
       if (homes.isEmpty) continue;
 
-      explaining ??= _explain(state, snapshot.accountId, threshold).lines;
+      explaining ??= _explain(
+        state,
+        snapshot.accountId,
+        threshold,
+        withLinesOfDay: true,
+      ).lines;
       if (explaining.contains(t)) continue;
 
       for (final home in homes) {
@@ -129,11 +133,14 @@ abstract final class DiscrepancyResolver {
   /// day, or of the first one after it, so the lines go one after another, in an
   /// order of their own: first those that are exactly what is left, then those
   /// that fit.
+  /// [withLinesOfDay]: also the lines that can be only in the statement of their
+  /// day, when they fit as a whole into what the others leave of its difference.
   static ({List<_Unknown> unknown, Set<Transaction> lines}) _explain(
     UserState state,
     String accountId,
-    int? threshold,
-  ) {
+    int? threshold, {
+    bool withLinesOfDay = false,
+  }) {
     final ofSnapshot = <String, List<Transaction>>{};
 
     for (final t in state.unknownOf(accountId)) {
@@ -149,6 +156,7 @@ abstract final class DiscrepancyResolver {
           snapshot: _Unknown(state, snapshot, transactions, merged, threshold),
     };
     var lines = <(Transaction, List<BalanceSnapshot>)>[];
+    final linesOfDay = <(Transaction, _Unknown)>[];
 
     for (final t in state.transactionsOf(accountId)) {
       if (t.discrepancyOf != null) continue;
@@ -164,16 +172,27 @@ abstract final class DiscrepancyResolver {
           homes.length == 1 && !_isSure(state, homes.single, made)) {
         lines.add((t, homes));
       } else {
-        unknown[homes.firstOrNull]?.add(t, t.amount.minor);
+        final of = unknown[homes.firstOrNull];
+
+        if (of != null &&
+            withLinesOfDay &&
+            made.occurredAt == null &&
+            made.occurredOn == of.snapshot.moment.date) {
+          linesOfDay.add((t, of));
+        } else {
+          of?.add(t, t.amount.minor);
+        }
       }
     }
 
     String keyOf(Transaction t) => t.statementKey ?? t.id;
-    lines.sort((a, b) {
+    int inOrder((Transaction, Object) a, (Transaction, Object) b) {
       final byAmount = b.$1.amount.minor.abs() - a.$1.amount.minor.abs();
 
       return byAmount != 0 ? byAmount : keyOf(a.$1).compareTo(keyOf(b.$1));
-    });
+    }
+
+    lines.sort(inOrder);
     final explaining = <Transaction>{};
 
     for (final bool Function(_Unknown, Transaction) isFor in [
@@ -218,6 +237,13 @@ abstract final class DiscrepancyResolver {
       }
     }
 
+    for (final (t, of) in linesOfDay..sort(inOrder)) {
+      if (of.roomFor(t) != t.amount.minor) continue;
+
+      explaining.add(t);
+      of.add(t, t.amount.minor);
+    }
+
     return (unknown: [...unknown.values], lines: explaining);
   }
 
@@ -246,10 +272,7 @@ abstract final class DiscrepancyResolver {
     final date? => date.compareTo(made.occurredOn) >= 0,
     null =>
       snapshot.moment.compareTo(
-            SnapshotMoment(
-              state.timeZone.startOf(dayAfter(made.occurredOn)),
-              0,
-            ),
+            SnapshotMoment(state.endOf(made.occurredOn), 0),
           ) >=
           0,
   };
@@ -305,14 +328,25 @@ abstract final class DiscrepancyResolver {
     final days = [for (final record in purchase.records) record.occurredOn]
       ..sort();
     final homes = <BalanceSnapshot>[];
+    final start = state.timeZone.startOf(days.first);
+    final earliest = [
+      start,
+      for (final record in purchase.records) ?record.occurredAt,
+    ].reduce((a, b) => a.isBefore(b) ? a : b);
 
     for (final snapshot in state.snapshotsOf(
       t.accountId,
       // Earlier ones do not have it, whatever the time zone of a balance was.
-      from: state.timeZone
-          .startOf(days.first)
-          .subtract(const Duration(days: 2)),
+      from: start.subtract(const Duration(days: 2)),
     )) {
+      // What rules most of them out: only one with a date can be of another time
+      // zone.
+      if (snapshot.moment.date == null &&
+          snapshot.moment.at.isBefore(earliest) &&
+          !purchase.has(snapshot.transactionId)) {
+        continue;
+      }
+
       if (!BalanceCalculator.isIncluded(state, snapshot, t) ||
           state.notCompared.contains(snapshot.id)) {
         continue;
@@ -331,26 +365,19 @@ abstract final class DiscrepancyResolver {
   /// is not in [state] yet: it has the same amount, or is a transfer, whose amount
   /// does not change.
   static Transaction? decidedArrival(UserState state, Transaction late) {
-    if (state.unknownOf(late.accountId).isEmpty) return null;
-
-    final homes = {for (final home in _homes(state, late)) home.id};
-
-    final waiting = {
-      for (final item in state.reviewItems)
-        if (item.kind == ReviewItemKind.discrepancy) item.transactionId,
-    };
+    late final homes = {for (final home in _homes(state, late)) home.id};
 
     return state
         .unknownOf(late.accountId)
         .where(
           (t) =>
-              homes.contains(t.discrepancyOf) &&
-              !waiting.contains(t.id) &&
               t.amount.minor != 0 &&
               t.amount.isNegative == late.amount.isNegative &&
               (t.transferId != null || t.amount == late.amount) &&
               state.purchaseOf(t).others.isEmpty &&
-              !state.isDismissed(t.id, late.id),
+              !state.isDismissed(t.id, late.id) &&
+              homes.contains(t.discrepancyOf) &&
+              !state.waitingUnknown.contains(t.id),
         )
         .firstOrNull;
   }

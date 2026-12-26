@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:vektor_core/vektor_core.dart';
 
 import '../engine/matching.dart';
@@ -145,3 +147,148 @@ abstract final class DuplicateMatcher {
         _ => a.amount == b.amount,
       };
 }
+
+/// [DuplicateMatcher] for the lines of one import, which can have thousands of
+/// equal ones: finds the best without a look at all of them. A transaction can
+/// be the same as only one line of it.
+class LineMatcher {
+  LineMatcher(this._state, String accountId, String importId) {
+    for (final first in _state.transactionsOf(accountId)) {
+      final records = _recordsOf(first);
+      if (records.any((record) => record.importId == importId)) continue;
+
+      for (final record in records) {
+        for (final sorted in _of(record)) {
+          (sorted[_dayOf(record)] ??= SplayTreeMap(_compare))[_keyOf(record)] =
+              (record: record, first: first);
+        }
+
+        if (record.externalId case final id?) {
+          (_byBankId[id] ??= {})[record.id] = (record: record, first: first);
+        }
+      }
+    }
+  }
+
+  final UserState _state;
+
+  /// The records by their day, then by the amount and the id.
+  final _Sorted _manual = {};
+  final _Sorted _lines = {};
+  final _Sorted _notified = {};
+  final _Sorted _holds = {};
+
+  /// The lines with an id of the bank, by it.
+  final Map<String, Map<String, _Record>> _byBankId = {};
+
+  /// The line of an earlier statement that the bank has corrected with [line]:
+  /// it has the same id and another amount. The statement does not have both, an
+  /// id that comes twice is no id. Money that comes back is not a correction.
+  Transaction? corrected(Transaction line) => _best(line, [
+    ...?_byBankId[line.externalId]?.values.where(
+      (each) =>
+          each.record.amount != line.amount &&
+          each.record.amount.isNegative == line.amount.isNegative,
+    ),
+  ]);
+
+  /// See [DuplicateMatcher.holdFor].
+  Transaction? holdFor(Transaction line) =>
+      _best(line, [_near(_holds, line, isExact: false)]);
+
+  /// See [DuplicateMatcher.candidate].
+  Transaction? candidate(Transaction line) => _best(line, [
+    _near(_manual, line, isExact: true),
+    _near(_notified, line, isExact: false),
+    // Only of the same day, see [DuplicateMatcher._isReissued].
+    _nearestIn(_lines[_dayOf(line)], line, isExact: true),
+  ]);
+
+  /// A line may be the same as [first] now: no other one is.
+  void take(Transaction first) {
+    for (final record in _recordsOf(first)) {
+      for (final sorted in _of(record)) {
+        sorted[_dayOf(record)]?.remove(_keyOf(record));
+      }
+
+      _byBankId[record.externalId]?.remove(record.id);
+    }
+  }
+
+  List<Transaction> _recordsOf(Transaction first) {
+    final purchase = _state.purchaseOf(first);
+
+    return first.discrepancyOf == null ? purchase.records : purchase.others;
+  }
+
+  List<_Sorted> _of(Transaction record) => [
+    switch (record.source) {
+      BalanceSource.manual => _manual,
+      BalanceSource.statement => _lines,
+      BalanceSource.notification => _notified,
+    },
+    if (record.isHold) _holds,
+  ];
+
+  static _Record? _near(
+    _Sorted sorted,
+    Transaction line, {
+    required bool isExact,
+  }) {
+    final day = _dayOf(line);
+
+    return _nearest(line, [
+      for (var i = day - matchingDays; i <= day + matchingDays; i++)
+        ?_nearestIn(sorted[i], line, isExact: isExact),
+    ]);
+  }
+
+  /// Of one day: with the next amount up or down, of equal ones the smallest id.
+  static _Record? _nearestIn(
+    SplayTreeMap<_Key, _Record>? sorted,
+    Transaction line, {
+    required bool isExact,
+  }) {
+    if (sorted == null) return null;
+
+    final amount = line.amount;
+    final below = sorted.lastKeyBefore((amount.minor, ''));
+
+    return _nearest(line, [
+      for (final key in [
+        sorted.firstKeyAfter((amount.minor, '')),
+        if (below != null) sorted.firstKeyAfter((below.$1, '')),
+      ])
+        if (sorted[key] case final found?
+            when isExact
+                ? found.record.amount == amount
+                : isWithin(maxFxDifference, found.record.amount, amount))
+          found,
+    ]);
+  }
+
+  static Transaction? _best(Transaction line, List<_Record?> found) =>
+      _nearest(line, found.nonNulls)?.first;
+
+  static _Record? _nearest(Transaction line, Iterable<_Record> found) {
+    final best = nearestTo(line, found.map((each) => each.record));
+
+    return found.where((each) => each.record == best).firstOrNull;
+  }
+
+  static int _dayOf(Transaction t) => _epoch.daysUntil(t.occurredOn);
+
+  static _Key _keyOf(Transaction t) => (t.amount.minor, t.id);
+
+  static int _compare(_Key a, _Key b) {
+    final byAmount = a.$1.compareTo(b.$1);
+
+    return byAmount != 0 ? byAmount : a.$2.compareTo(b.$2);
+  }
+
+  static final _epoch = LocalDate(1970, 1, 1);
+}
+
+typedef _Key = (int, String);
+typedef _Record = ({Transaction record, Transaction first});
+typedef _Sorted = Map<int, SplayTreeMap<_Key, _Record>>;

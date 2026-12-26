@@ -29,6 +29,15 @@ class ImportLine {
   final String? externalId;
   final String statementLine;
 
+  ImportLine withoutId() => ImportLine(
+    lineNo: lineNo,
+    amount: amount,
+    occurredOn: occurredOn,
+    occurredAt: occurredAt,
+    merchant: merchant,
+    statementLine: statementLine,
+  );
+
   Map<String, Object?> toJson() => {
     'lineNo': lineNo,
     'amount': amount.toJson(),

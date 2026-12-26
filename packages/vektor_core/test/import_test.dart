@@ -220,28 +220,44 @@ void main() {
     });
   });
 
-  test('a line with an id of the bank is known by it alone', () {
+  test('a line with an id of the bank is known by it and the amount', () {
     final line = _read('Coffee', {'externalId': 'tx-1'});
     final key = StatementKey.of(_id, line, 0);
 
     expect(
       StatementKey.of(
         _id,
-        _read('Tea', {
-          'externalId': 'tx-1',
-          'occurredOn': '2026-12-16',
-          'amount': _money(-1),
-        }),
+        _read('Tea', {'externalId': 'tx-1', 'occurredOn': '2026-12-16'}),
         3,
       ),
       key,
     );
-    expect(
+    expect({
+      key,
       StatementKey.of(_id, _read('Coffee', {'externalId': 'tx-2'}), 0),
-      isNot(key),
-    );
-    // Two banks can give the same one.
-    expect(StatementKey.of(_otherId, line, 0), isNot(key));
+      StatementKey.of(
+        _id,
+        _read('Coffee', {'externalId': 'tx-1', 'amount': _money(-1)}),
+        0,
+      ),
+      // Two banks can give the same one.
+      StatementKey.of(_otherId, line, 0),
+    }, hasLength(4));
+  });
+
+  test('an id that comes twice in a statement is no id', () {
+    final lines = [
+      _read('Coffee', {'lineNo': 1, 'externalId': 'tx-1'}),
+      _read('Fee', {'lineNo': 2, 'externalId': 'tx-1', 'amount': _money(-1)}),
+      _read('Tea', {'lineNo': 3, 'externalId': 'tx-2'}),
+    ];
+
+    final all = StatementKey.withOwnIds(lines);
+    expect(all.map((line) => line.externalId), [null, null, 'tx-2']);
+    expect({...all.first.toJson(), 'externalId': 'tx-1'}, lines.first.toJson());
+    expect(StatementKey.ofAll(_id, lines), [
+      for (final line in all) StatementKey.of(_id, line, 0),
+    ]);
   });
 
   test('a preview is read as it was written', () {

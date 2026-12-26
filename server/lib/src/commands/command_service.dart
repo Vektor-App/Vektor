@@ -1,6 +1,8 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
+import '../ids.dart';
+import '../limits.dart';
 import '../store/command_store.dart';
 import '../store/scoped_db.dart';
 import 'handler_registry.dart';
@@ -13,9 +15,17 @@ class CommandService {
   final Clock _clock;
   final HandlerRegistry _handlers;
 
+  /// Who previews or imports a statement now.
+  final Set<UserId> _importing = {};
+
   /// Applies the command once: a repeated one gets the first answer (D-4). All
   /// in one transaction under the lock of the user (D-5).
   Future<CommandResult> execute(AuthContext ctx, Command command) =>
+      command is ImportStatement
+      ? _import(ctx, () => _execute(ctx, command))
+      : _execute(ctx, command);
+
+  Future<CommandResult> _execute(AuthContext ctx, Command command) =>
       _store.transaction(
         ctx.userId,
         (db) async {
@@ -40,16 +50,34 @@ class CommandService {
 
   /// What [request] would do as a command. Nothing of it stays (D-10).
   Future<ImportPreview> previewImport(AuthContext ctx, ImportRequest request) =>
-      _store.trial(
-        ctx.userId,
-        (db) async {
-          await _checkSession(db, ctx);
+      _import(
+        ctx,
+        () => _store.trial(
+          ctx.userId,
+          (db) async {
+            await _checkSession(db, ctx);
 
-          return _handlers.previewImport(db, request);
-        },
-        sessionId: ctx.sessionId,
-        ip: ctx.ip,
+            return _handlers.previewImport(db, request);
+          },
+          sessionId: ctx.sessionId,
+          ip: ctx.ip,
+        ),
       );
+
+  /// A statement takes seconds: the ones above the limit are refused before they
+  /// take a connection.
+  Future<T> _import<T>(AuthContext ctx, Future<T> Function() run) async {
+    if (_importing.length >= maxConcurrentImports ||
+        !_importing.add(ctx.userId)) {
+      throw const DomainError(DomainErrorCode.loginBusy);
+    }
+
+    try {
+      return await run();
+    } finally {
+      _importing.remove(ctx.userId);
+    }
+  }
 
   /// It may have ended while the request waited for the lock.
   static Future<void> _checkSession(ScopedDb db, AuthContext ctx) async {

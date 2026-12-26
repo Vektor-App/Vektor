@@ -5637,7 +5637,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sourceDroppedShort => 'they look like codes';
+  String get sourceDroppedShort => 'codes and skipped words';
 
   @override
   String get sourceGoneText =>

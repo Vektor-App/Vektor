@@ -1516,7 +1516,7 @@
   "setupNotificationsConnect": "Подключить уведомления",
   "setupNotificationsSkip": "Пропустить",
   "sourceDropped": "Пропущено уведомлений за 90 дней: {count}",
-  "sourceDroppedShort": "похожи на коды",
+  "sourceDroppedShort": "коды и пропускаемые слова",
   "sourceGoneText": "Если оно не нужно, выберите «Не читать это приложение».",
   "sourcesNoAccess": "Нет доступа",
   "sourcesSavedNoAccess": "Сохранено. У Vektor нет доступа к уведомлениям",

@@ -5628,7 +5628,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get sourceDroppedShort => 'похожи на коды';
+  String get sourceDroppedShort => 'коды и пропускаемые слова';
 
   @override
   String get sourceGoneText =>

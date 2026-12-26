@@ -113,7 +113,7 @@ class CommandForm extends StatefulWidget {
   /// Of the button, see [ScreenLayout.keyboardAction].
   final bool staysAboveKeyboard;
 
-  /// The content is a long list: the button is always seen.
+  /// The content is a long list: the buttons are always seen.
   final bool isLong;
 
   /// Takes the place of the main button, the one of the command is under it.
@@ -364,36 +364,35 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         _ => null,
       };
 
+      final rest = [
+        for (final (:label, :command, :isFilled) in others)
+          isFilled
+              ? SecondaryButton(
+                  label: label,
+                  onPressed: isLocked
+                      ? null
+                      : () => _send(
+                          command,
+                          widget.onOtherDone ?? widget.onDone,
+                          other: label,
+                        ),
+                )
+              : TextButton(
+                  onPressed: isLocked
+                      ? null
+                      : () => _send(
+                          command,
+                          widget.onOtherDone ?? widget.onDone,
+                          other: label,
+                        ),
+                  child: Text(label),
+                ),
+        ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
+      ];
+
       final screen = ScreenLayout(
         header: widget.header(isRunning),
-        actions: [
-          ?note,
-          ?main,
-          ?button,
-          for (final (:label, :command, :isFilled) in others)
-            isFilled
-                ? SecondaryButton(
-                    label: label,
-                    onPressed: isLocked
-                        ? null
-                        : () => _send(
-                            command,
-                            widget.onOtherDone ?? widget.onDone,
-                            other: label,
-                          ),
-                  )
-                : TextButton(
-                    onPressed: isLocked
-                        ? null
-                        : () => _send(
-                            command,
-                            widget.onOtherDone ?? widget.onDone,
-                            other: label,
-                          ),
-                    child: Text(label),
-                  ),
-          ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
-        ],
+        actions: [?note, ?main, ?button, ...rest],
         isHeld: isHeld,
         keyboardAction: isHeld
             ? button
@@ -401,6 +400,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             ? main ?? button
             : null,
         keyboardNote: isHeld || widget.staysAboveKeyboard ? note : null,
+        heldActions: widget.isLong ? rest : const [],
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)

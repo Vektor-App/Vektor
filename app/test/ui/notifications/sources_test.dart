@@ -111,7 +111,7 @@ void main() {
     );
 
     await app.waitFor(find.text('Notifications skipped in 90 days: 1'));
-    expect(find.text('they look like codes'), findsOneWidget);
+    expect(find.text('codes and skipped words'), findsOneWidget);
     expect(find.text('today 11:05'), findsOneWidget);
     expect(find.text('Not bound to an account, no template yet'), findsOne);
 

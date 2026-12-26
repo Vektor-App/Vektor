@@ -105,21 +105,14 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
 
               if (apps.connectionState != ConnectionState.waiting &&
                   apps.hasError) {
-                return ScreenLayout(
-                  header: widget.header(false),
-                  actions: [
-                    MainButton(
-                      label: texts.tryAgain,
-                      onPressed: () => setState(() {
-                        _apps = widget.channel.watchApps();
-                      }),
-                    ),
-
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(texts.connectNotNow),
-                    ),
-                  ],
+                return _buildForm(
+                  context,
+                  mainAction: (
+                    label: texts.tryAgain,
+                    onPressed: () => setState(() {
+                      _apps = widget.channel.watchApps();
+                    }),
+                  ),
                   children: [
                     WarningBlock(
                       tone: Tone.bad,
@@ -136,11 +129,17 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
                     final templates?,
                     final sources?,
                   )) {
-                return _buildForm(context, apps, accounts, templates, sources);
+                return _buildChoice(
+                  context,
+                  apps,
+                  accounts,
+                  templates,
+                  sources,
+                );
               }
 
-              return ScreenLayout(
-                header: widget.header(false),
+              return _buildForm(
+                context,
                 children: [AppCard(child: Text(texts.devicesLoading))],
               );
             },
@@ -150,7 +149,64 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     );
   }
 
+  /// The same form also before there is a choice: a try to leave it goes on when
+  /// the list comes.
   Widget _buildForm(
+    BuildContext context, {
+    required List<Widget> children,
+    ({
+      Command Function(CommandId id)? command,
+      String? missing,
+      String label,
+      Future<void> Function() send,
+    })?
+    choice,
+    ({String label, VoidCallback onPressed})? mainAction,
+  }) {
+    final texts = AppLocalizations.of(context);
+    final data = widget.session.data;
+
+    return CommandForm(
+      data: data,
+      command: choice == null ? _endOfSetup : choice.command,
+      send: (command) => choice == null || command is UpdateSettings
+          ? data.submit(command)
+          : choice.send(),
+      missing: choice?.missing,
+      header: widget.header,
+      label: choice?.label,
+      runningLabel: texts.saving,
+      mainAction: mainAction,
+      isLong: true,
+      onDone: () => closeWith(
+        context,
+        widget.isGranted
+            ? texts.sourcesCount(_chosen.length)
+            : texts.sourcesSavedNoAccess,
+        true,
+      ),
+      others: [
+        if (widget.isSetup)
+          (
+            label: texts.setupNotificationsSkip,
+            command: _endOfSetup,
+            isFilled: false,
+          ),
+      ],
+      onOtherDone: () => Navigator.of(context).pop(),
+      secondary: widget.isSetup
+          ? null
+          : ({required mayBeApplied}) => TextButton(
+              onPressed: mayBeApplied
+                  ? null
+                  : () => Navigator.of(context).pop(),
+              child: Text(texts.connectNotNow),
+            ),
+      builder: (_, _) => children,
+    );
+  }
+
+  Widget _buildChoice(
     BuildContext context,
     List<AppInfo> apps,
     List<Account> accounts,
@@ -158,7 +214,7 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     List<NotificationSource> sources,
   ) {
     final texts = AppLocalizations.of(context);
-    final ChooseAppsStep(:session, :currency, :header) = widget;
+    final ChooseAppsStep(:session, :currency) = widget;
     final own = {
       for (final source in sources)
         if (source.deviceId == session.deviceId.value) source.package,
@@ -208,47 +264,22 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
           warningHidden: false,
         );
 
-    return CommandForm(
-      data: session.data,
-      command: missing != null ? null : (id) => save(id, _chosen.values.first),
-      send: (command) => command is UpdateSettings
-          ? session.data.submit(command)
-          : _handleSend([
-              for (final choice in _chosen.values)
-                save(session.data.newCommandId(), choice),
-            ]),
-      missing: missing,
-      header: header,
-      label: _chosen.isEmpty
-          ? texts.continueAction
-          : texts.connectReadApps(_chosen.length),
-      runningLabel: texts.saving,
-      isLong: true,
-      onDone: () => closeWith(
-        context,
-        widget.isGranted
-            ? texts.sourcesCount(_chosen.length)
-            : texts.sourcesSavedNoAccess,
-        true,
+    return _buildForm(
+      context,
+      choice: (
+        command: missing != null
+            ? null
+            : (id) => save(id, _chosen.values.first),
+        missing: missing,
+        label: _chosen.isEmpty
+            ? texts.continueAction
+            : texts.connectReadApps(_chosen.length),
+        send: () => _handleSend([
+          for (final choice in _chosen.values)
+            save(session.data.newCommandId(), choice),
+        ]),
       ),
-      others: [
-        if (widget.isSetup)
-          (
-            label: texts.setupNotificationsSkip,
-            command: _endOfSetup,
-            isFilled: false,
-          ),
-      ],
-      onOtherDone: () => Navigator.of(context).pop(),
-      secondary: widget.isSetup
-          ? null
-          : ({required mayBeApplied}) => TextButton(
-              onPressed: mayBeApplied
-                  ? null
-                  : () => Navigator.of(context).pop(),
-              child: Text(texts.connectNotNow),
-            ),
-      builder: (_, _) => [
+      children: [
         AppCard(
           child: LabeledField(
             label: texts.search,

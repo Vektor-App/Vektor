@@ -9210,7 +9210,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceDroppedShort.
   ///
   /// In en, this message translates to:
-  /// **'they look like codes'**
+  /// **'codes and skipped words'**
   String get sourceDroppedShort;
 
   /// No description provided for @sourceGoneText.

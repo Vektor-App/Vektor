@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
@@ -285,11 +287,44 @@ void main() {
     await openChoice(app);
     await app.tap(find.text('App 11'));
 
-    final button = find.widgetWithText(FilledButton, 'Read 1 app');
-    expect(button.hitTestable(), findsOneWidget);
+    final buttons = [find.text('Read 1 app'), find.text('Not now')];
+    for (final button in buttons) {
+      expect(button.hitTestable(), findsOneWidget);
+    }
     await tester.ensureVisible(find.text('Savings bank'));
     await tester.pumpAndSettle();
-    expect(button.hitTestable(), findsOneWidget);
+    for (final button in buttons) {
+      expect(button.hitTestable(), findsOneWidget);
+    }
+  });
+
+  testApp('the buttons leave room for the list on a small phone with a large '
+      'font, and for the search over the keyboard', (tester, app) async {
+    app.notifications = FakeNotificationChannel(
+      apps: [
+        for (var i = 10; i < 40; i++)
+          AppInfo(package: 'com.app$i', appLabel: 'App $i'),
+        ..._apps,
+      ],
+    )..setAccess(isGranted: true);
+    await openChoice(app);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    final list = find.byType(SingleChildScrollView).hitTestable();
+    final notNow = find.text('Not now');
+
+    expect(notNow.hitTestable(), findsOneWidget);
+    expect(tester.getSize(list).height, greaterThan(568 / 2));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.ensureVisible(app.field('Search'));
+    await tester.pumpAndSettle();
+    expect(app.field('Search').hitTestable(), findsOneWidget);
+    expect(tester.getSize(list).height, greaterThan(200));
+    await tester.ensureVisible(notNow);
+    await tester.pumpAndSettle();
+    expect(notNow.hitTestable(), findsOneWidget);
   });
 
   testApp('without an account one is added in place', (tester, app) async {
@@ -410,6 +445,32 @@ void main() {
       });
     }
 
+    for (final (name, channel, shown) in [
+      ('is read', _SlowList(), 'Loading your data'),
+      ('cannot be read', _BrokenList(), 'The list of apps could not be read'),
+    ]) {
+      testApp('is skipped while the list of the apps $name, also after a lost '
+          'connection', (tester, app) async {
+        app.notifications = channel..setAccess(isGranted: true);
+        await openSetup(app, 'notifications');
+        await app.tap(find.text('Connect notifications'));
+        for (final step in ['Continue', 'Continue', 'Done, continue']) {
+          await app.tap(find.text(step));
+        }
+        await app.waitFor(find.text(shown));
+        expect(find.text('Not now'), findsNothing);
+
+        await app.goOffline();
+        await app.tap(find.text('Skip'));
+        await app.waitFor(find.text('Server connection needed'));
+        await app.goOnline();
+        await app.tap(find.text('Skip'));
+        await app.waitFor(find.byType(MainScreen));
+        expect(app.server.settings['setup_step'], 'done');
+        expect(app.server.notificationSources, isEmpty);
+      });
+    }
+
     testApp('can be skipped, or left for the step before', (tester, app) async {
       app.notifications = phone();
       await openSetup(app, 'notifications');
@@ -434,4 +495,10 @@ void main() {
       expect(app.server.settings['setup_step'], 'done');
     });
   });
+}
+
+/// The list never comes.
+class _SlowList extends FakeNotificationChannel {
+  @override
+  Future<List<AppInfo>> listApps() => Completer<List<AppInfo>>().future;
 }

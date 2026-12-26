@@ -4334,5 +4334,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "statementWasLeftOut": "Not read and not imported",
+  "statementUnchecked": "The statement is not checked yet",
+  "statementUncheckedText": "Press “Try again” to see what is new in it."
 }

@@ -9902,6 +9902,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Now the account has {now}. Only the new transactions after {date} change it.'**
   String statementBalanceLater(String now, String date);
+
+  /// No description provided for @statementWasLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read and not imported'**
+  String get statementWasLeftOut;
+
+  /// No description provided for @statementUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'The statement is not checked yet'**
+  String get statementUnchecked;
+
+  /// No description provided for @statementUncheckedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Press “Try again” to see what is new in it.'**
+  String get statementUncheckedText;
 }
 
 class _AppLocalizationsDelegate

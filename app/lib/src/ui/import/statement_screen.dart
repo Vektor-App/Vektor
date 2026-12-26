@@ -427,7 +427,16 @@ class _StatementScreenState extends State<StatementScreen> {
             ),
           },
           onBack: _handleBack,
-          refusal: _refusal(texts, error, isOffline: isOffline),
+          refusal:
+              _refusal(texts, error, isOffline: isOffline) ??
+              // The connection was lost before the check, and is back.
+              (state.result == null && !state.isEmpty && !isRunning
+                  ? WarningBlock(
+                      tone: Tone.warn,
+                      title: texts.statementUnchecked,
+                      text: texts.statementUncheckedText,
+                    )
+                  : null),
           actions: [
             if (state.isEmpty)
               another

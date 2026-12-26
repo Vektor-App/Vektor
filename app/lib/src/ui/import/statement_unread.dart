@@ -9,8 +9,9 @@ import 'statement_text.dart';
 
 /// The lines of the file that the template cannot read, with the reasons.
 class StatementUnread extends StatefulWidget {
-  const StatementUnread(this.lines, {super.key});
+  const StatementUnread(this.lines, {required this.title, super.key});
 
+  final String title;
   final List<UnparsedLine> lines;
 
   @override
@@ -37,10 +38,7 @@ class _StatementUnreadState extends State<StatementUnread> {
         children: [
           Semantics(
             header: true,
-            child: WholeWords(
-              texts.statementLeftOut,
-              style: textTheme.titleMedium!,
-            ),
+            child: WholeWords(widget.title, style: textTheme.titleMedium!),
           ),
           Text(texts.statementLeftOutText),
           for (final (:lineNo, :text, :reason) in lines.take(_shown))

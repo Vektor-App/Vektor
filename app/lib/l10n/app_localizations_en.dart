@@ -6123,4 +6123,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String statementBalanceLater(String now, String date) {
     return 'Now the account has $now. Only the new transactions after $date change it.';
   }
+
+  @override
+  String get statementWasLeftOut => 'Not read and not imported';
+
+  @override
+  String get statementUnchecked => 'The statement is not checked yet';
+
+  @override
+  String get statementUncheckedText =>
+      'Press “Try again” to see what is new in it.';
 }

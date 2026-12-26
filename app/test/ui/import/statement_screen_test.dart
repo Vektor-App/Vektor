@@ -72,6 +72,7 @@ void main() {
 
     await app.tap(find.text('Lines not read'));
     await tester.pumpAndSettle();
+    expect(find.text('Not read and not imported'), findsOneWidget);
     expect(find.text('line 6: no amount'), findsOneWidget);
     expect(find.text('2026-12-05;Commission;'), findsOneWidget);
     expect(find.textContaining('enter them by hand'), findsOneWidget);
@@ -120,6 +121,31 @@ void main() {
       await choose(app, csv(lines), find.textContaining(text));
       await app.tap(find.byTooltip('Back'));
       await app.waitFor(find.text('Choose the file from your bank'));
+    }
+  });
+
+  testApp('an abbreviated month in the text of the balance has one full stop', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table);
+    await openStatement(app, locale: const Locale('ru'));
+
+    for (final (lines, text) in [
+      (['2026-12-24;Shop;-23.60', 'Closing balance 1612.40'], 'После импорта'),
+      (['2026-12-25;Shop;-23.60'], 'новые операции после'),
+    ]) {
+      app.files.next = csv(lines);
+      await app.waitUntil(() => app.canSubmit);
+      await app.tap(find.text('Выбрать файл'));
+      await app.waitFor(find.textContaining(text));
+      expect(find.textContaining('дек.'), findsWidgets);
+      expect(find.textContaining('..'), findsNothing);
+      app.clock.advance(const Duration(days: 1));
+      await app.tap(find.byTooltip('Назад'));
+      await app.waitFor(find.text('Выберите файл из банка'));
     }
   });
 
@@ -325,7 +351,11 @@ void main() {
     );
     app.server.accounts[card]!['status'] = 'archived';
     app.server.change();
-    await app.settle();
+    await waitForData(
+      app,
+      app.session.data.accounts,
+      (accounts) => accounts.isEmpty,
+    );
 
     await app.tap(find.text('Grocery store'));
 
@@ -597,9 +627,10 @@ void main() {
     expect(app.canSubmit, isFalse);
 
     await app.goOnline();
-    await app.settle();
+    await app.waitFor(find.text('The statement is not checked yet'));
     await app.tap(find.text('Try again'));
     await app.waitFor(find.text('Import'));
+    expect(find.text('The statement is not checked yet'), findsNothing);
   });
 
   testApp('a cancelled reading sends nothing, and another file can be chosen '

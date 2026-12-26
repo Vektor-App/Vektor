@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -141,6 +142,18 @@ Future<void> choose(
   await app.waitFor(shown);
 }
 
+/// Waits until a change of the server is on the device, where no screen shows it.
+Future<void> waitForData<T>(
+  AppHarness app,
+  Stream<T> data,
+  bool Function(T) isThere,
+) async {
+  var isDone = false;
+  final reading = data.listen((next) => isDone = isThere(next));
+  await app.waitUntil(() => isDone, reason: 'the change of the server');
+  unawaited(reading.cancel());
+}
+
 /// Every state of the import with long texts. Calls [check] on each.
 Future<void> walkStatement(
   AppHarness app,
@@ -232,7 +245,11 @@ Future<void> walkStatement(
       6: (status: ImportLineStatus.added, isForReview: true),
     });
   server.change();
-  await app.settle();
+  await waitForData(
+    app,
+    app.session.data.statementTemplates,
+    (templates) => templates.length == 2,
+  );
   server.busy = ('loginBusy', const {});
   await pick(
     csv([
@@ -288,7 +305,7 @@ Future<void> walkStatement(
   await app.waitFor(find.text(texts.statementDone));
   await check('done');
   await app.tap(find.text(texts.statementUnreadLines));
-  await app.waitFor(find.text(texts.statementLeftOut));
+  await app.waitFor(find.text(texts.statementWasLeftOut));
   await app.tester.pumpAndSettle();
   await check('not read');
   await app.tap(find.byTooltip(texts.back));

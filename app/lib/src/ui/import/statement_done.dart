@@ -110,7 +110,12 @@ class StatementDone extends StatelessWidget {
                             title: texts.statementUnreadLines,
                             subtitle: file.name,
                           ),
-                          children: [StatementUnread(statement.unparsed)],
+                          children: [
+                            StatementUnread(
+                              statement.unparsed,
+                              title: texts.statementWasLeftOut,
+                            ),
+                          ],
                         ),
                       ),
                     ),

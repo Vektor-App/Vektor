@@ -6097,7 +6097,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String statementBalanceNew(String now, String amount, String date) {
-    return 'Сейчас на счёте $now. После импорта приложение считает от $amount на конец дня $date. Разницу, которую оно не может объяснить, оно отнесёт к повседневным тратам, крупную отправит в «Разбор».';
+    return 'Сейчас на счёте $now. После импорта приложение считает, что на конец $date на нём $amount. Разницу, которую оно не может объяснить, оно отнесёт к повседневным тратам, крупную отправит в «Разбор».';
   }
 
   @override
@@ -6112,6 +6112,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String statementBalanceLater(String now, String date) {
-    return 'Сейчас на счёте $now. Его изменят только новые операции после $date.';
+    return 'Сейчас на счёте $now. Только новые операции после $date его изменят.';
   }
+
+  @override
+  String get statementWasLeftOut => 'Не прочитано и не импортировано';
+
+  @override
+  String get statementUnchecked => 'Выписка ещё не проверена';
+
+  @override
+  String get statementUncheckedText =>
+      'Нажмите «Повторить», чтобы увидеть, что в ней нового.';
 }

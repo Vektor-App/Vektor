@@ -114,7 +114,8 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
         ? const <Widget>[]
         : _lines(texts, result);
     final rest = [
-      if (statement.unparsed.isNotEmpty) StatementUnread(statement.unparsed),
+      if (statement.unparsed.isNotEmpty)
+        StatementUnread(statement.unparsed, title: texts.statementLeftOut),
       if (!isEmpty) ...[
         _Balance(statement: statement, account: widget.balance, today: today),
         WarningBlock(

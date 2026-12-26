@@ -183,10 +183,12 @@ class LineMatcher {
 
   /// The line of an earlier statement that the bank has corrected with [line]:
   /// it has the same id and another amount. The statement does not have both, an
-  /// id that comes twice is no id. Money that comes back is not a correction.
+  /// id that comes twice is no id. Money that comes back is not a correction, nor
+  /// is one of other days: the id can be only the number of the line.
   Transaction? corrected(Transaction line) => _best(line, [
     ...?_byBankId[line.externalId]?.values.where(
       (each) =>
+          isNear(each.record.occurredOn, line.occurredOn) &&
           each.record.amount != line.amount &&
           each.record.amount.isNegative == line.amount.isNegative,
     ),

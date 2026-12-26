@@ -33,6 +33,12 @@ const forecastPayouts = 12;
 /// Previews and imports of statements at once, one for each user.
 const maxConcurrentImports = 2;
 
+/// How long one waits for its place. The client gives a request 30 seconds.
+const importSlotWait = Duration(seconds: 10);
+
+/// How many commands and sign-ins of a user wait for the one that runs.
+const maxWaitingRequests = 20;
+
 /// How many lines of a statement are inserted at once.
 const importChunk = 500;
 

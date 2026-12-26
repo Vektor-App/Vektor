@@ -2,18 +2,42 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../time/local_date.dart';
 import 'import_request.dart';
 
 /// Which transaction of the bank a line is: the same one has the same key in
 /// every statement (UC-18.1).
 abstract final class StatementKey {
   /// [occurrence] is the place of the line, from 0, among the equal ones of its
-  /// day in the same file.
-  static String of(String accountId, ImportLine line, int occurrence) => sha256
+  /// day in the same file. One with an id is known by it also when the bank has
+  /// moved it, see [near].
+  static String of(String accountId, ImportLine line, int occurrence) =>
+      _of(accountId, line, occurrence, 0);
+
+  /// The keys that [line] would have up to [days] earlier or later. Only one
+  /// with an id has them. Further away it is another transaction: the id can be
+  /// only the number of the line.
+  static Iterable<String> near(String accountId, ImportLine line, int days) => [
+    if (line.externalId != null)
+      for (var i = -days; i <= days; i++) _of(accountId, line, 0, i),
+  ];
+
+  static String _of(
+    String accountId,
+    ImportLine line,
+    int occurrence,
+    int daysLater,
+  ) => sha256
       .convert(
         utf8.encode(
           switch (line.externalId) {
-            final id? => ['id', accountId, '${line.amount.minor}', id],
+            final id? => [
+              'id',
+              accountId,
+              '${_epoch.daysUntil(line.occurredOn) + daysLater}',
+              '${line.amount.minor}',
+              id,
+            ],
             null => [
               'line',
               accountId,
@@ -65,6 +89,8 @@ abstract final class StatementKey {
 
     return [for (final line in lines) keys[line.lineNo]!];
   }
+
+  static final _epoch = LocalDate(1970, 1, 1);
 
   static String _normalized(String text) =>
       text.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();

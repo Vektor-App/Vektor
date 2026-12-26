@@ -65,10 +65,17 @@ class AuthStore {
   final Db _db;
   final RevNotifier _revs;
 
-  /// Reports the new revs after the commit.
-  Future<T> transaction<T>(Future<T> Function(AuthTx tx) run) async {
+  /// Under the lock of the user [of], if there is one. Reports the new revs
+  /// after the commit.
+  Future<T> transaction<T>(
+    Future<T> Function(AuthTx tx) run, {
+    UserId? of,
+  }) async {
     final revs = <UserId, int>{};
-    final result = await _db.transaction((tx) => run(AuthTx(tx, revs)));
+    Future<T> act(Tx tx) => run(AuthTx(tx, revs));
+    final result = await (of == null
+        ? _db.transaction(act)
+        : _db.transactionOf(of, act));
     revs.forEach(_revs.bump);
 
     return result;
@@ -84,6 +91,8 @@ class AuthTx {
   /// Gets the last rev of each user whose data was changed.
   final Map<UserId, int> _revs;
 
+  /// Only when the user is not known before: it keeps a connection while it
+  /// waits, see [Db.transactionOf].
   Future<void> lockUser(UserId id) => user_lock.lockUser(_tx, id);
 
   Future<StoredUser?> userByLogin(String login) async => _user(

@@ -567,7 +567,6 @@ void main() {
           server.request('GET', '/v1/unknown', token: token),
       ]),
       const [],
-      requests: 2,
     );
 
     expect(await value(server, 'SELECT rev FROM users'), rev + 1);

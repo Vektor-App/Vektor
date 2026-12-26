@@ -1,7 +1,10 @@
 import 'package:postgres/postgres.dart';
 
+import '../ids.dart';
 import '../limits.dart';
+import '../slots.dart';
 import 'db_exception.dart';
+import 'user_lock.dart';
 
 export 'db_exception.dart';
 
@@ -14,6 +17,7 @@ class Db {
       redactedUrl = _redact(url);
 
   final Pool<void> _pool;
+  final Map<UserId, Slots> _turns = {};
 
   /// The database URL without the password and the parameters.
   final String redactedUrl;
@@ -27,6 +31,24 @@ class Db {
 
   Future<T> transaction<T>(Future<T> Function(Tx tx) run) =>
       _translate(() => _pool.runTx(run));
+
+  /// The same under the lock of the user (D-5). One at a time, without a
+  /// connection for the ones that wait: the lock would keep one for each.
+  Future<T> transactionOf<T>(UserId user, Future<T> Function(Tx tx) run) async {
+    final turns = _turns[user] ??= Slots(1, maxWaiting: maxWaitingRequests);
+
+    try {
+      return await turns.run(
+        () => transaction((tx) async {
+          await lockUser(tx, user);
+
+          return run(tx);
+        }),
+      );
+    } finally {
+      if (turns.isIdle) _turns.remove(user);
+    }
+  }
 
   /// Reads the database as it is at the first query of [run].
   Future<T> snapshot<T>(Future<T> Function(Tx tx) run) => _translate(

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:postgres/postgres.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -7,14 +5,12 @@ import '../ids.dart';
 import 'db.dart';
 import 'rev_notifier.dart';
 import 'scoped_db.dart';
-import 'user_lock.dart';
 
 class CommandStore {
   CommandStore(this._db, this._revs);
 
   final Db _db;
   final RevNotifier _revs;
-  final Map<UserId, Future<void>> _lastTurns = {};
 
   /// Runs [run] under the lock of the user and, after the commit, reports the
   /// new revs.
@@ -24,15 +20,11 @@ class CommandStore {
     SessionId? sessionId,
     required String? ip,
   }) async {
-    final (result, revs) = await _inTurn(
-      userId,
-      () => _db.transaction((tx) async {
-        await lockUser(tx, userId);
-        final db = ScopedDb(tx, userId, sessionId: sessionId, ip: ip);
+    final (result, revs) = await _db.transactionOf(userId, (tx) async {
+      final db = ScopedDb(tx, userId, sessionId: sessionId, ip: ip);
 
-        return (await run(db), db.revs);
-      }),
-    );
+      return (await run(db), db.revs);
+    });
     revs.forEach(_revs.bump);
 
     return result;
@@ -44,35 +36,14 @@ class CommandStore {
     Future<T> Function(ScopedDb db) run, {
     SessionId? sessionId,
     required String? ip,
-  }) => _inTurn(
-    userId,
-    () => _db.transaction((tx) async {
-      await lockUser(tx, userId);
-      final result = await run(
-        ScopedDb(tx, userId, sessionId: sessionId, ip: ip),
-      );
-      await tx.rollback();
+  }) => _db.transactionOf(userId, (tx) async {
+    final result = await run(
+      ScopedDb(tx, userId, sessionId: sessionId, ip: ip),
+    );
+    await tx.rollback();
 
-      return result;
-    }),
-  );
-
-  /// One at a time for a user, without a connection for the ones that wait: the
-  /// lock would keep one for each.
-  Future<T> _inTurn<T>(UserId userId, Future<T> Function() run) async {
-    final before = _lastTurns[userId];
-    final turn = Completer<void>();
-    _lastTurns[userId] = turn.future;
-
-    try {
-      await before;
-
-      return await run();
-    } finally {
-      turn.complete();
-      if (_lastTurns[userId] == turn.future) _lastTurns.remove(userId);
-    }
-  }
+    return result;
+  });
 }
 
 /// The answer of a command that was applied before.

@@ -218,6 +218,7 @@ abstract final class StateLoader {
     statementKey: row['statement_key'] as String?,
     externalId: row['external_id'] as String?,
     importId: row['import_id'] as String?,
+    importRev: row['import_rev'] as int?,
     deviceId: row['device_id'] as String?,
     ownAmount: switch (row['own_amount']) {
       final int minor => Money(minor, currency),

@@ -75,7 +75,7 @@ class AuthStore {
     Future<T> act(Tx tx) => run(AuthTx(tx, revs));
     final result = await (of == null
         ? _db.transaction(act)
-        : _db.transactionOf(of, act));
+        : _db.transactionOf(of, act, isCommand: false));
     revs.forEach(_revs.bump);
 
     return result;

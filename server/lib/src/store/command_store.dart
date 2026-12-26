@@ -20,7 +20,9 @@ class CommandStore {
     SessionId? sessionId,
     required String? ip,
   }) async {
-    final (result, revs) = await _db.transactionOf(userId, (tx) async {
+    final (result, revs) = await _db.transactionOf(userId, isCommand: true, (
+      tx,
+    ) async {
       final db = ScopedDb(tx, userId, sessionId: sessionId, ip: ip);
 
       return (await run(db), db.revs);
@@ -36,7 +38,7 @@ class CommandStore {
     Future<T> Function(ScopedDb db) run, {
     SessionId? sessionId,
     required String? ip,
-  }) => _db.transactionOf(userId, (tx) async {
+  }) => _db.transactionOf(userId, isCommand: true, (tx) async {
     final result = await run(
       ScopedDb(tx, userId, sessionId: sessionId, ip: ip),
     );

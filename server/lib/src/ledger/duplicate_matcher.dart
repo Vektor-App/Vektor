@@ -27,6 +27,30 @@ abstract final class DuplicateMatcher {
         : isNear(other.occurredOn, own.occurredOn) && _isSameAmount(other, own),
   );
 
+  /// The line of another statement that the bank has corrected with [t], or the
+  /// other way round: they have the same id and different amounts. An id that
+  /// comes twice in a statement is no id. Money that comes back is not a
+  /// correction, nor is one of other days: the id can be only the number of the
+  /// line.
+  static Transaction? corrected(
+    UserState state,
+    Transaction t, {
+    List<Transaction>? among,
+  }) => _nearest(
+    state,
+    t,
+    among,
+    (own, other) =>
+        own.externalId != null &&
+        own.externalId == other.externalId &&
+        _isCorrected(own, other),
+  );
+
+  static bool _isCorrected(Transaction a, Transaction b) =>
+      isNear(a.occurredOn, b.occurredOn) &&
+      a.amount != b.amount &&
+      a.amount.isNegative == b.amount.isNegative;
+
   /// The hold that [t], a posting of a statement or a notification, settles. For
   /// a hold that comes later than its posting, that posting.
   static Transaction? holdFor(
@@ -181,16 +205,10 @@ class LineMatcher {
   /// The lines with an id of the bank, by it.
   final Map<String, Map<String, _Record>> _byBankId = {};
 
-  /// The line of an earlier statement that the bank has corrected with [line]:
-  /// it has the same id and another amount. The statement does not have both, an
-  /// id that comes twice is no id. Money that comes back is not a correction, nor
-  /// is one of other days: the id can be only the number of the line.
+  /// See [DuplicateMatcher.corrected].
   Transaction? corrected(Transaction line) => _best(line, [
     ...?_byBankId[line.externalId]?.values.where(
-      (each) =>
-          isNear(each.record.occurredOn, line.occurredOn) &&
-          each.record.amount != line.amount &&
-          each.record.amount.isNegative == line.amount.isNegative,
+      (each) => DuplicateMatcher._isCorrected(each.record, line),
     ),
   ]);
 

@@ -74,7 +74,10 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
         source, notification_key, statement_key, external_id, merged_into::text,
         deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text,
         device_id::text, own_amount, own_status, recorded_rev,
-        amount AS difference, import_id::text
+        amount AS difference, import_id::text, (
+          SELECT rev FROM imports
+          WHERE user_id = $1::uuid AND id = transactions.import_id
+        ) AS import_rev
       FROM transactions WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),

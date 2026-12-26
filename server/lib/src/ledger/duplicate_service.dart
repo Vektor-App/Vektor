@@ -150,6 +150,7 @@ class DuplicateService {
     String? matchOf(Transaction t, {List<Transaction>? among}) =>
         t.discrepancyOf == null && t.assignment == null && t.transferId == null
         ? (DuplicateMatcher.holdFor(state, t, among: among) ??
+                  DuplicateMatcher.corrected(state, t, among: among) ??
                   DuplicateMatcher.candidate(state, t, among: among))
               ?.id
         : null;

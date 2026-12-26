@@ -7,7 +7,8 @@ import 'bank_text.dart';
 bool hasOneTimeCode(String text) {
   final plain = plainBankText(text);
   final hasAmount = _amount.hasMatch(plain);
-  var rest = plain.replaceAll(_amount, ' ').replaceAll(_otherCode, ' ');
+  final withoutAmounts = plain.replaceAll(_amount, ' ');
+  var rest = withoutAmounts.replaceAll(_otherCode, ' ');
   if (hasAmount) rest = rest.replaceAll(_warning, ' ');
 
   if (!_secret.hasMatch(rest)) {
@@ -16,7 +17,8 @@ bool hasOneTimeCode(String text) {
     if (_done.hasMatch(rest)) rest = rest.replaceAll(_blik, ' ');
   }
 
-  return _ofVerb.hasMatch(rest) ||
+  return _newPin.hasMatch(withoutAmounts) ||
+      _ofVerb.hasMatch(rest) ||
       _afterPurpose.hasMatch(rest) ||
       _password.hasMatch(rest) ||
       _word.hasMatch(rest) && _number.hasMatch(rest) ||
@@ -75,6 +77,7 @@ final _otherCode = _rule(
   'country|currency|product|item|tax|error)[ -]?$_code|'
   'za $_code|категор\\p{L}{1,4} (?:з|із|с) $_code|'
   '$_code (?:qr|[mм][cс][cс]|swift|bic|pocztow|rabatow|promoc|kreskow|terminal|'
+  'operator|(?:de )?descuento|de comercio|'
   'produkt|towar|kraj|walut|błęd|товар|терм[иі]нал|стран|валют|магазин|категор|квитанц|чек|postal|'
   r'de barras|de producto|de mandato)\p{L}{0,8})'
   '$_own|'
@@ -107,9 +110,13 @@ final _secret = _rule(
 );
 
 final _codeOfPayment = _rule(
-  '$_start(?:(?:auth|appr|approval|ref|reference|авт|transaction|operation|trx)[. -]{0,2}'
+  '$_start(?:(?:auth|appr|approval|ref|reference|авт|transaction|operation|'
+  'order|trx)[. -]{0,2}'
   '$_code|$_code (?:de )?'
   r'(?:операц|транзакц|operac|transac|transakc|referenc)\p{L}{1,4}|'
+  // What the sender of a transfer has written.
+  '(?:призначенн|назначени)\\p{L}(?: платеж\\p{L})?: ?$_code(?= \\d)|'
+  'парол\\p{L}{1,3} от wi-?fi$_end|'
   // The number of a store or of an order.
   '(?<!$_code )(?:terminal|ref|rrn|order|invoice|receipt|store|shop|no|nr|'
   r'терм[иі]нал|заказ|замовлення|чек|магазин|zamówieni|faktur|bestellung|'
@@ -133,15 +140,20 @@ const _useNumber =
     'introduzca|ingresa|ingrese|usa|utilice) '
     '(?:[^.\\d\\n]{0,20} )?$_digits';
 
-/// `Use 482913 to confirm`.
+/// `Use 482913 to confirm`, `Enter 482913 on the website to confirm`.
 final _ofVerb = _rule(
-  '$_useNumber,? '
+  '$_useNumber,? (?:(?:on|in|на|в|у|na|w|en|auf) [^.\\d\\n]{1,30} )?'
   '(?:to|для|aby|żeby|ein|um|zur|para|чтобы|щоб)$_end',
 );
 
 /// `To confirm the payment at Shop.com, enter 482913`.
 final _afterPurpose = _rule(
   '$_start(?:to|для|aby|żeby|um|para|чтобы|щоб) [^\\n]{3,80}?[ ,]$_useNumber$_end',
+);
+
+/// `PIN of the new card: 7392`: that is not the number of the card.
+final _newPin = _rule(
+  '$_start(?:pin|пин|пін)$_end[^\\d\\n:.,]{0,30}: ?\\d{4,8}(?!\\d)',
 );
 
 /// It can have small letters too, so only after a colon.

@@ -46,6 +46,10 @@ void main() {
     await open(find.text('Уведомления банков'));
     await app.waitFor(find.text('Подключить'));
     await check('none');
+    await app.act(() async => channel.setAccess(isGranted: true));
+    await app.waitFor(find.text('У Vektor остался доступ к уведомлениям'));
+    await check('access left');
+    await app.act(() async => channel.setAccess(isGranted: false));
 
     await open(find.text('Подключить'));
     await check('read');

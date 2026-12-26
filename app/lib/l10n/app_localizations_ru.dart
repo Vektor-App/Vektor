@@ -5409,9 +5409,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sourceGone => 'Этого приложения больше нет на телефоне.';
 
   @override
-  String get sourceDropped => 'Не сохранено за 90 дней';
-
-  @override
   String get sourceDroppedText =>
       'Они похожи на сообщение с одноразовым кодом, или в них есть слова, которые пропускает шаблон. Их тексты не сохранены. Если какой-то покупки не хватает, введите её вручную.';
 
@@ -5483,7 +5480,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectReadServer =>
-      'Сервер получает готовые операции. О нераспознанном уведомлении он получает только отметку, без текста.';
+      'Сервер получает готовые операции и список читаемых приложений: название и пакет. О нераспознанном уведомлении он получает только отметку, без текста.';
 
   @override
   String get connectNotNow => 'Не сейчас';
@@ -5617,11 +5614,37 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get setupNotificationsNote =>
-      'Только приложения, которые вы выберете, и тексты остаются на этом телефоне.';
+      'Только приложения, которые вы выберете, и тексты остаются на этом телефоне. Можно позже: «Ещё», «Уведомления банков».';
 
   @override
   String get setupNotificationsConnect => 'Подключить уведомления';
 
   @override
   String get setupNotificationsSkip => 'Пропустить';
+
+  @override
+  String sourceDropped(int count) {
+    return 'Пропущено уведомлений за 90 дней: $count';
+  }
+
+  @override
+  String get sourceDroppedShort => 'похожи на коды';
+
+  @override
+  String get sourceGoneText =>
+      'Если оно не нужно, выберите «Не читать это приложение».';
+
+  @override
+  String get sourcesNoAccess => 'Нет доступа';
+
+  @override
+  String get sourcesSavedNoAccess =>
+      'Сохранено. У Vektor нет доступа к уведомлениям';
+
+  @override
+  String get sourcesAccessLeft => 'У Vektor остался доступ к уведомлениям';
+
+  @override
+  String get sourcesAccessLeftText =>
+      'Без выбранных приложений ничего не читается. Чтобы забрать доступ, выключите Vektor в списке на телефоне.';
 }

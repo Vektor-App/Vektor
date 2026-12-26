@@ -230,6 +230,53 @@ void main() {
     await watches([]);
   });
 
+  test('data that is not loaded yet leaves the apps as they are', () async {
+    final session = ((await startReading()).state as SignedIn).session;
+    await session.engine.stop();
+    // As an update of the app does it.
+    await session.db.customStatement('UPDATE sync_state SET rev = 0');
+    await session.db.close();
+    final given = <List<String>>[];
+    channel.onWatched = given.add;
+    server.isOnline = false;
+
+    final next = ((await start()).state as SignedIn).session;
+    await next.data.notificationSources.first;
+    await next.data.settings.first;
+    await next.engine.status.firstWhere((status) => !status.online);
+
+    expect(next.data.isLoaded, isFalse);
+    expect(given, isEmpty);
+
+    server.isOnline = true;
+    server.wake();
+    await until(() => given.isNotEmpty);
+    expect(given, [
+      [_bank],
+    ]);
+  });
+
+  test('before the first sync no apps are given', () async {
+    final auth = await start();
+    await until(() => channel.silenceConfig != null);
+    server.addSource(_bank, deviceId: storage.deviceId);
+    final given = <List<String>>[];
+    channel.onWatched = (packages) {
+      given.add(packages);
+      // The password was accepted, then the connection is lost.
+      server.isOnline = false;
+    };
+
+    await signIn(auth);
+    final session = (auth.state as SignedIn).session;
+    await session.data.notificationSources.first;
+    await session.engine.status.firstWhere((status) => !status.online);
+
+    expect(session.data.isLoaded, isFalse);
+    // Of the sign-in.
+    expect(given, [isEmpty]);
+  });
+
   test('a list that Android has not taken is given again', () async {
     await startReading();
     channel.watchedError = Exception('disk full');

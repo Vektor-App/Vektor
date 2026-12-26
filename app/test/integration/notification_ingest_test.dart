@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
@@ -573,9 +574,14 @@ void main() {
       expect(phone.app.state, isA<SignedOut>());
       expect(phone.storage.databases, isEmpty);
       expect(phone.client.commands, hasLength(sent));
-      expect(phone.channel.isEmpty, isFalse);
+      // The capture has found nobody signed in.
+      expect(phone.channel.isEmpty, isTrue);
+      expect(phone.channel.watchedPackages, isEmpty);
 
-      // They can be of another user than the next one.
+      // What nobody has taken can be of another user than the next one.
+      await phone.channel.setWatchedPackages([bank]);
+      phone.post(purchase, ago: _minute * 3);
+      expect(phone.channel.isEmpty, isFalse);
       await phone.signInOnPhone();
       expect(phone.channel.isEmpty, isTrue);
       expect(await phone.amounts(), [-2360]);
@@ -617,5 +623,72 @@ void main() {
         await until(() async => phone.app.state is SignedOut);
       },
     );
+
+    group('that is over', () {
+      setUp(() async {
+        await phone.choose();
+        await phone.app.signOut(confirmedUnsent: true);
+        // The process has died before the last step: the app is still read.
+        expect(phone.channel.watchedPackages, [bank]);
+        phone.post(purchase);
+        expect(phone.channel.isEmpty, isFalse);
+      });
+
+      test('the next start of the capture deletes what was caught', () async {
+        phone.startCapture();
+        await until(() async => phone.channel.watchedPackages.isEmpty);
+
+        expect(phone.channel.isEmpty, isTrue);
+        expect(phone.channel.silenceConfig!.items, isEmpty);
+        expect(await phone.amounts(), isEmpty);
+      });
+
+      test('the apps of the next user are read', () async {
+        final opened = Completer<void>();
+        final goOn = Completer<void>();
+        phone.storage.beforeOpened = () {
+          phone.storage.beforeOpened = null;
+          opened.complete();
+
+          return goOn.future;
+        };
+        phone.startCapture();
+        // It has found nobody signed in.
+        await opened.future;
+
+        var isDone = false;
+        final signedIn = phone.signInOnPhone().then((_) async {
+          await phone.channel.setWatchedPackages([bank]);
+          isDone = true;
+        });
+        // It waits for the capture, or does not.
+        await until(
+          () async =>
+              isDone ||
+              IsolateNameServer.lookupPortByName('vektor_capture/paused') !=
+                  null,
+        );
+        // The capture has got the question.
+        await phone.amounts();
+        goOn.complete();
+        await signedIn;
+        await phone.stopCapture();
+
+        expect(phone.channel.watchedPackages, [bank]);
+      });
+    });
+
+    test('a token that the keyring does not give deletes nothing', () async {
+      phone.storage.removeKeyring();
+      phone.post(purchase);
+      final opened = Completer<void>();
+      phone.storage.beforeOpened = () async => opened.complete();
+      phone.startCapture();
+      await opened.future;
+      await phone.stopCapture();
+
+      expect(phone.channel.watchedPackages, [bank]);
+      expect(phone.channel.isEmpty, isFalse);
+    });
   });
 }

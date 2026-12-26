@@ -26,8 +26,12 @@ OriginalNotification _original(String text) => OriginalNotification(
 );
 
 /// Opens the list from "More".
-Future<void> openSources(AppHarness app, {Size? size}) async {
-  await app.show(size: size ?? const Size(390, 844));
+Future<void> openSources(
+  AppHarness app, {
+  Size size = const Size(390, 844),
+  double textScale = 1,
+}) async {
+  await app.show(size: size, textScale: textScale);
   await app.signIn();
   await app.tap(find.text('More'));
   await app.tap(find.text('Bank notifications'));
@@ -106,7 +110,8 @@ void main() {
       ),
     );
 
-    await app.waitFor(find.text('Not kept in 90 days'));
+    await app.waitFor(find.text('Notifications skipped in 90 days: 1'));
+    expect(find.text('they look like codes'), findsOneWidget);
     expect(find.text('today 11:05'), findsOneWidget);
     expect(find.text('Not bound to an account, no template yet'), findsOne);
 
@@ -158,10 +163,15 @@ void main() {
 
     await app.waitFor(find.text('This app is not on the phone any more.'));
     expect(find.text('not read'), findsOneWidget);
+
+    await app.tap(find.text('Old bank'));
+    await app.waitFor(find.textContaining('If you do not need it'));
+    expect(find.text('This app is not on the phone any more.'), findsOneWidget);
+    expect(find.text('Stop reading this app'), findsOneWidget);
   });
 
   testApp('an app is not read any more after a question', (tester, app) async {
-    app.notifications = granted();
+    final channel = app.notifications = granted();
     app.server.addSource(
       _bank,
       deviceId: app.storage.deviceId,
@@ -176,6 +186,36 @@ void main() {
     await app.tap(find.text('Stop reading'));
     await app.waitFor(find.text('No banking apps connected'));
     expect(app.server.notificationSources, isEmpty);
+
+    // Only the phone can take the access back.
+    await app.waitFor(find.text('Vektor still has access to notifications'));
+    await app.tap(find.text('Open the settings'));
+    expect(channel.openedSettings, 1);
+  });
+
+  testApp('a new account leaves the warnings as they are', (tester, app) async {
+    app.notifications = granted();
+    final card = app.server.addAccount('Card');
+    app.server.addAccount('Cash');
+    app.server.addSource(
+      _bank,
+      deviceId: app.storage.deviceId,
+      appLabel: 'My bank',
+      silenceDays: 9,
+      warningHidden: true,
+    );
+    await openSources(app);
+    await app.tap(find.text('My bank'));
+    await app.tap(find.text('Choose'));
+    await app.tap(find.text('Card'));
+    await tester.pumpAndSettle();
+    await app.submit();
+    await app.waitFor(find.byType(SourcesScreen));
+
+    final row = app.server.notificationSources.single;
+    expect(row['account_id'], card);
+    expect(row['silence_days'], 9);
+    expect(row['warning_hidden'], isTrue);
   });
 
   testApp('the account of an app turns its saved notifications into '

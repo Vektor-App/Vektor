@@ -79,7 +79,11 @@ class MoreSection extends StatelessWidget {
   }
 
   /// What is read on this device.
-  String _sourcesText(BuildContext context, List<NotificationSource>? sources) {
+  String _sourcesText(
+    BuildContext context,
+    List<NotificationSource>? sources, {
+    required bool isOff,
+  }) {
     final texts = AppLocalizations.of(context);
     if (AppScope.of(context).notifications == null) {
       return texts.sourcesAndroidShort;
@@ -89,7 +93,11 @@ class MoreSection extends StatelessWidget {
         .where((source) => source.deviceId == session.deviceId.value)
         .length;
 
-    return count == 0 ? texts.sourcesNoneShort : texts.sourcesCount(count);
+    return count == 0
+        ? texts.sourcesNoneShort
+        : isOff
+        ? texts.sourcesNoAccess
+        : texts.sourcesCount(count);
   }
 
   @override
@@ -130,11 +138,19 @@ class MoreSection extends StatelessWidget {
               spacing: AppSpace.inline,
               children: [
                 StreamBuilder(
-                  stream: session.data.notificationSources,
-                  builder: (context, snapshot) => Entry(
-                    title: texts.sources,
-                    text: _sourcesText(context, snapshot.data),
-                    onTap: () => _handleSources(context),
+                  stream: AppScope.of(context).notifications?.accessGranted,
+                  builder: (_, access) => StreamBuilder(
+                    stream: session.data.notificationSources,
+                    builder: (context, snapshot) => Entry(
+                      title: texts.sources,
+                      text: _sourcesText(
+                        context,
+                        snapshot.data,
+                        // Before the first answer nobody knows that it is off.
+                        isOff: access.hasError || !(access.data ?? true),
+                      ),
+                      onTap: () => _handleSources(context),
+                    ),
                   ),
                 ),
                 Entry(

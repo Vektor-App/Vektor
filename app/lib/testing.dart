@@ -94,6 +94,9 @@ class FakeNotificationChannel implements NotificationChannel {
   Future<List<AppInfo>> listApps() async => apps;
 
   @override
+  Stream<List<AppInfo>> watchApps() => atEveryReturn(listApps);
+
+  @override
   Future<void> setWatchedPackages(List<String> packages) async {
     if (watchedError case final error?) {
       watchedError = null;

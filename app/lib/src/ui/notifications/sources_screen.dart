@@ -66,18 +66,22 @@ class SourcesScreen extends StatelessWidget {
     ),
   );
 
-  void _handleOpen(BuildContext context, NotificationSource source) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => SourceScreen(
-            session: session,
-            currency: currency,
-            timeZone: timeZone,
-            package: source.package,
-            onReview: onReview,
-          ),
-        ),
-      );
+  void _handleOpen(
+    BuildContext context,
+    NotificationSource source, {
+    required bool isGone,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SourceScreen(
+        session: session,
+        currency: currency,
+        timeZone: timeZone,
+        package: source.package,
+        isGone: isGone,
+        onReview: onReview,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -145,11 +149,30 @@ class SourcesScreen extends StatelessWidget {
                               onPressed: () => _handleConnect(context, channel),
                             ),
                           ),
+
+                          // Only the phone can take it back.
+                          if (access.data ?? false)
+                            WarningBlock(
+                              tone: Tone.info,
+                              title: texts.sourcesAccessLeft,
+                              text: texts.sourcesAccessLeftText,
+                              actions: [
+                                TextButton(
+                                  onPressed: channel.openAccessSettings,
+                                  child: Text(texts.connectOpenSettings),
+                                ),
+                              ],
+                            ),
+
                           if (all.isNotEmpty)
                             ButtonNote(texts.sourcesEachPhone),
                         ],
                       );
                     }
+
+                    bool isGone(NotificationSource source) =>
+                        (apps.data ?? const {}).isNotEmpty &&
+                        !apps.data!.containsKey(source.package);
 
                     return ScreenLayout(
                       header: header,
@@ -161,7 +184,9 @@ class SourcesScreen extends StatelessWidget {
                           onPressed: () => _handleConnect(
                             context,
                             channel,
-                            first: ConnectStep.apps,
+                            first: isOff
+                                ? ConnectStep.access
+                                : ConnectStep.apps,
                           ),
                         ),
                       ],
@@ -197,14 +222,16 @@ class SourcesScreen extends StatelessWidget {
                                   (saved) => saved.id == source.templateId,
                                 ) ??
                                 false,
-                            isGone:
-                                (apps.data ?? const {}).isNotEmpty &&
-                                !apps.data!.containsKey(source.package),
+                            isGone: isGone(source),
                             isOff: isOff,
                             dropped: dropped.data?[source.package] ?? 0,
                             now: inTimeZone(data.now(), timeZone),
                             timeZone: timeZone,
-                            onTap: () => _handleOpen(context, source),
+                            onTap: () => _handleOpen(
+                              context,
+                              source,
+                              isGone: isGone(source),
+                            ),
                           ),
                       ],
                     );
@@ -312,7 +339,17 @@ class _SourceCard extends StatelessWidget {
             ),
 
             if (dropped > 0)
-              _Line(label: texts.sourceDropped, value: '$dropped'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    texts.sourceDropped(dropped),
+                    style: textTheme.bodyMedium,
+                  ),
+
+                  Text(texts.sourceDroppedShort, style: muted),
+                ],
+              ),
           ],
         ),
       ),

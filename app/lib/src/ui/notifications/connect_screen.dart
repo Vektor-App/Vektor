@@ -5,7 +5,10 @@ import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
 import '../app_card.dart';
+import '../refusal_block.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
+import '../single_action.dart';
 import '../step_bar.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -43,7 +46,7 @@ class ConnectScreen extends StatefulWidget {
   State<ConnectScreen> createState() => _ConnectScreenState();
 }
 
-class _ConnectScreenState extends State<ConnectScreen> {
+class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
   /// The way back goes through them.
   late final _steps = [widget.first];
 
@@ -68,7 +71,24 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Future<void> _handleAccess() async {
     await widget.channel.openAccessSettings();
-    if (mounted) setState(() => _isTried = true);
+    if (!mounted) return;
+
+    setState(() => _isTried = true);
+    await showMessage(null);
+  }
+
+  /// At any step. The setup of the account ends with it.
+  void _handleSkip() {
+    final navigator = Navigator.of(context);
+    if (!widget.isSetup) return navigator.pop();
+
+    final data = widget.session.data;
+    start(() async {
+      await data.submit(
+        UpdateSettings(data.newCommandId(), setupStep: SetupStep.done),
+      );
+      if (mounted && ModalRoute.isCurrentOf(context) == true) navigator.pop();
+    });
   }
 
   @override
@@ -86,6 +106,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           session: widget.session,
           currency: widget.currency,
           channel: widget.channel,
+          isGranted: access.data ?? false,
           isSetup: widget.isSetup,
           header: (isRunning) => _header(
             AppLocalizations.of(context).connectChoose,
@@ -112,20 +133,62 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
   );
 
+  /// One of the steps before the choice of the apps.
+  Widget _buildStep(
+    BuildContext context,
+    String title, {
+    required ({String label, VoidCallback onPressed}) main,
+    required List<Widget> children,
+    VoidCallback? onDone,
+  }) {
+    final texts = AppLocalizations.of(context);
+
+    return buildAction(
+      ({required isRunning, required isEdited, required error}) => ScreenLayout(
+        header: _header(title, isRunning: isRunning),
+        actions: [
+          MainButton(
+            label: main.label,
+            onPressed: isRunning ? null : main.onPressed,
+          ),
+
+          if (onDone != null)
+            TextButton(
+              onPressed: isRunning ? null : onDone,
+              child: Text(texts.connectDone),
+            ),
+
+          TextButton(
+            onPressed: isRunning ? null : _handleSkip,
+            child: Text(
+              isRunning
+                  ? texts.saving
+                  : widget.isSetup
+                  ? texts.setupNotificationsSkip
+                  : texts.connectNotNow,
+            ),
+          ),
+        ],
+        children: [
+          if (error != null) RefusalBlock(code: error.code),
+
+          ...children,
+        ],
+      ),
+    );
+  }
+
   Widget _buildRead(BuildContext context, bool isGranted) {
     final texts = AppLocalizations.of(context);
 
-    return ScreenLayout(
-      header: _header(texts.connectRead),
-      actions: [
-        MainButton(
-          label: texts.continueAction,
-          // With the access there is nothing to unlock.
-          onPressed: isGranted ? () => _show(ConnectStep.access) : _handleNext,
-        ),
-
-        TextButton(onPressed: _handleBack, child: Text(texts.connectNotNow)),
-      ],
+    return _buildStep(
+      context,
+      texts.connectRead,
+      main: (
+        label: texts.continueAction,
+        // With the access there is nothing to unlock.
+        onPressed: isGranted ? () => _show(ConnectStep.access) : _handleNext,
+      ),
       children: [
         _Lines([
           for (final text in [
@@ -149,16 +212,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget _buildRestricted(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return ScreenLayout(
-      header: _header(texts.connectRestricted),
-      actions: [
-        MainButton(
-          label: texts.connectOpenSettings,
-          onPressed: widget.channel.openAppSettings,
-        ),
-
-        TextButton(onPressed: _handleNext, child: Text(texts.connectDone)),
-      ],
+    return _buildStep(
+      context,
+      texts.connectRestricted,
+      main: (
+        label: texts.connectOpenSettings,
+        onPressed: widget.channel.openAppSettings,
+      ),
+      onDone: _handleNext,
       children: [
         _numbered([
           texts.connectRestricted1,
@@ -184,42 +245,40 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget _buildAccess(BuildContext context, bool isGranted) {
     final texts = AppLocalizations.of(context);
 
-    return ScreenLayout(
-      header: _header(texts.connectAccess),
-      actions: [
-        isGranted
-            ? MainButton(label: texts.continueAction, onPressed: _handleNext)
-            : MainButton(
-                label: texts.connectOpenSettings,
-                onPressed: _handleAccess,
-              ),
-      ],
+    return _buildStep(
+      context,
+      texts.connectAccess,
+      main: isGranted
+          ? (label: texts.continueAction, onPressed: _handleNext)
+          : (label: texts.connectOpenSettings, onPressed: _handleAccess),
       children: [
         if (isGranted || _isTried)
-          Semantics(
-            liveRegion: true,
-            child: isGranted
-                ? WarningBlock(
-                    tone: Tone.ok,
-                    title: texts.connectGranted,
-                    text: texts.connectGrantedText,
-                  )
-                : WarningBlock(
-                    tone: Tone.bad,
-                    title: texts.connectNotGranted,
-                    text: texts.connectNotGrantedText,
-                    actions: [
-                      TextButton(
-                        onPressed: () => _show(ConnectStep.restricted),
-                        child: Builder(
-                          builder: (context) => WholeWords(
-                            texts.connectRestricted,
-                            style: DefaultTextStyle.of(context).style,
+          SeenWhole(
+            child: Semantics(
+              liveRegion: true,
+              child: isGranted
+                  ? WarningBlock(
+                      tone: Tone.ok,
+                      title: texts.connectGranted,
+                      text: texts.connectGrantedText,
+                    )
+                  : WarningBlock(
+                      tone: Tone.bad,
+                      title: texts.connectNotGranted,
+                      text: texts.connectNotGrantedText,
+                      actions: [
+                        TextButton(
+                          onPressed: () => _show(ConnectStep.restricted),
+                          child: Builder(
+                            builder: (context) => WholeWords(
+                              texts.connectRestricted,
+                              style: DefaultTextStyle.of(context).style,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+            ),
           ),
 
         if (!isGranted) ...[
@@ -242,16 +301,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget _buildAwake(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return ScreenLayout(
-      header: _header(texts.connectAwake),
-      actions: [
-        MainButton(
-          label: texts.connectOpenSettings,
-          onPressed: widget.channel.openAppSettings,
-        ),
-
-        TextButton(onPressed: _handleNext, child: Text(texts.connectDone)),
-      ],
+    return _buildStep(
+      context,
+      texts.connectAwake,
+      main: (
+        label: texts.connectOpenSettings,
+        onPressed: widget.channel.openAppSettings,
+      ),
+      onDone: _handleNext,
       children: [
         _numbered([texts.connectAwake1, texts.connectAwake2]),
 

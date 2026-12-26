@@ -3910,7 +3910,6 @@
   "sourceNoAccountText": "Its notifications wait in review until you choose the account.",
   "sourceNoTemplate": "no template yet",
   "sourceGone": "This app is not on the phone any more.",
-  "sourceDropped": "Not kept in 90 days",
   "sourceDroppedText": "They looked like a message with a one-time code, or had the words that the template skips. Their texts are not kept. If a payment is missing, enter it by hand.",
   "sourceTitle": "Notification source",
   "sourceAccount": "Account",
@@ -3939,7 +3938,7 @@
   "connectReadChosen": "Only notifications of the banking apps you choose.",
   "connectReadHere": "They are parsed on this phone.",
   "connectReadKept": "The original text stays only on this phone, for 90 days.",
-  "connectReadServer": "The server gets parsed transactions. For an unrecognized notification it gets only a mark, without the text.",
+  "connectReadServer": "The server gets parsed transactions and which apps are read: their names and packages. For an unrecognized notification it gets only a mark, without the text.",
   "connectNotNow": "Not now",
   "connectOpenSettings": "Open the settings",
   "connectDone": "Done, continue",
@@ -3989,7 +3988,21 @@
   },
   "setupNotifications": "Let the balance update itself",
   "setupNotificationsText": "The app can read the notifications of your bank. Everyday purchases then need no entry at all.",
-  "setupNotificationsNote": "Only the apps you choose, and the texts stay on this phone.",
+  "setupNotificationsNote": "Only the apps you choose, and the texts stay on this phone. You can do it later: “More”, “Bank notifications”.",
   "setupNotificationsConnect": "Connect notifications",
-  "setupNotificationsSkip": "Skip"
+  "setupNotificationsSkip": "Skip",
+  "sourceDropped": "Notifications skipped in 90 days: {count}",
+  "@sourceDropped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceDroppedShort": "they look like codes",
+  "sourceGoneText": "If you do not need it, choose “Stop reading this app”.",
+  "sourcesNoAccess": "No access",
+  "sourcesSavedNoAccess": "Saved. Vektor has no access to notifications",
+  "sourcesAccessLeft": "Vektor still has access to notifications",
+  "sourcesAccessLeftText": "Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone."
 }

@@ -7,6 +7,7 @@ import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartCallback
 import io.flutter.view.FlutterCallbackInformation
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -29,6 +30,23 @@ object TestPhone {
 
     /** The notifications of the last test are not shown any more. */
     fun clear() = shell("am force-stop $SHELL")
+
+    /**
+     * The capture deletes nothing: a session is saved, but the keyring does not
+     * give its token. Before the preferences are read: this is their file, with
+     * `sessionId` = "1".
+     */
+    fun keepInbox() {
+        val key = "sessionId".toByteArray()
+        val value = byteArrayOf(0x2A, 1, '1'.code.toByte())
+        val entry = byteArrayOf(0x0A, key.size.toByte()) + key +
+            byteArrayOf(0x12, value.size.toByte()) + value
+
+        File(context.filesDir, "datastore/FlutterSharedPreferences.preferences_pb").run {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(0x0A, entry.size.toByte()) + entry)
+        }
+    }
 
     /** Shows a notification of [SHELL], or updates the one with this [tag]. */
     fun post(tag: String, title: String, text: String) {
@@ -79,6 +97,7 @@ object TestPhone {
         "post" -> post(words[1], words[2], words[3])
         "settle" -> settle()
         "clear" -> clear()
+        "keepInbox" -> keepInbox()
         "access" -> setAccess(words[1].toBoolean())
         "allow" -> shell("cmd notification allow_listener $LISTENER")
         "back" -> shell("input keyevent KEYCODE_BACK")

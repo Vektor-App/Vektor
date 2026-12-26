@@ -26,6 +26,7 @@ class ChooseAppsStep extends StatefulWidget {
     required this.session,
     required this.currency,
     required this.channel,
+    required this.isGranted,
     required this.isSetup,
     required this.header,
     super.key,
@@ -36,6 +37,9 @@ class ChooseAppsStep extends StatefulWidget {
   /// The primary one.
   final Currency currency;
   final NotificationChannel channel;
+
+  /// Android lets this app read notifications.
+  final bool isGranted;
 
   /// The setup of the account ends here.
   final bool isSetup;
@@ -53,7 +57,7 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
 
   /// In the order of the choice.
   final _chosen = <String, _Choice>{};
-  late var _apps = widget.channel.listApps();
+  late var _apps = widget.channel.watchApps();
 
   @override
   void dispose() {
@@ -67,6 +71,9 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     }
   });
 
+  UpdateSettings _endOfSetup(CommandId id) =>
+      UpdateSettings(id, setupStep: SetupStep.done);
+
   /// One after another. When one fails, the next try sends all of them again:
   /// that changes nothing in those that were saved.
   Future<void> _handleSend(List<SaveNotificationSource> sources) async {
@@ -77,9 +84,7 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     }
 
     if (widget.isSetup) {
-      await data.submit(
-        UpdateSettings(data.newCommandId(), setupStep: SetupStep.done),
-      );
+      await data.submit(_endOfSetup(data.newCommandId()));
     }
   }
 
@@ -87,8 +92,8 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
   Widget build(BuildContext context) {
     final data = widget.session.data;
 
-    return FutureBuilder(
-      future: _apps,
+    return StreamBuilder(
+      stream: _apps,
       builder: (_, apps) => StreamBuilder(
         stream: data.accounts,
         builder: (_, accounts) => StreamBuilder(
@@ -98,7 +103,7 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
             builder: (context, sources) {
               final texts = AppLocalizations.of(context);
 
-              if (apps.connectionState == ConnectionState.done &&
+              if (apps.connectionState != ConnectionState.waiting &&
                   apps.hasError) {
                 return ScreenLayout(
                   header: widget.header(false),
@@ -106,8 +111,13 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
                     MainButton(
                       label: texts.tryAgain,
                       onPressed: () => setState(() {
-                        _apps = widget.channel.listApps();
+                        _apps = widget.channel.watchApps();
                       }),
+                    ),
+
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(texts.connectNotNow),
                     ),
                   ],
                   children: [
@@ -167,7 +177,11 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     };
 
     final search = _search.text.trim().toLowerCase();
+    final packages = {for (final app in apps) app.package};
     final shown = [
+      // One that is gone from the phone meanwhile can still be unchosen.
+      for (final (:app, accountId: _, template: _) in _chosen.values)
+        if (!packages.contains(app.package)) app,
       for (final app in apps)
         // One that is being saved stays where it is.
         if (_chosen.containsKey(app.package) ||
@@ -197,10 +211,12 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
     return CommandForm(
       data: session.data,
       command: missing != null ? null : (id) => save(id, _chosen.values.first),
-      send: (_) => _handleSend([
-        for (final choice in _chosen.values)
-          save(session.data.newCommandId(), choice),
-      ]),
+      send: (command) => command is UpdateSettings
+          ? session.data.submit(command)
+          : _handleSend([
+              for (final choice in _chosen.values)
+                save(session.data.newCommandId(), choice),
+            ]),
       missing: missing,
       header: header,
       label: _chosen.isEmpty
@@ -208,8 +224,30 @@ class _ChooseAppsStepState extends State<ChooseAppsStep> {
           : texts.connectReadApps(_chosen.length),
       runningLabel: texts.saving,
       isLong: true,
-      onDone: () =>
-          closeWith(context, texts.sourcesCount(_chosen.length), true),
+      onDone: () => closeWith(
+        context,
+        widget.isGranted
+            ? texts.sourcesCount(_chosen.length)
+            : texts.sourcesSavedNoAccess,
+        true,
+      ),
+      others: [
+        if (widget.isSetup)
+          (
+            label: texts.setupNotificationsSkip,
+            command: _endOfSetup,
+            isFilled: false,
+          ),
+      ],
+      onOtherDone: () => Navigator.of(context).pop(),
+      secondary: widget.isSetup
+          ? null
+          : ({required mayBeApplied}) => TextButton(
+              onPressed: mayBeApplied
+                  ? null
+                  : () => Navigator.of(context).pop(),
+              child: Text(texts.connectNotNow),
+            ),
       builder: (_, _) => [
         AppCard(
           child: LabeledField(

@@ -70,14 +70,10 @@ class Capture {
   /// Never fails: the notifications stay in the inbox until the next time.
   Future<void> _work() async {
     final auth = _openAuth();
-    var wasSignedIn = false;
 
     try {
       await auth.open();
-      if (auth.state case SignedIn(:final session)) {
-        wasSignedIn = true;
-        await _drain(auth, session);
-      }
+      if (auth.state case SignedIn(:final session)) await _drain(auth, session);
     } on Object catch (error) {
       // Only the type: the text can hold data of the user.
       debugPrint('Error: ${error.runtimeType}');
@@ -85,12 +81,13 @@ class Capture {
       await auth.close();
     }
 
-    // It can have ended at any moment until now.
-    if (wasSignedIn && auth.state is SignedOut) await _end();
+    // It can have ended at any moment until now, or before: the process can die
+    // between the end of a session and the last step here.
+    if (auth.state case SignedOut(isTokenUnread: false)) await _end();
   }
 
-  /// The server has ended the session. With this Android stops the engine, so
-  /// nobody has to wait for it any more.
+  /// Nobody is signed in. With this Android stops the engine, so nobody has to
+  /// wait for it any more.
   Future<void> _end() async {
     _port.hide();
 

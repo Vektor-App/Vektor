@@ -56,6 +56,7 @@ class MainActivityWakeTest {
 
     @Test
     fun wakesTheCaptureForWhatWasLeft() {
+        TestPhone.keepInbox()
         inbox.save(SHELL, "key", "from before", 1, System.currentTimeMillis())
 
         openAndClose()

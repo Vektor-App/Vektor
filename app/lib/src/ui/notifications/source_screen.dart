@@ -16,6 +16,8 @@ import '../entry.dart';
 import '../screen_layout.dart';
 import '../templates/rerun_screen.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 import 'source_fields.dart';
 import 'stop_source_screen.dart';
 
@@ -29,6 +31,7 @@ class SourceScreen extends StatefulWidget {
     required this.package,
     this.onReview,
     this.isRerun = true,
+    this.isGone = false,
     super.key,
   });
 
@@ -46,6 +49,9 @@ class SourceScreen extends StatefulWidget {
 
   /// False: the screen below reads the saved notifications itself.
   final bool isRerun;
+
+  /// The app is not on the phone.
+  final bool isGone;
 
   @override
   State<SourceScreen> createState() => _SourceScreenState();
@@ -202,6 +208,13 @@ class _SourceScreenState extends State<SourceScreen> {
         child: Text(texts.sourceStop),
       ),
       builder: (_, _) => [
+        if (widget.isGone)
+          WarningBlock(
+            tone: Tone.warn,
+            title: texts.sourceGone,
+            text: texts.sourceGoneText,
+          ),
+
         AppCard(
           child: SourceFields(
             data: data,
@@ -241,8 +254,7 @@ class _SourceScreenState extends State<SourceScreen> {
 
               if (dropped > 0)
                 Entry(
-                  title: texts.sourceDropped,
-                  value: '$dropped',
+                  title: texts.sourceDropped(dropped),
                   text: texts.sourceDroppedText,
                   onTap: null,
                 ),

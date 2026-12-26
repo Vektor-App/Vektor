@@ -107,6 +107,107 @@ void main() {
     expect(find.byType(ConnectScreen), findsNothing);
   });
 
+  testApp('every step can be put off', (tester, app) async {
+    final channel = app.notifications = phone();
+    await openSources(app);
+
+    for (var steps = 0; steps < 5; steps++) {
+      await app.tap(find.text('Connect'));
+      await app.waitFor(find.byType(ConnectScreen));
+      channel.setAccess(isGranted: false);
+      for (final next in [
+        'Continue',
+        'Done, continue',
+        'Continue',
+        'Done, continue',
+      ].take(steps)) {
+        if (find.text('Give access to notifications').evaluate().isNotEmpty) {
+          await app.act(() async => channel.setAccess(isGranted: true));
+        }
+        await app.tap(find.text(next));
+      }
+
+      await app.tap(find.text('Not now'));
+      await app.waitUntil(
+        () => find.byType(ConnectScreen).evaluate().isEmpty,
+        reason: 'step $steps is left',
+      );
+      expect(find.text('No banking apps connected'), findsOneWidget);
+    }
+    expect(app.server.notificationSources, isEmpty);
+  });
+
+  testApp('a refused access is seen on a small phone', (tester, app) async {
+    app.notifications = phone();
+    await openSources(app, size: const Size(320, 568), textScale: 2);
+    await app.tap(find.text('Connect'));
+    await app.tap(find.text('Continue'));
+    await app.tap(find.text('Done, continue'));
+    await app.tap(find.text('Open the settings'));
+    await app.waitFor(find.text('Access not granted'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Access not granted').hitTestable(), findsOneWidget);
+  });
+
+  testApp('an app that is installed meanwhile is there after the return, the '
+      'choice stays', (tester, app) async {
+    app.server.addAccount('Card');
+    final channel = app.notifications = phone(isGranted: true);
+    await openChoice(app);
+    await app.tap(find.text('Bank app'));
+
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    channel.apps = const [
+      AppInfo(package: 'com.new', appLabel: 'New bank'),
+      ..._apps,
+    ];
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    await app.waitFor(find.text('New bank'));
+    await app.tap(find.text('New bank'));
+    await app.tap(find.text('Read 2 apps'));
+    await app.waitFor(find.byType(SourcesScreen));
+    expect(app.server.notificationSources, hasLength(2));
+  });
+
+  testApp('without the access another app begins with it', (tester, app) async {
+    app.server
+      ..addAccount('Card')
+      ..addSource(
+        'com.bank',
+        deviceId: app.storage.deviceId,
+        appLabel: 'Bank app',
+      );
+    final channel = app.notifications = phone();
+    await app.show();
+    await app.signIn();
+    await app.tap(find.text('More'));
+    await app.waitFor(find.text('No access'));
+    expect(find.text('1 app is read'), findsNothing);
+
+    await app.tap(find.text('Bank notifications'));
+    await app.tap(find.text('Connect another app'));
+    await app.waitFor(find.text('Give access to notifications'));
+    await app.act(() async => channel.setAccess(isGranted: true));
+    await app.tap(find.text('Continue'));
+    await app.tap(find.text('Done, continue'));
+    await app.tap(find.text('Chat'));
+
+    // It is taken back before the end.
+    await app.act(() async => channel.setAccess(isGranted: false));
+    await app.tap(find.text('Read 1 app'));
+    await app.waitFor(
+      find.text('Saved. Vektor has no access to notifications'),
+    );
+  });
+
   testApp('with the access there is nothing to unlock', (tester, app) async {
     await openChoice(app);
 
@@ -258,7 +359,7 @@ void main() {
       expect(app.server.settings['setup_step'], 'notifications');
 
       await app.tap(find.text('Connect notifications'));
-      await app.tap(find.text('Not now'));
+      await app.act(() => tester.binding.handlePopRoute());
       await app.waitFor(find.text('Let the balance update itself'));
       expect(app.server.settings['setup_step'], 'notifications');
 
@@ -277,10 +378,43 @@ void main() {
       expect(app.server.notificationSources, hasLength(1));
     });
 
+    for (final (name, steps) in [
+      ('the first step', <String>[]),
+      ('the choice of the apps', ['Continue', 'Continue', 'Done, continue']),
+    ]) {
+      testApp('is skipped from $name, also after a lost connection', (
+        tester,
+        app,
+      ) async {
+        app.notifications = phone(isGranted: true);
+        await openSetup(app, 'notifications');
+        await app.tap(find.text('Connect notifications'));
+        for (final step in steps) {
+          await app.tap(find.text(step));
+        }
+
+        await app.goOffline();
+        await app.tap(find.text('Skip').last);
+        await app.waitFor(find.text('Server connection needed'));
+        expect(app.server.settings['setup_step'], 'notifications');
+
+        await app.goOnline();
+        await app.tap(find.text('Skip').last);
+        await app.waitUntil(
+          () => find.byType(ConnectScreen).evaluate().isEmpty,
+          reason: 'the screen closes by itself',
+        );
+        await app.waitFor(find.byType(MainScreen));
+        expect(app.server.settings['setup_step'], 'done');
+        expect(app.server.notificationSources, isEmpty);
+      });
+    }
+
     testApp('can be skipped, or left for the step before', (tester, app) async {
       app.notifications = phone();
       await openSetup(app, 'notifications');
       await app.waitFor(find.text('Step 5 of 5'));
+      expect(find.textContaining('“More”, “Bank'), findsOneWidget);
       await app.tap(find.byTooltip('Back'));
       await app.waitFor(find.text('Step 4 of 5'));
       await app.tap(find.text('Later'));

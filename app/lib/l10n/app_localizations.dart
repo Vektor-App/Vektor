@@ -8841,12 +8841,6 @@ abstract class AppLocalizations {
   /// **'This app is not on the phone any more.'**
   String get sourceGone;
 
-  /// No description provided for @sourceDropped.
-  ///
-  /// In en, this message translates to:
-  /// **'Not kept in 90 days'**
-  String get sourceDropped;
-
   /// No description provided for @sourceDroppedText.
   ///
   /// In en, this message translates to:
@@ -8976,7 +8970,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectReadServer.
   ///
   /// In en, this message translates to:
-  /// **'The server gets parsed transactions. For an unrecognized notification it gets only a mark, without the text.'**
+  /// **'The server gets parsed transactions and which apps are read: their names and packages. For an unrecognized notification it gets only a mark, without the text.'**
   String get connectReadServer;
 
   /// No description provided for @connectNotNow.
@@ -9192,7 +9186,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupNotificationsNote.
   ///
   /// In en, this message translates to:
-  /// **'Only the apps you choose, and the texts stay on this phone.'**
+  /// **'Only the apps you choose, and the texts stay on this phone. You can do it later: “More”, “Bank notifications”.'**
   String get setupNotificationsNote;
 
   /// No description provided for @setupNotificationsConnect.
@@ -9206,6 +9200,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip'**
   String get setupNotificationsSkip;
+
+  /// No description provided for @sourceDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications skipped in 90 days: {count}'**
+  String sourceDropped(int count);
+
+  /// No description provided for @sourceDroppedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'they look like codes'**
+  String get sourceDroppedShort;
+
+  /// No description provided for @sourceGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not need it, choose “Stop reading this app”.'**
+  String get sourceGoneText;
+
+  /// No description provided for @sourcesNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'No access'**
+  String get sourcesNoAccess;
+
+  /// No description provided for @sourcesSavedNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. Vektor has no access to notifications'**
+  String get sourcesSavedNoAccess;
+
+  /// No description provided for @sourcesAccessLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor still has access to notifications'**
+  String get sourcesAccessLeft;
+
+  /// No description provided for @sourcesAccessLeftText.
+  ///
+  /// In en, this message translates to:
+  /// **'Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.'**
+  String get sourcesAccessLeftText;
 }
 
 class _AppLocalizationsDelegate

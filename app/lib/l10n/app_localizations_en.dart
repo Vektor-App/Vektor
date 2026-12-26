@@ -5421,9 +5421,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceGone => 'This app is not on the phone any more.';
 
   @override
-  String get sourceDropped => 'Not kept in 90 days';
-
-  @override
   String get sourceDroppedText =>
       'They looked like a message with a one-time code, or had the words that the template skips. Their texts are not kept. If a payment is missing, enter it by hand.';
 
@@ -5495,7 +5492,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectReadServer =>
-      'The server gets parsed transactions. For an unrecognized notification it gets only a mark, without the text.';
+      'The server gets parsed transactions and which apps are read: their names and packages. For an unrecognized notification it gets only a mark, without the text.';
 
   @override
   String get connectNotNow => 'Not now';
@@ -5626,11 +5623,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupNotificationsNote =>
-      'Only the apps you choose, and the texts stay on this phone.';
+      'Only the apps you choose, and the texts stay on this phone. You can do it later: “More”, “Bank notifications”.';
 
   @override
   String get setupNotificationsConnect => 'Connect notifications';
 
   @override
   String get setupNotificationsSkip => 'Skip';
+
+  @override
+  String sourceDropped(int count) {
+    return 'Notifications skipped in 90 days: $count';
+  }
+
+  @override
+  String get sourceDroppedShort => 'they look like codes';
+
+  @override
+  String get sourceGoneText =>
+      'If you do not need it, choose “Stop reading this app”.';
+
+  @override
+  String get sourcesNoAccess => 'No access';
+
+  @override
+  String get sourcesSavedNoAccess =>
+      'Saved. Vektor has no access to notifications';
+
+  @override
+  String get sourcesAccessLeft => 'Vektor still has access to notifications';
+
+  @override
+  String get sourcesAccessLeftText =>
+      'Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.';
 }

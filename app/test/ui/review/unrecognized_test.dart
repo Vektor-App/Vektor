@@ -59,7 +59,15 @@ void main() {
       ..applied.clear()
       ..change();
     await openReviewTab(app);
-    await app.waitFor(find.byType(UnrecognizedCard));
+    // Until the original is read, the card says nothing about its text.
+    await app.waitFor(
+      find.descendant(
+        of: find.byType(UnrecognizedCard),
+        matching: find.textContaining(
+          RegExp(r'on this device|^Text on device|этом устройстве|^Текст на'),
+        ),
+      ),
+    );
     await app.settle();
 
     return id;

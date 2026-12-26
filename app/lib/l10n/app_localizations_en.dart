@@ -6518,4 +6518,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statementFieldHeaderHint =>
       'This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.';
+
+  @override
+  String get statementHeaderOwn =>
+      'Check that your name or account number is not here';
+
+  @override
+  String statementHeaderOwnText(String none) {
+    return 'If there is no row with the names of the columns, choose “$none”.';
+  }
 }

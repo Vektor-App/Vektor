@@ -45,6 +45,18 @@ Set<String> wrongFields(StatementFields fields) => switch (statementTemplateOf(
   },
 };
 
+/// Whether the header of a table has only names of columns. Another one can have
+/// a name or a number of the user.
+bool hasKnownHeader(StatementFields fields) {
+  final header = fields['header'] as String?;
+  final separator = ColumnSeparator.values.asNameMap()[fields['separator']];
+  if (header == null || separator == null) return true;
+
+  return areColumnNames(
+    tableRows(header, separator.character).firstOrNull?.cells ?? const [],
+  );
+}
+
 /// A column of the file. The [name] is empty when nothing says it.
 typedef StatementColumn = ({String name, List<String> samples});
 
@@ -699,7 +711,7 @@ class _Layout {
             isMostly(column, _markedNumber.hasMatch),
       ),
       balances: balances,
-      fees: named(_feeName),
+      fees: [...named(_feeName), ...named(_rateName)],
       hasKinds: hasKinds,
       expenses: named(_expenseName),
       incomes: named(_incomeName),
@@ -846,10 +858,21 @@ class _Layout {
     bool hasMinus(int column) =>
         cells.any((row) => (minorIn(row, column) ?? 0) < 0);
 
-    /// Has amounts of its own, such as those in the other currency.
+    final lines = {
+      for (final column in balances.isEmpty ? numbers : balances)
+        if (!columns.contains(column))
+          column: ?_balanceLine(counted(amountOf, column)),
+    };
+    final isProven =
+        lines.isNotEmpty || shown.any((shown) => shown.isSame == true);
+
+    /// Has amounts of its own, such as those in the other currency. Without a
+    /// minus only while no balance says that the named ones are right.
     bool isOther(int column) =>
         ![...columns, ...balances, ...fees].contains(column) &&
-        hasMinus(column) &&
+        (hasMinus(column) ||
+            !isProven &&
+                cells.any((row) => _fraction.hasMatch(row[column - 1]))) &&
         _follow(counted(amountOf, column)) != true &&
         cells.any(
           (row) => switch ((amountOf(row), minorIn(row, column))) {
@@ -871,12 +894,6 @@ class _Layout {
       return const {};
     }
 
-    final lines = {
-      for (final column in balances.isEmpty ? numbers : balances)
-        if (!columns.contains(column))
-          column: ?_balanceLine(counted(amountOf, column)),
-    };
-
     return {
       if (hasTwo) ...{
         'expense': expenses.single,
@@ -884,9 +901,7 @@ class _Layout {
       } else ...{
         'amount': columns.single,
         if (isSigned(columns.single) &&
-            (!hasKinds ||
-                lines.isNotEmpty ||
-                shown.any((shown) => shown.isSame == true)) &&
+            (!hasKinds || isProven) &&
             !shown.any((shown) => shown.isOpposite == true))
           'sign': AmountSign.minusIsExpense.name,
       },
@@ -1291,10 +1306,10 @@ final _dateInside = RegExp(r'\d{1,4}[./-]\d{1,2}[./-]\d{1,4}');
 final _onlyNumber = RegExp(r'^[+\-−–]?[\d.,/  -]+$');
 final _numberStart = RegExp(r'^[+\-−–]? ?([^\d\s+\-−–]*) ?[+\-−–]? ?\d');
 
-/// `23 kr.`, `Fr. 23.-`
+/// `23 kr.`, `Fr. 23.-`. A number of a document is not one: `REF123456`.
 final _markedNumber = RegExp(
   r"^[+\-−–]? ?(?:[\d.,'’ ]*\d[^\d:]{1,5}|"
-  r"\p{L}{1,3}\.? ?[+\-−–]?[\d.,'’ ]*\d[^\d:]{0,5})$",
+  r"\p{L}{1,3}\.? ?[+\-−–]?[\d.,'’ ]*\d[.,](?:\d{1,2}|[\-–])[^\d:]{0,5})$",
   unicode: true,
 );
 final _time = RegExp(r'^\d{1,2}:\d{2}');
@@ -1317,6 +1332,9 @@ final _feeName = _name(
   'комиссия|комиссии|налог|налога|кэшбэк|кэшбэка|бонус|бонусов|'
   r'fees?|commission|tax|cashback|bonus',
 );
+
+/// Numbers with a fraction that are no amounts of a transaction.
+final _rateName = _name('курс|лимит|rate|limit');
 final _expenseName = _name(
   'дебет|расход|расходы|списание|списания|списано|'
   r'debits?|withdrawals?|expenses?|(?:paid|money) out',

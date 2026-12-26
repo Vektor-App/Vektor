@@ -15,23 +15,21 @@ bool _isColumnName(String cell) {
   if (_digit.hasMatch(cell)) return false;
 
   final words = cell
-      .toLowerCase()
-      .replaceAll('ё', 'е')
       .split(_notLetters)
       .where((word) => word.isNotEmpty)
       .toList();
+  bool isKnown(String word) =>
+      _words.contains(word.toLowerCase().replaceAll('ё', 'е'));
 
-  return words.isNotEmpty &&
-      words.every(
-        (word) =>
-            _words.contains(word) || currencies.containsKey(word.toUpperCase()),
-      );
+  // Bob and Ron are codes of currencies too: only beside a word, `Sum (UAH)`.
+  return words.any((word) => word.length > 1 && isKnown(word)) &&
+      words.every((word) => isKnown(word) || currencies.containsKey(word));
 }
 
 final _digit = RegExp(r'\p{N}', unicode: true);
 final _notLetters = RegExp(r"[^\p{L}'’]+", unicode: true);
 
-/// In English, Russian, Ukrainian and Polish. Only of what every bank has:
+/// In English, Russian, Ukrainian, Polish and German. Only of what every bank has:
 /// nothing that can be a name of a person or of a company.
 final _words = {
   ...'date time day text description details merchant payee payer name amount sum '
@@ -43,14 +41,14 @@ final _words = {
           'original charged limit of in out and the to from after before at by '
           'running available started completed booking booked posting posted '
           'processing processed payment exchange local period opening closing '
-          'transferwise'
+          'net transferwise'
       .split(' '),
   ...'дата время день описание назначение детали контрагент получатель '
           'отправитель плательщик сумма дебет кредит расход расходы приход '
           'доход доходы списание списания списано зачисление зачисления '
           'зачислено поступление поступления остаток баланс сальдо валюта '
           'комиссия комиссии тип вид категория статус состояние номер карта '
-          'карты карте счет счета счете курс кэшбэк кэшбэка бонусы примечание '
+          'карты карте счет счета счете счету рублях курс кэшбэк кэшбэка бонусы примечание '
           'комментарий код банк банка операция операции совершения обработки '
           'проводки проведения платеж платежа документ документа транзакции '
           'валюте валюты средств период периода начало конец исходящий '
@@ -61,6 +59,7 @@ final _words = {
           'операції транзакції валюті кінець періоду стан кешбек кешбеку '
           'платежу залишку після і i та'
       .split(' '),
+  ...'datum betrag währung buchungstag verwendungszweck'.split(' '),
   ...'data czas opis tytuł szczegóły odbiorca nadawca kontrahent kwota '
           'obciążenia uznania saldo waluta waluty prowizja typ rodzaj kategoria '
           'numer konto konta rachunek rachunku karta karty kurs operacji '

@@ -10550,6 +10550,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.'**
   String get statementFieldHeaderHint;
+
+  /// No description provided for @statementHeaderOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that your name or account number is not here'**
+  String get statementHeaderOwn;
+
+  /// No description provided for @statementHeaderOwnText.
+  ///
+  /// In en, this message translates to:
+  /// **'If there is no row with the names of the columns, choose “{none}”.'**
+  String statementHeaderOwnText(String none);
 }
 
 class _AppLocalizationsDelegate

@@ -67,13 +67,18 @@ Future<void> walkStatementTemplate(
   await check('no text');
 
   await pick(
-    csv([
-      '01.02.2026;ООО «Объединённые электротехнические предприятия», счёт '
-          '40702810000000000001;5,00;1 234 567,89',
-      '03.04.2026;Cafe;6,00;1 234 561,89',
-      '03.04.2026;Cafe;;1 234 561,89',
-      '32.04.2026;Cafe;1,00;1 234 561,89',
-    ], header: 'Дата операции;Назначение платежа;Сумма;Остаток'),
+    csv(
+      [
+        '01.02.2026;ООО «Объединённые электротехнические предприятия», счёт '
+            '40702810000000000001;5,00;1 234 567,89',
+        '03.04.2026;Cafe;6,00;1 234 561,89',
+        '03.04.2026;Cafe;;1 234 561,89',
+        '32.04.2026;Cafe;1,00;1 234 561,89',
+      ],
+      header:
+          'Клиент;Иванов Иван Иванович;;\n'
+          'Дата операции;Назначение платежа;Сумма;Остаток',
+    ),
   );
   await app.waitFor(find.byType(StatementTemplateScreen));
   await tester.pumpAndSettle();
@@ -96,6 +101,13 @@ Future<void> walkStatementTemplate(
   await tap(choiceOf(texts.statementFieldHeader));
   await check('headers');
   await back();
+  await tap(choiceOf(texts.statementFieldHeader));
+  await tap(find.text('Клиент;Иванов Иван Иванович;;'));
+  await app.waitFor(find.text(texts.statementHeaderOwn));
+  await tester.pumpAndSettle();
+  await check('header of the user');
+  await tap(choiceOf(texts.statementFieldHeader));
+  await tap(find.text('Дата операции;Назначение платежа;Сумма;Остаток'));
   await tap(choiceOf(texts.statementFieldDates));
   await check('dates');
   await back();

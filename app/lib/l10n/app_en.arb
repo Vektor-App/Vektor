@@ -4555,5 +4555,14 @@
   "statementPageWide": "The table is wider than the screen: move it sideways to see the rest.",
   "statementFieldBalanceSeen": "The file seems to have a column of the balance. With it the app finds lines whose cells have moved.",
   "statementFieldNoFile": "To change the columns, choose a sample file.",
-  "statementFieldHeaderHint": "This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number."
+  "statementFieldHeaderHint": "This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.",
+  "statementHeaderOwn": "Check that your name or account number is not here",
+  "statementHeaderOwnText": "If there is no row with the names of the columns, choose “{none}”.",
+  "@statementHeaderOwnText": {
+    "placeholders": {
+      "none": {
+        "type": "String"
+      }
+    }
+  }
 }

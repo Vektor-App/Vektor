@@ -195,6 +195,11 @@ void main() {
           'amount',
         ),
         (
+          'the amounts have a currency that nobody knows and a fraction',
+          ['Datum;Text;Betrag;Saldo', '2026-12-01;Shop;Fr. 23.50;-123.00'],
+          'amount',
+        ),
+        (
           'the amounts have a dash and no minus',
           ['Date;Text;Value;Total', '2026-12-01;Shop;23.-;-123.00'],
           'amount',
@@ -240,6 +245,27 @@ void main() {
             'description': [4],
             'amount': 6,
           },
+        ),
+        for (final texts in [
+          ['REF123456', 'REF123457'],
+          ['No 123456', 'No 123457'],
+          ['MCC 5411', 'MCC 5812'],
+          ['PL 12 3456', 'PL 12 3457'],
+          ['TK 1234 Shop', 'BP 5521 Fuel'],
+        ])
+          for (final name in ['Amount', 'Value'])
+            (
+              'Date;Description;Reference;$name',
+              [
+                '2026-12-01;Shop;${texts.first};-23.60',
+                '2026-12-02;Ann;${texts.last};100.00',
+              ],
+              {'amount': 4, ...signed},
+            ),
+        (
+          'Date;Description;Amount;Exchange rate',
+          ['2026-12-01;Shop;-23.60;4.30'],
+          {'amount': 3, ...signed},
         ),
         // The balances say what the minus is.
         (
@@ -404,6 +430,11 @@ void main() {
         (
           'Date;Details;Amount;Charged',
           ['2026-12-01;A;-25.00;-23.60'],
+          ['amount'],
+        ),
+        (
+          'Date;Details;Amount;Charged',
+          ['2026-12-01;A;-25.00;23.60', '2026-12-02;B;-5.00;4.80'],
           ['amount'],
         ),
         // The kind says what is an expense, the minus is of a refund.
@@ -827,6 +858,79 @@ void main() {
     expect(page.types, [StatementFileType.pdf]);
   });
 
+  test('a column of numbers with letters changes nothing about the amount', () {
+    for (var seed = 0; seed < 500; seed++) {
+      final random = Random(seed);
+      T one<T>(List<T> of) => of[random.nextInt(of.length)];
+      final header = one([
+        ['Date', 'Details', 'Amount', 'Balance'],
+        ['Дата', 'Описание', 'Сумма', 'Остаток'],
+        ['Day', 'What', 'Value', 'Total'],
+      ]);
+      final last = one([3, 4]);
+      final hasHeader = random.nextBool();
+      final texts = one([
+        (int i) => 'REF${random.nextInt(900000) + 100000}',
+        (int i) => 'No ${random.nextInt(900000) + 100000}',
+        (int i) => 'PL ${10 + i} ${1000 + random.nextInt(9000)}',
+        (int i) => one(['TK 1234 Shop', 'BP 5521 Fuel', 'Tel 069 12']),
+      ]);
+      var balance = 100000;
+      final rows = [
+        if (hasHeader) header.take(last).toList(),
+        for (var i = 1; i < 6; i++)
+          [
+            '2026-12-0$i',
+            one(['Shop', 'Cafe']),
+            ...[
+              () {
+                final minor = one([-1, -1, 1]) * (1 + random.nextInt(9999));
+                balance += minor;
+
+                return (minor / 100).toStringAsFixed(2);
+              }(),
+              (balance / 100).toStringAsFixed(2),
+            ].take(last - 2),
+          ],
+      ];
+      StatementFields guess(List<List<String>> rows) {
+        final task = StatementTrialTask(
+          [
+            PlainFile(
+              null,
+              utf8.encode(rows.map((row) => row.join(';')).join('\n')),
+            ),
+          ],
+          fileName: 'december.csv',
+          currency: currencies['EUR']!,
+          today: LocalDate(2026, 12, 20),
+        );
+        final result =
+            StatementTrialTask.perform(task.toJson(), task.files)!
+                as Map<String, Object?>;
+
+        return result['fields']! as StatementFields;
+      }
+
+      final without = guess(rows);
+      final with_ = guess([
+        for (final (i, row) in rows.indexed)
+          [
+            ...row.take(2),
+            if (i == 0 && hasHeader) 'Reference' else texts(i),
+            ...row.skip(2),
+          ],
+      ]);
+      for (final field in ['amount', 'balance']) {
+        expect(with_[field], switch (without[field]) {
+          null => null,
+          final column => (column as int) + 1,
+        }, reason: 'seed $seed\n$rows');
+      }
+      expect(with_['sign'], without['sign'], reason: 'seed $seed\n$rows');
+    }
+  });
+
   test('a random table is read right, or the user is asked', () {
     var ready = 0;
     for (var seed = 0; seed < 3000; seed++) {
@@ -878,6 +982,7 @@ const _names = {
   'Fee': ['Fee', 'Комиссия', 'Сумма комиссии'],
   'Original': ['Original', 'Сумма операции', 'Amount in currency'],
   'Number': ['Number', 'Номер'],
+  'Reference': ['Reference', 'Документ'],
   'Balance': ['Balance', 'Остаток', 'Total'],
   'Note': ['Note', 'Комментарий'],
 };
@@ -920,6 +1025,7 @@ bool _checkGuess(int seed) {
     if (isRare()) 'Fee',
     if (isRare()) 'Original',
     if (isRare()) 'Number',
+    if (isRare()) 'Reference',
     if (random.nextBool()) 'Balance',
     if (isRare()) 'Note',
   ];
@@ -965,6 +1071,7 @@ bool _checkGuess(int seed) {
           'Fee' => one(['0.00', '-0.50', '']),
           'Original' => one([money(value), '${money(value)} PLN', '-4.00 PLN']),
           'Number' => '${100000 + i}',
+          'Reference' => one(['REF12340$i', 'No 1234$i', 'TK 1234 Shop']),
           'Balance' => money(balance),
           _ => one(['', '', 'gift', '12']),
         },

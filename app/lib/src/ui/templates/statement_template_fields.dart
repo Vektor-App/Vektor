@@ -8,6 +8,8 @@ import '../chip_field.dart';
 import '../choice_screen.dart';
 import '../labeled_field.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 import 'columns_screen.dart';
 
 /// What the user types in the form of a template of statements.
@@ -281,7 +283,7 @@ class StatementTemplateFields extends StatelessWidget {
             isVerbatim: true,
             onChanged: (text) => _change({'header': _typed(text)}),
           )
-        else
+        else ...[
           LabeledField.choice(
             label: texts.statementFieldHeader,
             hint: texts.statementFieldHeaderHint,
@@ -289,6 +291,13 @@ class StatementTemplateFields extends StatelessWidget {
             error: fields['header'] == null ? null : markError('header'),
             onTap: trial == null ? null : () => _handleHeader(context),
           ),
+          if (trial != null && !hasKnownHeader(fields))
+            WarningBlock(
+              tone: Tone.warn,
+              title: texts.statementHeaderOwn,
+              text: texts.statementHeaderOwnText(texts.statementFieldNoHeader),
+            ),
+        ],
       ],
       StatementPart.fileName => [
         LabeledField(

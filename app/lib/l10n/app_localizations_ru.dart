@@ -6512,4 +6512,13 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get statementFieldHeaderHint =>
       'Этот текст сохранится на сервере и попадёт в выгруженный файл. Выберите строку с названиями столбцов, а не с вашим именем или номером.';
+
+  @override
+  String get statementHeaderOwn =>
+      'Проверьте, нет ли здесь вашего имени или номера счёта';
+
+  @override
+  String statementHeaderOwnText(String none) {
+    return 'Если строки с названиями столбцов нет, выберите «$none».';
+  }
 }

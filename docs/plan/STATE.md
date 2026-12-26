@@ -440,6 +440,8 @@
 - [ ] Phase 57, known limit: a PDF of 2 MB can unpack to about 1.5 GB in pdfium, and now a file can be chosen on a screen. pdfium unpacks a page as it opens it, there is no cheap limit of memory or pages before that. Only a file that the user has chosen can do it, on the device of the user (to whom: orchestrator)
 - [ ] Phase 57, known limit: a CSV with one cell of megabytes is read slowly (2 MB took 16 s), the reading stops after 30 s; refuse a cell that is too long (to whom: orchestrator)
 - [ ] Phase 57: after another file is chosen in the form of a template the first one stays in the memory until the screen is closed; nothing of it is written down (to whom: orchestrator)
+- [ ] Phase 57: the list of rows to choose as a header still shows transactions whose amount has no fraction (`Перевод Петрову 500;ok`), so such a row can be chosen and saved; the form warns with a yellow block (to whom: orchestrator)
+- [ ] Phase 57: a header with a date in the name of a column (`Остаток на 01.01.2026`) cannot be chosen, because rows with a date are left out of the list (to whom: orchestrator)
 - [x] Phase 57: the sum in the preview is of the new lines only, and the button of a file with an invalid signature is "Read it anyway": it only goes on to the preview. Closed 2026-12-26: confirmed by the user, spec.md UC-16 and AC-98 say it
 - [ ] The feed says that there are holds of long ago to answer (to whom: orchestrator; the user agreed 2026-12-26)
 - [ ] On a new Android phone the feed offers to connect the notifications of the banks (to whom: orchestrator; the user agreed 2026-12-26)

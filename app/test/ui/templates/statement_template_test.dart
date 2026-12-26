@@ -742,6 +742,30 @@ void main() {
     expect(saved(app)['header'], 'Date;Details;Amount');
   });
 
+  testApp('a header that can be of the user is warned about', (
+    tester,
+    app,
+  ) async {
+    await open(
+      app,
+      csv([
+        'Клиент;Иванов Иван;Счёт',
+        '2026-12-01;Shop;-1.00',
+      ], header: 'Date;Details;Amount'),
+    );
+    const warning = 'Check that your name or account number is not here';
+    await typeIn(app, 'Name in the list', 'My bank');
+    expect(find.text(warning), findsNothing);
+
+    await choose(app, 'Recognize by the header', 'Клиент;Иванов Иван;Счёт');
+    await app.waitUntil(() => app.canSubmit);
+    expect(find.text(warning), findsOneWidget);
+    expect(find.textContaining('“There is no such row'), findsOneWidget);
+
+    await choose(app, 'Recognize by the header', 'There is no such row');
+    await app.waitUntil(() => find.text(warning).evaluate().isEmpty);
+  });
+
   testApp('a column that looks like the balance is said', (tester, app) async {
     await open(app, csv(_rows, header: _header));
     expect(find.textContaining('seems to have a column'), findsNothing);

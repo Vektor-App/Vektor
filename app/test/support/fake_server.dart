@@ -81,6 +81,12 @@ class FakeServer {
   /// The rows of accounts by id.
   final accounts = <String, Map<String, Object?>>{};
 
+  /// Every statement that has come, also only to be looked at.
+  final statements = <ImportRequest>[];
+
+  /// The days of the imports, by the hash of the file.
+  final imports = <String, DateTime>{};
+
   /// By the id of the account, in minor units.
   final balances = <String, int>{};
 
@@ -903,6 +909,15 @@ class FakeServer {
 
     if (user.isTemporary) return _error(403, 'passwordChangeRequired');
 
+    if (name == 'POST /v1/import/preview') {
+      if (busy case (final code, final params)?) {
+        return _error(429, code, params);
+      }
+
+      return _readStatement(body) ??
+          _json(_previewOf(statements.last).toJson());
+    }
+
     if (name == 'POST /v1/commands') {
       if (busy case (final code, final params)?) {
         return _error(429, code, params);
@@ -918,6 +933,13 @@ class FakeServer {
       }
 
       final payload = body['payload']! as Map<String, Object?>;
+      if (body['type'] == 'importStatement') {
+        if (_readStatement(payload) case final refusal?) return refusal;
+        if (imports.containsKey(statements.last.fileHash)) {
+          return _error(422, 'fileAlreadyImported', {'date': '2026-12-24'});
+        }
+      }
+
       if (_refusedField(payload) case final field?) {
         return _error(422, 'invalidPayload', {'field': 'payload.$field'});
       }
@@ -1544,9 +1566,61 @@ class FakeServer {
         change();
 
         return null;
+      case 'importStatement':
+        final ImportRequest(:accountId, :fileHash, :lines) = statements.last;
+        imports[fileHash] = DateTime.utc(2026, 12, 24, 12);
+        for (final line in lines) {
+          addTransaction(
+            accountId,
+            line.amount.minor,
+            on: '${line.occurredOn}',
+            columns: {'source': 'statement', 'occurred_at': null},
+          );
+        }
+        change();
+
+        return null;
       default:
         throw ArgumentError.value(type, 'type');
     }
+  }
+
+  /// Keeps it. Gives the refusal of one that the server cannot read.
+  http.Response? _readStatement(Map<String, Object?> json) {
+    try {
+      statements.add(CommandCodec.decodeImport(json));
+
+      return null;
+    } on DomainError catch (error) {
+      return _error(422, error.code.name, error.params);
+    }
+  }
+
+  /// Every line is new, until the file is imported.
+  ImportPreview _previewOf(ImportRequest request) {
+    final importedAt = imports[request.fileHash];
+
+    return ImportPreview(
+      lines: [
+        for (final line in request.lines)
+          (
+            lineNo: line.lineNo,
+            status: importedAt == null
+                ? ImportLineStatus.added
+                : ImportLineStatus.known,
+            isForReview: false,
+          ),
+      ],
+      total: request.lines.fold(
+        Money(
+          0,
+          (request.lines.firstOrNull?.amount ?? request.balance!.amount)
+              .currency,
+        ),
+        (sum, line) => sum + line.amount,
+      ),
+      alreadyImportedAt: importedAt,
+    );
   }
 
   PlanItem? _planItem(Object? id) {

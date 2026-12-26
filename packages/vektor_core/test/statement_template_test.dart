@@ -22,6 +22,8 @@ const _csv = <String, Object?>{
   'balanceLine': 'last',
 };
 
+final _headless = _with(_csv, {'header': null, 'columnCount': 7});
+
 const _pdf = <String, Object?>{
   'kind': 'statement',
   'fileType': 'pdf',
@@ -49,7 +51,7 @@ List<String> _errors(Map<String, Object?> json) => [
 
 void main() {
   test('a template of statements is read and written', () {
-    for (final json in [_csv, _pdf]) {
+    for (final json in [_csv, _headless, _pdf]) {
       final template = Template.fromJson(
         json,
         const JsonPlace('template', strict: true),
@@ -68,8 +70,18 @@ void main() {
       (
         'nothing to recognize by',
         _csv,
-        {'header': null, 'fileName': null},
+        {'header': null, 'columnCount': 7, 'fileName': null},
         'header',
+      ),
+      ('a table with no header', _csv, {'header': null}, 'columnCount'),
+      ('a count next to a header', _csv, {'columnCount': 7}, 'columnCount'),
+      ('no columns', _csv, {'header': null, 'columnCount': 0}, 'columnCount'),
+      ('a count for a PDF', _pdf, {'columnCount': 4}, 'columnCount'),
+      (
+        'a column that the table has not',
+        _csv,
+        {'header': null, 'columnCount': 6},
+        'bankId',
       ),
       ('an empty header', _csv, {'header': ' '}, 'header'),
       ('a long header', _csv, {'header': long}, 'header'),
@@ -200,7 +212,7 @@ void main() {
   });
 
   test('S-18b test_portable_template_has_no_personal_fields of statements', () {
-    for (final json in [_csv, _pdf]) {
+    for (final json in [_csv, _headless, _pdf]) {
       final text = TemplateExport.toPortable(Template.fromJson(json));
 
       // Exactly these: a new field of a template needs a decision here.

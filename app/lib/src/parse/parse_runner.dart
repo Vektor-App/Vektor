@@ -12,8 +12,13 @@ import 'template_preview.dart';
 /// longer than anybody waits (D-12).
 abstract interface class ParseRunner {
   /// Throws [ParseTimeout] when the task has not ended after [timeout], and
-  /// [ParseFailed] when it cannot be done.
-  Future<T> run<T>(ParseTask<T> task, Duration timeout);
+  /// [ParseFailed] when it cannot be done. The time goes from [onStart]: what
+  /// has to be loaded first is not in it.
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  });
 }
 
 /// The errors have no details: those of a rule quote the text.

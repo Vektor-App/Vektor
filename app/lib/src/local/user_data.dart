@@ -151,6 +151,10 @@ class UserData {
           }),
       );
 
+  /// How statements are read, in no order.
+  late final Stream<List<SavedStatementTemplate>> statementTemplates = _db
+      .watchRows(_db.templates, readStatementTemplateRow);
+
   /// The apps that the devices of the user read, in no order.
   late final Stream<List<NotificationSource>> notificationSources = _db
       .watchRows(_db.notificationSources, readNotificationSource);

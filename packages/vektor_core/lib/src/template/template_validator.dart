@@ -43,6 +43,7 @@ abstract final class TemplateValidator {
     final StatementTemplate(
       :header,
       :fileName,
+      :columnCount,
       :columnStarts,
       :description,
       :amount,
@@ -54,8 +55,15 @@ abstract final class TemplateValidator {
       :balanceAfter,
     ) = template;
     final isPdf = template.fileType == StatementFileType.pdf;
-    final columns = isPdf ? columnStarts?.length : maxStatementColumns;
-    // A PDF without columns has an error already.
+    final isCount =
+        columnCount == null ||
+        columnCount >= 1 && columnCount <= maxStatementColumns;
+    // A wrong number of columns is an error already.
+    final columns = isPdf
+        ? columnStarts?.length
+        : isCount
+        ? columnCount ?? maxStatementColumns
+        : null;
     bool isColumn(int? column) =>
         column == null || columns == null || column >= 1 && column <= columns;
 
@@ -66,6 +74,8 @@ abstract final class TemplateValidator {
       if (!_isMark(fileName, maxNameLength)) const FieldError('fileName'),
       if ((template.encoding == null) != isPdf) const FieldError('encoding'),
       if ((template.separator == null) != isPdf) const FieldError('separator'),
+      if ((columnCount != null) != (!isPdf && header == null) || !isCount)
+        const FieldError('columnCount'),
       if ((columnStarts != null) != isPdf || !_areStarts(columnStarts))
         const FieldError('columnStarts'),
       if (!statementDateFormats.contains(template.dateFormat))

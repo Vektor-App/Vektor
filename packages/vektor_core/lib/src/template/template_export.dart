@@ -44,6 +44,7 @@ abstract final class TemplateExport {
             'fileName': ?template.fileName,
             'encoding': ?template.encoding?.name,
             'separator': ?template.separator?.name,
+            'columnCount': ?template.columnCount,
             'columnStarts': ?template.columnStarts,
             'decimal': template.decimal.name,
             'dateFormat': template.dateFormat,

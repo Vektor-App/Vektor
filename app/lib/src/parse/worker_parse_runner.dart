@@ -21,7 +21,11 @@ class WorkerParseRunner implements ParseRunner {
   final Duration _loadTimeout;
 
   @override
-  Future<T> run<T>(ParseTask<T> task, Duration timeout) async {
+  Future<T> run<T>(
+    ParseTask<T> task,
+    Duration timeout, {
+    void Function()? onStart,
+  }) async {
     final answer = Completer<TaskMessage?>();
     final worker = _Worker('$_script');
     var isStarted = false;
@@ -37,6 +41,7 @@ class WorkerParseRunner implements ParseRunner {
         // The first message says that everything is loaded.
         if (!isStarted) {
           isStarted = true;
+          onStart?.call();
           timer.cancel();
           timer = Timer(timeout, () {
             if (!answer.isCompleted) {

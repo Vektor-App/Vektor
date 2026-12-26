@@ -45,6 +45,7 @@ sealed class Template {
           'separator',
           readEnum(ColumnSeparator.values),
         ),
+        columnCount: fields.optional('columnCount', readInt),
         columnStarts: fields.optional('columnStarts', readList(readInt)),
         decimal: fields.required('decimal', readEnum(DecimalSign.values)),
         dateFormat: fields.required('dateFormat', readString),
@@ -175,6 +176,7 @@ class StatementTemplate extends Template {
     this.fileName,
     this.encoding,
     this.separator,
+    this.columnCount,
     this.columnStarts,
     required this.decimal,
     required this.dateFormat,
@@ -204,6 +206,10 @@ class StatementTemplate extends Template {
   /// Only of a table, as the [separator].
   final TextEncoding? encoding;
   final ColumnSeparator? separator;
+
+  /// Only of a table without a [header], which would tell it: up to the last
+  /// column that is ever filled. A longer row has moved cells.
+  final int? columnCount;
 
   /// Only of a PDF: the left edges of the columns, in points from the left of
   /// the page.
@@ -244,6 +250,7 @@ class StatementTemplate extends Template {
     'fileName': ?fileName,
     'encoding': ?encoding?.name,
     'separator': ?separator?.name,
+    'columnCount': ?columnCount,
     'columnStarts': ?columnStarts,
     'decimal': decimal.name,
     'dateFormat': dateFormat,

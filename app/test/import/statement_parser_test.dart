@@ -25,6 +25,118 @@ void main() {
       await _checkLaw(seed);
     }
   });
+
+  test('an amount that is read is always from the column of amounts', () async {
+    for (var seed = 0; seed < 600; seed++) {
+      await _checkColumn(seed);
+    }
+  });
+}
+
+/// The bank does not quote its texts, so a separator in one moves the cells
+/// after it: such a row is not read, every other one is.
+Future<void> _checkColumn(int seed) async {
+  final random = Random(seed);
+  T one<T>(List<T> of) => of[random.nextInt(of.length)];
+  final separator = one(ColumnSeparator.values);
+  final s = separator.character;
+  String amount(int minor) =>
+      '${minor ~/ 100}.${'${minor.abs() % 100}'.padLeft(2, '0')}';
+  int minor() => 101 + random.nextInt(one([99999, 999999]));
+
+  final hasTwo = random.nextBool();
+  final names = [
+    'Date',
+    'Text',
+    ...hasTwo ? ['Out', 'In'] : ['Amount'],
+    ...one([
+      const <String>[],
+      const ['Note'],
+      const ['Note', 'Balance'],
+    ]),
+  ];
+  // Also a separator at the end of the header or of every row, or no header.
+  final headerEnd = one(['', s]);
+  final end = one(['', s]);
+  final hasHeader = random.nextInt(4) > 0;
+  final rows = <String>[];
+  final expected = <int, int>{};
+
+  for (var i = 0; i < 1 + random.nextInt(6); i++) {
+    final value = one([-1, 1]) * minor();
+    // Commas between the thousands, without quotes too.
+    final isGrouped = value.abs() >= 100000 && random.nextBool();
+    final cell = switch (amount(hasTwo ? value.abs() : value)) {
+      final text when isGrouped => text.replaceFirstMapped(
+        RegExp(r'\d{3}\.'),
+        (match) => ',${match[0]}',
+      ),
+      final text => text,
+    };
+    final text = one([
+      ...['Shop', 'Rent 5', 'Ltd', '-7.00'],
+      'Invoice$s 12',
+      'Card${s}1234',
+      'A${s}Ltd',
+      'A$s-3.00$s',
+      'Rent$s${s}5',
+    ]);
+    rows.add(
+      [
+            '2026-12-01',
+            text,
+            if (!hasTwo)
+              cell
+            else ...[
+              if (value < 0) cell else '',
+              if (value > 0) cell else '',
+            ],
+            for (final _ in names.skip(hasTwo ? 4 : 3))
+              one(['', 'x', amount(minor())]),
+          ].join(s) +
+          end,
+    );
+    if (!text.contains(s) && !(isGrouped && s == ',')) {
+      expected[i + (hasHeader ? 2 : 1)] = value;
+    }
+  }
+
+  final header = names.join(s) + headerEnd;
+  final statement = await const StatementParser(IsolateParseRunner()).parse(
+    StatementTemplate(
+      fileType: StatementFileType.csv,
+      header: hasHeader ? header : null,
+      fileName: 'x',
+      columnCount: hasHeader ? null : names.length,
+      encoding: TextEncoding.utf8,
+      separator: separator,
+      decimal: DecimalSign.point,
+      dateFormat: 'yyyy-MM-dd',
+      date: 1,
+      description: const [2],
+      amount: hasTwo ? null : 3,
+      sign: hasTwo ? null : AmountSign.minusIsExpense,
+      expense: hasTwo ? 3 : null,
+      income: hasTwo ? 4 : null,
+    ),
+    Unpacked([
+      PlainFile(null, utf8.encode([if (hasHeader) header, ...rows].join('\n'))),
+    ], SignatureCheck.none),
+    currency: currencies['EUR']!,
+    today: LocalDate(2026, 12, 20),
+  );
+
+  final reason = 'seed $seed\n$header\n${rows.join('\n')}';
+  expect(
+    {for (final line in statement.lines) line.lineNo: line.amount.minor},
+    expected,
+    reason: reason,
+  );
+  expect(
+    statement.lines.length + statement.unparsed.length,
+    rows.length,
+    reason: reason,
+  );
 }
 
 /// Every row of a random table is in the lines or in what is not read, with the
@@ -37,16 +149,18 @@ Future<void> _checkLaw(int seed) async {
   final s = separator.character;
   final point = decimal == DecimalSign.comma ? ',' : '.';
   // Null: it cannot be read.
-  final expected = <String, int?>{};
-  final rows = <String>[];
+  final expected = <String, int?>{'first': 100};
+  // One without an extra cell, else that would be a column without a name.
+  final rows = ['2026-12-01${s}first$s"-1${point}00"'];
   final count = 1 + random.nextInt(12);
   final balanceAt = random.nextInt(2 * count);
 
   for (var i = 0; i < count; i++) {
     final mark = 'mark$i.';
     final minor = 1 + random.nextInt(99999);
-    final amount =
-        '"-${minor ~/ 100}$point${'${minor % 100}'.padLeft(2, '0')}"';
+    final plain = '-${minor ~/ 100}$point${'${minor % 100}'.padLeft(2, '0')}';
+    // Without quotes too: else each quote that is not closed ends in its row.
+    final amount = plain.contains(s) || random.nextBool() ? '"$plain"' : plain;
     const day = '2026-12-01';
     final (row, isRead) = one<(String, bool)>([
       ('$day$s$mark$s$amount', true),
@@ -112,5 +226,9 @@ Future<void> _checkLaw(int seed) async {
   }
   final taken = statement.balance == null ? 0 : 1;
   expect(taken <= (hasBalance ? 1 : 0), isTrue, reason: reason);
-  expect(found.length + taken, count + (hasBalance ? 1 : 0), reason: reason);
+  expect(
+    found.length + taken,
+    1 + count + (hasBalance ? 1 : 0),
+    reason: reason,
+  );
 }

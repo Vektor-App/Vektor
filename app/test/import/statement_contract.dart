@@ -166,6 +166,7 @@ void testStatements(
 
   final signed = _with(_table, {
     'header': null,
+    'columnCount': 3,
     'fileName': 'statement',
     'date': 2,
     'description': [1],
@@ -320,6 +321,27 @@ void testStatements(
         throwsUnreadable(UnreadableReason.wrongTemplate),
       );
     }
+  });
+
+  test('a page with only a balance is not a wrong file', () async {
+    final statement = await parse(
+      _with(_page, {'balanceAfter': 'Saldo'}),
+      Unpacked([
+        PdfFile(null, [
+          _pageOf([
+            [(150, 'Grocery store')],
+            [(50, 'Saldo on 2026-12-19: 7.00')],
+          ]),
+        ]),
+      ], SignatureCheck.none),
+    );
+
+    expect(statement.lines, isEmpty);
+    expect(statement.unparsed, isEmpty);
+    expect(statement.balance, (
+      amount: Money(700, currencies['EUR']!),
+      date: LocalDate(2026, 12, 19),
+    ));
   });
 
   test('a month without transactions is not a wrong file', () async {
@@ -513,10 +535,14 @@ void testStatements(
     final few = await parseRows(['2026-12-01;"Shop;-4.00', 'Total 5"']);
     expect(_brief(few), [('2026-12-01', -400, '"Shop')]);
     expect(_left(few), [(3, 'noAmount')]);
-    expect(await left(['2026-12-01;Shop;-1.00;"A note', 'of text"']), [
-      (2, 'extraCells'),
-      (3, 'noAmount'),
-    ]);
+    expect(
+      await left([
+        '2026-12-01;Shop;-3.00',
+        '2026-12-01;Shop;-1.00;"A note',
+        'of text"',
+      ]),
+      [(3, 'movedCells'), (4, 'noAmount')],
+    );
 
     // A row in it, with a day that cannot be read.
     for (final (row, end) in [
@@ -555,18 +581,382 @@ void testStatements(
     ]);
     expect(_brief(statement), [('2026-12-01', -550, 'Shop')]);
     expect(_left(statement), [
-      (2, 'extraCells'),
-      (3, 'extraCells'),
+      (2, 'movedCells'),
+      (3, 'movedCells'),
       (5, 'noAmount'),
     ]);
 
     // Without the header the row has just enough cells.
     final headless = await read(
       ['2026-12-01,Shop,-5,50'],
-      {'header': null, 'fileName': 'x'},
+      {'header': null, 'columnCount': 3, 'fileName': 'x'},
     );
     expect(headless.lines, isEmpty);
     expect(headless.unparsed, hasLength(2));
+  });
+
+  test('an amount is never taken from a cell that has moved', () async {
+    Future<ParsedStatement> of(
+      String separator,
+      String row, {
+      String header = _header,
+      Map<String, Object?> changes = const {},
+    }) {
+      final names = header.replaceAll(';', separator);
+
+      return parse(
+        _with(_table, {
+          'header': names,
+          'separator': switch (separator) {
+            ',' => 'comma',
+            '\t' => 'tab',
+            _ => 'semicolon',
+          },
+          ...changes,
+        }),
+        _file('$names\n$row'),
+      );
+    }
+
+    for (final (separator, row) in [
+      (';', '2026-12-01;Invoice; 12;-23.60'),
+      (',', '2026-12-01,Shop, 5,-23.60'),
+      ('\t', '2026-12-01\tShop\t2\t-23.60'),
+      (';', '2026-12-01;Card;1234;-23.60'),
+      // A cell without a name is not known either.
+      (';', '2026-12-01;Shop;-1.00;x'),
+    ]) {
+      final statement = await of(separator, row);
+      expect(statement.lines, isEmpty, reason: row);
+      expect(_left(statement), [(2, 'movedCells')], reason: row);
+    }
+
+    // The last cells are empty, so only their number tells it.
+    const withNote = '$_header;Note';
+    for (final (header, row) in [
+      (withNote, '2026-12-01;Invoice; 12;-23.60;'),
+      ('$_header;', '2026-12-01;Invoice; 12;-23.60'),
+      ('$withNote;', '2026-12-01;Invoice; 12;-23.60;;'),
+    ]) {
+      final statement = await of(';', row, header: header);
+      expect(statement.lines, isEmpty, reason: row);
+      expect(_left(statement), [(2, 'movedCells')], reason: row);
+    }
+    final income = await of(
+      ';',
+      '2026-12-01;Shop; Ltd;23.60;',
+      header: 'Date;Text;Out;In',
+      changes: {'amount': null, 'sign': null, 'expense': 3, 'income': 4},
+    );
+    expect(_left(income), [(2, 'movedCells')]);
+
+    // Without a header the template tells it.
+    final headless = await parse(
+      _with(_table, {'header': null, 'columnCount': 3, 'fileName': 'x'}),
+      _file(
+        'Account;EUR\n2026-12-01;Shop;-1.00;\n2026-12-01;Invoice; 12;-23.60;',
+      ),
+    );
+    expect(_brief(headless), [('2026-12-01', -100, 'Shop')]);
+    expect(_left(headless), [(1, 'noAmount'), (3, 'movedCells')]);
+
+    // Nothing has moved here.
+    expect(_brief(await of(';', '2026-12-01;Shop;-1.00;')), [
+      ('2026-12-01', -100, 'Shop'),
+    ]);
+    expect(
+      _brief(
+        await of(';', '2026-12-01;Shop;-1.00;;', header: '$_header;Note;'),
+      ),
+      [('2026-12-01', -100, 'Shop')],
+    );
+
+    // Without the header of the template a column can have moved.
+    final moved = await parse(
+      _with(_table),
+      _file('Date;Text;Fee;Amount\n2026-12-01;Shop;5.00;-1.00'),
+    );
+    expect(moved.lines, isEmpty);
+    expect(moved.unparsed, hasLength(2));
+  });
+
+  /// What is read, with the [rows] under the [header], and what is not.
+  Future<List<List<Object?>>> readRows(
+    String header,
+    List<String> rows, [
+    Map<String, Object?> changes = const {},
+  ]) async {
+    final statement = await parse(
+      _with(_table, {'header': header, ...changes}),
+      _file([header, ...rows].join('\n')),
+    );
+
+    return [
+      [for (final line in statement.lines) line.amount.minor],
+      _left(statement),
+    ];
+  }
+
+  test('a table without a header needs the number of its columns', () async {
+    Future<ParsedStatement> read(List<String> rows, {required int? count}) =>
+        parse(
+          StatementTemplate(
+            fileType: StatementFileType.csv,
+            fileName: 'x',
+            encoding: TextEncoding.utf8,
+            separator: ColumnSeparator.semicolon,
+            columnCount: count,
+            decimal: DecimalSign.point,
+            dateFormat: 'yyyy-MM-dd',
+            date: 1,
+            description: const [2],
+            amount: 3,
+            sign: AmountSign.minusIsExpense,
+          ),
+          _file(rows.join('\n')),
+        );
+
+    // Every row has moved, so the rows do not tell it.
+    for (final rows in [
+      ['2026-12-01;Invoice; 12;-23.60'],
+      ['2026-12-01;Card;1234;-23.60', '2026-12-02;Card;1234;-7.00'],
+    ]) {
+      final statement = await read(rows, count: 3);
+      expect(statement.lines, isEmpty, reason: '$rows');
+      expect(_left(statement), [
+        for (var i = 1; i <= rows.length; i++) (i, 'movedCells'),
+      ]);
+    }
+    expect(_brief(await read(['2026-12-01;Shop;-23.60;'], count: 3)), [
+      ('2026-12-01', -2360, 'Shop'),
+    ]);
+    await expectLater(
+      read(['2026-12-01;Shop;-23.60'], count: null),
+      throwsUnreadable(UnreadableReason.wrongTemplate),
+    );
+  });
+
+  test('a separator at the end of every row moves nothing', () async {
+    const names = '$_header;Balance';
+    const rows = ['2026-12-01;Shop;-1.00;99.00', '2026-12-02;Rent;-5;94.00'];
+    final withEnds = [for (final row in rows) '$row;'];
+
+    for (final (header, lines) in [
+      (names, withEnds),
+      ('$names;', rows),
+      ('$names;', withEnds),
+    ]) {
+      expect(await readRows(header, lines), [
+        [-100, -500],
+        <Object?>[],
+      ], reason: '$header $lines');
+    }
+    // The header of the file is not written as that of the template.
+    final other = await parse(
+      _with(_table, {'header': names}),
+      _file(['$names;', ...withEnds].join('\n')),
+    );
+    expect(other.lines, hasLength(2));
+
+    // Here one has moved.
+    for (final row in [
+      '2026-12-01;Invoice; 12;-23.60;;',
+      '2026-12-01;Invoice; 12;-23.60;',
+      '2026-12-01;Card;1234;;',
+    ]) {
+      expect(await readRows(names, [row]), [
+        <Object?>[],
+        [(2, 'movedCells')],
+      ], reason: row);
+    }
+    expect(await readRows(_header, ['2026-12-01;Invoice; 12;']), [
+      <Object?>[],
+      [(2, 'movedCells')],
+    ]);
+    // The others show that the bank does not end its rows so.
+    expect(
+      await readRows('$names;', [...rows, '2026-12-03;Invoice;12.00;-3.00;']),
+      [
+        [-100, -500],
+        [(4, 'movedCells')],
+      ],
+    );
+  });
+
+  test('an amount with a comma in it is not cut', () async {
+    const commas = {'separator': 'comma'};
+
+    for (final (header, row) in [
+      ('Date,Text,Amount,Balance', '2026-12-01,Rent,-1,234.50'),
+      ('Date,Text,Amount,Balance', '2026-12-01,Rent,-1,234'),
+      ('Date,Text,Amount,Balance,Note', '2026-12-01,Rent,€1,234,567.00'),
+    ]) {
+      expect(await readRows(header, [row], commas), [
+        <Object?>[],
+        [(2, 'movedCells')],
+      ], reason: row);
+    }
+    expect(
+      await readRows('Date,Text,Amount,Balance', [
+        '2026-12-01,Rent,"-1,234.50",234.50',
+        '2026-12-01,Rent,-1.00,234.50',
+        '2026-12-01,Rent,-1,1234.50',
+      ], commas),
+      [
+        [-123450, -100, -100],
+        <Object?>[],
+      ],
+    );
+  });
+
+  test('a row without one of its cells is not read', () async {
+    const names = '$_header;Balance';
+    const changes = {'balance': 4, 'balanceLine': 'last'};
+
+    for (final row in ['2026-12-02;-5.00;94.00', '2026-12-02;-5.00;94.00;']) {
+      expect(
+        await readRows(names, ['2026-12-01;Shop;-1.00;99.00', row], changes),
+        [
+          [-100],
+          [(3, 'movedCells')],
+        ],
+        reason: row,
+      );
+    }
+    // Also when the balance is not marked.
+    expect(
+      await readRows(names, [
+        '2026-12-01;Shop;-1.00;99.00',
+        '2026-12-02;-5.00;94.00',
+      ]),
+      [
+        [-100],
+        [(3, 'movedCells')],
+      ],
+    );
+    // The amount itself is not there.
+    expect(
+      await readRows(names, [
+        '2026-12-01;Shop;-1.00;99.00',
+        '2026-12-02;Rent;94.00',
+      ], changes),
+      [
+        [-100],
+        [(3, 'movedCells')],
+      ],
+    );
+    // No row has the last cell.
+    expect(await readRows('$_header;Note', ['2026-12-01;-7.00;-1.00']), [
+      [-100],
+      <Object?>[],
+    ]);
+    // The day before the amount is no amount.
+    expect(
+      await readRows(
+        'Date;Amount;Text;Note',
+        ['01.12.2026;-1.00;Shop;x', '02.12.2026;-5.00;Rent'],
+        const {
+          'dateFormat': 'dd.MM.yyyy',
+          'amount': 2,
+          'description': [3],
+        },
+      ),
+      [
+        [-100, -500],
+        <Object?>[],
+      ],
+    );
+    // The bank writes the balance only at the end of a day.
+    expect(
+      await readRows(names, [
+        '2026-12-01;Shop;-1.00;',
+        '2026-12-01;Rent;-5.00;94.00',
+      ], changes),
+      [
+        [-100, -500],
+        <Object?>[],
+      ],
+    );
+  });
+
+  group('a balance that does not follow from the others:', () {
+    const names = '$_header;Balance';
+    const rows = [
+      '2026-12-01;A;-1.00;99.00',
+      '2026-12-02;B;-2.00;97.00',
+      '2026-12-02;C;-3.00;94.00',
+      '2026-12-03;D;10.00;104.00',
+    ];
+    const last = {'balance': 4, 'balanceLine': 'last'};
+    const first = {'balance': 4, 'balanceLine': 'first'};
+
+    test('its line is not read', () async {
+      expect(await readRows(names, rows, last), [
+        [-100, -200, -300, 1000],
+        <Object?>[],
+      ]);
+      expect(await readRows(names, rows.reversed.toList(), first), [
+        [1000, -300, -200, -100],
+        <Object?>[],
+      ]);
+
+      const moved = '2026-12-03;Invoice; 12;-23.60';
+      expect(await readRows(names, [...rows, moved], last), [
+        [-100, -200, -300, 1000],
+        [(6, 'otherBalance')],
+      ]);
+      expect(await readRows(names, [moved, ...rows.reversed], first), [
+        [1000, -300, -200, -100],
+        [(2, 'otherBalance')],
+      ]);
+      // The line after it is right.
+      expect(
+        await readRows(names, [
+          ...rows,
+          moved,
+          '2026-12-04;E;-4.00;76.40',
+          '2026-12-04;F;-6.40;70.00',
+        ], last),
+        [
+          [-100, -200, -300, 1000, -400, -640],
+          [(6, 'otherBalance')],
+        ],
+      );
+      // Nothing says which one of the first two it is.
+      expect(await readRows(names, [moved, ...rows], last), [
+        [-200, -300, 1000],
+        [(2, 'otherBalance'), (3, 'otherBalance')],
+      ]);
+    });
+
+    test('it is not the balance of the account', () async {
+      final statement = await parseRows([
+        ...rows,
+        '2026-12-03;Invoice; 12;-23.60',
+      ], last);
+
+      expect(statement.balance, isNull);
+    });
+
+    test('not when the bank does not count so', () async {
+      // In another order within a day, and after a line that is left out.
+      expect(
+        await readRows(names, [
+          '2026-12-01;B;-2.00;97.00',
+          rows[0],
+          rows[2],
+          '2026-12-03;Fee;?;93.00',
+          '2026-12-03;D;10.00;103.00',
+        ], last),
+        [
+          [-200, -100, -300, 1000],
+          [(5, 'noAmount')],
+        ],
+      );
+      // The limit of a credit card grows with an expense.
+      const debt = ['2026-12-01;A;-1.00;11.00', '2026-12-02;B;-2.00;13.00'];
+      expect((await readRows(names, debt, last)).first, [-100, -200]);
+    });
   });
 
   test('the ends of the lines of every system are known', () async {
@@ -786,6 +1176,21 @@ void testStatements(
       date: LocalDate(2026, 12, 19),
     ));
 
+    // A number in the column of the amounts is the balance only when the row
+    // begins with the text.
+    final transfer = await parseRows(
+      ['2026-12-01;Shop;-1.00', ';Transfer to Saldo;-9.00'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(transfer.balance, isNull);
+    expect(_left(transfer), [(3, 'noDate')]);
+
+    final inText = await parseRows(
+      ['2026-12-01;Shop;-1.00', 'Your Saldo: 8.00;;'],
+      {'balanceAfter': 'Saldo'},
+    );
+    expect(inText.balance!.amount.minor, 800);
+
     // What is not taken is shown.
     final two = await parseRows(
       ['2026-12-01;Shop;-1.00', ';Saldo;8.00', ';Saldo;9.00'],
@@ -971,7 +1376,11 @@ void testStatements(
 
     test('by the name of the file too', () async {
       final named = _with(_table, {'fileName': 'Main_'});
-      final onlyName = _with(_table, {'header': null, 'fileName': 'main_'});
+      final onlyName = _with(_table, {
+        'header': null,
+        'columnCount': 3,
+        'fileName': 'main_',
+      });
 
       for (final template in [named, onlyName]) {
         expect(

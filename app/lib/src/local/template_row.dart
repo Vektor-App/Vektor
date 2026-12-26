@@ -14,6 +14,19 @@ SavedTemplate readTemplateRow(Map<String, Object?> json) =>
       _ => throw const FormatException('Not a template'),
     };
 
+/// The same of a template of statements.
+typedef SavedStatementTemplate = ({String id, StatementTemplate template});
+
+/// Throws an [Exception] if the row cannot be read.
+SavedStatementTemplate readStatementTemplateRow(Map<String, Object?> json) =>
+    switch ((json['id'], Template.fromJson(json['body']))) {
+      (final String id, final StatementTemplate template) => (
+        id: id,
+        template: template,
+      ),
+      _ => throw const FormatException('Not a template of statements'),
+    };
+
 /// A row of `notification_sources` in the replica: an app whose notifications
 /// are read on a device.
 typedef NotificationSource = ({

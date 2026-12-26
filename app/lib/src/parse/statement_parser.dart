@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:vektor_core/vektor_core.dart';
@@ -20,8 +21,11 @@ enum UnparsedReason {
   otherCurrency,
   noDate,
 
-  /// More cells than the header has: which one is the amount is not clear.
-  extraCells,
+  /// The cells are not in their columns: which one is the amount is not clear.
+  movedCells,
+
+  /// The balance after it does not follow from the one before it.
+  otherBalance,
 
   /// One that is only planned.
   futureDate,
@@ -225,16 +229,35 @@ class _Reading {
     final text => phrase(text),
   };
 
-  /// The cells of a table that has a header.
+  /// The columns of a table, null for a PDF.
   late final _width = _template.fileType == StatementFileType.csv
-      ? headerWidth(_template)
+      ? tableWidth(_template)
       : null;
+
+  /// The cells of the header in the file, also the empty ones at its end.
+  var _headerCells = 0;
+
+  /// The cells that most rows with a day have.
+  var _usualCells = 0;
+
+  /// The cells of the longest of them.
+  var _mostCells = 0;
 
   /// The texts after [_balanceAfter], each with its row. `isInAmount`: the
   /// number is in the column of the amounts.
   final _balanceTexts = <({_Record? record, String text, bool isInAmount})>[];
 
+  /// Something on the pages is in the columns of the template.
+  var _hasCells = false;
+
   ParsedStatement read(List<UnpackedFile> files) {
+    // Nothing would tell a cell that has moved.
+    if (_template.fileType == StatementFileType.csv &&
+        _template.header == null &&
+        _template.columnCount == null) {
+      throw const Unreadable(UnreadableReason.wrongTemplate);
+    }
+
     final file =
         files.where((file) => hasHeader(_template, file)).firstOrNull ??
         files.firstOrNull;
@@ -250,8 +273,9 @@ class _Reading {
           date,
     ]..sort();
     final period = days.isEmpty ? null : (from: days.first, to: days.last);
+    final doubtful = _otherBalances(records);
     final (balance, ofBalance) = _balanceAfter == null
-        ? (_balanceInColumn(records, period?.to), const <_Record>{})
+        ? (_balanceInColumn(records, doubtful, period?.to), const <_Record>{})
         : _balanceInText(period?.to);
     final lines = <ImportLine>[];
     final unparsed = <UnparsedLine>[];
@@ -277,6 +301,8 @@ class _Reading {
               ? UnparsedReason.noDate
               : date.compareTo(_today) > 0
               ? UnparsedReason.futureDate
+              : doubtful.contains(record)
+              ? UnparsedReason.otherBalance
               : null);
 
       if (reason != null) {
@@ -310,8 +336,11 @@ class _Reading {
       );
     }
 
-    // The columns are somewhere else then.
-    if (file is PdfFile && lines.isEmpty && unparsed.isEmpty) {
+    // The columns are somewhere else then. A month can have only a balance.
+    if (file is PdfFile &&
+        lines.isEmpty &&
+        unparsed.isEmpty &&
+        (balance == null || !_hasCells)) {
       throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
@@ -327,27 +356,15 @@ class _Reading {
     final text = decodeTable(bytes, _template.encoding!);
     if (text == null) throw const Unreadable(UnreadableReason.wrongTemplate);
 
-    final separator = _template.separator!.character;
-    final isHeader = headerTest(_template.header ?? '', separator);
-    final rows = <StatementRow>[];
-    var isBelow = false;
-
-    for (final row in statementRows(_template, text)) {
-      if (!isBelow && rows.length < maxRowsToHeader && isHeader(row)) {
-        for (final above in rows) {
-          _findBalance(null, _textOf(above));
-        }
-        rows.clear();
-        isBelow = true;
-        continue;
-      }
-
-      rows.add(row);
-      _checkCount(rows.length);
+    final (:above, :rows) = _split(text);
+    if (above == null && rows.isEmpty) {
+      throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
-    if (!isBelow && rows.isEmpty) {
-      throw const Unreadable(UnreadableReason.wrongTemplate);
+    _count(rows);
+
+    for (final row in above ?? const <StatementRow>[]) {
+      _findBalance(null, _textOf(row));
     }
 
     final records = [for (final row in rows) _recordOf(row)];
@@ -356,6 +373,50 @@ class _Reading {
     }
 
     return records;
+  }
+
+  /// The rows under the header and those above it, null without a header.
+  ({List<StatementRow>? above, List<StatementRow> rows}) _split(String text) {
+    final isHeader = headerTest(
+      _template.header ?? '',
+      _template.separator!.character,
+    );
+    List<StatementRow>? above;
+    var rows = <StatementRow>[];
+
+    for (final row in statementRows(_template, text, width: _width!)) {
+      if (above == null && rows.length < maxRowsToHeader && isHeader(row)) {
+        above = rows;
+        rows = [];
+        _headerCells = row.cells.length;
+        continue;
+      }
+
+      rows.add(row);
+      _checkCount(rows.length);
+    }
+
+    return (above: above, rows: rows);
+  }
+
+  void _count(List<StatementRow> rows) {
+    final dated = rows
+        .where((row) => _dates.read(_cell(row, _template.date)) != null)
+        .toList();
+    final counts = <int, int>{};
+    for (final StatementRow(:cells) in dated) {
+      counts[cells.length] = (counts[cells.length] ?? 0) + 1;
+      _mostCells = max(_mostCells, cells.length);
+    }
+
+    var most = 0;
+    // Of two the one with less cells.
+    for (final MapEntry(key: cells, value: count) in counts.entries) {
+      if (count < most || count == most && cells > _usualCells) continue;
+
+      most = count;
+      _usualCells = cells;
+    }
   }
 
   /// What is neither a transaction nor a part of one is not a line: a page has
@@ -368,6 +429,7 @@ class _Reading {
 
     for (final place in pageRows(pages, _template.columnStarts!)) {
       final record = _recordOf(place.row);
+      _hasCells |= filledWidth(place.row.cells) > 0;
       // Also one that cannot be read: it must not get lost.
       final hasAmount = _amountText(place.row).contains(_digit);
       final isLine = record.date != null || hasAmount;
@@ -420,8 +482,8 @@ class _Reading {
   }
 
   _Record _recordOf(StatementRow row) {
-    final (amount, reason) = _isWider(row)
-        ? (null, UnparsedReason.extraCells)
+    final (amount, reason) = _isMoved(row)
+        ? (null, UnparsedReason.movedCells)
         : _amountOf(row);
 
     return _Record(
@@ -498,14 +560,93 @@ class _Reading {
         : (amount, null);
   }
 
-  /// Than the header: its cells are not in their columns.
-  bool _isWider(StatementRow row) =>
-      _width != null && filledWidth(row.cells) > _width;
+  late final _amountColumns = [
+    ?_template.amount,
+    ?_template.expense,
+    ?_template.income,
+  ];
+
+  /// The cells of the amounts are written as amounts are, not as a number in a
+  /// text.
+  bool _isWritten(StatementRow row) {
+    final texts = _amountColumns
+        .map((column) => _cell(row, column))
+        .where((text) => text.contains(_digit) || text.contains(_letter));
+
+    return texts.isNotEmpty && texts.every(_isWrittenAmount);
+  }
+
+  bool _isWrittenAmount(String text) =>
+      text.contains(_digit) &&
+      (_signAtStart.hasMatch(text) ||
+          text.contains(_template.decimal == DecimalSign.comma ? ',' : '.'));
+
+  /// A separator in a text without quotes, or a cell that the bank has left
+  /// out, has moved the cells out of their columns.
+  bool _isMoved(StatementRow row) {
+    final width = _width;
+    if (width == null) return false;
+
+    final StatementRow(:cells) = row;
+
+    return filledWidth(cells) > width ||
+        _hasSplitAmount(cells) ||
+        (cells.length > width
+            ? _isLonger(row, width)
+            : _lacksCell(row, min(width, _mostCells)));
+  }
+
+  /// The cells above [width] are empty: the bank ends its rows with a separator,
+  /// or the last columns were empty before the cells have moved.
+  bool _isLonger(StatementRow row, int width) {
+    final StatementRow(:cells) = row;
+    final isWritten = _isWritten(row);
+    final hasNumberAfter = _amountColumns.any(
+      (column) => cells
+          .skip(column)
+          .take(cells.length - width)
+          .any((cell) => cell.contains(_digit)),
+    );
+
+    if (cells.length <= min(_headerCells, _usualCells)) {
+      return hasNumberAfter && !isWritten;
+    }
+    if (!hasNumberAfter) return !isWritten && _amountText(row).isNotEmpty;
+
+    return !isWritten || cells.length > width + 1 || cells.length > _usualCells;
+  }
+
+  /// The balance is not there, or an amount is before the column of them.
+  bool _lacksCell(StatementRow row, int count) {
+    if (_dates.read(_cell(row, _template.date)) == null) return false;
+
+    final isShorter = row.cells.length < count;
+    final hasNoBalance =
+        _template.balance != null && _cell(row, _template.balance).isEmpty;
+    final before = _amountColumns.reduce(min) - 1;
+
+    return isShorter && hasNoBalance ||
+        (isShorter || hasNoBalance) &&
+            before > 0 &&
+            before != _template.date &&
+            _isWrittenAmount(_cell(row, before));
+  }
+
+  /// `-1,234.50` without quotes is two cells of a table with commas.
+  bool _hasSplitAmount(List<String> cells) =>
+      _template.separator == ColumnSeparator.comma &&
+      _template.decimal == DecimalSign.point &&
+      _amountColumns.any(
+        (column) =>
+            column < cells.length &&
+            _beforeGroup.hasMatch(cells[column - 1]) &&
+            _group.hasMatch(cells[column]),
+      );
 
   /// The template says that the row is in another currency.
   bool _isForeign(StatementRow row) =>
       _template.currency != null &&
-      !_isWider(row) &&
+      !_isMoved(row) &&
       !currenciesOf(_cell(row, _template.currency)).contains(_currency.code);
 
   ({Money? money, bool isOther}) _money(String text) {
@@ -520,9 +661,61 @@ class _Reading {
         : found;
   }
 
+  /// The lines whose balance is not the one before them with their amount, when
+  /// the others show that the bank counts so. In any order within a day.
+  Set<_Record> _otherBalances(List<_Record> records) {
+    if (_template.balance == null) return const {};
+
+    int? balanceOf(_Record record) =>
+        record.date == null || record.reason != null
+        ? null
+        : _money(_cell(record.row, _template.balance)).money?.minor;
+
+    final own = records.where((record) => !_isForeign(record.row)).toList();
+    final all = own.map(balanceOf).nonNulls.toSet();
+    final found = <_Record>{};
+    var good = 0;
+    var bad = 0;
+    // Nothing is known of what was before the first line, which can be any of
+    // the first day.
+    LocalDate? day;
+    _Record? first;
+    _Record? last;
+
+    for (final record
+        in _template.balanceLine == BalanceLine.last ? own : own.reversed) {
+      final after = balanceOf(record);
+      if (after == null) {
+        last = null;
+        continue;
+      }
+
+      day ??= record.date;
+
+      if (all.contains(after - record.amount!.minor)) {
+        good++;
+      } else if (first == null && record.date == day) {
+        first = record;
+      } else if (last != null && !found.contains(last)) {
+        bad++;
+        found.add(record);
+        // One of the two.
+        if (last == first) found.add(last);
+      }
+
+      last = record;
+    }
+
+    return good >= bad ? found : const {};
+  }
+
   /// The balance of the newest line, if that is of the last day of the file.
   /// The lines in another currency are of another balance.
-  StatementBalance? _balanceInColumn(List<_Record> records, LocalDate? last) {
+  StatementBalance? _balanceInColumn(
+    List<_Record> records,
+    Set<_Record> doubtful,
+    LocalDate? last,
+  ) {
     if (_template.balance == null) return null;
 
     final newest =
@@ -539,7 +732,8 @@ class _Reading {
         newest.date == null ||
         newest.date != last ||
         newest.reason == UnparsedReason.otherCurrency ||
-        newest.reason == UnparsedReason.extraCells) {
+        newest.reason == UnparsedReason.movedCells ||
+        doubtful.contains(newest)) {
       return null;
     }
 
@@ -567,11 +761,12 @@ class _Reading {
       if (day.contains(_digit) && !after.hasMatch(day)) return false;
     }
 
-    _balanceTexts.add((
-      record: record,
-      text: text,
-      isInAmount: record != null && _amountText(record.row).contains(_digit),
-    ));
+    final isInAmount =
+        record != null && _amountText(record.row).contains(_digit);
+    // `Transfer to balance; -9.00` is a transaction.
+    if (isInAmount && match.start > 0) return false;
+
+    _balanceTexts.add((record: record, text: text, isInAmount: isInAmount));
 
     return true;
   }
@@ -610,3 +805,6 @@ class _Reading {
 final _number = RegExp(r'[+\-−–]? ?(?:\p{Sc} ?)?\d', unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _digit = RegExp(r'\d');
+final _signAtStart = RegExp(r'^[+\-−–]');
+final _beforeGroup = RegExp(r'^[^\d.]*\d{1,3}\s*$');
+final _group = RegExp(r'^\d{3}(?!\d)');

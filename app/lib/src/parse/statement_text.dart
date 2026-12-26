@@ -146,11 +146,14 @@ class StatementDates {
   }
 }
 
-/// The rows of a table. One with line breaks has as many cells as the header,
-/// and no line of it is a row of its own.
-Iterable<StatementRow> statementRows(StatementTemplate template, String text) {
+/// The rows of a table. One with line breaks has as many cells as the table,
+/// which is [width], and no line of it is a row of its own.
+Iterable<StatementRow> statementRows(
+  StatementTemplate template,
+  String text, {
+  required int width,
+}) {
   final separator = template.separator!.character;
-  final width = headerWidth(template);
   // Only whether it is a date.
   final dates = StatementDates(template.dateFormat, LocalDate(9999, 12, 31));
 
@@ -158,7 +161,7 @@ Iterable<StatementRow> statementRows(StatementTemplate template, String text) {
     final cells = tableRows(line, separator).firstOrNull?.cells ?? const [];
 
     return cells.length >= count ||
-        filledWidth(cells) >= (width ?? count) ||
+        filledWidth(cells) >= width ||
         cells.length >= template.date &&
             dates.read(cells[template.date - 1]) != null;
   }
@@ -167,19 +170,20 @@ Iterable<StatementRow> statementRows(StatementTemplate template, String text) {
     text,
     separator,
     isOneRow: (row) =>
-        (width == null ||
-            row.cells.length >= width && filledWidth(row.cells) <= width) &&
+        row.cells.length >= width &&
+        filledWidth(row.cells) <= width &&
         !linesOf(row).skip(1).any((line) => isRow(line, row.cells.length)),
   );
 }
 
-/// Of a table, null without a header.
-int? headerWidth(StatementTemplate template) => switch (template.header) {
-  final header? => tableRows(
-    header,
-    template.separator!.character,
-  ).firstOrNull?.cells.length,
-  null => null,
+/// How many columns a table has: those with a name in the header, else what the
+/// template says.
+int tableWidth(StatementTemplate template) => switch (template.header) {
+  final header? => filledWidth(
+    tableRows(header, template.separator!.character).firstOrNull?.cells ??
+        const [],
+  ),
+  null => template.columnCount!,
 };
 
 /// Without the empty cells at the end.

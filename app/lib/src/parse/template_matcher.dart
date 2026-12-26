@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../import/container_unpacker.dart';
+import '../import/pdf_reader.dart';
 import '../import/unpack_task.dart';
 import 'parse_runner.dart';
 import 'statement_text.dart';
@@ -19,7 +20,7 @@ class TemplateMatcher {
 
   /// The one of [templates] with all its features in the statement [unpacked]
   /// from the file [fileName]. Null when there is none, and also when there are
-  /// several: then the user chooses.
+  /// several: then the user chooses. Throws [Unreadable] when it takes too long.
   Future<StatementTemplate?> pick(
     List<StatementTemplate> templates,
     Unpacked unpacked, {
@@ -35,7 +36,7 @@ class TemplateMatcher {
 
       return found.length == 1 ? templates[found.single] : null;
     } on ParseTimeout {
-      return null;
+      throw const Unreadable(UnreadableReason.timeout);
     } on ParseFailed {
       return null;
     }
@@ -114,7 +115,11 @@ bool hasHeader(StatementTemplate template, UnpackedFile file) {
       final separator = template.separator!.character;
       final isHeader = headerTest(header, separator);
 
-      return statementRows(template, text).take(maxRowsToHeader).any(isHeader);
+      return statementRows(
+        template,
+        text,
+        width: tableWidth(template),
+      ).take(maxRowsToHeader).any(isHeader);
     case PdfFile(:final pages):
       return pageRows(
         pages.take(1).toList(),

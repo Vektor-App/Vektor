@@ -1220,7 +1220,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get duplicateMergedText =>
-      'It counts once. If you take it apart, both count and you will not be asked again.';
+      'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.';
 
   @override
   String get duplicateSeparate => 'Take apart';
@@ -1238,12 +1238,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Both count. Say below what the second one was.';
 
   @override
-  String get duplicateMoved =>
-      'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.';
+  String duplicateMoved(String amount) {
+    return 'The first one, $amount, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.';
+  }
 
   @override
-  String get duplicateMovedApart =>
-      'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.';
+  String duplicateMovedApart(String amount) {
+    return 'It has already moved money in your savings or between your accounts, with the amount $amount. Choose “Change what it was” on its page, then take it apart.';
+  }
 
   @override
   String duplicatesWaiting(int count) {
@@ -1265,12 +1267,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewLateExpense(String amount) {
-    return 'You have already sorted $amount of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the $amount. If it is a part and you entered it by hand, delete it: then this goes away.';
+    return 'After you sorted the difference of $amount, an expense from before that balance was added. If you entered it by hand and it is already a part of the $amount, delete it in the history of the account. Else say where the money came from.';
   }
 
   @override
   String reviewLateIncome(String amount) {
-    return 'You have already sorted $amount of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the $amount. If it is a part and you entered it by hand, delete it: then this goes away.';
+    return 'After you sorted the difference of $amount, an income from before that balance was added. If you entered it by hand and it is already a part of the $amount, delete it in the history of the account. Else say what the money was spent on.';
   }
 
   @override
@@ -1308,6 +1310,80 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staleHoldClosed =>
       'It has paid for something in a closed period. You can only keep it.';
+
+  @override
+  String get duplicateMergeLater =>
+      'You can take it apart later on the page of the transaction.';
+
+  @override
+  String get duplicateMergeAnswers =>
+      '“Merge” also answers what it was: the first one becomes everyday, as you have entered it.';
+
+  @override
+  String get duplicateOpenFirst => 'Open the first one';
+
+  @override
+  String get duplicateOpenSecond => 'Open the second one';
+
+  @override
+  String get duplicateSecondWaits => 'The second one waits in the review.';
+
+  @override
+  String get joinedTitle => 'What it is made of';
+
+  @override
+  String get joinedText =>
+      'It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.';
+
+  @override
+  String get joinedClosed =>
+      'A closed period is counted with it, so it stays as it is.';
+
+  @override
+  String joinedSources(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String reviewLateExpenseOne(String sorted, String amount, String date) {
+    return 'After you sorted the difference of $sorted, an expense of $amount on $date was added.';
+  }
+
+  @override
+  String reviewLateIncomeOne(String sorted, String amount, String date) {
+    return 'After you sorted the difference of $sorted, an income of $amount on $date was added.';
+  }
+
+  @override
+  String reviewLateExpenseDelete(String amount) {
+    return 'If it is already a part of the $amount, delete it. Else say where the money came from.';
+  }
+
+  @override
+  String reviewLateIncomeDelete(String amount) {
+    return 'If it is already a part of the $amount, delete it. Else say what the money was spent on.';
+  }
+
+  @override
+  String get reviewLateExpenseBank =>
+      'Together they are more than was missing. Say where the rest of the money came from.';
+
+  @override
+  String get reviewLateIncomeBank =>
+      'Together they are more than was found. Say what the rest of the money was spent on.';
+
+  @override
+  String get reviewLateExpenseOpen => 'Open the expense';
+
+  @override
+  String get reviewLateIncomeOpen => 'Open the income';
+
+  @override
+  String get staleHoldTitle => 'What became of this hold?';
+
+  @override
+  String get staleHoldPaid =>
+      'If the bank has cancelled it, the payment that it paid becomes unpaid again.';
 
   @override
   String get paymentAdd => 'Add a payment';
@@ -2120,7 +2196,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionLockedMerged =>
-      'Other records of the same transaction are joined with it.';
+      'Other records are joined with it. First take them apart above.';
 
   @override
   String get transactionLockedOther =>

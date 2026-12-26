@@ -27,6 +27,7 @@ class StaleHoldCard extends StatefulWidget {
     required this.currency,
     required this.today,
     required this.isOffline,
+    required this.onOpen,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class StaleHoldCard extends StatefulWidget {
   /// Of the user.
   final LocalDate today;
   final bool isOffline;
+
+  /// Opens its page.
+  final VoidCallback onOpen;
 
   @override
   State<StaleHoldCard> createState() => _StaleHoldCardState();
@@ -79,6 +83,13 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.betweenCards,
         children: [
+          Semantics(
+            header: true,
+            child: WholeWords(
+              texts.staleHoldTitle,
+              style: textTheme.titleMedium!,
+            ),
+          ),
           MergeSemantics(
             // With a long name or a large font the amount goes to the next line.
             child: Wrap(
@@ -116,6 +127,7 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
             ),
           ),
           Text(texts.staleHoldText),
+          if (hold.assignment is PaymentPaid) Text(texts.staleHoldPaid),
           buildAction(
             ({required isRunning, required isEdited, required error}) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,6 +159,13 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
                             ? null
                             : () => _handleAnswer(choice, done),
                       ),
+                    TextButton(
+                      onPressed: widget.onOpen,
+                      child: Text(
+                        texts.transferOpen,
+                        semanticsLabel: '${texts.transferOpen}, $amount',
+                      ),
+                    ),
                   ],
                 ),
                 if (isOffline) ButtonNote(texts.connectionNeeded),

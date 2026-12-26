@@ -2016,7 +2016,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateMergedText.
   ///
   /// In en, this message translates to:
-  /// **'It counts once. If you take it apart, both count and you will not be asked again.'**
+  /// **'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.'**
   String get duplicateMergedText;
 
   /// No description provided for @duplicateSeparate.
@@ -2046,14 +2046,14 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateMoved.
   ///
   /// In en, this message translates to:
-  /// **'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.'**
-  String get duplicateMoved;
+  /// **'The first one, {amount}, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.'**
+  String duplicateMoved(String amount);
 
   /// No description provided for @duplicateMovedApart.
   ///
   /// In en, this message translates to:
-  /// **'It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.'**
-  String get duplicateMovedApart;
+  /// **'It has already moved money in your savings or between your accounts, with the amount {amount}. Choose “Change what it was” on its page, then take it apart.'**
+  String duplicateMovedApart(String amount);
 
   /// No description provided for @duplicatesWaiting.
   ///
@@ -2076,13 +2076,13 @@ abstract class AppLocalizations {
   /// No description provided for @reviewLateExpense.
   ///
   /// In en, this message translates to:
-  /// **'You have already sorted {amount} of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.'**
+  /// **'After you sorted the difference of {amount}, an expense from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say where the money came from.'**
   String reviewLateExpense(String amount);
 
   /// No description provided for @reviewLateIncome.
   ///
   /// In en, this message translates to:
-  /// **'You have already sorted {amount} of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.'**
+  /// **'After you sorted the difference of {amount}, an income from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say what the money was spent on.'**
   String reviewLateIncome(String amount);
 
   /// No description provided for @staleHold.
@@ -2138,6 +2138,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It has paid for something in a closed period. You can only keep it.'**
   String get staleHoldClosed;
+
+  /// No description provided for @duplicateMergeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'You can take it apart later on the page of the transaction.'**
+  String get duplicateMergeLater;
+
+  /// No description provided for @duplicateMergeAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'“Merge” also answers what it was: the first one becomes everyday, as you have entered it.'**
+  String get duplicateMergeAnswers;
+
+  /// No description provided for @duplicateOpenFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the first one'**
+  String get duplicateOpenFirst;
+
+  /// No description provided for @duplicateOpenSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the second one'**
+  String get duplicateOpenSecond;
+
+  /// No description provided for @duplicateSecondWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'The second one waits in the review.'**
+  String get duplicateSecondWaits;
+
+  /// No description provided for @joinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What it is made of'**
+  String get joinedTitle;
+
+  /// No description provided for @joinedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.'**
+  String get joinedText;
+
+  /// No description provided for @joinedClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'A closed period is counted with it, so it stays as it is.'**
+  String get joinedClosed;
+
+  /// No description provided for @joinedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String joinedSources(String first, String last);
+
+  /// No description provided for @reviewLateExpenseOne.
+  ///
+  /// In en, this message translates to:
+  /// **'After you sorted the difference of {sorted}, an expense of {amount} on {date} was added.'**
+  String reviewLateExpenseOne(String sorted, String amount, String date);
+
+  /// No description provided for @reviewLateIncomeOne.
+  ///
+  /// In en, this message translates to:
+  /// **'After you sorted the difference of {sorted}, an income of {amount} on {date} was added.'**
+  String reviewLateIncomeOne(String sorted, String amount, String date);
+
+  /// No description provided for @reviewLateExpenseDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'If it is already a part of the {amount}, delete it. Else say where the money came from.'**
+  String reviewLateExpenseDelete(String amount);
+
+  /// No description provided for @reviewLateIncomeDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'If it is already a part of the {amount}, delete it. Else say what the money was spent on.'**
+  String reviewLateIncomeDelete(String amount);
+
+  /// No description provided for @reviewLateExpenseBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Together they are more than was missing. Say where the rest of the money came from.'**
+  String get reviewLateExpenseBank;
+
+  /// No description provided for @reviewLateIncomeBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Together they are more than was found. Say what the rest of the money was spent on.'**
+  String get reviewLateIncomeBank;
+
+  /// No description provided for @reviewLateExpenseOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the expense'**
+  String get reviewLateExpenseOpen;
+
+  /// No description provided for @reviewLateIncomeOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the income'**
+  String get reviewLateIncomeOpen;
+
+  /// No description provided for @staleHoldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What became of this hold?'**
+  String get staleHoldTitle;
+
+  /// No description provided for @staleHoldPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, the payment that it paid becomes unpaid again.'**
+  String get staleHoldPaid;
 
   /// No description provided for @paymentAdd.
   ///
@@ -3457,7 +3571,7 @@ abstract class AppLocalizations {
   /// No description provided for @transactionLockedMerged.
   ///
   /// In en, this message translates to:
-  /// **'Other records of the same transaction are joined with it.'**
+  /// **'Other records are joined with it. First take them apart above.'**
   String get transactionLockedMerged;
 
   /// No description provided for @transactionLockedOther.

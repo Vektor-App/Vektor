@@ -7,8 +7,8 @@ import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../history/record_summary.dart';
 import '../history/transaction_text.dart';
-import '../pill.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
@@ -33,8 +33,10 @@ class DuplicateCard extends StatefulWidget {
     required this.timeZone,
     required this.isOffline,
     required this.isLaterWaiting,
+    required this.isLaterAwaited,
     required this.isLast,
     required this.onAnswer,
+    required this.onOpen,
     super.key,
   });
 
@@ -59,11 +61,17 @@ class DuplicateCard extends StatefulWidget {
   /// It has a card of its own now.
   final bool isLaterWaiting;
 
+  /// It is the second one of another pair.
+  final bool isLaterAwaited;
+
   /// The last action was about it.
   final bool isLast;
 
   /// The buttons will be gone.
   final VoidCallback onAnswer;
+
+  /// Opens the page of the transaction with this id.
+  final ValueChanged<String> onOpen;
 
   @override
   State<DuplicateCard> createState() => _DuplicateCardState();
@@ -97,15 +105,31 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
       buildAction(({required isRunning, required isEdited, required error}) {
         final texts = AppLocalizations.of(context);
         final isWaiting = widget.pair.item.isWaiting;
-        final refusal = error == null
+        final isMoved = error?.code == DomainErrorCode.splitMismatch;
+        final moved = _amountOf(context, widget.pair.first.transaction);
+        final block = error == null
             ? null
             : RefusalBlock(
                 code: error.code,
-                unavailableText: error.code != DomainErrorCode.splitMismatch
+                unavailableText: !isMoved
                     ? null
                     : isWaiting
-                    ? texts.duplicateMoved
-                    : texts.duplicateMovedApart,
+                    ? texts.duplicateMoved(moved)
+                    : texts.duplicateMovedApart(moved),
+              );
+
+        final refusal = !isMoved
+            ? block
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpace.inline,
+                children: [
+                  ?block,
+                  SecondaryButton(
+                    label: texts.duplicateOpenFirst,
+                    onPressed: () => widget.onOpen(widget.pair.first.id),
+                  ),
+                ],
               );
 
         return isWaiting
@@ -154,7 +178,6 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
             ],
           ),
           _record(
-            context,
             first.transaction,
             what:
                 transactionKindText(
@@ -166,18 +189,8 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
             isCounted: true,
           ),
           _record(
-            context,
             later.transaction,
-            // Of what the bank has sent nobody has said anything yet.
-            what:
-                item.purpose == null &&
-                    later.transaction.source != BalanceSource.manual
-                ? null
-                : transactionKindText(
-                    texts,
-                    later.transaction,
-                    purpose: item.purpose,
-                  ),
+            what: laterPurposeText(texts, later.transaction, item.purpose),
             isCounted: false,
           ),
           Text(
@@ -188,6 +201,14 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
                 ? texts.duplicateMergeKeeps(stays)
                 : texts.duplicateMergeAmount(stays),
           ),
+          Text(texts.duplicateMergeLater),
+          // The rule of `ResolveDuplicate`: what was entered as everyday is.
+          if (firstPurpose == null &&
+              item.purpose == null &&
+              first.transaction.isWaiting &&
+              later.transaction.source == BalanceSource.manual &&
+              later.transaction.kind == TransactionKind.everyday)
+            Text(texts.duplicateMergeAnswers),
           if (purpose != null && purpose is! Everyday)
             Text(
               texts.duplicatePurposeStays(
@@ -276,10 +297,22 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
                   : texts.duplicateKept(amount),
               text: isMerged
                   ? texts.duplicateMergedText
+                  : widget.isLaterAwaited
+                  ? texts.duplicateSecondWaits
                   : widget.isLaterWaiting
                   ? texts.duplicateKeptWaits
                   : texts.duplicateKeptText,
               actions: [
+                if (!isMerged)
+                  for (final (label, id) in [
+                    (texts.duplicateOpenFirst, first.id),
+                    if (!widget.isLaterAwaited)
+                      (texts.duplicateOpenSecond, later.id),
+                  ])
+                    TextButton(
+                      onPressed: () => widget.onOpen(id),
+                      child: Text(label, semanticsLabel: '$label, $amount'),
+                    ),
                 if (isMerged)
                   TextButton(
                     onPressed: isRunning || widget.isOffline
@@ -298,76 +331,20 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
     );
   }
 
-  /// Where it is from, how much, when and on which account.
   Widget _record(
-    BuildContext context,
     AccountTransaction transaction, {
     required String? what,
     required bool isCounted,
-  }) {
-    final texts = AppLocalizations.of(context);
-    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final DuplicateCard(:accounts, :now, :timeZone) = widget;
-    final account = accounts
-        .where((account) => account.id == transaction.accountId)
-        .firstOrNull;
-    final note = textTheme.bodySmall?.copyWith(
-      color: colorScheme.onSurfaceVariant,
-    );
-    final source = switch (transaction.source) {
-      BalanceSource.notification => texts.balanceNotification,
-      BalanceSource.statement => texts.balanceStatement,
-      BalanceSource.manual => texts.balanceManual,
-    };
-
-    return MergeSemantics(
-      child: SizedBox(
-        width: double.infinity,
-        // With a long name or a large font the amount goes to the next line.
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: AppSpace.inline,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                WholeWords(
-                  transactionName(texts, transaction),
-                  style: textTheme.bodyLarge!,
-                ),
-                Text(
-                  '${account?.name ?? texts.transactionNoAccount} · '
-                  '${transactionMomentText(context, transaction, now, timeZone)}',
-                  style: note,
-                ),
-                Text([source, ?what].join(', '), style: note),
-                Wrap(
-                  spacing: AppSpace.inline,
-                  children: [
-                    Pill(
-                      label: isCounted
-                          ? texts.duplicateCounted
-                          : texts.duplicateNotCounted,
-                      tone: isCounted ? Tone.ok : Tone.info,
-                    ),
-                    if (transaction.isHold)
-                      Pill(label: texts.transactionHold, tone: Tone.warn),
-                  ],
-                ),
-              ],
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _amountOf(context, transaction),
-                style: textTheme.titleLarge,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  }) => RecordSummary(
+    transaction: transaction,
+    amount: Money(transaction.minor, widget.currency),
+    what: what,
+    isHold: transaction.isHold,
+    accounts: widget.accounts,
+    now: widget.now,
+    timeZone: widget.timeZone,
+    isCounted: isCounted,
+  );
 
   String _amountOf(BuildContext context, AccountTransaction transaction) =>
       signedText(context, Money(transaction.minor, widget.currency));

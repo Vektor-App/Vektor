@@ -963,10 +963,7 @@ void main() {
       ..change();
     await openTransaction(app, '-30.00');
 
-    expect(
-      find.text('Other records of the same transaction are joined with it.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('First take them apart'), findsOneWidget);
     expect(find.text('Edit'), findsNothing);
   });
 

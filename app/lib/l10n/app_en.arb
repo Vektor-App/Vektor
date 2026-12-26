@@ -736,7 +736,7 @@
       }
     }
   },
-  "duplicateMergedText": "It counts once. If you take it apart, both count and you will not be asked again.",
+  "duplicateMergedText": "It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.",
   "duplicateSeparate": "Take apart",
   "duplicateKept": "{amount}: two transactions",
   "@duplicateKept": {
@@ -748,8 +748,22 @@
   },
   "duplicateKeptText": "Both count.",
   "duplicateKeptWaits": "Both count. Say below what the second one was.",
-  "duplicateMoved": "It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for, or say that these are different.",
-  "duplicateMovedApart": "It has already moved money in your savings or between your accounts, with the amount it has now. First change what it was for.",
+  "duplicateMoved": "The first one, {amount}, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.",
+  "@duplicateMoved": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateMovedApart": "It has already moved money in your savings or between your accounts, with the amount {amount}. Choose “Change what it was” on its page, then take it apart.",
+  "@duplicateMovedApart": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "duplicatesWaiting": "{count, plural, =1{1 transaction looks like a repeat} other{{count} transactions look like repeats}}",
   "@duplicatesWaiting": {
     "placeholders": {
@@ -760,7 +774,7 @@
   },
   "duplicatesWaitingText": "Until you decide, only the first of the two is counted and shown.",
   "duplicatesOpen": "Open the review",
-  "reviewLateExpense": "You have already sorted {amount} of this balance. Later an expense from before the balance was added, and together they are more than was missing. Either money really came in, or that expense is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.",
+  "reviewLateExpense": "After you sorted the difference of {amount}, an expense from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say where the money came from.",
   "@reviewLateExpense": {
     "placeholders": {
       "amount": {
@@ -768,7 +782,7 @@
       }
     }
   },
-  "reviewLateIncome": "You have already sorted {amount} of this balance. Later an income from before the balance was added, and together they are more than was found. Either money was really spent, or that income is a part of the {amount}. If it is a part and you entered it by hand, delete it: then this goes away.",
+  "reviewLateIncome": "After you sorted the difference of {amount}, an income from before that balance was added. If you entered it by hand and it is already a part of the {amount}, delete it in the history of the account. Else say what the money was spent on.",
   "@reviewLateIncome": {
     "placeholders": {
       "amount": {
@@ -806,6 +820,75 @@
   },
   "staleHoldUsed": "Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.",
   "staleHoldClosed": "It has paid for something in a closed period. You can only keep it.",
+  "duplicateMergeLater": "You can take it apart later on the page of the transaction.",
+  "duplicateMergeAnswers": "“Merge” also answers what it was: the first one becomes everyday, as you have entered it.",
+  "duplicateOpenFirst": "Open the first one",
+  "duplicateOpenSecond": "Open the second one",
+  "duplicateSecondWaits": "The second one waits in the review.",
+  "joinedTitle": "What it is made of",
+  "joinedText": "It counts once. If you take it apart, both count and you will not be asked again. What was said about it stays with the first record: check what each of them was for.",
+  "joinedClosed": "A closed period is counted with it, so it stays as it is.",
+  "joinedSources": "{first} and {last}",
+  "@joinedSources": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateExpenseOne": "After you sorted the difference of {sorted}, an expense of {amount} on {date} was added.",
+  "@reviewLateExpenseOne": {
+    "placeholders": {
+      "sorted": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateIncomeOne": "After you sorted the difference of {sorted}, an income of {amount} on {date} was added.",
+  "@reviewLateIncomeOne": {
+    "placeholders": {
+      "sorted": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateExpenseDelete": "If it is already a part of the {amount}, delete it. Else say where the money came from.",
+  "@reviewLateExpenseDelete": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateIncomeDelete": "If it is already a part of the {amount}, delete it. Else say what the money was spent on.",
+  "@reviewLateIncomeDelete": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLateExpenseBank": "Together they are more than was missing. Say where the rest of the money came from.",
+  "reviewLateIncomeBank": "Together they are more than was found. Say what the rest of the money was spent on.",
+  "reviewLateExpenseOpen": "Open the expense",
+  "reviewLateIncomeOpen": "Open the income",
+  "staleHoldTitle": "What became of this hold?",
+  "staleHoldPaid": "If the bank has cancelled it, the payment that it paid becomes unpaid again.",
   "paymentAdd": "Add a payment",
   "paymentNew": "New payment",
   "paymentKind": "Mandatory payment",
@@ -1405,7 +1488,7 @@
   "transactionLockedPayoutClosed": "It is the payout of a closed period: it cannot be corrected any more.",
   "transactionLockedPayment": "It is a paid payment. Change what it was first: the payment becomes unpaid then.",
   "transactionLockedTransfer": "It is one side of a transfer between your accounts.",
-  "transactionLockedMerged": "Other records of the same transaction are joined with it.",
+  "transactionLockedMerged": "Other records are joined with it. First take them apart above.",
   "transactionLockedOther": "That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.",
   "transactionWrongExpense": "An expense instead of an income? Delete the record and enter it again.",
   "transactionWrongIncome": "An income instead of an expense? Delete the record and enter it again.",

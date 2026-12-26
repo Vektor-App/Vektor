@@ -153,6 +153,39 @@ void main() {
     expect(before(unknown('a', -30000, isSorted: false)), isNull);
   });
 
+  test('the late one is of the same account and sign, and no difference', () {
+    const at = {'occurred_at': '2026-12-22T12:00:00.000Z', 'recorded_rev': 5};
+    final sorted = record(
+      'sorted',
+      -30000,
+      columns: {
+        ...at,
+        'kind': 'discrepancy',
+        'remaining': -30000,
+        'assignment': {'type': 'largeOther'},
+      },
+    );
+    String? late(int minor, [Map<String, Object?> columns = const {}]) {
+      final records = [
+        sorted,
+        record('late', minor, columns: {'recorded_rev': 6, ...columns}),
+      ];
+
+      return lateFor(sorted.transaction, [
+        for (final record in records) record.transaction,
+      ], records)?.id;
+    }
+
+    expect(late(-25000), 'late');
+    expect(late(25000), isNull);
+    expect(late(-25000, {'account_id': 'cash'}), isNull);
+    expect(late(-25000, {'recorded_rev': 5}), isNull);
+    expect(late(-25000, {'recorded_rev': null}), isNull);
+    expect(late(-25000, {'occurred_on': '2026-12-23'}), isNull);
+    expect(late(-25000, {'occurred_at': '2026-12-22T12:00:01.000Z'}), isNull);
+    expect(late(-25000, {'kind': 'discrepancy', 'remaining': -25000}), isNull);
+  });
+
   test('stale holds: of the account, not kept, the oldest first', () {
     TransactionRecord hold(
       String id,
@@ -179,6 +212,7 @@ void main() {
       staleHoldsOf(
         records,
         [for (final record in records) record.transaction],
+        const [],
         accountId: 'card',
         today: LocalDate(2026, 12, 24),
       ).map((hold) => hold.id),

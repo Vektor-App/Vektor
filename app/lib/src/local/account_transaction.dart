@@ -17,6 +17,7 @@ class AccountTransaction {
     required this.isHold,
     required this.transferId,
     required this.isMerged,
+    this._otherSources = const {},
   });
 
   final String id;
@@ -44,14 +45,16 @@ class AccountTransaction {
 
   /// Others are merged into it.
   final bool isMerged;
+  final Set<BalanceSource> _otherSources;
+
+  /// Also of those that are merged into it.
+  Set<BalanceSource> get sources => {source, ..._otherSources};
 
   /// The user has not said yet what it was.
   bool get isWaiting =>
-      kind != TransactionKind.everyday && assignment == null && !_isJoined;
+      kind != TransactionKind.everyday && assignment == null && !isTransfer;
 
   bool get isTransfer => transferId != null;
-
-  bool get _isJoined => isTransfer || isMerged;
 
   /// The rule of `MarkPayment`: an expense that has no other meaning yet.
   bool get canPay =>
@@ -66,7 +69,8 @@ class AccountTransaction {
   /// more than a balance.
   bool get canBeCorrected =>
       _isEnteredByHand &&
-      !_isJoined &&
+      !isTransfer &&
+      !isMerged &&
       switch (assignment) {
         null || Everyday() || LargeOther() || OtherIncome() => true,
         _ => false,
@@ -144,15 +148,20 @@ TransactionRow readTransaction(Map<String, Object?> json) => switch (json) {
 
 /// Those that count, the last one first.
 List<AccountTransaction> transactionsOf(List<TransactionRow> rows) {
-  final merged = {
-    for (final row in rows)
-      if (!row.isGone) ?row.mergedInto,
-  };
+  final merged = <String, List<AccountTransaction>>{};
+  for (final (:transaction, :mergedInto, :isGone) in rows) {
+    if (mergedInto != null && !isGone) {
+      (merged[mergedInto] ??= []).add(transaction);
+    }
+  }
 
   return [
     for (final (:transaction, :mergedInto, :isGone) in rows)
       if (!isGone && mergedInto == null)
-        merged.contains(transaction.id) ? _merged(transaction) : transaction,
+        if (merged[transaction.id] case final others?)
+          _merged(transaction, others)
+        else
+          transaction,
   ]..sort(_lastFirst);
 }
 
@@ -274,21 +283,27 @@ int _lastFirst(AccountTransaction a, AccountTransaction b) {
   return byMoment == 0 ? b.id.compareTo(a.id) : byMoment;
 }
 
-AccountTransaction _merged(AccountTransaction transaction) =>
-    AccountTransaction(
-      id: transaction.id,
-      accountId: transaction.accountId,
-      minor: transaction.minor,
-      occurredOn: transaction.occurredOn,
-      occurredAt: transaction.occurredAt,
-      source: transaction.source,
-      kind: transaction.kind,
-      assignment: transaction.assignment,
-      merchant: transaction.merchant,
-      isHold: transaction.isHold,
-      transferId: transaction.transferId,
-      isMerged: true,
-    );
+/// The bank knows the name that was not entered.
+AccountTransaction _merged(
+  AccountTransaction transaction,
+  List<AccountTransaction> others,
+) => AccountTransaction(
+  id: transaction.id,
+  accountId: transaction.accountId,
+  minor: transaction.minor,
+  occurredOn: transaction.occurredOn,
+  occurredAt: transaction.occurredAt,
+  source: transaction.source,
+  kind: transaction.kind,
+  assignment: transaction.assignment,
+  merchant:
+      transaction.merchant ??
+      others.map((other) => other.merchant).nonNulls.firstOrNull,
+  isHold: transaction.isHold,
+  transferId: transaction.transferId,
+  isMerged: true,
+  otherSources: {for (final other in others) other.source},
+);
 
 Money _money(Map<String, Object?> json) => switch (json) {
   {'minor': final int minor, 'currency': final String code}

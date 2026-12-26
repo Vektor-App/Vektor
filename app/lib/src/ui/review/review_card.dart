@@ -4,7 +4,9 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/time_zone.dart';
 import '../app_card.dart';
+import '../day_text.dart';
 import '../history/transaction_text.dart';
 import '../history/transfer_route.dart';
 import '../money_text.dart';
@@ -35,6 +37,8 @@ class ReviewCard extends StatelessWidget {
     required this.onEdit,
     this.isSavedFor = false,
     this.sorted,
+    this.late,
+    this.onOpenLate,
     this.threshold,
     this.isAgain = false,
     this.refusal,
@@ -62,6 +66,10 @@ class ReviewCard extends StatelessWidget {
   /// Of the same balance, with the other sign: it was decided before, and this one
   /// is what does not fit it.
   final AccountTransaction? sorted;
+
+  /// The only one that has come after [sorted] and before its balance.
+  final AccountTransaction? late;
+  final VoidCallback? onOpenLate;
 
   /// The money for it can still be in the savings, on another account.
   final bool isSavedFor;
@@ -116,6 +124,18 @@ class ReviewCard extends StatelessWidget {
               child: child,
             ),
           // In line with them.
+          if (late case final late?)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onOpenLate,
+                child: Text(
+                  late.minor < 0
+                      ? texts.reviewLateExpenseOpen
+                      : texts.reviewLateIncomeOpen,
+                ),
+              ),
+            ),
           if (onEdit != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -134,11 +154,32 @@ class ReviewCard extends StatelessWidget {
 
   String _whyLate(BuildContext context, AccountTransaction sorted) {
     final texts = AppLocalizations.of(context);
-    final amount = signedText(context, Money(sorted.minor, summary.currency));
+    String sizeOf(AccountTransaction transaction) =>
+        moneyText(context, Money(transaction.minor.abs(), summary.currency));
+    final amount = sizeOf(sorted);
+    final isExpense = sorted.minor < 0;
+    final late = this.late;
 
-    return sorted.minor < 0
-        ? texts.reviewLateExpense(amount)
-        : texts.reviewLateIncome(amount);
+    if (late == null) {
+      return isExpense
+          ? texts.reviewLateExpense(amount)
+          : texts.reviewLateIncome(amount);
+    }
+
+    final day = dayText(context, late.occurredOn, today: dayOf(summary.now));
+    final (one, delete, bank) = isExpense
+        ? (
+            texts.reviewLateExpenseOne(amount, sizeOf(late), day),
+            texts.reviewLateExpenseDelete(amount),
+            texts.reviewLateExpenseBank,
+          )
+        : (
+            texts.reviewLateIncomeOne(amount, sizeOf(late), day),
+            texts.reviewLateIncomeDelete(amount),
+            texts.reviewLateIncomeBank,
+          );
+
+    return '$one ${late.canBeCorrected ? delete : bank}';
   }
 
   /// Why it is here, and what a choice changes.
@@ -150,7 +191,9 @@ class ReviewCard extends StatelessWidget {
     final isDifference = transaction.kind == TransactionKind.discrepancy;
 
     return [
-      if (isDifference)
+      if (sorted case final sorted?)
+        _whyLate(context, sorted)
+      else if (isDifference)
         isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher
       else if (threshold != null)
         isBelowThreshold(transaction, threshold)
@@ -164,9 +207,7 @@ class ReviewCard extends StatelessWidget {
       else if (account != null)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
       if (isSavedFor) texts.reviewSavedFor,
-      if (sorted case final sorted?)
-        _whyLate(context, sorted)
-      else if (isDifference && account != null)
+      if (isDifference && account != null && sorted == null)
         isExpense ? texts.reviewForgotExpense : texts.reviewForgotIncome,
     ];
   }

@@ -28,6 +28,7 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
+import '../history/transaction_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
 import '../savings/savings_text.dart';
@@ -255,6 +256,21 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     }
   }
 
+  void _handleOpen(String id) {
+    final ReviewSection(:data, :currency, :timeZone) = widget;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          id: id,
+        ),
+      ),
+    );
+  }
+
   void _handleEdit(AccountTransaction transaction) {
     final ReviewSection(:data, :currency, :timeZone) = widget;
 
@@ -475,7 +491,12 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             timeZone: widget.timeZone,
             isOffline: isOffline,
             isLaterWaiting: waiting.containsKey(pair.later.id),
+            isLaterAwaited: pairs.any(
+              (other) =>
+                  other.item.isWaiting && other.later.id == pair.later.id,
+            ),
             isLast: pair.item.id == _last?.id,
+            onOpen: _handleOpen,
             onAnswer: () {
               takeFocus();
               _answered.add(pair.item.id);
@@ -575,6 +596,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 itemId: waiting[transaction.id],
               );
 
+              final sorted = sortedBefore(transaction, records);
+              final late = sorted == null
+                  ? null
+                  : lateFor(sorted, transactions, records);
+
               return ReviewCard(
                 summary: summaryOf(transaction),
                 threshold: threshold,
@@ -593,7 +619,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                     ? () => _handleEdit(transaction)
                     : null,
                 isSavedFor: saved != null,
-                sorted: sortedBefore(transaction, records),
+                sorted: sorted,
+                late: late,
+                onOpenLate: late == null ? null : () => _handleOpen(late.id),
               );
             },
           ),

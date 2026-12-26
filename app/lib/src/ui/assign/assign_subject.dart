@@ -70,7 +70,6 @@ class AssignSubject {
   /// The rule of `Assign`. A closed goal and what a rule has set aside have their
   /// own ways.
   bool get canChange =>
-      !transaction.isMerged &&
       !(transfer?.isByRule ?? false) &&
       switch (purpose) {
         Payout() || Debt() || Shared() || Exchange() || Settlement() => false,

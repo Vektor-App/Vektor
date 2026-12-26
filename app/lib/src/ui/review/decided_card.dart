@@ -156,7 +156,6 @@ class DecidedCard extends StatelessWidget {
 /// The rule of `Unassign` for what was in the queue. What was taken from the
 /// savings and what a rule has set aside have their own ways back.
 bool canUndoReview(AccountTransaction transaction, Transfer? transfer) =>
-    !transaction.isMerged &&
     !(transfer?.isByRule ?? false) &&
     switch (transfer?.assignment ?? transaction.assignment) {
       Everyday() ||

@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/history/stale_hold_card.dart';
+import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../entry/entry_support.dart';
 
 void main() {
@@ -44,11 +48,20 @@ void main() {
       final id = await openHold(app);
       expect(old, findsOneWidget);
       expect(find.text('hold since Dec 9'), findsOneWidget);
+      expect(find.text('What became of this hold?'), findsOneWidget);
+      // Not in the list as well, and the list is not empty.
+      expect(find.text('Hotel deposit'), findsOneWidget);
+      expect(find.text('Dec 9'), findsNothing);
+      expect(find.text('No transactions yet'), findsNothing);
 
       await app.tap(find.text(button));
       await app.waitFor(find.text(done));
       await app.waitUntil(() => old.evaluate().isEmpty);
 
+      expect(
+        find.text('Dec 9'),
+        decision == 'keep' ? findsOneWidget : findsNothing,
+      );
       expect(app.server.applied.last['type'], 'resolveHold');
       expect(app.server.applied.last['payload'], {
         'transactionId': id,
@@ -70,6 +83,45 @@ void main() {
       await openHold(app, day: day, columns: columns);
 
       expect(old, findsNothing);
+    });
+  }
+
+  testApp('one that waits as a possible duplicate is not asked about', (
+    tester,
+    app,
+  ) async {
+    final id = await openHold(app);
+    final accountId = app.server.transactions[id]!['account_id']! as String;
+    final entered = app.server.addTransaction(accountId, -4000);
+    final item = app.server.addDuplicate(entered, id);
+    app.server.change();
+    await app.waitUntil(() => old.evaluate().isEmpty);
+    expect(find.text('Dec 9'), findsOneWidget);
+
+    app.server
+      ..resolveDuplicate(item, isOne: false)
+      ..change();
+    await app.waitFor(old);
+  });
+
+  for (final (name, assignment, isPaid) in [
+    (
+      'a payment',
+      PaymentPaid(
+        'c56a4180-65aa-42ec-a945-5fd21dec0538',
+        LocalDate(2026, 12, 9),
+      ),
+      true,
+    ),
+    ('something else', const LargeOther(), false),
+  ]) {
+    testApp('says what "cancelled" does to $name', (tester, app) async {
+      await openHold(app, columns: {'assignment': assignment.toJson()});
+
+      expect(
+        find.textContaining('becomes unpaid again'),
+        isPaid ? findsOneWidget : findsNothing,
+      );
     });
   }
 
@@ -111,6 +163,13 @@ void main() {
     });
   }
 
+  testApp('its page is still one tap away', (tester, app) async {
+    await openHold(app);
+
+    await app.tap(find.text('Open'));
+    await app.waitFor(find.byType(TransactionScreen));
+  });
+
   testApp('answered on another device it is no error', (tester, app) async {
     final id = await openHold(app);
     app.server.transactions[id]!['status'] = 'posted';
@@ -133,7 +192,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       final card = app.server.addAccount('Карта', minor: 100000);
-      final hold = app.server.addTransaction(
+      app.server.addTransaction(
         card,
         -4000,
         at: '2026-12-01T10:00:00.000Z',
@@ -144,9 +203,9 @@ void main() {
           'merchant': 'Hotel deposit',
         },
       );
-      final later = app.server.addTransaction(card, -4000);
+      final other = app.server.addTransaction(card, -5000);
       app.server
-        ..addDuplicate(later, hold)
+        ..addDuplicate(app.server.addTransaction(card, -5000), other)
         ..editFeed = regular;
       await loadNunito(tester);
       await app.show(
@@ -169,6 +228,12 @@ void main() {
       ]) {
         await expectLater(tester, meetsGuideline(guideline));
       }
+      final question = find.byType(StaleHoldCard);
+      expectReadable(
+        tester,
+        question,
+        Theme.of(tester.element(question)).colorScheme.surface,
+      );
       semantics.dispose();
     });
   }

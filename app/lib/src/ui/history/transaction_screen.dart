@@ -31,6 +31,7 @@ import 'delete_transaction_screen.dart';
 import 'edit_transaction_screen.dart';
 import 'history_builder.dart';
 import 'history_road.dart';
+import 'joined_records.dart';
 import 'transaction_gone.dart';
 import 'transaction_summary.dart';
 import 'transaction_text.dart';
@@ -179,6 +180,29 @@ class TransactionScreen extends StatelessWidget {
                   otherSide: otherSide,
                   accounts: shown.accounts,
                   now: shown.now,
+                ),
+                JoinedRecords(
+                  key: const ValueKey('joined'),
+                  data: data,
+                  transaction: transaction,
+                  accounts: shown.accounts,
+                  currency: currency,
+                  now: shown.now,
+                  timeZone: timeZone,
+                  isOffline: shown.offlineSince != null,
+                  isWaiting: (id) => (items.data ?? const []).any(
+                    (item) => item.isWaiting && item.transactionId == id,
+                  ),
+                  onOpen: (id) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TransactionScreen(
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        id: id,
+                      ),
+                    ),
+                  ),
                 ),
                 if (transfer != null &&
                     purpose is ToSavings &&
@@ -474,13 +498,6 @@ String _nameOf(AppLocalizations texts, List<Account> accounts, String id) =>
     accounts.where((account) => account.id == id).firstOrNull?.name ??
     texts.transactionNoAccount;
 
-String _sourceText(AppLocalizations texts, BalanceSource source) =>
-    switch (source) {
-      BalanceSource.notification => texts.balanceNotification,
-      BalanceSource.statement => texts.balanceStatement,
-      BalanceSource.manual => texts.balanceManual,
-    };
-
 class _Facts extends StatelessWidget {
   const _Facts({
     required this.transaction,
@@ -522,7 +539,7 @@ class _Facts extends StatelessWidget {
         children: [
           for (final (label, value) in [
             (texts.entryKind, kind),
-            (texts.transactionSource, _sourceText(texts, transaction.source)),
+            (texts.transactionSource, sourcesText(texts, transaction.sources)),
           ])
             if (value != null)
               EndLine(
@@ -682,7 +699,7 @@ class _History extends StatelessWidget {
               },
             RoadEvent(
               title: texts.transactionRecorded,
-              time: _sourceText(texts, transaction.source),
+              time: sourceText(texts, transaction.source),
             ),
           ],
         ),

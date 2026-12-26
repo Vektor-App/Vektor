@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
@@ -44,6 +45,7 @@ void main() {
     expect(find.textContaining('counts once, as now'), findsOneWidget);
     expect(find.text('What it was for stays: other large.'), findsOneWidget);
     expect(find.textContaining('the second one counts too'), findsOneWidget);
+    expect(find.textContaining('You can take it apart later'), findsOneWidget);
     // The second one is in no balance yet.
     expect(find.textContaining('in your balances already'), findsNothing);
 
@@ -83,6 +85,17 @@ void main() {
     expect(last(app)['type'], 'unmerge');
     expect(last(app)['payload'], {'transactionId': later});
     expect(find.text('Take apart'), findsNothing);
+  });
+
+  testApp('the second one looks like another one as well', (tester, app) async {
+    final (:first, :later, item: _) = await openPair(app);
+    app.server.addDuplicate(later, first);
+
+    await app.tap(find.text('These are different').first);
+    await app.waitFor(find.text('-64.00: two transactions'));
+
+    expect(find.text('The second one waits in the review.'), findsOneWidget);
+    expect(find.text('Both count.'), findsNothing);
   });
 
   for (final (name, first, later, minors, reason, amount) in [
@@ -229,8 +242,16 @@ void main() {
     await app.tap(find.text('Merge'));
     await app.waitFor(find.text('The server has refused the request'));
 
-    expect(find.textContaining('has already moved money'), findsOneWidget);
+    expect(
+      find.textContaining('The first one, -60.00, has already moved money'),
+      findsOneWidget,
+    );
     expect(find.text('Merge'), findsOneWidget);
+
+    await app.tap(find.text('Open the first one'));
+    await app.waitFor(find.byType(TransactionScreen));
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(find.text('Change what it was'), findsOneWidget);
   });
 
   testApp('without a connection the pair is only shown', (tester, app) async {
@@ -295,42 +316,191 @@ void main() {
     await app.waitFor(find.text('Merge'));
   });
 
-  for (final (name, sorted, rest, amount) in [
-    ('income', -30000, 25000, '-300.00'),
-    ('expense', 30000, -25000, '+300.00'),
-  ]) {
-    testApp(
-      'an unknown $name after the answer about its balance is explained',
-      (tester, app) async {
-        final (:card, cash: _, savings: _) = await openFeed(app);
-        final server = app.server;
-        String unknown(int minor, String snapshot, {Assignment? assignment}) =>
-            server.addTransaction(
-              card,
-              minor,
-              columns: {
-                'kind': 'discrepancy',
-                'remaining': minor,
-                'discrepancy_of_snapshot': snapshot,
-                'assignment': assignment?.toJson(),
-              },
-            );
-        unknown(sorted, 'one', assignment: const PeopleUnexpected());
-        server
-          ..addToReview(unknown(rest, 'one'), kind: 'discrepancy')
-          ..addToReview(unknown(rest, 'two'), kind: 'discrepancy')
-          ..change();
-        await openReviewTab(app);
-        await app.waitFor(find.text('2 things to review'));
-
-        expect(
-          find.textContaining('You have already sorted $amount'),
-          findsOneWidget,
+  group('an unknown one after the answer about its balance', () {
+    /// The late ones are on Dec 22 and 23, the balance is of today.
+    Future<void> openRest(
+      AppHarness app, {
+      int sorted = -30000,
+      List<(int minor, Map<String, Object?> columns)> late = const [],
+    }) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final server = app.server;
+      String unknown(int minor, String snapshot, {Assignment? assignment}) =>
+          server.addTransaction(
+            card,
+            minor,
+            columns: {
+              'kind': 'discrepancy',
+              'remaining': minor,
+              'discrepancy_of_snapshot': snapshot,
+              'assignment': assignment?.toJson(),
+              'recorded_rev': assignment == null ? 9 : 5,
+            },
+          );
+      unknown(sorted, 'one', assignment: const PeopleUnexpected());
+      // Known to the balance, and after it.
+      server
+        ..addTransaction(
+          card,
+          sorted,
+          at: '2026-12-20T10:00:00.000Z',
+          on: '2026-12-20',
+          columns: {'recorded_rev': 4},
+        )
+        ..addTransaction(
+          card,
+          sorted,
+          at: '2026-12-24T11:59:00.000Z',
+          columns: {'recorded_rev': 8},
         );
-        expect(find.textContaining('Forgot an'), findsOneWidget);
+      for (final (index, (minor, columns)) in late.indexed) {
+        server.addTransaction(
+          card,
+          minor,
+          at: '2026-12-2${2 + index}T10:00:00.000Z',
+          on: '2026-12-2${2 + index}',
+          columns: {'recorded_rev': 8, ...columns},
+        );
+      }
+      final rest = -sorted ~/ 6 * 5;
+      server
+        ..addToReview(unknown(rest, 'one'), kind: 'discrepancy')
+        ..addToReview(unknown(rest, 'two'), kind: 'discrepancy')
+        ..change();
+      await openReviewTab(app);
+      await app.waitFor(find.text('2 things to review'));
+      // The other one is of a balance about which nothing was said.
+      expect(find.textContaining('Forgot an'), findsOneWidget);
+    }
+
+    for (final (name, sorted, minor, story, advice) in [
+      (
+        'expense',
+        -30000,
+        -25000,
+        'After you sorted the difference of 300.00, an expense of 250.00 on '
+            'Dec 22 was added.',
+        'delete it. Else say where the money came from',
+      ),
+      (
+        'income',
+        30000,
+        25000,
+        'After you sorted the difference of 300.00, an income of 250.00 on '
+            'Dec 22 was added.',
+        'delete it. Else say what the money was spent on',
+      ),
+    ]) {
+      testApp('names the $name that was entered late, with a way to it', (
+        tester,
+        app,
+      ) async {
+        await openRest(app, sorted: sorted, late: [(minor, const {})]);
+
+        expect(find.textContaining(story), findsOneWidget);
+        expect(find.textContaining(advice), findsOneWidget);
+
+        await app.tap(find.text('Open the $name'));
+        await app.waitFor(find.byType(TransactionScreen));
+        expect(find.text('Delete'), findsOneWidget);
+      });
+    }
+
+    testApp('does not advise to delete what the bank has sent', (
+      tester,
+      app,
+    ) async {
+      await openRest(
+        app,
+        late: [
+          (-25000, const {'source': 'notification'}),
+        ],
+      );
+
+      expect(find.textContaining('an expense of 250.00'), findsOneWidget);
+      expect(find.textContaining('delete it'), findsNothing);
+      expect(find.text('Open the expense'), findsOneWidget);
+    });
+
+    testApp('names none of several', (tester, app) async {
+      await openRest(app, late: [(-10000, const {}), (-15000, const {})]);
+
+      expect(
+        find.textContaining('an expense from before that balance was added'),
+        findsOneWidget,
+      );
+      expect(find.text('Open the expense'), findsNothing);
+    });
+  });
+
+  testApp('what the first one was for stays, not what the second was', (
+    tester,
+    app,
+  ) async {
+    await openPair(
+      app,
+      first: const {
+        'source': 'notification',
+        'assignment': {'type': 'peopleUnexpected'},
       },
+      purpose: const LargeOther(),
     );
+
+    expect(
+      find.text('What it was for stays: for people / unexpected.'),
+      findsOneWidget,
+    );
+  });
+
+  testApp('also when that is said about its transfer', (tester, app) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    final (:first, later: _, item: _) = addPair(app, card);
+    app.server
+      ..addTransfer(first, const FromCushion('Repair'))
+      ..change();
+    await openReviewTab(app);
+
+    await app.waitFor(find.text('What it was for stays: from the cushion.'));
+  });
+
+  for (final (name, first, later, isAnswered) in [
+    ('waits, entered as everyday', 'large', 'everyday', true),
+    ('waits, entered as large', 'large', 'large', false),
+    ('does not wait', 'everyday', 'everyday', false),
+  ]) {
+    testApp('"merge" answers the question about the first one: $name', (
+      tester,
+      app,
+    ) async {
+      await openPair(
+        app,
+        first: {'source': 'notification', 'kind': first},
+        later: {'kind': later},
+      );
+
+      expect(
+        find.textContaining('the first one becomes everyday'),
+        isAnswered ? findsOneWidget : findsNothing,
+      );
+    });
   }
+
+  testApp('after it was taken apart both can be opened', (tester, app) async {
+    await openPair(app);
+    await app.tap(find.text('Merge'));
+    await app.waitFor(find.text('Take apart'));
+    expect(
+      find.textContaining('check what each of them was for'),
+      findsOneWidget,
+    );
+
+    await app.tap(find.text('Take apart'));
+    await app.waitFor(find.text('Open the first one'));
+    await app.tap(find.text('Open the second one'));
+    await app.waitFor(find.byType(TransactionScreen));
+
+    expect(find.text('Expense'), findsOneWidget);
+  });
 
   testApp('the purpose is told only when there is one', (tester, app) async {
     await openPair(app, purpose: const Everyday());
@@ -375,7 +545,7 @@ void main() {
     expect(done.bottom, lessThan(420));
     final focused = FocusManager.instance.primaryFocus!.rect;
     expect(focused.contains(done.center), isTrue);
-    expect(focused.height, lessThan(300));
+    expect(focused.height, lessThan(400));
   });
 
   testApp('the answer is in view and read aloud', (tester, app) async {

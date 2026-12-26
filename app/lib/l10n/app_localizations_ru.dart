@@ -1223,7 +1223,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get duplicateMergedText =>
-      'Она учтена один раз. Если разъединить, учтены будут обе, и вопроса больше не будет.';
+      'Она учтена один раз. Если это ошибка, разъедините её сейчас здесь или позже на странице операции. Тогда учтены будут обе, вопроса больше не будет, а на что была каждая, нужно будет проверить.';
 
   @override
   String get duplicateSeparate => 'Разъединить';
@@ -1241,12 +1241,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Учтены обе. Скажите ниже, что это была за вторая операция.';
 
   @override
-  String get duplicateMoved =>
-      'Она уже переместила деньги в накоплениях или между счетами, с той суммой, что есть сейчас. Сначала измените, на что она была, или скажите, что это разные.';
+  String duplicateMoved(String amount) {
+    return 'Первая, $amount, уже переместила деньги в накоплениях или между счетами, с этой суммой. Откройте её и выберите «Изменить, что это было», потом объедините. Или скажите, что это разные.';
+  }
 
   @override
-  String get duplicateMovedApart =>
-      'Она уже переместила деньги в накоплениях или между счетами, с той суммой, что есть сейчас. Сначала измените, на что она была.';
+  String duplicateMovedApart(String amount) {
+    return 'Она уже переместила деньги в накоплениях или между счетами, с суммой $amount. Выберите «Изменить, что это было» на её странице, потом разъедините.';
+  }
 
   @override
   String duplicatesWaiting(int count) {
@@ -1262,12 +1264,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String reviewLateExpense(String amount) {
-    return 'Вы уже разобрали $amount из разницы этого остатка. Позже добавилась трата, которая была до остатка, и вместе это больше, чем не хватало. Либо деньги правда пришли, либо та трата — часть этих $amount. Если часть и вы внесли её вручную, удалите её: тогда это исчезнет.';
+    return 'После того как вы разобрали разницу $amount, добавилась трата, которая была до того остатка. Если вы внесли её вручную и она уже входит в эти $amount, удалите её в истории счёта. Иначе скажите, откуда пришли деньги.';
   }
 
   @override
   String reviewLateIncome(String amount) {
-    return 'Вы уже разобрали $amount из разницы этого остатка. Позже добавился доход, который был до остатка, и вместе это больше, чем оказалось лишним. Либо деньги правда потрачены, либо тот доход — часть этих $amount. Если часть и вы внесли его вручную, удалите его: тогда это исчезнет.';
+    return 'После того как вы разобрали разницу $amount, добавился доход, который был до того остатка. Если вы внесли его вручную и он уже входит в эти $amount, удалите его в истории счёта. Иначе скажите, на что ушли деньги.';
   }
 
   @override
@@ -1305,6 +1307,80 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get staleHoldClosed =>
       'Ею оплачено что-то в закрытом периоде. Её можно только оставить.';
+
+  @override
+  String get duplicateMergeLater =>
+      'Разъединить можно и позже, на странице операции.';
+
+  @override
+  String get duplicateMergeAnswers =>
+      '«Объединить» ответит и на то, что это было: первая станет повседневной, как вы её внесли.';
+
+  @override
+  String get duplicateOpenFirst => 'Открыть первую';
+
+  @override
+  String get duplicateOpenSecond => 'Открыть вторую';
+
+  @override
+  String get duplicateSecondWaits => 'Вторая ждёт в разборе.';
+
+  @override
+  String get joinedTitle => 'Из чего она сложилась';
+
+  @override
+  String get joinedText =>
+      'Она учтена один раз. Если разъединить, учтены будут обе, и вопроса больше не будет. То, что сказано о ней, останется у первой записи: проверьте, на что была каждая.';
+
+  @override
+  String get joinedClosed =>
+      'С ней посчитан закрытый период, поэтому она остаётся как есть.';
+
+  @override
+  String joinedSources(String first, String last) {
+    return '$first и $last';
+  }
+
+  @override
+  String reviewLateExpenseOne(String sorted, String amount, String date) {
+    return 'После того как вы разобрали разницу $sorted, добавилась трата $amount от $date';
+  }
+
+  @override
+  String reviewLateIncomeOne(String sorted, String amount, String date) {
+    return 'После того как вы разобрали разницу $sorted, добавился доход $amount от $date';
+  }
+
+  @override
+  String reviewLateExpenseDelete(String amount) {
+    return 'Если она уже входит в эти $amount, удалите её. Иначе скажите, откуда пришли деньги.';
+  }
+
+  @override
+  String reviewLateIncomeDelete(String amount) {
+    return 'Если он уже входит в эти $amount, удалите его. Иначе скажите, на что ушли деньги.';
+  }
+
+  @override
+  String get reviewLateExpenseBank =>
+      'Вместе это больше, чем не хватало. Скажите, откуда пришла остальная часть денег.';
+
+  @override
+  String get reviewLateIncomeBank =>
+      'Вместе это больше, чем оказалось лишним. Скажите, на что ушла остальная часть денег.';
+
+  @override
+  String get reviewLateExpenseOpen => 'Открыть трату';
+
+  @override
+  String get reviewLateIncomeOpen => 'Открыть доход';
+
+  @override
+  String get staleHoldTitle => 'Что стало с этой блокировкой?';
+
+  @override
+  String get staleHoldPaid =>
+      'Если банк её отменил, платёж, который ею оплачен, снова станет неоплаченным.';
 
   @override
   String get paymentAdd => 'Добавить платёж';
@@ -2114,7 +2190,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionLockedMerged =>
-      'С ней объединены другие записи об этой же операции.';
+      'С ней объединены другие записи. Сначала разъедините их выше.';
 
   @override
   String get transactionLockedOther =>

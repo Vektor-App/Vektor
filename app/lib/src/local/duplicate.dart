@@ -46,6 +46,7 @@ class TransactionRecord {
     required this.deviceId,
     required this.holdKeptAt,
     required this.snapshotId,
+    required this.recordedRev,
   });
 
   /// Throws an [Exception] if the row cannot be read.
@@ -62,6 +63,7 @@ class TransactionRecord {
         _ => null,
       },
       snapshotId: json['discrepancy_of_snapshot'] as String?,
+      recordedRev: json['recorded_rev'] as int?,
     );
   }
 
@@ -79,6 +81,9 @@ class TransactionRecord {
 
   /// Of the balance that it is a difference of.
   final String? snapshotId;
+
+  /// Higher than that of one that was recorded before it.
+  final int? recordedRev;
 
   AccountTransaction get transaction => row.transaction;
 
@@ -198,20 +203,54 @@ AccountTransaction? sortedBefore(
       ?.transaction;
 }
 
+/// What was recorded after the balance of [sorted] and was in it: the reason of
+/// what is left with the other sign, see [sortedBefore]. Null when it is not
+/// the only one.
+AccountTransaction? lateFor(
+  AccountTransaction sorted,
+  List<AccountTransaction> counted,
+  List<TransactionRecord> records,
+) {
+  final revs = {for (final record in records) record.id: record.recordedRev};
+  final (at, rev) = (sorted.occurredAt, revs[sorted.id]);
+  if (at == null || rev == null) return null;
+
+  final late = [
+    for (final transaction in counted)
+      if (transaction.accountId == sorted.accountId &&
+          transaction.kind != TransactionKind.discrepancy &&
+          transaction.minor.sign == sorted.minor.sign &&
+          (revs[transaction.id] ?? 0) > rev &&
+          switch (transaction.occurredAt) {
+            null => transaction.occurredOn.compareTo(sorted.occurredOn) <= 0,
+            final made => !made.isAfter(at),
+          })
+        transaction,
+  ];
+
+  return late.length == 1 ? late.single : null;
+}
+
 /// The holds that the bank has not posted for a long time (UC-18), the oldest
-/// first. One that waits as a possible duplicate is asked about there.
+/// first. One of a possible duplicate that waits is asked about there.
 List<AccountTransaction> staleHoldsOf(
   List<TransactionRecord> records,
-  List<AccountTransaction> counted, {
+  List<AccountTransaction> counted,
+  List<DuplicateItem> duplicates, {
   required String accountId,
   required LocalDate today,
 }) {
   final keptAt = {for (final record in records) record.id: record.holdKeptAt};
+  final undecided = {
+    for (final item in duplicates)
+      if (item.isWaiting) item.firstId,
+  };
 
   return [
     for (final transaction in counted.reversed)
       if (transaction.accountId == accountId &&
           transaction.isHold &&
+          !undecided.contains(transaction.id) &&
           isStaleHold(
             madeOn: transaction.occurredOn,
             today: today,

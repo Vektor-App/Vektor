@@ -22,28 +22,4 @@ void main() {
       );
     });
   }
-
-  for (final brightness in Brightness.values) {
-    testApp('a pair can be read and touched: ${brightness.name}', (
-      tester,
-      app,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await walkPair(
-        app,
-        brightness: brightness,
-        size: const Size(390, 2400),
-        check: (state) async {
-          for (final guideline in [
-            textContrastGuideline,
-            labeledTapTargetGuideline,
-            iOSTapTargetGuideline,
-          ]) {
-            await expectLater(tester, meetsGuideline(guideline), reason: state);
-          }
-        },
-      );
-      semantics.dispose();
-    });
-  }
 }

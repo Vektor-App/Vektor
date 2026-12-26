@@ -76,7 +76,7 @@ class HistoryScreen extends StatelessWidget {
               all,
               transfers.data ?? const [],
               records.data ?? const [],
-              duplicates.data ?? const [],
+              duplicates.data,
             ),
           ),
         ),
@@ -90,7 +90,7 @@ class HistoryScreen extends StatelessWidget {
     List<AccountTransaction> all,
     List<Transfer> transfers,
     List<TransactionRecord> records,
-    List<DuplicateItem> duplicates,
+    List<DuplicateItem>? duplicates,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -128,13 +128,32 @@ class HistoryScreen extends StatelessWidget {
       (days[transaction.occurredOn] ??= []).add(transaction);
     }
 
-    final undecided = pairsOf(duplicates, records)
+    final undecided = pairsOf(duplicates ?? const [], records)
         .where(
           (pair) =>
               pair.item.isWaiting &&
               pair.later.transaction.accountId == account.id,
         )
         .length;
+
+    // Until they are read, a hold can be one of them.
+    final staleHolds = duplicates == null
+        ? const <AccountTransaction>[]
+        : staleHoldsOf(
+            records,
+            all,
+            duplicates,
+            accountId: account.id,
+            today: dayOf(shown.now),
+          );
+    void handleOpen(AccountTransaction transaction) => open(
+      TransactionScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        id: transaction.id,
+      ),
+    );
 
     final top = [
       BackHeader(
@@ -204,12 +223,7 @@ class HistoryScreen extends StatelessWidget {
             ),
           ),
         ),
-      for (final hold in staleHoldsOf(
-        records,
-        all,
-        accountId: account.id,
-        today: dayOf(shown.now),
-      ))
+      for (final hold in staleHolds)
         StaleHoldCard(
           key: ValueKey(hold.id),
           data: data,
@@ -217,6 +231,7 @@ class HistoryScreen extends StatelessWidget {
           currency: currency,
           today: dayOf(shown.now),
           isOffline: shown.offlineSince != null,
+          onOpen: () => handleOpen(hold),
         ),
       if (days.isEmpty && !data.isLoaded)
         WarningBlock(
@@ -233,26 +248,22 @@ class HistoryScreen extends StatelessWidget {
     ];
     final list = [
       for (final MapEntry(key: day, value: transactions) in days.entries)
-        _Day(
-          title: day == dayOf(shown.now)
-              ? texts.today
-              : dayText(context, day, today: dayOf(shown.now)),
-          transactions: transactions,
-          otherAccountOf: (transaction) =>
-              otherAccountName(transaction, all, shown.accounts),
-          purposeOf: (transaction) =>
-              transferOf(transfers, transaction)?.assignment,
-          currency: currency,
-          timeZone: timeZone,
-          onOpen: (transaction) => open(
-            TransactionScreen(
-              data: data,
-              currency: currency,
-              timeZone: timeZone,
-              id: transaction.id,
-            ),
+        // Those with a card are not here as well.
+        if (transactions.where((one) => !staleHolds.contains(one)).toList()
+            case final transactions when transactions.isNotEmpty)
+          _Day(
+            title: day == dayOf(shown.now)
+                ? texts.today
+                : dayText(context, day, today: dayOf(shown.now)),
+            transactions: transactions,
+            otherAccountOf: (transaction) =>
+                otherAccountName(transaction, all, shown.accounts),
+            purposeOf: (transaction) =>
+                transferOf(transfers, transaction)?.assignment,
+            currency: currency,
+            timeZone: timeZone,
+            onOpen: handleOpen,
           ),
-        ),
     ];
 
     return Scaffold(

@@ -324,7 +324,10 @@
 | 2026-12-25 | When the app of an unrecognized notification has a template on this device, its button is "Correct the template" and adds the text to its samples, instead of a second template of the same app | orchestrator, to be confirmed by the user | docs/ui.md |
 | 2026-12-25 | A deposit whose account the user has named ("Between own accounts") is joined only with a debit of that account; a later answer without an account keeps it, "from outside" takes it off | orchestrator, to be confirmed by the user | docs/design.md §4.1 |
 | 2026-12-25 | Until a possible duplicate is decided, the second of the two is in no list of the app, only in its card in the review; the feed and the history of its account say how many wait | orchestrator, to be confirmed by the user | design.md §4.6 |
-| 2026-12-25 | After "merge" the card stays until the user leaves the section and offers "take apart"; "these are different" cannot be undone, which is said before the answer | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-26 | A merge is taken apart on its card until the user leaves the section, and later on the page of the transaction, which shows all its records; "these are different" cannot be undone, which is said before the answer | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-26 | After a merge is taken apart, what was said about it stays with the first record, the server does not divide it: the app says so and opens both | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-26 | A transaction with others merged into it can get another purpose, as on the server; it still cannot be edited or deleted | orchestrator, to be confirmed by the user | design.md §4.6 |
+| 2026-12-26 | A stale hold with a card is not in the list of its day as well; one that waits as a possible duplicate has no card until that is decided | orchestrator, to be confirmed by the user | design.md §4.6 |
 | 2026-12-25 | The card of a hold is called "Looks like a hold and its posting", not "Hold → posting": the font of the app has no arrow | orchestrator, to be confirmed by the user | design.md §4.6 |
 
 ## Open questions
@@ -426,6 +429,8 @@
 - [ ] Phase 51: call `setWatchedPackages([])` also when the capture engine itself finds the session ended, and set the list again when the sources are back after a sign-in (to whom: orchestrator)
 - [ ] Phase 51 or 52: a caught payment that is not sent yet is not in the provisional numbers of the feed (to whom: orchestrator)
 - [ ] Phase 45: "S-18d: a transaction entered by hand becomes a duplicate after a re-run" can be tested only with its matcher (to whom: orchestrator)
+- [ ] Should the feed also warn about a hold that is not posted for a long time? Only the history of its account says it now, as spec.md UC-18 and UC-7 want (to whom: user)
+- [x] Phase 59: taking a merge apart on the page of the transaction. Closed 2026-12-26: done with phase 50; the rest of phase 59 stays there
 
 ## Out-of-project findings
 | Date | Finding | Where | Does this plan use or worsen it? | Status |
@@ -527,4 +532,4 @@
 | 43 — UC-14: review queue | in progress | step 1 is done; the results are in the row of the PR | the server has to be deployed before the apps: an older one refuses the new assignments; no migration and no new local schema; people and event expenses cannot be edited or deleted until phase 58, their purpose can be changed first | 2026-12-25 |
 | 45 — Duplicates and holds on the server | ✅ | all local commands green | S-19a without statement lines (phase 54); migration 014; no client sends the commands yet | 2026-12-25 |
 | 49 — NotificationIngest | ✅ | the app, the packages, the capture on a real server (20 tests) and S-2k and S-18 without a window (`-d flutter-tester`) are green; about 85 breaks of important lines were seen; macOS, the emulator and the server suite are left to CI | "Choose the account" waits for phase 51, "S-18d: replaced by a duplicate" for phase 45 | 2026-12-25 |
-| 50 — UC-18: duplicate and hold cards | ✅ | all local commands green, one purchase entered by hand and caught by a phone was merged and taken apart with the real server without a window; the same through the capture of notifications; about 40 breaks of important lines were seen red; the review is not done yet | no migration, no local schema; statement lines come with phase 57, "take apart" later than right after the merge with phase 59 | 2026-12-25 |
+| 50 — UC-18: duplicate and hold cards | ✅ | all local commands green, one purchase entered by hand and caught by a phone was merged and taken apart with the real server without a window; the same through the capture of notifications; about 40 breaks of important lines were seen red; the review is not done yet | no migration, no local schema; statement lines come with phase 57, "take apart" on the page of the transaction is taken from phase 59 | 2026-12-25 |

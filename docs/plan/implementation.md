@@ -1325,7 +1325,7 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `app/lib/src/ui/import/`, `ui/review/`, `ui/templates/`
 
 **Steps:**
-1. All states of row 28; "import anyway"; unparsed lines with numbers.
+1. All states of row 28; "Read it anyway"; unparsed lines with numbers.
 2. Statement template form (CSV columns, PDF regions) with preview.
 3. Check that review, plan, payout confirmation and import all use the refusal block of phase 17. Web check: PDF import, no CSP violation.
 4. `👤 user` Release: push a tag, deploy the server, then install the APK (Rules).

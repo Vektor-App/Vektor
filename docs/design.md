@@ -452,7 +452,7 @@ sequenceDiagram
         else .p7s container (S-17b)
             Note over si: unpacked and parsed without external tools
         else .p7s signature invalid (S-17c)
-            Note over si: "signature invalid"; nothing sent without "import anyway"
+            Note over si: "signature invalid"; nothing sent without "Read it anyway"
         else container expands beyond 100 MiB (S-17l)
             Note over si: "could not read the file: too large", nothing sent
         else otherwise
@@ -706,10 +706,10 @@ vektor/
 
 ### D-13: `.p7s` signature verified against the signer certificate in the container only
 **By:** user, 2026-12-08; the state `unverified` — orchestrator, 2026-12-25, to be confirmed by the user.
-**Why:** UC-16 asks only "signature invalid / import anyway"; no trust store is defined.
+**Why:** UC-16 asks only "signature invalid / Read it anyway"; no trust store is defined.
 **`valid` proves:** the content is, byte for byte, the one that was signed with the key of the certificate inside of the same file. All signers are checked, the worst result counts.
 **It does not prove:** that the bank made the file, that the certificate is genuine, not expired or not revoked, when the file was signed. The screens must not say more than "the file has not been changed since it was signed", not "from the bank".
-**Checked:** RSA (PKCS #1 v1.5) and ECDSA (P-256, P-384, P-521) with SHA-256, SHA-384 or SHA-512, with and without signed attributes. **`unverified`** with the reason, when the check is not possible: `unknownAlgorithm` (such as DSTU 4145 of Ukrainian banks, RSA-PSS, Ed25519), `weakAlgorithm` (MD5, SHA-1), `noCertificate`, `notSigned`. It needs "import anyway", like `invalid`.
+**Checked:** RSA (PKCS #1 v1.5) and ECDSA (P-256, P-384, P-521) with SHA-256, SHA-384 or SHA-512, with and without signed attributes. **`unverified`** with the reason, when the check is not possible: `unknownAlgorithm` (such as DSTU 4145 of Ukrainian banks, RSA-PSS, Ed25519), `weakAlgorithm` (MD5, SHA-1), `noCertificate`, `notSigned`. It needs "Read it anyway", like `invalid`.
 **How:** `pointycastle` 4.0.0 (MIT, publisher `bouncycastle.org`) for the signatures, `crypto` for the digests; own code (`der.dart`) only reads the structure.
 **Rejected:** chain validation to bank roots — needs a trust store per bank, outside the spec; `pkcs7` 1.0.6 — checks against trusted certificates that the app does not have; the ASN.1 reader of `pointycastle` — silently accepts values that are cut off.
 **Cost:** a self-consistently re-signed file is reported valid.
@@ -798,7 +798,7 @@ Reference: Logical diagram (frames). Physical boundaries — Physical diagram, `
 | T-S3 | Spoofing | Sign-up, admin via API, or a leaked temporary password used as a full login | TB1 | No such routes; `TempPasswordGate`; 72 h expiry; `PasswordPolicy` | `test_no_signup_or_admin_routes`, S-2e, S-2f, S-2i |
 | T-T1 | Tampering | Command references another user's ids | TB2 | `ScopedDb` on every query; pair rows by membership; foreign id → `notFound` | S-2l |
 | T-T2 | Tampering | Replayed / duplicated offline record | TB1 | `applied_commands` per command id | S-28 |
-| T-T3 | Tampering | Modified `.p7s` statement | TB3 | CMS signature check, "import anyway" required | S-17c |
+| T-T3 | Tampering | Modified `.p7s` statement | TB3 | CMS signature check, "Read it anyway" required | S-17c |
 | T-T4 | Tampering | Malformed or oversized payload | TB1 | `CommandCodec.decode` limits and validation, unknown fields rejected | `test_codec_rejects_unknown_fields_and_limits` |
 | T-R1 | Repudiation | Plan or shared record changed without trace | TB1/TB2 | Only commands write; versions and `shared_history` with author and time; `applied_commands.session_id`; `AuthLog` with trusted-proxy IP, also for wrong current passwords (`password_failed`) | S-11, S-24a, `test_auth_log_has_no_secrets`, `test_xff_ignored_from_untrusted_peer`, `test_auth_events_purged_after_90_days` |
 | T-I1 | Disclosure | Notification text reaches the server | TB3→TB1 | `RecordNotification` has no text field; `review_items` has no text column; templates carry no samples, `TemplateDraft` takes only words of the dictionary of the banks from a text, server rejects unknown template keys | S-1i, `test_save_template_payload_has_no_sample_text` (no word of the sample outside of the dictionary and no digit run of the sample in the payload), `test_code_flagged_notification_not_stored`, `test_server_rejects_template_body_with_unknown_keys` |
@@ -1028,7 +1028,7 @@ Steps of every row are in `docs/scenarios.json`; each row is one test whose name
 | S-17 | Import a statement (UC-16) | e2e | AC-99 | preview shows 97 lines and 3 unparsed with numbers; "import the rest" records 97; snapshot and import stored |
 | S-17a | ↳ PDF needs a password | unit | AC-36 | wrong: "wrong password", nothing sent; right: parsed; password never stored, asked again |
 | S-17b | ↳ .p7s container | unit | AC-37 | unpacked and parsed without external tools |
-| S-17c | ↳ .p7s signature invalid | unit | AC-98 | "signature invalid"; nothing sent without "import anyway" |
+| S-17c | ↳ .p7s signature invalid | unit | AC-98 | "signature invalid"; nothing sent without "Read it anyway" |
 | S-17d | ↳ file too large | unit | AC-154, AC-169 | 25 MB / 12,000 lines rejected before preview; exactly 20,000,000 bytes and 10,000 lines accepted |
 | S-17e | ↳ file not recognized or corrupted | unit | — | "could not read the file: <reason>", nothing sent |
 | S-17f | ↳ same file again or an overlapping statement | integration | AC-38, AC-158 | same file: "already imported on <date>"; overlap adds only new lines; identity without ids by account, date, amount, description, occurrence; re-issued description -> candidate; the same bank id on two accounts: both recorded |

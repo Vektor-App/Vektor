@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vektor_app/src/import/file_access.dart';
 
-/// A phone that keeps a copy of a picked file until it is told to delete it.
+/// Keeps a copy of a picked file until it is told to delete it.
 class _Phone extends FilePickerPlatform {
   final Uint8List content = Uint8List(10);
   var copies = 0;
@@ -68,25 +68,61 @@ void main() {
   setUp(() {
     final before = FilePickerPlatform.instance;
     FilePickerPlatform.instance = phone = _Phone();
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() {
       FilePickerPlatform.instance = before;
       debugDefaultTargetPlatformOverride = null;
     });
   });
 
-  test('on Android nothing of a file is left after the reading', () async {
-    final file = await files.pick(const ['json']);
-    expect(phone.copies, 1);
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    group('on ${platform.name} nothing of a file is left', () {
+      setUp(() => debugDefaultTargetPlatformOverride = platform);
 
-    expect(await file!.read(maxBytes: 10), phone.content);
-    expect(phone.copies, 0);
-  });
+      test('after the reading', () async {
+        final file = await files.pick(const ['json']);
+        expect(phone.copies, 1);
 
-  test('nor of one that is too large', () async {
-    final file = await files.pick(const ['json']);
+        expect(await file!.read(maxBytes: 10), phone.content);
+        expect(phone.copies, 0);
+      });
 
-    await expectLater(file!.read(maxBytes: 9), throwsA(isA<FileTooLarge>()));
-    expect(phone.copies, 0);
-  });
+      test('when it is too large', () async {
+        final file = await files.pick(const ['json']);
+
+        await expectLater(
+          file!.read(maxBytes: 9),
+          throwsA(isA<FileTooLarge>()),
+        );
+        expect(phone.copies, 0);
+      });
+
+      test('when it is not read', () async {
+        final file = await files.pick(const ['json']);
+
+        await file!.discard();
+        expect(phone.copies, 0);
+      });
+
+      test('after a session', () async {
+        await files.pick(const ['json']);
+
+        await files.deleteCopies();
+        expect(phone.copies, 0);
+      });
+    });
+  }
+
+  for (final platform in [
+    TargetPlatform.macOS,
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  ]) {
+    test('on ${platform.name} the file itself is read', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      final file = await files.pick(const ['json']);
+
+      await file!.read(maxBytes: 10);
+      expect(phone.copies, 1);
+    });
+  }
 }

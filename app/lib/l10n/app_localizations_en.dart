@@ -5656,4 +5656,481 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sourcesAccessLeftText =>
       'Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.';
+
+  @override
+  String get statementTitle => 'Import a statement';
+
+  @override
+  String get statementEntryText => 'Transactions from a file of your bank';
+
+  @override
+  String get statementChoose => 'Choose the file from your bank';
+
+  @override
+  String get statementFormats =>
+      'CSV, PDF, PDF with attachments or a signed .p7s file. At most 20 MB and 10,000 lines.';
+
+  @override
+  String get statementAccount => 'Transactions go to the account';
+
+  @override
+  String get statementChooseFile => 'Choose a file';
+
+  @override
+  String get statementPrivacy => 'The file stays on this device';
+
+  @override
+  String get statementPrivacyText =>
+      'Only transactions with their whole texts, the balance and the file name go to the server. There can be names and account numbers in them.';
+
+  @override
+  String get statementBefore => 'Imported before';
+
+  @override
+  String statementLines(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$date, $_temp0';
+  }
+
+  @override
+  String get statementOffline => 'Import works when the connection is back.';
+
+  @override
+  String get statementChange => 'Change';
+
+  @override
+  String get statementChangeSpoken => 'Choose another file';
+
+  @override
+  String get statementReading => 'Reading the file';
+
+  @override
+  String get statementReadingText => 'A large file can take up to a minute.';
+
+  @override
+  String get statementCancel => 'Cancel';
+
+  @override
+  String get statementPassword => 'Password of the file';
+
+  @override
+  String get statementPasswordHint =>
+      'It is not saved: you enter it for each import.';
+
+  @override
+  String get statementPasswordWrong => 'Wrong password. Nothing was recorded.';
+
+  @override
+  String get statementPasswordMissing => 'Enter the password.';
+
+  @override
+  String get statementPasswordOpen => 'Open the file';
+
+  @override
+  String get statementNoTemplate => 'No template fits this file';
+
+  @override
+  String get statementNoTemplateText => 'Choose the one to read it with.';
+
+  @override
+  String get statementNoTemplates =>
+      'A template says in which column the date, the amount and the name are. You have none for statements yet.';
+
+  @override
+  String get statementTooLarge =>
+      'File too large: at most 20 MB and 10,000 lines, export a shorter period';
+
+  @override
+  String get statementNothing => 'Nothing was recorded.';
+
+  @override
+  String statementUnreadable(String reason) {
+    return 'Could not read the file: $reason';
+  }
+
+  @override
+  String get statementReasonTooLarge => 'there is too much inside it';
+
+  @override
+  String get statementReasonTimeout => 'it takes too long';
+
+  @override
+  String get statementReasonDamaged => 'it is damaged';
+
+  @override
+  String get statementReasonFailed => 'the app could not open it';
+
+  @override
+  String get statementReasonProtection =>
+      'the app does not know this kind of protection';
+
+  @override
+  String get statementReasonNoContent =>
+      'there is a signature in it, but no statement';
+
+  @override
+  String get statementReasonTemplate => 'the template is for another file';
+
+  @override
+  String statementAlready(String date) {
+    return 'This file was already imported on $date';
+  }
+
+  @override
+  String get statementAlreadyText => 'No new transactions will appear.';
+
+  @override
+  String get statementSignature => 'Signature invalid';
+
+  @override
+  String get statementSignatureText =>
+      'The file may have been changed after the bank signed it.';
+
+  @override
+  String get statementUnverified => 'The signature cannot be checked';
+
+  @override
+  String get statementSignatureUnknown =>
+      'The app does not know this kind of signature.';
+
+  @override
+  String get statementSignatureWeak =>
+      'It is of an old kind that can be forged.';
+
+  @override
+  String get statementSignatureNobody =>
+      'The file does not say whose signature it is.';
+
+  @override
+  String get statementSignatureNone =>
+      'The file looks like a signed one, but nobody has signed it.';
+
+  @override
+  String get statementAnyway => 'Read it anyway';
+
+  @override
+  String get statementCheck => 'Check the statement';
+
+  @override
+  String get statementChecking => 'Checking';
+
+  @override
+  String statementRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'lines read',
+      one: 'line read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementUnread => 'not read';
+
+  @override
+  String statementPeriod(String account, String from, String to) {
+    return '$account, $from to $to';
+  }
+
+  @override
+  String statementTotal(String amount) {
+    return 'New ones add up to $amount';
+  }
+
+  @override
+  String statementNew(int count) {
+    return 'New $count';
+  }
+
+  @override
+  String statementNewNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'They will be recorded. $count of them will wait in “Review”.',
+      one: 'They will be recorded. 1 of them will wait in “Review”.',
+      zero: 'They will be recorded.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementNoNew => 'There is nothing new in the file.';
+
+  @override
+  String statementKnown(int count) {
+    return 'Known $count';
+  }
+
+  @override
+  String get statementKnownNote =>
+      'They were recorded before and will not be added again.';
+
+  @override
+  String statementSame(int count) {
+    return 'Same? $count';
+  }
+
+  @override
+  String get statementSameNote =>
+      'They look like transactions that you have already. After the import say in “Review” whether they are the same.';
+
+  @override
+  String statementHold(int count) {
+    return 'Was on hold $count';
+  }
+
+  @override
+  String get statementHoldNote =>
+      'The bank held this money before and has posted it now. After the import say in “Review” whether it is the same.';
+
+  @override
+  String statementMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementLeftOut => 'Not read, will be left out';
+
+  @override
+  String statementLine(int number, String reason) {
+    return 'line $number: $reason';
+  }
+
+  @override
+  String get statementLineNoAmount => 'no amount';
+
+  @override
+  String get statementLineZero => 'the amount is 0';
+
+  @override
+  String get statementLineCurrency => 'another currency';
+
+  @override
+  String get statementLineNoDate => 'date not recognized';
+
+  @override
+  String get statementLineCells =>
+      'the columns have moved, so the amount is not clear';
+
+  @override
+  String get statementLineBalance =>
+      'the balance after it does not match, the amount can be wrong';
+
+  @override
+  String get statementLineFuture => 'the date is in the future';
+
+  @override
+  String statementBalance(String date, String amount) {
+    return 'Balance at the end of $date: $amount';
+  }
+
+  @override
+  String get statementBalanceNote =>
+      'If it is the newest balance of the account, the app counts from it. A difference that it cannot explain goes to everyday spending, a large one to “Review”.';
+
+  @override
+  String get statementNoBalance => 'There is no balance in the file';
+
+  @override
+  String get statementNoBalanceNote =>
+      'What is on the account changes only by new transactions that are later than its last balance.';
+
+  @override
+  String get statementImport => 'Import';
+
+  @override
+  String get statementImportRest => 'Import the rest';
+
+  @override
+  String get statementImporting => 'Importing';
+
+  @override
+  String get statementMaybe =>
+      'The statement may have been imported already. Try again: nothing will be recorded twice.';
+
+  @override
+  String get statementLeave => 'The statement may have been imported already';
+
+  @override
+  String get statementLeaveText =>
+      'When there is a connection, look for the file in “Imported before”.';
+
+  @override
+  String get statementEmpty => 'Nothing to import';
+
+  @override
+  String get statementEmptyText =>
+      'The template has found no transactions in this file.';
+
+  @override
+  String get statementAllIncome => 'Every amount is an income';
+
+  @override
+  String get statementAllIncomeText =>
+      'If something was spent here, the template reads the file wrongly: do not import it.';
+
+  @override
+  String statementStatus(String name) {
+    return 'The file has the column “$name”';
+  }
+
+  @override
+  String get statementStatusText =>
+      'The app does not look at it: every line is imported as a finished transaction. Check that none of them was declined or is still waiting.';
+
+  @override
+  String get statementOthers => 'There are several statements in the file';
+
+  @override
+  String get statementOthersText => 'Only the first one was read.';
+
+  @override
+  String get statementNoYear => 'The dates in the file have no year';
+
+  @override
+  String get statementNoYearText =>
+      'The app takes the last year that fits. If the statement is older, do not import it.';
+
+  @override
+  String get statementDone => 'Import finished';
+
+  @override
+  String statementRecorded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions recorded',
+      one: '1 transaction recorded',
+      zero: 'No new transactions',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementKnownDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count were known already.',
+      one: '1 was known already.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statementDoneText => 'You see them in the history of the account.';
+
+  @override
+  String statementReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions to review',
+      one: '1 transaction to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementReviewSame(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count possible duplicates to review',
+      one: '1 possible duplicate to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementReviewHold(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count holds and their postings to review',
+      one: '1 hold and its posting to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statementBalanceOn(String date) {
+    return 'Balance on $date';
+  }
+
+  @override
+  String get statementUnreadLines => 'Lines not read';
+
+  @override
+  String get statementToFeed => 'To the feed';
+
+  @override
+  String get statementAgain => 'Import another file';
+
+  @override
+  String statementSizeKb(int size) {
+    return '$size KB';
+  }
+
+  @override
+  String statementSizeMb(int size) {
+    return '$size MB';
+  }
+
+  @override
+  String get statementSaved => 'What the server saves with the import';
+
+  @override
+  String statementSavedText(String name) {
+    return 'The texts of the lines that were read, also with names and account numbers, the numbers that the bank gives them, the balance, the file name “$name”, the first and the last day, the number of lines, and a fingerprint of the file, by which the same file is known again. The file itself is not sent.';
+  }
+
+  @override
+  String get statementLeaveTitle => 'Leave the import?';
+
+  @override
+  String get statementLeftOutText =>
+      'If these are transactions, enter them by hand.';
+
+  @override
+  String statementBalanceNew(String now, String amount, String date) {
+    return 'Now the account has $now. After the import the app counts from $amount at the end of $date. A difference that it cannot explain goes to everyday spending, a large one to “Review”.';
+  }
+
+  @override
+  String statementBalanceOld(String now) {
+    return 'The account has a newer balance, so the import does not change it: $now.';
+  }
+
+  @override
+  String statementBalanceKept(String now) {
+    return 'The import does not change the balance of the account: $now.';
+  }
+
+  @override
+  String statementBalanceLater(String now, String date) {
+    return 'Now the account has $now. Only the new transactions after $date change it.';
+  }
+
+  @override
+  String get statementWasLeftOut => 'Not read and not imported';
+
+  @override
+  String get statementUnchecked => 'The statement is not checked yet';
+
+  @override
+  String get statementUncheckedText =>
+      'Press “Try again” to see what is new in it.';
 }

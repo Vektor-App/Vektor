@@ -20,8 +20,11 @@ abstract interface class FileAccess {
 abstract interface class PickedFile {
   String get name;
 
-  /// Throws [FileTooLarge].
+  /// Throws [FileTooLarge]. Only once: the copy of the system is deleted then.
   Future<Uint8List> read({required int maxBytes});
+
+  /// Instead of [read]: deletes the copy.
+  Future<void> discard();
 }
 
 class FileTooLarge implements Exception {
@@ -58,10 +61,13 @@ class PlatformFileAccess implements FileAccess {
     return kIsWeb || place != null;
   }
 
-  /// Only Android copies a picked file, into the cache of the app.
+  /// Android copies a picked file into the cache of the app, iOS into its
+  /// temporary directory. The others give the file itself.
   @override
   Future<void> deleteCopies() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
       await FilePicker.clearTemporaryFiles();
     }
   }
@@ -75,6 +81,9 @@ class _PlatformPickedFile implements PickedFile {
 
   @override
   String get name => _file.name;
+
+  @override
+  Future<void> discard() => _deleteCopies();
 
   @override
   Future<Uint8List> read({required int maxBytes}) async {

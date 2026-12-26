@@ -87,6 +87,12 @@ class FakeServer {
   /// The days of the imports, by the hash of the file.
   final imports = <String, DateTime>{};
 
+  /// The rows of the imports.
+  final importRows = <Map<String, Object?>>[];
+
+  /// What an import does with the line of a number. Any other one is new.
+  final lineStatuses = <int, ({ImportLineStatus status, bool isForReview})>{};
+
   /// By the id of the account, in minor units.
   final balances = <String, int>{};
 
@@ -1015,6 +1021,8 @@ class FakeServer {
           _upsert('templates', id, row),
         for (final row in notificationSources)
           _upsert('notification_sources', row['id']! as String, row),
+        for (final row in importRows)
+          _upsert('imports', row['id']! as String, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
@@ -1567,9 +1575,20 @@ class FakeServer {
 
         return null;
       case 'importStatement':
-        final ImportRequest(:accountId, :fileHash, :lines) = statements.last;
+        final ImportRequest(:accountId, :fileName, :fileHash, :lines) =
+            statements.last;
         imports[fileHash] = DateTime.utc(2026, 12, 24, 12);
+        importRows.add({
+          'id': id,
+          'file_name': fileName,
+          'line_count': lines.length,
+          'imported_at': '2026-12-24T12:00:00.000Z',
+        });
         for (final line in lines) {
+          if (lineStatuses[line.lineNo]?.status == ImportLineStatus.known) {
+            continue;
+          }
+
           addTransaction(
             accountId,
             line.amount.minor,
@@ -1606,9 +1625,9 @@ class FakeServer {
           (
             lineNo: line.lineNo,
             status: importedAt == null
-                ? ImportLineStatus.added
+                ? lineStatuses[line.lineNo]?.status ?? ImportLineStatus.added
                 : ImportLineStatus.known,
-            isForReview: false,
+            isForReview: lineStatuses[line.lineNo]?.isForReview ?? false,
           ),
       ],
       total: request.lines.fold(

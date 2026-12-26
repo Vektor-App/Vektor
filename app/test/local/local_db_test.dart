@@ -891,6 +891,28 @@ void main() {
       expect(await db.select(db.sessions).get(), isEmpty);
     });
 
+    /// A text that waits on the device, the server does not have it.
+    Future<void> catchText() async {
+      final db = await openFile();
+      await db.saveOriginal(original('a', clock.now()), testCommand(0));
+      await db.close();
+    }
+
+    test('from the version without the imports', () async {
+      await fill();
+      await catchText();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE imports')
+        ..execute('PRAGMA user_version = 14')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      expect(await db.select(db.imports).get(), isEmpty);
+      expect(await db.watchOriginals(from: clock.now()).first, hasLength(1));
+    });
+
     test('from the version without the notifications', () async {
       await fill();
       sqlite3.open(file.path)
@@ -909,7 +931,9 @@ void main() {
 
     test('from the version that only counted the dropped texts', () async {
       await fill();
+      await catchText();
       sqlite3.open(file.path)
+        ..execute('DROP TABLE imports')
         ..execute('DROP TABLE dropped_notifications')
         ..execute(
           'CREATE TABLE dropped_texts (package TEXT, day TEXT, count INTEGER)',
@@ -920,6 +944,8 @@ void main() {
       final db = await openFile();
 
       await expectUpgraded(db);
+      expect(await db.select(db.imports).get(), isEmpty);
+      expect(await db.watchOriginals(from: clock.now()).first, hasLength(1));
       await db.saveDropped(original('a', clock.now()), LocalDate(2026, 12, 24));
       expect(await db.watchDroppedCounts().first, hasLength(1));
       expect(

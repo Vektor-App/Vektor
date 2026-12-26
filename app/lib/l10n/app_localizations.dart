@@ -9242,6 +9242,684 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Without chosen apps nothing is read. To take the access back, switch Vektor off in the list on the phone.'**
   String get sourcesAccessLeftText;
+
+  /// No description provided for @statementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a statement'**
+  String get statementTitle;
+
+  /// No description provided for @statementEntryText.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions from a file of your bank'**
+  String get statementEntryText;
+
+  /// No description provided for @statementChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the file from your bank'**
+  String get statementChoose;
+
+  /// No description provided for @statementFormats.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV, PDF, PDF with attachments or a signed .p7s file. At most 20 MB and 10,000 lines.'**
+  String get statementFormats;
+
+  /// No description provided for @statementAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions go to the account'**
+  String get statementAccount;
+
+  /// No description provided for @statementChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get statementChooseFile;
+
+  /// No description provided for @statementPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'The file stays on this device'**
+  String get statementPrivacy;
+
+  /// No description provided for @statementPrivacyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only transactions with their whole texts, the balance and the file name go to the server. There can be names and account numbers in them.'**
+  String get statementPrivacyText;
+
+  /// No description provided for @statementBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported before'**
+  String get statementBefore;
+
+  /// No description provided for @statementLines.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {count, plural, =1{1 line} other{{count} lines}}'**
+  String statementLines(String date, int count);
+
+  /// No description provided for @statementOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Import works when the connection is back.'**
+  String get statementOffline;
+
+  /// No description provided for @statementChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get statementChange;
+
+  /// No description provided for @statementChangeSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get statementChangeSpoken;
+
+  /// No description provided for @statementReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the file'**
+  String get statementReading;
+
+  /// No description provided for @statementReadingText.
+  ///
+  /// In en, this message translates to:
+  /// **'A large file can take up to a minute.'**
+  String get statementReadingText;
+
+  /// No description provided for @statementCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get statementCancel;
+
+  /// No description provided for @statementPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password of the file'**
+  String get statementPassword;
+
+  /// No description provided for @statementPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not saved: you enter it for each import.'**
+  String get statementPasswordHint;
+
+  /// No description provided for @statementPasswordWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Nothing was recorded.'**
+  String get statementPasswordWrong;
+
+  /// No description provided for @statementPasswordMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password.'**
+  String get statementPasswordMissing;
+
+  /// No description provided for @statementPasswordOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the file'**
+  String get statementPasswordOpen;
+
+  /// No description provided for @statementNoTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'No template fits this file'**
+  String get statementNoTemplate;
+
+  /// No description provided for @statementNoTemplateText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the one to read it with.'**
+  String get statementNoTemplateText;
+
+  /// No description provided for @statementNoTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'A template says in which column the date, the amount and the name are. You have none for statements yet.'**
+  String get statementNoTemplates;
+
+  /// No description provided for @statementTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File too large: at most 20 MB and 10,000 lines, export a shorter period'**
+  String get statementTooLarge;
+
+  /// No description provided for @statementNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was recorded.'**
+  String get statementNothing;
+
+  /// No description provided for @statementUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the file: {reason}'**
+  String statementUnreadable(String reason);
+
+  /// No description provided for @statementReasonTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'there is too much inside it'**
+  String get statementReasonTooLarge;
+
+  /// No description provided for @statementReasonTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'it takes too long'**
+  String get statementReasonTimeout;
+
+  /// No description provided for @statementReasonDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'it is damaged'**
+  String get statementReasonDamaged;
+
+  /// No description provided for @statementReasonFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'the app could not open it'**
+  String get statementReasonFailed;
+
+  /// No description provided for @statementReasonProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'the app does not know this kind of protection'**
+  String get statementReasonProtection;
+
+  /// No description provided for @statementReasonNoContent.
+  ///
+  /// In en, this message translates to:
+  /// **'there is a signature in it, but no statement'**
+  String get statementReasonNoContent;
+
+  /// No description provided for @statementReasonTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'the template is for another file'**
+  String get statementReasonTemplate;
+
+  /// No description provided for @statementAlready.
+  ///
+  /// In en, this message translates to:
+  /// **'This file was already imported on {date}'**
+  String statementAlready(String date);
+
+  /// No description provided for @statementAlreadyText.
+  ///
+  /// In en, this message translates to:
+  /// **'No new transactions will appear.'**
+  String get statementAlreadyText;
+
+  /// No description provided for @statementSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature invalid'**
+  String get statementSignature;
+
+  /// No description provided for @statementSignatureText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file may have been changed after the bank signed it.'**
+  String get statementSignatureText;
+
+  /// No description provided for @statementUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'The signature cannot be checked'**
+  String get statementUnverified;
+
+  /// No description provided for @statementSignatureUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The app does not know this kind of signature.'**
+  String get statementSignatureUnknown;
+
+  /// No description provided for @statementSignatureWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'It is of an old kind that can be forged.'**
+  String get statementSignatureWeak;
+
+  /// No description provided for @statementSignatureNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'The file does not say whose signature it is.'**
+  String get statementSignatureNobody;
+
+  /// No description provided for @statementSignatureNone.
+  ///
+  /// In en, this message translates to:
+  /// **'The file looks like a signed one, but nobody has signed it.'**
+  String get statementSignatureNone;
+
+  /// No description provided for @statementAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Read it anyway'**
+  String get statementAnyway;
+
+  /// No description provided for @statementCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the statement'**
+  String get statementCheck;
+
+  /// No description provided for @statementChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get statementChecking;
+
+  /// No description provided for @statementRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{line read} other{lines read}}'**
+  String statementRead(int count);
+
+  /// No description provided for @statementUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'not read'**
+  String get statementUnread;
+
+  /// No description provided for @statementPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}, {from} to {to}'**
+  String statementPeriod(String account, String from, String to);
+
+  /// No description provided for @statementTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'New ones add up to {amount}'**
+  String statementTotal(String amount);
+
+  /// No description provided for @statementNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New {count}'**
+  String statementNew(int count);
+
+  /// No description provided for @statementNewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{They will be recorded.} =1{They will be recorded. 1 of them will wait in “Review”.} other{They will be recorded. {count} of them will wait in “Review”.}}'**
+  String statementNewNote(int count);
+
+  /// No description provided for @statementNoNew.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing new in the file.'**
+  String get statementNoNew;
+
+  /// No description provided for @statementKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Known {count}'**
+  String statementKnown(int count);
+
+  /// No description provided for @statementKnownNote.
+  ///
+  /// In en, this message translates to:
+  /// **'They were recorded before and will not be added again.'**
+  String get statementKnownNote;
+
+  /// No description provided for @statementSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same? {count}'**
+  String statementSame(int count);
+
+  /// No description provided for @statementSameNote.
+  ///
+  /// In en, this message translates to:
+  /// **'They look like transactions that you have already. After the import say in “Review” whether they are the same.'**
+  String get statementSameNote;
+
+  /// No description provided for @statementHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Was on hold {count}'**
+  String statementHold(int count);
+
+  /// No description provided for @statementHoldNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank held this money before and has posted it now. After the import say in “Review” whether it is the same.'**
+  String get statementHoldNote;
+
+  /// No description provided for @statementMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{Show {count} more}}'**
+  String statementMore(int count);
+
+  /// No description provided for @statementLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read, will be left out'**
+  String get statementLeftOut;
+
+  /// No description provided for @statementLine.
+  ///
+  /// In en, this message translates to:
+  /// **'line {number}: {reason}'**
+  String statementLine(int number, String reason);
+
+  /// No description provided for @statementLineNoAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'no amount'**
+  String get statementLineNoAmount;
+
+  /// No description provided for @statementLineZero.
+  ///
+  /// In en, this message translates to:
+  /// **'the amount is 0'**
+  String get statementLineZero;
+
+  /// No description provided for @statementLineCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'another currency'**
+  String get statementLineCurrency;
+
+  /// No description provided for @statementLineNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'date not recognized'**
+  String get statementLineNoDate;
+
+  /// No description provided for @statementLineCells.
+  ///
+  /// In en, this message translates to:
+  /// **'the columns have moved, so the amount is not clear'**
+  String get statementLineCells;
+
+  /// No description provided for @statementLineBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'the balance after it does not match, the amount can be wrong'**
+  String get statementLineBalance;
+
+  /// No description provided for @statementLineFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'the date is in the future'**
+  String get statementLineFuture;
+
+  /// No description provided for @statementBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance at the end of {date}: {amount}'**
+  String statementBalance(String date, String amount);
+
+  /// No description provided for @statementBalanceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'If it is the newest balance of the account, the app counts from it. A difference that it cannot explain goes to everyday spending, a large one to “Review”.'**
+  String get statementBalanceNote;
+
+  /// No description provided for @statementNoBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no balance in the file'**
+  String get statementNoBalance;
+
+  /// No description provided for @statementNoBalanceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'What is on the account changes only by new transactions that are later than its last balance.'**
+  String get statementNoBalanceNote;
+
+  /// No description provided for @statementImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get statementImport;
+
+  /// No description provided for @statementImportRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Import the rest'**
+  String get statementImportRest;
+
+  /// No description provided for @statementImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing'**
+  String get statementImporting;
+
+  /// No description provided for @statementMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'The statement may have been imported already. Try again: nothing will be recorded twice.'**
+  String get statementMaybe;
+
+  /// No description provided for @statementLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'The statement may have been imported already'**
+  String get statementLeave;
+
+  /// No description provided for @statementLeaveText.
+  ///
+  /// In en, this message translates to:
+  /// **'When there is a connection, look for the file in “Imported before”.'**
+  String get statementLeaveText;
+
+  /// No description provided for @statementEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to import'**
+  String get statementEmpty;
+
+  /// No description provided for @statementEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'The template has found no transactions in this file.'**
+  String get statementEmptyText;
+
+  /// No description provided for @statementAllIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Every amount is an income'**
+  String get statementAllIncome;
+
+  /// No description provided for @statementAllIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'If something was spent here, the template reads the file wrongly: do not import it.'**
+  String get statementAllIncomeText;
+
+  /// No description provided for @statementStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has the column “{name}”'**
+  String statementStatus(String name);
+
+  /// No description provided for @statementStatusText.
+  ///
+  /// In en, this message translates to:
+  /// **'The app does not look at it: every line is imported as a finished transaction. Check that none of them was declined or is still waiting.'**
+  String get statementStatusText;
+
+  /// No description provided for @statementOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'There are several statements in the file'**
+  String get statementOthers;
+
+  /// No description provided for @statementOthersText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first one was read.'**
+  String get statementOthersText;
+
+  /// No description provided for @statementNoYear.
+  ///
+  /// In en, this message translates to:
+  /// **'The dates in the file have no year'**
+  String get statementNoYear;
+
+  /// No description provided for @statementNoYearText.
+  ///
+  /// In en, this message translates to:
+  /// **'The app takes the last year that fits. If the statement is older, do not import it.'**
+  String get statementNoYearText;
+
+  /// No description provided for @statementDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Import finished'**
+  String get statementDone;
+
+  /// No description provided for @statementRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new transactions} =1{1 transaction recorded} other{{count} transactions recorded}}'**
+  String statementRecorded(int count);
+
+  /// No description provided for @statementKnownDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 was known already.} other{{count} were known already.}}'**
+  String statementKnownDone(int count);
+
+  /// No description provided for @statementDoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'You see them in the history of the account.'**
+  String get statementDoneText;
+
+  /// No description provided for @statementReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction to review} other{{count} transactions to review}}'**
+  String statementReview(int count);
+
+  /// No description provided for @statementReviewSame.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 possible duplicate to review} other{{count} possible duplicates to review}}'**
+  String statementReviewSame(int count);
+
+  /// No description provided for @statementReviewHold.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hold and its posting to review} other{{count} holds and their postings to review}}'**
+  String statementReviewHold(int count);
+
+  /// No description provided for @statementBalanceOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance on {date}'**
+  String statementBalanceOn(String date);
+
+  /// No description provided for @statementUnreadLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines not read'**
+  String get statementUnreadLines;
+
+  /// No description provided for @statementToFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'To the feed'**
+  String get statementToFeed;
+
+  /// No description provided for @statementAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Import another file'**
+  String get statementAgain;
+
+  /// No description provided for @statementSizeKb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String statementSizeKb(int size);
+
+  /// No description provided for @statementSizeMb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String statementSizeMb(int size);
+
+  /// No description provided for @statementSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server saves with the import'**
+  String get statementSaved;
+
+  /// No description provided for @statementSavedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The texts of the lines that were read, also with names and account numbers, the numbers that the bank gives them, the balance, the file name “{name}”, the first and the last day, the number of lines, and a fingerprint of the file, by which the same file is known again. The file itself is not sent.'**
+  String statementSavedText(String name);
+
+  /// No description provided for @statementLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the import?'**
+  String get statementLeaveTitle;
+
+  /// No description provided for @statementLeftOutText.
+  ///
+  /// In en, this message translates to:
+  /// **'If these are transactions, enter them by hand.'**
+  String get statementLeftOutText;
+
+  /// No description provided for @statementBalanceNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Now the account has {now}. After the import the app counts from {amount} at the end of {date}. A difference that it cannot explain goes to everyday spending, a large one to “Review”.'**
+  String statementBalanceNew(String now, String amount, String date);
+
+  /// No description provided for @statementBalanceOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The account has a newer balance, so the import does not change it: {now}.'**
+  String statementBalanceOld(String now);
+
+  /// No description provided for @statementBalanceKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The import does not change the balance of the account: {now}.'**
+  String statementBalanceKept(String now);
+
+  /// No description provided for @statementBalanceLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Now the account has {now}. Only the new transactions after {date} change it.'**
+  String statementBalanceLater(String now, String date);
+
+  /// No description provided for @statementWasLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read and not imported'**
+  String get statementWasLeftOut;
+
+  /// No description provided for @statementUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'The statement is not checked yet'**
+  String get statementUnchecked;
+
+  /// No description provided for @statementUncheckedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Press “Try again” to see what is new in it.'**
+  String get statementUncheckedText;
 }
 
 class _AppLocalizationsDelegate

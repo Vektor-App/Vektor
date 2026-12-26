@@ -83,6 +83,9 @@ class Templates extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class NotificationSources extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Imports extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -214,6 +217,7 @@ const _start = (rev: 0, lastSyncAt: null);
     ReviewItems,
     Templates,
     NotificationSources,
+    Imports,
     FeedCache,
     SyncState,
     Outbox,
@@ -282,6 +286,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       reviewItems,
       templates,
       notificationSources,
+      imports,
     ])
       table.actualTableName: table,
   };
@@ -297,7 +302,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

@@ -252,6 +252,107 @@ void main() {
         .timeout(_answerTimeout);
   });
 
+  test('S-28c: offline an expense by hand is sent later, a payout, a plan, a '
+      'review and an import are refused and change nothing', () async {
+    final card = await createAccount();
+    final eur = currencies['EUR']!;
+    CommandId id() => CommandId.random(server.random);
+    final setup = await device(deviceA);
+    await setup.engine.record(
+      RecordTransaction(
+        id(),
+        accountId: card,
+        amount: Money(-5000, eur),
+        occurredAt: server.clock.now(),
+        intent: EntryIntent.review,
+      ),
+    );
+    await setup.engine.flush();
+    final day = LocalDate.parse(
+      server.clock.now().toIso8601String().substring(0, 10),
+    );
+    final transactionId =
+        (await server.rows(
+              "SELECT id::text FROM transactions WHERE amount = -5000",
+            )).single.single!
+            as String;
+
+    final network = _Network(client);
+    final phone = await device(deviceA, network: network);
+    final pauses = _Pauses();
+    unawaited(pauses.run(phone.engine.run));
+    await waits.waitFor(1);
+    network.isOnline = false;
+    server.clock.advance(_maxWait);
+    waits.fire();
+    await phone.engine.status
+        .firstWhere((status) => !status.online)
+        .timeout(_answerTimeout);
+    Future<Object?> state() async => (await server.rows('''
+      SELECT (SELECT rev FROM users), (SELECT count(*) FROM applied_commands),
+        (SELECT count(*) FROM transactions), (SELECT count(*) FROM imports)
+    ''')).single;
+    final before = '${await state()}';
+
+    for (final command in [
+      ConfirmPayout(
+        id(),
+        expectedDate: day,
+        amount: Money(162020, eur),
+        actualDate: day,
+        closingMarks: const [],
+      ),
+      AddPlanItem(
+        id(),
+        data: PeopleLine(Money(30000, eur)),
+        effectiveFrom: day,
+      ),
+      Assign(
+        id(),
+        transactionId: transactionId,
+        assignment: const LargeOther(),
+        expectStatus: ExpectedStatus.waiting,
+      ),
+      ImportStatement(
+        id(),
+        ImportRequest(
+          accountId: card,
+          fileName: 'december.csv',
+          fileHash: 'a' * 64,
+          period: (from: day, to: day),
+          lines: [
+            ImportLine(
+              lineNo: 2,
+              amount: Money(-2360, eur),
+              occurredOn: day,
+              statementLine: 'Grocery store',
+            ),
+          ],
+          templateId: id().value,
+        ),
+      ),
+    ]) {
+      await expectLater(
+        phone.engine.submit(command),
+        throwsA(isA<ConnectionNeeded>()),
+        reason: '${command.runtimeType}',
+      );
+    }
+    expect(network.commands, isEmpty);
+    expect(phone.store.outbox, isEmpty);
+
+    await phone.engine.record(expense(card, 30));
+    expect(phone.store.outbox, hasLength(1));
+    expect('${await state()}', before);
+
+    network.isOnline = true;
+    pauses.end();
+    await phone.engine.status
+        .firstWhere((_) => phone.store.outbox.isEmpty)
+        .timeout(_answerTimeout);
+    expect(await amounts(), [30, 5000]);
+  });
+
   test('S-28a: only a device offline for more than 30 days says how many '
       'records were sent', () async {
     final card = await createAccount();

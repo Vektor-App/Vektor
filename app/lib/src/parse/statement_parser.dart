@@ -40,6 +40,7 @@ class ParsedStatement {
     required this.unparsed,
     required this.period,
     required this.balance,
+    required this.hasOtherFiles,
   });
 
   final List<ImportLine> lines;
@@ -50,6 +51,9 @@ class ParsedStatement {
 
   /// Null also when it is not clear.
   final StatementBalance? balance;
+
+  /// More of the files inside fit the template: only the first one is read.
+  final bool hasOtherFiles;
 }
 
 /// Reads the transactions of a statement with a template, on the device.
@@ -160,13 +164,20 @@ class StatementTask extends ParseTask<ParsedStatement> {
         [final minor, final day] => (amount: money(minor), date: date(day)),
         _ => null,
       },
+      hasOtherFiles: result['hasOtherFiles']! as bool,
     );
   }
 
   /// The result in JSON.
   static Object perform(Map<String, Object?> json, List<Uint8List> bytes) {
     try {
-      final ParsedStatement(:lines, :unparsed, :period, :balance) = _Reading(
+      final ParsedStatement(
+        :lines,
+        :unparsed,
+        :period,
+        :balance,
+        :hasOtherFiles,
+      ) = _Reading(
         Template.fromJson(json['template']) as StatementTemplate,
         currencies[json['currency']]!,
         LocalDate.parse(json['today']! as String),
@@ -192,6 +203,7 @@ class StatementTask extends ParseTask<ParsedStatement> {
         'balance': balance == null
             ? null
             : [balance.amount.minor, '${balance.date}'],
+        'hasOtherFiles': hasOtherFiles,
       };
     } on Unreadable catch (e) {
       return {'error': e.reason.name};
@@ -258,9 +270,12 @@ class _Reading {
       throw const Unreadable(UnreadableReason.wrongTemplate);
     }
 
-    final file =
-        files.where((file) => hasHeader(_template, file)).firstOrNull ??
-        files.firstOrNull;
+    final fitting = [
+      for (final file in files)
+        if (hasHeader(_template, file)) file,
+    ];
+    final candidates = fitting.isEmpty ? files : fitting;
+    final file = candidates.firstOrNull;
 
     final records = switch (file) {
       null => throw const Unreadable(UnreadableReason.wrongTemplate),
@@ -349,6 +364,7 @@ class _Reading {
       unparsed: unparsed,
       period: period,
       balance: balance,
+      hasOtherFiles: candidates.length > 1,
     );
   }
 

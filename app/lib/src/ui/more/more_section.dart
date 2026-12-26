@@ -10,6 +10,7 @@ import '../app_card.dart';
 import '../app_scope.dart';
 import '../auth/devices_screen.dart';
 import '../entry.dart';
+import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
@@ -22,6 +23,7 @@ class MoreSection extends StatelessWidget {
     required this.session,
     required this.settings,
     required this.onReview,
+    required this.onFeed,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class MoreSection extends StatelessWidget {
 
   /// Opens the "review" queue.
   final VoidCallback onReview;
+  final VoidCallback onFeed;
 
   Future<Map<String, String>> _appLabels(
     NotificationChannel? notifications,
@@ -73,6 +76,24 @@ class MoreSection extends StatelessWidget {
           channel: channel,
           apps: apps,
           onReview: onReview,
+        ),
+      ),
+    );
+  }
+
+  void _handleStatement(BuildContext context) {
+    final parser = AppScope.of(context).parser;
+    final usualAccount = session.data.entryAccount();
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StatementScreen(
+          session: session,
+          parser: parser,
+          timeZone: settings.timeZone!,
+          usualAccount: usualAccount,
+          onReview: onReview,
+          onFeed: onFeed,
         ),
       ),
     );
@@ -152,6 +173,11 @@ class MoreSection extends StatelessWidget {
                       onTap: () => _handleSources(context),
                     ),
                   ),
+                ),
+                Entry(
+                  title: texts.statementTitle,
+                  text: texts.statementEntryText,
+                  onTap: () => _handleStatement(context),
                 ),
                 Entry(
                   title: texts.templates,

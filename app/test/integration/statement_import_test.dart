@@ -196,4 +196,88 @@ void main() {
     expect(again.result!.alreadyImportedAt, isNotNull);
     expect(again.canImport, isFalse);
   });
+
+  test('two lines with one number of the bank are both recorded', () async {
+    await phone.session.data.submit(
+      SaveTemplate(
+        phone.session.data.newCommandId(),
+        template: Template.fromJson({
+          ..._table,
+          'header': 'Date;Text;Amount;Number',
+          'bankId': 4,
+        }),
+      ),
+    );
+
+    final shown = await preview(
+      'december.csv',
+      utf8.encode('''
+Date;Text;Amount;Number
+2026-12-01;Grocery store;-23.60;77
+2026-12-01;Fee;-1.00;77
+'''),
+    );
+    expect(shown.result!.lines.map((line) => line.status), [
+      ImportLineStatus.added,
+      ImportLineStatus.added,
+    ]);
+    await import.confirm(shown);
+
+    final rows = await phone.serverRows('transactions');
+    expect(rows.map((row) => row['amount']), unorderedEquals([-2360, -100]));
+  });
+
+  test('while another device checks a statement the server is busy, then the '
+      'same file goes on', () async {
+    final accountId = await phone.card;
+    final templates = await phone.session.data.statementTemplates.firstWhere(
+      (templates) => templates.isNotEmpty,
+    );
+    final day = LocalDate(2026, 12, 1);
+    final long = ImportRequest(
+      accountId: accountId,
+      fileName: 'long.csv',
+      fileHash: 'a' * 64,
+      period: (from: day, to: day),
+      templateId: templates.first.id,
+      lines: [
+        for (var i = 1; i <= 10000; i++)
+          ImportLine(
+            lineNo: i,
+            amount: Money(-i, eur),
+            occurredOn: day,
+            statementLine: 'Shop $i',
+          ),
+      ],
+    );
+    var isDone = false;
+    final checked = () async {
+      while (true) {
+        try {
+          return await phone.other.previewImport(long);
+        } on DomainError catch (error) {
+          // The phone was first.
+          if (error.code != DomainErrorCode.loginBusy) rethrow;
+        }
+      }
+    }().whenComplete(() => isDone = true);
+
+    DomainErrorCode? refusal;
+    while (refusal == null && !isDone) {
+      try {
+        await preview('december.csv', utf8.encode(_text));
+      } on DomainError catch (error) {
+        refusal = error.code;
+      }
+    }
+    expect(refusal, DomainErrorCode.loginBusy);
+    final kept = import.state.value as StatementPreview;
+    expect(kept.result, isNull);
+
+    await checked;
+    await import.check(kept);
+    await import.confirm(import.state.value as StatementPreview);
+
+    expect(await phone.serverRows('transactions'), hasLength(2));
+  });
 }

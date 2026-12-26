@@ -598,6 +598,143 @@ void main() {
       });
     }
 
+    test('with another amount is asked about when another line was in its '
+        'place', () async {
+      await import(statement([purchase]));
+      final [other, _] = await import(
+        statement([
+          line(1, -45, 25, text: 'Tea'),
+          line(2, -50, 25, text: 'Shop', id: 'tx-1'),
+        ]),
+      );
+      expect(await numbers(), (905, 95, 1));
+
+      await resolve(other, 'different');
+
+      expect(await numbers(), (910, 90, 1));
+    });
+
+    group('of three lines that wait for one is asked about', () {
+      Future<List<String>> bring() async => [
+        for (final euros in [-45, -50, -55])
+          ...await import(statement([line(1, euros, 25, id: 'tx-1')])),
+      ];
+
+      test('after an entry by hand is deleted', () async {
+        final entered = await enter(-45, '25 12:00');
+        final lines = await bring();
+        expect(await numbers(), (955, 45, 3));
+
+        await send('deleteTransaction', {'transactionId': entered});
+        expect(await numbers(), (955, 45, 2));
+
+        for (final later in lines.skip(1)) {
+          await resolve(later, 'merge');
+        }
+
+        expect(await numbers(), (945, 55, 0));
+      });
+
+      test('and the last word of the bank stays the last one in the place of a '
+          'deleted entry', () async {
+        final entered = await enter(-45, '25 12:00');
+        final lines = await bring();
+
+        for (final later in lines.take(2)) {
+          await resolve(later, 'merge');
+          await send('unmerge', {'transactionId': later});
+        }
+
+        await send('deleteTransaction', {'transactionId': entered});
+
+        while (true) {
+          final waiting = await server.rows('''
+            SELECT transaction_id::text FROM review_items
+            WHERE kind = 'duplicate' AND status = 'waiting'
+          ''');
+          if (waiting.isEmpty) break;
+
+          await resolve(waiting.first.single! as String, 'merge');
+        }
+
+        expect(await numbers(), (945, 55, 0));
+      });
+
+      test('after it is corrected to another purchase', () async {
+        final entered = await enter(-45, '25 12:00');
+        await bring();
+
+        await send('editTransaction', {
+          'transactionId': entered,
+          'amount': _money(-9),
+        });
+
+        expect(await numbers(), (946, 54, 2));
+      });
+
+      test('but not about one without an id', () async {
+        await enter(-45, '25 12:00');
+        await enter(-9, '25 13:00');
+        final [later] = await import(statement([line(1, -45, 25)]));
+
+        await resolve(later, 'different');
+
+        expect(await numbers(), (901, 99, 0));
+      });
+
+      test('but not about one of other days', () async {
+        go('2026-12-29 18:00');
+        await notify(-45, '27 12:00');
+        final lines = [
+          ...await import(statement([line(1, -45, 25, id: '1')])),
+          ...await import(statement([line(1, -46, 29, id: '1')])),
+        ];
+
+        for (final later in lines) {
+          await resolve(later, 'different');
+        }
+
+        expect(await numbers(), (864, 136, 0));
+      });
+
+      for (final isEntry in [true, false]) {
+        test(
+          'after each is another one than the first, by hand: $isEntry',
+          () async {
+            await (isEntry ? enter(-45, '25 12:00') : notify(-45, '25 12:00'));
+            final lines = await bring();
+
+            for (final (i, later) in lines.indexed) {
+              await resolve(later, 'different');
+              expect(await numbers(), (910, 90, 2), reason: '$i');
+            }
+          },
+        );
+
+        test(
+          'after each is taken out of the first, by hand: $isEntry',
+          () async {
+            await (isEntry ? enter(-45, '25 12:00') : notify(-45, '25 12:00'));
+            final lines = await bring();
+
+            for (final later in lines) {
+              await resolve(later, 'merge');
+            }
+
+            expect(await numbers(), (945, 55, 0));
+
+            for (final (i, later) in lines.reversed.indexed) {
+              await send('unmerge', {'transactionId': later});
+              expect(
+                await numbers(),
+                [(895, 105, 0), (900, 100, 1), (900, 100, 2)][i],
+              );
+            }
+          },
+        );
+      }
+    });
+
     test('that is only the number of the line says nothing about one of other '
         'days', () async {
       go('2026-12-29 18:00');
@@ -2742,12 +2879,52 @@ void main() {
     });
   }
 
-  test('only some requests of a user wait, the others are refused', () async {
+  test('the queue of a user is full of commands, a sign-in, a change of the '
+      'password and the end of a session still wait their turn', () async {
+    await server.createUser('eve', _password);
+    final [stolen, phone, tablet] = [
+      token,
+      for (final device in [deviceA, deviceB])
+        await server.token('anna', _password, deviceId: device),
+    ];
+    late final Future<List<Reply>> commands;
+    late final Future<List<Reply>> own;
+
+    await whileLocked('anna', () async {
+      final sent = [
+        for (var i = 0; i < maxWaitingCommands + 2; i++)
+          server.command(stolen, 'updateSettings', {
+            'thresholds': {'primary': _money(200 + i)},
+          }),
+      ];
+      commands = sent.wait;
+      expect(await Future.any(sent), isError(429, 'loginBusy'));
+
+      own = [
+        server.login('anna', _password),
+        server.logout(tablet),
+        server.changePassword(phone, _password, 'another horse'),
+      ].wait;
+
+      // The passwords are hashed in their order, so those before are done. A
+      // change needs two, with requests between them.
+      for (var i = 0; i < 5; i++) {
+        expect((await server.login('eve', _password)).status, 200);
+      }
+    });
+
+    expect((await own).map((reply) => reply.status), [200, 204, 204]);
+    await commands;
+    // The change has ended the stolen session.
+    expect((await server.sync(stolen)).status, 401);
+  });
+
+  test('only some commands of a user wait, the others are refused', () async {
     late final List<Future<Reply>> sent;
 
     await whileLocked('anna', () async {
       sent = [
-        for (var i = 0; i < maxWaitingRequests + 3; i++)
+        for (var i = 0; i < maxWaitingCommands + 3; i++)
           server.command(token, 'updateSettings', {
             'thresholds': {'primary': _money(200 + i)},
           }),
@@ -2760,7 +2937,7 @@ void main() {
     // One of them runs.
     expect(
       statuses.where((status) => status == 200),
-      hasLength(maxWaitingRequests + 1),
+      hasLength(maxWaitingCommands + 1),
     );
     expect(statuses.where((status) => status == 429), hasLength(2));
   });
@@ -2842,6 +3019,107 @@ void main() {
       expect(all.elapsed, lessThan(const Duration(seconds: 60)));
       expect(longest, lessThan(const Duration(seconds: 5)));
     }, timeout: const Timeout(Duration(minutes: 8)));
+  }
+
+  // The bank corrects the amount of a line from statement to statement. At the
+  // end no entry by hand is left, and only the last words of the bank count.
+  for (var seed = 0; seed < 20; seed++) {
+    test('entries are deleted in any order between corrected lines, seed '
+        '$seed', () async {
+      final random = Random(seed);
+      const words = [-45, -47, -49];
+      final purchases = [
+        for (var i = 0; i < 3; i++) (day: 25 + random.nextInt(3), id: 'tx-$i'),
+      ];
+      final purchaseOf = <String, int>{};
+      final said = <int, num>{};
+
+      Future<void> decide() async {
+        while (true) {
+          final found = await server.rows('''
+            SELECT transaction_id::text, other_transaction_id::text
+            FROM review_items
+            WHERE kind = 'duplicate' AND status = 'waiting' ORDER BY rev
+          ''');
+          if (found.isEmpty) return;
+
+          final [later, first] = found[random.nextInt(found.length)];
+          await resolve(
+            later! as String,
+            purchaseOf[later] == purchaseOf[first] ? 'merge' : 'different',
+          );
+        }
+      }
+
+      Future<void> delete(String entered) async {
+        for (final merged in await transactionsOf(
+          "merged_into = '$entered' OR id = '$entered' "
+          'AND merged_into IS NOT NULL',
+        )) {
+          await send('unmerge', {'transactionId': merged});
+        }
+
+        await send('deleteTransaction', {'transactionId': entered});
+      }
+
+      final steps = <Future<void> Function()>[
+        for (final (i, purchase) in purchases.indexed)
+          for (var n = random.nextInt(3); n > 0; n--)
+            () async {
+              final id = await enter(
+                words[random.nextInt(2)],
+                '${purchase.day} 12:00',
+              );
+              purchaseOf[id] = i;
+            },
+      ]..shuffle(random);
+
+      Future<void> deleteOne() async {
+        final counted = await transactionsOf("""
+          source = 'manual' AND deleted_at IS NULL AND NOT EXISTS (
+            SELECT 1 FROM review_items r WHERE r.transaction_id = transactions.id
+              AND r.kind = 'duplicate' AND r.status = 'waiting'
+          )""");
+        if (counted.isEmpty) return;
+
+        await delete(counted[random.nextInt(counted.length)]);
+      }
+
+      for (final euros in words) {
+        if (steps.isNotEmpty) await steps.removeLast()();
+        if (random.nextInt(3) == 0) await decide();
+
+        final sent = <int>[
+          for (var i = 0; i < 3; i++)
+            if (random.nextInt(4) > 0) i,
+        ];
+        if (sent.isEmpty) continue;
+
+        final ids = await import(
+          statement([
+            for (final i in sent)
+              line(i, euros, purchases[i].day, id: purchases[i].id),
+          ]),
+        );
+        for (final (n, id) in ids.indexed) {
+          purchaseOf[id] = sent[n];
+          said[sent[n]] = euros;
+        }
+
+        if (random.nextBool()) await decide();
+        if (random.nextBool()) await deleteOne();
+      }
+
+      while ((await transactionsOf("source = 'manual' AND deleted_at IS NULL"))
+          .isNotEmpty) {
+        if (random.nextBool()) await decide();
+        await deleteOne();
+      }
+      await decide();
+
+      final spent = -said.values.fold<num>(0, (a, b) => a + b);
+      expect(await numbers(), (1000 - spent, spent, 0));
+    }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
   // The bank knows only the purchases. The user gets notifications, enters some

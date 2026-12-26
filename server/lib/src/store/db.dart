@@ -33,9 +33,15 @@ class Db {
       _translate(() => _pool.runTx(run));
 
   /// The same under the lock of the user (D-5). One at a time, without a
-  /// connection for the ones that wait: the lock would keep one for each.
-  Future<T> transactionOf<T>(UserId user, Future<T> Function(Tx tx) run) async {
-    final turns = _turns[user] ??= Slots(1, maxWaiting: maxWaitingRequests);
+  /// connection for the ones that wait: the lock would keep one for each. Only
+  /// so many commands wait. A sign-in, a change of the password and the end of a
+  /// session always do, so nobody with a token can keep the user out.
+  Future<T> transactionOf<T>(
+    UserId user,
+    Future<T> Function(Tx tx) run, {
+    required bool isCommand,
+  }) async {
+    final turns = _turns[user] ??= Slots(1, maxWaiting: maxWaitingCommands);
 
     try {
       return await turns.run(
@@ -44,6 +50,7 @@ class Db {
 
           return run(tx);
         }),
+        isLimited: isCommand,
       );
     } finally {
       if (turns.isIdle) _turns.remove(user);

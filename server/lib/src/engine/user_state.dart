@@ -600,6 +600,7 @@ class Transaction {
     this.statementKey,
     this.externalId,
     this.importId,
+    this.importRev,
     this.deviceId,
     this.ownAmount,
     this.ownStatus,
@@ -636,6 +637,10 @@ class Transaction {
   /// Which line of a statement it is, and the import that brought it.
   final String? statementKey;
   final String? importId;
+
+  /// The rev of that import: a later one has a larger. Null before the import is
+  /// over. [recordedRev] can be that of an entry that the line has replaced.
+  final int? importRev;
 
   /// The id that the bank has given the line.
   final String? externalId;
@@ -698,6 +703,7 @@ class Transaction {
     statementKey: statementKey,
     externalId: externalId,
     importId: importId,
+    importRev: importRev,
     deviceId: deviceId,
     ownAmount: ownAmount,
     ownStatus: ownStatus,

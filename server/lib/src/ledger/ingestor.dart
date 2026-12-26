@@ -681,6 +681,7 @@ class Ingestor {
                 .where((t) => state.purchaseOf(t).has(enteredId))
                 .firstOrNull) ??
       DuplicateMatcher.holdFor(state, late) ??
+      DuplicateMatcher.corrected(state, late) ??
       DuplicateMatcher.candidate(state, late) ??
       _decided(state, late, isLabelled: isLabelled);
 

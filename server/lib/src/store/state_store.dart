@@ -57,7 +57,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     snapshots: _rows(
       await db.query(r'''
       SELECT id::text, account_id::text, amount, kind, source, moment,
-        moment_rank, recorded_at, transaction_id::text, rev
+        moment_rank, recorded_at, transaction_id::text, rev, date
       FROM balance_snapshots WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),
@@ -71,17 +71,17 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       await db.query(r'''
       SELECT id::text, account_id::text, coalesce(remaining, amount) AS amount,
         occurred_at, occurred_on, status, assignment, transfer_id::text,
-        source, notification_key, statement_key, merged_into::text,
+        source, notification_key, statement_key, external_id, merged_into::text,
         deleted_at IS NOT NULL AS is_deleted, discrepancy_of_snapshot::text,
         device_id::text, own_amount, own_status, recorded_rev,
-        amount AS difference
+        amount AS difference, import_id::text
       FROM transactions WHERE user_id = $1::uuid ORDER BY rev
       ''', user),
     ),
     transfers: _rows(
       await db.query(r'''
       SELECT id::text, assignment, debit_tx::text, credit_tx::text,
-        other_account::text, CASE WHEN by_rule THEN (
+        other_account::text, by_rule, CASE WHEN by_rule THEN (
           SELECT min(at) FROM transaction_history
           WHERE user_id = $1::uuid AND field = 'assignment'
             AND transaction_id IN (debit_tx, credit_tx)

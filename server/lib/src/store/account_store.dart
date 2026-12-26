@@ -1,3 +1,6 @@
+import 'package:postgres/postgres.dart';
+import 'package:vektor_core/vektor_core.dart' show LocalDate;
+
 import 'change_log.dart';
 import 'notification_source_store.dart';
 import 'scoped_db.dart';
@@ -34,7 +37,8 @@ Future<void> insertAccount(
   await db.record(Entity.accounts, id, ChangeOp.upsert);
 }
 
-/// A balance for the exact moment [at], with [transactionId] in it.
+/// A balance for the exact moment [at], with [transactionId] in it, or that of a
+/// statement for the end of [date].
 Future<void> insertSnapshot(
   ScopedDb db, {
   required String id,
@@ -45,13 +49,17 @@ Future<void> insertSnapshot(
   required DateTime at,
   required DateTime recordedAt,
   String? transactionId,
-  Map<String, String> unseen = const {},
+  Map<String, String?> unseen = const {},
+  LocalDate? date,
+  String? importId,
 }) async {
   await db.query(
     r'''
     INSERT INTO balance_snapshots (user_id, id, account_id, amount, kind,
-      source, moment, moment_rank, recorded_at, transaction_id)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, 1, $8, $9::uuid)
+      source, moment, moment_rank, recorded_at, transaction_id, date, import_id)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7,
+      CASE WHEN $10::text IS NULL THEN 1 ELSE 0 END, $8, $9::uuid,
+      $10::text::date, $11::uuid)
     ''',
     [
       db.userId.value,
@@ -63,20 +71,39 @@ Future<void> insertSnapshot(
       at,
       recordedAt,
       transactionId,
+      date?.toString(),
+      importId,
     ],
   );
   await db.record(Entity.balanceSnapshots, id, ChangeOp.upsert);
 
-  for (final MapEntry(key: transactionId, value: insteadId) in unseen.entries) {
-    await db.query(
-      r'''
-      INSERT INTO unseen_records
-        (user_id, snapshot_id, transaction_id, instead_id)
-      VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
-      ''',
-      [db.userId.value, id, transactionId, insteadId],
-    );
-  }
+  await insertUnseen(db, id, unseen);
+}
+
+/// The records that are not in the balance, with those that counted instead.
+Future<void> insertUnseen(
+  ScopedDb db,
+  String snapshotId,
+  Map<String, String?> unseen,
+) async {
+  if (unseen.isEmpty) return;
+
+  await db.query(
+    r'''
+    INSERT INTO unseen_records
+      (user_id, snapshot_id, transaction_id, instead_id)
+    SELECT $1::uuid, $2::uuid, id, nullif(instead_id, '')::uuid
+    FROM unnest($3, $4) AS record (id, instead_id)
+    ON CONFLICT (user_id, snapshot_id, transaction_id)
+      DO UPDATE SET instead_id = excluded.instead_id
+    ''',
+    [
+      db.userId.value,
+      snapshotId,
+      TypedValue(Type.uuidArray, [...unseen.keys]),
+      TypedValue(Type.textArray, [for (final id in unseen.values) id ?? '']),
+    ],
+  );
 }
 
 /// The balances of the account where the transaction is now did not know it when
@@ -87,7 +114,7 @@ Future<void> insertUnseenAfterMove(ScopedDb db, String transactionId) =>
       r'''
       INSERT INTO unseen_records
         (user_id, snapshot_id, transaction_id, instead_id)
-      SELECT t.user_id, s.id, t.id, t.id
+      SELECT t.user_id, s.id, t.id, NULL::uuid
       FROM transactions t
       JOIN balance_snapshots s
         ON s.user_id = t.user_id AND s.account_id = t.account_id

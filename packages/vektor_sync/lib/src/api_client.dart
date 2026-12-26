@@ -62,6 +62,22 @@ class ApiClient {
     };
   }
 
+  /// What an import of the statement would do. Nothing is recorded.
+  Future<ImportPreview> previewImport(ImportRequest request) async {
+    final json = await _json(
+      'POST',
+      '/v1/import/preview',
+      body: request.toJson(),
+    );
+
+    try {
+      return ImportPreview.fromJson(json);
+    } on DomainError {
+      // Not a refusal of the server: its answer cannot be read.
+      throw const ServerUnavailable();
+    }
+  }
+
   /// Without changes the server answers after [wait]. [abort] ends the request
   /// at once, with [ServerUnavailable].
   Future<SyncBatch> sync(

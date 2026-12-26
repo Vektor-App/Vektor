@@ -15,8 +15,11 @@ import 'handlers/templates.dart';
 
 class HandlerRegistry {
   HandlerRegistry(Clock clock, RandomSource random)
+    : this._(clock, random, LedgerHandler(clock, random));
+
+  HandlerRegistry._(Clock clock, RandomSource random, this._statements)
     : _accounts = AccountsHandler(clock, random),
-      _ledger = _Resolving(LedgerHandler(clock, random), clock, random),
+      _ledger = _Resolving(_statements, clock, random),
       _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
       _review = _Resolving(ReviewHandler(clock, random), clock, random),
@@ -34,6 +37,10 @@ class HandlerRegistry {
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
   final TemplatesHandler _templates;
+  final LedgerHandler _statements;
+
+  Future<ImportPreview> previewImport(ScopedDb db, ImportRequest request) =>
+      _statements.previewImport(db, request);
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
@@ -43,7 +50,8 @@ class HandlerRegistry {
     EditTransaction() ||
     DeleteTransaction() ||
     RecordBalance() ||
-    RecordNotification() => _ledger,
+    RecordNotification() ||
+    ImportStatement() => _ledger,
     AddPlanItem() ||
     RevisePlanItem() ||
     DeletePlanItem() ||

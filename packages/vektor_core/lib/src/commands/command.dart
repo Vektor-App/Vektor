@@ -9,6 +9,7 @@ import '../plan/plan_item_data.dart';
 import '../template/template.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
+import 'import_request.dart';
 import 'move_to.dart';
 import 'parsed_notification.dart';
 
@@ -216,6 +217,13 @@ class RecordNotification extends Command {
 
   @override
   bool get offlineCapable => true;
+}
+
+/// Records the lines and the balance of a statement (UC-16).
+class ImportStatement extends Command {
+  const ImportStatement(super.id, this.request);
+
+  final ImportRequest request;
 }
 
 /// Creates a plan item with its first version (UC-10).

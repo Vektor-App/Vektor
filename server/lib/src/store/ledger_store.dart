@@ -24,7 +24,7 @@ Future<void> insertTransaction(
   required String id,
   required String accountId,
   required int amount,
-  required DateTime occurredAt,
+  required DateTime? occurredAt,
   required String occurredOn,
   required String source,
   String? sourceRef,
@@ -615,33 +615,39 @@ Future<void> deleteTransfer(ScopedDb db, StoredTransfer transfer) async {
 }
 
 /// The accounts and the days of the other sides of the transfers that the user
-/// has deleted, for a side like this one. The same two transactions entered
-/// again are not a transfer: the user has seen that they were joined.
-Future<Set<(String, LocalDate)>> findKeptApart(
+/// has deleted, by the amount and the day of the side of [accountId]. The same two
+/// transactions entered again are not a transfer: the user has seen that they
+/// were joined.
+Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
   ScopedDb db, {
   required String accountId,
-  required int amount,
-  required String occurredOn,
 }) async {
   final rows = await db.query(
     r'''
-    SELECT o.account_id::text, o.occurred_on::text FROM transactions t
+    SELECT t.amount, t.occurred_on::text, o.account_id::text,
+      o.occurred_on::text
+    FROM transactions t
     JOIN transactions o ON o.user_id = t.user_id
       AND o.transfer_id = t.transfer_id AND o.id <> t.id
-    WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid AND t.amount = $3
-      AND t.occurred_on = $4::text::date AND t.deleted_at IS NOT NULL
+    WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid
+      AND t.deleted_at IS NOT NULL
     ''',
-    [db.userId.value, accountId, amount, occurredOn],
+    [db.userId.value, accountId],
   );
+  final apart = <(int, LocalDate), Set<(String, LocalDate)>>{};
 
-  return {
-    for (final [account, day] in rows)
-      (account! as String, LocalDate.parse(day! as String)),
-  };
+  for (final [amount, day, account, otherDay] in rows) {
+    (apart[(amount! as int, LocalDate.parse(day! as String))] ??= {}).add((
+      account! as String,
+      LocalDate.parse(otherDay! as String),
+    ));
+  }
+
+  return apart;
 }
 
 /// Whether the transaction was ever assigned to a goal or to the cushion.
-Future<bool> wasSetAside(ScopedDb db, String transactionId) async {
+Future<bool> findWasSetAside(ScopedDb db, String transactionId) async {
   final rows = await db.query(
     r'''
     SELECT 1 FROM transaction_history
@@ -652,6 +658,20 @@ Future<bool> wasSetAside(ScopedDb db, String transactionId) async {
   );
 
   return rows.isNotEmpty;
+}
+
+/// The ids of all that were, see [findWasSetAside].
+Future<Set<String>> findSetAside(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    SELECT DISTINCT transaction_id::text FROM transaction_history
+    WHERE user_id = $1::uuid AND field = 'assignment'
+      AND became->>'type' = 'toSavings'
+    ''',
+    [db.userId.value],
+  );
+
+  return {for (final [id] in rows) id! as String};
 }
 
 /// Puts the event with these [sides], one or two, into the "review" queue: it

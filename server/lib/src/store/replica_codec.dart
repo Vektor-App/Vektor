@@ -48,6 +48,8 @@ abstract final class ReplicaCodec {
       'moment_rank',
       'recorded_at',
       'transaction_id',
+      'import_id',
+      'date',
     ],
     Entity.transactions => const [
       'id',
@@ -75,6 +77,7 @@ abstract final class ReplicaCodec {
       'own_amount',
       'own_status',
       'recorded_rev',
+      'import_id',
     ],
     Entity.transactionHistory => const [
       'id',
@@ -206,6 +209,16 @@ abstract final class ReplicaCodec {
       'silence_days',
       'warning_hidden',
     ],
+    Entity.imports => const [
+      'id',
+      'file_name',
+      'file_hash',
+      'period_from',
+      'period_to',
+      'line_count',
+      'template_id',
+      'imported_at',
+    ],
   };
 
   static const _dates = {
@@ -218,6 +231,9 @@ abstract final class ReplicaCodec {
     'actual_date',
     'occurrence',
     'recovery_date',
+    'date',
+    'period_from',
+    'period_to',
   };
 
   /// A date without a time comes from the database as its midnight in UTC.

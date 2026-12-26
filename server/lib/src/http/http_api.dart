@@ -54,11 +54,20 @@ class HttpApi {
       .addMiddleware(addSecurityHeaders)
       .addMiddleware(requestLog(_clock, _log))
       .addMiddleware(clientAddress(_trustedProxy))
-      .addMiddleware(bodyLimit())
+      .addMiddleware(
+        bodyLimit(
+          byPath: const {
+            // Only for `importStatement`, see CommandRoutes.
+            '/v1/commands': maxImportBodyBytes,
+            '/v1/import/preview': maxImportBodyBytes,
+          },
+        ),
+      )
       .addMiddleware(domainErrors())
       .addHandler(_router().call);
 
   late final _authRoutes = AuthRoutes(_auth);
+  late final _commandRoutes = CommandRoutes(_commands);
 
   Router _router() {
     final router = Router()
@@ -75,7 +84,8 @@ class HttpApi {
   late final _sessionRouter = SessionRouter(_auth)
     ..post('/auth/password', _authRoutes.changePassword)
     ..post('/auth/logout', _authRoutes.logout)
-    ..post('/commands', CommandRoutes(_commands).execute)
+    ..post('/commands', _commandRoutes.execute)
+    ..post('/import/preview', _commandRoutes.previewImport)
     ..get('/sync', SyncRoutes(_sync, _revs, _clock, _log).sync);
 
   Future<Response> _health(Request request) async {

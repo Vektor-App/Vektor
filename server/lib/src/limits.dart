@@ -23,11 +23,21 @@ const endedSessionTtl = Duration(days: 180);
 const minPasswordLength = 10;
 const maxPasswordLength = 1000;
 const maxBodyBytes = 1024 * 1024;
+const maxImportBodyBytes = 16 * 1024 * 1024;
 const maxDiscardedBytes = 16 * 1024 * 1024;
 const discardTimeout = Duration(seconds: 5);
 const maxSyncChanges = 1000;
 const feedCacheSize = 64;
 const forecastPayouts = 12;
+
+/// Previews and imports of statements at once, one for each user.
+const maxConcurrentImports = 2;
+
+/// How many lines of a statement are inserted at once.
+const importChunk = 500;
+
+/// How long an import works before the other requests have their turn.
+const importSlice = Duration(milliseconds: 10);
 
 /// How many closed periods a hint is the average of, at most.
 const hintPeriods = 6;

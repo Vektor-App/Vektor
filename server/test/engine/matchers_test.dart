@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:test/test.dart' hide Skip;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/engine/feed_builder.dart';
@@ -790,6 +792,191 @@ void main() {
 
       expect(on('12-15 12:00'), isEmpty);
       expect(on('12-16 12:00'), [(_rent, '2026-12-16', 'tx')]);
+    });
+  });
+
+  group('a line of a statement', () {
+    UserState withUnknown(
+      Map<String, num> unknown, {
+      List<String> waiting = const [],
+    }) => state(
+      snapshots: [
+        for (final moment in unknown.keys) balance(500, moment, id: moment),
+      ],
+      transactions: [
+        for (final MapEntry(key: moment, value: amount) in unknown.entries)
+          if (amount != 0)
+            tx(amount, moment, id: moment, discrepancyOf: moment),
+      ],
+      reviewItems: [
+        for (final id in waiting)
+          ReviewItem(
+            id: id,
+            kind: ReviewItemKind.discrepancy,
+            transactionId: id,
+          ),
+      ],
+    );
+
+    const days = {
+      '12-14 12:00': -10,
+      '12-15 10:00': -30,
+      '12-15 18:00': -45,
+      '12-16 09:00': -70,
+      '12-16 18:00': -80,
+    };
+    String? late(num amount, String when, [Map<String, num> unknown = days]) {
+      final all = withUnknown(unknown, waiting: [...unknown.keys]);
+      all.transactions.add(
+        tx(amount, when, source: _statement, importId: 'import'),
+      );
+
+      return [
+        for (final Resolved(:unknown) in DiscrepancyResolver.resolve(
+          all,
+          threshold: 0,
+        ))
+          for (final MapEntry(key: t, value: left) in unknown.entries)
+            if (left != t.amount) t.id,
+      ].singleOrNull;
+    }
+
+    test('is a part of the first difference that it fits in', () {
+      expect(late(-20, '12-15'), '12-15 10:00');
+      expect(late(-40, '12-15'), '12-15 18:00');
+      expect(late(-50, '12-15'), '12-16 09:00');
+    });
+
+    test('is that of its amount, also of the first balance after it', () {
+      expect(late(-45, '12-15'), '12-15 18:00');
+      expect(late(-70, '12-15'), '12-16 09:00');
+      expect(late(-80, '12-15'), '12-15 10:00', reason: 'not a later one');
+      expect(late(-10, '12-15'), '12-15 10:00', reason: 'nor one before it');
+    });
+
+    test('with a time is a part only of the first one after it', () {
+      expect(late(-45, '12-15 09:00'), '12-15 10:00');
+      expect(late(-30, '12-15 11:00'), '12-15 18:00');
+    });
+
+    test('is in the first balance after it, also without a difference', () {
+      expect(late(-70, '12-15', {'12-16 09:00': 0, '12-16 18:00': -70}), null);
+    });
+  });
+
+  test('UserState.join is the same as a new state with the transfer', () {
+    final all = [
+      tx(-45, '12-12', id: 'debit', status: TransactionStatus.hold),
+      Transaction(
+        id: 'credit',
+        accountId: cash,
+        amount: eur(45),
+        source: BalanceSource.notification,
+        occurredOn: LocalDate(2026, 12, 12),
+        assignment: const Everyday(),
+        ownAmount: eur(44),
+        ownStatus: TransactionStatus.hold,
+      ),
+      tx(45, '12-13', id: 'another', account: cash),
+    ];
+    final state = _with([...all]);
+    expect(TransferMatcher.pair(state, state.byId['debit']!)!.id, 'credit');
+
+    for (final side in ['credit', 'debit']) {
+      final id = side == 'credit' ? 'credit' : null;
+      state.join(
+        state.byId[side]!,
+        Transfer(
+          id: 'transfer',
+          assignment: const OwnTransfer(),
+          creditId: 'credit',
+          debitId: id == null ? 'debit' : null,
+        ),
+      );
+      expect(state.hasOtherSide(state.byId['credit']!), side == 'debit');
+    }
+
+    for (final t in [
+      state.byId['credit']!,
+      state.transactionsOf(cash).first,
+      state.transactions[1],
+    ]) {
+      expect((t.transferId, t.assignment), ('transfer', null));
+    }
+    final Transaction(:own) = state.byId['credit']!;
+    expect((own.amount, own.status), (eur(44), TransactionStatus.hold));
+    expect(state.isLabelled(state.transactionsOf(card).single), isTrue);
+    // Both are taken.
+    expect(
+      TransferMatcher.pair(state, tx(-45, '12-12', id: 'new'))!.id,
+      'another',
+    );
+  });
+
+  group('UserState.add', () {
+    test('is the same as a new state with it', () {
+      for (var seed = 0; seed < 50; seed++) {
+        final random = Random(seed);
+        String when() =>
+            '12-1${random.nextInt(6)}${random.nextBool() ? ' 12:00' : ''}';
+        final first = [
+          for (var i = 0; i < 6; i++)
+            tx(
+              -45,
+              when(),
+              id: 'first $i',
+              account: random.nextBool() ? card : cash,
+              status: random.nextBool()
+                  ? TransactionStatus.hold
+                  : TransactionStatus.posted,
+            ),
+        ];
+        final added = <Transaction>[...first];
+        final items = <ReviewItem>[];
+        final grown = _with([...first]);
+
+        for (var i = 0; i < 6; i++) {
+          final pair = random.nextBool() ? first[random.nextInt(6)] : null;
+          final line = tx(
+            -45,
+            when(),
+            id: 'line $i',
+            account: pair?.accountId ?? card,
+            source: _statement,
+            statementKey: '$i',
+            importId: 'import',
+          );
+          grown.add(line, firstId: pair?.id);
+          added.add(line);
+          if (pair != null) items.add(_duplicate(line.id, pair.id));
+
+          final loaded = _with([...added], reviewItems: items);
+
+          for (final account in [card, cash]) {
+            Object all(UserState state) => [
+              for (final t in state.transactionsOf(account))
+                (
+                  t.id,
+                  t.status,
+                  [for (final record in state.purchaseOf(t).records) record.id],
+                  state.isAwaited(t),
+                ),
+            ];
+            expect('${all(grown)}', '${all(loaded)}', reason: 'seed $seed');
+
+            for (var day = 10; day < 16; day++) {
+              Set<String> near(UserState state) => {
+                for (final t in state.transactionsNear(
+                  account,
+                  LocalDate(2026, 12, day),
+                ))
+                  if (t.importId == null) t.id,
+              };
+              expect(near(grown), near(loaded), reason: 'seed $seed, $day');
+            }
+          }
+        }
+      }
     });
   });
 }

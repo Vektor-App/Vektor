@@ -183,21 +183,40 @@ void main() {
 
   test('a transaction has what the matchers compare', () async {
     await addAccounts();
-    await addTransactions(', notification_key, statement_key, merged_into', [
-      "'${_id(100)}', '$_card', -1, '2026-12-20 10:00Z', '2026-12-20', "
-          "'posted', 'notification', 'everyday', 'key', NULL, NULL",
-      "'${_id(101)}', '$_card', -1, NULL, '2026-12-21', "
-          "'posted', 'statement', 'everyday', NULL, 'line', '${_id(100)}'",
-    ]);
+    await insert(
+      'imports',
+      'id, file_name, file_hash, period_from, period_to, line_count, '
+          'template_id, imported_at',
+      [
+        "'${_id(70)}', 'x', 'x', '2026-12-01', '2026-12-31', 1, "
+            "'${_id(71)}', now()",
+      ],
+    );
+    await addTransactions(
+      ', notification_key, statement_key, merged_into, import_id',
+      [
+        "'${_id(100)}', '$_card', -1, '2026-12-20 10:00Z', '2026-12-20', "
+            "'posted', 'notification', 'everyday', 'key', NULL, NULL, NULL",
+        "'${_id(101)}', '$_card', -1, NULL, '2026-12-21', "
+            "'posted', 'statement', 'everyday', NULL, 'line', '${_id(100)}', "
+            "'${_id(70)}'",
+      ],
+    );
 
     expect(
       [
         for (final t in (await load()).transactions)
-          (t.source, t.notificationKey, t.statementKey, t.mergedInto),
+          (
+            t.source,
+            t.notificationKey,
+            t.statementKey,
+            t.mergedInto,
+            t.importId,
+          ),
       ],
       [
-        (BalanceSource.notification, 'key', null, null),
-        (BalanceSource.statement, null, 'line', _id(100)),
+        (BalanceSource.notification, 'key', null, null, null),
+        (BalanceSource.statement, null, 'line', _id(100), _id(70)),
       ],
     );
   });

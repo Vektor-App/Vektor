@@ -630,7 +630,6 @@ void main() {
         confirm('2027-01-15', 2100, by: other),
       ]),
       [],
-      requests: 2,
     );
     expect([for (final reply in replies) reply.status], [200, 200]);
     expect(replies.first.json!['result'], replies.last.json!['result']);
@@ -1782,7 +1781,6 @@ void main() {
           deviate(cushion, _extra(200), by: other),
         ]),
         [],
-        requests: 2,
       );
       expect([
         for (final reply in replies) reply.status,
@@ -3047,7 +3045,6 @@ void main() {
           answer(second, by: other),
         ]),
         [],
-        requests: 2,
       );
       expect([
         for (final reply in replies) reply.status,
@@ -3306,7 +3303,6 @@ void main() {
           answer(late, by: other),
         ]),
         [],
-        requests: 2,
       );
       expect([for (final reply in replies) reply.status], [200, 200]);
       await areGone(1900);

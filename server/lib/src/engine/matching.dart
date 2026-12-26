@@ -27,5 +27,7 @@ Transaction? nearestTo(Transaction t, Iterable<Transaction> candidates) {
     ].firstWhere((result) => result != 0, orElse: () => 0);
   }
 
-  return (candidates.toList()..sort(byDistance)).firstOrNull;
+  return candidates.isEmpty
+      ? null
+      : candidates.reduce((a, b) => byDistance(b, a) < 0 ? b : a);
 }

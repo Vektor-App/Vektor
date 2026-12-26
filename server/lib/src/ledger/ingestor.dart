@@ -1,12 +1,15 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../engine/balance_calculator.dart';
+import '../engine/period_calendar.dart';
 import '../engine/savings_ledger.dart';
 import '../engine/state_loader.dart';
 import '../engine/time_zone.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
+import '../limits.dart';
 import '../store/duplicate_store.dart';
+import '../store/import_store.dart';
 import '../store/ledger_store.dart';
 import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
@@ -85,6 +88,53 @@ class IncomingSnapshot {
   final String? transactionId;
 }
 
+/// The lines and the balance of the statement [importId], which is recorded.
+class IncomingStatement {
+  const IncomingStatement({
+    required this.importId,
+    required this.accountId,
+    required this.currencyRole,
+    required this.lines,
+    this.balance,
+  });
+
+  final String importId;
+  final String accountId;
+  final CurrencyRole currencyRole;
+  final List<ImportLine> lines;
+  final StatementBalance? balance;
+}
+
+typedef ImportedLine = ({ImportLineStatus status, bool isForReview});
+
+/// The transfer that a new transaction is a side of.
+class _Join {
+  const _Join({
+    required this.pair,
+    this.to,
+    required this.assignment,
+    required this.isByRule,
+    this.otherAccountId,
+    this.again,
+    this.isChanged = false,
+  });
+
+  /// The other side. Null while only a rule tells it.
+  final Transaction? pair;
+
+  /// The transfer of [pair], when it has one already.
+  final Transfer? to;
+  final Assignment? assignment;
+  final bool isByRule;
+  final String? otherAccountId;
+
+  /// The rule that goes before the one that has set [to] aside.
+  final TransferRule? again;
+
+  /// [assignment] is not that of [to] any more.
+  final bool isChanged;
+}
+
 /// Everything that changes a balance comes through here, in the order of the
 /// spec (UC-18.6).
 class Ingestor {
@@ -161,6 +211,264 @@ class Ingestor {
     return transaction.id;
   }
 
+  /// Each line goes through the same rules as any other transaction. Returns what
+  /// was done with it, and whether it waits in the "review" queue then.
+  Future<List<ImportedLine>> recordStatement(
+    ScopedDb db,
+    IncomingStatement incoming,
+  ) async {
+    final IncomingStatement(
+      :importId,
+      :accountId,
+      currencyRole: role,
+      :balance,
+    ) = incoming;
+    final lines = StatementKey.withOwnIds(incoming.lines);
+    final keys = StatementKey.ofAll(accountId, lines);
+    final threshold = await loadThreshold(db, role);
+    final state = (await StateLoader.load(db, role: role))!;
+    final rules = await _rules(db, state, role);
+    final known = {for (final t in state.transactions) ?t.statementKey};
+    final done = <ImportedLine>[];
+    final apart = await findKeptApart(db, accountId: accountId);
+    final earlier = LineMatcher(state, accountId, importId);
+    late final wereSetAside = findSetAside(db);
+    late final savings = <SavingsTarget, int>{};
+    final busy = Stopwatch()..start();
+    var chunk = <NewLine>[];
+
+    Future<void> flush() async {
+      if (chunk.isEmpty) return;
+
+      await insertLines(
+        db,
+        chunk,
+        importId: importId,
+        accountId: accountId,
+        at: _clock.now(),
+      );
+      chunk = [];
+    }
+
+    for (final (i, key) in keys.indexed) {
+      if (busy.elapsed > importSlice) {
+        // The other requests have their turn.
+        await Future<void>.delayed(Duration.zero);
+        busy.reset();
+      }
+
+      if (!known.add(key)) {
+        done.add((status: ImportLineStatus.known, isForReview: false));
+        continue;
+      }
+
+      final line = lines[i];
+      final transaction = Transaction(
+        id: _random.uuid(),
+        accountId: accountId,
+        amount: line.amount,
+        source: BalanceSource.statement,
+        occurredAt: switch (line.occurredAt) {
+          null => null,
+          final at => _notLater(state, accountId, at),
+        },
+        occurredOn: line.occurredOn,
+        statementKey: key,
+        externalId: line.externalId,
+        importId: importId,
+        recordedRev: state.rev,
+      );
+      final keptApart = apart[(line.amount.minor, line.occurredOn)] ?? const {};
+      final isOfOutside = _isOnlyOfOutside(state, transaction, keptApart);
+      final isLarge = isAbove(threshold, line.amount.minor) || isOfOutside;
+      final hold = earlier.holdFor(transaction);
+      final first =
+          hold ??
+          earlier.corrected(transaction) ??
+          earlier.candidate(transaction) ??
+          _decided(state, transaction, isLabelled: isLarge);
+      final join = first != null || isOfOutside
+          ? null
+          : await _findJoin(
+              db,
+              state,
+              transaction,
+              rules,
+              keptApart,
+              threshold: threshold,
+              isEveryday: false,
+              wasSetAside: (id) async => (await wereSetAside).contains(id),
+            );
+      final transfer = join == null
+          ? null
+          : _transferOf(transaction, _chosenAgain(state, savings, join));
+
+      chunk.add((
+        id: transaction.id,
+        key: key,
+        line: line,
+        occurredAt: transaction.occurredAt,
+        isLarge: isLarge,
+        reviewItemId: first != null || join == null && isLarge
+            ? _random.uuid()
+            : null,
+        firstId: first?.id,
+        transfer: transfer,
+      ));
+
+      if (first != null) earlier.take(first);
+      state.add(transaction, firstId: first?.id);
+      if (transfer != null) _addTransfer(state, transfer);
+      if (chunk.length == importChunk) await flush();
+
+      done.add((
+        status: first == null
+            ? ImportLineStatus.added
+            : hold != null
+            ? ImportLineStatus.hold
+            : ImportLineStatus.duplicate,
+        isForReview:
+            first == null && (join == null ? isLarge : join.assignment == null),
+      ));
+    }
+
+    await flush();
+
+    if (balance != null) {
+      await _record(
+        db,
+        state,
+        BalanceSnapshot(
+          id: _random.uuid(),
+          accountId: accountId,
+          amount: balance.amount,
+          isPosted: true,
+          source: BalanceSource.statement,
+          moment: SnapshotMoment(
+            state.timeZone.startOf(dayAfter(balance.date)),
+            0,
+            date: balance.date,
+          ),
+          recordedAt: _clock.now(),
+        ),
+        role,
+        importId: importId,
+      );
+    }
+
+    return done;
+  }
+
+  /// What [_chooseAgain] does with [join], when it can. [savings]: what is in
+  /// the goals and the cushion with the lines until now.
+  _Join _chosenAgain(
+    UserState state,
+    Map<SavingsTarget, int> savings,
+    _Join join,
+  ) {
+    int savedIn(SavingsTarget target) =>
+        savings[target] ??= SavingsLedger.sumOf(state, target).minor;
+    void change(Assignment? assignment, int sign) {
+      if (assignment case ToSavings(:final splits)) {
+        for (final Split(:target, :amount) in splits) {
+          savings[target] = savedIn(target) + sign * amount.minor;
+        }
+      }
+    }
+
+    final _Join(:pair, :to, :assignment, :again) = join;
+
+    if (again == null) {
+      if (to == null) change(assignment, 1);
+
+      return join;
+    }
+
+    final next = ToSavings([Split(again.target, again.amount)]);
+    final before = {
+      if (assignment case ToSavings(:final splits))
+        for (final Split(:target) in splits) target,
+    };
+    change(assignment, -1);
+    change(next, 1);
+
+    // The money is spent already.
+    if (before.any((target) => savedIn(target) < 0)) {
+      change(next, -1);
+      change(assignment, 1);
+
+      return join;
+    }
+
+    return _Join(
+      pair: pair,
+      to: to,
+      assignment: next,
+      isByRule: true,
+      isChanged: true,
+    );
+  }
+
+  /// What [_join] writes for [t] with [join], to write it with other lines.
+  NewTransfer _transferOf(Transaction t, _Join join) {
+    final _Join(:pair, :to, :assignment, :isChanged) = join;
+    final (debit, credit) = t.amount.isNegative ? (t, pair) : (pair, t);
+    final was = to == null ? pair?.assignment : to.assignment;
+    final isNew = to == null || isChanged;
+
+    return (
+      transfer: StoredTransfer(
+        id: to?.id ?? _random.uuid(),
+        debitId: debit?.id,
+        creditId: credit?.id,
+        assignment: assignment,
+        isByRule: join.isByRule,
+        otherAccountId: join.otherAccountId,
+      ),
+      joined: [t.id, if (to == null) ?pair?.id],
+      history: [
+        for (final (id, was) in [
+          (t.id, null),
+          if (pair != null) (pair.id, was),
+        ])
+          if (!AssignmentService.isSame(was, assignment))
+            (
+              id: _random.uuid(),
+              transactionId: id,
+              was: was,
+              became: assignment,
+            ),
+      ],
+      isSettled: isNew && assignment != null,
+      reviewItemId: isNew && assignment == null ? _random.uuid() : null,
+    );
+  }
+
+  static void _addTransfer(UserState state, NewTransfer transfer) {
+    final StoredTransfer(
+      :id,
+      :debitId,
+      :creditId,
+      :assignment,
+      :isByRule,
+      :otherAccountId,
+    ) = transfer.transfer;
+
+    for (final side in transfer.joined) {
+      state.join(
+        state.byId[side]!,
+        Transfer(
+          id: id,
+          assignment: assignment,
+          debitId: debitId,
+          creditId: creditId,
+          otherAccountId: otherAccountId,
+          isByRule: isByRule,
+        ),
+      );
+    }
+  }
+
   /// The rest of the rules for [transaction], which is recorded and does not
   /// count yet in [state]. A possible duplicate waits: the rules after that are
   /// for one that counts.
@@ -173,18 +481,12 @@ class Ingestor {
     required Purpose? purpose,
     String? enteredId,
   }) async {
-    final first =
-        state
-            .transactionsOf(transaction.accountId)
-            .where((t) => state.purchaseOf(t).has(enteredId))
-            .firstOrNull ??
-        DuplicateMatcher.holdFor(state, transaction) ??
-        DuplicateMatcher.candidate(state, transaction) ??
-        _decided(
-          state,
-          transaction,
-          isLabelled: isForReview || purpose != null,
-        );
+    final first = _firstOf(
+      state,
+      transaction,
+      isLabelled: isForReview || purpose != null,
+      enteredId: enteredId,
+    );
     Future<void> choose() => _assignments.choose(
       db,
       transaction.id,
@@ -299,14 +601,15 @@ class Ingestor {
     Money difference,
     TimeZone timeZone,
   ) async {
+    final SnapshotMoment(:at, :date) = snapshot.moment;
     final id = _random.uuid();
     await insertTransaction(
       db,
       id: id,
       accountId: snapshot.accountId,
       amount: difference.minor,
-      occurredAt: snapshot.moment.at,
-      occurredOn: '${timeZone.dateOf(snapshot.moment.at)}',
+      occurredAt: date == null ? at : null,
+      occurredOn: '${date ?? timeZone.dateOf(at)}',
       source: snapshot.source.name,
       kind: 'discrepancy',
       discrepancyOf: snapshot.id,
@@ -323,8 +626,8 @@ class Ingestor {
 
   /// The records that are not in the calculation for [snapshot], see
   /// [BalanceSnapshot.unseen]. Of the merged ones, which only become more, those
-  /// in an earlier balance are left out: they are in none after it.
-  static Map<String, String> _unseenBy(
+  /// that an earlier balance has for sure are left out: they are in none after it.
+  static Map<String, String?> _unseenBy(
     UserState state,
     BalanceSnapshot snapshot,
   ) {
@@ -344,11 +647,30 @@ class Ingestor {
           else if (uncounted[t.id] case final instead?
               when t.mergedInto == null ||
                   !others.any(
-                    (other) => BalanceCalculator.isIncluded(state, other, t),
+                    (other) => DiscrepancyResolver.hasSurely(state, other, t),
                   ))
             t.id: instead,
+      for (final line in DiscrepancyResolver.linesOfLast(state, snapshot))
+        line.id: null,
     };
   }
+
+  /// The transaction that [late] may be the same as.
+  static Transaction? _firstOf(
+    UserState state,
+    Transaction late, {
+    required bool isLabelled,
+    String? enteredId,
+  }) =>
+      (enteredId == null
+          ? null
+          : state
+                .transactionsOf(late.accountId)
+                .where((t) => state.purchaseOf(t).has(enteredId))
+                .firstOrNull) ??
+      DuplicateMatcher.holdFor(state, late) ??
+      DuplicateMatcher.candidate(state, late) ??
+      _decided(state, late, isLabelled: isLabelled);
 
   /// The unknown transaction of a balance that the user has already decided
   /// about, when [late] can be the same. One without a purpose does not change
@@ -440,25 +762,29 @@ class Ingestor {
       return false;
     }
 
-    final apart = await _keptApart(db, t);
-
-    return TransferMatcher.pair(state, t, apart: apart) == null &&
-        TransferMatcher.pair(state, t, apart: apart, withOutside: true) != null;
+    return _isOnlyOfOutside(state, t, await _keptApart(db, t));
   }
+
+  static bool _isOnlyOfOutside(
+    UserState state,
+    Transaction t,
+    Set<(String, LocalDate)> apart,
+  ) =>
+      t.amount.isNegative &&
+      TransferMatcher.pair(state, t, apart: apart) == null &&
+      TransferMatcher.pair(state, t, apart: apart, withOutside: true) != null;
 
   static Future<Set<(String, LocalDate)>> _keptApart(
     ScopedDb db,
     Transaction t,
-  ) => findKeptApart(
-    db,
-    accountId: t.accountId,
-    amount: t.amount.minor,
-    occurredOn: '${t.occurredOn}',
-  );
+  ) async =>
+      (await findKeptApart(db, accountId: t.accountId))[(
+        t.amount.minor,
+        t.occurredOn,
+      )] ??
+      const {};
 
-  /// Whether [t], which is not in [state] yet, is a side of a transfer: with the
-  /// other side, or by a rule. A transfer is one event, the rules and the
-  /// threshold are for the whole of it. [isEveryday]: the user says so.
+  /// Whether [t], which is not in [state] yet, is a side of a transfer.
   Future<bool> _joinTransfer(
     ScopedDb db,
     UserState state,
@@ -466,11 +792,47 @@ class Ingestor {
     CurrencyRole role, {
     required bool isEveryday,
   }) async {
-    final apart = await _keptApart(db, t);
+    final join = await _findJoin(
+      db,
+      state,
+      t,
+      await _rules(db, state, role),
+      await _keptApart(db, t),
+      threshold: await loadThreshold(db, role),
+      isEveryday: isEveryday,
+      wasSetAside: (id) => findWasSetAside(db, id),
+    );
+    if (join != null) await _join(db, t, join);
+
+    return join != null;
+  }
+
+  /// The transfer that [t] is a side of: with the other side, or by one of
+  /// [rules]. A transfer is one event, the rules and the threshold are for the
+  /// whole of it. [apart]: see `findKeptApart`. [isEveryday]: the user says so.
+  Future<_Join?> _findJoin(
+    ScopedDb db,
+    UserState state,
+    Transaction t,
+    List<TransferRule> rules,
+    Set<(String, LocalDate)> apart, {
+    required int? threshold,
+    required bool isEveryday,
+    required Future<bool> Function(String id) wasSetAside,
+  }) async {
     // The user has deleted the transfer of an expense and calls it everyday
     // spending: that is stronger than a rule.
     final isSpent = isEveryday && t.amount.isNegative;
     var pair = TransferMatcher.pair(state, t, apart: apart);
+
+    // Applied only once: not after its assignment was cancelled.
+    Future<TransferRule?> ruleFor(Transaction? pair) async {
+      final rule = _match(rules, t, pair);
+
+      return rule != null && pair != null && await wasSetAside(pair.id)
+          ? null
+          : rule;
+    }
 
     // What the user has answered in the review is stronger than a rule: another
     // expense is the other side then, or none.
@@ -482,33 +844,39 @@ class Ingestor {
         withoutEveryday: true,
       );
 
-      if (await _ruleFor(db, state, t, pair, role) != null ||
-          other != null && await _matching(db, state, t, other, role) != null) {
+      if (await ruleFor(pair) != null ||
+          other != null && _match(rules, t, other) != null) {
         pair = other;
       }
     }
 
     if (pair?.transferId != null) {
-      final transfer = (await findTransferOf(db, pair!.id))!;
+      final transfer = state.transferOf(pair!)!;
 
       if (isSpent &&
           transfer.isByRule &&
           apart.contains((pair.accountId, pair.occurredOn))) {
-        return false;
+        return null;
       }
 
-      if (!transfer.isByRule || !await _chooseAgain(db, state, t, pair, role)) {
-        await _assignments.attach(db, t.id, to: pair.id);
-      }
+      final rule = transfer.isByRule && t.amount.isNegative
+          ? _match(rules, t, pair)
+          : null;
 
-      return true;
+      return _Join(
+        pair: pair,
+        to: transfer,
+        assignment: transfer.assignment,
+        isByRule: transfer.isByRule,
+        again: rule?.fromAccountId == null ? null : rule,
+      );
     }
 
-    var rule = await _ruleFor(db, state, t, pair, role);
+    var rule = await ruleFor(pair);
 
     if (pair == null && rule != null) {
       final to = rule.toAccountId;
-      if (isSpent && apart.any((side) => side.$1 == to)) return false;
+      if (isSpent && apart.any((side) => side.$1 == to)) return null;
 
       // For a rule it is a transfer, also when the user has kept its sides apart:
       // the money must not count on both of them.
@@ -519,11 +887,11 @@ class Ingestor {
         withoutEveryday: true,
       );
       if (pair != null && await _isCalledEveryday(db, state, pair)) pair = null;
-      if (pair != null) rule = await _ruleFor(db, state, t, pair, role);
-      if (rule == null) return false;
+      if (pair != null) rule = await ruleFor(pair);
+      if (rule == null) return null;
     }
 
-    if (pair == null && rule == null) return false;
+    if (pair == null && rule == null) return null;
 
     final accounts = {t.accountId, ?pair?.accountId};
     final waits =
@@ -533,12 +901,10 @@ class Ingestor {
               accounts.contains(account.id) &&
               account.type == AccountType.savings,
         ) &&
-        await isLarge(db, role, t.amount.minor);
+        isAbove(threshold, t.amount.minor);
 
-    await _assignments.setTransfer(
-      db,
-      t.id,
-      pairId: pair?.id,
+    return _Join(
+      pair: pair,
       assignment: rule != null
           ? ToSavings([Split(rule.target, rule.amount)])
           : waits
@@ -549,29 +915,42 @@ class Ingestor {
           ? rule.toAccountId
           : null,
     );
+  }
 
-    return true;
+  Future<void> _join(ScopedDb db, Transaction t, _Join join) async {
+    final _Join(:pair, :to, :again) = join;
+
+    if (to == null) {
+      return _assignments.setTransfer(
+        db,
+        t.id,
+        pairId: pair?.id,
+        assignment: join.assignment,
+        isByRule: join.isByRule,
+        otherAccountId: join.otherAccountId,
+      );
+    }
+
+    if (again == null || !await _chooseAgain(db, t, pair!, again)) {
+      await _assignments.attach(db, t.id, to: pair!.id);
+    }
   }
 
   /// The expense [t] is the second side of the transfer of [credit], which a rule
-  /// for any account has set aside: one that names its account goes before that.
-  /// False when there is none, or when the money is spent already.
+  /// for any account has set aside: [rule] names its account and goes before
+  /// that. False when the money is spent already.
   Future<bool> _chooseAgain(
     ScopedDb db,
-    UserState state,
     Transaction t,
     Transaction credit,
-    CurrencyRole role,
+    TransferRule rule,
   ) async {
-    final rule = await _matching(db, state, t, credit, role);
-    if (!t.amount.isNegative || rule?.fromAccountId == null) return false;
-
     try {
       await _assignments.setTransfer(
         db,
         t.id,
         pairId: credit.id,
-        assignment: ToSavings([Split(rule!.target, rule.amount)]),
+        assignment: ToSavings([Split(rule.target, rule.amount)]),
         isByRule: true,
         otherAccountId: null,
       );
@@ -603,46 +982,32 @@ class Ingestor {
     return false;
   }
 
-  /// Applied only once: not after its assignment was cancelled.
-  Future<TransferRule?> _ruleFor(
-    ScopedDb db,
-    UserState state,
+  static TransferRule? _match(
+    List<TransferRule> rules,
     Transaction t,
     Transaction? pair,
-    CurrencyRole role,
-  ) async {
-    final rule = await _matching(db, state, t, pair, role);
+  ) => TransferRules.match(
+    rules,
+    debit: t.amount.isNegative ? t : pair,
+    credit: t.amount.isNegative ? pair : t,
+  );
 
-    return rule != null && pair != null && await wasSetAside(db, pair.id)
-        ? null
-        : rule;
-  }
-
-  Future<TransferRule?> _matching(
+  Future<List<TransferRule>> _rules(
     ScopedDb db,
     UserState state,
-    Transaction t,
-    Transaction? pair,
     CurrencyRole role,
   ) async {
-    if (role != CurrencyRole.primary) return null;
+    if (role != CurrencyRole.primary) return const [];
 
     final today = state.timeZone.dateOf(_clock.now());
 
-    return TransferRules.match(
-      [
-        for (final (:rule, id: _) in await loadTransferRules(
-          db,
-          state.currency,
-        ))
-          // The goal may be gone or on another account by now.
-          if (SavingsLedger.accountOf(state, rule.target, today) ==
-              rule.toAccountId)
-            rule,
-      ],
-      debit: t.amount.isNegative ? t : pair,
-      credit: t.amount.isNegative ? pair : t,
-    );
+    return [
+      for (final (:rule, id: _) in await loadTransferRules(db, state.currency))
+        // The goal may be gone or on another account by now.
+        if (SavingsLedger.accountOf(state, rule.target, today) ==
+            rule.toAccountId)
+          rule,
+    ];
   }
 
   Future<void> recordSnapshot(ScopedDb db, IncomingSnapshot incoming) async {
@@ -655,31 +1020,65 @@ class Ingestor {
       incoming.at,
       incoming.source,
     );
-    final now = _clock.now();
-    final snapshot = BalanceSnapshot(
-      id: _random.uuid(),
-      accountId: incoming.accountId,
-      amount: incoming.amount,
-      isPosted: incoming.kind == BalanceKind.posted,
-      source: incoming.source,
-      moment: SnapshotMoment(at, 1),
-      recordedAt: now,
+
+    await _record(
+      db,
+      state,
+      BalanceSnapshot(
+        id: _random.uuid(),
+        accountId: incoming.accountId,
+        amount: incoming.amount,
+        isPosted: incoming.kind == BalanceKind.posted,
+        source: incoming.source,
+        moment: SnapshotMoment(at, 1),
+        recordedAt: _clock.now(),
+        transactionId: incoming.transactionId,
+      ),
+      incoming.currencyRole,
     );
+  }
+
+  Future<void> _record(
+    ScopedDb db,
+    UserState state,
+    BalanceSnapshot snapshot,
+    CurrencyRole role, {
+    String? importId,
+  }) async {
+    final SnapshotMoment(:at, :date) = snapshot.moment;
+    final threshold = await loadThreshold(db, role);
+    final isFreshest = DiscrepancyResolver.isFreshest(state, snapshot);
+
+    if (isFreshest) {
+      final after = DiscrepancyResolver.linesAfter(
+        state,
+        snapshot,
+        threshold: threshold,
+      );
+
+      for (final MapEntry(key: BalanceSnapshot(:id, :unseen), value: lines)
+          in after.entries) {
+        final ids = {for (final line in lines) line.id: line.id};
+        await insertUnseen(db, id, ids);
+        unseen.addAll(ids);
+      }
+    }
 
     await insertSnapshot(
       db,
       id: snapshot.id,
       accountId: snapshot.accountId,
       amount: snapshot.amount.minor,
-      kind: incoming.kind.name,
-      source: incoming.source.name,
+      kind:
+          (snapshot.isPosted ? BalanceKind.posted : BalanceKind.available).name,
+      source: snapshot.source.name,
       at: at,
-      recordedAt: now,
-      transactionId: incoming.transactionId,
+      recordedAt: snapshot.recordedAt,
+      transactionId: snapshot.transactionId,
+      date: date,
+      importId: importId,
       // Another one is not compared with anything.
-      unseen: DiscrepancyResolver.isFreshest(state, snapshot)
-          ? _unseenBy(state, snapshot)
-          : const {},
+      unseen: isFreshest ? _unseenBy(state, snapshot) : const {},
     );
 
     final difference = _compare(state, snapshot);
@@ -688,7 +1087,7 @@ class Ingestor {
     // balances.
     if (difference != null &&
         difference.minor != 0 &&
-        await isLarge(db, incoming.currencyRole, difference.minor)) {
+        isAbove(threshold, difference.minor)) {
       await _insertUnknown(db, snapshot, difference, state.timeZone);
     }
   }

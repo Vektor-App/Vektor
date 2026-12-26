@@ -80,6 +80,10 @@ enum Entity {
   notificationSources('notification_sources', r'''
     UPDATE notification_sources SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  imports('imports', r'''
+    UPDATE imports SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
     ''');
 
   const Entity(this.table, this._setRev);
@@ -129,6 +133,36 @@ abstract final class ChangeLog {
     }
 
     return revs;
+  }
+
+  /// Gives the entities with [ids], each once, the next revs of the user, one
+  /// after another. Returns the first of them and the last: the caller writes
+  /// them into the rows.
+  static Future<(int, int)> recordAll(
+    Tx tx,
+    UserId user,
+    Entity entity,
+    List<String> ids,
+  ) async {
+    final rows = await tx.execute(
+      r'''
+      WITH next AS (
+        UPDATE users SET rev = rev + cardinality($3) WHERE id = $1::uuid
+        RETURNING rev
+      ), changes AS (
+        INSERT INTO change_log (user_id, rev, entity, entity_id, op)
+        SELECT $1::uuid, rev - cardinality($3) + n, $2, id, 'upsert'
+        FROM next, unnest($3) WITH ORDINALITY AS row (id, n)
+        ON CONFLICT (user_id, entity, entity_id)
+          DO UPDATE SET rev = excluded.rev, op = excluded.op
+      )
+      SELECT rev FROM next
+      ''',
+      parameters: [user.value, entity.table, TypedValue(Type.uuidArray, ids)],
+    );
+    final last = rows.single.single! as int;
+
+    return (last - ids.length + 1, last);
   }
 
   /// The changes above [rev], at most [limit], with the rows as they are now.
@@ -261,6 +295,10 @@ abstract final class ChangeLog {
       Entity.notificationSources => db.query(
         'SELECT * FROM notification_sources '
         r'WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.imports => db.query(
+        r'SELECT * FROM imports WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
     };

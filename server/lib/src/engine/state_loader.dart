@@ -32,11 +32,11 @@ abstract final class StateLoader {
     final accountIds = {for (final account in accounts) account.id};
     bool isLoaded(Row row) => accountIds.contains(row['account_id']);
 
-    final unseen = <Object?, Map<String, String>>{};
+    final unseen = <Object?, Map<String, String?>>{};
 
     for (final row in rows.unseenRecords) {
       (unseen[row['snapshot_id']] ??= {})[row['transaction_id']! as String] =
-          row['instead_id']! as String;
+          row['instead_id'] as String?;
     }
 
     final versions = <Object?, List<PlanVersion>>{};
@@ -66,6 +66,7 @@ abstract final class StateLoader {
             debitId: row['debit_tx'] as String?,
             creditId: row['credit_tx'] as String?,
             otherAccountId: row['other_account'] as String?,
+            isByRule: row['by_rule']! as bool,
             ruleAppliedAt: row['rule_applied_at'] as DateTime?,
           ),
       ],
@@ -182,7 +183,7 @@ abstract final class StateLoader {
   static BalanceSnapshot _snapshot(
     Row row,
     Currency currency,
-    Map<String, String>? unseen,
+    Map<String, String?>? unseen,
   ) => BalanceSnapshot(
     id: row['id']! as String,
     accountId: row['account_id']! as String,
@@ -192,11 +193,12 @@ abstract final class StateLoader {
     moment: SnapshotMoment(
       row['moment']! as DateTime,
       row['moment_rank']! as int,
+      date: _date(row['date']),
     ),
     recordedAt: row['recorded_at']! as DateTime,
     transactionId: row['transaction_id'] as String?,
     rev: row['rev']! as int,
-    unseen: unseen ?? const {},
+    unseen: unseen ?? {},
   );
 
   static Transaction _transaction(Row row, Currency currency) => Transaction(
@@ -214,6 +216,8 @@ abstract final class StateLoader {
     discrepancyOf: row['discrepancy_of_snapshot'] as String?,
     notificationKey: row['notification_key'] as String?,
     statementKey: row['statement_key'] as String?,
+    externalId: row['external_id'] as String?,
+    importId: row['import_id'] as String?,
     deviceId: row['device_id'] as String?,
     ownAmount: switch (row['own_amount']) {
       final int minor => Money(minor, currency),

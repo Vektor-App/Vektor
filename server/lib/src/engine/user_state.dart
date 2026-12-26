@@ -1,10 +1,29 @@
+import 'dart:collection';
+
 import 'package:vektor_core/vektor_core.dart';
 
+import '../limits.dart';
+import 'period_calendar.dart';
 import 'purchase.dart';
 import 'time_zone.dart';
 
+/// What decides whether a free side of a transfer fits another one, besides the
+/// account, the amount and the day.
+typedef FreeSideKind = ({
+  bool isEveryday,
+  bool isInTransfer,
+  bool isFromOutside,
+  String? otherAccountId,
+});
+
+typedef _FreeSides =
+    Map<
+      (String, int, int),
+      Map<FreeSideKind, SplayTreeMap<String, Transaction>>
+    >;
+
 /// All data of one user that the engine computes from. Nothing here is computed
-/// from the current time.
+/// from the current time. It does not change, except for [add].
 class UserState {
   UserState({
     required this.rev,
@@ -69,8 +88,20 @@ class UserState {
       if (account.type == AccountType.everyday) account,
   ];
 
-  /// The transactions that change a balance, by account.
-  late final Map<String, List<Transaction>> _countedTransactions = _count();
+  /// The transactions that change a balance, by account and id.
+  late final Map<String, Map<String, Transaction>> _countedTransactions =
+      _count();
+
+  /// Their ids by account and by the day of any of their records.
+  late final Map<(String, int), Set<String>> _byDay = _sortByDay();
+
+  late final Map<String, List<Transaction>> _unknown = {
+    for (final MapEntry(:key, :value) in _countedTransactions.entries)
+      key: [
+        for (final transaction in value.values)
+          if (transaction.discrepancyOf != null) transaction,
+      ],
+  };
 
   /// By the id of the transaction that counts, when it has other records.
   late final Map<String, Purchase> _purchases = _merge();
@@ -82,21 +113,204 @@ class UserState {
     for (final transfer in transfers) transfer.id: transfer,
   };
 
+  /// The ids of the transactions by their transfer, also of deleted ones.
+  late final Map<String?, Set<String>> _sides = _sortSides();
+
   late final Map<String, Transaction> byId = {
     for (final transaction in transactions) transaction.id: transaction,
+  };
+
+  /// Where they are in [transactions].
+  late final Map<String, int> _places = {
+    for (final (i, transaction) in transactions.indexed) transaction.id: i,
   };
 
   late final Map<String, SnapshotMoment> _moments = {
     for (final snapshot in snapshots) snapshot.id: snapshot.moment,
   };
 
+  late final Map<String, List<BalanceSnapshot>> _snapshots = _sortSnapshots();
+
+  /// By moment, of equal ones the one recorded first goes first.
+  List<BalanceSnapshot> snapshotsOf(String accountId, {DateTime? from}) {
+    final all = _snapshots[accountId] ?? const [];
+    if (from == null) return all;
+
+    var (first, end) = (0, all.length);
+
+    while (first < end) {
+      final middle = (first + end) ~/ 2;
+
+      if (all[middle].moment.at.isBefore(from)) {
+        first = middle + 1;
+      } else {
+        end = middle;
+      }
+    }
+
+    return all.sublist(first);
+  }
+
+  /// The ids of those that were not the freshest one of their account when they
+  /// were recorded.
+  late final Set<String> notCompared = _findNotCompared();
+
+  /// Those of [timeZone], remembered: each balance is compared with many
+  /// transactions.
+  LocalDate dateOf(DateTime moment) =>
+      _dates[moment] ??= timeZone.dateOf(moment);
+
+  /// The start of the next day.
+  DateTime endOf(LocalDate day) =>
+      _ends[day] ??= timeZone.startOf(dayAfter(day));
+
+  late final Map<DateTime, LocalDate> _dates = {};
+  late final Map<LocalDate, DateTime> _ends = {};
+
   SnapshotMoment momentOf(String snapshotId) => _moments[snapshotId]!;
 
   PeriodRef? get openPeriod =>
       periods.where((period) => period.end == null).firstOrNull;
 
-  List<Transaction> transactionsOf(String? accountId) =>
-      _countedTransactions[accountId] ?? const [];
+  Iterable<Transaction> transactionsOf(String? accountId) =>
+      _countedTransactions[accountId]?.values ?? const [];
+
+  /// Those of them that have a record near [date], see [matchingDays].
+  Iterable<Transaction> transactionsNear(String accountId, LocalDate date) {
+    final counted = _countedTransactions[accountId];
+    final day = _epoch.daysUntil(date);
+
+    return {
+      for (var i = day - matchingDays; i <= day + matchingDays; i++)
+        ...?_byDay[(accountId, i)],
+    }.map((id) => counted![id]!);
+  }
+
+  /// The ids of the unknown ones of a balance that wait for the user.
+  late final Set<String?> waitingUnknown = {
+    for (final item in reviewItems)
+      if (item.kind == ReviewItemKind.discrepancy) item.transactionId,
+  };
+
+  /// Those of them that stand for the difference of a balance.
+  List<Transaction> unknownOf(String accountId) =>
+      _unknown[accountId] ?? const [];
+
+  /// [transaction] was recorded, and nothing else has changed but that it waits
+  /// as a possible duplicate of [firstId], when there is one. Everything else is
+  /// for a new state. A line of a statement is not among [transactionsNear]: the
+  /// next lines of it are never the same as this one.
+  void add(Transaction transaction, {String? firstId}) {
+    final Transaction(:id, :accountId, :occurredOn) = transaction;
+    // Before the lists change.
+    final counted = _countedTransactions[accountId] ??= {};
+    final all = byId;
+    final places = _places;
+    final days = _byDay[(accountId, _epoch.daysUntil(occurredOn))] ??= {};
+    final waiting = _undecided;
+    final purchases = _purchases;
+    places[id] = transactions.length;
+    transactions.add(transaction);
+    all[id] = transaction;
+
+    if (firstId == null) {
+      counted[id] = transaction;
+    } else {
+      final first = counted[firstId]!;
+      final purchase = purchaseOf(first);
+      final joined = Purchase(purchase.first, [
+        ...purchase.others,
+        transaction,
+      ]);
+      waiting[id] = firstId;
+      purchases[firstId] = joined;
+      counted[firstId] = first.withStatus(joined.status);
+      days.add(firstId);
+    }
+  }
+
+  /// [t], which counts, is a side of [transfer] now, new or with this side. What
+  /// is computed from the purposes is for a new state.
+  void join(Transaction t, Transfer transfer) {
+    final Transaction(:id, :accountId, transferId: was) = t;
+    final counted = _countedTransactions[accountId]!;
+    final joined = byId[id]!.inTransfer(transfer.id);
+    final sides = _sides;
+    final free = _freeSides;
+    Iterable<Transaction> changed() => {
+      id,
+      ...?sides[transfer.id],
+    }.map((id) => _countedTransactions[byId[id]!.accountId]?[id]).nonNulls;
+
+    for (final side in changed()) {
+      free[_dayKeyOf(side)]?[_kindOf(side)]?.remove(side.id);
+    }
+
+    _transfers[transfer.id] = transfer;
+    transactions[_places[id]!] = joined;
+    byId[id] = joined;
+    counted[id] = counted[id]!.inTransfer(transfer.id);
+    if (_purchases[id] case final purchase?) {
+      _purchases[id] = Purchase(joined, purchase.others);
+    }
+    sides[was]?.remove(id);
+    (sides[transfer.id] ??= {}).add(id);
+
+    for (final side in changed()) {
+      if (isFreeSide(side)) _addFreeSide(free, side);
+    }
+  }
+
+  /// Whether another transaction can be the other side of [t]. Not when the user
+  /// has said what it was for. An unknown transaction of a balance is one side
+  /// only after the user has said so.
+  bool isFreeSide(Transaction t) => t.transferId != null
+      ? !hasOtherSide(t)
+      : t.discrepancyOf == null &&
+            (t.assignment == null || t.assignment is Everyday);
+
+  /// The free sides of an account with this amount, [shift] days after [day], by
+  /// what they are and then by id: a statement can have thousands of equal ones.
+  Iterable<MapEntry<FreeSideKind, SplayTreeMap<String, Transaction>>>
+  freeSidesOf(String accountId, int minor, LocalDate day, {int shift = 0}) =>
+      _freeSides[(accountId, minor, _epoch.daysUntil(day) + shift)]?.entries ??
+      const [];
+
+  late final _FreeSides _freeSides = _sortFreeSides();
+
+  _FreeSides _sortFreeSides() {
+    final _FreeSides sorted = {};
+
+    for (final counted in _countedTransactions.values) {
+      counted.values.where(isFreeSide).forEach((t) => _addFreeSide(sorted, t));
+    }
+
+    return sorted;
+  }
+
+  void _addFreeSide(_FreeSides sides, Transaction t) =>
+      ((sides[_dayKeyOf(t)] ??= {})[_kindOf(t)] ??= SplayTreeMap())[t.id] = t;
+
+  static (String, int, int) _dayKeyOf(Transaction t) =>
+      (t.accountId, t.amount.minor, _epoch.daysUntil(t.occurredOn));
+
+  FreeSideKind _kindOf(Transaction t) {
+    final transfer = transferOf(t);
+
+    return (
+      isEveryday: t.assignment is Everyday,
+      isInTransfer: transfer != null,
+      isFromOutside: switch (transfer?.assignment) {
+        final ToSavings it => it.isFromOutside,
+        _ => false,
+      },
+      otherAccountId: transfer?.otherAccountId,
+    );
+  }
+
+  /// Whether another transaction is in the transfer of [t].
+  bool hasOtherSide(Transaction t) =>
+      _sides[t.transferId]?.any((id) => id != t.id) ?? false;
 
   /// What is known of [transaction], one that counts or a new one.
   Purchase purchaseOf(Transaction transaction) =>
@@ -156,7 +370,9 @@ class UserState {
   List<Deposit> _deposits() {
     final sides = <String, List<Transaction>>{};
 
-    for (final transaction in _countedTransactions.values.expand((l) => l)) {
+    for (final transaction in _countedTransactions.values.expand(
+      (counted) => counted.values,
+    )) {
       if (_assignmentOf(transaction) is ToSavings) {
         (sides[transaction.transferId ?? transaction.id] ??= []).add(
           transaction,
@@ -210,7 +426,7 @@ class UserState {
 
   /// Of a possible duplicate only the transaction that came first counts until
   /// the user decides (spec "Account balance", item 5).
-  Map<String, List<Transaction>> _count() {
+  Map<String, Map<String, Transaction>> _count() {
     final existing = {
       for (final transaction in transactions)
         if (transaction.isEffective) transaction.id,
@@ -219,21 +435,80 @@ class UserState {
       for (final MapEntry(:key, :value) in _undecided.entries)
         if (existing.contains(value)) key,
     };
-    final counted = <String, List<Transaction>>{};
+    final counted = <String, Map<String, Transaction>>{};
 
     for (final transaction in transactions) {
       if (transaction.isEffective && !undecided.contains(transaction.id)) {
         final purchase = _purchases[transaction.id];
-        (counted[transaction.accountId] ??= []).add(
-          purchase == null
-              ? transaction
-              : transaction.withStatus(purchase.status),
-        );
+        (counted[transaction.accountId] ??=
+            {})[transaction.id] = purchase == null
+            ? transaction
+            : transaction.withStatus(purchase.status);
       }
     }
 
     return counted;
   }
+
+  Set<String> _findNotCompared() {
+    final freshest = <String, SnapshotMoment>{};
+    final found = <String>{};
+
+    for (final BalanceSnapshot(:id, :accountId, :moment) in snapshots) {
+      if (freshest[accountId] case final last?
+          when last.compareTo(moment) > 0) {
+        found.add(id);
+      } else {
+        freshest[accountId] = moment;
+      }
+    }
+
+    return found;
+  }
+
+  Map<String, List<BalanceSnapshot>> _sortSnapshots() {
+    int byMoment((int, BalanceSnapshot) a, (int, BalanceSnapshot) b) {
+      final order = a.$2.moment.compareTo(b.$2.moment);
+
+      return order != 0 ? order : a.$1.compareTo(b.$1);
+    }
+
+    final sorted = <String, List<BalanceSnapshot>>{};
+
+    for (final (_, snapshot) in snapshots.indexed.toList()..sort(byMoment)) {
+      (sorted[snapshot.accountId] ??= []).add(snapshot);
+    }
+
+    return sorted;
+  }
+
+  Map<(String, int), Set<String>> _sortByDay() {
+    final sorted = <(String, int), Set<String>>{};
+
+    for (final MapEntry(key: account, value: counted)
+        in _countedTransactions.entries) {
+      for (final transaction in counted.values) {
+        for (final record in purchaseOf(transaction).records) {
+          final day = _epoch.daysUntil(record.occurredOn);
+          (sorted[(account, day)] ??= {}).add(transaction.id);
+        }
+      }
+    }
+
+    return sorted;
+  }
+
+  Map<String?, Set<String>> _sortSides() {
+    final sorted = <String?, Set<String>>{};
+
+    for (final Transaction(:id, :transferId) in transactions) {
+      if (transferId != null) (sorted[transferId] ??= {}).add(id);
+    }
+
+    return sorted;
+  }
+
+  static final _epoch = LocalDate(1970, 1, 1);
 
   /// The possible duplicates that wait for the user, with the one that counts.
   late final Map<String?, String?> _undecided = {
@@ -300,8 +575,9 @@ class BalanceSnapshot {
   final int rev;
 
   /// The records that were known and were not in its calculation, with those that
-  /// counted instead of them, or with themselves when they were after it.
-  final Map<String, String> unseen;
+  /// counted instead of them, or with themselves when they were after it. Null: a
+  /// line with only a date that the balance before it may have.
+  final Map<String, String?> unseen;
 }
 
 enum TransactionStatus { hold, posted, cancelled }
@@ -322,6 +598,7 @@ class Transaction {
     this.discrepancyOf,
     this.notificationKey,
     this.statementKey,
+    this.externalId,
     this.importId,
     this.deviceId,
     this.ownAmount,
@@ -360,6 +637,9 @@ class Transaction {
   final String? statementKey;
   final String? importId;
 
+  /// The id that the bank has given the line.
+  final String? externalId;
+
   /// The phone that caught the notification.
   final String? deviceId;
 
@@ -386,7 +666,22 @@ class Transaction {
   Transaction withStatus(TransactionStatus status) =>
       status == this.status ? this : _copy(amount, status);
 
-  Transaction _copy(Money amount, TransactionStatus status) => Transaction(
+  /// As a side of a transfer, which has the assignment.
+  Transaction inTransfer(String id) => _copy(
+    amount,
+    status,
+    joined: id,
+    ownAmount: ownAmount,
+    ownStatus: ownStatus,
+  );
+
+  Transaction _copy(
+    Money amount,
+    TransactionStatus status, {
+    String? joined,
+    Money? ownAmount,
+    TransactionStatus? ownStatus,
+  }) => Transaction(
     id: id,
     accountId: accountId,
     amount: amount,
@@ -394,15 +689,18 @@ class Transaction {
     occurredAt: occurredAt,
     occurredOn: occurredOn,
     status: status,
-    assignment: assignment,
-    transferId: transferId,
+    assignment: joined == null ? assignment : null,
+    transferId: joined ?? transferId,
     mergedInto: mergedInto,
     isDeleted: isDeleted,
     discrepancyOf: discrepancyOf,
     notificationKey: notificationKey,
     statementKey: statementKey,
+    externalId: externalId,
     importId: importId,
     deviceId: deviceId,
+    ownAmount: ownAmount,
+    ownStatus: ownStatus,
     recordedRev: recordedRev,
     difference: difference,
   );
@@ -417,6 +715,7 @@ class Transfer {
     this.debitId,
     this.creditId,
     this.otherAccountId,
+    this.isByRule = false,
     this.ruleAppliedAt,
   });
 
@@ -428,7 +727,10 @@ class Transfer {
   /// Of the side that is not visible yet, when it is known.
   final String? otherAccountId;
 
-  /// When a rule set [assignment]. Null when the user did.
+  /// A rule has set [assignment].
+  final bool isByRule;
+
+  /// When it did. Null when the user did.
   final DateTime? ruleAppliedAt;
 }
 

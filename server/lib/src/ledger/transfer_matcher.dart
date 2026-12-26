@@ -1,7 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
-import '../engine/matching.dart';
 import '../engine/user_state.dart';
+import '../limits.dart';
 
 /// The two sides of a transfer between own accounts (spec "Contribution
 /// deposited", item 3).
@@ -20,25 +20,46 @@ abstract final class TransferMatcher {
     bool withoutEveryday = false,
     bool withOutside = false,
   }) {
-    if (t.amount.minor == 0 || !_isFree(state, t)) return null;
+    if (t.amount.minor == 0 || !state.isFreeSide(t)) return null;
 
-    final opposite = Money(0, state.currency) - t.amount;
+    bool fits(FreeSideKind kind, Transaction side) =>
+        // Only an expense is answered with it.
+        !(withoutEveryday && kind.isEveryday && !t.amount.isNegative) &&
+        (withOutside || !kind.isFromOutside) &&
+        (kind.isInTransfer ||
+            !apart.contains((side.accountId, side.occurredOn))) &&
+        // The transfer can name the account that it waits for.
+        (kind.otherAccountId ?? t.accountId) == t.accountId;
 
-    return nearestTo(t, [
-      for (final account in state.activeAccounts)
-        if (account.id != t.accountId &&
-            (otherAccountId == null || account.id == otherAccountId))
-          for (final other in state.transactionsOf(account.id))
-            if (other.amount == opposite &&
-                !(withoutEveryday && isAnsweredEveryday(other)) &&
-                (withOutside || !isFromOutside(state, other)) &&
-                isNear(other.occurredOn, t.occurredOn) &&
-                (other.transferId != null ||
-                    !apart.contains((account.id, other.occurredOn))) &&
-                _isFree(state, other) &&
-                _isFor(state, other, t.accountId))
-              other,
-    ]);
+    // The nearest day, then the earlier one, then the smaller id.
+    for (var i = 0; i <= matchingDays; i++) {
+      for (final shift in {-i, i}) {
+        Transaction? first;
+
+        for (final Account(:id) in state.activeAccounts) {
+          if (id == t.accountId ||
+              otherAccountId != null && id != otherAccountId) {
+            continue;
+          }
+
+          for (final MapEntry(key: kind, value: sides) in state.freeSidesOf(
+            id,
+            -t.amount.minor,
+            t.occurredOn,
+            shift: shift,
+          )) {
+            final side = sides[sides.firstKey()];
+            if (side == null || !fits(kind, side)) continue;
+
+            if (first == null || side.id.compareTo(first.id) < 0) first = side;
+          }
+        }
+
+        if (first != null) return first;
+      }
+    }
+
+    return null;
   }
 
   static bool isAnsweredEveryday(Transaction t) =>
@@ -49,24 +70,4 @@ abstract final class TransferMatcher {
         final ToSavings it => it.isFromOutside,
         _ => false,
       };
-
-  /// The transfer of [side] can name the account that it waits for.
-  static bool _isFor(UserState state, Transaction side, String accountId) {
-    final account = state.transferOf(side)?.otherAccountId;
-
-    return account == null || account == accountId;
-  }
-
-  /// Not when the user has said what it was for. An unknown transaction of a
-  /// balance is one side only after the user has said so.
-  static bool _isFree(UserState state, Transaction t) {
-    if (t.transferId != null) {
-      return !state.transactions.any(
-        (other) => other.id != t.id && other.transferId == t.transferId,
-      );
-    }
-
-    return t.discrepancyOf == null &&
-        (t.assignment == null || t.assignment is Everyday);
-  }
 }

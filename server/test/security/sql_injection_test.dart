@@ -21,6 +21,11 @@ void main() {
     expect(reply.status, 200);
 
     await server.command(token, 'updateSettings', {'timeZone': 'Etc/UTC'});
+    const template = '0c5d2b7e-3a4f-4b6c-8d1e-2f3a4b5c6d7e';
+    await server.rows('''
+      INSERT INTO templates (user_id, id, kind, body, version)
+      SELECT id, '$template', 'statement', '{}', 1 FROM users
+    ''');
     for (final (type, payload) in [
       (
         'saveNotificationSource',
@@ -48,6 +53,29 @@ void main() {
           },
         },
       ),
+      (
+        'importStatement',
+        {
+          'accountId':
+              (reply.json!['result']! as Map<String, Object?>)['accountId'],
+          'fileName': _text,
+          'fileHash': 'a1' * 32,
+          'period': {'from': '2026-12-24', 'to': '2026-12-24'},
+          'lines': [
+            for (final i in [1, 2])
+              {
+                'lineNo': i,
+                'amount': {'minor': -100 * i, 'currency': 'EUR'},
+                'occurredOn': '2026-12-24',
+                'statementLine': '$_text$i',
+                'externalId': '$_text$i',
+                'merchant': _text,
+              },
+          ],
+          'templateId': template,
+          'signatureInvalidAccepted': false,
+        },
+      ),
     ]) {
       final reply = await server.command(token, type, payload);
       expect(reply.status, 200, reason: '$type ${reply.json}');
@@ -61,7 +89,18 @@ void main() {
     expect(await server.rows('SELECT name FROM accounts'), [
       [_text],
     ]);
-    expect(await server.rows('SELECT merchant FROM transactions'), [
+    expect(
+      await server.rows(
+        'SELECT merchant, statement_line, external_id FROM transactions '
+        'ORDER BY amount DESC',
+      ),
+      [
+        [_text, null, null],
+        [_text, '${_text}1', '${_text}1'],
+        [_text, '${_text}2', '${_text}2'],
+      ],
+    );
+    expect(await server.rows('SELECT file_name FROM imports'), [
       [_text],
     ]);
     expect(

@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../ledger/discrepancy_resolver.dart';
 import 'balance_calculator.dart';
 import 'user_state.dart';
 
@@ -56,7 +57,10 @@ abstract final class EverydaySpending {
         accountId,
         first.moment,
       )!;
-      isAtStart = (t) => BalanceCalculator.isIncluded(state, first, t);
+      // One that is a part of a later difference was made after it.
+      final later = DiscrepancyResolver.explainingLines(state, accountId);
+      isAtStart = (t) =>
+          BalanceCalculator.isIncluded(state, first, t) && !later.contains(t);
     }
 
     final labelled = state

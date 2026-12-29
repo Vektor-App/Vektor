@@ -31,6 +31,17 @@ class FakeNotificationChannel implements NotificationChannel {
 
   List<String> get watchedPackages => _watched;
 
+  /// How many notifications of an app are shown, by the package.
+  var _shown = const <String, int>{};
+  final _keys = <String>{};
+  final _shownChanges = StreamController<void>.broadcast();
+
+  /// The user comes back from the list of the notifications.
+  void setShown(Map<String, int> counts) {
+    _shown = counts;
+    _shownChanges.add(null);
+  }
+
   /// Runs before the list changes.
   void Function(List<String> packages)? onWatched;
 
@@ -56,6 +67,9 @@ class FakeNotificationChannel implements NotificationChannel {
           other.text == text &&
           other.postedAt == postedAt,
     );
+    if (_keys.add('$package $key')) {
+      setShown({..._shown, package: (_shown[package] ?? 0) + 1});
+    }
     if (!_isGranted || !_watched.contains(package) || isRepeated) return;
 
     _inbox.add(notification);
@@ -69,6 +83,18 @@ class FakeNotificationChannel implements NotificationChannel {
   late final Stream<bool> accessGranted = Stream.multi((listener) {
     listener.add(_isGranted);
     final changes = _access.stream.listen(listener.add);
+    listener.onCancel = changes.cancel;
+  });
+
+  @override
+  Future<Map<String, int>> countShown() async => _isGranted ? _shown : const {};
+
+  @override
+  late final Stream<Map<String, int>> shownCounts = Stream.multi((listener) {
+    void check() => listener.add(_isGranted ? _shown : const {});
+
+    check();
+    final changes = _shownChanges.stream.listen((_) => check());
     listener.onCancel = changes.cancel;
   });
 

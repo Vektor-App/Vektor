@@ -55,6 +55,31 @@ void main() {
       await listener.cancel();
     });
 
+    test(
+      'the shown ones are counted again after a look at their list',
+      () async {
+        var count = 40;
+        answer((call) async => {'com.bank': count});
+        final seen = <int?>[];
+        final listener = NotificationChannel().shownCounts.listen(
+          (counts) => seen.add(counts['com.bank']),
+        );
+        await pumpEventQueue();
+
+        count = 5;
+        // The list only takes the focus.
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          binding.handleAppLifecycleStateChanged(state);
+        }
+        await pumpEventQueue();
+        expect(seen, [40, 5]);
+        await listener.cancel();
+      },
+    );
+
     test('the access is asked for again when the user comes back', () async {
       var isGranted = false;
       var asked = 0;

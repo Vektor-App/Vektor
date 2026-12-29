@@ -18,6 +18,7 @@ import '../templates/rerun_screen.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'capture_warnings.dart';
 import 'source_fields.dart';
 import 'stop_source_screen.dart';
 
@@ -61,18 +62,20 @@ class _SourceScreenState extends State<SourceScreen> {
   /// Null: not touched.
   ({String? id})? _account;
   ({String? id})? _template;
+  int? _silenceDays;
 
   Future<void> _handleDone(
     NotificationSource source,
-    NotificationTemplate? template,
-  ) async {
+    NotificationTemplate? template, {
+    required bool isReadAnew,
+  }) async {
     final texts = AppLocalizations.of(context);
     final SourceScreen(:session, :package, :onReview, :isRerun) = widget;
     final parser = AppScope.of(context).parser;
     final originals = await session.data.originals(package: package);
     if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
 
-    if (!isRerun || template == null || originals.isEmpty) {
+    if (!isRerun || !isReadAnew || template == null || originals.isEmpty) {
       return closeWith(context, texts.sourceSaved, true);
     }
 
@@ -116,36 +119,46 @@ class _SourceScreenState extends State<SourceScreen> {
           stream: data.templates,
           builder: (_, templates) => StreamBuilder(
             stream: data.droppedCounts,
-            builder: (context, dropped) {
-              final texts = AppLocalizations.of(context);
-              final SourceScreen(:session, :package) = widget;
-              final source = sources.data
-                  ?.where(
-                    (source) =>
-                        source.package == package &&
-                        source.deviceId == session.deviceId.value,
-                  )
-                  .firstOrNull;
-
-              return source == null || accounts.data == null
-                  ? ScreenLayout(
-                      header: BackHeader(title: texts.sourceTitle),
-                      children: [
-                        AppCard(
-                          child: Text(
-                            sources.data == null || accounts.data == null
-                                ? texts.devicesLoading
-                                : texts.sourceStopped,
-                          ),
-                        ),
-                      ],
+            builder: (_, dropped) => StreamBuilder(
+              stream: AppScope.of(context).notifications?.shownCounts,
+              builder: (context, shown) {
+                final texts = AppLocalizations.of(context);
+                final SourceScreen(:session, :package) = widget;
+                final source = sources.data
+                    ?.where(
+                      (source) =>
+                          source.package == package &&
+                          source.deviceId == session.deviceId.value,
                     )
-                  : _buildForm(context, source, accounts.data!, [
-                      for (final saved
-                          in templates.data ?? const <SavedTemplate>[])
-                        if (saved.template.package == package) saved,
-                    ], dropped.data?[package] ?? 0);
-            },
+                    .firstOrNull;
+
+                return source == null || accounts.data == null
+                    ? ScreenLayout(
+                        header: BackHeader(title: texts.sourceTitle),
+                        children: [
+                          AppCard(
+                            child: Text(
+                              sources.data == null || accounts.data == null
+                                  ? texts.devicesLoading
+                                  : texts.sourceStopped,
+                            ),
+                          ),
+                        ],
+                      )
+                    : _buildForm(
+                        context,
+                        source,
+                        accounts.data!,
+                        [
+                          for (final saved
+                              in templates.data ?? const <SavedTemplate>[])
+                            if (saved.template.package == package) saved,
+                        ],
+                        dropped.data?[package] ?? 0,
+                        shown.data?[package] ?? 0,
+                      );
+              },
+            ),
           ),
         ),
       ),
@@ -158,6 +171,7 @@ class _SourceScreenState extends State<SourceScreen> {
     List<Account> accounts,
     List<SavedTemplate> templates,
     int dropped,
+    int shown,
   ) {
     final texts = AppLocalizations.of(context);
     final SourceScreen(:session, :currency, :timeZone) = widget;
@@ -166,9 +180,12 @@ class _SourceScreenState extends State<SourceScreen> {
       (_account ?? (id: source.accountId)).id,
       (_template ?? (id: source.templateId)).id,
     );
+    final silenceDays = _silenceDays ?? source.silenceDays;
+    final isReadAnew =
+        accountId != source.accountId || templateId != source.templateId;
     final missing = accounts.every((account) => account.id != accountId)
         ? texts.sourceAccountMissing
-        : accountId == source.accountId && templateId == source.templateId
+        : !isReadAnew && silenceDays == source.silenceDays
         ? texts.planUnchanged
         : null;
     final now = inTimeZone(data.now(), timeZone);
@@ -184,7 +201,7 @@ class _SourceScreenState extends State<SourceScreen> {
               appLabel: source.appLabel,
               templateId: templateId,
               accountId: accountId,
-              silenceDays: source.silenceDays,
+              silenceDays: silenceDays,
               warningHidden: source.warningHidden,
             ),
       missing: missing,
@@ -198,6 +215,7 @@ class _SourceScreenState extends State<SourceScreen> {
             .where((saved) => saved.id == templateId)
             .firstOrNull
             ?.template,
+        isReadAnew: isReadAnew,
       ),
       secondary: ({required mayBeApplied}) => TextButton(
         onPressed: mayBeApplied ? null : () => _handleStop(source),
@@ -215,6 +233,9 @@ class _SourceScreenState extends State<SourceScreen> {
             text: texts.sourceGoneText,
           ),
 
+        if (shown >= crowdedFrom)
+          CrowdedBlock(appLabel: source.appLabel, count: shown),
+
         AppCard(
           child: SourceFields(
             data: data,
@@ -225,6 +246,8 @@ class _SourceScreenState extends State<SourceScreen> {
             templates: templates,
             templateId: templateId,
             onTemplate: (id) => setState(() => _template = (id: id)),
+            silenceDays: silenceDays,
+            onSilenceDays: (days) => setState(() => _silenceDays = days),
           ),
         ),
 

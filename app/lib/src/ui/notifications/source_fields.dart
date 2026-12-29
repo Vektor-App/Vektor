@@ -12,6 +12,8 @@ import '../labeled_field.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 
+const _silenceDays = [1, 2, 3, 5, 7, 14, 30];
+
 /// Which account an app is about and how its notifications are read (UC-12).
 class SourceFields extends StatelessWidget {
   const SourceFields({
@@ -23,6 +25,8 @@ class SourceFields extends StatelessWidget {
     required this.templates,
     required this.templateId,
     required this.onTemplate,
+    this.silenceDays,
+    this.onSilenceDays,
     super.key,
   });
 
@@ -42,6 +46,10 @@ class SourceFields extends StatelessWidget {
   /// Null: without one.
   final String? templateId;
   final ValueChanged<String?> onTemplate;
+
+  /// Null: it is not asked here.
+  final int? silenceDays;
+  final ValueChanged<int>? onSilenceDays;
 
   void _handleAdd(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -66,6 +74,25 @@ class SourceFields extends StatelessWidget {
     if (chosen != null && context.mounted) {
       onTemplate(chosen.isEmpty ? null : chosen);
     }
+  }
+
+  Future<void> _handleSilenceDays(BuildContext context, int selected) async {
+    final texts = AppLocalizations.of(context);
+    final chosen = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => ChoiceScreen(
+          title: texts.sourceSilenceDays,
+          values: [
+            for (final days in {..._silenceDays, selected}.toList()..sort())
+              '$days',
+          ],
+          selected: '$selected',
+          labelOf: (days) => texts.sourceDays(int.parse(days)),
+        ),
+      ),
+    );
+
+    if (chosen != null && context.mounted) onSilenceDays!(int.parse(chosen));
   }
 
   /// A template has no name of its own.
@@ -110,6 +137,13 @@ class SourceFields extends StatelessWidget {
           hint: hasTemplate ? null : texts.sourceTemplateNoneText,
           onTap: templates.isEmpty ? null : () => _handleTemplate(context),
         ),
+
+        if (silenceDays case final days?)
+          LabeledField.choice(
+            label: texts.sourceSilenceDays,
+            value: texts.sourceDays(days),
+            onTap: () => _handleSilenceDays(context, days),
+          ),
       ],
     );
   }

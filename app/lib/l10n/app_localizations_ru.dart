@@ -5396,6 +5396,67 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sourceNever => 'ещё не было';
 
   @override
+  String silenceTitle(String app, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return 'От «$app» нет уведомлений $_temp0';
+  }
+
+  @override
+  String get silenceText => 'Проверьте доступ или введите остаток.';
+
+  @override
+  String get silenceCheck => 'Проверить доступ';
+
+  @override
+  String get silenceHide => 'Скрыть до следующего уведомления';
+
+  @override
+  String sourceSilent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return 'молчит $_temp0';
+  }
+
+  @override
+  String get sourceSilenceDays => 'Предупредить, если молчит';
+
+  @override
+  String sourceDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String crowdedTitle(String app) {
+    return 'Уберите уведомления «$app»';
+  }
+
+  @override
+  String crowdedText(int count) {
+    return 'На телефоне их уже $count. Android хранит не больше 50 от одного приложения, покупки сверх этого теряются.';
+  }
+
+  @override
   String get sourceNoAccount => 'Не привязано к счёту';
 
   @override

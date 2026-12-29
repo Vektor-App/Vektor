@@ -140,6 +140,20 @@ notificationChannelContract = {
     expect(await phone.channel.isAccessGranted(), isTrue);
     expect(await phone.channel.accessGranted.first, isTrue);
   },
+  'what is shown is counted, with the access': (phone) async {
+    await phone.post('one', title: 'Bank', text: 'paid_30');
+    expect(await phone.channel.countShown(), isEmpty);
+
+    await phone.setAccess(isGranted: true);
+    await phone.post('one', title: 'Bank', text: 'paid_31');
+    await phone.settle();
+    expect((await phone.channel.shownCounts.first)[phone.package], 1);
+
+    await phone.post('two', title: 'Bank', text: 'paid_32');
+    await phone.settle();
+    // Android 16 adds a summary of its own to them.
+    expect((await phone.channel.countShown())[phone.package], anyOf(2, 3));
+  },
   'the apps come by name, without this one': (phone) async {
     final apps = await phone.channel.listApps();
     final labels = [for (final app in apps) app.appLabel.toLowerCase()];

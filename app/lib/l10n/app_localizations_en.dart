@@ -5408,6 +5408,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceNever => 'never';
 
   @override
+  String silenceTitle(String app, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'No notifications from $app for $_temp0';
+  }
+
+  @override
+  String get silenceText => 'Check access or enter the balance.';
+
+  @override
+  String get silenceCheck => 'Check access';
+
+  @override
+  String get silenceHide => 'Hide until the next notification';
+
+  @override
+  String sourceSilent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'silent for $_temp0';
+  }
+
+  @override
+  String get sourceSilenceDays => 'Warn if silent for';
+
+  @override
+  String sourceDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String crowdedTitle(String app) {
+    return 'Remove the notifications of $app';
+  }
+
+  @override
+  String crowdedText(int count) {
+    return '$count of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost.';
+  }
+
+  @override
   String get sourceNoAccount => 'Not bound to an account';
 
   @override

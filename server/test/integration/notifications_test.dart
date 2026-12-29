@@ -685,6 +685,55 @@ void main() {
       expect(await state(), [false, DateTime.utc(2026, 12, 24, 13)]);
     });
 
+    Future<List<(String, String, int)>> silent([String day = '27']) async => [
+      for (final warning in SyncBatch.fromJson(
+        (await server.sync(token, feedFor: '2026-12-$day')).json,
+      ).feed!.warnings)
+        if (warning case Silence(:final deviceId, :final appLabel, :final days))
+          (deviceId, appLabel, days),
+    ];
+
+    test('S-14: is in the feed when it is silent for too long', () async {
+      const minute = Duration(minutes: 1);
+
+      // Chosen three days ago. The feed of the same day is kept.
+      server.clock.advance(const Duration(hours: 54));
+      expect(await silent(), isEmpty);
+      server.clock.advance(minute);
+      expect(await silent(), [(deviceA, 'Bank', 3)]);
+
+      // It goes with the first notification.
+      await notify(null, at: '12:00');
+      expect(await silent(), isEmpty);
+      server.clock.advance(const Duration(hours: 12) - minute);
+      expect(await silent(), isEmpty);
+      server.clock.advance(minute);
+      expect(await silent(), [(deviceA, 'Bank', 3)]);
+
+      // The days are counted on, and the user hides it.
+      server.clock.advance(const Duration(days: 1) - minute * 2);
+      expect(await silent('28'), [(deviceA, 'Bank', 3)]);
+      server.clock.advance(minute * 2);
+      expect(await silent('28'), [(deviceA, 'Bank', 4)]);
+      await bind(changes: {'warningHidden': true});
+      expect(await silent('28'), isEmpty);
+    });
+
+    test(
+      'S-14: the time before its phone signed in again is no silence',
+      () async {
+        await notify(null);
+        await server.logout(token);
+        server.clock.advance(const Duration(days: 4));
+        token = await server.token('anna', _password);
+        expect(await silent('28'), isEmpty);
+        server.clock.advance(const Duration(days: 3));
+        expect(await silent('31'), isEmpty);
+        server.clock.advance(const Duration(minutes: 1));
+        expect(await silent('31'), [(deviceA, 'Bank', 3)]);
+      },
+    );
+
     test('a removed app records nothing, what it has recorded stays', () async {
       await notify(parsed(-4500));
 

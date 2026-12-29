@@ -34,6 +34,7 @@ class UserState {
     this.transactions = const [],
     this.transfers = const [],
     this.reviewItems = const [],
+    this.sources = const [],
     this.planItems = const [],
     this.periods = const [],
     this.payouts = const [],
@@ -61,6 +62,7 @@ class UserState {
 
   /// Those that wait for the user.
   final List<ReviewItem> reviewItems;
+  final List<NotificationSource> sources;
   final List<PlanItem> planItems;
   final List<PeriodRef> periods;
   final List<ConfirmedPayout> payouts;
@@ -758,6 +760,30 @@ class ReviewItem {
 
   /// The one that came first.
   final String? otherTransactionId;
+}
+
+/// An app whose notifications are read on a device.
+class NotificationSource {
+  const NotificationSource({
+    required this.deviceId,
+    required this.package,
+    required this.appLabel,
+    required this.heardAt,
+    required this.silenceDays,
+    required this.isWarningHidden,
+  });
+
+  final String deviceId;
+  final String package;
+  final String appLabel;
+
+  /// Its last notification, or when it was chosen if there was none. Not before
+  /// the last sign-in on the device: after a sign-out nothing is read.
+  final DateTime heardAt;
+  final int silenceDays;
+
+  /// Until the next notification.
+  final bool isWarningHidden;
 }
 
 /// A period from payout to payout.

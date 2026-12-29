@@ -20,12 +20,21 @@ PERMISSIONS = {
     "android.permission.POST_NOTIFICATIONS",
     # Of androidx.core, for receivers inside the app.
     "app.vektor.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    # Of androidx.work.
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.WAKE_LOCK",
 }
 LISTENER = ("service", "app.vektor.VektorListenerService")
 # With the permission that others need to start it.
 EXPORTED = {
     ("activity", "app.vektor.MainActivity"): None,
     LISTENER: "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+    ("service", "androidx.work.impl.background.systemjob.SystemJobService"):
+        "android.permission.BIND_JOB_SERVICE",
+    ("receiver", "androidx.work.impl.diagnostics.DiagnosticsReceiver"):
+        "android.permission.DUMP",
 }
 TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
 

@@ -418,6 +418,8 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Alternative / error:**
   - The user consciously does not use the card — can hide the warning until the next notification from this app.
   - No banking apps chosen yet — the sources screen shows "no banking apps connected" with the action "connect" (UC-12); on iOS, desktop and web — "auto-entry from notifications is available only on Android". A chosen app with no caught notification yet shows "never" as the last notification time; its silence is counted from the moment it was chosen.
+  - After a new sign-in on the phone, silence is counted from the moment when this phone began to read notifications again: the time while nobody was signed in is not silence.
+  - 40 or more notifications of a chosen app are on the phone — the feed and the page of the app ask to remove them: Android keeps no more than 50 of one app, and purchases over that are lost.
 - **Result:** silent data loss is impossible without being noticed.
 
 ### UC-14. "Review" queue

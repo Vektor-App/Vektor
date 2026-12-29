@@ -61,6 +61,7 @@ class FeedSection extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.onReview,
+    this.captureWarnings = const [],
     super.key,
   });
 
@@ -74,6 +75,9 @@ class FeedSection extends StatelessWidget {
 
   /// Opens the "review" queue.
   final VoidCallback onReview;
+
+  /// About the notifications that this phone reads.
+  final List<Widget> captureWarnings;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
@@ -284,6 +288,7 @@ class FeedSection extends StatelessWidget {
             ),
             onAdd: handleAdd,
           ),
+          ...captureWarnings,
           ?sent,
           ?joined,
           ...reviewed,

@@ -336,6 +336,10 @@ jobs:
         working-directory: app/android
         run: ./gradlew :app:lint
 
+      - name: Kotlin unit tests
+        working-directory: app/android
+        run: ./gradlew :app:testDebugUnitTest
+
       # Matches the version of patrol in app/pubspec.yaml.
       - name: patrol_cli
         run: dart pub global activate patrol_cli 4.10.0

@@ -8817,6 +8817,60 @@ abstract class AppLocalizations {
   /// **'never'**
   String get sourceNever;
 
+  /// No description provided for @silenceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications from {app} for {count, plural, =1{1 day} other{{count} days}}'**
+  String silenceTitle(String app, int count);
+
+  /// No description provided for @silenceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check access or enter the balance.'**
+  String get silenceText;
+
+  /// No description provided for @silenceCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check access'**
+  String get silenceCheck;
+
+  /// No description provided for @silenceHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide until the next notification'**
+  String get silenceHide;
+
+  /// No description provided for @sourceSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'silent for {count, plural, =1{1 day} other{{count} days}}'**
+  String sourceSilent(int count);
+
+  /// No description provided for @sourceSilenceDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn if silent for'**
+  String get sourceSilenceDays;
+
+  /// No description provided for @sourceDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String sourceDays(int count);
+
+  /// No description provided for @crowdedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the notifications of {app}'**
+  String crowdedTitle(String app);
+
+  /// No description provided for @crowdedText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost.'**
+  String crowdedText(int count);
+
   /// No description provided for @sourceNoAccount.
   ///
   /// In en, this message translates to:

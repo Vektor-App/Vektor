@@ -79,6 +79,17 @@ abstract final class StateLoader {
             otherTransactionId: row['other_transaction_id'] as String?,
           ),
       ],
+      sources: [
+        for (final row in rows.sources)
+          NotificationSource(
+            deviceId: row['device_id']! as String,
+            package: row['package']! as String,
+            appLabel: row['app_label']! as String,
+            heardAt: row['heard_at']! as DateTime,
+            silenceDays: row['silence_days']! as int,
+            isWarningHidden: row['warning_hidden']! as bool,
+          ),
+      ],
       planItems: [
         for (final row in rows.planItems)
           PlanItem(

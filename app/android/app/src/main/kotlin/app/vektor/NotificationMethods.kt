@@ -51,6 +51,7 @@ private class NotificationMethods(
         "openAccessSettings",
         "openAppSettings",
         "listApps",
+        "countShown",
         "clear",
         "setWatchedPackages",
         "setSilenceConfig",
@@ -73,6 +74,7 @@ private class NotificationMethods(
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             "listApps" -> return listApps()
+            "countShown" -> return VektorListenerService.countShown()
             "clear" -> inbox.clear(System.currentTimeMillis())
             "setWatchedPackages" -> setWatchedPackages(call.arguments<List<String>>()!!)
             "setSilenceConfig" ->

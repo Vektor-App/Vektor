@@ -3906,6 +3906,53 @@
   "sourceNotRead": "not read",
   "sourceLast": "Last notification",
   "sourceNever": "never",
+  "silenceTitle": "No notifications from {app} for {count, plural, =1{1 day} other{{count} days}}",
+  "@silenceTitle": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "silenceText": "Check access or enter the balance.",
+  "silenceCheck": "Check access",
+  "silenceHide": "Hide until the next notification",
+  "sourceSilent": "silent for {count, plural, =1{1 day} other{{count} days}}",
+  "@sourceSilent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceSilenceDays": "Warn if silent for",
+  "sourceDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@sourceDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "crowdedTitle": "Remove the notifications of {app}",
+  "@crowdedTitle": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "crowdedText": "{count} of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost.",
+  "@crowdedText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sourceNoAccount": "Not bound to an account",
   "sourceNoAccountText": "Its notifications wait in review until you choose the account.",
   "sourceNoTemplate": "no template yet",

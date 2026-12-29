@@ -12,6 +12,7 @@ import android.util.Log
 class VektorListenerService : NotificationListenerService() {
     /** At every start of the process, and when the access is given back. */
     override fun onListenerConnected() {
+        connected = this
         val inbox = RawInbox.of(this)
         val missed = activeNotifications.orEmpty()
             .filter { inbox.canBeMissed(it.packageName, it.postTime) }
@@ -21,6 +22,10 @@ class VektorListenerService : NotificationListenerService() {
         inbox.deleteOld(System.currentTimeMillis())
         // Some can be left from the time before the process was killed.
         if (!inbox.isEmpty()) CaptureEngine.wake(this)
+    }
+
+    override fun onListenerDisconnected() {
+        connected = null
     }
 
     override fun onNotificationPosted(notification: StatusBarNotification) {
@@ -48,6 +53,19 @@ class VektorListenerService : NotificationListenerService() {
             Log.w("Vektor", "A notification is not saved: ${error.javaClass.simpleName}")
             false
         }
+    }
+
+    companion object {
+        @Volatile
+        private var connected: VektorListenerService? = null
+
+        /**
+         * How many notifications of each app are shown now, with the summary that
+         * Android makes by itself: it counts in its limit too. Empty without the
+         * access.
+         */
+        fun countShown(): Map<String, Int> =
+            connected?.activeNotifications.orEmpty().groupingBy { it.packageName }.eachCount()
     }
 }
 

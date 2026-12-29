@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the notification about a silent app (UC-13), in the language of the user. -->
+<resources>
+    <string name="silence_channel">Bank notifications</string>
+    <plurals name="silence_title">
+        <item quantity="one">No notifications from %1$s for %2$d day</item>
+        <item quantity="other">No notifications from %1$s for %2$d days</item>
+    </plurals>
+    <string name="silence_text">Check access or enter the balance.</string>
+</resources>

@@ -7,6 +7,7 @@ import '../../local/account.dart';
 import '../../local/auth.dart';
 import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
+import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../control.dart';
 import '../day_text.dart';
@@ -17,6 +18,7 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
+import 'capture_warnings.dart';
 import 'connect_screen.dart';
 import 'source_screen.dart';
 
@@ -215,27 +217,47 @@ class SourcesScreen extends StatelessWidget {
                           ),
 
                         for (final source in own)
-                          _SourceCard(
-                            source: source,
-                            account: accounts.data
-                                ?.where(
-                                  (account) => account.id == source.accountId,
-                                )
-                                .firstOrNull,
-                            hasTemplate:
-                                templates.data?.any(
-                                  (saved) => saved.id == source.templateId,
-                                ) ??
-                                false,
-                            isGone: isGone(source),
-                            isOff: isOff,
-                            dropped: dropped.data?[source.package] ?? 0,
-                            now: inTimeZone(data.now(), timeZone),
-                            timeZone: timeZone,
-                            onTap: () => _handleOpen(
-                              context,
-                              source,
+                          StreamBuilder(
+                            stream: data.feed,
+                            builder: (_, feed) => _SourceCard(
+                              source: source,
+                              account: accounts.data
+                                  ?.where(
+                                    (account) => account.id == source.accountId,
+                                  )
+                                  .firstOrNull,
+                              hasTemplate:
+                                  templates.data?.any(
+                                    (saved) => saved.id == source.templateId,
+                                  ) ??
+                                  false,
                               isGone: isGone(source),
+                              isOff: isOff,
+                              dropped: dropped.data?[source.package] ?? 0,
+                              now: inTimeZone(data.now(), timeZone),
+                              timeZone: timeZone,
+                              onTap: () => _handleOpen(
+                                context,
+                                source,
+                                isGone: isGone(source),
+                              ),
+                              silentDays: isGone(source) || isOff
+                                  ? null
+                                  : silentDaysOf(source, feed.data?.view),
+                              data: data,
+                              onCheck: () => openAccess(
+                                context,
+                                session: session,
+                                currency: currency,
+                                channel: channel,
+                              ),
+                              onBalance: (account) => openBalance(
+                                context,
+                                data: data,
+                                currency: currency,
+                                timeZone: timeZone,
+                                account: account,
+                              ),
                             ),
                           ),
                       ],
@@ -262,6 +284,10 @@ class _SourceCard extends StatelessWidget {
     required this.now,
     required this.timeZone,
     required this.onTap,
+    required this.silentDays,
+    required this.data,
+    required this.onCheck,
+    required this.onBalance,
   });
 
   final NotificationSource source;
@@ -280,6 +306,12 @@ class _SourceCard extends StatelessWidget {
   final String timeZone;
   final VoidCallback onTap;
 
+  /// Null: there is nothing to warn about.
+  final int? silentDays;
+  final UserData data;
+  final VoidCallback onCheck;
+  final ValueChanged<Account> onBalance;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -289,74 +321,172 @@ class _SourceCard extends StatelessWidget {
     );
     final last = source.lastNotificationAt;
     final isRead = !isGone && !isOff;
+    final silentDays = this.silentDays;
 
     return AppCard(
       hasRows: true,
-      child: Control(
-        onTap: onTap,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppCard.rowPadding,
-          vertical: AppSpace.inline,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.inline,
-          children: [
-            Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Control(
+            onTap: onTap,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppCard.rowPadding,
+              vertical: AppSpace.inline,
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.inline,
               children: [
-                // With a long name or a large font the state goes to the next
-                // line.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpace.inline,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    WholeWords(source.appLabel, style: textTheme.titleMedium!),
+                    // With a long name or a large font the state goes to the next
+                    // line.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpace.inline,
+                      children: [
+                        WholeWords(
+                          source.appLabel,
+                          style: textTheme.titleMedium!,
+                        ),
 
-                    Pill(
-                      label: isRead ? texts.sourceRead : texts.sourceNotRead,
-                      tone: isRead ? Tone.ok : Tone.warn,
+                        Pill(
+                          label: silentDays != null
+                              ? texts.sourceSilent(silentDays)
+                              : isRead
+                              ? texts.sourceRead
+                              : texts.sourceNotRead,
+                          tone: isRead && silentDays == null
+                              ? Tone.ok
+                              : Tone.warn,
+                        ),
+                      ],
+                    ),
+
+                    Text(
+                      [
+                        account?.name ?? texts.sourceNoAccount,
+                        if (!hasTemplate) texts.sourceNoTemplate,
+                      ].join(', '),
+                      style: muted,
                     ),
                   ],
                 ),
 
-                Text(
-                  [
-                    account?.name ?? texts.sourceNoAccount,
-                    if (!hasTemplate) texts.sourceNoTemplate,
-                  ].join(', '),
-                  style: muted,
+                if (isGone)
+                  Text(texts.sourceGone, style: textTheme.bodySmall)
+                else if (account == null)
+                  Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
+
+                _Line(
+                  label: texts.sourceLast,
+                  value: last == null
+                      ? texts.sourceNever
+                      : momentText(context, inTimeZone(last, timeZone), now),
                 ),
+
+                if (dropped > 0)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        texts.sourceDropped(dropped),
+                        style: textTheme.bodyMedium,
+                      ),
+
+                      Text(texts.sourceDroppedShort, style: muted),
+                    ],
+                  ),
               ],
             ),
+          ),
 
-            if (isGone)
-              Text(texts.sourceGone, style: textTheme.bodySmall)
-            else if (account == null)
-              Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
-
-            _Line(
-              label: texts.sourceLast,
-              value: last == null
-                  ? texts.sourceNever
-                  : momentText(context, inTimeZone(last, timeZone), now),
-            ),
-
-            if (dropped > 0)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    texts.sourceDropped(dropped),
-                    style: textTheme.bodyMedium,
-                  ),
-
-                  Text(texts.sourceDroppedShort, style: muted),
-                ],
+          if (silentDays != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCard.rowPadding,
               ),
-          ],
-        ),
+              child: _Silence(
+                data: data,
+                source: source,
+                account: account,
+                onCheck: onCheck,
+                onBalance: onBalance,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What to do about an app that is silent.
+class _Silence extends StatelessWidget {
+  const _Silence({
+    required this.data,
+    required this.source,
+    required this.account,
+    required this.onCheck,
+    required this.onBalance,
+  });
+
+  final UserData data;
+  final NotificationSource source;
+
+  /// Null: there is no balance to enter.
+  final Account? account;
+  final VoidCallback onCheck;
+  final ValueChanged<Account> onBalance;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+
+    return HideSilence(
+      data: data,
+      source: source,
+      builder: (onHide) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.inline,
+        children: [
+          Text(
+            texts.silenceText,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+
+          Row(
+            spacing: AppSpace.inline,
+            children: [
+              Expanded(
+                child: SecondaryButton(
+                  label: texts.silenceCheck,
+                  semanticsLabel: '${texts.silenceCheck}: ${source.appLabel}',
+                  onPressed: onCheck,
+                ),
+              ),
+
+              if (account case final account?)
+                Expanded(
+                  child: SecondaryButton(
+                    label: texts.feedEnterBalance,
+                    semanticsLabel: texts.feedEnterBalanceOf(account.name),
+                    onPressed: () => onBalance(account),
+                  ),
+                ),
+            ],
+          ),
+
+          TextButton(
+            onPressed: onHide,
+            child: Text(
+              texts.silenceHide,
+              semanticsLabel: '${texts.silenceHide}: ${source.appLabel}',
+            ),
+          ),
+        ],
       ),
     );
   }

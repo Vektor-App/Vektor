@@ -24,6 +24,8 @@ import 'test_database.dart';
 /// gets the amount in minor units.
 /// `POST /payouts {"login": …, "date": …}`: the payout of that day has come,
 /// so the period from it is a regular one.
+/// `POST /earlier-sign-ins {"login": …, "days": …}`: the user signed in and
+/// chose the banking apps so many days earlier.
 Future<void> main() async {
   final db = Db(testDatabaseUrl());
   final random = SecureRandomSource();
@@ -63,6 +65,10 @@ Future<void> main() async {
         );
 
         return Response.ok(null);
+      case 'earlier-sign-ins':
+        await _moveSignIns(db, body['login'] as String, body['days'] as int);
+
+        return Response.ok(null);
       default:
         return Response.notFound(null);
     }
@@ -97,6 +103,21 @@ Future<void> _addReserveEntry(Db db, String id, String login, int amount) =>
         id,
         ChangeOp.upsert,
       );
+    });
+
+/// A silent app needs it: the time before the sign-in is no silence.
+Future<void> _moveSignIns(Db db, String login, int days) =>
+    db.transaction((tx) async {
+      for (final (table, column) in [
+        ('sessions', 'created_at'),
+        ('notification_sources', 'chosen_at'),
+      ]) {
+        await tx.execute(
+          'UPDATE $table SET $column = $column - make_interval(days => \$2) '
+          'WHERE user_id = (SELECT id FROM users WHERE login = \$1)',
+          parameters: [login, days],
+        );
+      }
     });
 
 /// Only a confirmed payout opens a regular period, and that comes later.

@@ -1,8 +1,11 @@
 package app.vektor
 
+import android.app.NotificationManager
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartCallback
@@ -86,6 +89,32 @@ object TestPhone {
         check(inbox.save(packageName, "left", text, postedAt = now, caughtAt = now))
     }
 
+    /** Nothing was caught from [packageName] for so many [days]. */
+    private fun setSilent(packageName: String, days: Long) =
+        inbox.writableDatabase.execSQL(
+            "UPDATE watched SET last_caught_at = ? WHERE package = ?",
+            arrayOf<Any>(System.currentTimeMillis() - days * 24 * 60 * 60 * 1000, packageName),
+        )
+
+    /**
+     * The time of the periodic work [name] has come. Gives what Vektor shows after
+     * it.
+     */
+    private fun runWork(name: String): String {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        SilenceWorker.schedule(context)
+        PurgeWorker.schedule(context)
+        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get().single()
+        WorkManagerTestInitHelper.getTestDriver(context)!!.run {
+            setInitialDelayMet(work.id)
+            setPeriodDelayMet(work.id)
+        }
+        settle()
+
+        return context.getSystemService(NotificationManager::class.java).activeNotifications
+            .joinToString("|") { textOf(it.notification).orEmpty().replace('\n', '/') }
+    }
+
     /** The number of the rows, then the watched packages. */
     private fun inboxState(): String = inbox.readableDatabase
         .rawQuery("SELECT (SELECT COUNT(*) FROM inbox), group_concat(package) FROM watched", null)
@@ -137,6 +166,12 @@ object TestPhone {
         "show" -> show(words[1])
         "leave" -> leave(words[1], words[2])
         "inbox" -> inboxState()
+        "setSilent" -> setSilent(words[1], words[2].toLong())
+        "runWork" -> runWork(words[1])
+        "clearOwn" ->
+            context.getSystemService(NotificationManager::class.java).cancelAll()
+        "openShade" -> shell("cmd statusbar expand-notifications")
+        "closeShade" -> shell("cmd statusbar collapse")
         "letPost" ->
             shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         "settle" -> settle()

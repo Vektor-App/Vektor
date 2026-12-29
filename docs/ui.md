@@ -137,6 +137,8 @@ Texts quoted in the spec are used word for word and are not repeated here. The r
 
 Android system notification for a silent source (UC-13): title "No notifications from <app> for N days", text "Check access or enter the balance."
 
+Warning about 40 or more notifications of one banking app on the phone (UC-13): title "Remove the notifications of <app>", text "N of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost."; in Russian «Уберите уведомления «<app>»», «На телефоне их уже N. Android хранит не больше 50 от одного приложения, покупки сверх этого теряются.»
+
 Russian texts are written with the code (string catalogue); labels run 20–30% longer, so they may wrap, buttons must not clip.
 
 ## Source
@@ -263,7 +265,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-12_Connect_explanation`: the text about the server also says that it learns which apps are read, by name and package.
 - `UC-12_Connect_choose_apps`: the list has a search, the account and the template open in place under the app. The list is read again at every return to the app, the choice stays. With one account it is chosen beforehand, and so is the template of the app. "Continue" and "Not now" ("Skip") are always seen under the list; while the user types, only "Continue" is. While the list is read, or cannot be read, the second one is there too. Under the list it says what to do when the bank is not there, and that the phone may ask about notifications.
 - `UC-13_Sources_normal`: an app without an account or a template says so instead of the names; a template has no name of its own. "Notifications skipped in 90 days: 3", with "codes and skipped words", counts what looked like a one-time code or had the words that the template skips. An app that was removed from the phone says "not read", and its page says it again and names "Stop reading this app". When no app is left and Vektor still has the access, the screen says so and opens the settings where it can be taken back. Without the access "More" says "No access" instead of the number of the apps.
-- `UC-13_Sources_source`: "Save" is under the fields, and with the first account or another template the saved notifications are read at once. "Warn if silent for" comes with phase 53.
+- `UC-13_Sources_source`: "Save" is under the fields, and with the first account or another template the saved notifications are read at once. "Warn if silent for" offers 1, 2, 3, 5, 7, 14 and 30 days. With 40 or more notifications of the app on the phone a warning asks to remove them.
 - `UC-13_Sources_not_android`: "Import a statement" opens the same screen as in "More".
 - `UC-2_Setup_notifications`: the last of 5 steps on Android; when the connection is left, it waits there with "Skip".
 - `UC-16_Import_*`: opened from "More". Above "Choose a file" stands the account that the transactions go to, that of the last transaction at first; with one account it cannot be changed. Under it is what goes to the server and the last 5 imported files. Until the accounts are read, nothing is said about them and the button is disabled; the same for the templates when none fits.

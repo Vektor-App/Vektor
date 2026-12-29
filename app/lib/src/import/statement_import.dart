@@ -63,10 +63,21 @@ class TemplateNeeded extends ChosenStatement {
 /// [error] is `fileTooLarge`, or `couldNotReadFile` with the name of an
 /// [UnreadableReason] as `reason`.
 class StatementRefused extends ChosenStatement {
-  const StatementRefused(super.file, this.error);
+  const StatementRefused(super.file, this.error, {this.templateId});
 
   final DomainError error;
+
+  /// The one that the file was read with.
+  final String? templateId;
 }
+
+/// What a template for the file is made with. [today] is the day of the user.
+typedef StatementSample = ({
+  String fileName,
+  Unpacked unpacked,
+  Currency currency,
+  LocalDate today,
+});
 
 /// What the template has read, and what the server would do with it.
 class StatementPreview extends ChosenStatement {
@@ -186,6 +197,10 @@ class StatementImport {
 
   ValueListenable<ImportState> get state => _state;
 
+  /// The contents of the file, for a template. Null until they are open, and
+  /// after [clear]. [retry] opens the file again.
+  StatementSample? get sample => _attempt?.sample;
+
   /// Reads the [file] and asks the server what an import into the account would
   /// do. Throws `notFound` when the account is not active any more.
   Future<void> preview(
@@ -300,7 +315,9 @@ class StatementImport {
 
   /// Takes the place of the last reading, and forgets its file.
   T _begin<T extends _Attempt?>(T attempt) {
-    _attempt?.bytes = null;
+    _attempt
+      ?..bytes = null
+      ..sample = null;
     _attempt = attempt;
 
     return attempt;
@@ -317,6 +334,7 @@ class StatementImport {
     final runner = _SharedTimeRunner(_runner, _readTimeout);
     // Then "too large" is about the lines.
     var isUnpacked = false;
+    String? templateId;
     _show(attempt, ReadingStatement(attempt.file));
 
     try {
@@ -326,6 +344,15 @@ class StatementImport {
       // After the end of the session the database is closed.
       if (attempt != _attempt) return;
 
+      final today = dayOf(inTimeZone(data.now(), await data.timeZone()));
+      if (attempt != _attempt) return;
+
+      attempt.sample = (
+        fileName: attempt.name,
+        unpacked: unpacked,
+        currency: currency,
+        today: today,
+      );
       final templates = await data.statementTemplates.first;
       final template = attempt.templateId == null
           ? await TemplateMatcher(runner).pick(
@@ -347,12 +374,9 @@ class StatementImport {
         );
       }
 
-      final statement = await StatementParser(runner).parse(
-        saved.template,
-        unpacked,
-        currency: currency,
-        today: dayOf(inTimeZone(data.now(), await data.timeZone())),
-      );
+      templateId = saved.id;
+      final statement = await StatementParser(runner)
+          .parse(saved.template, unpacked, currency: currency, today: today);
       final preview = StatementPreview._(
         attempt.file,
         attempt,
@@ -382,12 +406,16 @@ class StatementImport {
         isUnpacked && error.reason == UnreadableReason.tooLarge
             ? const DomainError(DomainErrorCode.fileTooLarge)
             : _couldNotRead(error.reason),
+        templateId: templateId,
       );
     }
   }
 
-  void _refuse(_Attempt attempt, DomainError error) =>
-      _show(attempt, StatementRefused(attempt.file, error));
+  void _refuse(_Attempt attempt, DomainError error, {String? templateId}) =>
+      _show(
+        attempt,
+        StatementRefused(attempt.file, error, templateId: templateId),
+      );
 
   /// Not when another call has begun since, or after [clear].
   void _show(_Attempt? attempt, ImportState state) {
@@ -449,6 +477,7 @@ class _Attempt {
 
   /// A picked file is read once: Android deletes its copy then.
   Uint8List? bytes;
+  StatementSample? sample;
 
   StatementFile get file =>
       (name: name, size: bytes?.length, accountId: accountId);

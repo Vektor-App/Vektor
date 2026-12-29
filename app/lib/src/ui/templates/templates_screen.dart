@@ -1,20 +1,27 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/auth.dart';
+import '../../import/pdf_reader.dart';
 import '../../local/template_row.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../empty_state.dart';
 import '../entry.dart';
+import '../import/statement_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import 'import_screen.dart';
 import 'open_template.dart';
 import 'sample_screen.dart';
 import 'saved_notifications.dart';
+import 'statement_sample_screen.dart';
+import 'statement_template_screen.dart';
+import 'template_kind_screen.dart';
 
 /// The templates of the user (UC-17).
 class TemplatesScreen extends StatelessWidget {
@@ -44,43 +51,49 @@ class TemplatesScreen extends StatelessWidget {
     return StreamBuilder(
       stream: data.templates,
       builder: (_, templates) => StreamBuilder(
-        stream: data.notificationSources,
-        builder: (_, sources) => StreamBuilder(
-          stream: data.allAccounts,
-          builder: (_, accounts) => FutureBuilder(
-            future: appLabels,
-            builder: (_, labels) => StreamBuilder(
-              stream: data.engine.status,
-              builder: (context, status) {
-                final list = templates.data;
-                final apps = sources.data;
-                final names = accounts.data;
+        stream: data.statementTemplates,
+        builder: (_, ofStatements) => StreamBuilder(
+          stream: data.notificationSources,
+          builder: (_, sources) => StreamBuilder(
+            stream: data.allAccounts,
+            builder: (_, accounts) => FutureBuilder(
+              future: appLabels,
+              builder: (_, labels) => StreamBuilder(
+                stream: data.engine.status,
+                builder: (context, status) {
+                  final list = templates.data;
+                  final statements = ofStatements.data;
+                  final apps = sources.data;
+                  final names = accounts.data;
 
-                return list == null ||
-                        apps == null ||
-                        names == null ||
-                        !data.isLoaded && list.isEmpty
-                    ? ScreenLayout(
-                        header: BackHeader(
-                          title: AppLocalizations.of(context).templates,
-                        ),
-                        children: [
-                          AppCard(
-                            child: Text(
-                              AppLocalizations.of(context).devicesLoading,
-                            ),
+                  return list == null ||
+                          statements == null ||
+                          apps == null ||
+                          names == null ||
+                          !data.isLoaded && list.isEmpty && statements.isEmpty
+                      ? ScreenLayout(
+                          header: BackHeader(
+                            title: AppLocalizations.of(context).templates,
                           ),
-                        ],
-                      )
-                    : _build(
-                        context,
-                        list,
-                        apps,
-                        names,
-                        labels.data ?? const {},
-                        isOffline: status.data?.online == false,
-                      );
-              },
+                          children: [
+                            AppCard(
+                              child: Text(
+                                AppLocalizations.of(context).devicesLoading,
+                              ),
+                            ),
+                          ],
+                        )
+                      : _build(
+                          context,
+                          list,
+                          statements,
+                          apps,
+                          names,
+                          labels.data ?? const {},
+                          isOffline: status.data?.online == false,
+                        );
+                },
+              ),
             ),
           ),
         ),
@@ -91,6 +104,7 @@ class TemplatesScreen extends StatelessWidget {
   Widget _build(
     BuildContext context,
     List<SavedTemplate> templates,
+    List<SavedStatementTemplate> statements,
     List<NotificationSource> sources,
     List<Account> accounts,
     Map<String, String> labels, {
@@ -123,10 +137,12 @@ class TemplatesScreen extends StatelessWidget {
     String? labelOf(SavedTemplate saved) =>
         sourceOf(saved.id)?.appLabel ?? labels[saved.template.package];
 
+    final isEmpty = templates.isEmpty && statements.isEmpty;
+
     return ScreenLayout(
       header: BackHeader(
         title: texts.templates,
-        subtitle: templates.isEmpty ? null : texts.templatesSame,
+        subtitle: isEmpty ? null : texts.templatesSame,
       ),
       actions: [
         if (isOffline) ButtonNote(texts.templatesOffline),
@@ -140,7 +156,7 @@ class TemplatesScreen extends StatelessWidget {
         ),
       ],
       children: [
-        if (templates.isEmpty)
+        if (isEmpty)
           EmptyState(title: texts.templatesNone, text: texts.templatesNoneText)
         else
           AppCard(
@@ -162,6 +178,14 @@ class TemplatesScreen extends StatelessWidget {
                             ?.name ??
                         texts.templateNoAccount,
                     onTap: () => _handleOpen(context, saved, labelOf(saved)),
+                  ),
+                for (final saved in statements)
+                  Entry(
+                    title: statementTemplateName(saved.template),
+                    text: texts.templateStatementRow(
+                      saved.template.fileType.name.toUpperCase(),
+                    ),
+                    onTap: () => _handleStatement(context, saved),
                   ),
               ],
             ),
@@ -187,6 +211,24 @@ class TemplatesScreen extends StatelessWidget {
     BuildContext context,
     String Function(String package) labelOf,
   ) {
+    final list = ModalRoute.of(context)!;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => TemplateKindScreen(
+          onNotifications: () => _handleNewOfApp(context, list, labelOf),
+          onStatements: () => _handleNewOfStatements(context, list),
+        ),
+      ),
+    );
+  }
+
+  /// From the new template one goes back to the [list].
+  void _handleNewOfApp(
+    BuildContext context,
+    Route<void> list,
+    String Function(String package) labelOf,
+  ) {
     final texts = AppLocalizations.of(context);
     final saved = savedTexts(session.data);
 
@@ -209,7 +251,10 @@ class TemplatesScreen extends StatelessWidget {
             );
 
             if (context.mounted && route != null) {
-              Navigator.of(context).pushReplacement(route);
+              unawaited(
+                Navigator.of(context)
+                    .pushAndRemoveUntil(route, (route) => route == list),
+              );
             }
           },
         ),
@@ -217,8 +262,60 @@ class TemplatesScreen extends StatelessWidget {
     );
   }
 
+  void _handleNewOfStatements(BuildContext context, Route<void> list) {
+    final parser = AppScope.of(context).parser;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StatementSampleScreen(
+          data: session.data,
+          parser: parser,
+          currency: currency,
+          onOpened: (context, sample) async {
+            final tried = await tryStatement(parser, sample);
+            if (tried.failure case final reason?) throw Unreadable(reason);
+            if (tried.trial == null) throw const NoStatementText();
+            if (!context.mounted) return;
+
+            unawaited(
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute<void>(
+                  builder: (_) => StatementTemplateScreen(
+                    data: session.data,
+                    parser: parser,
+                    currency: currency,
+                    sample: sample,
+                    tried: tried,
+                  ),
+                ),
+                (route) => route == list,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _handleStatement(BuildContext context, SavedStatementTemplate saved) {
+    final parser = AppScope.of(context).parser;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StatementTemplateScreen(
+          data: session.data,
+          parser: parser,
+          currency: currency,
+          id: saved.id,
+          template: saved.template,
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleImport(BuildContext context) async {
     final navigator = Navigator.of(context);
+    final parser = AppScope.of(context).parser;
     final AppScope(:files, :notifications) = AppScope.of(context);
     final file = await pickTemplate(files, notifications);
     if (file == null || !navigator.mounted) return;
@@ -229,6 +326,12 @@ class TemplatesScreen extends StatelessWidget {
           data: session.data,
           device: session.deviceId,
           file: file,
+          formOf: (template) => StatementTemplateScreen(
+            data: session.data,
+            parser: parser,
+            currency: currency,
+            template: template,
+          ),
         ),
       ),
     );

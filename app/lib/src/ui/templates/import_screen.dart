@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
 import '../../import/file_access.dart';
 import '../../local/account.dart';
+import '../../local/template_row.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
@@ -23,7 +24,7 @@ import '../warning_block.dart';
 /// The template is null when the file has none that this version can read.
 typedef TemplateFile = ({
   String name,
-  NotificationTemplate? template,
+  Template? template,
 
   /// Of its app, if it is on this phone.
   String? appLabel,
@@ -44,8 +45,9 @@ Future<TemplateFile?> pickTemplate(
     final template = TemplateExport.fromPortable(
       utf8.decode(await file.read(maxBytes: maxTemplateBytes)),
     );
-    // Those of statements have no screens yet (phase 57).
-    if (template is! NotificationTemplate) throw const TemplateUnreadable();
+    if (template is! NotificationTemplate) {
+      return (name: name, template: template, appLabel: null);
+    }
 
     final apps = await notifications?.listApps() ?? const <AppInfo>[];
 
@@ -62,12 +64,14 @@ Future<TemplateFile?> pickTemplate(
   }
 }
 
-/// Adds a template from a file, for an account of the user (UC-17).
+/// Adds a template from a file (UC-17): one for notifications for an account of
+/// the user, one for statements after it has been tried on a file.
 class ImportScreen extends StatefulWidget {
   const ImportScreen({
     required this.data,
     required this.device,
     required this.file,
+    required this.formOf,
     super.key,
   });
 
@@ -76,6 +80,7 @@ class ImportScreen extends StatefulWidget {
   /// This one.
   final DeviceId device;
   final TemplateFile file;
+  final Widget Function(StatementTemplate template) formOf;
 
   @override
   State<ImportScreen> createState() => _ImportScreenState();
@@ -116,7 +121,9 @@ class _ImportScreenState extends State<ImportScreen> {
     final texts = AppLocalizations.of(context);
     final (:name, :template, :appLabel) = _file;
 
-    if (template == null) {
+    if (template is StatementTemplate) return widget.formOf(template);
+
+    if (template is! NotificationTemplate) {
       return ScreenLayout(
         header: BackHeader(
           title: texts.templateImportTitle,
@@ -147,40 +154,46 @@ class _ImportScreenState extends State<ImportScreen> {
           name,
           template,
           appLabel ?? template.package,
-          accounts.data,
-          isThere:
-              templates.data?.any(
-                (other) => other.template.package == template.package,
-              ) ??
-              false,
+          _read(accounts.data),
+          _read(templates.data),
         ),
       ),
     );
   }
 
-  /// The [accounts] are null until they are read.
+  /// After an update of the app they come with the next sync.
+  List<T>? _read<T>(List<T>? rows) =>
+      widget.data.isLoaded || (rows ?? []).isNotEmpty ? rows : null;
+
+  /// The [accounts] and the [templates] are null until they are read.
   Widget _buildForm(
     BuildContext context,
     String name,
     NotificationTemplate template,
     String appLabel,
-    List<Account>? accounts, {
-    required bool isThere,
-  }) {
+    List<Account>? accounts,
+    List<SavedTemplate>? templates,
+  ) {
     final texts = AppLocalizations.of(context);
     final ImportScreen(:data, :device) = widget;
     final account =
         accounts?.where((account) => account.id == _accountId).firstOrNull ??
         (accounts?.length == 1 ? accounts!.single : null);
+    final isRead = accounts != null && templates != null;
+    final isThere =
+        templates?.any((other) => other.template.package == template.package) ??
+        false;
 
     return CommandForm(
       data: data,
-      command: account == null
+      command: !isRead || account == null
           ? null
           : (id) => SaveTemplate(id, template: template),
-      missing: account != null
+      missing: !isRead
+          ? texts.devicesLoading
+          : account != null
           ? null
-          : accounts?.isEmpty ?? false
+          : accounts.isEmpty
           ? texts.templateImportNoAccounts
           : texts.templateImportAccountMissing,
       send: (command) => data.importTemplate(

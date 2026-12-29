@@ -3901,7 +3901,7 @@
   "sourcesRestore": "Restore",
   "sourcesEachPhone": "Each phone has its own list of apps.",
   "sourcesAndroid": "Auto-entry from notifications is available only on Android",
-  "sourcesAndroidText": "On this device add transactions by hand. What Vektor reads on an Android phone shows up here too.",
+  "sourcesAndroidText": "On this device you can import a statement or add transactions by hand. What Vektor reads on an Android phone shows up here too.",
   "sourceRead": "read",
   "sourceNotRead": "not read",
   "sourceLast": "Last notification",
@@ -4337,5 +4337,232 @@
   },
   "statementWasLeftOut": "Not read and not imported",
   "statementUnchecked": "The statement is not checked yet",
-  "statementUncheckedText": "Press “Try again” to see what is new in it."
+  "statementUncheckedText": "Press “Try again” to see what is new in it.",
+  "templateForNotifications": "For notifications",
+  "templateForNotificationsText": "The app reads them on this phone",
+  "templateForStatements": "For statements",
+  "templateForStatementsText": "CSV or PDF files from the bank",
+  "templateOfStatements": "Template for statements",
+  "templateStatementRow": "Statements, {type}",
+  "@templateStatementRow": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "statementCreateTemplate": "Create a template",
+  "statementFixTemplate": "Fix the template",
+  "statementSampleTitle": "Choose a statement",
+  "statementSampleText": "Take any statement of this bank: the template is made with it, and you see at once what is read from it.",
+  "statementSamplePrivate": "Only the template is saved: where the date, the amount and the name are, and what the file is recognized by.",
+  "statementSampleNoText": "There is no text in this file",
+  "statementSampleNoTextHint": "It may be a scan. Download the statement from the bank as CSV or PDF.",
+  "statementSampleNone": "Choose a statement to see what is read from it.",
+  "statementSampleChoose": "Choose a sample file",
+  "statementSampleAnother": "Another sample file",
+  "statementTrialMissing": "Fill in the marked fields to see what is read.",
+  "statementTrialLines": "Lines",
+  "statementTrialCount": "{read} read, {unread} not read",
+  "@statementTrialCount": {
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      }
+    }
+  },
+  "statementTrialReason": "{count, plural, =1{1 line} other{{count} lines}}: {reason}",
+  "@statementTrialReason": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "statementTrialBalanceOn": "Balance on {date}",
+  "@statementTrialBalanceOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "statementTrialNoBalance": "not read",
+  "statementTrialOther": "The template would not find this file",
+  "statementTrialOtherText": "Check what the file is recognized by.",
+  "statementTrialBalance": "The column of the balance may not fit",
+  "statementTrialBalanceText": "{count, plural, =1{Without it 1 line is read.} other{Without it {count} lines are read.}} The balance of the account will not be taken from the file then.",
+  "@statementTrialBalanceText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementTrialBalanceOff": "Do not read the balance",
+  "statementTrialAllIncomeText": "If something was spent here, change what a minus means or choose another column.",
+  "statementFormNothing": "Nothing is read from this file yet.",
+  "statementFieldName": "Name in the list",
+  "statementFieldNameHint": "For example, the name of the bank. It does not get into an exported file.",
+  "statementFieldNameWrong": "This name is too long.",
+  "statementFieldType": "File type",
+  "statementFieldHeader": "Recognize by the header",
+  "statementFieldNoHeader": "There is no such row in the file",
+  "statementFieldPage": "Recognize by the text on page 1",
+  "statementFieldPageHint": "A text that is the same in every statement of this bank, such as its title. Not your name or a number: it is saved on the server and goes into an exported file.",
+  "statementFieldFileName": "And by a part of the file name",
+  "statementFieldFileNameHint": "The part that is the same every month. It can stay empty when the file is recognized by a text in it.",
+  "statementFieldFileNameOf": "This file is “{name}”. Enter the part that is the same every month. It can stay empty when the file is recognized by a text in it.",
+  "@statementFieldFileNameOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statementFieldMark": "It is too long or has a long number, such as that of a card. Take a part without it.",
+  "statementFieldEncoding": "Encoding",
+  "statementFieldSeparator": "Separator",
+  "statementSemicolon": "; semicolon",
+  "statementComma": ", comma",
+  "statementTab": "tab",
+  "statementPoint": ". point",
+  "statementFieldDecimal": "Decimal sign",
+  "statementFieldDates": "Date format",
+  "statementDateLetters": "DMY",
+  "statementFieldDate": "Date",
+  "statementFieldDescription": "Description",
+  "statementFieldDescriptionText": "The texts of these columns are joined in the order in which you choose them.",
+  "statementFieldAmounts": "Amounts are",
+  "statementAmountsOne": "in one column",
+  "statementAmountsTwo": "expenses and incomes apart",
+  "statementFieldAmount": "Amount",
+  "statementFieldSign": "An expense is written",
+  "statementSignMinus": "with a minus",
+  "statementSignPlus": "without a minus",
+  "statementFieldExpense": "Expenses",
+  "statementFieldIncome": "Incomes",
+  "statementFieldCurrency": "Currency",
+  "statementFieldCurrencyHint": "With it only the lines in the currency of the account are read.",
+  "statementFieldBankId": "Number of the transaction at the bank",
+  "statementFieldBankIdHint": "It helps not to record a transaction twice.",
+  "statementFieldNone": "no such column",
+  "statementFieldBalance": "Balance",
+  "statementBalanceNone": "do not read",
+  "statementBalanceColumn": "in a column",
+  "statementBalanceText": "after a text",
+  "statementFieldBalanceColumn": "Column of the balance",
+  "statementFieldBalanceLine": "The newest line is",
+  "statementBalanceFirst": "at the top",
+  "statementBalanceLast": "at the bottom",
+  "statementFieldBalanceAfter": "The text before the balance",
+  "statementFieldBalanceAfterHint": "For example, “Closing balance”.",
+  "statementFieldMissing": "Fill in this field.",
+  "statementColumn": "column {number}",
+  "@statementColumn": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "statementColumnNamed": "column {number}, {name}",
+  "@statementColumnNamed": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statementColumnEmpty": "empty",
+  "statementColumnHas": "In it: {samples}",
+  "@statementColumnHas": {
+    "placeholders": {
+      "samples": {
+        "type": "String"
+      }
+    }
+  },
+  "statementColumnsDone": "Done",
+  "statementPageTitle": "Mark the columns",
+  "statementPageText": "Move the lines between the columns, then say what each column is.",
+  "statementPageLeft": "Line to the left",
+  "statementPageRight": "Line to the right",
+  "statementPageAdd": "Split the column",
+  "statementPageRemove": "Join with the one before",
+  "statementExportText": "The file has only this. Check that there is no name or number of yours in it.",
+  "statementTemplateDelete": "Recorded transactions stay. The next statement of this bank will need another template.",
+  "statementJsonHint": "The form shows the same template. The number of columns always comes from the file.",
+  "statementFormSample": "Choose a sample file: the number of columns is taken from it.",
+  "statementTrialColumns": "The file has {now, plural, =1{1 column} other{{now} columns}}, the template was made for {was}",
+  "@statementTrialColumns": {
+    "placeholders": {
+      "now": {
+        "type": "int"
+      },
+      "was": {
+        "type": "int"
+      }
+    }
+  },
+  "statementTrialColumnsText": "If you save it, the template will read files like this one, and may not read the ones before.",
+  "statementFormFields": "Fill in: {fields}.",
+  "@statementFormFields": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "statementFormFieldsMore": "Fill in: {fields} and {count} more.",
+  "@statementFormFieldsMore": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementFormOtherCurrency": "Every line is in another currency. The account is in {currency}.",
+  "@statementFormOtherCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "statementCurrencies": "Several columns have a currency",
+  "statementCurrenciesText": "Choose the column with the amounts in {currency}, the currency of the account, and the column with the currency of these amounts.",
+  "@statementCurrenciesText": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "statementFormMore": "More settings",
+  "statementPageWide": "The table is wider than the screen: move it sideways to see the rest.",
+  "statementFieldBalanceSeen": "The file seems to have a column of the balance. With it the app finds lines whose cells have moved.",
+  "statementFieldNoFile": "To change the columns, choose a sample file.",
+  "statementFieldHeaderHint": "This text is saved on the server and goes into an exported file. Choose the row with the names of the columns, not one with your name or a number.",
+  "statementHeaderOwn": "Check that your name or account number is not here",
+  "statementHeaderOwnText": "If there is no row with the names of the columns, choose “{none}”.",
+  "@statementHeaderOwnText": {
+    "placeholders": {
+      "none": {
+        "type": "String"
+      }
+    }
+  }
 }

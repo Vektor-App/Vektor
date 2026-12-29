@@ -1,3 +1,6 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,4 +44,75 @@ void expectReadable(
       reason: '$reason: ${text.text.toPlainText()}',
     );
   }
+}
+
+/// Every text on the screen that is not disabled, in the colour of its style on
+/// what is drawn most behind it. [textContrastGuideline] takes the colour of the
+/// letters from the picture: on Linux it finds only their pale edges when the
+/// text is short.
+Future<void> expectTextsReadable(WidgetTester tester, {String? reason}) async {
+  final view = tester.binding.renderViews.single;
+  final (width, data) = (await tester.runAsync(() async {
+    final image = await (view.debugLayer! as OffsetLayer).toImage(
+      Offset.zero & view.size,
+    );
+    final bytes = await image.toByteData();
+    final width = image.width;
+    image.dispose();
+
+    return (width, bytes!);
+  }))!;
+
+  final texts = find
+      .byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.style?.fontFamily != Icons.add.fontFamily,
+      )
+      .hitTestable()
+      .evaluate();
+  expect(texts, isNotEmpty, reason: reason);
+
+  for (final element in texts) {
+    final render = element.renderObject! as RenderParagraph;
+
+    if (_isDisabled(render)) continue;
+
+    final box = (render.localToGlobal(Offset.zero) & render.size).intersect(
+      Offset.zero & view.size,
+    );
+    final counts = <int, int>{};
+
+    for (var y = box.top.ceil(); y < box.bottom.floor(); y++) {
+      for (var x = box.left.ceil(); x < box.right.floor(); x++) {
+        final rgba = data.getUint32((y * width + x) * 4);
+        counts[rgba] = (counts[rgba] ?? 0) + 1;
+      }
+    }
+
+    final most = counts.entries.reduce((a, b) => a.value < b.value ? b : a).key;
+    final background = Color(0xFF000000 | most >> 8);
+
+    render.text.visitChildren((span) {
+      if (span.style?.color case final color?) {
+        expect(
+          contrastOf(Color.alphaBlend(color, background), background),
+          greaterThanOrEqualTo(4.5),
+          reason: '$reason: ${span.toPlainText()}',
+        );
+      }
+
+      return true;
+    });
+  }
+}
+
+bool _isDisabled(RenderObject render) {
+  RenderObject? object = render;
+
+  while (object != null && object.debugSemantics == null) {
+    object = object.parent;
+  }
+
+  return object?.debugSemantics?.flagsCollection.isEnabled == Tristate.isFalse;
 }

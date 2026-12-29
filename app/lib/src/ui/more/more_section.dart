@@ -76,6 +76,7 @@ class MoreSection extends StatelessWidget {
           channel: channel,
           apps: apps,
           onReview: onReview,
+          onStatement: () => _handleStatement(context),
         ),
       ),
     );

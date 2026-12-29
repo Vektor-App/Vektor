@@ -17,7 +17,7 @@ import '../warning_block.dart';
 class ExportScreen extends StatefulWidget {
   const ExportScreen({required this.template, super.key});
 
-  final NotificationTemplate template;
+  final Template template;
 
   @override
   State<ExportScreen> createState() => _ExportScreenState();
@@ -26,6 +26,11 @@ class ExportScreen extends StatefulWidget {
 class _ExportScreenState extends State<ExportScreen> {
   var _isRunning = false;
   var _hasFailed = false;
+
+  String get _fileName => switch (widget.template) {
+    NotificationTemplate(:final package) => '$package.json',
+    StatementTemplate() => 'statement-template.json',
+  };
 
   Future<void> _handleSave(String content) async {
     final texts = AppLocalizations.of(context);
@@ -38,10 +43,7 @@ class _ExportScreenState extends State<ExportScreen> {
     var isSaved = false;
     var hasFailed = false;
     try {
-      isSaved = await files.save(
-        '${widget.template.package}.json',
-        Stream.value(utf8.encode(content)),
-      );
+      isSaved = await files.save(_fileName, Stream.value(utf8.encode(content)));
     } on Exception {
       hasFailed = true;
     }
@@ -58,16 +60,26 @@ class _ExportScreenState extends State<ExportScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final portable = OwnWords.without(widget.template);
+    final template = widget.template;
+    final portable = template is NotificationTemplate
+        ? OwnWords.without(template)
+        : template;
 
-    if (OwnWords.leftIn(portable, of: widget.template) case final word?) {
+    if ((portable, template)
+        case (
+          final NotificationTemplate portable,
+          final NotificationTemplate template,
+        )
+        when OwnWords.leftIn(portable, of: template) != null) {
       return ScreenLayout(
         header: BackHeader(title: texts.templateExport),
         children: [
           WarningBlock(
             tone: Tone.warn,
             title: texts.templateNotPortable,
-            text: texts.templateNotPortableText(word),
+            text: texts.templateNotPortableText(
+              OwnWords.leftIn(portable, of: template)!,
+            ),
           ),
         ],
       );
@@ -76,10 +88,7 @@ class _ExportScreenState extends State<ExportScreen> {
     final content = TemplateExport.toPortable(portable);
 
     return ScreenLayout(
-      header: BackHeader(
-        title: texts.templateExport,
-        subtitle: '${widget.template.package}.json',
-      ),
+      header: BackHeader(title: texts.templateExport, subtitle: _fileName),
       actions: [
         MainButton(
           label: texts.templateExportSave,
@@ -98,7 +107,11 @@ class _ExportScreenState extends State<ExportScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.betweenCards,
             children: [
-              Text(texts.templateExportText),
+              Text(
+                template is StatementTemplate
+                    ? texts.statementExportText
+                    : texts.templateExportText,
+              ),
               Text(content, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),

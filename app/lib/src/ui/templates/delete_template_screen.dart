@@ -14,14 +14,18 @@ class DeleteTemplateScreen extends StatelessWidget {
     required this.data,
     required this.id,
     required this.name,
+    this.text,
     super.key,
   });
 
   final UserData data;
   final String id;
 
-  /// Of its app.
+  /// Of its app, or of the template.
   final String name;
+
+  /// What it means. Null: for a template of notifications.
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,9 @@ class DeleteTemplateScreen extends StatelessWidget {
         onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
         child: Text(texts.endDeviceKeep),
       ),
-      builder: (_, _) => [AppCard(child: Text(texts.templateDeleteText))],
+      builder: (_, _) => [
+        AppCard(child: Text(text ?? texts.templateDeleteText)),
+      ],
     );
   }
 }

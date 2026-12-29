@@ -55,6 +55,9 @@ String cutText(String text, int maxLength) {
   final parts = rest.split(point);
   if (parts.length > 2) return (money: null, isOther: false);
 
+  // `23.-` is 23.00.
+  if (parts.length == 2 && _dash.hasMatch(parts.last)) parts.last = '0';
+
   final whole = parts.first;
   if (parts.length == 2 && !_digits.hasMatch(parts.last) ||
       !(decimal == DecimalSign.comma ? _groupsByPoint : _groupsByComma)
@@ -244,6 +247,7 @@ double _middle(PdfTextRun run) => (run.top + run.bottom) / 2;
 final _spaces = RegExp(r'\s+');
 final _sign = RegExp('^[+\\-−–]');
 final _digits = RegExp(r'^\d+$');
+final _dash = RegExp('^ ?[\\-−–—]\$');
 final _groupSign = RegExp("[.,'’ ]");
 final _groupsByPoint = _groupsWith('.');
 final _groupsByComma = _groupsWith(',');

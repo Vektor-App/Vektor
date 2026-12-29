@@ -65,6 +65,7 @@ void main() {
       await tap(find.text('More'));
       await tap(find.text('Templates'));
       await tap(find.text('New template'));
+      await tap(find.text('Continue'));
       await type(
         'Text of the notification',
         'Purchase 23.60 EUR at Grocery Store. Available 1,684.20 EUR',

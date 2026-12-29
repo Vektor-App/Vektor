@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/parse/bank_text.dart';
 import 'package:vektor_app/src/parse/own_words.dart';
 import 'package:vektor_app/src/parse/template_draft.dart';
 import 'package:vektor_app/src/ui/chip.dart';
+import 'package:vektor_app/src/ui/templates/import_screen.dart';
 import 'package:vektor_app/src/ui/templates/sample_card.dart';
 import 'package:vektor_app/src/ui/templates/template_screen.dart';
 import 'package:vektor_app/src/ui/templates/templates_screen.dart';
@@ -506,8 +508,6 @@ void main() {
     for (final content in [
       'x' * (maxTemplateBytes + 1),
       portable.replaceFirst('"amount"', '"amounts"'),
-      // Their screens come later.
-      TemplateExport.toPortable(statementTemplate),
     ]) {
       chooseFile(app, content);
       await submit(app);
@@ -897,6 +897,45 @@ void main() {
     await app.waitFor(find.text('Template not read'));
   });
 
+  testApp('until the data is read nothing is said about an import', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addAccount('Cash')
+      ..addTemplate(templateOf(purchase));
+    await openTemplates(app);
+    await app.waitFor(find.text('com.bank'));
+
+    await tester.pumpWidget(
+      VektorApp(
+        locale: const Locale('en'),
+        themeMode: ThemeMode.light,
+        home: ImportScreen(
+          data: app.session.data,
+          device: app.session.deviceId,
+          file: (
+            name: 'bank.json',
+            template: Template.fromJson(templateOf(purchase)),
+            appLabel: null,
+          ),
+          formOf: (_) => const SizedBox(),
+        ),
+      ),
+    );
+    // The first frame.
+    expect(find.text('Loading your data'), findsOneWidget);
+    expect(find.text('Choose an account.'), findsNothing);
+    expect(app.canSubmit, isFalse);
+
+    await app.waitFor(find.text('Choose an account.'));
+    expect(
+      find.text('There is a template for this app already'),
+      findsOneWidget,
+    );
+  });
+
   testApp('a lost import is repeated for the same account', (
     tester,
     app,
@@ -906,6 +945,7 @@ void main() {
     await openTemplates(app);
     await app.tap(find.text('Import from a file'));
     await app.waitFor(find.text('Add the template'));
+    await app.waitFor(find.text('Card'));
     app.server.losesAnswerTo = 'POST /v1/commands';
     await submit(app);
     await app.waitFor(find.text('Try again'));
@@ -936,6 +976,7 @@ void main() {
     );
     // The device has not heard of it yet.
     await app.tap(find.text('Import from a file'));
+    await app.waitFor(find.text('Card'));
     await submit(app);
     await app.waitFor(find.text('The template is added'));
 

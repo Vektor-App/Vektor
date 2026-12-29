@@ -10,10 +10,13 @@ import 'package:vektor_app/src/local/local_db.dart' show SyncStateCompanion;
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/import/statement_choice.dart';
 import 'package:vektor_app/src/ui/import/statement_screen.dart';
+import 'package:vektor_app/src/ui/templates/statement_template_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../templates/templates_support.dart' show submit, typeIn;
+import '../templates/statement_template_support.dart' show choiceOf;
 import 'statement_support.dart';
 
 const _preview = 'POST /v1/import/preview';
@@ -311,6 +314,35 @@ void main() {
     await app.waitFor(check());
   });
 
+  testApp('a chosen template that does not fit is corrected', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate({...page, 'name': 'My bank'});
+    await openStatement(app);
+    await choose(
+      app,
+      csv([rows.first]),
+      find.text('No template fits this file'),
+    );
+    await app.tap(find.text('My bank'));
+    await app.waitFor(
+      find.text('Could not read the file: the template is for another file'),
+    );
+
+    await app.tap(find.text('Fix the template'));
+    await app.waitFor(find.byType(StatementTemplateScreen));
+    await app.tap(choiceOf('File type'));
+    await app.tap(find.text('CSV'));
+    await app.waitFor(find.text('1 read, 0 not read'));
+    await app.tap(find.text('Save the template'));
+
+    await app.waitFor(check());
+    expect(app.server.templates, hasLength(1));
+  });
+
   testApp('until the templates are read nothing is said about them', (
     tester,
     app,
@@ -332,6 +364,8 @@ void main() {
       find.text('No template fits this file'),
     );
     expect(find.textContaining('You have none for statements'), findsNothing);
+
+    expect(find.byType(StatementTemplateScreen), findsNothing);
 
     app.server.change();
     await app.waitFor(find.textContaining('You have none for statements'));
@@ -366,13 +400,91 @@ void main() {
     app.server.addAccount('Card');
     await openStatement(app);
 
-    await choose(
-      app,
-      csv([rows.first]),
-      find.text('No template fits this file'),
-    );
+    // The way to go on is open at once.
+    await choose(app, csv([rows.first]), find.text('What is recognized'));
+    // Nothing is filled in yet.
+    await tester.pumpAndSettle();
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
+    await app.waitFor(find.text('No template fits this file'));
     expect(find.textContaining('You have none for statements'), findsOneWidget);
+
+    await app.tap(find.text('Create a template'));
+    await app.waitFor(find.text('What is recognized'));
+    await typeIn(app, 'Name in the list', 'My bank');
+    await app.tap(find.text('Save the template'));
+
+    await app.waitFor(check());
+    expect(find.text('New 1'), findsOneWidget);
+    await submit(app);
+    await app.waitFor(find.text('1 transaction recorded'));
+    expect(app.server.statements.last.lines.single.amount.minor, -2360);
+  });
+
+  testApp('a file without a text has no template, and it says so', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Card');
+    await openStatement(app);
+
+    await choose(app, (
+      name: 'empty.csv',
+      bytes: const [10],
+    ), find.text('There is no text in this file'));
+
+    expect(find.byType(StatementTemplateScreen), findsNothing);
+    expect(find.text('No template fits this file'), findsNothing);
+    expect(find.text('Create a template'), findsNothing);
+    expect(app.server.statements, isEmpty);
+
+    app.files.next = csv([rows.first]);
+    await app.tap(find.widgetWithText(FilledButton, 'Choose another file'));
+    await app.waitFor(find.text('What is recognized'));
+  });
+
+  testApp('a template that reads wrongly is corrected in the import', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate({...table, 'sign': 'plusIsExpense', 'name': 'My bank'});
+    await openStatement(app);
+    await choose(app, csv([rows.first]), check());
+    expect(find.text('+23.60'), findsOneWidget);
+
+    await app.tap(find.text('Fix the template'));
+    await app.waitFor(find.text('What is recognized'));
+    expect(find.text('+23.60'), findsOneWidget);
+    await app.tap(find.text('with a minus'));
+    await app.waitFor(find.text('-23.60'));
+    await app.tap(find.text('Save the template'));
+
+    await app.waitFor(check());
+    await app.waitFor(find.text('-23.60'));
+    expect(app.server.templates, hasLength(1));
+    expect(app.server.statements.last.lines.single.amount.minor, -2360);
+  });
+
+  testApp('while the answer to an import is lost the template stays', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table);
+    await openStatement(app);
+    await choose(app, csv([rows.first]), check());
+    app.server.losesAnswerTo = 'POST /v1/commands';
+    await app.tap(find.text('Import'));
+    await app.waitFor(find.text('Server unavailable'));
+
+    final fix = tester.widget<SecondaryButton>(
+      find.widgetWithText(SecondaryButton, 'Fix the template'),
+    );
+    expect(fix.onPressed, isNull);
   });
 
   for (final (name, bytes, title) in [

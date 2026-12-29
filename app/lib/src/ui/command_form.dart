@@ -26,6 +26,8 @@ class CommandForm extends StatefulWidget {
     required this.runningLabel,
     required this.builder,
     this.missing,
+    this.note,
+    this.side = const [],
     this.confirm,
     this.send,
     this.fieldErrors = const {},
@@ -57,6 +59,12 @@ class CommandForm extends StatefulWidget {
 
   /// What to fill in before there is a [command], shown at the button.
   final String? missing;
+
+  /// At the button while nothing is [missing].
+  final String? note;
+
+  /// See [ScreenLayout.side].
+  final List<Widget> side;
 
   /// Asks before the main button sends its command, but not before it sends the
   /// same one again. False: it is not sent.
@@ -361,7 +369,10 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         final other? when unconfirmedText?.contains(other) == false =>
           ButtonNote(texts.tryAgainOther(other)),
         _ when missing != null && _repeat == null => ButtonNote(missing),
-        _ => null,
+        _ => switch (widget.note) {
+          null => null,
+          final note => ButtonNote(note),
+        },
       };
 
       final rest = [
@@ -390,6 +401,21 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
       ];
 
+      Widget locked(List<Widget> children) => ExcludeFocus(
+        excluding: isLocked,
+        child: IgnorePointer(
+          ignoring: isLocked,
+          child: Locked(
+            isLocked: isLocked,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.betweenCards,
+              children: children,
+            ),
+          ),
+        ),
+      );
+
       final screen = ScreenLayout(
         header: widget.header(isRunning),
         actions: [?note, ?main, ?button, ...rest],
@@ -401,6 +427,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             : null,
         keyboardNote: isHeld || widget.staysAboveKeyboard ? note : null,
         heldActions: widget.isLong ? rest : const [],
+        side: [if (widget.side.isNotEmpty) locked(widget.side)],
         children: [
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)
@@ -409,21 +436,10 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           // Why the fields are still locked.
           else if (isReconnected && unconfirmedText != null)
             WarningBlock(tone: Tone.warn, title: unconfirmedText),
-          ExcludeFocus(
-            excluding: isLocked,
-            child: IgnorePointer(
-              ignoring: isLocked,
-              child: Locked(
-                isLocked: isLocked,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
-                  children: widget.builder(
-                    (name) => name == field ? widget.fieldErrors[name] : null,
-                    _handleSubmit,
-                  ),
-                ),
-              ),
+          locked(
+            widget.builder(
+              (name) => name == field ? widget.fieldErrors[name] : null,
+              _handleSubmit,
             ),
           ),
         ],

@@ -262,6 +262,23 @@ Future<void> walkStatement(
   server.busy = null;
   await back();
 
+  // The connection is lost before the check, and comes back.
+  final hold = Completer<void>();
+  final runner = app.parser as HeldRunner..held = hold.future;
+  await pick(
+    csv(['01.12;Grocery store;-23.60;done'], header: 'Date;Text;Amount;Status'),
+    find.text(texts.statementReading),
+  );
+  await app.goOffline();
+  hold.complete();
+  runner.held = null;
+  await app.waitFor(find.text(texts.connectionNeeded));
+  await app.goOnline();
+  await app.waitFor(find.text(texts.statementUnchecked));
+  await app.tester.pumpAndSettle();
+  await check('unchecked');
+  await back();
+
   await pick(
     csv([
       '01.12;Grocery store;-23.60;done',

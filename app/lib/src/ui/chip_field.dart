@@ -8,12 +8,16 @@ class ChipField extends StatelessWidget {
     required this.label,
     required this.chips,
     this.hint,
+    this.error,
     super.key,
   });
 
   final String label;
   final List<Widget> chips;
   final String? hint;
+
+  /// Takes the place of the [hint].
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +36,16 @@ class ChipField extends StatelessWidget {
           runSpacing: AppSpace.inline,
           children: chips,
         ),
-        if (hint case final hint?) Text(hint, style: muted),
+        if (error case final error?)
+          Text(
+            error,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.error,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        else if (hint case final hint?)
+          Text(hint, style: muted),
       ],
     );
   }

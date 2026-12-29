@@ -1,6 +1,7 @@
 import '../commands/command.dart';
 import '../feed_view/can_spend_view.dart';
 import '../feed_view/feed_view.dart';
+import '../feed_view/warning.dart';
 import '../limits.dart';
 import '../money/money.dart';
 
@@ -52,10 +53,14 @@ class PendingBalance extends PendingRecord {
 /// The numbers of the server with what this device has not sent yet (D-2).
 abstract final class ProvisionalFeed {
   /// The [records] are in the order of their creation, one can be from before
-  /// another: like the server this goes by their time. Throws [MoneyOutOfRange]
-  /// like every sum.
-  static FeedView apply(FeedView feed, List<PendingRecord> records) {
-    if (records.isEmpty) return feed;
+  /// another: like the server this goes by their time. The apps [heard] are not
+  /// silent any more. Throws [MoneyOutOfRange] like every sum.
+  static FeedView apply(
+    FeedView feed,
+    List<PendingRecord> records, {
+    Set<({String deviceId, String package})> heard = const {},
+  }) {
+    if (records.isEmpty && heard.isEmpty) return feed;
 
     final current = feed.current;
     final balances = {
@@ -90,10 +95,19 @@ abstract final class ProvisionalFeed {
       canSpend: _canSpend(feed.canSpend, balances, records),
       payouts: feed.payouts,
       savings: feed.savings,
-      warnings: feed.warnings,
+      warnings: [
+        for (final warning in feed.warnings)
+          if (warning is! Silence ||
+              !heard.contains((
+                deviceId: warning.deviceId,
+                package: warning.package,
+              )))
+            warning,
+      ],
       suggestions: feed.suggestions,
       hints: feed.hints,
-      provisional: true,
+      // Without a record the numbers are those of the server.
+      provisional: records.isNotEmpty,
     );
   }
 

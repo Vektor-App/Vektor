@@ -3906,6 +3906,54 @@
   "sourceNotRead": "not read",
   "sourceLast": "Last notification",
   "sourceNever": "never",
+  "silenceTitle": "No notifications from {app} for {count, plural, =1{1 day} other{{count} days}}",
+  "@silenceTitle": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "silenceText": "Check access or enter the balance.",
+  "silenceCheck": "Check access",
+  "silenceHide": "Hide until the next notification",
+  "silenceHidden": "The warning about silence is hidden until the next notification.",
+  "sourceSilent": "silent for {count, plural, =1{1 day} other{{count} days}}",
+  "@sourceSilent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceSilenceDays": "Warn if silent for",
+  "sourceDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@sourceDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "crowdedTitle": "Remove the notifications of {app}",
+  "@crowdedTitle": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "crowdedText": "{count} of them are on the phone. Swipe them away in the notification shade. Android keeps no more than 50 of one app: purchases over that are lost.",
+  "@crowdedText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sourceNoAccount": "Not bound to an account",
   "sourceNoAccountText": "Its notifications wait in review until you choose the account.",
   "sourceNoTemplate": "no template yet",
@@ -3960,6 +4008,11 @@
   "connectNotGrantedText": "The setup stopped at this step. Switch on Vektor in the list. If the phone does not allow it, allow restricted settings first.",
   "connectGranted": "Access granted",
   "connectGrantedText": "Now the phone must not put the app to sleep.",
+  "connectCheckText": "Vektor can read the notifications. Check the rest too.",
+  "connectCheck1": "Notifications are switched on in the app of the bank and for it in the settings of the phone.",
+  "connectCheck2": "The phone does not put Vektor to sleep: battery optimization is off for it, autostart is allowed.",
+  "connectCheck3": "If you do not use this card, hide the warning until the next notification.",
+  "connectOpenVektor": "Open the settings of Vektor",
   "connectAwake": "Keep the app awake",
   "connectAwake1": "Switch off battery optimization for Vektor.",
   "connectAwake2": "Allow autostart, if your phone has this setting.",

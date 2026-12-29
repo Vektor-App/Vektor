@@ -189,6 +189,11 @@ void main() {
     /// How much each of [last] takes, all of them unsent.
     Future<List<int>> take(List<Command> last) async {
       await settle();
+      // What the other phone has caught is here before the answer to this one.
+      await data().submit(
+        UpdateSettings(data().newCommandId(), language: Language.en),
+      );
+      await read();
       final shown = await follow();
       final [before] = shown;
       final taken = <int>[];

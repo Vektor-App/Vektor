@@ -28,6 +28,7 @@ class ConnectScreen extends StatefulWidget {
     this.first = ConnectStep.read,
     this.last = ConnectStep.apps,
     this.isSetup = false,
+    this.isCheck = false,
     super.key,
   });
 
@@ -41,6 +42,10 @@ class ConnectScreen extends StatefulWidget {
 
   /// The setup of the account ends with the choice of the apps.
   final bool isSetup;
+
+  /// The access is there, but an app is silent: what else can be the reason
+  /// (UC-13). Only with the step of the access.
+  final bool isCheck;
 
   @override
   State<ConnectScreen> createState() => _ConnectScreenState();
@@ -100,6 +105,8 @@ class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
       builder: (context, access) => switch (step) {
         ConnectStep.read => _buildRead(context, access.data ?? false),
         ConnectStep.restricted => _buildRestricted(context),
+        ConnectStep.access when widget.isCheck && (access.data ?? true) =>
+          _buildCheck(context),
         ConnectStep.access => _buildAccess(context, access.data ?? false),
         ConnectStep.awake => _buildAwake(context),
         ConnectStep.apps => ChooseAppsStep(
@@ -165,6 +172,8 @@ class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
                   ? texts.saving
                   : widget.isSetup
                   ? texts.setupNotificationsSkip
+                  : widget.isCheck
+                  ? texts.back
                   : texts.connectNotNow,
             ),
           ),
@@ -294,6 +303,38 @@ class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
             text: texts.connectAccessWarningText,
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildCheck(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+
+    return _buildStep(
+      context,
+      texts.silenceCheck,
+      main: (
+        label: texts.connectOpenVektor,
+        onPressed: widget.channel.openAppSettings,
+      ),
+      children: [
+        WarningBlock(
+          tone: Tone.ok,
+          title: texts.connectGranted,
+          text: texts.connectCheckText,
+        ),
+
+        _numbered([
+          texts.connectCheck1,
+          texts.connectCheck2,
+          texts.connectCheck3,
+        ]),
+
+        WarningBlock(
+          tone: Tone.info,
+          title: texts.connectAwakeHint,
+          text: texts.connectAwakeHintText,
+        ),
       ],
     );
   }

@@ -17,6 +17,14 @@ const _listener =
     '<service android:name="app.vektor.VektorListenerService" '
     'android:exported="true" android:permission='
     '"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />';
+const _workManager = {
+  '<service android:name='
+          '"androidx.work.impl.background.systemjob.SystemJobService" ':
+      'android.permission.BIND_JOB_SERVICE',
+  '<receiver android:name='
+          '"androidx.work.impl.diagnostics.DiagnosticsReceiver" ':
+      'android.permission.DUMP',
+};
 
 void main() {
   // The job that signs has no checkout, so the check is written there again.
@@ -83,9 +91,17 @@ void _test(List<String> command) {
 
   test('passes on the expected manifest', () {
     final result = check(
+      permissions:
+          '$_permissions${[
+            for (final name in [
+              'ACCESS_NETWORK_STATE', 'FOREGROUND_SERVICE', //
+              'RECEIVE_BOOT_COMPLETED', 'WAKE_LOCK',
+            ]) '<uses-permission android:name="android.permission.$name" />',
+          ].join()}',
       components:
           '<provider android:name="androidx.startup.InitializationProvider" '
-          'android:exported="false" />',
+          'android:exported="false" />'
+          '${[for (final MapEntry(:key, :value) in _workManager.entries) '$key android:exported="true" android:permission="$value" />'].join()}',
     );
 
     expect(result, (exitCode: 0, stderr: ''));
@@ -117,6 +133,15 @@ void _test(List<String> command) {
         ),
         'exported service app.vektor.VektorListenerService must be protected by '
         'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+      );
+    });
+  }
+
+  for (final MapEntry(:key, :value) in _workManager.entries) {
+    test('fails when others can start $key', () {
+      expectRefused(
+        check(components: '$key android:exported="true" />'),
+        'must be protected by $value',
       );
     });
   }

@@ -5396,6 +5396,71 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sourceNever => 'ещё не было';
 
   @override
+  String silenceTitle(String app, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return 'От «$app» нет уведомлений $_temp0';
+  }
+
+  @override
+  String get silenceText => 'Проверьте доступ или введите остаток.';
+
+  @override
+  String get silenceCheck => 'Проверить доступ';
+
+  @override
+  String get silenceHide => 'Скрыть до следующего уведомления';
+
+  @override
+  String get silenceHidden =>
+      'Предупреждение о молчании скрыто до следующего уведомления.';
+
+  @override
+  String sourceSilent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return 'молчит $_temp0';
+  }
+
+  @override
+  String get sourceSilenceDays => 'Предупредить, если молчит';
+
+  @override
+  String sourceDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String crowdedTitle(String app) {
+    return 'Уберите уведомления «$app»';
+  }
+
+  @override
+  String crowdedText(int count) {
+    return 'На телефоне их уже $count. Смахните их в шторке уведомлений. Android хранит не больше 50 от одного приложения, покупки сверх этого теряются.';
+  }
+
+  @override
   String get sourceNoAccount => 'Не привязано к счёту';
 
   @override
@@ -5552,6 +5617,25 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get connectGrantedText =>
       'Теперь телефон не должен усыплять приложение.';
+
+  @override
+  String get connectCheckText =>
+      'Vektor может читать уведомления. Проверьте и остальное.';
+
+  @override
+  String get connectCheck1 =>
+      'Уведомления включены в приложении банка, а в настройках телефона разрешены для него.';
+
+  @override
+  String get connectCheck2 =>
+      'Телефон не усыпляет Vektor: экономия батареи для него отключена, автозапуск разрешён.';
+
+  @override
+  String get connectCheck3 =>
+      'Если вы не пользуетесь этой картой, скройте предупреждение до следующего уведомления.';
+
+  @override
+  String get connectOpenVektor => 'Открыть настройки Vektor';
 
   @override
   String get connectAwake => 'Не давайте приложению уснуть';

@@ -107,6 +107,10 @@ class NotificationChannel {
   /// The access now, and again when the user comes back to the app.
   late final Stream<bool> accessGranted = atEveryReturn(isAccessGranted);
 
+  /// [countShown] now, and again when the user comes back to the app, also from
+  /// the list of the notifications.
+  late final Stream<Map<String, int>> shownCounts = atEveryReturn(countShown);
+
   /// Everything that is waiting, the oldest one first. Each one is deleted when
   /// the next one is asked for, so what was being handled when the process died
   /// comes again: use `await for`, and expect repeats.
@@ -151,9 +155,17 @@ class NotificationChannel {
       ),
   ];
 
+  /// How many notifications of each app that is read are on the phone now, by the
+  /// package. Empty without the access.
+  Future<Map<String, int>> countShown() async =>
+      (await _channel.invokeMapMethod<String, int>('countShown'))!;
+
   /// [listApps] now, and again when the user comes back to the app: a bank can be
   /// installed meanwhile.
   Stream<List<AppInfo>> watchApps() => atEveryReturn(listApps);
+
+  /// One [watchApps] for all.
+  late final Stream<List<AppInfo>> installedApps = watchApps();
 
   /// Nothing else is written down. What has been caught from other packages is
   /// deleted; without any package the capture stops.

@@ -10,6 +10,7 @@ typedef StateRows = ({
   List<Row> transactions,
   List<Row> transfers,
   List<Row> reviewItems,
+  List<Row> sources,
   List<Row> dismissedPairs,
   List<Row> planItems,
   List<Row> planVersions,
@@ -98,6 +99,17 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       SELECT id::text, kind, transaction_id::text, other_transaction_id::text
       FROM review_items WHERE user_id = $1::uuid AND status = 'waiting'
       ORDER BY rev
+      ''', user),
+    ),
+    sources: _rows(
+      await db.query(r'''
+      SELECT device_id::text, package, app_label, silence_days, warning_hidden,
+        greatest(last_notification_at, chosen_at, (
+          SELECT max(created_at) FROM sessions
+          WHERE user_id = $1::uuid AND device_id = n.device_id
+        )) AS heard_at
+      FROM notification_sources n WHERE user_id = $1::uuid
+      ORDER BY app_label, id
       ''', user),
     ),
     dismissedPairs: _rows(

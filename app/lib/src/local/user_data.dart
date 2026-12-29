@@ -232,7 +232,7 @@ class UserData {
   /// As the server has computed it last, with the records of this device that it
   /// does not have yet.
   late final Stream<SavedFeed> feed = _db.watchFeed().map(
-    (cached) => _readFeed(cached, _device),
+    (cached) => _readFeed(cached, _device, now()),
   );
 
   /// How many records were sent after more than 30 days without a connection. 0
@@ -680,7 +680,7 @@ String _readSourceRef(Map<String, Object?> row) => switch (row['source_ref']) {
   _ => throw const FormatException('Not from a notification'),
 };
 
-SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
+SavedFeed _readFeed(CachedFeed cached, DeviceId? device, DateTime now) {
   final (feed: json, :unsent, sources: _, recorded: _, undecided: _) = cached;
   final hasUnsent = unsent.isNotEmpty;
   if (json == null) {
@@ -695,6 +695,15 @@ SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
         for (final BalanceView(:accountId, :available) in feed.current.balances)
           accountId: available.currency,
       }),
+      heard: {
+        if (device?.value case final deviceId?)
+          for (final source in cached.sources)
+            if (source['device_id'] == deviceId &&
+                cached.unsent.any(
+                  (command) => _endsSilence(command, source, now),
+                ))
+              (deviceId: deviceId, package: '${source['package']}'),
+      },
     );
 
     return (view: view, isUnreadable: false, hasUnsent: hasUnsent);
@@ -704,6 +713,19 @@ SavedFeed _readFeed(CachedFeed cached, DeviceId? device) {
     return (view: null, isUnreadable: true, hasUnsent: hasUnsent);
   }
 }
+
+/// Whether the server would not call the app of the [source] silent with the
+/// [command]: an old notification that is read again ends nothing.
+bool _endsSilence(Command command, Map<String, Object?> source, DateTime now) =>
+    switch ((command, source['silence_days'])) {
+      (
+        RecordNotification(:final package, :final postedAt),
+        final int silenceDays,
+      ) =>
+        package == source['package'] &&
+            now.difference(postedAt) <= Duration(days: silenceDays),
+      _ => false,
+    };
 
 /// Without those that do not change a number of the feed, or are not in the
 /// currency of their account.

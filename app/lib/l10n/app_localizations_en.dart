@@ -5408,6 +5408,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceNever => 'never';
 
   @override
+  String silenceTitle(String app, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'No notifications from $app for $_temp0';
+  }
+
+  @override
+  String get silenceText => 'Check access or enter the balance.';
+
+  @override
+  String get silenceCheck => 'Check access';
+
+  @override
+  String get silenceHide => 'Hide until the next notification';
+
+  @override
+  String get silenceHidden =>
+      'The warning about silence is hidden until the next notification.';
+
+  @override
+  String sourceSilent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'silent for $_temp0';
+  }
+
+  @override
+  String get sourceSilenceDays => 'Warn if silent for';
+
+  @override
+  String sourceDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String crowdedTitle(String app) {
+    return 'Remove the notifications of $app';
+  }
+
+  @override
+  String crowdedText(int count) {
+    return '$count of them are on the phone. Swipe them away in the notification shade. Android keeps no more than 50 of one app: purchases over that are lost.';
+  }
+
+  @override
   String get sourceNoAccount => 'Not bound to an account';
 
   @override
@@ -5563,6 +5622,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectGrantedText =>
       'Now the phone must not put the app to sleep.';
+
+  @override
+  String get connectCheckText =>
+      'Vektor can read the notifications. Check the rest too.';
+
+  @override
+  String get connectCheck1 =>
+      'Notifications are switched on in the app of the bank and for it in the settings of the phone.';
+
+  @override
+  String get connectCheck2 =>
+      'The phone does not put Vektor to sleep: battery optimization is off for it, autostart is allowed.';
+
+  @override
+  String get connectCheck3 =>
+      'If you do not use this card, hide the warning until the next notification.';
+
+  @override
+  String get connectOpenVektor => 'Open the settings of Vektor';
 
   @override
   String get connectAwake => 'Keep the app awake';

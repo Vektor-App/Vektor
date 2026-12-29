@@ -291,6 +291,25 @@ class SecondaryButton extends StatelessWidget {
   /// Null: disabled.
   final VoidCallback? onPressed;
 
+  static const _sides = 18.0;
+
+  /// With the [label] on one line.
+  double widthIn(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+
+    // The renderer rounds, so a pixel is left.
+    return width + 2 * _sides + 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -304,7 +323,10 @@ class SecondaryButton extends StatelessWidget {
             fill: scheme.primaryContainer,
           ).merge(
             TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: _sides,
+                vertical: 12,
+              ),
             ),
           ),
       child: Builder(

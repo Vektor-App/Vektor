@@ -47,7 +47,7 @@ class FeedBuilder {
     // A transaction with changes can still be rolled back, and the next one
     // would get the same rev with other data.
     if (db.revs.isEmpty) {
-      _cache[key] = (feed: feed, validUntil: _validUntil(feed, now));
+      _cache[key] = (feed: feed, validUntil: _validUntil(state, feed, now));
       if (_cache.length > feedCacheSize) _cache.remove(_cache.keys.first);
     }
 
@@ -100,6 +100,14 @@ class FeedBuilder {
       payouts: payouts,
       savings: savings,
       warnings: [
+        for (final source in state.sources)
+          if (_isSilent(source, now))
+            Silence(
+              deviceId: source.deviceId,
+              package: source.package,
+              appLabel: source.appLabel,
+              days: now.difference(source.heardAt).inDays,
+            ),
         if ([
               for (final item in state.reviewItems)
                 if (item.kind == ReviewItemKind.duplicate) item.id,
@@ -131,15 +139,22 @@ class FeedBuilder {
     );
   }
 
+  static bool _isSilent(NotificationSource source, DateTime now) =>
+      !source.isWarningHidden &&
+      now.difference(source.heardAt) > Duration(days: source.silenceDays);
+
   static bool _isOver(_Entry entry, DateTime now) =>
       entry.validUntil?.isBefore(now) ?? false;
 
-  /// The feed changes within a day when a balance becomes too old. Null when
-  /// none will.
-  static DateTime? _validUntil(FeedView feed, DateTime now) {
+  /// The feed changes within a day when a balance becomes too old, and when an
+  /// app is silent for one more day. Null when none will.
+  static DateTime? _validUntil(UserState state, FeedView feed, DateTime now) {
     final moments = [
       for (final balance in feed.current.balances)
         balance.asOf.add(oldBalanceAfter),
+      for (final NotificationSource(:heardAt, :silenceDays) in state.sources)
+        for (final days in [silenceDays, now.difference(heardAt).inDays + 1])
+          heardAt.add(Duration(days: days)),
     ].where((moment) => !moment.isBefore(now)).toList()..sort();
 
     return moments.firstOrNull;

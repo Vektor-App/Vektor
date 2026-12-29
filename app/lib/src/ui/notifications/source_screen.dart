@@ -18,6 +18,7 @@ import '../templates/rerun_screen.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'capture_warnings.dart';
 import 'source_fields.dart';
 import 'stop_source_screen.dart';
 
@@ -61,18 +62,20 @@ class _SourceScreenState extends State<SourceScreen> {
   /// Null: not touched.
   ({String? id})? _account;
   ({String? id})? _template;
+  int? _silenceDays;
 
   Future<void> _handleDone(
     NotificationSource source,
-    NotificationTemplate? template,
-  ) async {
+    NotificationTemplate? template, {
+    required bool isReadAnew,
+  }) async {
     final texts = AppLocalizations.of(context);
     final SourceScreen(:session, :package, :onReview, :isRerun) = widget;
     final parser = AppScope.of(context).parser;
     final originals = await session.data.originals(package: package);
     if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
 
-    if (!isRerun || template == null || originals.isEmpty) {
+    if (!isRerun || !isReadAnew || template == null || originals.isEmpty) {
       return closeWith(context, texts.sourceSaved, true);
     }
 
@@ -118,7 +121,13 @@ class _SourceScreenState extends State<SourceScreen> {
             stream: data.droppedCounts,
             builder: (context, dropped) {
               final texts = AppLocalizations.of(context);
-              final SourceScreen(:session, :package) = widget;
+              final SourceScreen(
+                :session,
+                :currency,
+                :timeZone,
+                :package,
+                :onReview,
+              ) = widget;
               final source = sources.data
                   ?.where(
                     (source) =>
@@ -127,24 +136,45 @@ class _SourceScreenState extends State<SourceScreen> {
                   )
                   .firstOrNull;
 
-              return source == null || accounts.data == null
-                  ? ScreenLayout(
-                      header: BackHeader(title: texts.sourceTitle),
-                      children: [
-                        AppCard(
-                          child: Text(
-                            sources.data == null || accounts.data == null
-                                ? texts.devicesLoading
-                                : texts.sourceStopped,
-                          ),
-                        ),
-                      ],
-                    )
-                  : _buildForm(context, source, accounts.data!, [
-                      for (final saved
-                          in templates.data ?? const <SavedTemplate>[])
-                        if (saved.template.package == package) saved,
-                    ], dropped.data?[package] ?? 0);
+              if (source == null || accounts.data == null) {
+                return ScreenLayout(
+                  header: BackHeader(title: texts.sourceTitle),
+                  children: [
+                    AppCard(
+                      child: Text(
+                        sources.data == null || accounts.data == null
+                            ? texts.devicesLoading
+                            : texts.sourceStopped,
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              Widget build(List<Widget> warnings) => _buildForm(
+                context,
+                source,
+                accounts.data!,
+                [
+                  for (final saved in templates.data ?? const <SavedTemplate>[])
+                    if (saved.template.package == package) saved,
+                ],
+                dropped.data?[package] ?? 0,
+                warnings,
+              );
+
+              return switch (AppScope.of(context).notifications) {
+                null => build(const []),
+                final channel => CaptureWarnings(
+                  session: session,
+                  currency: currency,
+                  timeZone: timeZone,
+                  channel: channel,
+                  package: package,
+                  onReview: onReview,
+                  builder: build,
+                ),
+              };
             },
           ),
         ),
@@ -158,6 +188,7 @@ class _SourceScreenState extends State<SourceScreen> {
     List<Account> accounts,
     List<SavedTemplate> templates,
     int dropped,
+    List<Widget> warnings,
   ) {
     final texts = AppLocalizations.of(context);
     final SourceScreen(:session, :currency, :timeZone) = widget;
@@ -166,9 +197,12 @@ class _SourceScreenState extends State<SourceScreen> {
       (_account ?? (id: source.accountId)).id,
       (_template ?? (id: source.templateId)).id,
     );
+    final silenceDays = _silenceDays ?? source.silenceDays;
+    final isReadAnew =
+        accountId != source.accountId || templateId != source.templateId;
     final missing = accounts.every((account) => account.id != accountId)
         ? texts.sourceAccountMissing
-        : accountId == source.accountId && templateId == source.templateId
+        : !isReadAnew && silenceDays == source.silenceDays
         ? texts.planUnchanged
         : null;
     final now = inTimeZone(data.now(), timeZone);
@@ -184,8 +218,10 @@ class _SourceScreenState extends State<SourceScreen> {
               appLabel: source.appLabel,
               templateId: templateId,
               accountId: accountId,
-              silenceDays: source.silenceDays,
-              warningHidden: source.warningHidden,
+              silenceDays: silenceDays,
+              // It was about the threshold of before.
+              warningHidden:
+                  source.warningHidden && silenceDays == source.silenceDays,
             ),
       missing: missing,
       header: (isRunning) =>
@@ -198,6 +234,7 @@ class _SourceScreenState extends State<SourceScreen> {
             .where((saved) => saved.id == templateId)
             .firstOrNull
             ?.template,
+        isReadAnew: isReadAnew,
       ),
       secondary: ({required mayBeApplied}) => TextButton(
         onPressed: mayBeApplied ? null : () => _handleStop(source),
@@ -215,6 +252,8 @@ class _SourceScreenState extends State<SourceScreen> {
             text: texts.sourceGoneText,
           ),
 
+        ...warnings,
+
         AppCard(
           child: SourceFields(
             data: data,
@@ -225,6 +264,8 @@ class _SourceScreenState extends State<SourceScreen> {
             templates: templates,
             templateId: templateId,
             onTemplate: (id) => setState(() => _template = (id: id)),
+            silenceDays: silenceDays,
+            onSilenceDays: (days) => setState(() => _silenceDays = days),
           ),
         ),
 
@@ -251,6 +292,9 @@ class _SourceScreenState extends State<SourceScreen> {
                 ),
                 onTap: null,
               ),
+
+              if (source.warningHidden && !widget.isGone)
+                Entry(title: texts.silenceHidden, onTap: null),
 
               if (dropped > 0)
                 Entry(

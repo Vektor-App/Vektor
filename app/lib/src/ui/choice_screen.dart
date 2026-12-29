@@ -18,6 +18,7 @@ class ChoiceScreen extends StatefulWidget {
     this.noteOf,
     this.searchOf,
     this.searchHint,
+    this.hasSearch = true,
     super.key,
   });
 
@@ -32,6 +33,9 @@ class ChoiceScreen extends StatefulWidget {
   /// Where the search looks, the label by default.
   final String Function(String value)? searchOf;
   final String? searchHint;
+
+  /// Not for a few values.
+  final bool hasSearch;
 
   @override
   State<ChoiceScreen> createState() => _ChoiceScreenState();
@@ -82,17 +86,18 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
                       spacing: AppSpace.betweenCards,
                       children: [
                         BackHeader(title: widget.title),
-                        AppCard(
-                          child: LabeledField(
-                            label: texts.search,
-                            controller: _search,
-                            hint: widget.searchHint,
-                            isVerbatim: true,
-                            textInputAction: TextInputAction.done,
-                            onChanged: (_) => setState(() {}),
-                            onSubmitted: _handleSubmit,
+                        if (widget.hasSearch)
+                          AppCard(
+                            child: LabeledField(
+                              label: texts.search,
+                              controller: _search,
+                              hint: widget.searchHint,
+                              isVerbatim: true,
+                              textInputAction: TextInputAction.done,
+                              onChanged: (_) => setState(() {}),
+                              onSubmitted: _handleSubmit,
+                            ),
                           ),
-                        ),
                         if (found.isEmpty) Text(texts.searchNothing),
                       ],
                     ),

@@ -42,6 +42,32 @@ class RawInboxTest {
         now: Long = caughtAt,
     ) = inbox.save(packageName, key, text, postedAt, caughtAt, now)
 
+    /** The apps are chosen at 0, with the threshold of 3 days. */
+    private fun config(
+        vararg packages: String,
+        isHidden: Boolean = false,
+        silenceDays: Int = 3,
+    ) = JSONObject()
+        .put("language", "ru")
+        .put(
+            "items",
+            JSONArray(
+                packages.map {
+                    JSONObject()
+                        .put("package", it)
+                        .put("appLabel", "App")
+                        .put("silenceDays", silenceDays)
+                        .put("chosenAt", "1970-01-01T00:00:00.000Z")
+                        .put("warningHidden", isHidden)
+                },
+            ),
+        )
+        .toString()
+
+    /** How many days an app is silent on the day [day], and since when. */
+    private fun silentOn(day: Long) = inbox.silentApps(day * 86_400_000 + 1).second
+        .map { it.days to it.heardAt }
+
     private fun takeAll(): List<String> = buildList {
         var row = inbox.next(null)
         while (row != null) {
@@ -248,6 +274,20 @@ class RawInboxTest {
     }
 
     @Test
+    fun tellsOfASilenceThatBeganInTheVersionBefore() {
+        inbox.setWatched(listOf(BANK), 0)
+        inbox.setSilenceConfig(config(BANK))
+        inbox.writableDatabase.run {
+            execSQL("ALTER TABLE watched DROP COLUMN notified")
+            version = 3
+        }
+        inbox.close()
+        inbox = RawInbox(context, FILE)
+
+        assertEquals(listOf(4 to 0L), silentOn(4))
+    }
+
+    @Test
     fun knowsTheSummariesButNotOfTheVersionBefore() {
         inbox.setWatched(listOf(BANK), 0)
         save("before")
@@ -264,6 +304,12 @@ class RawInboxTest {
                     "SELECT id, package, key, text, posted_at, caught_at FROM old",
             )
             execSQL("DROP TABLE old")
+            execSQL("DROP TABLE watched")
+            execSQL(
+                "CREATE TABLE watched (package TEXT PRIMARY KEY, since INTEGER NOT NULL, " +
+                    "last_caught_at INTEGER, earlier INTEGER NOT NULL DEFAULT 0)",
+            )
+            execSQL("INSERT INTO watched (package, since) VALUES ('$BANK', 0)")
             version = 2
         }
         inbox.close()
@@ -284,16 +330,102 @@ class RawInboxTest {
 
     @Test
     fun knowsTheFirstApp() {
-        fun config(vararg packages: String) = JSONObject()
-            .put("language", "en")
-            .put("items", JSONArray(packages.map { JSONObject().put("package", it) }))
-            .toString()
-
         assertFalse(inbox.setSilenceConfig(config()))
         assertTrue(inbox.setSilenceConfig(config(BANK)))
         assertFalse(inbox.setSilenceConfig(config(BANK, SHOP)))
         assertFalse(inbox.setSilenceConfig(config()))
         assertTrue(inbox.setSilenceConfig(config(SHOP)))
+    }
+
+    @Test
+    fun tellsOfAnEpisodeOnce() {
+        assertTrue(inbox.silentApps(0).second.isEmpty())
+        inbox.setWatched(listOf(BANK), 0)
+        inbox.setSilenceConfig(config(BANK))
+
+        // Nothing was caught: since the choice.
+        assertEquals(listOf(3 to 0L), silentOn(3))
+        assertEquals("ru", inbox.silentApps(0).first)
+        inbox.setNotified(inbox.silentApps(3 * 86_400_000L + 1).second.single())
+        assertTrue(silentOn(4).isEmpty())
+
+        val caughtAt = 5 * 86_400_000L
+        save("paid 30", caughtAt = caughtAt)
+        assertTrue(silentOn(7).isEmpty())
+        assertEquals(listOf(4 to caughtAt), silentOn(9))
+    }
+
+    @Test
+    fun countsTheSilenceFromTheStartOfTheReading() {
+        // Chosen on the day 0, signed in again on the day 90.
+        val signedInAt = 90 * 86_400_000L
+        inbox.setWatched(listOf(BANK), signedInAt)
+        inbox.setSilenceConfig(config(BANK))
+
+        assertTrue(silentOn(91).isEmpty())
+        assertEquals(listOf(3 to signedInAt), silentOn(93))
+    }
+
+    @Test
+    fun aClockThatWasPutBackDoesNotStopTheSilence() {
+        val day = 86_400_000L
+        inbox.setWatched(listOf(BANK), 0)
+        // The clock was 100 days ahead, and the warning was hidden then.
+        assertTrue(save("paid 30", caughtAt = 100 * day))
+        inbox.setSilenceConfig(config(BANK))
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+
+        assertTrue(save("paid 31", caughtAt = 5 * day))
+        inbox.setSilenceConfig(config(BANK))
+
+        assertTrue(silentOn(7).isEmpty())
+        assertEquals(listOf(4 to 5 * day), silentOn(9))
+
+        // One that comes late does not move it back.
+        assertTrue(save("paid 32", caughtAt = 4 * day, now = 5 * day))
+        assertEquals(listOf(4 to 5 * day), silentOn(9))
+    }
+
+    @Test
+    fun anotherThresholdBringsAHiddenSilenceBack() {
+        inbox.setWatched(listOf(BANK), 0)
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        inbox.setSilenceConfig(config(BANK))
+        assertTrue(silentOn(4).isEmpty())
+
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        inbox.setSilenceConfig(config(BANK, silenceDays = 2))
+        assertEquals(listOf(4 to 0L), silentOn(4))
+    }
+
+    @Test
+    fun aSilenceIsToldUntilItEndsOrIsHidden() {
+        inbox.setWatched(listOf(BANK, SHOP), 0)
+        inbox.setSilenceConfig(config(BANK, SHOP))
+        assertTrue(inbox.toldSilences().isEmpty())
+
+        inbox.silentApps(4 * 86_400_000L).second.forEach(inbox::setNotified)
+        assertEquals(setOf(BANK, SHOP), inbox.toldSilences())
+
+        save("paid 30", packageName = SHOP, caughtAt = 4 * 86_400_000L)
+        assertEquals(setOf(BANK), inbox.toldSilences())
+
+        inbox.setSilenceConfig(config(BANK, SHOP, isHidden = true))
+        assertTrue(inbox.toldSilences().isEmpty())
+    }
+
+    @Test
+    fun hidesTheSilenceUntilTheNextNotification() {
+        inbox.setWatched(listOf(BANK), 0)
+        inbox.setSilenceConfig(config(BANK))
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        assertTrue(silentOn(4).isEmpty())
+
+        val caughtAt = 5 * 86_400_000L
+        save("paid 30", caughtAt = caughtAt)
+        // The app has not heard of it from the server yet.
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        assertEquals(listOf(4 to caughtAt), silentOn(9))
     }
 
     @Test

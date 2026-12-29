@@ -12,6 +12,9 @@ class MainActivity : FlutterActivity() {
 
         // Without the access no listener does it.
         if (!RawInbox.of(this).isEmpty()) CaptureEngine.wake(this)
+
+        SilenceWorker.schedule(this)
+        PurgeWorker.schedule(this)
     }
 
     /** For the warning that an app is silent. After a refusal nothing else changes. */

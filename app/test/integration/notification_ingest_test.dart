@@ -73,7 +73,8 @@ void main() {
     await phone.stopCapture();
     final data = phone.session.data;
 
-    phone.clock.advance(const Duration(days: 90));
+    // An hour less and then more: the clocks can be changed in between.
+    phone.clock.advance(const Duration(days: 89, hours: 23));
     await data.purgeOriginals();
     expect((await data.originals()).single.text, purchase);
     final report = await phone.ingest.rerun(
@@ -81,7 +82,7 @@ void main() {
     );
     expect(report.known, 1);
 
-    phone.clock.advance(const Duration(days: 1));
+    phone.clock.advance(const Duration(days: 1, hours: 1));
     // Not shown also before it is deleted.
     expect(await data.originals(), isEmpty);
     expect(await phone.db.select(phone.db.originalNotifications).get(), [

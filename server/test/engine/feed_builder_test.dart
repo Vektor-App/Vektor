@@ -133,6 +133,44 @@ void main() {
     expect(_canSpend(several, '12-20 10:00').balanceAsOf, at('12-10 10:00'));
   });
 
+  group('S-14d: silence', () {
+    List<(String, int)> silent(
+      String now, {
+      int silenceDays = 3,
+      bool isHidden = false,
+    }) => [
+      for (final warning in FeedBuilder.build(
+        state(
+          sources: [
+            NotificationSource(
+              deviceId: 'phone',
+              package: 'com.bank',
+              appLabel: 'Bank',
+              heardAt: at('12-03 10:00'),
+              silenceDays: silenceDays,
+              isWarningHidden: isHidden,
+            ),
+          ],
+        ),
+        at(now),
+      ).warnings)
+        if (warning case Silence(:final package, :final days)) (package, days),
+    ];
+
+    test('begins after 72 hours, not with them', () {
+      expect(silent('12-06 10:00'), isEmpty);
+      expect(silent('12-06 10:01'), [('com.bank', 3)]);
+      expect(silent('12-07 09:59'), [('com.bank', 3)]);
+      expect(silent('12-07 10:00'), [('com.bank', 4)]);
+    });
+
+    test('has the threshold of the app and can be hidden', () {
+      expect(silent('12-10 10:00', silenceDays: 7), isEmpty);
+      expect(silent('12-10 10:01', silenceDays: 7), [('com.bank', 7)]);
+      expect(silent('12-10 10:01', isHidden: true), isEmpty);
+    });
+  });
+
   test('per day includes today and is rounded down', () {
     final view = _canSpend(_december(), '12-10 12:00');
 

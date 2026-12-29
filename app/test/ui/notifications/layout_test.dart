@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
@@ -87,6 +88,33 @@ void main() {
       ..change();
     await app.waitFor(find.text('Старый банк'));
     await check('sources');
+    await app.act(() async {
+      app.server
+        ..editFeed = ((feed) => FeedView(
+          rev: feed.rev,
+          computedFor: feed.computedFor,
+          current: feed.current,
+          canSpend: feed.canSpend,
+          warnings: [
+            Silence(
+              deviceId: app.storage.deviceId,
+              package: 'com.savings',
+              appLabel: 'Сберегательный банк',
+              days: 4,
+            ),
+          ],
+        ))
+        ..change();
+    });
+    await app.waitFor(find.text('Проверить доступ'));
+    await check('silent');
+    await open(find.text('Проверить доступ'));
+    await app.waitFor(find.text('Открыть настройки Vektor'));
+    await check('check');
+    await open(find.text('Назад'));
+    await open(find.text('Скрыть до следующего уведомления'));
+    await app.waitFor(find.textContaining('Предупреждение о молчании скрыто'));
+    await check('hidden');
     await app.act(() async => channel.setAccess(isGranted: false));
     await app.waitFor(find.text('Уведомления банков не читаются'));
     await check('off');

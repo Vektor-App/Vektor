@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
+import 'app_scope.dart';
 import 'control.dart';
 import 'feed/feed_section.dart';
 import 'more/more_section.dart';
+import 'notifications/capture_warnings.dart';
 import 'plan/plan_section.dart';
 import 'review/review_builder.dart';
 import 'review/review_section.dart';
@@ -44,6 +46,29 @@ class _MainScreenState extends State<MainScreen> {
         _build(context, review == null ? 0 : waitingCount(review)),
   );
 
+  Widget _feed(BuildContext context) {
+    final MainScreen(:session, :settings) = widget;
+    Widget build(List<Widget> warnings) => FeedSection(
+      data: session.data,
+      currency: settings.primaryCurrency!,
+      timeZone: settings.timeZone!,
+      onReview: () => _handleSelect(1),
+      captureWarnings: warnings,
+    );
+
+    return switch (AppScope.of(context).notifications) {
+      null => build(const []),
+      final channel => CaptureWarnings(
+        session: session,
+        currency: settings.primaryCurrency!,
+        timeZone: settings.timeZone!,
+        channel: channel,
+        onReview: () => _handleSelect(1),
+        builder: build,
+      ),
+    };
+  }
+
   Widget _build(BuildContext context, int reviewCount) {
     final texts = AppLocalizations.of(context);
     final items = <SectionItem>[
@@ -58,12 +83,7 @@ class _MainScreenState extends State<MainScreen> {
     final section = KeyedSubtree(
       key: _keys[_selected],
       child: switch (_selected) {
-        0 => FeedSection(
-          data: session.data,
-          currency: settings.primaryCurrency!,
-          timeZone: settings.timeZone!,
-          onReview: () => _handleSelect(1),
-        ),
+        0 => _feed(context),
         1 => ReviewSection(
           data: session.data,
           currency: settings.primaryCurrency!,

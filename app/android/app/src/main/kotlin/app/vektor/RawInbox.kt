@@ -5,6 +5,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
 import android.database.sqlite.SQLiteOpenHelper
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import org.json.JSONObject
 
 /**
@@ -28,13 +31,16 @@ class RawRow(
     val isSummary: Boolean?,
 )
 
+/** An app to warn about, silent since [heardAt]. */
+class SilentApp(val packageName: String, val appLabel: String, val heardAt: Long, val days: Int)
+
 /**
  * Keeps the notifications of the watched packages until Dart has taken them, so
  * they survive the death of the process. What to watch is in the same database:
  * a notification is saved and a package is given up one after the other.
  */
 class RawInbox(context: Context, name: String = "raw_inbox.db") :
-    SQLiteOpenHelper(context, name, null, 3) {
+    SQLiteOpenHelper(context, name, null, 4) {
 
     init {
         // A second file would keep the texts after they are deleted here.
@@ -69,7 +75,8 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
                 package TEXT PRIMARY KEY,
                 since INTEGER NOT NULL,
                 last_caught_at INTEGER,
-                earlier INTEGER NOT NULL DEFAULT 0
+                earlier INTEGER NOT NULL DEFAULT 0,
+                notified INTEGER
             )
             """,
         )
@@ -82,7 +89,8 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
             db.execSQL("UPDATE inbox SET caught_at = posted_at")
             db.execSQL("ALTER TABLE watched ADD COLUMN earlier INTEGER NOT NULL DEFAULT 0")
         }
-        db.execSQL("ALTER TABLE inbox ADD COLUMN is_summary INTEGER")
+        if (oldVersion < 3) db.execSQL("ALTER TABLE inbox ADD COLUMN is_summary INTEGER")
+        if (oldVersion < 4) db.execSQL("ALTER TABLE watched ADD COLUMN notified INTEGER")
     }
 
     /**
@@ -117,9 +125,10 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         }
         val id = insertWithOnConflict("inbox", null, row, CONFLICT_IGNORE)
         execSQL(
-            "UPDATE watched SET last_caught_at = MAX(COALESCE(last_caught_at, 0), ?) " +
-                "WHERE package = ?",
-            arrayOf<Any>(caughtAt, packageName),
+            // One that is still to come is from before the clock was put back.
+            "UPDATE watched SET last_caught_at = CASE WHEN last_caught_at BETWEEN ? AND ? " +
+                "THEN last_caught_at ELSE ? END WHERE package = ?",
+            arrayOf<Any>(caughtAt, now + CLOCK_SLACK, caughtAt, packageName),
         )
         purge(now)
 
@@ -128,6 +137,8 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
 
     fun isWatched(packageName: String): Boolean =
         readableDatabase.has("SELECT 1 FROM watched WHERE package = ?", packageName)
+
+    fun watchedPackages(): Set<String> = readableDatabase.watched()
 
     /**
      * Whether a notification that is still shown can have come while nobody
@@ -205,15 +216,101 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
 
     /** The JSON of `SilenceConfig`. True: it has the first app in it. */
     fun setSilenceConfig(config: String): Boolean = inTransaction {
-        val before = rawQuery("SELECT config FROM silence", null).use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }
+        val before = silenceConfig()
         execSQL("INSERT OR REPLACE INTO silence (id, config) VALUES (1, ?)", arrayOf(config))
+        val items = itemsOf(JSONObject(config))
+        val hidden = itemsOf(before).filter { it.isHidden }.associateBy { it.packageName }
 
-        hasItems(config) && (before == null || !hasItems(before))
+        for (item in items) {
+            val earlier = hidden[item.packageName]
+
+            // Hidden until the next notification, which comes here before the app
+            // knows that the warning is not hidden any more.
+            if (item.isHidden && earlier == null) {
+                setNotified(item.packageName, heardAt(item))
+            }
+            // The user has chosen another threshold instead.
+            if (!item.isHidden && earlier != null && item.silenceDays != earlier.silenceDays) {
+                setNotified(item.packageName, null)
+            }
+        }
+
+        items.isNotEmpty() && itemsOf(before).isEmpty()
     }
 
-    private fun hasItems(config: String) = JSONObject(config).getJSONArray("items").length() > 0
+    /** With the language of the user. */
+    fun silentApps(now: Long): Pair<String, List<SilentApp>> = inTransaction {
+        val config = silenceConfig()
+
+        config.optString("language", "en") to itemsOf(config).mapNotNull { item ->
+            val heardAt = heardAt(item)
+
+            silentDays(heardAt, item.silenceDays, number("notified", item.packageName), now)
+                ?.let { SilentApp(item.packageName, item.appLabel, heardAt, it) }
+        }
+    }
+
+    /** The user knows of this silence of [app]. */
+    fun setNotified(app: SilentApp) = inTransaction { setNotified(app.packageName, app.heardAt) }
+
+    /** The apps whose silence the user knows of, while it goes on and is not hidden. */
+    fun toldSilences(): Set<String> = inTransaction {
+        itemsOf(silenceConfig())
+            .filter { !it.isHidden && number("notified", it.packageName) == heardAt(it) }
+            .mapTo(mutableSetOf()) { it.packageName }
+    }
+
+    private fun SQLiteDatabase.setNotified(packageName: String, heardAt: Long?) = execSQL(
+        "UPDATE watched SET notified = ? WHERE package = ?",
+        arrayOf<Any?>(heardAt, packageName),
+    )
+
+    /**
+     * Without a notification since the later one of the choice and the moment when
+     * this phone began to read the app: the choice stays after a sign-out, when
+     * nothing is read.
+     */
+    private fun SQLiteDatabase.heardAt(item: SilenceItem): Long =
+        number("last_caught_at", item.packageName)
+            ?: maxOf(item.chosenAt, number("since", item.packageName) ?: 0)
+
+    private fun SQLiteDatabase.number(column: String, packageName: String): Long? =
+        rawQuery("SELECT $column FROM watched WHERE package = ?", arrayOf(packageName)).use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+        }
+
+    /** Empty before the first one. */
+    private fun SQLiteDatabase.silenceConfig(): JSONObject =
+        rawQuery("SELECT config FROM silence", null).use {
+            if (it.moveToFirst()) JSONObject(it.getString(0)) else JSONObject()
+        }
+
+    private class SilenceItem(
+        val packageName: String,
+        val appLabel: String,
+        val silenceDays: Int,
+        val chosenAt: Long,
+        val isHidden: Boolean,
+    )
+
+    private fun itemsOf(config: JSONObject): List<SilenceItem> {
+        val items = config.optJSONArray("items") ?: return emptyList()
+        // `Instant` is not in Android 7. The parts of a second are left out.
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+
+        return List(items.length()) {
+            val item = items.getJSONObject(it)
+
+            SilenceItem(
+                packageName = item.getString("package"),
+                appLabel = item.getString("appLabel"),
+                silenceDays = item.getInt("silenceDays"),
+                chosenAt = format.parse(item.getString("chosenAt"))!!.time,
+                isHidden = item.getBoolean("warningHidden"),
+            )
+        }
+    }
 
     private fun SQLiteDatabase.purge(now: Long) {
         delete("inbox", "caught_at < ?", arrayOf("${now - KEPT_FOR}"))

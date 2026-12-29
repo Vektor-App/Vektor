@@ -12,21 +12,29 @@ import android.util.Log
 class VektorListenerService : NotificationListenerService() {
     /** At every start of the process, and when the access is given back. */
     override fun onListenerConnected() {
+        connected = this
         val inbox = RawInbox.of(this)
         val missed = activeNotifications.orEmpty()
             .filter { inbox.canBeMissed(it.packageName, it.postTime) }
             .sortedBy { it.postTime }
 
         for (notification in missed) save(notification)
+        SilenceWorker.hideExcept(this, inbox.toldSilences())
         inbox.deleteOld(System.currentTimeMillis())
         // Some can be left from the time before the process was killed.
         if (!inbox.isEmpty()) CaptureEngine.wake(this)
     }
 
+    override fun onListenerDisconnected() {
+        connected = null
+    }
+
     override fun onNotificationPosted(notification: StatusBarNotification) {
-        if (RawInbox.of(this).isWatched(notification.packageName) && save(notification)) {
-            CaptureEngine.wake(this)
-        }
+        val inbox = RawInbox.of(this)
+        if (!inbox.isWatched(notification.packageName)) return
+
+        if (save(notification)) CaptureEngine.wake(this)
+        SilenceWorker.hideExcept(this, inbox.toldSilences())
     }
 
     private fun save(shown: StatusBarNotification): Boolean {
@@ -47,6 +55,26 @@ class VektorListenerService : NotificationListenerService() {
             // Such as a full disk. Nothing of the notification goes to the log.
             Log.w("Vektor", "A notification is not saved: ${error.javaClass.simpleName}")
             false
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var connected: VektorListenerService? = null
+
+        /**
+         * How many notifications of each watched app are shown now, with the
+         * summary that Android makes by itself: it counts in its limit too. Empty
+         * without the access.
+         */
+        fun countShown(): Map<String, Int> {
+            val service = connected ?: return emptyMap()
+            val watched = RawInbox.of(service).watchedPackages()
+
+            return service.activeNotifications.orEmpty()
+                .filter { it.packageName in watched }
+                .groupingBy { it.packageName }
+                .eachCount()
         }
     }
 }

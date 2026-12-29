@@ -83,8 +83,9 @@ void main() {
     expect(find.text('Card · Dec 23, 11:05'), findsOneWidget);
     expect(find.text('notification, other large'), findsOneWidget);
     final warning = find.text(
-      'It counts once. If you take it apart, both count, and they cannot be '
-      'merged again. What it was for stays with the first record: check both.',
+      'It counts once. If you take it apart, both count, each for what it was '
+      'before. If that is not possible any more, the second one waits in the '
+      'review. They cannot be merged again.',
     );
     expect(
       tester.getRect(warning).bottom,
@@ -103,7 +104,7 @@ void main() {
     expect(app.server.applied.last['payload'], {'transactionId': later});
     expect(
       find.text(
-        'Both count. Check what each of them was for. '
+        'Both count. '
         'The second one: Bakery (Dec 23, 11:05).',
       ),
       findsOneWidget,

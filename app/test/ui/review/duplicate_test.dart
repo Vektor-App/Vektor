@@ -74,7 +74,7 @@ void main() {
     });
     expect(
       find.text(
-        'Both count. Check what each of them was for. '
+        'Both count. '
         'The second one: Expense (Dec 23, 11:05).',
       ),
       findsOneWidget,
@@ -234,7 +234,7 @@ void main() {
 
     expect(
       find.text(
-        'Both count. Check what each of them was for. '
+        'Both count. '
         'The second one: Expense (Dec 23, 11:05).',
       ),
       findsOneWidget,
@@ -528,7 +528,7 @@ void main() {
     await app.tap(find.text('Merge'));
     await app.waitFor(find.text('Take apart'));
     expect(
-      find.textContaining('check what each of them was for'),
+      find.textContaining('both count, each for what it was before'),
       findsOneWidget,
     );
 

@@ -492,6 +492,7 @@ class Ingestor {
     required bool isForReview,
     required Purpose? purpose,
     String? enteredId,
+    bool isAsked = false,
   }) async {
     final first = _firstOf(
       state,
@@ -524,7 +525,8 @@ class Ingestor {
     }
 
     if (purpose == null &&
-        (await _fitsOnlyOutside(db, state, transaction) ||
+        (isAsked ||
+            await _fitsOnlyOutside(db, state, transaction) ||
             !await _joinTransfer(
               db,
               state,
@@ -699,12 +701,16 @@ class Ingestor {
   }
 
   /// The rules for a transaction that was a possible duplicate, or merged, and
-  /// is not any more. Those of [next] have their turn after it.
+  /// is not any more. Those of [next] have their turn after it. [isAsked]: only
+  /// the user can say what it was for. A [purpose] that cannot be set is an
+  /// error with [isStrict], else the user has to say it again.
   Future<void> settle(
     ScopedDb db,
     String id, {
     Purpose? purpose,
     Set<String> next = const {},
+    bool isAsked = false,
+    bool isStrict = false,
   }) async {
     final stored = (await findTransaction(db, id))!;
     final account = (await findAccount(db, stored.accountId))!;
@@ -717,7 +723,25 @@ class Ingestor {
     // A cancelled hold.
     if (transaction == null) return;
 
-    Future<void> apply({required bool isForReview, Purpose? purpose}) => _apply(
+    Future<void> ask() async {
+      await setForReview(db, id);
+      await _apply(
+        db,
+        state,
+        transaction,
+        role,
+        isForReview: true,
+        purpose: null,
+        isAsked: true,
+      );
+    }
+
+    if (isAsked) return ask();
+
+    final isForReview =
+        stored.kind == 'large' ||
+        !stored.isManual && await _fitsOnlyOutside(db, state, transaction);
+    Future<void> apply() => _apply(
       db,
       state,
       transaction,
@@ -725,18 +749,42 @@ class Ingestor {
       isForReview: isForReview,
       purpose: purpose,
     );
-    final isForReview =
-        stored.kind == 'large' ||
-        !stored.isManual && await _fitsOnlyOutside(db, state, transaction);
 
-    if (purpose == null) return apply(isForReview: isForReview);
+    if (purpose == null) return apply();
 
-    final error = await db.attempt(
-      () => apply(isForReview: isForReview, purpose: purpose),
-    );
-    // Then the user has to say it again.
-    if (error != null) await apply(isForReview: true);
+    Future<void> choose() async {
+      if (_isPaid(state, purpose.assignment) ||
+          _isDeleted(state, purpose.assignment)) {
+        throw const DomainError(DomainErrorCode.alreadyReviewed);
+      }
+
+      await apply();
+    }
+
+    if (isStrict) return choose();
+
+    if (await db.attempt(choose) != null) await ask();
   }
+
+  /// Whether [assignment] is an event that the user has deleted since.
+  static bool _isDeleted(UserState state, Assignment assignment) =>
+      assignment is EventSpend &&
+      state.planItems.any(
+        (item) =>
+            item.id == assignment.itemId &&
+            item.made.lastOrNull?.kind == PlanVersionKind.deleted,
+      );
+
+  /// Whether [assignment] is a payment that the user has marked since.
+  static bool _isPaid(UserState state, Assignment assignment) =>
+      assignment is PaymentPaid &&
+      state.planItems
+          .where((item) => item.id == assignment.itemId)
+          .map(
+            (item) =>
+                PeriodCalendar.markOf(state, item, assignment.occurrence)?.kind,
+          )
+          .any((kind) => kind != null && kind != MarkKind.carried);
 
   /// The transaction was corrected or is gone: what may be the same as it is
   /// compared again.

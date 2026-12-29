@@ -736,7 +736,7 @@
       }
     }
   },
-  "duplicateMergedText": "It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.",
+  "duplicateMergedText": "It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, or the second one waits in the review. You will not be asked again.",
   "duplicateSeparate": "Take apart",
   "duplicateKept": "{amount}: two transactions",
   "@duplicateKept": {
@@ -746,7 +746,7 @@
       }
     }
   },
-  "duplicateKeptText": "Both count. Check what each of them was for. The second one: {name} ({date}).",
+  "duplicateKeptText": "Both count. The second one: {name} ({date}).",
   "@duplicateKeptText": {
     "placeholders": {
       "name": {
@@ -846,7 +846,7 @@
     }
   },
   "joinedTitle": "What it is made of",
-  "joinedText": "It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.",
+  "joinedText": "It counts once. If you take it apart, both count, each for what it was before. If that is not possible any more, the second one waits in the review. They cannot be merged again.",
   "joinedClosed": "A closed period is counted with it, so it stays as it is.",
   "joinedSources": "{first} and {last}",
   "@joinedSources": {

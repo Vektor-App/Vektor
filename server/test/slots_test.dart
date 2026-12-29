@@ -35,4 +35,28 @@ void main() {
     expect(order, [0, 1]);
     expect(slots.isIdle, isTrue);
   });
+
+  test('one that has got its slot does not wait any more, while the slot is '
+      'still taken', () async {
+    final slots = Slots(1, maxWaiting: 1);
+    final ends = [for (var i = 0; i < 3; i++) Completer<void>()];
+    final second = Completer<void>();
+
+    final sent = [
+      slots.run(() => ends[0].future),
+      slots.run(() {
+        second.complete();
+
+        return ends[1].future;
+      }),
+    ];
+    ends[0].complete();
+    await second.future;
+
+    sent.add(slots.run(() => ends[2].future));
+    ends[1].complete();
+    ends[2].complete();
+
+    await expectLater(sent.wait, completes);
+  });
 }

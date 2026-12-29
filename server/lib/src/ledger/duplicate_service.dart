@@ -68,6 +68,8 @@ class DuplicateService {
     await _offerAgain(db, firstId);
   }
 
+  /// Each one is for what it was before the merge. When that cannot be put back,
+  /// the first one stays as it is and the other one waits in the review.
   Future<void> unmerge(ScopedDb db, String id) async {
     if (await findTransaction(db, id) == null) {
       throw const DomainError(DomainErrorCode.notFound);
@@ -79,10 +81,36 @@ class DuplicateService {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    await setMergedInto(db, id, null);
-    await _combine(db, id);
-    await _combine(db, firstId);
-    await _separate(db, id, firstId);
+    final merge = await findMerge(db, laterId: id, firstId: firstId);
+
+    Future<void> takeApart({required bool isAsked}) async {
+      if (merge.isGiven && !isAsked) await _assignments.unassign(db, firstId);
+
+      await setMergedInto(db, id, null);
+      await _combine(db, id);
+      await _combine(db, firstId);
+      await dismissPair(db, id, firstId, at: _clock.now());
+      await (isAsked
+          ? _ingestor.settle(db, id, isAsked: true)
+          : _ingestor.settle(db, id, purpose: merge.purpose, isStrict: true));
+      await _offerAgain(db, firstId);
+    }
+
+    final isAsked =
+        merge.isGiven && merge.isChanged ||
+        merge.isGiven && await _isClosed(db, firstId) ||
+        (merge.isGiven || merge.purpose != null) && await _isClosed(db, id) ||
+        await db.attempt(() => takeApart(isAsked: false)) != null;
+    if (isAsked) await takeApart(isAsked: true);
+  }
+
+  /// Whether the transaction is of a period that is closed.
+  static Future<bool> _isClosed(ScopedDb db, String id) async {
+    final state = await _stateOf(db, id);
+    final start = state.openPeriod?.start;
+    final transaction = state.transactions.firstWhere((t) => t.id == id);
+
+    return start != null && transaction.occurredOn.compareTo(start) < 0;
   }
 
   Future<void> resolveHold(

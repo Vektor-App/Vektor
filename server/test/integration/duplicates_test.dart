@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:test/test.dart';
@@ -45,7 +46,7 @@ void main() {
     return (result! as Json)['accountId']! as String;
   }
 
-  setUp(() async {
+  Future<void> start() async {
     server = await AuthHarness.start();
     await server.createUser('anna', _password);
     token = await server.token('anna', _password);
@@ -70,7 +71,9 @@ void main() {
     }
 
     server.clock.advance(const Duration(hours: 18));
-  });
+  }
+
+  setUp(start);
 
   String moment(String at) {
     final full = switch (at.length) {
@@ -1368,7 +1371,7 @@ void main() {
     late String trip;
     late Json toTrip;
 
-    setUp(() async {
+    Future<void> addPlan() async {
       Future<String> add(Json data) async {
         final result = await send('addPlanItem', {
           'kind': data['type'],
@@ -1404,7 +1407,9 @@ void main() {
           },
         ],
       };
-    });
+    }
+
+    setUp(addPlan);
 
     Future<void> assign(String id, Json assignment) =>
         send('assign', {'transactionId': id, 'assignment': assignment});
@@ -1456,6 +1461,522 @@ void main() {
       await send('unassign', {'transactionId': first, 'assignment': payment()});
       expect(await paidBy(), isEmpty);
       expect(await large(), unorderedEquals([later, first]));
+    });
+
+    group('taken apart, both are for what they were before', () {
+      Future<Object?> purposeOf(String id) async => (await server.rows("""
+            SELECT coalesce(r.assignment, t.assignment)->>'type'
+            FROM transactions t LEFT JOIN transfers r ON r.id = t.transfer_id
+            WHERE t.id = '$id'
+          """)).single.single;
+
+      Future<void> undo(String id) => send('unmerge', {'transactionId': id});
+
+      Future<void> archiveTrip() => send('archiveGoal', {'goalId': trip});
+
+      Future<void> delete(String item, {String from = '2026-12-24'}) => send(
+        'deletePlanItem',
+        {'itemId': item, 'effectiveFrom': from, 'reason': 'Not any more'},
+      );
+
+      Json fromTrip() => {'type': 'fromGoal', 'goalId': trip};
+
+      test('the purpose of an entry by hand goes back to it', () async {
+        final first = await notify(-25000);
+        final later = await enter(-25000, assignment: _largeOther);
+        await resolve(later, 'merge');
+        expect(await purposeOf(first), 'largeOther');
+
+        await undo(later);
+
+        expect(await purposeOf(first), null);
+        expect(await purposeOf(later), 'largeOther');
+        expect(await large(), [first]);
+        expect((await numbers()).$1, 50000);
+      });
+
+      test('a payment goes back with its mark', () async {
+        final first = await notify(-30000);
+        final later = await enter(-30000, assignment: payment());
+        await resolve(later, 'merge');
+        expect(await paidBy(), [first]);
+
+        await undo(later);
+
+        expect(await paidBy(), [later]);
+        expect(await purposeOf(later), 'paymentPaid');
+        expect(await large(), [first]);
+      });
+
+      test('money for a goal is there once', () async {
+        final first = await notify(-5000);
+        final later = await enter(-5000, assignment: toTrip);
+        await resolve(later, 'merge');
+        expect((await feed()).savings.single.accumulated.minor, 5000);
+
+        await undo(later);
+
+        expect((await feed()).savings.single.accumulated.minor, 5000);
+        expect(await purposeOf(later), 'toSavings');
+        expect(await row(first, 'assignment, transfer_id'), [null, null]);
+      });
+
+      test('a large one that was everyday only by the entry waits', () async {
+        final first = await notify(-25000);
+        final later = await enter(-25000);
+        await resolve(later, 'merge');
+        expect(await large(), isEmpty);
+
+        await undo(later);
+
+        expect(await large(), [first]);
+        expect(await purposeOf(first), null);
+        expect((await numbers()).$3, 50000);
+      });
+
+      test('the first one keeps its own, the entry has its own back', () async {
+        final first = await notify(-25000);
+        await assign(first, _largeOther);
+        final later = await enter(
+          -25000,
+          assignment: {'type': 'peopleUnexpected'},
+        );
+        await resolve(later, 'merge');
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'largeOther');
+        expect(await purposeOf(later), 'peopleUnexpected');
+        expect(await large(), isEmpty);
+      });
+
+      test('what was chosen after the merge stays, the entry waits', () async {
+        final first = await notify(-25000);
+        final later = await enter(-25000, assignment: _largeOther);
+        await resolve(later, 'merge');
+        await assign(first, {'type': 'peopleUnexpected'});
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'peopleUnexpected');
+        expect(await purposeOf(later), null);
+        expect(await large(), [later]);
+      });
+
+      test('a payment with another expense stays with it', () async {
+        final first = await notify(-30000);
+        final later = await enter(-30000, assignment: payment());
+        await resolve(later, 'merge');
+        final other = await enter(-31000, assignment: payment());
+        expect(await paidBy(), [other]);
+
+        await undo(later);
+
+        expect(await paidBy(), [other]);
+        expect(await purposeOf(later), null);
+        expect(await large(), unorderedEquals([first, later]));
+      });
+
+      test('so does one that the first one has never paid', () async {
+        final first = await notify(-30000);
+        await assign(first, _largeOther);
+        final later = await enter(-30000, assignment: payment());
+        await resolve(later, 'merge');
+        final other = await enter(-31000, assignment: payment());
+
+        await undo(later);
+
+        expect(await paidBy(), [other]);
+        expect(await purposeOf(first), 'largeOther');
+        expect(await large(), [later]);
+      });
+
+      for (final (name, remove) in [
+        ('archived', archiveTrip),
+        ('deleted', () => delete(trip)),
+      ]) {
+        test(
+          'a goal that is $name gets nothing, a small entry waits',
+          () async {
+            final first = await notify(-5000);
+            await assign(first, _largeOther);
+            final later = await enter(-5000, assignment: toTrip);
+            await resolve(later, 'merge');
+            await remove();
+            // No rule takes it instead.
+            await send('addPlanItem', {
+              'kind': 'cushion',
+              'data': {
+                'type': 'cushion',
+                'accountId': savings,
+                'size': _money(300000),
+                'contribution': _money(1000),
+              },
+              'effectiveFrom': '2026-12-24',
+            });
+            await send('saveTransferRule', {
+              'toAccountId': savings,
+              'fromAccountId': card,
+              'amount': _money(5000),
+              'target': {'type': 'cushion'},
+            });
+
+            await undo(later);
+
+            expect(await purposeOf(first), 'largeOther');
+            expect(await purposeOf(later), null);
+            expect(await large(), [later]);
+          },
+        );
+      }
+
+      Future<String> addGift([String date = '2026-12-30']) async {
+        final added = await send('addPlanItem', {
+          'kind': 'yearlyEvent',
+          'data': {
+            'type': 'yearlyEvent',
+            'name': 'Gift',
+            'amount': _money(30000),
+            'date': date,
+            'repeats': true,
+          },
+          'effectiveFrom': '2026-12-24',
+        });
+
+        return (added! as Json)['itemId']! as String;
+      }
+
+      for (final isEvent in [true, false]) {
+        final name = isEvent ? 'an event' : 'a payment';
+        final type = isEvent ? 'eventSpend' : 'paymentPaid';
+
+        Future<(String, Json)> addItem() async {
+          final item = isEvent ? await addGift() : rent;
+
+          return (
+            item,
+            isEvent
+                ? <String, Object?>{'type': type, 'itemId': item}
+                : payment(),
+          );
+        }
+
+        for (final decision in ['merge', 'different']) {
+          test('$name that is deleted stays with the first one that has its '
+              'own, the entry waits: $decision', () async {
+            final (item, purpose) = await addItem();
+            final first = await notify(-30000);
+            await assign(first, _largeOther);
+            final later = await enter(-30000, assignment: purpose);
+            if (decision == 'merge') await resolve(later, 'merge');
+
+            await delete(item);
+            await (decision == 'merge'
+                ? undo(later)
+                : resolve(later, 'different'));
+
+            expect(await purposeOf(first), 'largeOther');
+            expect(await purposeOf(later), null);
+            expect(await large(), [later]);
+            final (balance, _, everyday, _) = await numbers();
+            // What waits is spent, but once.
+            expect((balance, everyday), (40000, 30000));
+          });
+        }
+
+        test('$name that is deleted stays with the first one that has got it, '
+            'as with any other expense', () async {
+          /// The feed, but the ids and the rev.
+          Future<(String, List<Object?>)> play({required bool isMerged}) async {
+            final (item, purpose) = await addItem();
+            final first = await notify(-30000);
+            final String later;
+
+            if (isMerged) {
+              later = await enter(-30000, assignment: purpose);
+              await resolve(later, 'merge');
+              await delete(item);
+              final before = await row(first, 'assignment::text');
+              await undo(later);
+              expect(await row(first, 'assignment::text'), before);
+            } else {
+              await assign(first, purpose);
+              await delete(item);
+              later = await enter(-30000, intent: 'review');
+              await resolve(later, 'different');
+            }
+
+            expect(await purposeOf(first), type);
+            expect(await purposeOf(later), null);
+            expect(await large(), [later]);
+
+            final today = '${server.clock.now()}'.substring(0, 10);
+            final json = (await server.sync(token, feedFor: today)).json!;
+            final feed = {...json['feed']! as Json}..remove('rev');
+
+            return (
+              jsonEncode(feed).replaceAll(
+                RegExp('[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'),
+                'id',
+              ),
+              [await numbers()],
+            );
+          }
+
+          final (merged, [numbersOf]) = await play(isMerged: true);
+          final (balance, _, everyday, waiting) =
+              numbersOf! as (int, int, int, int);
+          // What waits is spent, but once.
+          expect((balance, everyday, waiting), (40000, 30000, 1));
+          await start();
+          await addPlan();
+          final (usual, [usualNumbers]) = await play(isMerged: false);
+
+          expect(numbersOf, usualNumbers);
+          expect(merged, usual);
+        });
+      }
+
+      test('a payment that is deleted stays with the first one when the entry '
+          'can be another one too', () async {
+        final first = await notify(-30000);
+        final later = await enter(-30000, assignment: payment());
+        await resolve(later, 'merge');
+        final other = await notify(-30000);
+        await delete(rent);
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'paymentPaid');
+        expect(await pairs(), [(later, other)]);
+
+        await resolve(later, 'different');
+
+        expect(await purposeOf(first), 'paymentPaid');
+        expect(await purposeOf(later), null);
+        expect(await large(), unorderedEquals([other, later]));
+      });
+
+      test('money that a goal has not any more stays with the first '
+          'one', () async {
+        final first = await notify(-5000);
+        final later = await enter(-5000, assignment: toTrip);
+        await resolve(later, 'merge');
+        await enter(-4000, account: savings, assignment: fromTrip());
+        expect((await feed()).savings.single.accumulated.minor, 1000);
+
+        await undo(later);
+
+        expect((await feed()).savings.single.accumulated.minor, 1000);
+        expect(await purposeOf(first), 'toSavings');
+        expect(await large(), [later]);
+      });
+
+      for (final (name, amount, purpose) in [
+        ('a payment', -30000, null),
+        ('another purpose', -25000, _largeOther),
+      ]) {
+        test('$name of a closed period stays, the entry waits', () async {
+          final first = await notify(amount);
+          final later = await enter(amount, assignment: purpose ?? payment());
+          await resolve(later, 'merge');
+          server.clock.advance(const Duration(days: 22));
+          await send('confirmPayout', {
+            'expectedDate': '2027-01-15',
+            'amount': _money(100000),
+            'actualDate': '2027-01-15',
+            'closingMarks': <Object>[],
+          });
+          final was = await purposeOf(first);
+          final periods = await server.rows(
+            'SELECT allocation FROM periods ORDER BY start_date',
+          );
+
+          await undo(later);
+
+          expect(was, isNotNull);
+          expect(await purposeOf(first), was);
+          expect(await purposeOf(later), null);
+          expect(await large(), [later]);
+          expect(
+            await server.rows(
+              'SELECT allocation FROM periods ORDER BY start_date',
+            ),
+            periods,
+          );
+        });
+      }
+
+      test('the purpose stays when only the first one is of a closed '
+          'period', () async {
+        server.clock.advance(const Duration(days: 22));
+        final first = await notify(-25000, at: '2027-01-14 23:00');
+        final later = await enter(
+          -25000,
+          at: '2027-01-15 09:00',
+          assignment: _largeOther,
+        );
+        await resolve(later, 'merge');
+        await send('confirmPayout', {
+          'expectedDate': '2027-01-15',
+          'amount': _money(100000),
+          'actualDate': '2027-01-15',
+          'closingMarks': <Object>[],
+        });
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'largeOther');
+        expect(await purposeOf(later), null);
+        expect(await large(), [later]);
+      });
+
+      test('without a word of the merge nothing changes for the first '
+          'one', () async {
+        final first = await notify(-25000);
+        final later = await enter(-25000, assignment: _largeOther);
+        await resolve(later, 'merge');
+        // As if the server had not kept them.
+        await server.rows('DELETE FROM applied_commands');
+        await server.rows("DELETE FROM review_items WHERE kind = 'duplicate'");
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'largeOther');
+        expect(await purposeOf(later), null);
+        expect(await large(), isEmpty);
+      });
+
+      for (var seed = 0; seed < 20; seed++) {
+        test('the numbers are as if they were never merged, seed '
+            '$seed', () async {
+          /// The feed after the same records and answers, but the ids. What the
+          /// merge gives to the first one and cannot take back is given to it by
+          /// the user, when it is not merged.
+          Future<List<Object?>> play({required bool isMerged}) async {
+            final random = Random(seed);
+            const at = '2027-01-16 12:00';
+            final gift = await addGift('2027-01-28');
+            server.clock.advance(const Duration(days: 23));
+            await send('confirmPayout', {
+              'expectedDate': '2027-01-15',
+              'amount': _money(100000),
+              'actualDate': '2027-01-15',
+              'closingMarks': <Object>[],
+            });
+            final deleted = [
+              for (final item in [rent, gift])
+                if (random.nextBool()) item,
+            ];
+
+            final purposes = [
+              _largeOther,
+              {'type': 'peopleUnexpected'},
+              {...payment(), 'occurrence': '2027-01-26'},
+              {'type': 'eventSpend', 'itemId': gift},
+              null,
+              null,
+            ]..shuffle(random);
+            final laters = <String>[];
+            final similar = <int>[];
+
+            for (final (i, purpose) in purposes.indexed) {
+              final amount = -(1 + i) * [100, 9000][random.nextInt(2)];
+              final intent = random.nextBool() ? 'review' : 'everyday';
+              final isFirstByHand = random.nextInt(4) == 0;
+              final hasOwn = random.nextInt(4) == 0;
+              final isLost = deleted.contains(purpose?['itemId']);
+              if (random.nextBool() && !isFirstByHand) similar.add(amount);
+
+              if (isFirstByHand) {
+                await enter(
+                  amount,
+                  at: at,
+                  intent: intent,
+                  assignment: purpose,
+                );
+                laters.add(await notify(amount, at: at));
+                continue;
+              }
+
+              final first = await notify(amount, at: at);
+              if (hasOwn) await assign(first, _largeOther);
+
+              if (isLost && !isMerged) {
+                if (!hasOwn) await assign(first, purpose!);
+
+                laters.add(await enter(amount, at: at, intent: 'review'));
+              } else {
+                laters.add(
+                  await enter(
+                    amount,
+                    at: at,
+                    intent: intent,
+                    assignment: purpose,
+                  ),
+                );
+              }
+            }
+
+            final byHand = await enter(-5000, at: at, assignment: toTrip);
+            laters.add(await notify(-5000, at: at));
+            expect((await pairs()).last, (laters.last, byHand));
+
+            if (isMerged) {
+              for (final later in [...laters]..shuffle(random)) {
+                await resolve(later, 'merge');
+              }
+            }
+
+            for (final amount in similar) {
+              await notify(amount, at: at);
+            }
+
+            for (final item in deleted) {
+              await delete(item, from: '2027-01-16');
+            }
+
+            for (final later in laters) {
+              await (isMerged ? undo(later) : resolve(later, 'different'));
+            }
+
+            // Those that can be the third one too.
+            expect(await pairs(), hasLength(similar.length));
+
+            for (final (later, _) in await pairs()) {
+              await resolve(later, 'different');
+            }
+
+            final view = await feed();
+
+            return [
+              await numbers(),
+              view.current.allocation!.free.minor,
+              view.savings.single.accumulated.minor,
+              for (final row in await server.rows("""
+                SELECT t.source, t.amount, t.kind,
+                  coalesce(r.assignment, t.assignment)->>'type'
+                FROM transactions t
+                LEFT JOIN transfers r ON r.id = t.transfer_id
+                ORDER BY 1, 2, 3, 4
+              """))
+                '$row',
+              for (final row in await server.rows("""
+                SELECT t.amount, t.source FROM review_items i
+                JOIN transactions t ON t.id = i.transaction_id
+                WHERE i.status = 'waiting' ORDER BY 1, 2
+              """))
+                '$row',
+            ];
+          }
+
+          final merged = await play(isMerged: true);
+          await start();
+          await addPlan();
+
+          expect(merged, await play(isMerged: false));
+        });
+      }
     });
 
     test('a cancelled hold that has paid waits for nothing', () async {

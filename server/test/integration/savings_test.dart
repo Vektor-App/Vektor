@@ -1675,17 +1675,17 @@ void main() {
     });
 
     test('with the purpose takes the money when it is merged', () async {
-      final first = await notified(savings, -200);
+      await notified(savings, -200);
       final later = await spent(-200, _fromGoal(trip));
       expect(await savedIn(trip), 300);
 
       await resolve(later, 'merge');
       expect(await savedIn(trip), 100);
 
-      // The purpose stays with the first one.
+      // The purpose goes back to the later one.
       await unmerge(later);
       expect(await savedIn(trip), 100);
-      await applied(cancel(first));
+      await applied(cancel(later));
       expect(await savedIn(trip), 300);
     });
 

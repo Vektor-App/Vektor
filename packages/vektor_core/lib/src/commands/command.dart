@@ -141,19 +141,28 @@ class EditTransaction extends Command {
   const EditTransaction(
     super.id, {
     required this.transactionId,
+    this.otherSideId,
     this.amount,
     this.date,
     this.time,
     this.accountId,
+    this.reason,
   });
 
   final String transactionId;
+
+  /// The other side of the transfer that the user has seen: the amount and the
+  /// day of it change too.
+  final String? otherSideId;
 
   /// Negative for an expense.
   final Money? amount;
   final LocalDate? date;
   final ClockTime? time;
   final String? accountId;
+
+  /// Needed for another amount of a payout.
+  final String? reason;
 }
 
 class DeleteTransaction extends Command {

@@ -371,6 +371,7 @@ abstract final class DiscrepancyResolver {
         .unknownOf(late.accountId)
         .where(
           (t) =>
+              !t.isDeleted &&
               t.amount.minor != 0 &&
               t.amount.isNegative == late.amount.isNegative &&
               (t.transferId != null || t.amount == late.amount) &&
@@ -517,10 +518,13 @@ class _Unknown {
           .any((record) => _state.isDismissed(t.id, record.id));
 
   bool _isDecided(Transaction t) =>
-      _merged.contains(t.id) || t.transferId != null || t.assignment != null;
+      t.isDeleted ||
+      _merged.contains(t.id) ||
+      t.transferId != null ||
+      t.assignment != null;
 
   bool _canChange(Transaction t) =>
-      !_merged.contains(t.id) && _isLoose(_state, t);
+      t.isDeleted || !_merged.contains(t.id) && _isLoose(_state, t);
 
   /// Not a part of a payment, a payout, a transfer, the savings or a closed
   /// period.

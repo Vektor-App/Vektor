@@ -473,11 +473,8 @@ void main() {
       final other = await spend(100);
 
       for (final change in [
-        "source = 'notification'",
-        "status = 'hold'",
-        "kind = 'discrepancy'",
         "merged_into = '$other'",
-        '''assignment = '{"type": "peopleUnexpected"}' ''',
+        '''assignment = '{"type": "debt", "recordId": "$other"}' ''',
       ]) {
         await server.rows("UPDATE transactions SET $change WHERE id = '$id'");
 
@@ -491,19 +488,10 @@ void main() {
         }
 
         await server.rows('''
-          UPDATE transactions SET source = 'manual', status = 'posted',
-            kind = 'everyday', merged_into = NULL, assignment = NULL
+          UPDATE transactions SET merged_into = NULL, assignment = NULL
           WHERE id = '$id'
         ''');
       }
-
-      // Another one is merged into it.
-      await server.rows(
-        "UPDATE transactions SET merged_into = '$id' WHERE id = '$other'",
-      );
-      await expectRefused('deleteTransaction', {
-        'transactionId': id,
-      }, 'invalidPayload');
     });
   });
 
@@ -604,32 +592,6 @@ void main() {
       await deleteBoth(debit, credit);
 
       expect(await numbers(), [90000, 50000, 140000, 0]);
-    });
-
-    test('stays when a side is not deleted by hand', () async {
-      for (final change in [
-        "source = 'notification'",
-        "status = 'hold'",
-        "kind = 'discrepancy'",
-      ]) {
-        await server.rows(
-          "UPDATE transactions SET $change WHERE id = '$credit'",
-        );
-
-        for (final (id, other) in [(debit, credit), (credit, debit)]) {
-          await expectRefused(
-            'deleteTransaction',
-            {'transactionId': id, 'otherSideId': other},
-            'invalidPayload',
-            params: {'field': 'payload.transactionId'},
-          );
-        }
-
-        await server.rows('''
-          UPDATE transactions SET source = 'manual', status = 'posted',
-            kind = 'everyday' WHERE id = '$credit'
-        ''');
-      }
     });
 
     test('entered again as it was stays two transactions', () async {

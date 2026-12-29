@@ -539,6 +539,19 @@ class PayoutHandler implements CommandHandler {
       );
       was += amount;
     }
+
+    for (final CoveredExpense(:transactionId, :byLine, :byReserve)
+        in reserve.expenses) {
+      final spent = state.byId[transactionId]!.amount;
+
+      await saveCovered(
+        db,
+        transactionId,
+        periodId: period.id,
+        amount: -spent.minor,
+        covered: (byLine + byReserve).minor,
+      );
+    }
   }
 
   /// The forecast of each goal and of the cushion, by plan item.

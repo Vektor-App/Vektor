@@ -2808,23 +2808,6 @@ void main() {
       expect(await row(second, 'merged_into'), [null]);
     });
 
-    test('is merged, it cannot be deleted or corrected', () async {
-      final first = await enter(-4500);
-      await resolve(await notify(-4500), 'merge');
-
-      for (final (type, change) in [
-        ('deleteTransaction', const <String, Object?>{}),
-        ('editTransaction', {'amount': _money(-1)}),
-      ]) {
-        await refuses(
-          type,
-          {'transactionId': first, ...change},
-          'invalidPayload',
-          {'field': 'payload.transactionId'},
-        );
-      }
-    });
-
     test('is a notification, the entry by hand can be deleted', () async {
       final first = await notify(-4500);
       final entered = await enter(-4500);

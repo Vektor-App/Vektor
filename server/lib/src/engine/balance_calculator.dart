@@ -80,7 +80,7 @@ abstract final class BalanceCalculator {
     final purchase = state.purchaseOf(transaction);
     final posting = snapshot.isPosted ? purchase.posting : null;
     final made = purchase.made;
-    if (posting == null && _isLineAfter(snapshot, made)) return false;
+    if (posting == null && _isLineAfter(state, snapshot, made)) return false;
 
     return posting == null
         ? purchase.has(snapshot.transactionId) ||
@@ -108,8 +108,15 @@ abstract final class BalanceCalculator {
 
   /// Whether [made] is a line with only a date that came after [snapshot], a
   /// balance of its day.
-  static bool _isLineAfter(BalanceSnapshot snapshot, Transaction made) =>
-      made.occurredAt == null && snapshot.unseen[made.id] == made.id;
+  static bool _isLineAfter(
+    UserState state,
+    BalanceSnapshot snapshot,
+    Transaction made,
+  ) =>
+      made.occurredAt == null &&
+      snapshot.unseen[made.id] == made.id &&
+      // The user can have moved it to an earlier day.
+      made.occurredOn.compareTo(_dayOf(state, snapshot.moment)) >= 0;
 
   /// Whether the posted [snapshot] lacks [transaction] because it was a hold
   /// then.
@@ -204,7 +211,11 @@ abstract final class BalanceCalculator {
                       // Another balance of its day.
                       !(until.rank == 1 &&
                           _dayOf(state, until) == t.occurredOn &&
-                          _isLineAfter(snapshot, state.purchaseOf(t).made)),
+                          _isLineAfter(
+                            state,
+                            snapshot,
+                            state.purchaseOf(t).made,
+                          )),
       )
       .fold(snapshot.amount, (sum, t) => sum + t.amount);
 }

@@ -56,14 +56,14 @@ void main() {
     expect(await items(), ['a', 'b', 'c']);
   });
 
-  test('014: an old difference starts from what was left of it', () async {
-    void copy(bool Function(String name) isWanted) {
-      for (final file in Directory('migrations').listSync().whereType<File>()) {
-        final name = file.uri.pathSegments.last;
-        if (isWanted(name)) file.copySync('${directory.path}/$name');
-      }
+  void copy(bool Function(String name) isWanted) {
+    for (final file in Directory('migrations').listSync().whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      if (isWanted(name)) file.copySync('${directory.path}/$name');
     }
+  }
 
+  test('014: an old difference starts from what was left of it', () async {
     copy((name) => name.compareTo('014') < 0);
     await migrate();
     const user = '00000000-0000-4000-8000-000000000001';
@@ -106,6 +106,79 @@ void main() {
       [-50000, -50000, 0],
       [-10000, null, 0],
     ]);
+  });
+
+  test('016: an old expense for people was covered as a whole', () async {
+    copy((name) => name.compareTo('016') < 0);
+    await migrate();
+    const user = '00000000-0000-4000-8000-000000000001';
+    String id(int n) => '00000000-0000-4000-8000-${'$n'.padLeft(12, '0')}';
+    await db.transaction((tx) async {
+      await tx.execute('''
+        INSERT INTO users (id, login, password_hash, password_temporary)
+        VALUES ('$user', 'anna', '', false)
+      ''');
+      await tx.execute('''
+        INSERT INTO accounts
+          (user_id, id, name, type, currency_role, status)
+        VALUES ('$user', '$user', 'Card', 'everyday', 'primary', 'active')
+      ''');
+      for (final (n, start, end) in [
+        (1, '2026-11-24', "'2026-12-15'"),
+        (2, '2026-12-15', "'2027-01-15'"),
+        (3, '2027-01-15', null),
+      ]) {
+        if (n > 1) {
+          await tx.execute('''
+            INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+              no_payout)
+            VALUES ('$user', '${id(n)}', '$start', '$start', 0, true)
+          ''');
+        }
+
+        await tx.execute('''
+          INSERT INTO periods (user_id, id, kind, status, start_date, end_date,
+            payout_id, closed_at)
+          VALUES ('$user', '${id(n)}', '${n == 1 ? 'initial' : 'regular'}',
+            '${end == null ? 'open' : 'closed'}', '$start', ${end ?? 'NULL'},
+            ${n == 1 ? 'NULL' : "'${id(n)}'"},
+            ${end == null ? 'NULL' : 'now()'})
+        ''');
+      }
+
+      const people = '{"type": "peopleUnexpected"}';
+      for (final (n, amount, day, assignment, deletedAt) in [
+        (1, -5000, '2026-12-14', people, 'NULL'),
+        (2, -12000, '2026-12-15', people, 'NULL'),
+        (3, -3000, '2027-01-14', people, 'NULL'),
+        (4, -4000, '2027-01-14', '{"type": "largeOther"}', 'NULL'),
+        (5, -6000, '2027-01-14', people, 'now()'),
+        (6, -7000, '2027-01-15', people, 'NULL'),
+      ]) {
+        await tx.execute('''
+          INSERT INTO transactions (user_id, id, account_id, amount,
+            occurred_on, source, status, kind, assignment, deleted_at)
+          VALUES ('$user', '${id(n)}', '$user', $amount, '$day', 'manual',
+            'posted', 'large', '$assignment', $deletedAt)
+        ''');
+      }
+    });
+
+    copy((name) => name.startsWith('016'));
+    await migrate();
+
+    expect(
+      await db.transaction(
+        (tx) => tx.execute(
+          'SELECT transaction_id::text, period_id::text, amount, covered '
+          'FROM covered_expenses ORDER BY transaction_id',
+        ),
+      ),
+      [
+        [id(2), id(2), 12000, 12000],
+        [id(3), id(2), 3000, 3000],
+      ],
+    );
   });
 
   test('two servers that start at once apply each migration once', () async {

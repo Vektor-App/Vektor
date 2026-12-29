@@ -197,17 +197,22 @@ Future<void> moveMerged(
   required String from,
   required String to,
 }) async {
+  for (final id in await findMerged(db, from)) {
+    await setMergedInto(db, id, to);
+  }
+}
+
+/// The ids of those that are merged into the transaction.
+Future<List<String>> findMerged(ScopedDb db, String id) async {
   final rows = await db.query(
     r'''
     SELECT id::text FROM transactions
     WHERE user_id = $1::uuid AND merged_into = $2::uuid
     ''',
-    [db.userId.value, from],
+    [db.userId.value, id],
   );
 
-  for (final row in rows) {
-    await setMergedInto(db, row.single! as String, to);
-  }
+  return [for (final row in rows) row.single! as String];
 }
 
 /// Null: it counts on its own again.

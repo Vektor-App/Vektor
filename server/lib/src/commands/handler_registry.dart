@@ -1,6 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import '../ledger/ingestor.dart';
+import '../ledger/reserve_corrector.dart';
 import '../store/scoped_db.dart';
 import 'command_handler.dart';
 import 'handlers/accounts.dart';
@@ -78,18 +79,22 @@ class HandlerRegistry {
   };
 }
 
-/// What these commands change can change what is unknown of a balance.
+/// What these commands change can change what is unknown of a balance, and what
+/// closed periods have taken from the reserve.
 class _Resolving implements CommandHandler {
   _Resolving(this._handler, Clock clock, RandomSource random)
-    : _ingestor = Ingestor(clock, random);
+    : _ingestor = Ingestor(clock, random),
+      _reserve = ReserveCorrector(clock, random);
 
   final CommandHandler _handler;
   final Ingestor _ingestor;
+  final ReserveCorrector _reserve;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
     final result = await _handler.handle(db, command);
     await _ingestor.resolveUnknown(db);
+    await _reserve.correct(db);
 
     return result;
   }

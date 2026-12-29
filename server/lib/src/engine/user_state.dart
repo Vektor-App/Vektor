@@ -102,6 +102,12 @@ class UserState {
       key: [
         for (final transaction in value.values)
           if (transaction.discrepancyOf != null) transaction,
+        for (final transaction in transactions)
+          if (transaction.discrepancyOf != null &&
+              transaction.isDeleted &&
+              transaction.mergedInto == null &&
+              transaction.accountId == key)
+            transaction,
       ],
   };
 
@@ -194,7 +200,8 @@ class UserState {
       if (item.kind == ReviewItemKind.discrepancy) item.transactionId,
   };
 
-  /// Those of them that stand for the difference of a balance.
+  /// Those of them that stand for the difference of a balance. Also the deleted
+  /// ones: they still are a part of the difference, as everyday spending.
   List<Transaction> unknownOf(String accountId) =>
       _unknown[accountId] ?? const [];
 

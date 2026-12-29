@@ -370,6 +370,117 @@ Future<void> insertReserveEntry(
   await db.record(Entity.reserveEntries, id, ChangeOp.upsert);
 }
 
+/// How much of the expense of [amount] "for people and the unexpected" was
+/// [covered] in the closed period [periodId], both above 0. Without
+/// [periodId] it is not one of a closed period any more.
+Future<void> saveCovered(
+  ScopedDb db,
+  String transactionId, {
+  required String? periodId,
+  required int amount,
+  required int covered,
+}) async {
+  if (periodId == null) {
+    await db.query(
+      r'''
+      DELETE FROM covered_expenses
+      WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      ''',
+      [db.userId.value, transactionId],
+    );
+
+    return;
+  }
+
+  await db.query(
+    r'''
+    INSERT INTO covered_expenses
+      (user_id, transaction_id, period_id, amount, covered)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5)
+    ON CONFLICT (user_id, transaction_id) DO UPDATE
+      SET period_id = excluded.period_id, amount = excluded.amount,
+        covered = excluded.covered
+    ''',
+    [
+      db.userId.value,
+      transactionId,
+      periodId,
+      TypedValue(Type.bigInteger, amount),
+      TypedValue(Type.bigInteger, covered),
+    ],
+  );
+}
+
+/// An expense "for people and the unexpected" that is not any more what it was
+/// when its closed period was counted: [was] then, and [now].
+typedef ChangedExpense = ({
+  String transactionId,
+  ({String periodId, int amount, int covered})? was,
+  ({String periodId, int amount})? now,
+});
+
+/// First those that have become less.
+Future<List<ChangedExpense>> findChangedExpenses(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    WITH expenses AS (
+      SELECT t.id, p.id AS period_id, -coalesce(t.remaining, t.amount) AS amount
+      FROM transactions t
+      JOIN periods p ON p.user_id = t.user_id
+        AND t.occurred_on >= p.start_date AND t.occurred_on < p.end_date
+      WHERE t.user_id = $1::uuid AND p.kind = 'regular' AND p.status = 'closed'
+        AND t.assignment->>'type' = 'peopleUnexpected'
+        AND coalesce(t.remaining, t.amount) < 0
+        AND t.deleted_at IS NULL AND t.merged_into IS NULL
+        AND t.status <> 'cancelled'
+        AND NOT EXISTS (
+          SELECT 1 FROM review_items i
+          WHERE i.user_id = t.user_id AND i.transaction_id = t.id
+            AND i.kind = 'duplicate' AND i.status = 'waiting'
+        )
+    ), known AS (
+      SELECT * FROM covered_expenses WHERE user_id = $1::uuid
+    )
+    SELECT coalesce(k.transaction_id, e.id)::text, k.period_id::text, k.amount,
+      k.covered, e.period_id::text, e.amount
+    FROM known k FULL JOIN expenses e ON e.id = k.transaction_id
+    WHERE (k.period_id, k.amount) IS DISTINCT FROM (e.period_id, e.amount)
+    ORDER BY coalesce(e.amount, 0) - coalesce(k.amount, 0), 1
+    ''',
+    [db.userId.value],
+  );
+
+  return [
+    for (final [id, wasIn, wasAmount, covered, isIn, amount] in rows)
+      (
+        transactionId: id! as String,
+        was: wasIn == null
+            ? null
+            : (
+                periodId: wasIn as String,
+                amount: wasAmount! as int,
+                covered: covered! as int,
+              ),
+        now: isIn == null
+            ? null
+            : (periodId: isIn as String, amount: amount! as int),
+      ),
+  ];
+}
+
+/// What is in the contingency reserve, without the expenses of the open period.
+Future<int> loadReserve(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    SELECT coalesce(sum(amount), 0)::bigint FROM reserve_entries
+    WHERE user_id = $1::uuid
+    ''',
+    [db.userId.value],
+  );
+
+  return rows.single.single! as int;
+}
+
 /// Sets the mark of the item on [occurrence]: there is one for each date.
 /// Without [periodId] the period of the item is not open yet.
 Future<void> setItemMark(

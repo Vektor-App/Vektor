@@ -164,6 +164,95 @@ class AssignmentService {
     }
   }
 
+  /// The transaction [id] is deleted: what it was for goes with it. A hold was
+  /// for nothing. A payment of a closed period stays paid.
+  Future<void> remove(ScopedDb db, String id, {required bool isHold}) async {
+    final isClosed = await hasPaidInClosedPeriod(db, id);
+
+    if (isHold && !isClosed && await findAssignment(db, id) != null) {
+      return unassign(db, id);
+    }
+
+    await undoSavings(db, id);
+    if (!isClosed) await deleteItemMarkOf(db, id);
+  }
+
+  /// Whether the transaction [id] can be on [accountId] with what it is for: a
+  /// transfer keeps its two different accounts and that of its goals and the
+  /// cushion, and the plan is in the primary currency.
+  Future<bool> canMove(ScopedDb db, String id, String accountId) async {
+    final transaction = (await findTransaction(db, id))!;
+    final transfer = await findTransferOf(db, id);
+    final assignment = await findAssignment(db, id);
+
+    if (transfer == null && isPlain(assignment)) return true;
+
+    final from = (await findAccount(db, transaction.accountId))!;
+    final to = (await findAccount(db, accountId))!;
+    final others = [
+      ?transfer?.otherAccountId,
+      for (final side in transfer?.sides ?? const <String>[])
+        if (side != id) (await findTransaction(db, side))!.accountId,
+    ];
+
+    if (from.currencyRole != to.currencyRole || others.contains(accountId)) {
+      return false;
+    }
+
+    final targets = _targetsOf(assignment);
+    if (targets.isEmpty) return true;
+
+    final state = (await StateLoader.load(db))!;
+    final today = state.timeZone.dateOf(_clock.now());
+
+    return !targets
+        .map((target) => SavingsLedger.accountOf(state, target, today))
+        .contains(transaction.accountId);
+  }
+
+  /// The goals and the cushion follow the transfer of [id], which was corrected.
+  /// [amount] is the new one, null when that is the old one.
+  Future<void> follow(ScopedDb db, String id, {required Money? amount}) async {
+    final transfer = await findTransferOf(db, id);
+    final assignment = transfer?.assignment;
+
+    if (assignment case ToSavings(:final splits, :final from)
+        when amount != null) {
+      // Only the user knows which part is another one.
+      if (splits.length > 1) {
+        throw const DomainError(DomainErrorCode.splitMismatch);
+      }
+
+      final [Split(:target)] = splits;
+      final state = (await StateLoader.load(db))!;
+      _checkUsed(state, _gone(state, [target]));
+
+      await _replace(
+        db,
+        id,
+        ToSavings([
+          Split(target, Money(amount.minor.abs(), amount.currency)),
+        ], from: from),
+        otherAccountId: transfer!.otherAccountId,
+        isByRule: transfer.isByRule,
+      );
+    }
+
+    if (assignment is! FromGoal && assignment is! FromCushion) return;
+
+    for (final side in transfer!.sides) {
+      final spending = await findSpending(db, side);
+      if (spending == null) continue;
+
+      if (spending.amount != 0) {
+        final state = (await StateLoader.load(db))!;
+        _checkUsed(state, _gone(state, [spending.target]));
+      }
+
+      await _spend(db, side, assignment!, isCorrected: true);
+    }
+  }
+
   /// It is not `PaymentPaid` any more. What waited in the queue before waits
   /// again, what the user had marked as everyday stays so. Any other purpose has
   /// effects that may not fit any more: the user decides again.
@@ -242,6 +331,12 @@ class AssignmentService {
     OtherIncome() ||
     PaymentPaid() => true,
     _ => _isOfTransfer(assignment),
+  };
+
+  /// Whether [assignment] changes nothing but the balance and "can spend".
+  static bool isPlain(Assignment? assignment) => switch (assignment) {
+    null || Everyday() || LargeOther() || OtherIncome() => true,
+    _ => false,
   };
 
   /// An app that does not ask where the money is from sends no answer: then the
@@ -423,11 +518,7 @@ class AssignmentService {
   String _accountOf(UserState state, Assignment assignment) {
     final today = state.timeZone.dateOf(_clock.now());
     final accounts = {
-      for (final target in switch (assignment) {
-        ToSavings(:final splits) => splits.map((split) => split.target),
-        FromGoal(:final goalId) => [SavingsTarget.goal(goalId)],
-        _ => const [SavingsTarget.cushion],
-      })
+      for (final target in _targetsOf(assignment))
         SavingsLedger.accountOf(state, target, today) ??
             (throw const DomainError(DomainErrorCode.notFound)),
     };
@@ -437,10 +528,24 @@ class AssignmentService {
         : throw DomainError.invalidPayload('payload.assignment');
   }
 
+  static List<SavingsTarget> _targetsOf(Assignment? assignment) =>
+      switch (assignment) {
+        ToSavings(:final splits) => [for (final split in splits) split.target],
+        FromGoal(:final goalId) => [SavingsTarget.goal(goalId)],
+        FromCushion() => const [SavingsTarget.cushion],
+        _ => const [],
+      };
+
   /// Takes the money of a spend out of its goal or of the cushion: not more than
   /// was there on the day of the transaction and is there now. The rest is a
-  /// large expense (UC-11).
-  Future<void> _spend(ScopedDb db, String id, Assignment assignment) async {
+  /// large expense (UC-11). [isCorrected]: it has taken something already, and
+  /// takes what it would have taken instead.
+  Future<void> _spend(
+    ScopedDb db,
+    String id,
+    Assignment assignment, {
+    bool isCorrected = false,
+  }) async {
     final (target, kind, reason) = switch (assignment) {
       FromGoal(:final goalId) => (SavingsTarget.goal(goalId), 'spent', null),
       FromCushion(:final reason) => (
@@ -451,6 +556,17 @@ class AssignmentService {
       _ => (null, '', null),
     };
     if (target == null) return;
+
+    if (isCorrected) {
+      final nothing = Money(0, (await StateLoader.load(db))!.currency);
+      await updateSpending(
+        db,
+        id,
+        amount: nothing,
+        was: nothing,
+        at: _clock.now(),
+      );
+    }
 
     final state = (await StateLoader.load(db))!;
     final Transaction(:amount, :occurredAt, :occurredOn) = state.accounts
@@ -470,6 +586,29 @@ class AssignmentService {
 
     final taken = Money(-covered, state.currency);
     final at = occurredAt ?? state.timeZone.startOf(occurredOn);
+    final recoveryDate = assignment is FromCushion
+        ? _recoveryDate(
+            state,
+            SavingsEvent(
+              kind: SavingsEventKind.withdrawal,
+              target: target,
+              amount: taken,
+              at: at,
+              transactionId: id,
+            ),
+          )
+        : null;
+
+    if (isCorrected) {
+      return updateSpending(
+        db,
+        id,
+        amount: taken,
+        was: then,
+        recoveryDate: recoveryDate,
+        at: at,
+      );
+    }
 
     await insertSavingsEvent(
       db,
@@ -479,18 +618,7 @@ class AssignmentService {
       amount: taken,
       was: then,
       reason: reason,
-      recoveryDate: assignment is FromCushion
-          ? _recoveryDate(
-              state,
-              SavingsEvent(
-                kind: SavingsEventKind.withdrawal,
-                target: target,
-                amount: taken,
-                at: at,
-                transactionId: id,
-              ),
-            )
-          : null,
+      recoveryDate: recoveryDate,
       transactionId: id,
       at: at,
     );
@@ -525,7 +653,6 @@ class AssignmentService {
     if (transfer == null) return;
 
     final state = (await StateLoader.load(db))!;
-    final today = state.timeZone.dateOf(_clock.now());
     int partOf(Assignment? assignment, SavingsTarget target) =>
         switch (assignment) {
           ToSavings(:final splits) =>
@@ -548,22 +675,9 @@ class AssignmentService {
                   partOf(next, target) <
               amount.minor)
             target,
-      for (final (:target, amount: _) in spending.values)
-        if (SavingsLedger.accountOf(state, target, today) == null) target,
+      ..._gone(state, spending.values.map((spending) => spending.target)),
     };
-
-    if (used.isNotEmpty) {
-      throw DomainError(DomainErrorCode.savingsUsed, {
-        'list': [
-          for (final target in used)
-            ?target.itemId ??
-                state.planItems
-                    .where((item) => item.made.firstOrNull?.data is Cushion)
-                    .firstOrNull
-                    ?.id,
-        ],
-      });
-    }
+    _checkUsed(state, used);
 
     for (final MapEntry(key: side, value: (:target, :amount))
         in spending.entries) {
@@ -578,6 +692,33 @@ class AssignmentService {
         at: _clock.now(),
       );
     }
+  }
+
+  /// Those of [targets] that can neither get money nor give it back.
+  Iterable<SavingsTarget> _gone(
+    UserState state,
+    Iterable<SavingsTarget> targets,
+  ) {
+    final today = state.timeZone.dateOf(_clock.now());
+
+    return targets.where(
+      (target) => SavingsLedger.accountOf(state, target, today) == null,
+    );
+  }
+
+  static void _checkUsed(UserState state, Iterable<SavingsTarget> used) {
+    if (used.isEmpty) return;
+
+    throw DomainError(DomainErrorCode.savingsUsed, {
+      'list': [
+        for (final target in used)
+          ?target.itemId ??
+              state.planItems
+                  .where((item) => item.made.firstOrNull?.data is Cushion)
+                  .firstOrNull
+                  ?.id,
+      ],
+    });
   }
 
   /// First the effect of the old assignment is removed, then the new one is

@@ -1240,19 +1240,19 @@ void main() {
     await refuses(() => undo(last), 'undoUnavailable');
   });
 
-  test('the inflow of a payout cannot be corrected or deleted', () async {
+  test('the inflow of a payout is not corrected or deleted alone', () async {
     go('2027-01-15 12:00');
     final inflow = await record(2000);
     await confirmed('2027-01-15', 2000, transactionId: inflow);
 
-    for (final (type, payload) in [
-      ('editTransaction', {'amount': _money(1900)}),
-      ('deleteTransaction', <String, Object?>{}),
+    for (final (type, payload, code) in [
+      ('editTransaction', {'amount': _money(1900)}, 'reasonRequired'),
+      ('deleteTransaction', <String, Object?>{}, 'payoutLinked'),
     ]) {
       await refuses(
         () =>
             server.command(token, type, {'transactionId': inflow, ...payload}),
-        'payoutLinked',
+        code,
       );
     }
 
@@ -4125,16 +4125,12 @@ void main() {
       ),
       (
         'editTransaction',
-        {'transactionId': inflow, 'amount': _money(1)},
-        'payoutLinked',
+        {'transactionId': inflow, 'amount': _money(1), 'reason': 'x'},
+        refused,
       ),
       ('deleteTransaction', {'transactionId': inflow}, 'payoutLinked'),
-      (
-        'editTransaction',
-        {'transactionId': paid, 'amount': _money(-1)},
-        'invalidPayload',
-      ),
-      ('deleteTransaction', {'transactionId': paid}, 'invalidPayload'),
+      ('editTransaction', {'transactionId': paid, 'amount': _money(-1)}, null),
+      ('deleteTransaction', {'transactionId': paid}, null),
       ('editTransaction', {'transactionId': large, 'amount': _money(-1)}, null),
       (
         'assign',

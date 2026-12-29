@@ -72,6 +72,7 @@ typedef StoredTransaction = ({
 
   /// Null for a line of a statement.
   DateTime? occurredAt,
+  LocalDate occurredOn,
   bool isManual,
   bool isPosted,
   String kind,
@@ -99,7 +100,7 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
         SELECT 1 FROM review_items
         WHERE user_id = $1::uuid AND transaction_id = $2::uuid
           AND kind = 'duplicate' AND status = 'waiting'
-      ), status = 'hold'
+      ), status = 'hold', occurred_on::text
     FROM transactions
     WHERE user_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
     ''',
@@ -113,6 +114,7 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
           accountId: row[0]! as String,
           amount: row[1]! as int,
           occurredAt: row[2] as DateTime?,
+          occurredOn: LocalDate.parse(row[11]! as String),
           isManual: row[3]! as bool,
           isPosted: row[4]! as bool,
           kind: row[5]! as String,
@@ -124,17 +126,23 @@ Future<StoredTransaction?> findTransaction(ScopedDb db, String id) async {
         );
 }
 
+/// With [amount] null it stays, else it is also what the record itself says.
 Future<void> updateTransaction(
   ScopedDb db,
   String id, {
   required String accountId,
-  required int amount,
-  required DateTime occurredAt,
-  required String occurredOn,
+  required int? amount,
+  required DateTime? occurredAt,
+  required LocalDate occurredOn,
 }) async {
   await db.query(
     r'''
-    UPDATE transactions SET account_id = $3::uuid, amount = $4,
+    UPDATE transactions SET account_id = $3::uuid,
+      amount = CASE WHEN remaining IS NULL THEN coalesce($4, amount)
+        ELSE amount END,
+      remaining = CASE WHEN remaining IS NOT NULL THEN coalesce($4, remaining)
+        END,
+      own_amount = CASE WHEN $4 IS NULL THEN own_amount END,
       occurred_at = $5, occurred_on = $6::text::date
     WHERE user_id = $1::uuid AND id = $2::uuid
     ''',
@@ -144,7 +152,7 @@ Future<void> updateTransaction(
       accountId,
       TypedValue(Type.bigInteger, amount),
       occurredAt,
-      occurredOn,
+      '$occurredOn',
     ],
   );
   await db.record(Entity.transactions, id, ChangeOp.upsert);
@@ -615,9 +623,9 @@ Future<void> deleteTransfer(ScopedDb db, StoredTransfer transfer) async {
 }
 
 /// The accounts and the days of the other sides of the transfers that the user
-/// has deleted, by the amount and the day of the side of [accountId]. The same two
-/// transactions entered again are not a transfer: the user has seen that they
-/// were joined.
+/// has deleted, also with a hold as a side, by the amount and the day of the side
+/// of [accountId]. The same two transactions entered again are not a transfer:
+/// the user has seen that they were joined.
 Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
   ScopedDb db, {
   required String accountId,
@@ -630,7 +638,7 @@ Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
     JOIN transactions o ON o.user_id = t.user_id
       AND o.transfer_id = t.transfer_id AND o.id <> t.id
     WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid
-      AND t.deleted_at IS NOT NULL
+      AND (t.deleted_at IS NOT NULL OR t.status = 'cancelled')
     ''',
     [db.userId.value, accountId],
   );
@@ -644,6 +652,20 @@ Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
   }
 
   return apart;
+}
+
+/// Whether the transaction was ever said to be for something.
+Future<bool> wasAssigned(ScopedDb db, String transactionId) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM transaction_history
+    WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      AND field = 'assignment' LIMIT 1
+    ''',
+    [db.userId.value, transactionId],
+  );
+
+  return rows.isNotEmpty;
 }
 
 /// Whether the transaction was ever assigned to a goal or to the cushion.

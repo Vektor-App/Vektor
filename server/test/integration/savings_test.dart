@@ -841,19 +841,19 @@ void main() {
       );
     });
 
-    test('keeps its amount and its parts', () async {
+    test('keeps its parts', () async {
       final credit = await record(savings, 500);
-      await applied(assign(credit, _toSavings([(_pot(trip), 500)])));
+      final parts = _toSavings([(_pot(trip), 300), (_cushion, 200)]);
+      await applied(assign(credit, parts));
 
       await refuses(
         () => server.command(token, 'editTransaction', {
           'transactionId': credit,
           'amount': _money(400),
         }),
-        'invalidPayload',
-        _field('transactionId'),
+        'splitMismatch',
       );
-      expect(await saved(), [0, 500, 0]);
+      expect(await saved(), [200, 300, 0]);
 
       // Only with all of it.
       await send('deleteTransaction', {'transactionId': credit});

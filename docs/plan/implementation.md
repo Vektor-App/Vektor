@@ -1345,7 +1345,7 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-6f, S-26f; AC-112, AC-115, AC-180, AC-181, AC-182, AC-183, AC-196; D-7.
 **Depends on:** 22, 54.
 
-**Files / modules:** `handlers/ledger.dart` (`EditTransaction`, `DeleteTransaction`), `AssignmentService`
+**Files / modules:** `handlers/ledger.dart` (`EditTransaction`, `DeleteTransaction`), `AssignmentService`, `ReserveCorrector`, `server/migrations/016_covered_expenses.sql`
 
 **Steps:**
 1. Extend the commands of phase 22 to every kind: transfer edited as a whole (a whole one entered by hand is deleted since phase 34; here also one with a side of the bank or an unknown one of a balance); hold deletion = cancelled; assignment undone or moved; history.

@@ -561,6 +561,8 @@ class Ingestor {
 
       for (final (:snapshot, :first, :unknown, :rest) in resolved) {
         for (final MapEntry(key: t, value: left) in unknown.entries) {
+          if (t.isDeleted) continue;
+
           // It can wait again after the answer was undone.
           final isDone =
               left.minor != 0 ||
@@ -808,6 +810,48 @@ class Ingestor {
 
       await settle(db, laterId, purpose: purpose, next: next);
     }
+  }
+
+  /// The transaction [id], of which nothing was ever said, was corrected: it can
+  /// be the same as another one now, or a side of a transfer.
+  Future<void> compareAgain(ScopedDb db, String id) async {
+    final stored = (await findTransaction(db, id))!;
+
+    if (!stored.isCounted ||
+        stored.isMerged ||
+        stored.isInTransfer ||
+        stored.kind == 'discrepancy' ||
+        await wasAssigned(db, id)) {
+      return;
+    }
+
+    final account = (await findAccount(db, stored.accountId))!;
+    final role = CurrencyRole.values.byName(account.currencyRole);
+    final state = (await StateLoader.load(db, role: role))!;
+    final transaction = state
+        .transactionsOf(stored.accountId)
+        .firstWhere((t) => t.id == id);
+    if (state.isAwaited(transaction)) return;
+
+    final isLarge = stored.kind == 'large';
+    final isMatched =
+        _firstOf(state, transaction, isLabelled: isLarge) != null ||
+        await _findJoin(
+              db,
+              state,
+              transaction,
+              await _rules(db, state, role),
+              await _keptApart(db, transaction),
+              threshold: await loadThreshold(db, role),
+              isEveryday: !isLarge && stored.isManual,
+              wasSetAside: (id) => findWasSetAside(db, id),
+            ) !=
+            null;
+    if (!isMatched) return;
+
+    // It is asked about again, or not at all.
+    await resolveReviewItems(db, id);
+    await settle(db, id);
   }
 
   /// Whether the only other side of the debit [t] is money that is not from an

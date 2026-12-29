@@ -130,6 +130,8 @@ void main() {
         'date': '2026-12-24',
         'time': '09:05',
         'accountId': _id,
+        'otherSideId': _id,
+        'reason': 'Counted again',
       }),
       _command('deleteTransaction', {'transactionId': _id}),
       _command('deleteTransaction', {'transactionId': _id, 'otherSideId': _id}),
@@ -465,6 +467,8 @@ void main() {
       ('date', '9999-12-31'),
       ('amount', 10),
       ('accountId', 'card'),
+      ('otherSideId', 'card'),
+      ('reason', 1),
       ('transactionId', null),
       ('assignment', 'everyday'),
     ]) {

@@ -295,7 +295,7 @@ void main() {
       );
       expect(
         find.textContaining('transfer between your accounts'),
-        answer == 'my own account' ? findsWidgets : findsNothing,
+        from == MoneyOrigin.own ? findsWidgets : findsNothing,
       );
       expect(
         find.text('Set aside'),
@@ -306,10 +306,7 @@ void main() {
         from == MoneyOrigin.own ? findsOneWidget : findsNothing,
       );
 
-      expect(
-        find.text('The amount and the date cannot be changed'),
-        findsOneWidget,
-      );
+      expect(find.text('Edit'), findsOneWidget);
 
       final next = from == MoneyOrigin.outside ? _own : _outside;
       await app.tap(find.text(action));

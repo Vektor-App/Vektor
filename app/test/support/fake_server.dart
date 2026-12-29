@@ -1137,6 +1137,120 @@ class FakeServer {
             debit?['amount'] == -(minor! as int);
       }).firstOrNull;
 
+  /// What [id] was corrected to, on both sides of its transfer. Its records, its
+  /// savings and its payout follow.
+  void _edit(Map<String, Object?> payload) {
+    final id = payload['transactionId']! as String;
+    final amount = payload['amount'] as Map<String, Object?>?;
+
+    for (final side in [id, ?payload['otherSideId'] as String?]) {
+      final row = transactions[side]!;
+      final accountId = row['account_id']! as String;
+      balances[accountId] = balances[accountId]! - (row['amount']! as int);
+
+      if (amount?['minor'] case final int minor) {
+        final next = side == id ? minor : -minor;
+        correct(
+          side,
+          'amount',
+          {'minor': row['amount'], 'currency': 'EUR'},
+          {'minor': next, 'currency': 'EUR'},
+        );
+        row['amount'] = next;
+        if (row['remaining'] != null) row['remaining'] = next;
+      }
+
+      if (payload['date'] case final String date) {
+        final at = row['occurred_at'] as String?;
+        if (at == null) {
+          correct(side, 'occurredOn', row['occurred_on'], date);
+        } else {
+          final next = '$date${at.substring(10)}';
+          correct(side, 'occurredAt', at, next);
+          row['occurred_at'] = next;
+        }
+        row['occurred_on'] = date;
+      }
+
+      if (payload['accountId'] case final String next when side == id) {
+        correct(id, 'accountId', accountId, next);
+        row['account_id'] = next;
+      }
+
+      final next = row['account_id']! as String;
+      balances[next] = balances[next]! + (row['amount']! as int);
+    }
+
+    final transfer = transfers[transactions[id]!['transfer_id']];
+    final assignment = switch (transfer?['assignment'] ??
+        transactions[id]!['assignment']) {
+      null => null,
+      final json => Assignment.fromJson(json),
+    };
+
+    switch (assignment) {
+      case ToSavings(splits: [Split(:final target)], :final from)
+          when amount != null:
+        final minor = (amount['minor']! as int).abs();
+        transfer!['assignment'] = ToSavings([
+          Split(target, Money(minor, currencies['EUR']!)),
+        ], from: from).toJson();
+      case FromGoal() || FromCushion():
+        final debit = transfer!['debit_tx']! as String;
+        giveBack(debit);
+        take(debit, assignment!);
+      case Payout(:final payoutId) when amount != null:
+        _correctPayout(payoutId, amount['minor']! as int, payload['reason']);
+      default:
+    }
+  }
+
+  /// With its records. A transfer goes as a whole, but only when the bank has
+  /// posted both sides.
+  void _delete(String id, String? otherSideId) {
+    final sides = [id, ?otherSideId];
+    final isPart =
+        otherSideId != null &&
+        sides.any((side) => transactions[side]!['status'] == 'hold');
+
+    for (final side in isPart ? [id] : sides) {
+      final row = transactions[side]!;
+      final accountId = row['account_id']! as String;
+      balances[accountId] = balances[accountId]! - (row['amount']! as int);
+      giveBack(side);
+
+      if (row['status'] == 'hold') {
+        row['status'] = 'cancelled';
+      } else {
+        for (final record in transactions.values) {
+          if (record == row || record['merged_into'] == side) {
+            record['deleted_at'] = '2026-12-24T12:00:00.000Z';
+          }
+        }
+      }
+
+      if (row['assignment'] case {
+        'type': 'paymentPaid',
+        'itemId': final item,
+      }) {
+        itemMarks.removeWhere((mark) => mark['item_id'] == item);
+      }
+      reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
+    }
+
+    final transferId = transactions[id]!['transfer_id'] as String?;
+    if (transferId == null) return;
+
+    if (isPart) {
+      transactions[otherSideId]!['transfer_id'] = null;
+      if (transactions[otherSideId]!['status'] != 'hold') {
+        addToReview(otherSideId);
+        review(otherSideId, null);
+      }
+    }
+    if (transfers.remove(transferId) != null) _deletedTransfers.add(transferId);
+  }
+
   Object? _apply(String id, String type, Map<String, Object?> payload) {
     switch (type) {
       case 'terminateSession':
@@ -1297,43 +1411,15 @@ class FakeServer {
         return {'transactionId': transactionId, 'otherSideId': ?otherSide};
       // Only the amount and the account, as if the balances were older.
       case 'editTransaction':
-        final id = payload['transactionId']! as String;
-        final row = transactions[id]!;
-        final accountId = row['account_id']! as String;
-        balances[accountId] = balances[accountId]! - (row['amount']! as int);
-
-        if (payload['amount'] case {'minor': final int minor}) {
-          correct(
-            id,
-            'amount',
-            {'minor': row['amount'], 'currency': 'EUR'},
-            {'minor': minor, 'currency': 'EUR'},
-          );
-          row['amount'] = minor;
-        }
-
-        if (payload['accountId'] case final String next) {
-          correct(id, 'accountId', accountId, next);
-          row['account_id'] = next;
-        }
-
-        final next = row['account_id']! as String;
-        balances[next] = balances[next]! + (row['amount']! as int);
+        _edit(payload);
         change();
 
         return null;
       case 'deleteTransaction':
-        for (final side in [
-          payload['transactionId'],
-          ?payload['otherSideId'],
-        ]) {
-          final row = transactions[side]!;
-          final id = row['account_id']! as String;
-          balances[id] = balances[id]! - (row['amount']! as int);
-          giveBack(side);
-          row['deleted_at'] = '2026-12-24T12:00:00.000Z';
-          reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
-        }
+        _delete(
+          payload['transactionId']! as String,
+          payload['otherSideId'] as String?,
+        );
         change();
 
         return null;
@@ -1427,13 +1513,18 @@ class FakeServer {
           review(id, null);
         } else if (transfer['debit_tx'] != null &&
             transfer['credit_tx'] != null) {
-          final isDecided = reviewItems.values.any(
-            (row) => row['transaction_id'] == id,
-          );
+          final sides = [transfer['debit_tx'], transfer['credit_tx']];
+          final decided = reviewItems.values
+              .where((row) => sides.contains(row['transaction_id']))
+              .firstOrNull;
           transfer
-            ..['assignment'] = isDecided ? null : const OwnTransfer().toJson()
+            ..['assignment'] = decided == null
+                ? const OwnTransfer().toJson()
+                : null
             ..['by_rule'] = false;
-          if (isDecided) review(id, null);
+          if (decided != null) {
+            review(decided['transaction_id']! as String, null);
+          }
         } else {
           _removeTransferOf(id);
           review(id, null);

@@ -61,57 +61,116 @@ void main() {
     );
   });
 
-  for (final (name, columns, canBeCorrected, isWaiting) in [
-    ('everyday', <String, Object?>{}, true, false),
-    ('waiting', {'kind': 'large'}, true, true),
+  const goal = '00000000-0000-4000-a000-000000000001';
+
+  for (final (name, columns, correctable, canBeDeleted, isWaiting) in [
+    ('everyday', <String, Object?>{}, Correctable.everything, true, false),
+    ('waiting', {'kind': 'large'}, Correctable.everything, true, true),
+    for (final assignment in const [
+      LargeOther(),
+      OtherIncome(),
+      PeopleUnexpected(),
+      EventSpend(goal),
+    ])
+      (
+        '${assignment.toJson()['type']}',
+        {'kind': 'large', 'assignment': assignment.toJson()},
+        Correctable.everything,
+        true,
+        false,
+      ),
     (
-      'other large',
-      {
-        'kind': 'large',
-        'assignment': {'type': 'largeOther'},
-      },
+      'a payment',
+      {'assignment': PaymentPaid(goal, LocalDate(2026, 12, 20)).toJson()},
+      Correctable.everything,
       true,
       false,
     ),
     (
-      'other income',
+      'a payout',
+      {'kind': 'large', 'assignment': const Payout(goal).toJson()},
+      Correctable.amount,
+      false,
+      false,
+    ),
+    ('a hold', {'status': 'hold'}, Correctable.nothing, true, false),
+    (
+      'a discrepancy',
+      {'kind': 'discrepancy', 'remaining': 5},
+      Correctable.nothing,
+      true,
+      true,
+    ),
+    (
+      'a discrepancy for people',
       {
-        'kind': 'large',
-        'assignment': {'type': 'otherIncome'},
+        'kind': 'discrepancy',
+        'remaining': 5,
+        'assignment': const PeopleUnexpected().toJson(),
       },
+      Correctable.amount,
       true,
       false,
     ),
     (
-      'something of another kind',
-      {
-        'kind': 'large',
-        'assignment': {'type': 'peopleUnexpected'},
-      },
-      false,
+      'a notification',
+      {'source': 'notification'},
+      Correctable.everything,
+      true,
       false,
     ),
-    ('of a transfer', {'kind': 'large', 'transfer_id': 't'}, false, false),
-    ('a hold', {'status': 'hold'}, false, false),
-    ('a discrepancy', {'kind': 'discrepancy', 'remaining': 5}, false, true),
-    ('a notification', {'source': 'notification'}, false, false),
-    ('a statement', {'source': 'statement', 'occurred_at': null}, false, false),
+    (
+      'a statement',
+      {'source': 'statement', 'occurred_at': null},
+      Correctable.everything,
+      true,
+      false,
+    ),
   ]) {
-    test('$name: ${canBeCorrected ? 'can' : 'cannot'} be corrected', () {
+    test('$name: ${correctable.name} can be corrected', () {
       final [transaction] = _read([_row('a', columns)]);
 
-      expect(transaction.canBeCorrected, canBeCorrected);
+      expect(transaction.correctable(null, null), correctable);
+      expect(transaction.canBeDeleted(null), canBeDeleted);
       expect(transaction.isWaiting, isWaiting);
     });
   }
 
-  test('one with another merged into it cannot be corrected', () {
+  for (final (name, columns, correctable) in [
+    ('posted', <String, Object?>{}, Correctable.everything),
+    ('a hold', {'status': 'hold'}, Correctable.nothing),
+    ('a discrepancy', {'kind': 'discrepancy'}, Correctable.amount),
+  ]) {
+    test('a transfer with another side that is $name', () {
+      final [side, other] = _read([
+        _row('b', {'transfer_id': 't'}),
+        _row('a', {'transfer_id': 't', ...columns}),
+      ]);
+
+      expect(side.correctable(other, null), correctable);
+      expect(side.canBeDeleted(null), isTrue);
+    });
+  }
+
+  test('one with another merged into it is corrected with it', () {
     final [transaction] = _read([
       _row('a'),
       _row('b', {'merged_into': 'a'}),
     ]);
 
-    expect(transaction.canBeCorrected, isFalse);
+    expect(transaction.correctable(null, null), Correctable.everything);
+  });
+
+  test('a merged discrepancy cannot be corrected, whatever it was for', () {
+    final [transaction] = _read([
+      _row('a', {
+        'kind': 'discrepancy',
+        'assignment': const PeopleUnexpected().toJson(),
+      }),
+      _row('b', {'merged_into': 'a'}),
+    ]);
+
+    expect(transaction.correctable(null, null), Correctable.nothing);
   });
 
   test('what was merged gives its name and its source', () {
@@ -201,6 +260,15 @@ void main() {
     expect(
       () => readTransactionChange(change('deleted', false, true)),
       throwsFormatException,
+    );
+  });
+
+  test('a line of a statement gets another day', () {
+    expect(
+      readTransactionChange(change('occurredOn', '2026-12-23', '2026-12-22')),
+      isA<DayChange>()
+          .having((c) => c.was, 'was', LocalDate(2026, 12, 23))
+          .having((c) => c.became, 'became', LocalDate(2026, 12, 22)),
     );
   });
 

@@ -17,8 +17,10 @@ import '../feed/balance_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../money_text.dart';
 import '../read_whole.dart';
 import '../review/review_section.dart';
+import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../section.dart';
 import '../sun_block.dart';
@@ -70,13 +72,17 @@ class HistoryScreen extends StatelessWidget {
           stream: data.records,
           builder: (_, records) => StreamBuilder(
             stream: data.duplicates,
-            builder: (context, duplicates) => _build(
-              context,
-              shown,
-              all,
-              transfers.data ?? const [],
-              records.data ?? const [],
-              duplicates.data,
+            builder: (_, duplicates) => StreamBuilder(
+              stream: data.allAccounts,
+              builder: (context, accounts) => _build(
+                context,
+                shown,
+                all,
+                transfers.data ?? const [],
+                records.data ?? const [],
+                duplicates.data,
+                accounts.data ?? shown.accounts,
+              ),
             ),
           ),
         ),
@@ -91,6 +97,8 @@ class HistoryScreen extends StatelessWidget {
     List<Transfer> transfers,
     List<TransactionRecord> records,
     List<DuplicateItem>? duplicates,
+    // Also those of the archive.
+    List<Account> accounts,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -105,7 +113,9 @@ class HistoryScreen extends StatelessWidget {
       ),
     );
 
-    if (!shown.accounts.any((other) => other.id == account.id)) {
+    final isActive = shown.accounts.any((other) => other.id == account.id);
+
+    if (!isActive && accounts.every((other) => other.id != account.id)) {
       return ScreenLayout(
         header: BackHeader(title: account.name),
         children: [
@@ -168,9 +178,15 @@ class HistoryScreen extends StatelessWidget {
         data: data,
         currency: currency,
         timeZone: timeZone,
-        accounts: shown.accounts,
+        accounts: accounts,
         all: all,
       ),
+      if (!isActive)
+        WarningBlock(
+          tone: Tone.info,
+          title: texts.historyArchived,
+          text: texts.historyArchivedText,
+        ),
       if (shown.feed == null)
         NoFeedBlock(
           isUnreadable: shown.isUnreadable,
@@ -178,32 +194,44 @@ class HistoryScreen extends StatelessWidget {
           currency: currency,
           timeZone: timeZone,
         ),
-      if (balance != null)
+      if (balance != null && isActive)
         _Balance(
           balance: balance,
           isProvisional: shown.hasUnsent,
           now: shown.now,
           timeZone: timeZone,
         ),
-      Wrap(
-        spacing: AppSpace.inline,
-        runSpacing: AppSpace.inline,
-        children: [
-          SecondaryButton(
-            label: texts.balanceTitle,
-            onPressed: () => open(
-              BalanceScreen(
-                data: data,
-                currency: currency,
-                timeZone: timeZone,
-                account: account,
+      for (final warning in shown.feed?.warnings ?? const <Warning>[])
+        if (warning is SetAsideMoreThanBalance &&
+            warning.accountId == account.id &&
+            balance != null)
+          _Tied(
+            data: data,
+            account: account,
+            feed: shown.feed!,
+            above: warning.amount,
+            tied: balance.available + warning.amount,
+          ),
+      if (isActive)
+        Wrap(
+          spacing: AppSpace.inline,
+          runSpacing: AppSpace.inline,
+          children: [
+            SecondaryButton(
+              label: texts.balanceTitle,
+              onPressed: () => open(
+                BalanceScreen(
+                  data: data,
+                  currency: currency,
+                  timeZone: timeZone,
+                  account: account,
+                ),
               ),
             ),
-          ),
-          if (days.isNotEmpty)
-            SecondaryButton(label: texts.historyAdd, onPressed: handleAdd),
-        ],
-      ),
+            if (days.isNotEmpty)
+              SecondaryButton(label: texts.historyAdd, onPressed: handleAdd),
+          ],
+        ),
       // With a connection they are sent in a moment.
       if (shown.hasUnsent && shown.offlineSince != null)
         WarningBlock(
@@ -239,7 +267,7 @@ class HistoryScreen extends StatelessWidget {
           title: texts.historyNotLoaded,
           text: texts.historyNotLoadedText,
         )
-      else if (days.isEmpty)
+      else if (days.isEmpty && isActive)
         EmptyState(
           title: texts.historyEmpty,
           text: texts.historyEmptyText,
@@ -257,7 +285,7 @@ class HistoryScreen extends StatelessWidget {
                 : dayText(context, day, today: dayOf(shown.now)),
             transactions: transactions,
             otherAccountOf: (transaction) =>
-                otherAccountName(transaction, all, shown.accounts),
+                otherAccountName(transaction, all, accounts),
             purposeOf: (transaction) =>
                 transferOf(transfers, transaction)?.assignment,
             currency: currency,
@@ -320,6 +348,78 @@ class _Blocks extends StatelessWidget {
     itemCount: children.length,
     separatorBuilder: (_, _) => const SizedBox(height: AppSpace.betweenCards),
     itemBuilder: (_, index) => children[index],
+  );
+}
+
+/// More is set aside than there is on the [account], and for what (UC-6.3). How
+/// to enter its balance is under it.
+class _Tied extends StatelessWidget {
+  const _Tied({
+    required this.data,
+    required this.account,
+    required this.feed,
+    required this.above,
+    required this.tied,
+  });
+
+  final UserData data;
+  final Account account;
+  final FeedView feed;
+  final Money above;
+
+  /// All that is set aside.
+  final Money tied;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.planItems,
+    builder: (context, items) {
+      final texts = AppLocalizations.of(context);
+      final textTheme = Theme.of(context).textTheme;
+      final reserve = feed.current.reserve;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          WarningBlock(
+            tone: Tone.warn,
+            title: texts.feedAboveBalance(moneyText(context, above)),
+            text:
+                '${texts.historyTied(moneyText(context, tied))}\n'
+                '${texts.feedAboveBalanceText(account.name)}',
+          ),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.betweenCards,
+              children: [
+                for (final (name, amount) in [
+                  for (final view in feed.savings)
+                    if (view.accountId == account.id &&
+                        view.accumulated.minor > 0)
+                      (
+                        targetName(texts, items.data ?? const [], view.target),
+                        view.accumulated,
+                      ),
+                  if (reserve?.accountId == account.id &&
+                      reserve!.amount.minor > 0)
+                    (texts.breakdownReserve, reserve.amount),
+                ])
+                  AmountLine(
+                    label: name,
+                    amount: amount,
+                    style: textTheme.bodyLarge!,
+                    amountStyle: textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 

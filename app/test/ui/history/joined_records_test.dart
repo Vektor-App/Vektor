@@ -95,7 +95,6 @@ void main() {
       tester.getRect(warning).top,
       greaterThan(tester.getRect(find.text('-38.40').last).bottom),
     );
-    expect(find.textContaining('First take them apart'), findsOneWidget);
 
     await app.tap(apart());
     await app.waitFor(find.text('-38.40: two transactions'));
@@ -110,8 +109,6 @@ void main() {
       findsOneWidget,
     );
     expect(apart(), findsNothing);
-    // The one that was entered by hand is as any other now.
-    expect(find.text('Delete'), findsOneWidget);
 
     await app.tap(find.text('Open the second one'));
     await app.waitFor(find.text('Bakery'));

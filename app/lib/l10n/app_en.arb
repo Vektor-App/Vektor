@@ -1458,7 +1458,7 @@
   "historyUnsent": "Not everything is sent yet",
   "historyUnsentText": "What you entered without a connection appears here when it is sent.",
   "historyAccountGone": "This account is not here any more",
-  "historyAccountGoneText": "It was deleted or archived.",
+  "historyAccountGoneText": "It was deleted.",
   "transactionUnknown": "Not accounted for",
   "transactionEveryday": "everyday",
   "transactionOther": "other large",
@@ -1497,20 +1497,109 @@
     }
   },
   "transactionLocked": "It cannot be edited or deleted",
-  "transactionLockedText": "That is only for what was entered by hand.",
-  "transactionLockedUnknown": "It is the difference between a balance and what the app had counted.",
   "entryAccountGone": "This account was deleted or archived.",
   "entryAccountMissing": "Choose another account.",
   "historyNotLoaded": "The transactions are not loaded yet",
   "historyNotLoadedText": "They appear as soon as there is a connection.",
-  "transactionLockedHold": "The bank has not posted it yet.",
   "transactionLockedPayout": "It is a payout: the plan is counted from it.",
-  "transactionLockedPayoutOpen": "It is the payout of this period. Its amount and its transaction are corrected on its page.",
   "transactionLockedPayoutClosed": "It is the payout of a closed period: it cannot be corrected any more.",
-  "transactionLockedPayment": "It is a paid payment. Change what it was first: the payment becomes unpaid then.",
-  "transactionLockedTransfer": "It is one side of a transfer between your accounts.",
-  "transactionLockedMerged": "Other records are joined with it. First take them apart above.",
-  "transactionLockedOther": "That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.",
+  "transactionLockedOther": "This version of the app cannot correct it.",
+  "correctLockedHold": "The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.",
+  "correctLockedUnknown": "It is the difference between a balance and what the app has counted: its amount and day are those of the balance.",
+  "payoutLockedTitle": "This transaction cannot be deleted",
+  "payoutLockedText": "It is linked to a confirmed payout. First correct the payout or replace the inflow transaction.",
+  "transactionCovered": "Covered",
+  "correctBothSides": "The amount and the day change on both sides of the transfer, the account only on this one: {account}.",
+  "@correctBothSides": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "correctDayBothSides": "The day changes on both sides of the transfer, the account only on this one: {account}.",
+  "@correctDayBothSides": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "correctAccountFixed": "The account stays: the savings of this transaction are on it.",
+  "correctSplitFixed": "The amount is shared out between several goals. To correct it, cancel the assignment first.",
+  "correctUnknownFixed": "The day and the account stay: they are those of the balance.",
+  "correctPayoutNote": "The payout gets the same amount, and the plan is counted from it. The day and the account stay.",
+  "correctPayoutClosed": "The period of this payout is closed. The amount stays as it is.",
+  "correctAllRecords": "It is made of several records, all of them change. To correct only one, take them apart first.",
+  "correctCheck": "Check what will change and press the button again.",
+  "effectSpent": "{name}: spent",
+  "@effectSpent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "effectPayout": "Payout",
+  "effectLineLeft": "People, unexpected: left",
+  "effectUnpaid": "{name}: the payment will be unpaid again.",
+  "@effectUnpaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "effectStaysPaid": "{name}: the payment stays paid, its period is closed.",
+  "@effectStaysPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "effectReserveClosed": "The closed period stays as it is. What was covered of this expense in it is corrected in the reserve now.",
+  "effectEveryday": "{amount} will count as everyday spending.",
+  "@effectEveryday": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteHold": "It will count as cancelled by the bank.",
+  "deleteHoldSide": "Only this side is deleted, as cancelled by the bank. The other one stays and waits in \"Review\".",
+  "deletePostedSide": "Only this side is deleted. The other one, which the bank has not posted yet, stays by itself.",
+  "deleteHoldSaved": "If its money is set aside or spent from the savings, cancel the assignment first.",
+  "deleteUnknown": "It counts as everyday then, and you are not asked about it again.",
+  "deleteJoined": "It is merged from {count} records",
+  "@deleteJoined": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteJoinedText": "If the merge was a mistake, take it apart: every transaction stays, and the same ones are not merged again. “Delete” deletes all the records.",
+  "duplicateSeparateOf": "Take apart: {record}",
+  "@duplicateSeparateOf": {
+    "placeholders": {
+      "record": {
+        "type": "String"
+      }
+    }
+  },
+  "assignCancelled": "The assignment is cancelled",
+  "historyTied": "{amount} is tied to this account.",
+  "@historyTied": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyArchived": "Not part of any calculation",
+  "historyArchivedText": "The account is in the archive. The history stays.",
   "transactionWrongExpense": "An expense instead of an income? Delete the record and enter it again.",
   "transactionWrongIncome": "An income instead of an expense? Delete the record and enter it again.",
   "transactionGone": "This transaction is not here any more",
@@ -1528,8 +1617,6 @@
   "transactionNotSaved": "Not saved",
   "transactionNotSavedText": "The transaction or the account was deleted on another device.",
   "transferLocked": "It cannot be edited",
-  "transferLockedText": "They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.",
-  "transferLockedAlone": "It is one side of a transfer between your accounts. If something is wrong, delete it and enter it correctly.",
   "transferName": "Transfer",
   "transferTo": "Transfer to {account}",
   "@transferTo": {
@@ -2394,7 +2481,6 @@
   "originRowOutside": "outside",
   "originSay": "Say it",
   "originChange": "Change the source",
-  "depositLocked": "The amount and the date cannot be changed",
   "reviewDoneSetAside": "{amount}: set aside, {name}",
   "@reviewDoneSetAside": {
     "placeholders": {
@@ -2406,7 +2492,6 @@
       }
     }
   },
-  "transactionOutsideLocked": "It is set aside in your savings. If something is wrong, delete it and enter it correctly.",
   "transactionOutside": "money from outside",
   "transactionToSavingsOwn": "set aside, from my own account",
   "transactionToSavingsOutside": "set aside, money from outside",
@@ -3344,7 +3429,6 @@
   "spentReason": "Reason",
   "spentFull": "Full again, as counted then",
   "spentChange": "Change where it came from",
-  "spentLocked": "To correct the amount, the date or the account, delete it and record it again.",
   "reviewSavedFor": "Saved up for it? Choose \"Other large\", then take the money from the savings pot.",
   "reviewTakeSaved": "Take from savings",
   "reviewDoneSaved": "{amount}: from savings, {name}",

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/history/became_text.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
@@ -10,6 +10,8 @@ import 'package:vektor_app/src/ui/history/transfer_route.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/forecast.dart';
+import '../../support/savings.dart';
 import '../entry/entry_support.dart';
 
 /// `was → became`.
@@ -111,3 +113,81 @@ Future<void> walkHistory(
   await app.tap(find.text(isRu ? 'Удалить' : 'Delete'));
   await isShown(DeleteTransactionScreen);
 }
+
+typedef PlanIds = ({
+  String card,
+  String cash,
+  String savings,
+  String trip,
+  String bike,
+  String cushion,
+});
+
+/// The trip, the bike and the cushion are on the savings account.
+Future<PlanIds> openPlan(AppHarness app, {ReserveView? reserve}) async {
+  final (:card, :cash, :savings) = await openFeed(app);
+  final server = app.server;
+  Goal goal(String name) => Goal(
+    name: name,
+    accountId: savings,
+    kind: GoalKind.asap,
+    target: euros(900),
+    contribution: euros(100),
+  );
+  final trip = server.addPlanVersion(goal('Trip'));
+  final bike = server.addPlanVersion(goal('Bike'));
+  final cushion = server.addPlanVersion(
+    Cushion(accountId: savings, size: euros(3000), contribution: euros(250)),
+  );
+
+  server.editFeed = (feed) => withSavings(regular(feed), [
+    for (final (id, target) in [
+      (trip, SavingsTarget.goal(trip)),
+      (bike, SavingsTarget.goal(bike)),
+      (cushion, SavingsTarget.cushion),
+    ])
+      savingsOf(
+        id,
+        savings,
+        isCushion: id == cushion,
+        accumulated: server.savedIn(target) / 100,
+      ),
+  ], reserve: reserve);
+
+  return (
+    card: card,
+    cash: cash,
+    savings: savings,
+    trip: trip,
+    bike: bike,
+    cushion: cushion,
+  );
+}
+
+/// A transfer of [minor] from the card to the savings for [assignment].
+(String, String) addSaved(
+  AppHarness app,
+  PlanIds ids,
+  Assignment? assignment, {
+  int minor = 10000,
+  Map<String, Object?> debit = const {},
+  Map<String, Object?> credit = const {},
+}) {
+  final server = app.server;
+  final from = server.addTransaction(ids.card, -minor, columns: debit);
+  final to = server.addTransaction(ids.savings, minor, columns: credit);
+  final transfer = server.addTransfer(from, assignment ?? const OwnTransfer());
+  server.transfers[transfer]!
+    ..['credit_tx'] = to
+    ..['assignment'] = assignment?.toJson();
+  server.transactions[to]!['transfer_id'] = transfer;
+  server.change();
+
+  return (from, to);
+}
+
+/// 100 of the trip, or shared out between it and the bike.
+ToSavings savedFor(PlanIds ids, [num trip = 100, num bike = 0]) => ToSavings([
+  Split(SavingsTarget.goal(ids.trip), euros(trip)),
+  if (bike > 0) Split(SavingsTarget.goal(ids.bike), euros(bike)),
+], from: MoneyOrigin.own);

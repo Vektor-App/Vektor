@@ -2083,7 +2083,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get historyAccountGone => 'Этого счёта больше нет';
 
   @override
-  String get historyAccountGoneText => 'Он удалён или в архиве.';
+  String get historyAccountGoneText => 'Он удалён.';
 
   @override
   String get transactionUnknown => 'Не учтено';
@@ -2154,14 +2154,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transactionLocked => 'Её нельзя изменить или удалить';
 
   @override
-  String get transactionLockedText =>
-      'Это можно только с тем, что введено вручную.';
-
-  @override
-  String get transactionLockedUnknown =>
-      'Это разница между остатком и тем, что насчитало приложение.';
-
-  @override
   String get entryAccountGone => 'Этот счёт удалён или в архиве.';
 
   @override
@@ -2174,34 +2166,147 @@ class AppLocalizationsRu extends AppLocalizations {
   String get historyNotLoadedText => 'Они появятся, как только будет связь.';
 
   @override
-  String get transactionLockedHold => 'Банк ещё не провёл её.';
-
-  @override
   String get transactionLockedPayout => 'Это выплата: от неё считается план.';
-
-  @override
-  String get transactionLockedPayoutOpen =>
-      'Это выплата этого периода. Сумму и операцию исправляют на её странице.';
 
   @override
   String get transactionLockedPayoutClosed =>
       'Это выплата закрытого периода: исправить её уже нельзя.';
 
   @override
-  String get transactionLockedPayment =>
-      'Это оплаченный платёж. Сначала измените, что это было: платёж тогда станет неоплаченным.';
-
-  @override
-  String get transactionLockedTransfer =>
-      'Это одна сторона перевода между вашими счетами.';
-
-  @override
-  String get transactionLockedMerged =>
-      'С ней объединены другие записи. Сначала разъедините их выше.';
-
-  @override
   String get transactionLockedOther =>
-      'Это можно только с повседневными, с «другое крупное», с «другой доход» и с теми, что ждут разбора. Сначала измените, что это было.';
+      'Эта версия приложения не умеет её исправлять.';
+
+  @override
+  String get correctLockedHold =>
+      'Банк ещё не провёл её или вторую сторону, поэтому сумма и дата могут измениться. Если банк её отменил, удалите её.';
+
+  @override
+  String get correctLockedUnknown =>
+      'Это разница между остатком и тем, что насчитало приложение: сумму и дату задаёт остаток.';
+
+  @override
+  String get payoutLockedTitle => 'Эту операцию нельзя удалить';
+
+  @override
+  String get payoutLockedText =>
+      'Она привязана к подтверждённой выплате. Сначала исправьте выплату или замените операцию поступления.';
+
+  @override
+  String get transactionCovered => 'Чем покрыта';
+
+  @override
+  String correctBothSides(String account) {
+    return 'Сумма и дата меняются у обеих сторон перевода, счёт — только у этой: $account.';
+  }
+
+  @override
+  String correctDayBothSides(String account) {
+    return 'Дата меняется у обеих сторон перевода, счёт — только у этой: $account.';
+  }
+
+  @override
+  String get correctAccountFixed =>
+      'Счёт остаётся: на нём накопления этой операции.';
+
+  @override
+  String get correctSplitFixed =>
+      'Сумма разложена по нескольким целям. Чтобы исправить её, сначала отмените назначение.';
+
+  @override
+  String get correctUnknownFixed => 'Дата и счёт остаются: их задаёт остаток.';
+
+  @override
+  String get correctPayoutNote =>
+      'Выплата получит ту же сумму, от неё считается план. Дата и счёт остаются.';
+
+  @override
+  String get correctPayoutClosed =>
+      'Период этой выплаты закрыт. Сумма остаётся как есть.';
+
+  @override
+  String get correctAllRecords =>
+      'Она сложена из нескольких записей, изменятся все. Чтобы исправить одну, сначала разъедините их.';
+
+  @override
+  String get correctCheck =>
+      'Проверьте, что изменится, и нажмите кнопку ещё раз.';
+
+  @override
+  String effectSpent(String name) {
+    return '$name: потрачено';
+  }
+
+  @override
+  String get effectPayout => 'Выплата';
+
+  @override
+  String get effectLineLeft => 'Люди и непредвиденное: осталось';
+
+  @override
+  String effectUnpaid(String name) {
+    return '$name: платёж снова станет неоплаченным.';
+  }
+
+  @override
+  String effectStaysPaid(String name) {
+    return '$name: платёж останется оплаченным, его период закрыт.';
+  }
+
+  @override
+  String get effectReserveClosed =>
+      'Закрытый период остаётся как есть. То, чем в нём покрыт этот расход, исправится в резерве сейчас.';
+
+  @override
+  String effectEveryday(String amount) {
+    return '$amount станет повседневной тратой.';
+  }
+
+  @override
+  String get deleteHold => 'Она будет считаться отменённой банком.';
+
+  @override
+  String get deleteHoldSide =>
+      'Удалится только эта сторона, как отменённая банком. Вторая останется и будет ждать в разборе.';
+
+  @override
+  String get deletePostedSide =>
+      'Удалится только эта сторона. Вторая, которую банк ещё не провёл, останется сама по себе.';
+
+  @override
+  String get deleteHoldSaved =>
+      'Если её деньги отложены или взяты из накоплений, сначала отмените назначение.';
+
+  @override
+  String get deleteUnknown =>
+      'Она станет повседневной, и о ней больше не спросят.';
+
+  @override
+  String deleteJoined(int count) {
+    return 'Объединённых записей: $count';
+  }
+
+  @override
+  String get deleteJoinedText =>
+      'Если объединили по ошибке, разъедините: останутся все операции, снова объединить их будет нельзя. «Удалить» удалит все записи.';
+
+  @override
+  String duplicateSeparateOf(String record) {
+    return 'Разъединить: $record';
+  }
+
+  @override
+  String get assignCancelled => 'Назначение отменено';
+
+  @override
+  String historyTied(String amount) {
+    return 'К этому счёту привязано $amount.';
+  }
+
+  @override
+  String get historyArchived => 'Не участвует в расчётах';
+
+  @override
+  String get historyArchivedText => 'Счёт в архиве. История остаётся.';
 
   @override
   String get transactionWrongExpense =>
@@ -2238,14 +2343,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transferLocked => 'Её нельзя изменить';
-
-  @override
-  String get transferLockedText =>
-      'Склеены сами: одна сумма ушла с одного вашего счёта и пришла на другой в пределах трёх дней. Если это разные операции, удалите и введите обе заново с той же суммой и датой. Если ошибка в сумме или счёте, удалите и запишите перевод заново.';
-
-  @override
-  String get transferLockedAlone =>
-      'Это одна сторона перевода между вашими счетами. Если в ней ошибка, удалите её и введите правильно.';
 
   @override
   String get transferName => 'Перевод';
@@ -3204,16 +3301,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get originChange => 'Изменить источник';
 
   @override
-  String get depositLocked => 'Сумму и дату изменить нельзя';
-
-  @override
   String reviewDoneSetAside(String amount, String name) {
     return '$amount: отложено, $name';
   }
-
-  @override
-  String get transactionOutsideLocked =>
-      'Деньги отложены. Если в операции ошибка, удалите её и введите правильно.';
 
   @override
   String get transactionOutside => 'деньги извне';
@@ -4427,10 +4517,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get spentChange => 'Изменить, откуда деньги';
-
-  @override
-  String get spentLocked =>
-      'Чтобы исправить сумму, дату или счёт, удалите её и запишите снова.';
 
   @override
   String get reviewSavedFor =>

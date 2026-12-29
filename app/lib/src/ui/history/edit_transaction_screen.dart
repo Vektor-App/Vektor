@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
+import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
@@ -13,15 +14,24 @@ import '../done_message.dart';
 import '../entry/closed_period.dart';
 import '../entry/entry_builder.dart';
 import '../entry/moment_field.dart';
+import '../feed/can_spend.dart';
+import '../feed/feed_builder.dart';
 import '../money_text.dart';
+import '../payout/payout_data_builder.dart';
+import '../plan/date_field.dart';
+import '../plan/reason_field.dart';
+import '../savings/savings_used.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'balance_effect.dart';
+import 'correction_effect.dart';
 import 'delete_transaction_screen.dart';
 import 'transaction_gone.dart';
+import 'transaction_summary.dart';
 import 'transaction_text.dart';
 
 /// Corrects a transaction. Only what was changed here is sent, so a change of
@@ -32,6 +42,7 @@ class EditTransactionScreen extends StatefulWidget {
     required this.currency,
     required this.timeZone,
     required this.transaction,
+    this.otherSide,
     this.canDelete = false,
     super.key,
   });
@@ -47,6 +58,9 @@ class EditTransactionScreen extends StatefulWidget {
   /// One that can be corrected, as it was when the screen was opened.
   final AccountTransaction transaction;
 
+  /// Of a transfer, which is corrected as a whole.
+  final AccountTransaction? otherSide;
+
   /// Where it was opened from has no "Delete".
   final bool canDelete;
 
@@ -56,13 +70,13 @@ class EditTransactionScreen extends StatefulWidget {
 
 class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late final _was = Money(widget.transaction.minor, widget.currency);
-  late final _wasAt = inTimeZone(
-    widget.transaction.occurredAt!,
-    widget.timeZone,
-  );
+  late final _wasAt = momentOf(widget.transaction, widget.timeZone);
   late final _amount = TextEditingController(
     text: moneyInputText(context, _positive(_was)),
   );
+
+  /// Of a payout.
+  final _reason = TextEditingController();
 
   /// Null until another one is chosen.
   Account? _account;
@@ -73,10 +87,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   @override
   void dispose() {
     _amount.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
-  Future<void> _handleDelete(AccountTransaction current) async {
+  Future<void> _handleDelete(
+    AccountTransaction current,
+    AccountTransaction? otherSide,
+  ) async {
     final EditTransactionScreen(:data, :currency, :timeZone) = widget;
     final isDeleted = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
@@ -85,6 +103,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           currency: currency,
           timeZone: timeZone,
           transaction: current,
+          otherSide: otherSide,
         ),
       ),
     );
@@ -94,32 +113,85 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     }
   }
 
+  /// Null: another try can help.
+  Widget? _refusal(AppLocalizations texts, FeedData shown, DomainError error) {
+    Widget block(String title, String text) => Semantics(
+      liveRegion: true,
+      child: WarningBlock(tone: Tone.bad, title: title, text: text),
+    );
+
+    return switch (error.code) {
+      DomainErrorCode.notFound => block(
+        texts.transactionNotSaved,
+        texts.transactionNotSavedText,
+      ),
+      DomainErrorCode.savingsUsed => SavingsUsedBlock(
+        data: widget.data,
+        ids: error.params['list'],
+        savings: shown.feed?.savings,
+      ),
+      DomainErrorCode.splitMismatch => block(
+        texts.transactionNotSaved,
+        texts.correctSplitFixed,
+      ),
+      DomainErrorCode.closedPeriodsNotRewritten => block(
+        texts.planClosed,
+        texts.correctPayoutClosed,
+      ),
+      DomainErrorCode.payoutLinked => block(
+        texts.transactionNotSaved,
+        texts.payoutLockedText,
+      ),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final EditTransactionScreen(:data, :transaction) = widget;
 
-    return StreamBuilder(
-      stream: data.transactions,
-      builder: (context, all) {
-        final list = all.data;
+    return PayoutDataBuilder(
+      data: data,
+      timeZone: widget.timeZone,
+      builder: (context, records) {
+        final list = records?.transactions;
         final current = list
             ?.where((other) => other.id == transaction.id)
             .firstOrNull;
 
         return list != null && current == null
             ? TransactionGone(title: texts.transactionEdit)
-            : _buildForm(context, current ?? transaction);
+            : _buildForm(
+                context,
+                records,
+                current ?? transaction,
+                current?.otherSideIn(list!) ?? widget.otherSide,
+              );
       },
     );
   }
 
   /// Another device can have changed [current] since the screen was opened.
-  Widget _buildForm(BuildContext context, AccountTransaction current) {
+  Widget _buildForm(
+    BuildContext context,
+    PayoutData? records,
+    AccountTransaction current,
+    AccountTransaction? otherSide,
+  ) {
     final texts = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final note = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurfaceVariant);
     final EditTransactionScreen(:data, :currency, :timeZone, :transaction) =
         widget;
+    final transfer = transferOf(records?.transfers ?? const [], current);
+    final purpose = transfer?.assignment ?? current.assignment;
+    final isPayout = purpose is Payout;
+    final hasOnlyAmount =
+        current.correctable(otherSide, purpose) == Correctable.amount;
+    // Only the user knows which part is another one.
+    final isShared = purpose is ToSavings && purpose.splits.length > 1;
 
     return EntryBuilder(
       data: data,
@@ -147,34 +219,86 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             _account != null &&
             (account.id != current.accountId ||
                 account.id != transaction.accountId);
-        final now = placeOf(current, currency);
-        final nowAt = inTimeZone(now.at, timeZone);
         final isChanged = amount != _was || hasMoved || isOtherAccount;
+        final reason = _reason.text.trim();
+        final sides = [current, ?otherSide];
+
+        TransactionPlace nextOf(AccountTransaction side) {
+          final place = placeOf(side, currency, timeZone);
+          final isThis = side.id == current.id;
+          final minor = amount == _was
+              ? place.amount.minor
+              : isThis
+              ? amount.minor
+              : -amount.minor;
+          // Each side keeps its own time with another day.
+          final hasNextTime = isOtherTime && side.occurredAt != null;
+
+          return (
+            accountId: isThis ? account.id : place.accountId,
+            amount: Money(minor, currency),
+            at: hasMoved
+                ? atClock(
+                    isOtherDay ? day : dayOf(place.at),
+                    timeZone,
+                    hour: hasNextTime ? time.hour : place.at.hour,
+                    minute: hasNextTime ? time.minute : place.at.minute,
+                  )
+                : place.at,
+            isHold: place.isHold,
+          );
+        }
+
+        final effect = records == null || !isChanged
+            ? noEffect
+            : correctionEffect(
+                context,
+                records,
+                timeZone: timeZone,
+                transaction: current,
+                otherSide: otherSide,
+                purpose: purpose,
+                amount: amount,
+                day: day,
+              );
+        final accounts = _accountsFor(shown, current, otherSide, transfer);
+        final missing = !hasAmount
+            ? texts.thresholdMissing
+            : isGone
+            ? texts.entryAccountMissing
+            : isFuture
+            ? texts.entryFutureMissing
+            : !isChanged
+            ? texts.planUnchanged
+            : isPayout && reason.isEmpty
+            ? texts.planReasonMissing
+            : effect.used.isNotEmpty
+            ? texts.savingsUsed
+            : null;
 
         return CommandForm(
           data: data,
-          command: !hasAmount || isGone || isFuture || !isChanged
+          command: missing != null
               ? null
               : (id) => EditTransaction(
                   id,
                   transactionId: transaction.id,
+                  otherSideId: otherSide?.id,
                   amount: amount == _was ? null : amount,
                   date: isOtherDay ? day : null,
                   time: isOtherTime ? time : null,
                   accountId: isOtherAccount ? account.id : null,
+                  reason: isPayout ? reason : null,
                 ),
-          missing: !hasAmount
-              ? texts.thresholdMissing
-              : isGone
-              ? texts.entryAccountMissing
-              : isFuture
-              ? texts.entryFutureMissing
-              : !isChanged
-              ? texts.planUnchanged
-              : null,
+          missing: missing,
           header: (_) => BackHeader(
             title: texts.transactionEdit,
-            subtitle: transactionName(texts, transaction),
+            subtitle: transactionName(
+              texts,
+              current,
+              otherAccount: otherAccountName(current, sides, shown.accounts),
+              purpose: purpose,
+            ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
           label: texts.save,
@@ -184,80 +308,146 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           secondary: !widget.canDelete
               ? null
               : ({required mayBeApplied}) => TextButton(
-                  onPressed: mayBeApplied ? null : () => _handleDelete(current),
+                  onPressed: mayBeApplied
+                      ? null
+                      : () => _handleDelete(current, otherSide),
                   style: controlStyle(scheme, content: scheme.error),
                   child: Text(texts.deleteAction),
                 ),
-          finalRefusal: (error) => error.code != DomainErrorCode.notFound
-              ? null
-              : Semantics(
+          fieldErrors: {
+            'otherSideId': texts.transferChanged,
+            'reason': texts.planReasonRefused,
+          },
+          finalRefusal: (error) => _refusal(texts, shown, error),
+          builder: (errorOf, _) => [
+            if (errorOf('otherSideId') != null ||
+                otherSide?.id != widget.otherSide?.id)
+              SeenWhole(
+                child: Semantics(
                   liveRegion: true,
                   child: WarningBlock(
-                    tone: Tone.bad,
-                    title: texts.transactionNotSaved,
-                    text: texts.transactionNotSavedText,
+                    tone: Tone.warn,
+                    title: texts.transferChanged,
+                    text: texts.correctCheck,
                   ),
                 ),
-          builder: (_, _) => [
-            SunBlock(
-              child: AmountField(
-                label: texts.entryAmount,
-                controller: _amount,
+              ),
+            if (isShared) ...[
+              TransactionSummary(
+                transaction: current,
+                accountName: account.name,
+                otherAccount: otherAccountName(current, sides, shown.accounts),
+                purpose: purpose,
                 currency: currency,
-                isLarge: true,
-                hint: amount == _was
-                    ? null
-                    : texts.transactionWas(moneyText(context, _positive(_was))),
-                // It only closes the keyboard, which covers what will change.
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() {}),
+                now: shown.now,
+                timeZone: timeZone,
               ),
-            ),
-            Text(
-              _was.isNegative
-                  ? texts.transactionWrongExpense
-                  : texts.transactionWrongIncome,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
-                children: [
-                  AccountField(
-                    accounts: shown.accounts,
-                    value: account,
-                    error: isGone ? texts.entryAccountGone : null,
-                    onChanged: (account) => setState(() => _account = account),
-                  ),
-                  MomentField(
-                    moment: _moment,
-                    now: shown.now,
-                    timeZone: timeZone,
-                    isFuture: isFuture,
-                    onChanged: (moment) => setState(() => _moment = moment),
-                  ),
-                ],
+              Text(texts.correctSplitFixed, style: note),
+            ] else
+              SunBlock(
+                child: AmountField(
+                  label: texts.entryAmount,
+                  controller: _amount,
+                  currency: currency,
+                  isLarge: true,
+                  hint: amount == _was
+                      ? null
+                      : texts.transactionWas(
+                          moneyText(context, _positive(_was)),
+                        ),
+                  // It only closes the keyboard, which covers what will change.
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
-            ),
+            for (final text in [
+              if (isPayout)
+                texts.correctPayoutNote
+              else if (otherSide != null)
+                isShared
+                    ? texts.correctDayBothSides(account.name)
+                    : texts.correctBothSides(account.name)
+              else if (!isShared)
+                _was.isNegative
+                    ? texts.transactionWrongExpense
+                    : texts.transactionWrongIncome,
+              if (hasOnlyAmount && !isPayout) texts.correctUnknownFixed,
+              if (sides.any((side) => side.isMerged)) texts.correctAllRecords,
+            ])
+              Text(text, style: note),
+            if (isPayout)
+              AppCard(
+                child: ReasonField(
+                  controller: _reason,
+                  error: errorOf('reason'),
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            if (!hasOnlyAmount)
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    if (accounts == null) ...[
+                      EndLine(
+                        label: texts.entryAccount,
+                        style: Theme.of(context).textTheme.bodyMedium!,
+                        end: Text(
+                          account.name,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                      Text(texts.correctAccountFixed, style: note),
+                    ] else
+                      AccountField(
+                        accounts: accounts,
+                        value: account,
+                        error: isGone ? texts.entryAccountGone : null,
+                        onChanged: (account) =>
+                            setState(() => _account = account),
+                      ),
+                    if (current.occurredAt == null)
+                      DateField(
+                        label: texts.entryWhen,
+                        value: day,
+                        today: dayOf(shown.now),
+                        error: isFuture ? texts.entryFuture : null,
+                        onChanged: (day) => setState(
+                          () => _moment = atClock(
+                            day,
+                            timeZone,
+                            hour: 0,
+                            minute: 0,
+                          ),
+                        ),
+                      )
+                    else
+                      MomentField(
+                        moment: _moment,
+                        now: shown.now,
+                        timeZone: timeZone,
+                        isFuture: isFuture,
+                        onChanged: (moment) => setState(() => _moment = moment),
+                      ),
+                  ],
+                ),
+              ),
+            if (effect.used.isNotEmpty)
+              SavingsUsedBlock(
+                data: data,
+                ids: effect.used,
+                savings: shown.feed?.savings,
+              ),
             if (isChanged && !isFuture && !isGone)
               BalanceEffect(
                 shown: shown,
                 timeZone: timeZone,
-                was: [now],
-                becomes: (
-                  accountId: account.id,
-                  amount: amount == _was ? now.amount : amount,
-                  at: hasMoved
-                      ? atClock(
-                          isOtherDay ? day : dayOf(nowAt),
-                          timeZone,
-                          hour: isOtherTime ? time.hour : nowAt.hour,
-                          minute: isOtherTime ? time.minute : nowAt.minute,
-                        )
-                      : now.at,
-                ),
+                was: [
+                  for (final side in sides) placeOf(side, currency, timeZone),
+                ],
+                becomes: [for (final side in sides) nextOf(side)],
+                effect: effect,
               ),
             if (isInClosedPeriod(shown.feed, dayOf(_wasAt)) ||
                 isInClosedPeriod(shown.feed, day))
@@ -267,6 +457,43 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       },
     );
   }
+}
+
+/// Where the transaction can be. Null: its savings are on its account, so it
+/// stays there.
+List<Account>? _accountsFor(
+  FeedData shown,
+  AccountTransaction transaction,
+  AccountTransaction? otherSide,
+  Transfer? transfer,
+) {
+  final targets = switch (transfer?.assignment) {
+    ToSavings(:final splits) => [for (final split in splits) split.target],
+    FromGoal(:final goalId) => [SavingsTarget.goal(goalId)],
+    FromCushion() => [SavingsTarget.cushion],
+    _ => const <SavingsTarget>[],
+  };
+  final savings = shown.feed?.savings ?? const <SavingsView>[];
+  if (savings.any(
+    (view) =>
+        view.accountId == transaction.accountId &&
+        targets.contains(view.target),
+  )) {
+    return null;
+  }
+
+  final own = shown.accounts
+      .where((account) => account.id == transaction.accountId)
+      .firstOrNull;
+
+  return [
+    for (final account in shown.accounts)
+      if (account.id != otherSide?.accountId &&
+          account.id != transfer?.otherAccountId &&
+          // The amount stays in its currency.
+          (own == null || account.isPrimary == own.isPrimary))
+        account,
+  ];
 }
 
 Money _positive(Money money) =>

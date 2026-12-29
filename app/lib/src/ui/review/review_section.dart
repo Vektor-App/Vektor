@@ -309,7 +309,10 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     );
   }
 
-  void _handleEdit(AccountTransaction transaction) {
+  void _handleEdit(
+    AccountTransaction transaction,
+    AccountTransaction? otherSide,
+  ) {
     final ReviewSection(:data, :currency, :timeZone) = widget;
 
     Navigator.of(context).push(
@@ -319,6 +322,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           currency: currency,
           timeZone: timeZone,
           transaction: transaction,
+          otherSide: otherSide,
           canDelete: true,
         ),
       ),
@@ -664,9 +668,14 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                       : null,
                   takeFocus: takeFocus,
                 ),
-                onEdit: transaction.canBeCorrected
-                    ? () => _handleEdit(transaction)
-                    : null,
+                onEdit:
+                    transaction.correctable(
+                          subject.otherSide,
+                          subject.purpose,
+                        ) ==
+                        Correctable.nothing
+                    ? null
+                    : () => _handleEdit(transaction, subject.otherSide),
                 isSavedFor: saved != null,
                 sorted: sorted,
                 late: late,
@@ -837,7 +846,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
       if (debit != null && canBeTaken(debit, purpose, savings))
         step(openWholeSpend, texts.entryFromPot),
       if (!isWhole) step(openAssign, texts.assignElse),
-      if (otherSide != null && transaction.canDeleteTransfer(otherSide))
+      if (otherSide != null)
         (
           label: texts.reviewSeparate,
           onPressed: () => _handleSeparate(transaction, otherSide),

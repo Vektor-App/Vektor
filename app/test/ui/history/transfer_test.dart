@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
+import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -171,7 +172,7 @@ void main() {
     });
   });
 
-  testApp('S-7g one with a side of the bank can only stay a transfer', (
+  testApp('S-7g also one with a side of the bank can be two', (
     tester,
     app,
   ) async {
@@ -180,7 +181,37 @@ void main() {
     await app.waitFor(route('Card', 'Pillow'));
 
     expect(find.text('Keep as a transfer'), findsOneWidget);
-    expect(find.text('They are different transactions'), findsNothing);
+    expect(find.text('They are different transactions'), findsOneWidget);
+  });
+
+  testApp('UC-25: a transfer in the review is edited as a whole', (
+    tester,
+    app,
+  ) async {
+    final (debit, credit) = await addWaiting(app);
+    await openReviewTab(app);
+    await app.waitFor(route('Card', 'Pillow'));
+
+    await app.tap(find.text('Edit'));
+    await app.waitFor(find.byType(EditTransactionScreen));
+    await app.waitFor(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The transfer was changed on another device'),
+      findsNothing,
+    );
+    await tester.enterText(find.byType(TextField).first, '7');
+    await app.submit();
+    await app.waitUntil(() => app.server.applied.isNotEmpty);
+
+    expect(
+      app.server.applied.single['payload'],
+      containsPair('otherSideId', credit),
+    );
+    expect(
+      app.server.applied.single['payload'],
+      containsPair('transactionId', debit),
+    );
   });
 
   for (final (name, language, size, textScale, brightness) in historyLooks) {

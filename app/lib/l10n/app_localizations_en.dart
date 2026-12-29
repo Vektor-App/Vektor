@@ -2087,7 +2087,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyAccountGone => 'This account is not here any more';
 
   @override
-  String get historyAccountGoneText => 'It was deleted or archived.';
+  String get historyAccountGoneText => 'It was deleted.';
 
   @override
   String get transactionUnknown => 'Not accounted for';
@@ -2158,14 +2158,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionLocked => 'It cannot be edited or deleted';
 
   @override
-  String get transactionLockedText =>
-      'That is only for what was entered by hand.';
-
-  @override
-  String get transactionLockedUnknown =>
-      'It is the difference between a balance and what the app had counted.';
-
-  @override
   String get entryAccountGone => 'This account was deleted or archived.';
 
   @override
@@ -2179,35 +2171,150 @@ class AppLocalizationsEn extends AppLocalizations {
       'They appear as soon as there is a connection.';
 
   @override
-  String get transactionLockedHold => 'The bank has not posted it yet.';
-
-  @override
   String get transactionLockedPayout =>
       'It is a payout: the plan is counted from it.';
-
-  @override
-  String get transactionLockedPayoutOpen =>
-      'It is the payout of this period. Its amount and its transaction are corrected on its page.';
 
   @override
   String get transactionLockedPayoutClosed =>
       'It is the payout of a closed period: it cannot be corrected any more.';
 
   @override
-  String get transactionLockedPayment =>
-      'It is a paid payment. Change what it was first: the payment becomes unpaid then.';
-
-  @override
-  String get transactionLockedTransfer =>
-      'It is one side of a transfer between your accounts.';
-
-  @override
-  String get transactionLockedMerged =>
-      'Other records are joined with it. First take them apart above.';
-
-  @override
   String get transactionLockedOther =>
-      'That is only for what is everyday, \"other large\", \"other income\" or still to review. Change what it was first.';
+      'This version of the app cannot correct it.';
+
+  @override
+  String get correctLockedHold =>
+      'The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.';
+
+  @override
+  String get correctLockedUnknown =>
+      'It is the difference between a balance and what the app has counted: its amount and day are those of the balance.';
+
+  @override
+  String get payoutLockedTitle => 'This transaction cannot be deleted';
+
+  @override
+  String get payoutLockedText =>
+      'It is linked to a confirmed payout. First correct the payout or replace the inflow transaction.';
+
+  @override
+  String get transactionCovered => 'Covered';
+
+  @override
+  String correctBothSides(String account) {
+    return 'The amount and the day change on both sides of the transfer, the account only on this one: $account.';
+  }
+
+  @override
+  String correctDayBothSides(String account) {
+    return 'The day changes on both sides of the transfer, the account only on this one: $account.';
+  }
+
+  @override
+  String get correctAccountFixed =>
+      'The account stays: the savings of this transaction are on it.';
+
+  @override
+  String get correctSplitFixed =>
+      'The amount is shared out between several goals. To correct it, cancel the assignment first.';
+
+  @override
+  String get correctUnknownFixed =>
+      'The day and the account stay: they are those of the balance.';
+
+  @override
+  String get correctPayoutNote =>
+      'The payout gets the same amount, and the plan is counted from it. The day and the account stay.';
+
+  @override
+  String get correctPayoutClosed =>
+      'The period of this payout is closed. The amount stays as it is.';
+
+  @override
+  String get correctAllRecords =>
+      'It is made of several records, all of them change. To correct only one, take them apart first.';
+
+  @override
+  String get correctCheck =>
+      'Check what will change and press the button again.';
+
+  @override
+  String effectSpent(String name) {
+    return '$name: spent';
+  }
+
+  @override
+  String get effectPayout => 'Payout';
+
+  @override
+  String get effectLineLeft => 'People, unexpected: left';
+
+  @override
+  String effectUnpaid(String name) {
+    return '$name: the payment will be unpaid again.';
+  }
+
+  @override
+  String effectStaysPaid(String name) {
+    return '$name: the payment stays paid, its period is closed.';
+  }
+
+  @override
+  String get effectReserveClosed =>
+      'The closed period stays as it is. What was covered of this expense in it is corrected in the reserve now.';
+
+  @override
+  String effectEveryday(String amount) {
+    return '$amount will count as everyday spending.';
+  }
+
+  @override
+  String get deleteHold => 'It will count as cancelled by the bank.';
+
+  @override
+  String get deleteHoldSide =>
+      'Only this side is deleted, as cancelled by the bank. The other one stays and waits in \"Review\".';
+
+  @override
+  String get deletePostedSide =>
+      'Only this side is deleted. The other one, which the bank has not posted yet, stays by itself.';
+
+  @override
+  String get deleteHoldSaved =>
+      'If its money is set aside or spent from the savings, cancel the assignment first.';
+
+  @override
+  String get deleteUnknown =>
+      'It counts as everyday then, and you are not asked about it again.';
+
+  @override
+  String deleteJoined(int count) {
+    return 'It is merged from $count records';
+  }
+
+  @override
+  String get deleteJoinedText =>
+      'If the merge was a mistake, take it apart: every transaction stays, and the same ones are not merged again. “Delete” deletes all the records.';
+
+  @override
+  String duplicateSeparateOf(String record) {
+    return 'Take apart: $record';
+  }
+
+  @override
+  String get assignCancelled => 'The assignment is cancelled';
+
+  @override
+  String historyTied(String amount) {
+    return '$amount is tied to this account.';
+  }
+
+  @override
+  String get historyArchived => 'Not part of any calculation';
+
+  @override
+  String get historyArchivedText =>
+      'The account is in the archive. The history stays.';
 
   @override
   String get transactionWrongExpense =>
@@ -2244,14 +2351,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferLocked => 'It cannot be edited';
-
-  @override
-  String get transferLockedText =>
-      'They were joined automatically: the same amount left one of your accounts and came to another one within three days. If they are different transactions, delete them and enter both again with the same amount and date. If the amount or an account is wrong, delete them and record the transfer again.';
-
-  @override
-  String get transferLockedAlone =>
-      'It is one side of a transfer between your accounts. If something is wrong, delete it and enter it correctly.';
 
   @override
   String get transferName => 'Transfer';
@@ -3216,16 +3315,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get originChange => 'Change the source';
 
   @override
-  String get depositLocked => 'The amount and the date cannot be changed';
-
-  @override
   String reviewDoneSetAside(String amount, String name) {
     return '$amount: set aside, $name';
   }
-
-  @override
-  String get transactionOutsideLocked =>
-      'It is set aside in your savings. If something is wrong, delete it and enter it correctly.';
 
   @override
   String get transactionOutside => 'money from outside';
@@ -4444,10 +4536,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get spentChange => 'Change where it came from';
-
-  @override
-  String get spentLocked =>
-      'To correct the amount, the date or the account, delete it and record it again.';
 
   @override
   String get reviewSavedFor =>

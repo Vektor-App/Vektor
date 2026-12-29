@@ -660,6 +660,27 @@ void main() {
         expect(await numbers(), (945, 55, 0));
       });
 
+      test('and the last word is of the line with its id, not of an entry of '
+          'the same amount', () async {
+        final entered = await enter(-45, '25 12:00');
+        final [first] = await import(statement([line(1, -45, 25, id: 'tx-1')]));
+        await enter(-50, '25 13:00');
+        final [last] = await import(statement([line(1, -50, 25, id: 'tx-1')]));
+
+        await send('deleteTransaction', {'transactionId': entered});
+
+        expect(
+          await server.rows('''
+            SELECT transaction_id::text, other_transaction_id::text
+            FROM review_items WHERE kind = 'duplicate' AND status = 'waiting'
+          '''),
+          [
+            [last, first],
+          ],
+        );
+        expect(await numbers(), (905, 95, 1));
+      });
+
       test('after it is corrected to another purchase', () async {
         final entered = await enter(-45, '25 12:00');
         await bring();
@@ -2940,6 +2961,28 @@ void main() {
       hasLength(maxWaitingCommands + 1),
     );
     expect(statuses.where((status) => status == 429), hasLength(2));
+  });
+
+  test('a preview is refused as well when too many commands wait', () async {
+    late final Future<List<Reply>> commands;
+
+    await whileLocked('anna', () async {
+      final sent = [
+        for (var i = 0; i < maxWaitingCommands + 2; i++)
+          server.command(token, 'updateSettings', {
+            'thresholds': {'primary': _money(200 + i)},
+          }),
+      ];
+      commands = sent.wait;
+      expect(await Future.any(sent), isError(429, 'loginBusy'));
+
+      expect(
+        await askPreview(statement([line(1, -45, 25)])),
+        isError(429, 'loginBusy'),
+      );
+    });
+
+    await commands;
   });
 
   test('S-16h: the sum of the lines has the limit of an amount', () async {

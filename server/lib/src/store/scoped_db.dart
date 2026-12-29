@@ -42,11 +42,12 @@ class ScopedDb {
       error = e;
     }
 
-    await _tx.execute(
-      error != null || isTrial
-          ? 'ROLLBACK TO SAVEPOINT attempt'
-          : 'RELEASE SAVEPOINT attempt',
-    );
+    if (error != null || isTrial) {
+      await _tx.execute('ROLLBACK TO SAVEPOINT attempt');
+    }
+
+    // It stays after a rollback, and one around it has the same name.
+    await _tx.execute('RELEASE SAVEPOINT attempt');
 
     return error;
   }

@@ -5,6 +5,7 @@ import 'package:vektor_server/src/engine/state_loader.dart';
 import 'package:vektor_server/src/ids.dart';
 import 'package:vektor_server/src/ledger/ingestor.dart';
 import 'package:vektor_server/src/store/command_store.dart';
+import 'package:vektor_server/src/store/duplicate_store.dart';
 import 'package:vektor_server/src/store/rev_notifier.dart';
 import 'package:vektor_server/src/store/scoped_db.dart';
 
@@ -1107,4 +1108,42 @@ void main() {
       }
     });
   });
+
+  for (final (inner, outer, stay) in [
+    (true, false, [3]),
+    (false, true, [0, 2, 3]),
+    (false, false, [3]),
+    (true, true, [0, 1, 2, 3]),
+  ]) {
+    test('an attempt in another one, $inner, in $outer: only what has worked '
+        'as a whole stays', () async {
+      await setUpUser();
+      const error = DomainError(DomainErrorCode.notFound);
+      final ids = [
+        for (var i = 0; i < 4; i++) await ingest(server.random.uuid()),
+      ];
+
+      await inTransaction((db) async {
+        final outerError = await db.attempt(() async {
+          await cancelHold(db, ids[0]);
+          final innerError = await db.attempt(() async {
+            await cancelHold(db, ids[1]);
+            if (!inner) throw error;
+          });
+          expect(innerError, inner ? null : error);
+          await cancelHold(db, ids[2]);
+          if (!outer) throw error;
+        });
+        expect(outerError, outer ? null : error);
+        await cancelHold(db, ids[3]);
+      });
+
+      final rows = await server.rows(
+        "SELECT id::text FROM transactions WHERE status = 'cancelled'",
+      );
+      expect([
+        for (final row in rows) row.single,
+      ], unorderedEquals([for (final i in stay) ids[i]]));
+    });
+  }
 }

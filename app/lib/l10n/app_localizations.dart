@@ -2016,7 +2016,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateMergedText.
   ///
   /// In en, this message translates to:
-  /// **'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.'**
+  /// **'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, and you will not be asked again.'**
   String get duplicateMergedText;
 
   /// No description provided for @duplicateSeparate.
@@ -2034,7 +2034,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateKeptText.
   ///
   /// In en, this message translates to:
-  /// **'Both count. Check what each of them was for. The second one: {name} ({date}).'**
+  /// **'Both count. The second one: {name} ({date}).'**
   String duplicateKeptText(String name, String date);
 
   /// No description provided for @duplicateKeptWaits.
@@ -2178,7 +2178,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinedText.
   ///
   /// In en, this message translates to:
-  /// **'It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.'**
+  /// **'It counts once. If you take it apart, both count, each for what it was before. If that is not possible any more, the second one waits in the review. They cannot be merged again.'**
   String get joinedText;
 
   /// No description provided for @joinedClosed.

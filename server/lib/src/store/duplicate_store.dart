@@ -84,6 +84,44 @@ Future<List<Duplicate>> findWaitingDuplicates(
   return rows.map(_duplicate).toList();
 }
 
+/// What the merge of [laterId] has done with the assignments: the purpose that
+/// waited with it, whether [firstId] has got one from it, and whether that has
+/// changed since. The changes of one command are up to the rev of its answer.
+Future<({Purpose? purpose, bool isGiven, bool isChanged})> findMerge(
+  ScopedDb db, {
+  required String laterId,
+  required String firstId,
+}) async {
+  final rows = await db.query(
+    r'''
+    WITH merge AS (
+      SELECT i.purpose, i.rev, (
+        SELECT min(rev) FROM applied_commands
+        WHERE user_id = $1::uuid AND rev >= i.rev
+      ) AS last_rev
+      FROM review_items i
+      WHERE i.user_id = $1::uuid AND i.transaction_id = $2::uuid
+        AND i.kind = 'duplicate' AND i.status = 'reviewed'
+      ORDER BY i.rev DESC LIMIT 1
+    )
+    SELECT purpose, coalesce(bool_or(h.rev <= last_rev), false),
+      coalesce(bool_or(h.rev > last_rev), false)
+    FROM merge LEFT JOIN transaction_history h
+      ON h.user_id = $1::uuid AND h.transaction_id = $3::uuid
+        AND h.field = 'assignment' AND h.rev > merge.rev
+    GROUP BY purpose
+    ''',
+    [db.userId.value, laterId, firstId],
+  );
+  final row = rows.firstOrNull;
+
+  return (
+    purpose: _purpose(row?[0]),
+    isGiven: row?[1] as bool? ?? false,
+    isChanged: row?[2] as bool? ?? false,
+  );
+}
+
 /// The transaction is there instead of [goneId]: the balances that had that one
 /// in their calculation have this one in it.
 Future<void> takePlace(ScopedDb db, String id, {required String goneId}) async {
@@ -115,14 +153,15 @@ Duplicate _duplicate(ResultRow row) => (
   status: row[1]! as String,
   laterId: row[2]! as String,
   firstId: row[3]! as String,
-  purpose: switch (row[4]) {
-    null => null,
-    final json => (
-      assignment: Assignment.fromJson((json as Map)['assignment']),
-      otherAccountId: json['otherAccountId'] as String?,
-    ),
-  },
+  purpose: _purpose(row[4]),
 );
+
+Purpose? _purpose(Object? json) => json == null
+    ? null
+    : (
+        assignment: Assignment.fromJson((json as Map)['assignment']),
+        otherAccountId: json['otherAccountId'] as String?,
+      );
 
 /// The user called the two different.
 Future<void> dismissPair(
@@ -179,6 +218,19 @@ Future<void> setMergedInto(ScopedDb db, String id, String? firstId) async {
     WHERE user_id = $1::uuid AND id = $2::uuid
     ''',
     [db.userId.value, id, firstId],
+  );
+  await db.record(Entity.transactions, id, ChangeOp.upsert);
+}
+
+/// As if the user had entered it for the review: also after it has waited as a
+/// possible duplicate it is not everyday.
+Future<void> setForReview(ScopedDb db, String id) async {
+  await db.query(
+    r'''
+    UPDATE transactions SET kind = 'large'
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id],
   );
   await db.record(Entity.transactions, id, ChangeOp.upsert);
 }

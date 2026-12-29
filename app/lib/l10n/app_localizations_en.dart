@@ -1220,7 +1220,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get duplicateMergedText =>
-      'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, you will not be asked again, and you have to check what each of them was for.';
+      'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, and you will not be asked again.';
 
   @override
   String get duplicateSeparate => 'Take apart';
@@ -1232,7 +1232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String duplicateKeptText(String name, String date) {
-    return 'Both count. Check what each of them was for. The second one: $name ($date).';
+    return 'Both count. The second one: $name ($date).';
   }
 
   @override
@@ -1337,7 +1337,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinedText =>
-      'It counts once. If you take it apart, both count, and they cannot be merged again. What it was for stays with the first record: check both.';
+      'It counts once. If you take it apart, both count, each for what it was before. If that is not possible any more, the second one waits in the review. They cannot be merged again.';
 
   @override
   String get joinedClosed =>

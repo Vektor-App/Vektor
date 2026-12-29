@@ -2016,7 +2016,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateMergedText.
   ///
   /// In en, this message translates to:
-  /// **'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, and you will not be asked again.'**
+  /// **'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, or the second one waits in the review. You will not be asked again.'**
   String get duplicateMergedText;
 
   /// No description provided for @duplicateSeparate.

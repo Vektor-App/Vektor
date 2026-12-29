@@ -1220,7 +1220,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get duplicateMergedText =>
-      'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, and you will not be asked again.';
+      'It counts once. If this is a mistake, take it apart here now, or later on the page of the transaction. Then both count, each for what it was before, or the second one waits in the review. You will not be asked again.';
 
   @override
   String get duplicateSeparate => 'Take apart';

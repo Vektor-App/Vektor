@@ -1807,6 +1807,30 @@ void main() {
         });
       }
 
+      test('the purpose stays when only the first one is of a closed '
+          'period', () async {
+        server.clock.advance(const Duration(days: 22));
+        final first = await notify(-25000, at: '2027-01-14 23:00');
+        final later = await enter(
+          -25000,
+          at: '2027-01-15 09:00',
+          assignment: _largeOther,
+        );
+        await resolve(later, 'merge');
+        await send('confirmPayout', {
+          'expectedDate': '2027-01-15',
+          'amount': _money(100000),
+          'actualDate': '2027-01-15',
+          'closingMarks': <Object>[],
+        });
+
+        await undo(later);
+
+        expect(await purposeOf(first), 'largeOther');
+        expect(await purposeOf(later), null);
+        expect(await large(), [later]);
+      });
+
       test('without a word of the merge nothing changes for the first '
           'one', () async {
         final first = await notify(-25000);

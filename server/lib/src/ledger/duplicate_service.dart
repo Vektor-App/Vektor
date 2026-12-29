@@ -98,6 +98,7 @@ class DuplicateService {
 
     final isAsked =
         merge.isGiven && merge.isChanged ||
+        merge.isGiven && await _isClosed(db, firstId) ||
         (merge.isGiven || merge.purpose != null) && await _isClosed(db, id) ||
         await db.attempt(() => takeApart(isAsked: false)) != null;
     if (isAsked) await takeApart(isAsked: true);

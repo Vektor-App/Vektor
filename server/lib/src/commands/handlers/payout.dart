@@ -542,14 +542,19 @@ class PayoutHandler implements CommandHandler {
 
     for (final CoveredExpense(:transactionId, :byLine, :byReserve)
         in reserve.expenses) {
-      final spent = state.byId[transactionId]!.amount;
+      final spent = -state.byId[transactionId]!.amount.minor;
+      final covered = (byLine + byReserve).minor;
 
-      await saveCovered(
+      await saveClosedExpense(
         db,
-        transactionId,
-        periodId: period.id,
-        amount: -spent.minor,
-        covered: (byLine + byReserve).minor,
+        ClosedExpense(
+          transactionId: transactionId,
+          periodId: period.id,
+          closedAmount: spent,
+          closedCovered: covered,
+          amount: spent,
+          covered: covered,
+        ),
       );
     }
   }

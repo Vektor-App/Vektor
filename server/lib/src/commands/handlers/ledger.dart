@@ -257,11 +257,12 @@ class LedgerHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.payoutLinked);
     }
 
-    await _assignments.remove(
-      db,
-      id,
-      isHold: sides.values.any((side) => side.isHold),
-    );
+    if (sides.length == 2 && sides.values.any((side) => side.isHold)) {
+      await _assignments.leaveTransfer(db, id);
+      sides.removeWhere((side, _) => side != id);
+    } else {
+      await _assignments.remove(db, id, isHold: sides[id]!.isHold);
+    }
 
     for (final MapEntry(key: side, value: transaction) in sides.entries) {
       if (transaction.isHold) {

@@ -134,14 +134,13 @@ class DuplicateService {
       throw const DomainError(DomainErrorCode.payoutLinked);
     }
 
-    // The other side of a transfer has moved its money.
-    if (!hold.isCounted ||
-        transfer != null && transfer.isWhole ||
-        !AssignmentService.canChange(assignment)) {
+    if (!hold.isCounted || !AssignmentService.canChange(assignment)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
-    if (transfer != null || assignment is PaymentPaid) {
+    if (transfer != null && transfer.isWhole) {
+      await _assignments.leaveTransfer(db, id);
+    } else if (transfer != null || assignment is PaymentPaid) {
       await _assignments.unassign(db, id);
     }
 

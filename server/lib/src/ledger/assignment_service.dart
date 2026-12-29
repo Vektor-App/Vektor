@@ -177,6 +177,35 @@ class AssignmentService {
     if (!isClosed) await deleteItemMarkOf(db, id);
   }
 
+  /// The transaction [id] is a hold or its other side is one, and it goes
+  /// without the other one, which moves its own money. That waits for the user
+  /// then, a hold only when it is large, as before the two were joined. What the
+  /// transfer has set aside or spent is taken back by the user first.
+  Future<void> leaveTransfer(ScopedDb db, String id) async {
+    final transfer = (await findTransferOf(db, id))!;
+    final was = transfer.assignment;
+
+    if (was is! OwnTransfer?) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    await deleteTransfer(db, transfer);
+    for (final side in transfer.sides) {
+      await _remember(db, side, was, null);
+    }
+
+    await resolveReviewItems(db, id);
+
+    final other = transfer.sides.firstWhere((side) => side != id);
+    final left = (await findTransaction(db, other))!;
+    final account = (await findAccount(db, left.accountId))!;
+    final role = CurrencyRole.values.byName(account.currencyRole);
+
+    if (!left.isHold || await isLarge(db, role, left.amount)) {
+      await putInReview(db, [other], newId: _random.uuid());
+    }
+  }
+
   /// Whether the transaction [id] can be on [accountId] with what it is for: a
   /// transfer keeps its two different accounts and that of its goals and the
   /// cushion, and the plan is in the primary currency.

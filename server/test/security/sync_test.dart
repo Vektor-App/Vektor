@@ -131,9 +131,10 @@ Future<List<(Entity, String)>> _addRows(
     ''',
     '''
     INSERT INTO covered_expenses
-      (user_id, transaction_id, period_id, amount, covered)
+      (user_id, transaction_id, period_id, closed_amount, closed_covered,
+        amount, covered)
     VALUES ('$user', '${ids[Entity.transactions]}', '${ids[Entity.periods]}',
-      1, 1)
+      1, 1, 1, 1)
     ''',
     '''
     INSERT INTO savings_events (user_id, id, target, kind, amount, was, became,

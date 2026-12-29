@@ -8,7 +8,8 @@ import '../store/settings_store.dart';
 
 /// What a closed period has covered of an expense "for people and the
 /// unexpected" changes with the expense, but not the period: the reserve does
-/// now (UC-25.5).
+/// now (UC-25.5). An expense that is again what it was when the period closed
+/// has again what it had then, so nothing is lost on the way there and back.
 class ReserveCorrector {
   ReserveCorrector(this._clock, this._random);
 
@@ -16,48 +17,84 @@ class ReserveCorrector {
   final RandomSource _random;
 
   Future<void> correct(ScopedDb db) async {
-    for (final (:transactionId, :was, :now) in await findChangedExpenses(db)) {
-      // In another period it is another expense.
-      final before = was?.periodId == now?.periodId ? was : null;
-      var covered = 0;
+    var returned = 0;
 
-      if (was != null && before == null) {
-        await _add(db, was.covered, periodId: was.periodId);
-      }
+    for (final (:transactionId, :periodId, :was, :now)
+        in await findChangedExpenses(db)) {
+      final reserve = await loadReserve(db);
+      final before =
+          was ??
+          ClosedExpense(
+            transactionId: transactionId,
+            periodId: periodId,
+            closedAmount: now,
+            closedCovered: min(now, reserve),
+            amount: 0,
+            covered: 0,
+          );
 
-      if (now case (:final periodId, :final amount)?) {
-        final more = amount - (before?.amount ?? 0);
-        final change = more > 0
-            ? min(more, await loadReserve(db))
-            : min(amount - before!.covered, 0);
+      returned += await _save(db, before, _follow(before, now, reserve));
+    }
 
-        covered = (before?.covered ?? 0) + change;
-        await _add(db, -change, periodId: periodId);
-      }
+    if (returned <= 0) return;
 
-      await saveCovered(
+    // What another one has got back was with these until now.
+    for (final was in await findShortExpenses(db)) {
+      final part = min(
+        min(was.amount, was.closedCovered) - was.covered,
+        min(returned, await loadReserve(db)),
+      );
+      returned += await _save(
         db,
-        transactionId,
-        periodId: now?.periodId,
-        amount: now?.amount ?? 0,
-        covered: covered,
+        was,
+        was.withPart(covered: was.covered + part),
       );
     }
   }
 
-  Future<void> _add(ScopedDb db, int minor, {required String periodId}) async {
-    if (minor == 0) return;
+  /// [was] with the amount [now], when there is [reserve]. What is added is
+  /// covered while there is something, and what was added last goes first.
+  static ClosedExpense _follow(ClosedExpense was, int now, int reserve) {
+    int coverable(int amount) => min(amount, was.closedCovered);
+    final more = max(coverable(now) - coverable(was.amount), 0);
+    final taken = min(more, reserve);
+    final covered = min(coverable(now), was.covered + taken);
 
-    final currency = currencies[(await loadSettings(db)).primaryCurrency]!;
+    final added = <(int, int)>[];
+    var left = max(now - was.closedAmount, 0);
 
-    await insertReserveEntry(
-      db,
-      id: _random.uuid(),
-      kind: 'correction',
-      amount: Money(minor, currency),
-      was: Money(await loadReserve(db), currency),
-      periodId: periodId,
-      at: _clock.now(),
-    );
+    for (final (amount, covered) in was.added) {
+      final part = min(amount, left);
+      if (part > 0) added.add((part, min(covered, part)));
+      left -= part;
+    }
+
+    if (left > 0) {
+      added.add((left, min(left, reserve - (covered - was.covered))));
+    }
+
+    return was.withPart(amount: now, covered: covered, added: added);
+  }
+
+  /// What the reserve has got back, below 0 when it has given something.
+  Future<int> _save(ScopedDb db, ClosedExpense was, ClosedExpense next) async {
+    await saveClosedExpense(db, next);
+    final change = was.coveredInAll - next.coveredInAll;
+
+    if (change != 0) {
+      final currency = currencies[(await loadSettings(db)).primaryCurrency]!;
+
+      await insertReserveEntry(
+        db,
+        id: _random.uuid(),
+        kind: 'correction',
+        amount: Money(change, currency),
+        was: Money(await loadReserve(db), currency),
+        periodId: next.periodId,
+        at: _clock.now(),
+      );
+    }
+
+    return change;
   }
 }

@@ -623,9 +623,9 @@ Future<void> deleteTransfer(ScopedDb db, StoredTransfer transfer) async {
 }
 
 /// The accounts and the days of the other sides of the transfers that the user
-/// has deleted, also with a hold as a side, by the amount and the day of the side
-/// of [accountId]. The same two transactions entered again are not a transfer:
-/// the user has seen that they were joined.
+/// has deleted, by the amount and the day of the side of [accountId]. The same two
+/// transactions entered again are not a transfer: the user has seen that they
+/// were joined.
 Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
   ScopedDb db, {
   required String accountId,
@@ -638,7 +638,7 @@ Future<Map<(int, LocalDate), Set<(String, LocalDate)>>> findKeptApart(
     JOIN transactions o ON o.user_id = t.user_id
       AND o.transfer_id = t.transfer_id AND o.id <> t.id
     WHERE t.user_id = $1::uuid AND t.account_id = $2::uuid
-      AND (t.deleted_at IS NOT NULL OR t.status = 'cancelled')
+      AND t.deleted_at IS NOT NULL
     ''',
     [db.userId.value, accountId],
   );

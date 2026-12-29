@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:math';
 
+import 'package:postgres/postgres.dart' show QueryMode;
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
 
@@ -56,6 +58,7 @@ class _Household {
   late final String cushion;
   late final String birthday;
   late final String rent;
+  late final String line;
   late final String payout;
   late final String inflow;
 
@@ -80,7 +83,7 @@ class _Household {
       for (final kind in ['usual', 'cautious'])
         kind: {'type': 'incomeAmount', 'value': _money(2000)},
     });
-    await add({'type': 'peopleLine', 'amount': _money(300)});
+    line = await add({'type': 'peopleLine', 'amount': _money(300)});
     trip = await add(_goal('Trip'), opening: 600);
     bike = await add(_goal('Bike'), opening: 50);
     cushion = await add({
@@ -357,7 +360,10 @@ class _Household {
       'bike': _eur(of(bike).accumulated),
       'cushion': _eur(of(cushion).accumulated),
       'cushionIs': of(cushion).status.name,
-      'eventSpent': _eur(events.single.spent!),
+      'eventSpent': events.fold<num>(
+        0,
+        (sum, event) => sum + _eur(event.spent!),
+      ),
       'rent': [for (final view in current.payments) view.mark.name],
       'line': _eur(current.reserve!.lineLeft),
       'reserve': _eur(current.reserve!.amount),
@@ -400,6 +406,13 @@ class _Household {
     'p.start_date::text FROM reserve_entries e '
     'JOIN periods p ON p.id = e.period_id '
     "JOIN users u ON u.id = e.user_id WHERE u.login = '$login' ORDER BY e.rev",
+  );
+
+  /// What each expense of a closed period has had, as `covered_expenses` has it.
+  Future<List<List<Object?>>> covered() => server.rows(
+    'SELECT transaction_id::text, period_id::text, closed_amount, '
+    'closed_covered, amount, covered, added '
+    'FROM covered_expenses ORDER BY transaction_id, period_id',
   );
 
   Future<List<List<Object?>>> closedPeriods() => server.rows(
@@ -788,6 +801,202 @@ void main() {
       expect(await home.reserveEntries(), hasLength(3));
     });
 
+    /// The line of 300 has covered 300 of it, later 500 went to the reserve.
+    late String other;
+
+    Future<void> partly() async {
+      home.given = 700;
+      await live([home]);
+      go('2027-03-15T12:00:00Z');
+      await home.pay('2027-03-15');
+      other = await home.record(-100, purpose: _people);
+      go('2027-04-15T12:00:00Z');
+      await home.pay('2027-04-15');
+      expect((await home.numbers())['reserve'], 500);
+    }
+
+    for (final (name, amounts, reserves) in [
+      ('one that takes all of the reserve', [7000, 700], [0, 500]),
+      ('more, with the reserve', [750, 700], [450, 500]),
+      ('less, which was not covered', [600, 700], [500, 500]),
+      ('less, which was covered', [100, 700], [700, 500]),
+      ('less of what was added', [7000, 900, 700], [0, 300, 500]),
+      ('by steps', [7000, 6500, 7100, 20, 800, 700], [0, 0, 0, 780, 400, 500]),
+    ]) {
+      test('is the same after an edit there and back: $name', () async {
+        await partly();
+        final before = await home.numbers();
+
+        for (final (i, euros) in amounts.indexed) {
+          await home.corrected((home.gift, null), to(-euros));
+          expect(
+            (await home.numbers())['reserve'],
+            reserves[i],
+            reason: '$euros',
+          );
+        }
+
+        expect(changed(before, await home.numbers()), isEmpty);
+      });
+    }
+
+    test('takes from the reserve again what is added again', () async {
+      await partly();
+      await home.corrected((home.gift, null), to(-7000));
+      go('2027-05-15T12:00:00Z');
+      await home.pay('2027-05-15');
+      expect((await home.numbers())['reserve'], 300);
+
+      // What was added last is what goes first.
+      await home.corrected((home.gift, null), to(-7100));
+      expect((await home.numbers())['reserve'], 200);
+      await home.corrected((home.gift, null), to(-7000));
+      expect((await home.numbers())['reserve'], 300);
+      await home.corrected((home.gift, null), to(-700));
+      expect((await home.numbers())['reserve'], 800);
+    });
+
+    test(
+      'gets what is missing from corrections, not from later periods',
+      () async {
+        await partly();
+        Future<Object?> reserve() async => (await home.numbers())['reserve'];
+        await home.send('assign', {
+          'transactionId': home.gift,
+          'assignment': _largeOther,
+        });
+        // It takes the 300 of the gift too, and keeps them.
+        await home.record(-1100, purpose: _people);
+        go('2027-05-15T12:00:00Z');
+        await home.pay('2027-05-15');
+        expect(await reserve(), 0);
+        await home.send('assign', {
+          'transactionId': home.gift,
+          'assignment': _people,
+        });
+
+        go('2027-06-15T12:00:00Z');
+        await home.pay('2027-06-15');
+        expect(await reserve(), 300);
+        await home.corrected((other, null), to(-101));
+        expect(await reserve(), 299);
+
+        await home.corrected((other, null));
+        expect(await reserve(), 299);
+        expect((await home.reserveEntries()).skip(5), [
+          ['correction', -1, 300, 299, '2027-03-15'],
+          ['correction', 101, 299, 400, '2027-03-15'],
+          ['correction', -101, 400, 299, '2027-01-15'],
+        ]);
+      },
+    );
+
+    test('takes its part along to another closed period', () async {
+      home.given = 700;
+      await live([home]);
+      final next = await home.record(-700, purpose: _people);
+      go('2027-03-15T12:00:00Z');
+      await home.pay('2027-03-15');
+      final before = await home.numbers();
+      expect(before['reserve'], 0);
+
+      for (final (id, days) in [
+        (home.gift, ['2027-02-16', '2027-01-15']),
+        (next, ['2027-01-16', '2027-02-20']),
+      ]) {
+        for (final day in days) {
+          await home.corrected((id, null), {'date': day});
+          expect(changed(before, await home.numbers()), isEmpty, reason: day);
+        }
+      }
+    });
+
+    test('is for something else, and for people again, when it was covered '
+        'partly', () async {
+      await partly();
+      final before = await home.numbers();
+
+      for (final purpose in [_largeOther, _people]) {
+        await home.send('assign', {
+          'transactionId': home.gift,
+          'assignment': purpose,
+        });
+        expect(
+          (await home.numbers())['reserve'],
+          purpose == _people ? 500 : 800,
+        );
+      }
+
+      expect(changed(before, await home.numbers()), isEmpty);
+    });
+
+    for (final seed in [1, 2, 3, 4]) {
+      test('is the same when all is as before again (seed $seed)', () async {
+        final random = Random(seed);
+        home.given = 1 + random.nextInt(300);
+        await live([home]);
+        final days = ['2027-01-20', '2027-02-14', '2027-02-16', '2027-02-19'];
+        final expenses = <(String, int, String)>[
+          for (var i = 0; i < 4; i++)
+            if ((1 + random.nextInt(300), days[random.nextInt(4)]) case (
+              final euros,
+              final day,
+            ))
+              (
+                await home.record(
+                  -euros,
+                  at: '${day}T11:00:00Z',
+                  purpose: _people,
+                ),
+                euros,
+                day,
+              ),
+        ];
+        // Some of them are covered by the line or the reserve, some are not.
+        go('2027-03-15T12:00:00Z');
+        await home.pay('2027-03-15');
+        final before = await home.numbers();
+        final closed = await home.closedPeriods();
+
+        for (var step = 0; step < 25; step++) {
+          final (id, _, _) = expenses[random.nextInt(expenses.length)];
+
+          switch (random.nextInt(4)) {
+            case 0:
+              await home.send('assign', {
+                'transactionId': id,
+                'assignment': random.nextBool() ? _largeOther : _people,
+              });
+            case 1:
+              await home.corrected(
+                (id, null),
+                {
+                  'date': random.nextInt(4) == 0
+                      ? '2027-03-15'
+                      : days[random.nextInt(4)],
+                },
+              );
+            default:
+              await home.corrected((
+                id,
+                null,
+              ), to(-(1 + random.nextInt(random.nextBool() ? 100 : 2000))));
+          }
+        }
+
+        for (final (id, euros, day) in expenses..shuffle(random)) {
+          await home.corrected((id, null), {...to(-euros), 'date': day});
+          await home.send('assign', {
+            'transactionId': id,
+            'assignment': _people,
+          });
+        }
+
+        expect(changed(before, await home.numbers()), isEmpty);
+        expect(await home.closedPeriods(), closed);
+      });
+    }
+
     test('moves to the open period and back', () async {
       await live([home]);
       final before = await home.numbers();
@@ -839,6 +1048,197 @@ void main() {
 
       expect(changed(before, await home.numbers()), isEmpty);
     });
+  });
+
+  group('016: what closed periods have covered before the migration is', () {
+    Future<void> migrateAgain() => server.db.transaction((tx) async {
+      await tx.execute('DROP TABLE covered_expenses');
+      await tx.execute(
+        File('migrations/016_covered_expenses.sql').readAsStringSync(),
+        queryMode: QueryMode.simple,
+      );
+    });
+
+    test('the part that the line had, nothing for what came later', () async {
+      home.given = 700;
+      await live([home]);
+      final late = await home.record(
+        -50,
+        at: '2027-01-14T23:30:00Z',
+        purpose: _people,
+      );
+      await server.rows(
+        "DELETE FROM reserve_entries WHERE kind = 'correction'",
+      );
+      await migrateAgain();
+
+      final [[period, _]] = await server.rows(
+        "SELECT id::text, 1 FROM periods WHERE start_date = '2027-01-15'",
+      );
+      expect(
+        await home.covered(),
+        unorderedEquals([
+          [home.gift, period, 70000, 30000, 70000, 30000, <Object?>[]],
+          [late, period, 5000, 0, 5000, 0, <Object?>[]],
+        ]),
+      );
+
+      // AC-115: it gives back that part.
+      await home.corrected((late, null));
+      await home.corrected((home.gift, null));
+      expect((await home.numbers())['reserve'], 300);
+    });
+
+    test('by the plan of the last day before the payout', () async {
+      await home.start();
+      go('2027-01-15T12:00:00Z');
+      await home.closeFirst();
+      await home.record(-700, purpose: _people);
+      await home.send('revisePlanItem', {
+        'itemId': home.line,
+        'data': {'type': 'peopleLine', 'amount': _money(900)},
+        'effectiveFrom': '2027-02-15',
+        'reason': 'Another one',
+      });
+      go('2027-02-18T12:00:00Z');
+      await home.send('confirmPayout', {
+        'expectedDate': '2027-02-15',
+        'amount': _money(2000),
+        'actualDate': '2027-02-18',
+        'closingMarks': <Object?>[],
+      });
+      final written = await home.covered();
+      expect(written.single[3], 30000);
+
+      await migrateAgain();
+
+      expect(await home.covered(), written);
+    });
+
+    test('not given again to one that is for something else by now', () async {
+      home.given = 700;
+      await live([home]);
+      final other = {'transactionId': home.gift, 'assignment': _largeOther};
+      // The reserve did not notice it before.
+      await home.send('assign', other);
+      await server.rows(
+        "DELETE FROM reserve_entries WHERE kind = 'correction'",
+      );
+      await migrateAgain();
+
+      for (final (purpose, reserve) in [
+        (_people, 0),
+        (_largeOther, 300),
+        (_people, 0),
+      ]) {
+        await home.send('assign', {...other, 'assignment': purpose});
+        expect((await home.numbers())['reserve'], reserve);
+      }
+    });
+
+    for (final seed in [1, 2, 3, 4, 5, 6]) {
+      test('the same as was written when they closed (seed $seed)', () async {
+        final random = Random(seed);
+        await home.start();
+        final spent = <String>[];
+        num euros() => 1 + random.nextInt(random.nextBool() ? 60 : 500);
+        String day(DateTime day) => '$day'.substring(0, 10);
+
+        for (final payout in [
+          DateTime.utc(2027, 1, 15),
+          DateTime.utc(2027, 2, 15),
+          DateTime.utc(2027, 3, 15),
+          DateTime.utc(2027, 4, 15),
+          DateTime.utc(2027, 5, 15),
+          DateTime.utc(2027, 6, 15),
+        ]) {
+          final [[period, start]] = await server.rows(
+            "SELECT id::text, start_date::text FROM periods WHERE status = 'open'",
+          );
+          final first = DateTime.parse('${start}T00:00:00Z');
+
+          for (var i = random.nextInt(9); i > 0; i--) {
+            // Until some days before the payout, which can come early.
+            final left = payout.difference(server.clock.now()).inDays - 5;
+            if (left > 0) {
+              server.clock.advance(Duration(days: random.nextInt(left)));
+            }
+
+            final today = server.clock.now();
+            final line = {'type': 'peopleLine', 'amount': _money(euros())};
+
+            switch (random.nextInt(8)) {
+              case 0:
+                await home.send('revisePlanItem', {
+                  'itemId': home.line,
+                  'data': line,
+                  'effectiveFrom': day(
+                    today.add(Duration(days: random.nextInt(20))),
+                  ),
+                  'reason': 'Another one',
+                });
+              case 1:
+                final [[version, changes]] = await server.rows('''
+                  SELECT (array_agg(id::text ORDER BY seq DESC))[1],
+                    sum(CASE kind WHEN 'changed' THEN 1 WHEN 'undo' THEN -1
+                      ELSE 0 END)::int
+                  FROM plan_versions WHERE item_id = '${home.line}'
+                  ''');
+                // That of a closed period stays.
+                if (changes! as int > 0) {
+                  await home.command('undoPlanVersion', {
+                    'itemId': home.line,
+                    'versionId': version,
+                  });
+                }
+              // The first period has no line.
+              case 2 when payout.month > 1:
+                await home.send('setDeviation', {
+                  'periodId': period,
+                  'item': {'itemId': home.line},
+                  'change': random.nextInt(4) == 0
+                      ? {'type': 'skip'}
+                      : {'type': 'setAmount', 'amount': _money(euros())},
+                });
+              case 3 when spent.isNotEmpty:
+                await home.command('assign', {
+                  'transactionId': spent.last,
+                  'assignment': random.nextBool() ? _largeOther : _people,
+                });
+              default:
+                final at = first.add(
+                  Duration(
+                    days: random.nextInt(today.difference(first).inDays + 1),
+                    hours: 9,
+                  ),
+                );
+                spent.add(
+                  await home.record(
+                    -euros(),
+                    at: (at.isAfter(today) ? today : at).toIso8601String(),
+                    purpose: _people,
+                  ),
+                );
+            }
+          }
+
+          final actual = payout.add(Duration(days: random.nextInt(7) - 3));
+          go('${day(actual)}T12:00:00Z');
+          await home.send('confirmPayout', {
+            'expectedDate': day(payout),
+            'amount': _money(2000),
+            'actualDate': day(actual),
+            'closingMarks': <Object?>[],
+          });
+          spent.clear();
+        }
+
+        final written = await home.covered();
+        expect(written, isNotEmpty);
+        await migrateAgain();
+        expect(await home.covered(), written);
+      });
+    }
   });
 
   group('S-26f: the history has "was → became" of', () {
@@ -1012,37 +1412,119 @@ void main() {
       expect((await home.row(hold))[3], 'cancelled');
     });
 
-    test('takes the other side of its transfer with it', () async {
-      await live([home]);
-      final before = await home.numbers();
-      final hold = await home.notified(-100, isHold: true);
-      final credit = await home.record(100, on: home.box);
-      await home.send('assign', {
-        'transactionId': credit,
-        'assignment': _toSavings([(_pot(home.trip), 100)]),
+    /// The ids of those that wait for the user.
+    Future<List<Object?>> waiting() async => [
+      for (final row in await server.rows(
+        "SELECT transaction_id::text FROM review_items WHERE status = 'waiting'",
+      ))
+        row.single,
+    ];
+
+    for (final (name, delete) in [
+      ('DeleteTransaction', (Sides sides) => home.corrected(sides)),
+      (
+        'ResolveHold',
+        (Sides sides) => home.send('resolveHold', {
+          'transactionId': sides.$1,
+          'decision': 'cancelled',
+        }),
+      ),
+    ]) {
+      test('leaves the other side of its transfer, $name', () async {
+        await live([home]);
+        final before = await home.numbers();
+        final hold = await home.notified(-100, isHold: true);
+        final credit = await home.record(100, on: home.cash);
+        expect(await home.assignmentOf(hold), _own);
+
+        await delete((hold, credit));
+
+        // The money was put there: the user says what it is.
+        expect(changed(before, await home.numbers()), {
+          'cash': 100,
+          'canSpend': 100,
+          'everyday': -100,
+          'review': 1,
+        });
+        expect((await home.row(hold))[3], 'cancelled');
+        expect((await home.row(credit)).sublist(3), ['posted', false]);
+        expect(await home.assignmentOf(credit), isNull);
+        expect(await waiting(), [credit]);
+        expect((await home.history(credit)).last, ['assignment', _own, null]);
+
+        await home.send('assign', {
+          'transactionId': credit,
+          'assignment': _otherIncome,
+        });
       });
-      expect((await home.numbers())['trip'], 700);
 
-      await refused((hold, null), null, 'invalidPayload', field('otherSideId'));
-      await home.corrected((hold, credit));
+      test('has set something aside with its transfer: that is taken back '
+          'first, $name', () async {
+        await live([home]);
+        final before = await home.numbers();
+        final hold = await home.notified(-100, isHold: true);
+        final credit = await home.record(100, on: home.box);
+        final purpose = _toSavings([(_pot(home.trip), 100)]);
+        await home.send('assign', {
+          'transactionId': credit,
+          'assignment': purpose,
+        });
+        expect((await home.numbers())['trip'], 700);
 
-      expect(changed(before, await home.numbers()), isEmpty);
-      expect((await home.row(hold))[3], 'cancelled');
-      expect((await home.row(credit)).last, isTrue);
-    });
+        if (name == 'DeleteTransaction') {
+          for (final sides in [(hold, credit), (credit, hold)]) {
+            await refused(
+              sides,
+              null,
+              'invalidPayload',
+              field('transactionId'),
+            );
+          }
+        } else {
+          expect(
+            await home.command('resolveHold', {
+              'transactionId': hold,
+              'decision': 'cancelled',
+            }),
+            isError(422, 'invalidPayload', field('transactionId')),
+          );
+        }
 
-    test('is kept apart from the other side afterwards', () async {
-      await live([home]);
-      final hold = await home.notified(-100, isHold: true);
-      final credit = await home.record(100, on: home.cash);
-      expect(await home.assignmentOf(hold), _own);
-      await home.corrected((hold, credit));
+        await home.send('unassign', {
+          'transactionId': credit,
+          'assignment': purpose,
+        });
+        await delete((hold, credit));
 
-      await home.record(100, on: home.cash);
-      final again = await home.notified(-100);
+        final after = changed(before, await home.numbers());
+        expect((after['trip'], after['card']), (null, null));
+        expect((await home.row(hold))[3], 'cancelled');
+        expect((await home.row(credit)).last, isFalse);
+      });
+    }
 
-      expect(await home.assignmentOf(again), isNull);
-    });
+    for (final (euros, isAsked) in [(100, false), (300, true)]) {
+      test('no, its other side of $euros is: the hold stays', () async {
+        await live([home]);
+        final before = await home.numbers();
+        final hold = await home.notified(-euros, isHold: true);
+        final credit = await home.record(euros, on: home.cash);
+        expect(await home.assignmentOf(hold), _own);
+
+        await home.corrected((credit, hold));
+
+        // As before the two were joined.
+        expect(changed(before, await home.numbers()), {
+          'card': -euros,
+          'canSpend': -euros,
+          'everyday': euros,
+          if (isAsked) 'review': 1,
+        });
+        expect((await home.row(hold)).sublist(3), ['hold', false]);
+        expect((await home.row(credit)).last, isTrue);
+        expect(await waiting(), [if (isAsked) hold]);
+      });
+    }
   });
 
   group('S-26f: is refused and changes nothing:', () {

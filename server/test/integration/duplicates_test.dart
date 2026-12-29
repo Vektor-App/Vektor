@@ -829,19 +829,14 @@ void main() {
 
     test('is not cancelled while its money counts elsewhere', () async {
       await enter(-4500);
-      final waiting = await notify(-4500, isHold: true);
-      final moved = await notify(-7000, isHold: true, key: _otherKey);
-      await enter(7000, account: savings);
-      expect(await row(moved, 'transfer_id IS NOT NULL'), [true]);
+      final hold = await notify(-4500, isHold: true);
 
-      for (final hold in [waiting, moved]) {
-        await refuses(
-          'resolveHold',
-          {'transactionId': hold, 'decision': 'cancelled'},
-          'invalidPayload',
-          {'field': 'payload.transactionId'},
-        );
-      }
+      await refuses(
+        'resolveHold',
+        {'transactionId': hold, 'decision': 'cancelled'},
+        'invalidPayload',
+        {'field': 'payload.transactionId'},
+      );
     });
 
     test('with what it was for in other records is not cancelled', () async {

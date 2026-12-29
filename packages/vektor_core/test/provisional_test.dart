@@ -31,7 +31,12 @@ BalanceView _balance(
 
 /// 1,000 on the card, 200 in cash, 5,000 in the savings, 300 to pay: 900 until
 /// the payout.
-FeedView _feed({BalanceView? card, BalanceView? cash, DateTime? balanceAsOf}) {
+FeedView _feed({
+  BalanceView? card,
+  BalanceView? cash,
+  DateTime? balanceAsOf,
+  List<Warning> warnings = const [LineNotSet()],
+}) {
   final balances = [
     card ?? _balance(_card, 1000),
     cash ?? _balance(_cash, 200),
@@ -69,7 +74,7 @@ FeedView _feed({BalanceView? card, BalanceView? cash, DateTime? balanceAsOf}) {
       nextExpectedPayout: LocalDate(2027, 1, 15),
       balanceAsOf: balanceAsOf,
     ),
-    warnings: const [LineNotSet()],
+    warnings: warnings,
   );
 }
 
@@ -117,6 +122,34 @@ void _expectSums(FeedView feed) {
 }
 
 void main() {
+  test('only the silence of an app that is heard here goes', () {
+    final silences = [
+      for (final (deviceId, package) in [
+        ('here', 'com.bank'),
+        ('here', 'com.other'),
+        ('there', 'com.bank'),
+      ])
+        Silence(
+          deviceId: deviceId,
+          package: package,
+          appLabel: 'Bank',
+          days: 4,
+        ),
+    ];
+    final feed = _feed(warnings: [...silences, const LineNotSet()]);
+    final heard = {(deviceId: 'here', package: 'com.bank')};
+
+    final shown = ProvisionalFeed.apply(feed, const [], heard: heard);
+    expect(shown.warnings, feed.warnings.skip(1));
+    // The numbers are still those of the server.
+    expect(shown.provisional, isFalse);
+    expect(shown.canSpend.untilPayout, _eur(900));
+
+    final spent = ProvisionalFeed.apply(feed, [_spent(30)], heard: heard);
+    expect(spent.warnings, feed.warnings.skip(1));
+    expect(spent.provisional, isTrue);
+  });
+
   test('S-1a: an unsent expense of 30 lowers "can spend" by 30', () {
     final feed = _feed();
 

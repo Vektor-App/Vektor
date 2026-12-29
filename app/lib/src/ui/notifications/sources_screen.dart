@@ -250,6 +250,7 @@ class SourcesScreen extends StatelessWidget {
                                 session: session,
                                 currency: currency,
                                 channel: channel,
+                                isCheck: true,
                               ),
                               onBalance: (account) => openBalance(
                                 context,
@@ -388,6 +389,9 @@ class _SourceCard extends StatelessWidget {
                       : momentText(context, inTimeZone(last, timeZone), now),
                 ),
 
+                if (source.warningHidden && isRead)
+                  Text(texts.silenceHidden, style: muted),
+
                 if (dropped > 0)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,6 +448,21 @@ class _Silence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
+    final account = this.account;
+    final buttons = [
+      SecondaryButton(
+        label: texts.silenceCheck,
+        semanticsLabel: '${texts.silenceCheck}: ${source.appLabel}',
+        onPressed: onCheck,
+      ),
+
+      if (account != null)
+        SecondaryButton(
+          label: texts.feedEnterBalance,
+          semanticsLabel: texts.feedEnterBalanceOf(account.name),
+          onPressed: () => onBalance(account),
+        ),
+    ];
 
     return HideSilence(
       data: data,
@@ -457,26 +476,27 @@ class _Silence extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
 
-          Row(
-            spacing: AppSpace.inline,
-            children: [
-              Expanded(
-                child: SecondaryButton(
-                  label: texts.silenceCheck,
-                  semanticsLabel: '${texts.silenceCheck}: ${source.appLabel}',
-                  onPressed: onCheck,
-                ),
-              ),
+          // In a column when half of the card is not enough for a label.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final half = (constraints.maxWidth - AppSpace.inline) / 2;
+              final fits = buttons.every(
+                (button) => button.widthIn(context) <= half,
+              );
 
-              if (account case final account?)
-                Expanded(
-                  child: SecondaryButton(
-                    label: texts.feedEnterBalance,
-                    semanticsLabel: texts.feedEnterBalanceOf(account.name),
-                    onPressed: () => onBalance(account),
-                  ),
-                ),
-            ],
+              return Flex(
+                direction: fits ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: fits
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpace.inline,
+                children: [
+                  for (final button in buttons)
+                    fits ? Expanded(child: button) : button,
+                ],
+              );
+            },
           ),
 
           TextButton(

@@ -104,7 +104,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
     sources: _rows(
       await db.query(r'''
       SELECT device_id::text, package, app_label, silence_days, warning_hidden,
-        greatest(coalesce(last_notification_at, chosen_at), (
+        greatest(last_notification_at, chosen_at, (
           SELECT max(created_at) FROM sessions
           WHERE user_id = $1::uuid AND device_id = n.device_id
         )) AS heard_at

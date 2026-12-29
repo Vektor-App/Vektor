@@ -31,7 +31,8 @@ class FakeNotificationChannel implements NotificationChannel {
 
   List<String> get watchedPackages => _watched;
 
-  /// How many notifications of an app are shown, by the package.
+  /// How many notifications of an app are shown, by the package, also of those
+  /// that are not read.
   var _shown = const <String, int>{};
   final _keys = <String>{};
   final _shownChanges = StreamController<void>.broadcast();
@@ -87,13 +88,18 @@ class FakeNotificationChannel implements NotificationChannel {
   });
 
   @override
-  Future<Map<String, int>> countShown() async => _isGranted ? _shown : const {};
+  Future<Map<String, int>> countShown() async => _isGranted
+      ? {
+          for (final MapEntry(:key, :value) in _shown.entries)
+            if (_watched.contains(key)) key: value,
+        }
+      : const {};
 
   @override
   late final Stream<Map<String, int>> shownCounts = Stream.multi((listener) {
-    void check() => listener.add(_isGranted ? _shown : const {});
+    Future<void> check() async => listener.add(await countShown());
 
-    check();
+    unawaited(check());
     final changes = _shownChanges.stream.listen((_) => check());
     listener.onCancel = changes.cancel;
   });
@@ -121,6 +127,9 @@ class FakeNotificationChannel implements NotificationChannel {
 
   @override
   Stream<List<AppInfo>> watchApps() => atEveryReturn(listApps);
+
+  @override
+  late final Stream<List<AppInfo>> installedApps = watchApps();
 
   @override
   Future<void> setWatchedPackages(List<String> packages) async {

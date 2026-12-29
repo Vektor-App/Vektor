@@ -155,14 +155,17 @@ class NotificationChannel {
       ),
   ];
 
-  /// How many notifications of each app are on the phone now, by the package.
-  /// Empty without the access.
+  /// How many notifications of each app that is read are on the phone now, by the
+  /// package. Empty without the access.
   Future<Map<String, int>> countShown() async =>
       (await _channel.invokeMapMethod<String, int>('countShown'))!;
 
   /// [listApps] now, and again when the user comes back to the app: a bank can be
   /// installed meanwhile.
   Stream<List<AppInfo>> watchApps() => atEveryReturn(listApps);
+
+  /// One [watchApps] for all.
+  late final Stream<List<AppInfo>> installedApps = watchApps();
 
   /// Nothing else is written down. What has been caught from other packages is
   /// deleted; without any package the capture stops.

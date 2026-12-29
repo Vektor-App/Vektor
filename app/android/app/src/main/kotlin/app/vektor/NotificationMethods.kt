@@ -75,10 +75,16 @@ private class NotificationMethods(
             )
             "listApps" -> return listApps()
             "countShown" -> return VektorListenerService.countShown()
-            "clear" -> inbox.clear(System.currentTimeMillis())
+            "clear" -> {
+                inbox.clear(System.currentTimeMillis())
+                // With the name of a bank, for whoever has the phone next.
+                SilenceWorker.hideExcept(context, emptySet())
+            }
             "setWatchedPackages" -> setWatchedPackages(call.arguments<List<String>>()!!)
-            "setSilenceConfig" ->
+            "setSilenceConfig" -> {
                 if (inbox.setSilenceConfig(call.arguments<String>()!!)) onFirstApp()
+                SilenceWorker.hideExcept(context, inbox.toldSilences())
+            }
         }
 
         return null

@@ -5418,6 +5418,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get silenceHide => 'Скрыть до следующего уведомления';
 
   @override
+  String get silenceHidden =>
+      'Предупреждение о молчании скрыто до следующего уведомления.';
+
+  @override
   String sourceSilent(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5453,7 +5457,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String crowdedText(int count) {
-    return 'На телефоне их уже $count. Android хранит не больше 50 от одного приложения, покупки сверх этого теряются.';
+    return 'На телефоне их уже $count. Смахните их в шторке уведомлений. Android хранит не больше 50 от одного приложения, покупки сверх этого теряются.';
   }
 
   @override
@@ -5613,6 +5617,25 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get connectGrantedText =>
       'Теперь телефон не должен усыплять приложение.';
+
+  @override
+  String get connectCheckText =>
+      'Vektor может читать уведомления. Проверьте и остальное.';
+
+  @override
+  String get connectCheck1 =>
+      'Уведомления включены в приложении банка, а в настройках телефона разрешены для него.';
+
+  @override
+  String get connectCheck2 =>
+      'Телефон не усыпляет Vektor: экономия батареи для него отключена, автозапуск разрешён.';
+
+  @override
+  String get connectCheck3 =>
+      'Если вы не пользуетесь этой картой, скройте предупреждение до следующего уведомления.';
+
+  @override
+  String get connectOpenVektor => 'Открыть настройки Vektor';
 
   @override
   String get connectAwake => 'Не давайте приложению уснуть';

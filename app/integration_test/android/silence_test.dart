@@ -10,6 +10,7 @@ import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/local/user_data.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
+import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../desktop/support.dart';
@@ -51,16 +52,56 @@ void main() {
     await ask('clearOwn');
     expect(await ask('runWork silence'), isEmpty);
 
-    // A new one ends the silence, the next one is another.
+    // A new one ends the silence, the next one is another. An app that is gone
+    // cannot send anything.
     await _show(1);
     await _waitUntilGone($.tester, find.text(_silent));
     expect(await ask('runWork silence'), isEmpty);
     await ask('setSilent $_bank 4');
+    addTearDown(() => ask('setInstalled $_bank true'));
+    await ask('setInstalled $_bank false');
+    expect(await ask('runWork silence'), isEmpty);
+    await ask('setInstalled $_bank true');
     expect(await ask('runWork silence'), _shown);
+
+    await _show(2);
+    await _waitUntil($.tester, () async => (await ask('ownShown')).isEmpty);
 
     await ask('access false');
     await _comeBack($.tester);
     await waitFor($.tester, find.text(_off));
+  });
+
+  patrolTest('S-14 the notification of the phone goes when the warning is '
+      'hidden, the app is not read any more, or the user signs out', ($) async {
+    final (session, _) = await _start($);
+    final Session(:data) = session;
+    Future<void> isGoneAfter(Future<void> Function() act) async {
+      await ask('setSilent $_bank 4');
+      expect(await ask('runWork silence'), _shown);
+      await act();
+      await _waitUntil($.tester, () async => (await ask('ownShown')).isEmpty);
+    }
+
+    await isGoneAfter(() => _save(data, isHidden: true));
+
+    await _save(data);
+    await _waitUntil(
+      $.tester,
+      () async => !(await data.notificationSources.first).single.warningHidden,
+    );
+    await isGoneAfter(
+      () => data.submit(
+        DeleteNotificationSource(data.newCommandId(), package: _bank),
+      ),
+    );
+
+    await _save(data);
+    await _waitUntil(
+      $.tester,
+      () async => (await ask('inbox')).contains(_bank),
+    );
+    await isGoneAfter(NotificationChannel().clear);
   });
 
   patrolTest('40 notifications of a bank on the phone are said, until some of '
@@ -128,21 +169,23 @@ Future<(Session, String login)> _start(
 
   final auth = AppScope.of($.tester.element(find.byType(Navigator).first)).auth;
   final Session(:data) = (auth.state as SignedIn).session;
-  await data.submit(
-    SaveNotificationSource(
-      data.newCommandId(),
-      package: _bank,
-      appLabel: 'Test bank',
-      templateId: null,
-      accountId: (await data.accounts.first).single.id,
-      silenceDays: defaultSilenceDays,
-      warningHidden: false,
-    ),
-  );
+  await _save(data);
   await _waitUntil($.tester, () async => (await ask('inbox')).contains(_bank));
 
   return ((auth.state as SignedIn).session, login);
 }
+
+Future<void> _save(UserData data, {bool isHidden = false}) async => data.submit(
+  SaveNotificationSource(
+    data.newCommandId(),
+    package: _bank,
+    appLabel: 'Test bank',
+    templateId: null,
+    accountId: (await data.accounts.first).single.id,
+    silenceDays: defaultSilenceDays,
+    warningHidden: isHidden,
+  ),
+);
 
 Future<void> _show(int id) => ask(
   'show ${base64Encode(utf8.encode(jsonEncode({'id': id, 'title': 'Bank', 'text': 'News $id'})))}',

@@ -734,6 +734,17 @@ void main() {
       },
     );
 
+    test('S-14: an old time of the first notification is no silence', () async {
+      server.clock.advance(const Duration(days: 5));
+      await send('deleteNotificationSource', {'package': _bank});
+      await bind();
+
+      // `Notification.when` can be anything.
+      await notify(null);
+
+      expect(await silent('29'), isEmpty);
+    });
+
     test('a removed app records nothing, what it has recorded stays', () async {
       await notify(parsed(-4500));
 

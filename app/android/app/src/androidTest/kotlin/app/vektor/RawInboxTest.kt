@@ -43,7 +43,11 @@ class RawInboxTest {
     ) = inbox.save(packageName, key, text, postedAt, caughtAt, now)
 
     /** The apps are chosen at 0, with the threshold of 3 days. */
-    private fun config(vararg packages: String, isHidden: Boolean = false) = JSONObject()
+    private fun config(
+        vararg packages: String,
+        isHidden: Boolean = false,
+        silenceDays: Int = 3,
+    ) = JSONObject()
         .put("language", "ru")
         .put(
             "items",
@@ -52,7 +56,7 @@ class RawInboxTest {
                     JSONObject()
                         .put("package", it)
                         .put("appLabel", "App")
-                        .put("silenceDays", 3)
+                        .put("silenceDays", silenceDays)
                         .put("chosenAt", "1970-01-01T00:00:00.000Z")
                         .put("warningHidden", isHidden)
                 },
@@ -360,6 +364,54 @@ class RawInboxTest {
 
         assertTrue(silentOn(91).isEmpty())
         assertEquals(listOf(3 to signedInAt), silentOn(93))
+    }
+
+    @Test
+    fun aClockThatWasPutBackDoesNotStopTheSilence() {
+        val day = 86_400_000L
+        inbox.setWatched(listOf(BANK), 0)
+        // The clock was 100 days ahead, and the warning was hidden then.
+        assertTrue(save("paid 30", caughtAt = 100 * day))
+        inbox.setSilenceConfig(config(BANK))
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+
+        assertTrue(save("paid 31", caughtAt = 5 * day))
+        inbox.setSilenceConfig(config(BANK))
+
+        assertTrue(silentOn(7).isEmpty())
+        assertEquals(listOf(4 to 5 * day), silentOn(9))
+
+        // One that comes late does not move it back.
+        assertTrue(save("paid 32", caughtAt = 4 * day, now = 5 * day))
+        assertEquals(listOf(4 to 5 * day), silentOn(9))
+    }
+
+    @Test
+    fun anotherThresholdBringsAHiddenSilenceBack() {
+        inbox.setWatched(listOf(BANK), 0)
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        inbox.setSilenceConfig(config(BANK))
+        assertTrue(silentOn(4).isEmpty())
+
+        inbox.setSilenceConfig(config(BANK, isHidden = true))
+        inbox.setSilenceConfig(config(BANK, silenceDays = 2))
+        assertEquals(listOf(4 to 0L), silentOn(4))
+    }
+
+    @Test
+    fun aSilenceIsToldUntilItEndsOrIsHidden() {
+        inbox.setWatched(listOf(BANK, SHOP), 0)
+        inbox.setSilenceConfig(config(BANK, SHOP))
+        assertTrue(inbox.toldSilences().isEmpty())
+
+        inbox.silentApps(4 * 86_400_000L).second.forEach(inbox::setNotified)
+        assertEquals(setOf(BANK, SHOP), inbox.toldSilences())
+
+        save("paid 30", packageName = SHOP, caughtAt = 4 * 86_400_000L)
+        assertEquals(setOf(BANK), inbox.toldSilences())
+
+        inbox.setSilenceConfig(config(BANK, SHOP, isHidden = true))
+        assertTrue(inbox.toldSilences().isEmpty())
     }
 
     @Test

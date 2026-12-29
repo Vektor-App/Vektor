@@ -1,6 +1,7 @@
 package app.vektor
 
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
@@ -47,6 +48,13 @@ class SilenceWorker(context: Context, parameters: WorkerParameters) :
         ).resources
 
         for (app in apps) {
+            // The user has removed it from the phone.
+            if (applicationContext.packageManager
+                    .getLaunchIntentForPackage(app.packageName) == null
+            ) {
+                continue
+            }
+
             manager.createNotificationChannel(
                 NotificationChannelCompat
                     .Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -83,6 +91,15 @@ class SilenceWorker(context: Context, parameters: WorkerParameters) :
     )
 
     companion object {
+        /** Takes away what is not true any more: all but those of [packages]. */
+        fun hideExcept(context: Context, packages: Set<String>) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+
+            for (shown in manager.activeNotifications) {
+                if (shown.tag != null && shown.tag !in packages) manager.cancel(shown.tag, shown.id)
+            }
+        }
+
         /** Again and again until the app is removed. Does nothing the second time. */
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(

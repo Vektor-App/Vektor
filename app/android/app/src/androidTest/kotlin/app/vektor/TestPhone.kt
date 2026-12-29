@@ -111,8 +111,20 @@ object TestPhone {
         }
         settle()
 
-        return context.getSystemService(NotificationManager::class.java).activeNotifications
+        return ownShown()
+    }
+
+    /** What Vektor shows. */
+    private fun ownShown(): String =
+        context.getSystemService(NotificationManager::class.java).activeNotifications
             .joinToString("|") { textOf(it.notification).orEmpty().replace('\n', '/') }
+
+    /** A disabled app is for the others like one that is not on the phone. */
+    private fun setInstalled(packageName: String, isInstalled: Boolean) {
+        shell(
+            if (isInstalled) "pm enable $packageName"
+            else "pm disable-user --user 0 $packageName",
+        )
     }
 
     /** The number of the rows, then the watched packages. */
@@ -168,6 +180,8 @@ object TestPhone {
         "inbox" -> inboxState()
         "setSilent" -> setSilent(words[1], words[2].toLong())
         "runWork" -> runWork(words[1])
+        "ownShown" -> ownShown()
+        "setInstalled" -> setInstalled(words[1], words[2].toBoolean())
         "clearOwn" ->
             context.getSystemService(NotificationManager::class.java).cancelAll()
         "openShade" -> shell("cmd statusbar expand-notifications")

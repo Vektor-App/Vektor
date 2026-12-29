@@ -88,6 +88,7 @@ class SourceFields extends StatelessWidget {
           ],
           selected: '$selected',
           labelOf: (days) => texts.sourceDays(int.parse(days)),
+          hasSearch: false,
         ),
       ),
     );

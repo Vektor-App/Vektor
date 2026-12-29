@@ -11,6 +11,8 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../support/fake_server.dart';
 
+const _otherDevice = '3f2504e0-4f89-41d3-9a0c-0305e82c3399';
+
 void main() {
   late FakeServer server;
   late LocalDb db;
@@ -262,6 +264,42 @@ void main() {
         await record(minor: null, hour: 11);
 
         expect((await shown()).canSpend.untilPayout.minor, 105000);
+      });
+
+      test('S-14: ends the silence of its app, unless it is old', () async {
+        Future<List<String>> silent() async => [
+          for (final warning in (await shown()).warnings)
+            if (warning case Silence(:final package, :final deviceId))
+              '$package ${deviceId == device.value}',
+        ];
+        server.editFeed = (feed) => FeedView(
+          rev: feed.rev,
+          computedFor: feed.computedFor,
+          current: feed.current,
+          canSpend: feed.canSpend,
+          warnings: [
+            for (final (package, deviceId) in [
+              ('com.bank', device.value),
+              ('com.unbound', device.value),
+              ('com.bank', _otherDevice),
+            ])
+              Silence(
+                deviceId: deviceId,
+                package: package,
+                appLabel: 'Bank',
+                days: 4,
+              ),
+          ],
+        );
+        await load();
+        clock.advance(const Duration(days: 3, hours: 10));
+
+        // 3 days and an hour ago: the server would still call it silent.
+        await record(hour: 9);
+        expect(await silent(), hasLength(3));
+
+        await record(minor: null);
+        expect(await silent(), ['com.unbound true', 'com.bank false']);
       });
 
       test('has the balance of the bank', () async {

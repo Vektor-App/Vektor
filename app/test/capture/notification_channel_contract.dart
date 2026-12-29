@@ -140,14 +140,19 @@ notificationChannelContract = {
     expect(await phone.channel.isAccessGranted(), isTrue);
     expect(await phone.channel.accessGranted.first, isTrue);
   },
-  'what is shown is counted, with the access': (phone) async {
+  'only what a chosen app shows is counted, with the access': (phone) async {
+    await phone.channel.setWatchedPackages([phone.package]);
     await phone.post('one', title: 'Bank', text: 'paid_30');
     expect(await phone.channel.countShown(), isEmpty);
 
     await phone.setAccess(isGranted: true);
     await phone.post('one', title: 'Bank', text: 'paid_31');
     await phone.settle();
-    expect((await phone.channel.shownCounts.first)[phone.package], 1);
+    await phone.channel.setWatchedPackages(['com.example.bank']);
+    expect(await phone.channel.countShown(), isEmpty);
+
+    await phone.channel.setWatchedPackages([phone.package]);
+    expect(await phone.channel.shownCounts.first, {phone.package: 1});
 
     await phone.post('two', title: 'Bank', text: 'paid_32');
     await phone.settle();

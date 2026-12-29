@@ -63,6 +63,7 @@ class _MainScreenState extends State<MainScreen> {
         currency: settings.primaryCurrency!,
         timeZone: settings.timeZone!,
         channel: channel,
+        onReview: () => _handleSelect(1),
         builder: build,
       ),
     };

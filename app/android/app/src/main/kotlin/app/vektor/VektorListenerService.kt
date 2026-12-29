@@ -19,6 +19,7 @@ class VektorListenerService : NotificationListenerService() {
             .sortedBy { it.postTime }
 
         for (notification in missed) save(notification)
+        SilenceWorker.hideExcept(this, inbox.toldSilences())
         inbox.deleteOld(System.currentTimeMillis())
         // Some can be left from the time before the process was killed.
         if (!inbox.isEmpty()) CaptureEngine.wake(this)
@@ -29,9 +30,11 @@ class VektorListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(notification: StatusBarNotification) {
-        if (RawInbox.of(this).isWatched(notification.packageName) && save(notification)) {
-            CaptureEngine.wake(this)
-        }
+        val inbox = RawInbox.of(this)
+        if (!inbox.isWatched(notification.packageName)) return
+
+        if (save(notification)) CaptureEngine.wake(this)
+        SilenceWorker.hideExcept(this, inbox.toldSilences())
     }
 
     private fun save(shown: StatusBarNotification): Boolean {
@@ -60,12 +63,19 @@ class VektorListenerService : NotificationListenerService() {
         private var connected: VektorListenerService? = null
 
         /**
-         * How many notifications of each app are shown now, with the summary that
-         * Android makes by itself: it counts in its limit too. Empty without the
-         * access.
+         * How many notifications of each watched app are shown now, with the
+         * summary that Android makes by itself: it counts in its limit too. Empty
+         * without the access.
          */
-        fun countShown(): Map<String, Int> =
-            connected?.activeNotifications.orEmpty().groupingBy { it.packageName }.eachCount()
+        fun countShown(): Map<String, Int> {
+            val service = connected ?: return emptyMap()
+            val watched = RawInbox.of(service).watchedPackages()
+
+            return service.activeNotifications.orEmpty()
+                .filter { it.packageName in watched }
+                .groupingBy { it.packageName }
+                .eachCount()
+        }
     }
 }
 

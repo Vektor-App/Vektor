@@ -3920,6 +3920,7 @@
   "silenceText": "Check access or enter the balance.",
   "silenceCheck": "Check access",
   "silenceHide": "Hide until the next notification",
+  "silenceHidden": "The warning about silence is hidden until the next notification.",
   "sourceSilent": "silent for {count, plural, =1{1 day} other{{count} days}}",
   "@sourceSilent": {
     "placeholders": {
@@ -3945,7 +3946,7 @@
       }
     }
   },
-  "crowdedText": "{count} of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost.",
+  "crowdedText": "{count} of them are on the phone. Swipe them away in the notification shade. Android keeps no more than 50 of one app: purchases over that are lost.",
   "@crowdedText": {
     "placeholders": {
       "count": {
@@ -4007,6 +4008,11 @@
   "connectNotGrantedText": "The setup stopped at this step. Switch on Vektor in the list. If the phone does not allow it, allow restricted settings first.",
   "connectGranted": "Access granted",
   "connectGrantedText": "Now the phone must not put the app to sleep.",
+  "connectCheckText": "Vektor can read the notifications. Check the rest too.",
+  "connectCheck1": "Notifications are switched on in the app of the bank and for it in the settings of the phone.",
+  "connectCheck2": "The phone does not put Vektor to sleep: battery optimization is off for it, autostart is allowed.",
+  "connectCheck3": "If you do not use this card, hide the warning until the next notification.",
+  "connectOpenVektor": "Open the settings of Vektor",
   "connectAwake": "Keep the app awake",
   "connectAwake1": "Switch off battery optimization for Vektor.",
   "connectAwake2": "Allow autostart, if your phone has this setting.",

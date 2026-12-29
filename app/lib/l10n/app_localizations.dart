@@ -8841,6 +8841,12 @@ abstract class AppLocalizations {
   /// **'Hide until the next notification'**
   String get silenceHide;
 
+  /// No description provided for @silenceHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'The warning about silence is hidden until the next notification.'**
+  String get silenceHidden;
+
   /// No description provided for @sourceSilent.
   ///
   /// In en, this message translates to:
@@ -8868,7 +8874,7 @@ abstract class AppLocalizations {
   /// No description provided for @crowdedText.
   ///
   /// In en, this message translates to:
-  /// **'{count} of them are on the phone. Android keeps no more than 50 of one app: purchases over that are lost.'**
+  /// **'{count} of them are on the phone. Swipe them away in the notification shade. Android keeps no more than 50 of one app: purchases over that are lost.'**
   String crowdedText(int count);
 
   /// No description provided for @sourceNoAccount.
@@ -9152,6 +9158,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Now the phone must not put the app to sleep.'**
   String get connectGrantedText;
+
+  /// No description provided for @connectCheckText.
+  ///
+  /// In en, this message translates to:
+  /// **'Vektor can read the notifications. Check the rest too.'**
+  String get connectCheckText;
+
+  /// No description provided for @connectCheck1.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are switched on in the app of the bank and for it in the settings of the phone.'**
+  String get connectCheck1;
+
+  /// No description provided for @connectCheck2.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone does not put Vektor to sleep: battery optimization is off for it, autostart is allowed.'**
+  String get connectCheck2;
+
+  /// No description provided for @connectCheck3.
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not use this card, hide the warning until the next notification.'**
+  String get connectCheck3;
+
+  /// No description provided for @connectOpenVektor.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings of Vektor'**
+  String get connectOpenVektor;
 
   /// No description provided for @connectAwake.
   ///

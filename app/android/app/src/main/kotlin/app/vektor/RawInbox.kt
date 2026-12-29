@@ -90,7 +90,7 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
             db.execSQL("ALTER TABLE watched ADD COLUMN earlier INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 3) db.execSQL("ALTER TABLE inbox ADD COLUMN is_summary INTEGER")
-        db.execSQL("ALTER TABLE watched ADD COLUMN notified INTEGER")
+        if (oldVersion < 4) db.execSQL("ALTER TABLE watched ADD COLUMN notified INTEGER")
     }
 
     /**
@@ -125,9 +125,10 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         }
         val id = insertWithOnConflict("inbox", null, row, CONFLICT_IGNORE)
         execSQL(
-            "UPDATE watched SET last_caught_at = MAX(COALESCE(last_caught_at, 0), ?) " +
-                "WHERE package = ?",
-            arrayOf<Any>(caughtAt, packageName),
+            // One that is still to come is from before the clock was put back.
+            "UPDATE watched SET last_caught_at = CASE WHEN last_caught_at BETWEEN ? AND ? " +
+                "THEN last_caught_at ELSE ? END WHERE package = ?",
+            arrayOf<Any>(caughtAt, now + CLOCK_SLACK, caughtAt, packageName),
         )
         purge(now)
 
@@ -136,6 +137,8 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
 
     fun isWatched(packageName: String): Boolean =
         readableDatabase.has("SELECT 1 FROM watched WHERE package = ?", packageName)
+
+    fun watchedPackages(): Set<String> = readableDatabase.watched()
 
     /**
      * Whether a notification that is still shown can have come while nobody
@@ -216,13 +219,19 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
         val before = silenceConfig()
         execSQL("INSERT OR REPLACE INTO silence (id, config) VALUES (1, ?)", arrayOf(config))
         val items = itemsOf(JSONObject(config))
-        val wasHidden = itemsOf(before).filter { it.isHidden }.map { it.packageName }
+        val hidden = itemsOf(before).filter { it.isHidden }.associateBy { it.packageName }
 
-        // Hidden until the next notification, which comes here before the app
-        // knows that the warning is not hidden any more.
         for (item in items) {
-            if (item.isHidden && item.packageName !in wasHidden) {
+            val earlier = hidden[item.packageName]
+
+            // Hidden until the next notification, which comes here before the app
+            // knows that the warning is not hidden any more.
+            if (item.isHidden && earlier == null) {
                 setNotified(item.packageName, heardAt(item))
+            }
+            // The user has chosen another threshold instead.
+            if (!item.isHidden && earlier != null && item.silenceDays != earlier.silenceDays) {
+                setNotified(item.packageName, null)
             }
         }
 
@@ -244,9 +253,16 @@ class RawInbox(context: Context, name: String = "raw_inbox.db") :
     /** The user knows of this silence of [app]. */
     fun setNotified(app: SilentApp) = inTransaction { setNotified(app.packageName, app.heardAt) }
 
-    private fun SQLiteDatabase.setNotified(packageName: String, heardAt: Long) = execSQL(
+    /** The apps whose silence the user knows of, while it goes on and is not hidden. */
+    fun toldSilences(): Set<String> = inTransaction {
+        itemsOf(silenceConfig())
+            .filter { !it.isHidden && number("notified", it.packageName) == heardAt(it) }
+            .mapTo(mutableSetOf()) { it.packageName }
+    }
+
+    private fun SQLiteDatabase.setNotified(packageName: String, heardAt: Long?) = execSQL(
         "UPDATE watched SET notified = ? WHERE package = ?",
-        arrayOf<Any>(heardAt, packageName),
+        arrayOf<Any?>(heardAt, packageName),
     )
 
     /**

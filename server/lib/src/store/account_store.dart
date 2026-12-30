@@ -20,6 +20,18 @@ Future<bool> hasAccounts(ScopedDb db, {String? currencyRole}) async {
   return rows.isNotEmpty;
 }
 
+Future<bool> hasArchivedAccounts(ScopedDb db) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM accounts
+    WHERE user_id = $1::uuid AND status = 'archived' LIMIT 1
+    ''',
+    [db.userId.value],
+  );
+
+  return rows.isNotEmpty;
+}
+
 Future<void> insertAccount(
   ScopedDb db, {
   required String id,

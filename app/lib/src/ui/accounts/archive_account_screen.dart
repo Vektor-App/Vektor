@@ -8,6 +8,7 @@ import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../day_text.dart';
 import '../done_message.dart';
 import '../entry.dart';
 import '../feed/can_spend.dart';
@@ -15,6 +16,7 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../plan/payment_form_screen.dart';
+import '../plan/plan_item_name.dart';
 import '../plan/plan_note.dart';
 import '../plan/schedule_screen.dart';
 import '../reserve/reserve_screen.dart';
@@ -30,7 +32,14 @@ import 'account_form_screen.dart';
 import 'archive_text.dart';
 
 /// An item of the plan that is on the account, and the first day with it there.
-typedef _Use = ({PlanItem item, PlanItemData data, LocalDate from});
+typedef _Use = ({
+  PlanItem item,
+  PlanItemData data,
+  LocalDate from,
+
+  /// It leaves the account by itself then.
+  PlanVersion? leaving,
+});
 
 /// Asks before an account is archived. While the plan needs it, shows what to
 /// change first instead (UC-25).
@@ -57,21 +66,25 @@ class ArchiveAccountScreen extends StatefulWidget {
 }
 
 class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
-  /// The balance that the server has asked about: this device did not know it.
-  Money? _asked;
+  /// The balance that the server has asked about: the feed with [rev] did not
+  /// have it. A newer one does.
+  ({Money balance, int? rev})? _asked;
 
   /// The answer to the last try was lost.
   var _isUnconfirmed = false;
 
-  Future<void> _handleSend(Command command) async {
+  Future<void> _handleSend(Command command, int? rev) async {
     try {
       await widget.data.submit(command);
     } on DomainError catch (error) {
       if (error.code == DomainErrorCode.balanceNotZero && mounted) {
         setState(
-          () => _asked = readMoney(
-            error.params['amount'],
-            const JsonPlace('amount'),
+          () => _asked = (
+            balance: readMoney(
+              error.params['amount'],
+              const JsonPlace('amount'),
+            ),
+            rev: rev,
           ),
         );
       }
@@ -124,7 +137,10 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                   );
                 }
 
-                final uses = _usesOf(items, dayOf(shown.now));
+                final uses = _usesOf(
+                  items,
+                  planDay(shown.feed, dayOf(shown.now)),
+                );
                 final ownRules = [
                   for (final rule in saved)
                     if (rule.toAccountId == account.id ||
@@ -146,8 +162,8 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
     );
   }
 
-  /// As the server checks it: in force on [today] or planned for later.
-  List<_Use> _usesOf(List<PlanItem> items, LocalDate today) {
+  /// As the server checks it: in force on [day] or planned for later.
+  List<_Use> _usesOf(List<PlanItem> items, LocalDate day) {
     bool isHere(PlanItemData? data) => switch (data) {
       IncomeSchedule(:final accountId) ||
       MandatoryPayment(:final accountId) ||
@@ -157,20 +173,37 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
       _ => false,
     };
 
+    /// Of those from [from] on.
+    PlanVersion? leaving(PlanItem item, LocalDate from) {
+      final later = item.versions.where(
+        (version) => version.effectiveFrom.compareTo(from) > 0,
+      );
+
+      return later
+          .skipWhile((version) => isHere(version.data))
+          .where((_) => !isHere(later.last.data))
+          .firstOrNull;
+    }
+
     return [
       for (final item in items)
         if (!item.isArchived)
-          if (item.at(today) case final data? when isHere(data))
-            (item: item, data: data, from: today)
+          if (item.at(day) case final data? when isHere(data))
+            (item: item, data: data, from: day, leaving: leaving(item, day))
           else if (item.versions
                   .where(
                     (version) =>
-                        version.effectiveFrom.compareTo(today) > 0 &&
+                        version.effectiveFrom.compareTo(day) > 0 &&
                         isHere(version.data),
                   )
                   .firstOrNull
               case PlanVersion(:final data?, :final effectiveFrom))
-            (item: item, data: data, from: effectiveFrom),
+            (
+              item: item,
+              data: data,
+              from: effectiveFrom,
+              leaving: leaving(item, effectiveFrom),
+            ),
     ];
   }
 
@@ -188,8 +221,26 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
     final hasOther = shown.accounts.any(
-      (other) => other.id != account.id && other.type == account.type,
+      (other) =>
+          other.id != account.id &&
+          other.type == account.type &&
+          other.isPrimary == account.isPrimary,
     );
+
+    String? noteOf(String? kind, PlanVersion? leaving) {
+      final day = leaving == null
+          ? null
+          : dayText(context, leaving.effectiveFrom, today: today);
+      final lines = [
+        ?kind,
+        if (day != null)
+          leaving!.data == null
+              ? texts.planDeletedLater(day)
+              : texts.accountUseMoves(day),
+      ];
+
+      return lines.isEmpty ? null : lines.join('\n');
+    }
 
     return ScreenLayout(
       header: BackHeader(
@@ -230,11 +281,11 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.inline,
             children: [
-              for (final (:item, data: content, :from) in uses)
+              for (final (:item, data: content, :from, :leaving) in uses)
                 switch (content) {
                   IncomeSchedule() => Entry(
                     title: texts.payoutDay,
-                    text: texts.payoutDayOf('${content.day}'),
+                    text: noteOf(texts.payoutDayOf('${content.day}'), leaving),
                     onTap: () => open(
                       ScheduleScreen(
                         data: data,
@@ -249,7 +300,7 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                   MandatoryPayment(:final name, :final amount) => Entry(
                     title: name,
                     value: moneyText(context, amount),
-                    text: texts.accountUsePayment,
+                    text: noteOf(texts.accountUsePayment, leaving),
                     onTap: () => open(
                       PaymentFormScreen(
                         data: data,
@@ -264,6 +315,7 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                   ),
                   ReserveAccount() => Entry(
                     title: texts.breakdownReserve,
+                    text: noteOf(null, leaving),
                     onTap: () => open(
                       ReserveScreen(
                         data: data,
@@ -274,13 +326,17 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                   ),
                   _ => Entry(
                     title: potName(texts, items, item.id),
-                    text: content is Goal ? texts.savingsUnnamed : null,
+                    text: noteOf(
+                      content is Goal ? texts.savingsUnnamed : null,
+                      leaving,
+                    ),
                     onTap: () => open(
                       PotScreen(
                         data: data,
                         currency: currency,
                         timeZone: timeZone,
                         itemId: item.id,
+                        from: from,
                       ),
                     ),
                   ),
@@ -318,18 +374,31 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
   ) {
     final texts = AppLocalizations.of(context);
     final ArchiveAccountScreen(:data, :account) = widget;
-    final balance =
-        _asked ??
-        shown.feed?.current.balances
-            .where((balance) => balance.accountId == account.id)
-            .firstOrNull
-            ?.available;
+    final feed = shown.feed;
+    final view = feed?.current.balances
+        .where((balance) => balance.accountId == account.id)
+        .firstOrNull;
+    final balance = switch (_asked) {
+      (:final balance, :final rev) when rev == feed?.rev => balance,
+      _ => view?.available,
+    };
     final isNotZero = balance != null && balance.minor != 0;
+    final effect = balance == null
+        ? null
+        : canSpendEffect(
+            context,
+            account,
+            Money(-balance.minor, balance.currency),
+            view?.besides,
+          );
     final isLast =
+        account.isPrimary &&
         account.type == AccountType.everyday &&
         shown.accounts.every(
           (other) =>
-              other.id == account.id || other.type != AccountType.everyday,
+              other.id == account.id ||
+              !other.isPrimary ||
+              other.type != AccountType.everyday,
         );
 
     return CommandForm(
@@ -339,7 +408,7 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
         accountId: account.id,
         balanceConfirmed: isNotZero,
       ),
-      send: _handleSend,
+      send: (command) => _handleSend(command, feed?.rev),
       header: (_) =>
           BackHeader(title: texts.accountArchiveTitle, subtitle: account.name),
       label: texts.archiveAction,
@@ -369,19 +438,19 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
       ),
       builder: (_, _) => [
         if (balance != null) _Balance(balance: balance),
-        if (isNotZero)
+        if (isNotZero || effect != null)
           Semantics(
             liveRegion: true,
             child: WarningBlock(
               tone: Tone.warn,
-              title: texts.accountArchiveBalance(moneyText(context, balance)),
-              text:
-                  canSpendEffect(
-                    context,
-                    account,
-                    Money(-balance.minor, balance.currency),
-                  ) ??
-                  texts.canSpendSame,
+              title: isNotZero
+                  ? texts.accountArchiveBalance(moneyText(context, balance))
+                  : texts.accountArchiveHolds,
+              text: [
+                effect ?? texts.canSpendSame,
+                if (isNotZero && view?.besides != null)
+                  '${texts.accountArchiveHolds}.',
+              ].join(' '),
             ),
           ),
         if (isLast)

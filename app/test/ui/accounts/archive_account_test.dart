@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/accounts/archive_account_screen.dart';
 import 'package:vektor_app/src/ui/accounts/archived_accounts_screen.dart';
+import 'package:vektor_app/src/ui/amount_field.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -10,11 +11,12 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 import '../../support/forecast.dart';
+import '../../support/savings.dart';
 
 const _title = 'Archive the account?';
 const _history =
-    'The history stays, and so does what waits in the review. The account can '
-    'be restored.';
+    'The history stays. You can still answer what waits in the review, but the '
+    'answers count only when the account is restored.';
 
 void main() {
   Future<void> openAccounts(
@@ -197,8 +199,165 @@ void main() {
     await openArchiving(app, 'Pillow');
 
     expect(find.text('Laptop'), findsOneWidget);
-    expect(find.textContaining('There is no other account'), findsOneWidget);
+    expect(
+      find.text(
+        'Change these first. There is no other account of this type to choose '
+        'for them: add one. Transfer rules can also be deleted, and savings '
+        'pots archived.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Add an account'), findsOneWidget);
+  });
+
+  for (final isCushion in [false, true]) {
+    testApp(
+      'a ${isCushion ? 'cushion' : 'pot'} leaves the account at once, and one '
+      'that is to leave later says so',
+      (tester, app) async {
+        app.server.addAccount('Card', minor: 80000);
+        final pillow = app.server.addAccount('Pillow', type: 'savings');
+        final vault = app.server.addAccount('Vault', type: 'savings');
+        app.server.addTransaction(pillow, 500);
+        PlanItemData pot(String accountId, num size) => isCushion
+            ? Cushion(
+                accountId: accountId,
+                size: euros(size),
+                contribution: euros(100),
+              )
+            : Goal(
+                name: 'Laptop',
+                accountId: accountId,
+                kind: GoalKind.asap,
+                target: euros(size),
+                contribution: euros(100),
+              );
+        final id = app.server.addPlanVersion(pot(pillow, 900));
+        app.server
+          ..addPlanVersion(pot(vault, 1000), from: '2027-01-15', itemId: id)
+          ..editFeed = (feed) => withSavings(withForecast(feed), [
+            savingsOf(id, pillow, isCushion: isCushion, accumulated: 300),
+          ]);
+        await openArchiving(app, 'Pillow');
+
+        expect(
+          find.textContaining('moves to another account on Jan 15'),
+          findsOneWidget,
+        );
+        await app.tap(find.text(isCushion ? 'Emergency cushion' : 'Laptop'));
+        await app.waitFor(find.text('Accumulated'));
+        await app.settle();
+        await app.tap(find.text('Edit'));
+        await app.waitFor(find.byType(AmountField));
+        // What is planned for later stays later.
+        expect(find.text('900.00'), findsOneWidget);
+        await app.tap(find.text('Pillow'));
+        await app.tap(find.text('Vault'));
+        await tester.enterText(app.field('Reason'), 'Another bank');
+        await tester.pump();
+        await app.submit();
+        await app.waitFor(find.text('The plan is saved'));
+
+        final {'effectiveFrom': from, 'data': data as Map} =
+            payload(app)! as Map;
+        expect(from, '2026-12-24');
+        expect(data['accountId'], vault);
+        await app.tap(find.byTooltip('Back'));
+        await app.waitFor(find.text(_history));
+      },
+    );
+  }
+
+  testApp('while a payout is late, the plan before it holds the account', (
+    tester,
+    app,
+  ) async {
+    final card = app.server.addAccount('Card', minor: 80000);
+    final cash = addUsed(app, 'Cash', 12000);
+    MandatoryPayment rent(String accountId) => MandatoryPayment(
+      name: 'Rent',
+      amount: euros(300),
+      frequency: EveryPeriod(28),
+      accountId: accountId,
+    );
+    final id = app.server.addPlanVersion(rent(cash));
+    app.server
+      ..addPlanVersion(rent(card), from: '2026-12-15', itemId: id)
+      ..editFeed = (feed) => withForecast(feed, delayed: true);
+    await openArchiving(app, 'Cash');
+
+    expect(
+      find.text('mandatory payment\nmoves to another account on Dec 15'),
+      findsOneWidget,
+    );
+  });
+
+  testApp('what the holds change is said before archiving and restoring', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Card', minor: 80000);
+    final cash = addUsed(app, 'Cash', 8000);
+    final empty = addUsed(app, 'Empty', 0);
+    app.server.besides
+      ..[cash] = -4000
+      ..[empty] = 1500;
+    await openArchiving(app, 'Cash');
+
+    expect(
+      find.text(
+        '“Can spend” and the forecast become lower by 120.00. Holds on this '
+        'account are not counted either.',
+      ),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Keep'));
+    await app.tap(find.byTooltip('Archive Empty'));
+    await app.waitFor(
+      find.text('Holds on this account are not counted either'),
+    );
+    expect(
+      find.text('“Can spend” and the forecast become higher by 15.00.'),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Keep'));
+    app.server.archiveAccount(cash);
+    await app.tap(find.text('Archived'));
+    await app.waitFor(find.byType(ArchivedAccountsScreen));
+    await app.settle();
+
+    expect(
+      find.text(
+        'If you restore it: “Can spend” and the forecast become higher by '
+        '40.00.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('This also counts its holds'), findsOneWidget);
+  });
+
+  testApp('an account in the second currency is not in the plan', (
+    tester,
+    app,
+  ) async {
+    app.server.addAccount('Card', minor: 80000);
+    final dollars = addUsed(app, 'Dollars', 12000);
+    app.server.accounts[dollars]!['currency_role'] = 'second';
+    await openArchiving(app, 'Dollars');
+
+    expect(find.text('“Can spend” does not change.'), findsOneWidget);
+    await app.tap(find.text('Keep'));
+    // The only one that the plan counts.
+    await app.waitFor(find.byTooltip('Delete Card'));
+    app.server.addTransaction(app.server.accounts.keys.first, -100);
+    app.server.change();
+    await app.waitFor(find.byTooltip('Archive Card'));
+    await app.tap(find.byTooltip('Archive Card'));
+    await app.waitFor(find.byType(ArchiveAccountScreen));
+    expect(
+      find.textContaining('There is no other everyday account'),
+      findsOneWidget,
+    );
   });
 
   testApp('an archived pot does not keep its account', (tester, app) async {
@@ -259,6 +418,25 @@ void main() {
     await app.waitFor(find.text('The account is in the archive'));
 
     expect(payload(app), containsPair('balanceConfirmed', true));
+  });
+
+  testApp('after a refusal a newer balance is shown', (tester, app) async {
+    final card = addUsed(app, 'Card', 0);
+    await openArchiving(app, 'Card');
+    app.server.commandRefusal = (
+      'balanceNotZero',
+      {
+        'amount': {'minor': 7000, 'currency': 'EUR'},
+      },
+    );
+    await app.submit();
+    await app.waitFor(find.text('The balance 70.00 will no longer be counted'));
+
+    app.server
+      ..balances[card] = 9000
+      ..change();
+    await app.waitFor(find.text('The balance 90.00 will no longer be counted'));
+    expect(find.textContaining('70.00'), findsNothing);
   });
 
   testApp('without a connection archiving waits for it', (tester, app) async {

@@ -36,6 +36,7 @@ class GoalFormScreen extends StatefulWidget {
     this.kind,
     this.date,
     this.isAmountFirst = false,
+    this.from,
     this.scope,
     super.key,
   });
@@ -60,6 +61,9 @@ class GoalFormScreen extends StatefulWidget {
   /// Begins with the amount, to change that.
   final bool isAmountFirst;
 
+  /// The day that is offered first. Null: that of the next payout.
+  final LocalDate? from;
+
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
   final Scope? scope;
 
@@ -69,7 +73,14 @@ class GoalFormScreen extends StatefulWidget {
 
 class _GoalFormScreenState extends State<GoalFormScreen> {
   late final _was =
-      widget.item?.versions.map((version) => version.data).nonNulls.lastOrNull
+      (switch (widget.from) {
+                final from? => widget.item?.at(from),
+                null => null,
+              } ??
+              widget.item?.versions
+                  .map((version) => version.data)
+                  .nonNulls
+                  .lastOrNull)
           as Goal?;
   late final _target = _field(_was?.target);
   late final _name = TextEditingController(text: _was?.name);
@@ -120,6 +131,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
         final from = item == null
             ? today
             : _from ??
+                  widget.from ??
                   changeFrom(item, feed?.canSpend.nextExpectedPayout, today);
         final was = item?.at(from) as Goal? ?? _was;
         final isByDate = _kind == GoalKind.byDate;

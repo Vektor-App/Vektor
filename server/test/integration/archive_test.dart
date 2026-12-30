@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -162,10 +164,10 @@ void main() {
         "WHERE id = '$id'",
       )).single;
 
-  setUp(() async {
-    server = await AuthHarness.start();
-    await server.createUser('anna', _password);
-    token = await server.token('anna', _password);
+  /// Signs in as a new user, and all that follows is theirs.
+  Future<void> openUser(String name) async {
+    await server.createUser(name, _password);
+    token = await server.token(name, _password);
     await send('updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
@@ -177,6 +179,11 @@ void main() {
     await send('updateSettings', {'setupStep': 'done'});
     await server.rows("UPDATE periods SET start_date = '2026-12-01'");
     server.clock.advance(const Duration(hours: 12));
+  }
+
+  setUp(() async {
+    server = await AuthHarness.start();
+    await openUser('anna');
   });
 
   group('an account', () {
@@ -632,6 +639,515 @@ void main() {
       await ok(restore('goal', trip, account: savings));
 
       expect((await feed()).savings.single.accountId, savings);
+    });
+  });
+
+  group('S-26c: what waits on an archived account', () {
+    const people = {'type': 'peopleUnexpected'};
+
+    /// "Can spend", what is left of the line and of the reserve, and the everyday
+    /// spending.
+    Future<List<int?>> numbers() async {
+      final FeedView(:canSpend, :current) = await feed();
+
+      return [
+        canSpend.untilPayout.minor,
+        current.reserve?.lineLeft.minor,
+        current.reserve?.amount.minor,
+        current.everydaySpent?.minor,
+      ];
+    }
+
+    Future<String> hold(int euros, {String? on}) async {
+      await send('recordNotification', {
+        'sourceRef': server.random.uuid(),
+        'notificationKey': _key,
+        'package': _bank,
+        'postedAt': server.clock.now().toIso8601String(),
+        'parsed': {
+          'amount': _money(euros),
+          'isHold': true,
+          'balanceKind': 'available',
+        },
+      });
+      final [[id]] = await server.rows(
+        'SELECT id::text FROM transactions WHERE user_id = '
+        "(SELECT user_id FROM accounts WHERE id = '${on ?? cash}') "
+        'ORDER BY recorded_rev DESC LIMIT 1',
+      );
+
+      return id! as String;
+    }
+
+    Future<Reply> assign(String id, Json assignment) => server.command(
+      token,
+      'assign',
+      {'transactionId': id, 'assignment': assignment},
+    );
+
+    /// Line 200, reserve 50, everyday 400, the event is in January. The bank app
+    /// is of the account [cash].
+    Future<({String rent, String event})> live() async {
+      final [[user]] = await server.rows(
+        "SELECT user_id::text FROM accounts WHERE id = '$cash'",
+      );
+      await added(schedule(card));
+      await added({'type': 'peopleLine', 'amount': _money(200)});
+      await added({'type': 'everydaySpending', 'amount': _money(400)});
+      final payment = await added(rent(card));
+      final event = await added({
+        'type': 'yearlyEvent',
+        'name': 'Birthday',
+        'amount': _money(90),
+        'date': '2027-01-05',
+        'repeats': true,
+      });
+      final payout = server.random.uuid();
+      await server.rows('''
+        INSERT INTO payouts (user_id, id, expected_date, actual_date, amount,
+          no_payout)
+        VALUES ('$user', '$payout', '2026-12-15', '2026-12-15', 0, true)
+      ''');
+      await server.rows('''
+        UPDATE periods SET kind = 'regular', start_date = '2026-12-15',
+          payout_id = '$payout', next_expected_date = '2027-01-15'
+        WHERE user_id = '$user'
+      ''');
+      await server.rows('''
+        INSERT INTO reserve_entries (user_id, id, at, kind, amount, was, became)
+        VALUES ('$user', '${server.random.uuid()}', now(), 'correction', 5000,
+          0, 5000)
+      ''');
+      await server.rows("UPDATE users SET rev = rev + 1 WHERE id = '$user'");
+      final template =
+          ((await send('saveTemplate', {
+                    'template': {
+                      'kind': 'notification',
+                      'package': _bank,
+                      'amount': r'(?<amount>\d+)',
+                      'balanceKind': 'available',
+                    },
+                  }))!
+                  as Json)['templateId']!
+              as String;
+      await send('saveNotificationSource', {
+        'package': _bank,
+        'appLabel': 'Bank',
+        'templateId': template,
+        'accountId': cash,
+        'silenceDays': 3,
+        'warningHidden': false,
+      });
+      server.clock.advance(const Duration(minutes: 1));
+
+      return (rent: payment, event: event);
+    }
+
+    test('its answer counts when the account is back', () async {
+      await live();
+      final large = await record(cash, -300);
+      final before = await numbers();
+      expect(before.skip(1), [20000, 5000, 30000]);
+
+      await ok(archive(cash, isConfirmed: true));
+      final archived = await numbers();
+      // The account had 120 - 300.
+      expect(archived, [before[0]! + 18000, 20000, 5000, 30000]);
+
+      await ok(assign(large, people));
+      expect(await numbers(), archived);
+
+      await ok(restore('account', cash));
+      expect(await numbers(), [before[0]! + 25000, 0, 0, 0]);
+    });
+
+    test('a hold is not counted, whatever becomes of it', () async {
+      await live();
+      final held = await hold(-40);
+      await ok(assign(held, people));
+      final before = await numbers();
+      expect(before.skip(1), [16000, 5000, 0]);
+
+      await ok(archive(cash, isConfirmed: true));
+      final archived = await numbers();
+      // 80 was on the account, and the line has its 40 again.
+      expect(archived, [before[0]! - 8000 - 4000, 20000, 5000, 0]);
+
+      await ok(
+        server.command(token, 'resolveHold', {
+          'transactionId': held,
+          'decision': 'cancelled',
+        }),
+      );
+      expect(await numbers(), archived);
+      await ok(restore('account', cash));
+      expect(await numbers(), [before[0], 20000, 5000, 0]);
+    });
+
+    test('what was named before stays as it was', () async {
+      await live();
+      await record(cash, -70);
+      await ok(assign(await record(cash, -30), people));
+      final before = await numbers();
+      expect(before.skip(1), [17000, 5000, 7000]);
+
+      await ok(archive(cash, isConfirmed: true));
+      final archived = await numbers();
+      // Its everyday spending is not reserved again.
+      expect(archived, [before[0]! - 2000, 17000, 5000, 7000]);
+      expect((await feed()).current.everydayLeft?.minor, 33000);
+    });
+
+    test('what a closed period has covered stays, too', () async {
+      Future<List<int?>> answered({required bool isArchived}) async {
+        await live();
+        final large = await record(cash, -300);
+        if (isArchived) await ok(archive(cash, isConfirmed: true));
+        server.clock.advance(const Duration(days: 22));
+        await send('confirmPayout', {
+          'expectedDate': '2027-01-15',
+          'actualDate': '2027-01-15',
+          'amount': _money(0),
+          'noPayout': true,
+          'closingMarks': <Object?>[],
+        });
+        final before = await numbers();
+        await ok(assign(large, people));
+        if (!isArchived) return numbers();
+
+        expect(await numbers(), before);
+        // Nor does another command take it.
+        await record(card, -1);
+        expect((await numbers())[2], before[2]);
+        await record(card, 1);
+        await ok(restore('account', cash));
+
+        return numbers();
+      }
+
+      final archived = await answered(isArchived: true);
+      server.clock.advance(const Duration(days: -22));
+      await openUser('boris');
+      expect(archived, await answered(isArchived: false));
+    });
+
+    test('an answer before the period is closed changes nothing in it', () async {
+      Future<List<Object?>> closed({required bool isAnswered}) async {
+        await live();
+        final large = await record(cash, -300);
+        await ok(archive(cash, isConfirmed: true));
+        if (isAnswered) await ok(assign(large, people));
+        server.clock.advance(const Duration(days: 22));
+        await send('confirmPayout', {
+          'expectedDate': '2027-01-15',
+          'actualDate': '2027-01-15',
+          'amount': _money(0),
+          'noPayout': true,
+          'closingMarks': <Object?>[],
+        });
+        final written = await server.rows(
+          "SELECT kind, amount::text, '' FROM reserve_entries WHERE user_id = "
+          "(SELECT user_id FROM accounts WHERE id = '$cash') "
+          "UNION ALL SELECT 'period', '', allocation::text FROM periods "
+          "WHERE status = 'open' AND user_id = "
+          "(SELECT user_id FROM accounts WHERE id = '$cash') ORDER BY 1, 2",
+        );
+        final ids = RegExp('[0-9a-f]{8}-[0-9a-f-]{27}');
+
+        return [...await numbers(), '$written'.replaceAll(ids, 'id')];
+      }
+
+      final answered = await closed(isAnswered: true);
+      server.clock.advance(const Duration(days: -22));
+      await openUser('boris');
+      expect(answered, await closed(isAnswered: false));
+    });
+
+    test('a payment is paid with it only while it is there', () async {
+      final (:rent, event: _) = await live();
+      final paid = {
+        'type': 'paymentPaid',
+        'itemId': rent,
+        'occurrence': '2026-12-28',
+      };
+      final held = await hold(-300);
+      await ok(assign(held, paid));
+      final late = await record(cash, -310);
+      final [spent, ...] = await numbers();
+
+      await ok(archive(cash, isConfirmed: true));
+      // Nothing has paid it any more, and 490 were missing on the account.
+      expect(await canSpend(), spent! ~/ 100 + 490 - 300);
+      expect((await feed()).current.balances, hasLength(2));
+
+      for (final (type, payload) in [
+        ('assign', {'transactionId': late, 'assignment': paid}),
+        (
+          'markPayment',
+          {
+            'itemId': rent,
+            'occurrence': '2026-12-28',
+            'mark': 'paid',
+            'transactionId': late,
+          },
+        ),
+      ]) {
+        await refuses(
+          () => server.command(token, type, payload),
+          'invalidPayload',
+          _field('transactionId'),
+        );
+      }
+
+      // The user can say that it is paid.
+      await send('markPayment', {
+        'itemId': rent,
+        'occurrence': '2026-12-28',
+        'mark': 'paid',
+      });
+      expect(await canSpend(), spent ~/ 100 + 490);
+    });
+
+    test(
+      'while a payout is late, the plan before it holds the account',
+      () async {
+        final (rent: payment, event: _) = await live();
+        await send('revisePlanItem', {
+          'itemId': payment,
+          'data': rent(cash),
+          'effectiveFrom': '2026-12-24',
+          'reason': 'x',
+        });
+        server.clock.advance(const Duration(days: 30));
+        await send('revisePlanItem', {
+          'itemId': payment,
+          'data': rent(card),
+          'effectiveFrom': '2027-01-20',
+          'reason': 'x',
+        });
+
+        await refuses(() => archive(cash, isConfirmed: true), 'accountInUse', {
+          'list': [payment],
+        });
+      },
+    );
+
+    for (var seed = 0; seed < 12; seed++) {
+      test('no answer and no hold changes a number, seed $seed', () async {
+        /// The numbers at the end, and whether each answer was taken.
+        Future<List<Object?>> play({required bool isArchived}) async {
+          final random = Random(seed);
+          final (:rent, :event) = await live();
+          final purposes = [
+            people,
+            {'type': 'largeOther'},
+            {'type': 'everyday'},
+            {'type': 'eventSpend', 'itemId': event},
+            {'type': 'paymentPaid', 'itemId': rent, 'occurrence': '2026-12-28'},
+          ];
+          final statuses = <int>[];
+          // A payment only before the archiving: see the test above.
+          Future<void> answer(String id, {bool isLate = false}) async =>
+              statuses.add(
+                (await assign(
+                  id,
+                  purposes[random.nextInt(isLate ? 4 : 5)],
+                )).status,
+              );
+          final named = <String>[];
+          final open = <String>[];
+          final holds = <String>[];
+
+          for (var i = 0; i < 6; i++) {
+            server.clock.advance(const Duration(minutes: 1));
+            final euros = -10 * (1 + random.nextInt(30));
+            final isHold = random.nextInt(3) == 0;
+            final id = isHold ? await hold(euros) : await record(cash, euros);
+            final isNamed = random.nextBool();
+            if (isNamed) await answer(id);
+            (isHold
+                    ? holds
+                    : isNamed
+                    ? named
+                    : open)
+                .add(id);
+          }
+
+          var before = await feed();
+          final onCash = before.current.balances.firstWhere(
+            (view) => view.accountId == cash,
+          );
+          if (isArchived) await ok(archive(cash, isConfirmed: true));
+          final archived = await numbers();
+
+          if (isArchived) {
+            // The screen has said so.
+            expect(
+              archived.first,
+              before.canSpend.untilPayout.minor -
+                  onCash.available.minor +
+                  (onCash.besides?.minor ?? 0),
+            );
+          }
+
+          for (final id in [...open, ...holds, ...open]) {
+            server.clock.advance(const Duration(minutes: 1));
+            if (holds.contains(id) && random.nextBool()) {
+              final reply = await server.command(token, 'resolveHold', {
+                'transactionId': id,
+                'decision': 'cancelled',
+              });
+              statuses.add(reply.status);
+            } else {
+              await answer(id, isLate: true);
+            }
+            if (isArchived) expect(await numbers(), archived);
+          }
+
+          if (isArchived) {
+            before = await feed();
+            final gone = before.current.archivedBalances.single;
+            await ok(restore('account', cash));
+            expect(
+              (await numbers()).first,
+              before.canSpend.untilPayout.minor +
+                  gone.available.minor +
+                  (gone.besides?.minor ?? 0),
+            );
+          }
+
+          return [
+            ...await numbers(),
+            for (final PaymentView(:mark) in (await feed()).current.payments)
+              mark.name,
+            ...statuses,
+          ];
+        }
+
+        final archived = await play(isArchived: true);
+        await openUser('boris');
+        expect(archived, await play(isArchived: false));
+      });
+    }
+  });
+
+  group('a pot with transactions and a rule', () {
+    late String trip;
+    late String put;
+    late String spent;
+
+    Future<Reply> assign(String id, Json assignment) => server.command(
+      token,
+      'assign',
+      {'transactionId': id, 'assignment': assignment},
+    );
+
+    /// What the rule does with a new transfer.
+    Future<int?> setAside() async {
+      final before = (await savedIn())[trip];
+      server.clock.advance(const Duration(minutes: 1));
+      await record(savings, 70);
+      final after = (await savedIn())[trip];
+
+      return before == null || after == null ? null : after - before;
+    }
+
+    setUp(() async {
+      trip = await added(goal('Trip'), opening: 200);
+      put = await record(savings, 100);
+      await ok(
+        assign(put, {
+          'type': 'toSavings',
+          'splits': [
+            {
+              'target': {'type': 'goal', 'itemId': trip},
+              'amount': _money(100),
+            },
+          ],
+        }),
+      );
+      spent = await record(savings, -50);
+      await ok(assign(spent, {'type': 'fromGoal', 'goalId': trip}));
+      await send('saveTransferRule', {
+        'toAccountId': savings,
+        'amount': _money(70),
+        'target': {'type': 'goal', 'itemId': trip},
+      });
+      expect(await savedIn(), {trip: 250});
+      expect(await setAside(), 70);
+    });
+
+    test('S-26d: deleted, its transactions stay as they are', () async {
+      await send('deletePlanItem', {
+        'itemId': trip,
+        'effectiveFrom': '2026-12-24',
+        'reason': 'x',
+        'moveTo': {'kind': 'release'},
+      });
+
+      for (final id in [put, spent]) {
+        for (final (type, changes) in [
+          if (id == spent)
+            ('cancelWithdrawal', <String, Object?>{})
+          else
+            (
+              'unassign',
+              {
+                'assignment': {
+                  'type': 'toSavings',
+                  'splits': [
+                    {
+                      'target': {'type': 'goal', 'itemId': trip},
+                      'amount': _money(100),
+                    },
+                  ],
+                },
+              },
+            ),
+          ('editTransaction', {'amount': _money(id == put ? 90 : -40)}),
+          ('deleteTransaction', <String, Object?>{}),
+        ]) {
+          await refuses(
+            () =>
+                server.command(token, type, {'transactionId': id, ...changes}),
+            'savingsUsed',
+            {
+              'list': [trip],
+            },
+          );
+        }
+      }
+
+      expect(await setAside(), isNull);
+      await refuses(() => restore('goal', trip), 'notFound');
+
+      // Only the undo brings it back, without its money.
+      final [[version]] = await server.rows(
+        "SELECT id::text FROM plan_versions WHERE item_id = '$trip' "
+        "AND kind = 'deleted'",
+      );
+      await send('undoPlanVersion', {'itemId': trip, 'versionId': version});
+      expect(await savedIn(), {trip: 0});
+      expect(await setAside(), 70);
+    });
+
+    test('S-26e: in the archive its rule waits for it', () async {
+      final vault = await createAccount('Vault', 0, type: 'savings');
+      Future<void> archived() => send('archiveGoal', {
+        'goalId': trip,
+        'moveTo': {'kind': 'release'},
+      });
+
+      await archived();
+      expect(await setAside(), isNull);
+      await ok(restore('goal', trip));
+      expect(await savedIn(), {trip: 0});
+      expect(await setAside(), 70);
+
+      // The rule is for transfers to the account that it was on.
+      await archived();
+      await ok(restore('goal', trip, account: vault));
+      expect(await setAside(), 0);
     });
   });
 

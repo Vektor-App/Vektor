@@ -20,6 +20,7 @@ BalanceView _balance(
   int available, {
   int? posted,
   int holds = 0,
+  int? besides,
   DateTime? asOf,
 }) => BalanceView(
   accountId: id,
@@ -28,6 +29,7 @@ BalanceView _balance(
   source: BalanceSource.notification,
   asOf: asOf ?? _at(9),
   holds: _eur(holds),
+  besides: besides == null ? null : _eur(besides),
 );
 
 /// 1,000 on the card, 200 in cash, 5,000 in the savings, 300 to pay: 900 until
@@ -219,6 +221,18 @@ void main() {
     expect(_on(shown).available, _eur(1000));
     expect(_on(shown).posted, _eur(1000));
     expect(_on(shown).holds, _eur(0));
+  });
+
+  test('what archiving would change besides the balance is kept', () {
+    for (final record in [_spent(30, hour: 11), _entered(700)]) {
+      final shown = ProvisionalFeed.apply(
+        _feed(card: _balance(_card, 1000, besides: -40)),
+        [record],
+      );
+
+      expect(_on(shown).available, isNot(_eur(1000)));
+      expect(_on(shown).besides, _eur(-40));
+    }
   });
 
   test('what comes late is counted by its time', () {

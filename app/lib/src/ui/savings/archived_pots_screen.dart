@@ -138,6 +138,7 @@ class ArchivedPotsScreen extends StatelessWidget {
             name: name,
             label: texts.archiveRestore,
             done: texts.potRestored,
+            doneElsewhere: texts.potRestoredElsewhere,
             isOffline: isOffline,
           )
         else if (savings.isEmpty) ...[

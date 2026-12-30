@@ -7590,8 +7590,14 @@ abstract class AppLocalizations {
   /// No description provided for @potCloseHistory.
   ///
   /// In en, this message translates to:
-  /// **'Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted.'**
+  /// **'Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted. After it is restored, a transfer to it can be cancelled only when there is enough money in it.'**
   String get potCloseHistory;
+
+  /// No description provided for @potCloseRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer rules for it do nothing while it is in the archive.'**
+  String get potCloseRules;
 
   /// No description provided for @potCloseLater.
   ///
@@ -8468,6 +8474,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Between own accounts'**
   String get assignOwn;
+
+  /// No description provided for @assignArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is in the archive: the answer counts when it is restored'**
+  String get assignArchived;
 
   /// No description provided for @assignPayout.
   ///
@@ -10935,6 +10947,12 @@ abstract class AppLocalizations {
   /// **'If you restore it: {effect}'**
   String accountRestoreEffect(String effect);
 
+  /// No description provided for @accountRestoreBesides.
+  ///
+  /// In en, this message translates to:
+  /// **'This also counts its holds and your answers since it was archived.'**
+  String get accountRestoreBesides;
+
   /// No description provided for @accountRestore.
   ///
   /// In en, this message translates to:
@@ -10986,7 +11004,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountArchiveNoOther.
   ///
   /// In en, this message translates to:
-  /// **'Change these first. There is no other account of this type to choose for them: add one.'**
+  /// **'Change these first. There is no other account of this type to choose for them: add one. Transfer rules can also be deleted, and savings pots archived.'**
   String get accountArchiveNoOther;
 
   /// No description provided for @accountUsePayment.
@@ -10994,6 +11012,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'mandatory payment'**
   String get accountUsePayment;
+
+  /// No description provided for @accountUseMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'moves to another account on {day}'**
+  String accountUseMoves(String day);
+
+  /// No description provided for @accountArchiveHolds.
+  ///
+  /// In en, this message translates to:
+  /// **'Holds on this account are not counted either'**
+  String get accountArchiveHolds;
 
   /// No description provided for @accountArchiveBalance.
   ///
@@ -11010,7 +11040,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountArchiveHistory.
   ///
   /// In en, this message translates to:
-  /// **'The history stays, and so does what waits in the review. The account can be restored.'**
+  /// **'The history stays. You can still answer what waits in the review, but the answers count only when the account is restored.'**
   String get accountArchiveHistory;
 
   /// No description provided for @accountArchiveApps.
@@ -11085,6 +11115,18 @@ abstract class AppLocalizations {
   /// **'The savings pot is back, with 0.00 in it'**
   String get potRestored;
 
+  /// No description provided for @potRestoredElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has restored this savings pot already. Its page says which account it is on'**
+  String get potRestoredElsewhere;
+
+  /// No description provided for @potRestoredOn.
+  ///
+  /// In en, this message translates to:
+  /// **'The savings pot is back, on the account {account}'**
+  String potRestoredOn(String account);
+
   /// No description provided for @potRestoreTitle.
   ///
   /// In en, this message translates to:
@@ -11157,10 +11199,22 @@ abstract class AppLocalizations {
   /// **'Its money was not moved again.'**
   String get potCloseGoneText;
 
+  /// No description provided for @potDeleteFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be restored. The deletion can only be undone in the plan history until the next period begins, and the money does not come back. If you may need the savings pot again, archive it instead.'**
+  String get potDeleteFinal;
+
+  /// No description provided for @potDeleteRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer rules for it stop working.'**
+  String get potDeleteRules;
+
   /// No description provided for @potDeleteClosed.
   ///
   /// In en, this message translates to:
-  /// **'Closed periods still show this savings pot, and its transactions stay in the history of the account.'**
+  /// **'Closed periods still show this savings pot. Its transactions stay in the history of the account, but can no longer be cancelled, edited or deleted.'**
   String get potDeleteClosed;
 
   /// No description provided for @cushionStays.

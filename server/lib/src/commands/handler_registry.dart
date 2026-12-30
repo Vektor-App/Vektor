@@ -19,7 +19,7 @@ class HandlerRegistry {
     : this._(clock, random, LedgerHandler(clock, random));
 
   HandlerRegistry._(Clock clock, RandomSource random, this._statements)
-    : _accounts = AccountsHandler(clock, random),
+    : _accounts = _Resolving(AccountsHandler(clock, random), clock, random),
       _ledger = _Resolving(_statements, clock, random),
       _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
@@ -29,7 +29,7 @@ class HandlerRegistry {
       _settings = SettingsHandler(clock, random),
       _templates = TemplatesHandler(clock, random);
 
-  final AccountsHandler _accounts;
+  final CommandHandler _accounts;
   final CommandHandler _ledger;
   final CommandHandler _payout;
   final PlanHandler _plan;

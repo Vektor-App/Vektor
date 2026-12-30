@@ -171,6 +171,7 @@ abstract final class ProvisionalFeed {
           : isReplacing
           ? balance.holds - amount
           : balance.holds,
+      besides: balance.besides,
     );
   }
 
@@ -189,6 +190,7 @@ abstract final class ProvisionalFeed {
       source: source,
       asOf: at,
       holds: balance.holds,
+      besides: balance.besides,
     );
   }
 

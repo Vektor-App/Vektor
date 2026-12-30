@@ -193,12 +193,13 @@ class AccountsHandler implements CommandHandler {
     // There is no plan before the currency and the time zone are set.
     if (state == null) return;
 
-    final today = state.timeZone.dateOf(_clock.now());
+    // Until a late payout is confirmed, the plan before it is in force.
+    final day = PlanResolver.dayOf(state, state.timeZone.dateOf(_clock.now()));
     final savings = <String>[];
     final others = <String>[];
 
     for (final item in state.planItems) {
-      final content = item.contentFrom(today);
+      final content = item.contentFrom(day);
 
       if (content.any(
         (data) => switch (data) {

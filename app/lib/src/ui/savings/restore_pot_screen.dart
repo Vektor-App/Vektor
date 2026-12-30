@@ -3,15 +3,19 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/entry_builder.dart';
 import '../feed/feed_builder.dart';
+import '../plan/plan_item_name.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 import 'savings_text.dart';
 
 /// Takes a goal out of the archive when its account is there too, or is deleted:
@@ -37,8 +41,7 @@ class RestorePotScreen extends StatefulWidget {
 class _RestorePotScreenState extends State<RestorePotScreen> {
   String? _accountId;
 
-  /// The answer to the last try was lost.
-  var _isUnconfirmed = false;
+  var _isSending = false;
 
   @override
   Widget build(BuildContext context) {
@@ -60,11 +63,19 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
               .where((account) => account.id == _accountId)
               .firstOrNull;
 
-          if (_isUnconfirmed &&
-              all.any((item) => item.id == goalId && !item.isArchived)) {
+          final item = all.where((item) => item.id == goalId).firstOrNull;
+          final goal = shown == null || item == null || item.isArchived
+              ? null
+              : item.at(planDay(shown.feed, dayOf(shown.now)));
+
+          // The answer was lost, or another device was first: with another
+          // account.
+          if (goal case Goal(:final accountId) when !_isSending) {
             return DoneScreen(
               title: texts.potRestoreTitle,
-              text: texts.potRestored,
+              text: texts.potRestoredOn(
+                accountName(texts, shown!.accounts, accountId),
+              ),
             );
           }
 
@@ -86,9 +97,19 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
             label: texts.archiveRestore,
             runningLabel: texts.saving,
             fieldErrors: {'accountId': texts.entryAccountMissing},
-            onSubmit: () => setState(() => _isUnconfirmed = false),
+            // The next sync brings the account.
+            finalRefusal: (error) => error.code == DomainErrorCode.notFound
+                ? Semantics(
+                    liveRegion: true,
+                    child: WarningBlock(
+                      tone: Tone.warn,
+                      title: texts.potRestoredElsewhere,
+                    ),
+                  )
+                : null,
+            onSubmit: () => setState(() => _isSending = true),
             onFailed: ({required isUnconfirmed}) =>
-                setState(() => _isUnconfirmed = isUnconfirmed),
+                setState(() => _isSending = false),
             onDone: () => closeWith(context, texts.potRestored),
             builder: (errorOf, _) => [
               AppCard(

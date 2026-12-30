@@ -197,7 +197,9 @@ class HistoryScreen extends StatelessWidget {
           title: texts.historyArchived,
           text: lastBalance == null
               ? texts.historyArchivedText
-              : texts.historyArchivedBalance(moneyText(context, lastBalance)),
+              : texts.historyArchivedBalance(
+                  moneyText(context, lastBalance.available),
+                ),
         ),
         RestoreButton(
           data: data,

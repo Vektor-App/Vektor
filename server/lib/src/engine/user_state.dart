@@ -43,6 +43,8 @@ class UserState {
     this.dismissedPairs = const [],
     this.reserveEntries = const [],
     this.savingsEvents = const [],
+    this.purposesBefore = const {},
+    this.decidedSince = const {},
   });
 
   final int rev;
@@ -77,6 +79,24 @@ class UserState {
 
   /// What changed the goals and the cushion besides the transfers to them.
   final List<SavingsEvent> savingsEvents;
+
+  /// What transactions of an archived account were for when it was archived, by
+  /// their ids: of those where the user has said something else since.
+  final Map<String, Assignment?> purposesBefore;
+
+  /// The records of an archived account that waited as possible duplicates when
+  /// it was archived, and do not any more.
+  final Set<String> decidedSince;
+
+  /// What the numbers of the user are computed from. An archived account changes
+  /// nothing until it is back (UC-25.1): what was for something then still is,
+  /// what the user has said since does not count, nor do its holds, also when
+  /// the bank has posted or cancelled them.
+  late final UserState counted = _findCounted();
+
+  /// The holds of the archived accounts, with what is merged into them, and what
+  /// was only a possible duplicate then.
+  late final Set<String> ignoredInArchive = _findIgnored();
 
   /// An archived account is in no calculation.
   late final List<Account> activeAccounts = [
@@ -410,27 +430,120 @@ class UserState {
 
   /// The same data with [item] in the plan, instead of the one with its id, and
   /// with [event]. The items stay in the order of their ids.
-  UserState withPlanItem(PlanItem item, [SavingsEvent? event]) => UserState(
-    rev: rev,
-    currency: currency,
-    timeZone: timeZone,
-    accounts: accounts,
-    snapshots: snapshots,
-    transactions: transactions,
-    transfers: transfers,
-    reviewItems: reviewItems,
+  UserState withPlanItem(PlanItem item, [SavingsEvent? event]) => _copy(
     planItems: [
       for (final other in planItems)
         if (other.id != item.id) other,
       item,
     ]..sort((a, b) => a.id.compareTo(b.id)),
+    savingsEvents: [...savingsEvents, ?event],
+  );
+
+  /// The same data after the account is archived, or after it is back. Null when
+  /// that changes nothing but whether its balance counts.
+  UserState? withOther(Account account) {
+    final Account(:id, :type, :isActive) = account;
+    bool isOf(String transactionId) => byId[transactionId]?.accountId == id;
+    final hasMore = isActive
+        ? transactionsOf(id).any((t) => _isHeld(t) && isLabelled(t))
+        : purposesBefore.keys.any(isOf) || ignoredInArchive.any(isOf);
+    if (!hasMore) return null;
+
+    return _copy(
+      accounts: [
+        for (final other in accounts)
+          other.id == id
+              ? Account(id: id, type: type, isActive: !isActive)
+              : other,
+      ],
+      purposesBefore: {
+        for (final MapEntry(:key, :value) in purposesBefore.entries)
+          if (!isOf(key)) key: value,
+      },
+      decidedSince: {
+        for (final merged in decidedSince)
+          if (!isOf(merged)) merged,
+      },
+    );
+  }
+
+  UserState _findCounted() {
+    if (purposesBefore.isEmpty && ignoredInArchive.isEmpty) return this;
+
+    bool isIgnored(String? id) =>
+        ignoredInArchive.contains(id) || purposesBefore.containsKey(id);
+
+    return _copy(
+      transactions: [
+        for (final t in transactions)
+          if (!ignoredInArchive.contains(t.id))
+            purposesBefore.containsKey(t.id)
+                ? t.withAssignment(purposesBefore[t.id])
+                : t,
+      ],
+      itemMarks: [
+        for (final mark in itemMarks)
+          if (!isIgnored(mark.transactionId)) mark,
+      ],
+      savingsEvents: [
+        for (final event in savingsEvents)
+          if (!isIgnored(event.transactionId)) event,
+      ],
+      purposesBefore: const {},
+      decidedSince: const {},
+    );
+  }
+
+  Set<String> _findIgnored() => {
+    for (final account in accounts)
+      if (!account.isActive)
+        for (final t in transactionsOf(account.id))
+          if (_isHeld(t) || decidedSince.contains(t.id))
+            for (final record in purchaseOf(t).records) record.id,
+  };
+
+  /// Whether [t] is a hold, or was one when its account was archived.
+  bool _isHeld(Transaction t) {
+    final records = purchaseOf(t).records;
+
+    return t.isHold ||
+        records.any((record) => record.isHold) &&
+            records.any(
+              (record) =>
+                  !record.isHold &&
+                  (decidedSince.contains(record.id) ||
+                      _undecided.containsKey(record.id)),
+            );
+  }
+
+  UserState _copy({
+    List<Account>? accounts,
+    List<Transaction>? transactions,
+    List<PlanItem>? planItems,
+    List<ItemMark>? itemMarks,
+    List<SavingsEvent>? savingsEvents,
+    Map<String, Assignment?>? purposesBefore,
+    Set<String>? decidedSince,
+  }) => UserState(
+    rev: rev,
+    currency: currency,
+    timeZone: timeZone,
+    accounts: accounts ?? this.accounts,
+    snapshots: snapshots,
+    transactions: transactions ?? this.transactions,
+    transfers: transfers,
+    reviewItems: reviewItems,
+    sources: sources,
+    planItems: planItems ?? this.planItems,
     periods: periods,
     payouts: payouts,
-    itemMarks: itemMarks,
+    itemMarks: itemMarks ?? this.itemMarks,
     deviations: deviations,
     dismissedPairs: dismissedPairs,
     reserveEntries: reserveEntries,
-    savingsEvents: [...savingsEvents, ?event],
+    savingsEvents: savingsEvents ?? this.savingsEvents,
+    purposesBefore: purposesBefore ?? this.purposesBefore,
+    decidedSince: decidedSince ?? this.decidedSince,
   );
 
   /// Of a possible duplicate only the transaction that came first counts until
@@ -689,10 +802,21 @@ class Transaction {
     ownStatus: ownStatus,
   );
 
+  Transaction withAssignment(Assignment? assignment) => _copy(
+    amount,
+    status,
+    isRenamed: true,
+    purpose: assignment,
+    ownAmount: ownAmount,
+    ownStatus: ownStatus,
+  );
+
   Transaction _copy(
     Money amount,
     TransactionStatus status, {
     String? joined,
+    bool isRenamed = false,
+    Assignment? purpose,
     Money? ownAmount,
     TransactionStatus? ownStatus,
   }) => Transaction(
@@ -703,7 +827,11 @@ class Transaction {
     occurredAt: occurredAt,
     occurredOn: occurredOn,
     status: status,
-    assignment: joined == null ? assignment : null,
+    assignment: joined != null
+        ? null
+        : isRenamed
+        ? purpose
+        : assignment,
     transferId: joined ?? transferId,
     mergedInto: mergedInto,
     isDeleted: isDeleted,

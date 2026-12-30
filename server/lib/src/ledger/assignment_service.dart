@@ -81,6 +81,11 @@ class AssignmentService {
     if (isSame(was, assignment)) return;
 
     if (assignment is PaymentPaid) {
+      // The payment would be unpaid until the account is back.
+      if (!(await findAccount(db, transaction.accountId))!.isActive) {
+        throw DomainError.invalidPayload('payload.transactionId');
+      }
+
       return PaymentMarker(_clock, _random).pay(db, id, assignment);
     }
 

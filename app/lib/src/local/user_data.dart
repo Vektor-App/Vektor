@@ -579,7 +579,8 @@ class UserData {
       switch (command) {
         ArchiveAccount() ||
         DeleteAccount() ||
-        RestoreArchived() ||
+        // A goal can be on another account than was asked for.
+        RestoreArchived(kind: ArchivedKind.account) ||
         DeleteTransaction() ||
         DeletePlanItem() ||
         DeleteTemplate() ||

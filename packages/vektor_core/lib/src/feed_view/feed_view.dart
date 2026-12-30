@@ -188,6 +188,7 @@ class BalanceView {
     required this.source,
     required this.asOf,
     required this.holds,
+    this.besides,
   });
 
   factory BalanceView.fromJson(
@@ -203,6 +204,7 @@ class BalanceView {
       source: fields.required('source', readEnum(BalanceSource.values)),
       asOf: fields.required('asOf', readMoment),
       holds: fields.required('holds', readTotal),
+      besides: fields.optional('besides', readTotal),
     ),
   );
 
@@ -222,6 +224,11 @@ class BalanceView {
   /// already part of [available].
   final Money holds;
 
+  /// How much more than by [available] "can spend" changes when the account goes
+  /// to the archive, or for an archived one, when it is back. Null when it does
+  /// not, also from a server of an older version.
+  final Money? besides;
+
   Map<String, Object?> toJson() => {
     'accountId': accountId,
     'available': available.toJson(),
@@ -229,5 +236,6 @@ class BalanceView {
     'source': source.name,
     'asOf': asOf.toIso8601String(),
     'holds': holds.toJson(),
+    'besides': ?besides?.toJson(),
   };
 }

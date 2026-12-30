@@ -3556,7 +3556,8 @@
   "potClose": "Archive the savings pot",
   "potCloseTitle": "Archive the savings pot?",
   "potCloseText": "Contributions stop and are not subtracted from “can spend” any more.",
-  "potCloseHistory": "Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted.",
+  "potCloseHistory": "Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted. After it is restored, a transfer to it can be cancelled only when there is enough money in it.",
+  "potCloseRules": "Transfer rules for it do nothing while it is in the archive.",
   "potCloseLater": "It can be restored later, from the archive in “Savings”.",
   "potCloseKeep": "Keep saving",
   "potClosed": "The savings pot is in the archive",
@@ -3851,6 +3852,7 @@
     }
   },
   "assignOwn": "Between own accounts",
+  "assignArchived": "The account is in the archive: the answer counts when it is restored",
   "assignPayout": "Payout",
   "assignPayoutNote": "Opens the confirmation",
   "assignIncomeNote": "Becomes part of “can spend”",
@@ -4768,6 +4770,7 @@
       }
     }
   },
+  "accountRestoreBesides": "This also counts its holds and your answers since it was archived.",
   "accountRestore": "Restore the account",
   "accountRestored": "The account is back. Check its balance",
   "accountArchiveNamed": "Archive {name}",
@@ -4783,8 +4786,17 @@
   "accountArchiveBack": "Back to the account",
   "accountArchiveNotYet": "This account cannot be archived yet",
   "accountArchiveFirst": "Change these first: choose another account for them. Transfer rules can also be deleted, and savings pots archived.",
-  "accountArchiveNoOther": "Change these first. There is no other account of this type to choose for them: add one.",
+  "accountArchiveNoOther": "Change these first. There is no other account of this type to choose for them: add one. Transfer rules can also be deleted, and savings pots archived.",
   "accountUsePayment": "mandatory payment",
+  "accountUseMoves": "moves to another account on {day}",
+  "@accountUseMoves": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "accountArchiveHolds": "Holds on this account are not counted either",
   "accountArchiveBalance": "The balance {amount} will no longer be counted",
   "@accountArchiveBalance": {
     "placeholders": {
@@ -4794,7 +4806,7 @@
     }
   },
   "accountArchiveLast": "There is no other everyday account: “can spend” will have nothing to count",
-  "accountArchiveHistory": "The history stays, and so does what waits in the review. The account can be restored.",
+  "accountArchiveHistory": "The history stays. You can still answer what waits in the review, but the answers count only when the account is restored.",
   "accountArchiveApps": "New notifications of {apps} will wait in the review until you choose another account for them.",
   "@accountArchiveApps": {
     "placeholders": {
@@ -4859,6 +4871,15 @@
     }
   },
   "potRestored": "The savings pot is back, with 0.00 in it",
+  "potRestoredElsewhere": "Another device has restored this savings pot already. Its page says which account it is on",
+  "potRestoredOn": "The savings pot is back, on the account {account}",
+  "@potRestoredOn": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "potRestoreTitle": "Restore the savings pot?",
   "potRestoreAccount": "The account it was on is not in use any more. Choose where to save for it now.",
   "potMoved": "Transfer of the accumulated amount: {from} to {to}",
@@ -4898,6 +4919,8 @@
   "potMoveMissing": "Choose where the money goes.",
   "potCloseLaterEmpty": "It can be restored later, but it starts from 0.00: the money does not come back.",
   "potCloseGoneText": "Its money was not moved again.",
-  "potDeleteClosed": "Closed periods still show this savings pot, and its transactions stay in the history of the account.",
+  "potDeleteFinal": "It cannot be restored. The deletion can only be undone in the plan history until the next period begins, and the money does not come back. If you may need the savings pot again, archive it instead.",
+  "potDeleteRules": "Transfer rules for it stop working.",
+  "potDeleteClosed": "Closed periods still show this savings pot. Its transactions stay in the history of the account, but can no longer be cancelled, edited or deleted.",
   "cushionStays": "The cushion cannot be deleted once money has come to it or gone out of it."
 }

@@ -1105,8 +1105,15 @@ class FakeServer {
           source: BalanceSource.manual,
           asOf: DateTime.utc(2026, 12, 24, 9),
           holds: Money(0, currency),
+          besides: switch (besides[id]) {
+            null => null,
+            final minor => Money(minor, currency),
+          },
         ),
   ];
+
+  /// See `BalanceView.besides`, by the accounts.
+  final Map<String, int> besides = {};
 
   /// This device or another one has archived the account [id].
   void archiveAccount(String id) {

@@ -4700,7 +4700,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get potCloseHistory =>
-      'Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted.';
+      'Its transactions stay in the history of the account. While it is in the archive, they cannot be cancelled, edited or deleted. After it is restored, a transfer to it can be cancelled only when there is enough money in it.';
+
+  @override
+  String get potCloseRules =>
+      'Transfer rules for it do nothing while it is in the archive.';
 
   @override
   String get potCloseLater =>
@@ -5224,6 +5228,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assignOwn => 'Between own accounts';
+
+  @override
+  String get assignArchived =>
+      'The account is in the archive: the answer counts when it is restored';
 
   @override
   String get assignPayout => 'Payout';
@@ -6794,6 +6802,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get accountRestoreBesides =>
+      'This also counts its holds and your answers since it was archived.';
+
+  @override
   String get accountRestore => 'Restore the account';
 
   @override
@@ -6822,10 +6834,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountArchiveNoOther =>
-      'Change these first. There is no other account of this type to choose for them: add one.';
+      'Change these first. There is no other account of this type to choose for them: add one. Transfer rules can also be deleted, and savings pots archived.';
 
   @override
   String get accountUsePayment => 'mandatory payment';
+
+  @override
+  String accountUseMoves(String day) {
+    return 'moves to another account on $day';
+  }
+
+  @override
+  String get accountArchiveHolds =>
+      'Holds on this account are not counted either';
 
   @override
   String accountArchiveBalance(String amount) {
@@ -6838,7 +6859,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountArchiveHistory =>
-      'The history stays, and so does what waits in the review. The account can be restored.';
+      'The history stays. You can still answer what waits in the review, but the answers count only when the account is restored.';
 
   @override
   String accountArchiveApps(String apps) {
@@ -6898,6 +6919,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get potRestored => 'The savings pot is back, with 0.00 in it';
 
   @override
+  String get potRestoredElsewhere =>
+      'Another device has restored this savings pot already. Its page says which account it is on';
+
+  @override
+  String potRestoredOn(String account) {
+    return 'The savings pot is back, on the account $account';
+  }
+
+  @override
   String get potRestoreTitle => 'Restore the savings pot?';
 
   @override
@@ -6943,8 +6973,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get potCloseGoneText => 'Its money was not moved again.';
 
   @override
+  String get potDeleteFinal =>
+      'It cannot be restored. The deletion can only be undone in the plan history until the next period begins, and the money does not come back. If you may need the savings pot again, archive it instead.';
+
+  @override
+  String get potDeleteRules => 'Transfer rules for it stop working.';
+
+  @override
   String get potDeleteClosed =>
-      'Closed periods still show this savings pot, and its transactions stay in the history of the account.';
+      'Closed periods still show this savings pot. Its transactions stay in the history of the account, but can no longer be cancelled, edited or deleted.';
 
   @override
   String get cushionStays =>

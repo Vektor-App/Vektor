@@ -9,7 +9,7 @@ import 'yearly_events.dart';
 /// What a payout leaves in the open period, which it closes (UC-9.2). The items
 /// are divided by the earlier of its two dates, the money by the actual one.
 class PeriodClosing {
-  PeriodClosing(this._state, this.payout);
+  PeriodClosing(UserState state, this.payout) : _state = state.counted;
 
   final UserState _state;
   final PayoutDates payout;

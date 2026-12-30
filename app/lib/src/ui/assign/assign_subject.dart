@@ -154,7 +154,7 @@ class AssignSubject {
 
   bool get hasPayments => _allPayments.isNotEmpty;
 
-  List<PaymentView> get _allPayments => isExpense && isInPlan
+  List<PaymentView> get _allPayments => isExpense && isInPlan && account != null
       ? shown.feed?.current.payments ?? const []
       : const [];
 

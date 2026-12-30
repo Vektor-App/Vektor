@@ -85,27 +85,40 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: widget.data.planItems,
-    builder: (_, items) => FeedDataBuilder(
-      data: widget.data,
-      timeZone: widget.timeZone,
-      builder: (context, shown) {
-        final texts = AppLocalizations.of(context);
-        final all = items.data;
-        final item = all?.where((item) => item.id == widget.goalId).firstOrNull;
+    builder: (_, items) => StreamBuilder(
+      stream: widget.data.transferRules,
+      builder: (_, rules) => FeedDataBuilder(
+        data: widget.data,
+        timeZone: widget.timeZone,
+        builder: (context, shown) {
+          final texts = AppLocalizations.of(context);
+          final all = items.data;
+          final saved = rules.data;
+          final item = all
+              ?.where((item) => item.id == widget.goalId)
+              .firstOrNull;
 
-        if (shown == null || all == null || item == null) {
-          return ScreenLayout(
-            header: BackHeader(title: _title(texts)),
-            children: [AppCard(child: Text(texts.devicesLoading))],
+          if (shown == null || all == null || saved == null || item == null) {
+            return ScreenLayout(
+              header: BackHeader(title: _title(texts)),
+              children: [AppCard(child: Text(texts.devicesLoading))],
+            );
+          }
+
+          if (_isUnconfirmed && (item.isArchived || item.deletedFrom != null)) {
+            return DoneScreen(title: _title(texts), text: _done(texts));
+          }
+
+          return _build(
+            context,
+            shown,
+            all,
+            hasRule: saved.any(
+              (rule) => rule.target == SavingsTarget.goal(widget.goalId),
+            ),
           );
-        }
-
-        if (_isUnconfirmed && (item.isArchived || item.deletedFrom != null)) {
-          return DoneScreen(title: _title(texts), text: _done(texts));
-        }
-
-        return _build(context, shown, all);
-      },
+        },
+      ),
     ),
   );
 
@@ -115,7 +128,13 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
   String _done(AppLocalizations texts) =>
       widget.isDeletion ? texts.potDeleted : texts.potClosed;
 
-  Widget _build(BuildContext context, FeedData shown, List<PlanItem> items) {
+  /// [hasRule]: a transfer rule sets aside for it.
+  Widget _build(
+    BuildContext context,
+    FeedData shown,
+    List<PlanItem> items, {
+    required bool hasRule,
+  }) {
     final texts = AppLocalizations.of(context);
     final ClosePotScreen(:data, :goalId, :isDeletion, :isSpent) = widget;
     final name = potName(texts, items, goalId);
@@ -205,8 +224,12 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
             spacing: AppSpace.betweenCards,
             children: [
               Text(texts.potCloseText),
+              if (hasRule)
+                Text(isDeletion ? texts.potDeleteRules : texts.potCloseRules),
               Text(isDeletion ? texts.potDeleteClosed : texts.potCloseHistory),
-              if (!isDeletion)
+              if (isDeletion)
+                Text(texts.potDeleteFinal)
+              else
                 Text(hasMoney ? texts.potCloseLaterEmpty : texts.potCloseLater),
             ],
           ),

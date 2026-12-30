@@ -165,6 +165,22 @@ abstract final class StateLoader {
               transactionId: row['transaction_id'] as String?,
             ),
       ],
+      purposesBefore: {
+        for (final row in rows.changesInArchive)
+          if (row['is_renamed']! as bool)
+            row['id']! as String: switch (row['was']) {
+              null => null,
+              final was => switch (Assignment.fromJson(was)) {
+                // What it did with the pot is undone already.
+                ToSavings() || FromGoal() || FromCushion() => null,
+                final purpose => purpose,
+              },
+            },
+      },
+      decidedSince: {
+        for (final row in rows.changesInArchive)
+          if (row['is_decided']! as bool) row['id']! as String,
+      },
     );
   }
 

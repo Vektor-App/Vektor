@@ -98,7 +98,7 @@ class _ArchivedAccount extends StatelessWidget {
     final balance = lastBalanceOf(account, shown.feed);
     final effect = balance == null
         ? null
-        : canSpendEffect(context, account, balance);
+        : canSpendEffect(context, account, balance.available, balance.besides);
 
     return AppCard(
       hasRows: true,
@@ -108,7 +108,9 @@ class _ArchivedAccount extends StatelessWidget {
         children: [
           Entry(
             title: account.name,
-            value: balance == null ? null : moneyText(context, balance),
+            value: balance == null
+                ? null
+                : moneyText(context, balance.available),
             text: archivedOn(context, account.archivedAt, shown.now, timeZone),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -128,6 +130,7 @@ class _ArchivedAccount extends StatelessWidget {
               spacing: AppSpace.inline,
               children: [
                 if (effect != null) Text(texts.accountRestoreEffect(effect)),
+                if (balance?.besides != null) Text(texts.accountRestoreBesides),
                 RestoreButton(
                   data: data,
                   kind: ArchivedKind.account,

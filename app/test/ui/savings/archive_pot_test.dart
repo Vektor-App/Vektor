@@ -18,6 +18,10 @@ const _comesBackEmpty =
     'It can be restored later, but it starts from 0.00: the money does not '
     'come back.';
 
+const _elsewhere =
+    'Another device has restored this savings pot already. Its page says which '
+    'account it is on';
+
 void main() {
   /// The views of [viewsOf], also [more], without the goals that are out of the
   /// plan.
@@ -128,7 +132,23 @@ void main() {
     await app.waitFor(find.text('Delete the savings pot?'));
     await app.tap(find.widgetWithText(Chip, 'Summer trip'));
     expect(app.canSubmit, isFalse);
-    expect(find.textContaining('Closed periods still show'), findsOneWidget);
+    expect(
+      find.text(
+        'Closed periods still show this savings pot. Its transactions stay in '
+        'the history of the account, but can no longer be cancelled, edited or '
+        'deleted.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'It cannot be restored. The deletion can only be undone in the plan '
+        'history until the next period begins, and the money does not come '
+        'back. If you may need the savings pot again, archive it instead.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Transfer rules'), findsNothing);
     expect(find.text(_comesBackEmpty), findsNothing);
 
     await tester.enterText(app.field('Reason'), 'Bought by the company');
@@ -142,6 +162,48 @@ void main() {
       'reason': 'Bought by the company',
       'moveTo': {'kind': 'goal', 'goalId': ids.trip},
     });
+  });
+
+  testApp('S-26e: a pot with a transfer rule says what becomes of it', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    deposit(app, ids);
+    app.server.addRule(
+      ids.pillow,
+      5000,
+      SavingsTarget.goal(ids.laptop),
+      fromId: ids.card,
+    );
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text(_archive));
+    await app.waitFor(
+      find.text('Transfer rules for it do nothing while it is in the archive.'),
+    );
+    expect(
+      find.text(
+        'Its transactions stay in the history of the account. While it is in '
+        'the archive, they cannot be cancelled, edited or deleted. After it is '
+        'restored, a transfer to it can be cancelled only when there is enough '
+        'money in it.',
+      ),
+      findsOneWidget,
+    );
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text(_delete));
+    await app.waitFor(find.text('Transfer rules for it stop working.'));
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await openPot(app, 'Summer trip');
+    await app.tap(find.text(_archive));
+    await app.waitFor(find.text('Archive the savings pot?'));
+
+    expect(find.textContaining('Transfer rules'), findsNothing);
   });
 
   testApp('money that goes to another account has to be moved in the bank', (
@@ -257,6 +319,10 @@ void main() {
       () => find.text('Server connection needed').evaluate().isEmpty,
     );
 
+    app.server.commandRefusal = ('notFound', const {});
+    await app.tap(find.text('Restore'));
+    await app.waitFor(find.text(_elsewhere));
+    app.server.commandRefusal = null;
     await app.tap(find.text('Restore'));
     await app.waitFor(find.text('The savings pot is back, with 0.00 in it'));
     expect(payload(app), {'kind': 'goal', 'id': ids.laptop});
@@ -291,6 +357,47 @@ void main() {
       'id': ids.laptop,
       'accountId': vault,
     });
+  });
+
+  testApp('a pot that another device has restored says on which account', (
+    tester,
+    app,
+  ) async {
+    final ids = add(app);
+    app.server.addAccount('Vault', type: 'savings');
+    final safe = app.server.addAccount('Safe', type: 'savings');
+    app.server
+      ..archiveGoal(ids.laptop)
+      ..archiveAccount(ids.pillow);
+    await openSavings(app);
+    await openArchive(app);
+    await app.tap(find.text('Restore'));
+    await app.tap(find.text('Choose'));
+    await app.tap(find.text('Vault'));
+    app.server.commandRefusal = ('notFound', const {});
+    await app.submit();
+    await app.waitFor(find.text(_elsewhere));
+    app.server
+      ..closedGoals.remove(ids.laptop)
+      ..archivedGoals.remove(ids.laptop)
+      ..addPlanVersion(
+        Goal(
+          name: 'Laptop',
+          accountId: safe,
+          kind: GoalKind.asap,
+          target: euros(900),
+          contribution: euros(100),
+        ),
+        from: '2026-12-24',
+        itemId: ids.laptop,
+      )
+      ..change();
+
+    await app.waitFor(
+      find.text('The savings pot is back, on the account Safe'),
+    );
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.byType(ArchivedPotsScreen));
   });
 
   testApp('without a savings account the archive offers to add one', (

@@ -25,21 +25,34 @@ String archivedOn(
 
 /// What was on the archived [account]: it counts again when the account is back.
 /// Null when it is not known, also from a server of an older version.
-Money? lastBalanceOf(Account account, FeedView? feed) => feed
+BalanceView? lastBalanceOf(Account account, FeedView? feed) => feed
     ?.current
     .archivedBalances
     .where((balance) => balance.accountId == account.id)
-    .firstOrNull
-    ?.available;
+    .firstOrNull;
 
-/// What [change] of the balances does. Null when nothing.
-String? canSpendEffect(BuildContext context, Account account, Money change) {
-  if (account.type != AccountType.everyday || change.minor == 0) return null;
+/// What becomes of "can spend" when the balance of [account] changes by
+/// [amount], and by [besides], see `BalanceView`. Null when nothing.
+String? canSpendEffect(
+  BuildContext context,
+  Account account,
+  Money amount,
+  Money? besides,
+) {
+  // The plan is in the primary currency.
+  if (!account.isPrimary) return null;
+
+  final change =
+      (account.type == AccountType.everyday
+          ? amount
+          : Money(0, amount.currency)) +
+      (besides ?? Money(0, amount.currency));
+  if (change.minor == 0) return null;
 
   final texts = AppLocalizations.of(context);
-  final amount = moneyText(context, Money(change.minor.abs(), change.currency));
+  final text = moneyText(context, Money(change.minor.abs(), change.currency));
 
   return change.isNegative
-      ? texts.canSpendLower(amount)
-      : texts.canSpendHigher(amount);
+      ? texts.canSpendLower(text)
+      : texts.canSpendHigher(text);
 }

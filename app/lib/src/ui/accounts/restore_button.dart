@@ -18,6 +18,7 @@ class RestoreButton extends StatefulWidget {
     required this.label,
     required this.done,
     required this.isOffline,
+    this.doneElsewhere,
     super.key,
   });
 
@@ -35,6 +36,9 @@ class RestoreButton extends StatefulWidget {
   /// Its change needs a connection.
   final bool isOffline;
 
+  /// What is said when another device was faster. Null: the same.
+  final String? doneElsewhere;
+
   @override
   State<RestoreButton> createState() => _RestoreButtonState();
 }
@@ -50,13 +54,24 @@ class _RestoreButtonState extends State<RestoreButton> with SingleAction {
   void _handleTap() {
     // This button goes as soon as the thing is back.
     final messenger = ScaffoldMessenger.of(context);
-    final done = widget.done;
+    final RestoreButton(:done, :doneElsewhere) = widget;
 
     start(() async {
-      await widget.data.submit(_command);
+      var text = done;
+
+      try {
+        await widget.data.submit(_command);
+      } on DomainError catch (error) {
+        if (error.code != DomainErrorCode.notFound || doneElsewhere == null) {
+          rethrow;
+        }
+
+        text = doneElsewhere;
+      }
+
       messenger
         ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(done)));
+        ..showSnackBar(SnackBar(content: Text(text)));
     });
   }
 

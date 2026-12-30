@@ -562,7 +562,9 @@ void main() {
     for (final consequence in [
       'Contributions stop and are not subtracted from “can spend” any more.',
       'Its transactions stay in the history of the account. While it is '
-          'in the archive, they cannot be cancelled, edited or deleted.',
+          'in the archive, they cannot be cancelled, edited or deleted. After '
+          'it is restored, a transfer to it can be cancelled only when there '
+          'is enough money in it.',
       'It can be restored later, from the archive in “Savings”.',
     ]) {
       expect(find.text(consequence), findsOneWidget);

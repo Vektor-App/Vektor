@@ -187,7 +187,12 @@ class ReviewCard extends StatelessWidget {
             texts.reviewLateIncomeBank,
           );
 
-    return '$one ${late.canBeCorrected ? delete : bank}';
+    // What the bank has sent is real.
+    final isEntered = late.sources.every(
+      (source) => source == BalanceSource.manual,
+    );
+
+    return '$one ${isEntered ? delete : bank}';
   }
 
   /// Why it is here, and what a choice changes.

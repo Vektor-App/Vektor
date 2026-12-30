@@ -311,7 +311,8 @@ void main() {
     tester.view.physicalSize = const Size(320, 568);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     await tester.pumpAndSettle();
-    final list = find.byType(SingleChildScrollView).hitTestable();
+    // The buttons have one of their own.
+    final list = find.byType(SingleChildScrollView).hitTestable().first;
     final notNow = find.text('Not now');
 
     expect(notNow.hitTestable(), findsOneWidget);

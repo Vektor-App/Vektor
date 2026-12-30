@@ -503,4 +503,105 @@ void main() {
       expect(button.bottom, lessThanOrEqualTo(640 - _keyboard));
     });
   }
+
+  for (final (size, scale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(640, 320), 1.0),
+    (const Size(640, 320), 2.0),
+  ]) {
+    for (final (count, height) in [
+      (2, 0.0),
+      (2, 400.0),
+      (3, 400.0),
+      (4, 400.0),
+    ]) {
+      for (final (code, unconfirmedText) in [
+        (DomainErrorCode.connectionNeeded, null),
+        (DomainErrorCode.serverUnavailable, null),
+        (DomainErrorCode.serverUnavailable, texts.splitUnconfirmed),
+      ]) {
+        testApp(
+          '$count buttons leave room for the message: $size, x$scale, $height, '
+          '${code.name}, ${unconfirmedText != null}',
+          (tester, app) async {
+            await loadNunito(tester);
+            await app.show(
+              locale: const Locale('ru'),
+              size: size,
+              textScale: scale,
+            );
+            app.server.addAccount('Cash');
+            await app.signIn();
+            Command record(CommandId id) => RecordTransaction(
+              id,
+              accountId: app.server.accounts.keys.first,
+              amount: Money(3000, currencies['EUR']!),
+              occurredAt: app.clock.now(),
+              intent: EntryIntent.everyday,
+            );
+            unawaited(
+              Navigator.of(tester.element(find.byType(MainScreen))).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CommandForm(
+                    data: app.session.data,
+                    send: (_) async => throw DomainError(code),
+                    command: record,
+                    unconfirmedText: unconfirmedText,
+                    header: (_) => BackHeader(title: texts.transactionEdit),
+                    label: texts.deleteAction,
+                    runningLabel: texts.deleteRunning,
+                    others: [
+                      for (final label in [
+                        texts.paymentPaidWithout,
+                        texts.paymentSkip,
+                      ].take(count - 2))
+                        (label: label, command: record, isFilled: true),
+                    ],
+                    secondary: ({required mayBeApplied}) => TextButton(
+                      onPressed: mayBeApplied ? null : () {},
+                      child: Text(texts.endDeviceKeep),
+                    ),
+                    builder: (_, _) => [SizedBox(height: height)],
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            if (code == DomainErrorCode.connectionNeeded) await app.goOffline();
+            await tester.drag(
+              find.byType(SingleChildScrollView).last,
+              const Offset(0, -2000),
+            );
+            await tester.ensureVisible(find.byType(FilledButton));
+            await tester.pumpAndSettle();
+            final place = tester.getCenter(find.byType(FilledButton));
+
+            await app.act(() => tester.tapAt(place));
+            await app.waitFor(find.byType(WarningBlock));
+            await app.act(() async {});
+            await tester.pumpAndSettle();
+
+            final message = tester.getRect(find.byType(WarningBlock));
+            final button = tester.getRect(find.byType(FilledButton));
+            expect(message.top, greaterThanOrEqualTo(0));
+            expect(message.bottom, lessThanOrEqualTo(button.top));
+            expect(button.bottom, lessThanOrEqualTo(size.height));
+
+            // Nor is another button where the main one was, or above it.
+            for (final other in find.byType(TextButton).evaluate()) {
+              final hits = tester.hitTestOnBinding(place).path;
+              expect(
+                hits.map((entry) => entry.target),
+                isNot(contains(other.renderObject)),
+              );
+              expect(
+                tester.getRect(find.byWidget(other.widget)).top,
+                greaterThanOrEqualTo(button.bottom),
+              );
+            }
+          },
+        );
+      }
+    }
+  }
 }

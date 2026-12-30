@@ -130,6 +130,13 @@ Future<List<(Entity, String)>> _addRows(
       '${ids[Entity.periods]}', 0, 1, now())
     ''',
     '''
+    INSERT INTO covered_expenses
+      (user_id, transaction_id, period_id, closed_amount, closed_covered,
+        amount, covered)
+    VALUES ('$user', '${ids[Entity.transactions]}', '${ids[Entity.periods]}',
+      1, 1, 1, 1)
+    ''',
+    '''
     INSERT INTO savings_events (user_id, id, target, kind, amount, was, became,
       recovery_date, transaction_id, at)
     VALUES (${key(Entity.savingsEvents)}, '{"type": "cushion"}', 'withdrawal',
@@ -485,7 +492,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(34));
+    expect(references, hasLength(36));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''
@@ -667,13 +674,16 @@ void main() {
       );
     }
 
-    expect(
-      await server.command(anna.token, 'deleteTransaction', {
-        'transactionId': anna.transaction,
-        'otherSideId': boris.transaction,
-      }),
-      isError(422, 'invalidPayload', {'field': 'payload.otherSideId'}),
-    );
+    for (final type in ['editTransaction', 'deleteTransaction']) {
+      expect(
+        await server.command(anna.token, type, {
+          'transactionId': anna.transaction,
+          'otherSideId': boris.transaction,
+        }),
+        isError(422, 'invalidPayload', {'field': 'payload.otherSideId'}),
+        reason: type,
+      );
+    }
     expect(await server.dump(), before);
 
     // The payout of anna with the inflow of boris.

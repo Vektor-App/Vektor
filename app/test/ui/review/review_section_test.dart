@@ -147,7 +147,7 @@ void main() {
     }
   });
 
-  testApp('S-7g a transfer between own accounts can only stay one', (
+  testApp('S-7g a transfer between own accounts is no spending', (
     tester,
     app,
   ) async {
@@ -174,7 +174,7 @@ void main() {
     );
     expect(find.text('Mark as everyday'), findsNothing);
     expect(find.text('Other large'), findsNothing);
-    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Edit'), findsOneWidget);
 
     await app.tap(find.text('Keep as a transfer'));
     await app.waitFor(find.text('-500.00: a transfer between your accounts'));

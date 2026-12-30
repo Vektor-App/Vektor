@@ -119,6 +119,7 @@ abstract final class CommandCodec {
         'editTransaction',
         {
           'transactionId': command.transactionId,
+          'otherSideId': ?command.otherSideId,
           'amount': ?command.amount?.toJson(),
           'date': ?command.date?.toString(),
           'time': ?switch (command.time) {
@@ -126,6 +127,7 @@ abstract final class CommandCodec {
             (:final hour, :final minute) => '${_two(hour)}:${_two(minute)}',
           },
           'accountId': ?command.accountId,
+          'reason': ?command.reason,
         },
       ),
       DeleteTransaction() => (
@@ -384,10 +386,12 @@ Command _recordTransaction(CommandId id, JsonFields payload) =>
 Command _editTransaction(CommandId id, JsonFields payload) => EditTransaction(
   id,
   transactionId: payload.required('transactionId', readUuid),
+  otherSideId: payload.optional('otherSideId', readUuid),
   amount: payload.optional('amount', readMoney),
   date: payload.optional('date', _readDay),
   time: payload.optional('time', _readTime),
   accountId: payload.optional('accountId', readUuid),
+  reason: _reason(payload),
 );
 
 Command _deleteTransaction(CommandId id, JsonFields payload) =>

@@ -239,27 +239,23 @@ void main() {
         await app.signIn();
         await app.tap(find.widgetWithText(AccountLink, 'Card'));
         await app.tap(find.text('Employer'));
-        await app.waitFor(find.text('It cannot be edited or deleted'));
 
         if (isClosed) {
+          await app.waitFor(find.text('It cannot be edited or deleted'));
           await app.waitFor(
             find.text(
               'It is the payout of a closed period: it cannot be corrected any '
               'more.',
             ),
           );
-          expect(find.text('Open the payout'), findsNothing);
+          expect(find.text('Correct the amount'), findsNothing);
+          expect(find.text('Replace the transaction'), findsNothing);
           return;
         }
 
-        await app.waitFor(
-          find.text(
-            'It is the payout of this period. Its amount and its transaction '
-            'are corrected on its page.',
-          ),
-        );
-        await app.tap(find.text('Open the payout'));
-        await app.waitFor(find.text('Correct the amount'));
+        await app.waitFor(find.text('It cannot be deleted: it is a payout'));
+        expect(find.text('Correct the amount'), findsOneWidget);
+        expect(find.text('Replace the transaction'), findsOneWidget);
       },
     );
   }

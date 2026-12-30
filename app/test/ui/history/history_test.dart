@@ -485,25 +485,56 @@ void main() {
     expect(find.text('Edit'), findsNothing);
   });
 
-  for (final (name, columns, why) in [
+  for (final (name, columns, title, why, canBeDeleted) in [
     (
       'a discrepancy',
       {'kind': 'discrepancy', 'remaining': -3000},
-      'It is the difference between a balance and what the app had counted.',
+      'It cannot be edited',
+      'It is the difference between a balance and what the app has counted: '
+          'its amount and day are those of the balance.',
+      true,
     ),
     (
-      'a notification',
-      {'source': 'notification', 'merchant': 'Bakery'},
-      'That is only for what was entered by hand.',
+      'a hold',
+      {'status': 'hold'},
+      'It cannot be edited',
+      'The bank has not posted it yet, so its amount and day can still change. '
+          'If the bank has cancelled it, delete it.',
+      true,
     ),
-    ('a hold', {'status': 'hold'}, 'The bank has not posted it yet.'),
     (
       'a payout',
       {
         'kind': 'large',
         'assignment': {'type': 'payout', 'payoutId': _other},
       },
+      'It cannot be edited or deleted',
       'It is a payout: the plan is counted from it.',
+      false,
+    ),
+  ]) {
+    testApp('UC-25: $name cannot be edited, and it says why', (
+      tester,
+      app,
+    ) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      app.server
+        ..addTransaction(card, -3000, columns: columns)
+        ..change();
+      await openTransaction(app, '-30.00');
+
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Delete'), canBeDeleted ? findsOneWidget : findsNothing);
+    });
+  }
+
+  for (final (name, columns) in [
+    ('a notification', {'source': 'notification', 'merchant': 'Bakery'}),
+    (
+      'a line of a statement',
+      {'source': 'statement', 'occurred_at': null, 'merchant': 'Bakery'},
     ),
     (
       'a paid payment',
@@ -515,41 +546,29 @@ void main() {
           'occurrence': '2026-12-20',
         },
       },
-      'It is a paid payment. Change what it was first: the payment becomes '
-          'unpaid then.',
     ),
     (
       'a side of a transfer of the bank',
       {'transfer_id': _other, 'source': 'notification'},
-      'That is only for what was entered by hand.',
     ),
     (
-      'something of another kind',
+      'something for people',
       {
         'kind': 'large',
         'assignment': {'type': 'peopleUnexpected'},
       },
-      'That is only for what is everyday, "other large", "other income" or '
-          'still to review. Change what it was first.',
     ),
   ]) {
-    testApp('UC-25: $name can be read only, and it says why', (
-      tester,
-      app,
-    ) async {
+    testApp('UC-25: $name can be edited and deleted', (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);
       app.server
         ..addTransaction(card, -3000, columns: columns)
         ..change();
       await openTransaction(app, '-30.00');
 
-      expect(find.text(why), findsOneWidget);
-      expect(
-        find.text('transfer between your accounts'),
-        columns.containsKey('transfer_id') ? findsWidgets : findsNothing,
-      );
-      expect(find.text('Edit'), findsNothing);
-      expect(find.text('Delete'), findsNothing);
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.textContaining('It cannot be edited'), findsNothing);
     });
   }
 
@@ -585,18 +604,7 @@ void main() {
       );
       await openTransaction(app, '-30.00');
 
-      expect(find.text('Edit'), findsNothing);
-      expect(find.text('It cannot be edited'), findsOneWidget);
-      expect(
-        find.text(
-          'They were joined automatically: the same amount left one of your '
-          'accounts and came to another one within three days. If they are '
-          'different transactions, delete them and enter both again with the '
-          'same amount and date. If the amount or an account is wrong, delete '
-          'them and record the transfer again.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Transfer to Cash'), findsOneWidget);
       expect(find.text('Other side'), findsOneWidget);
       expect(route('Card', 'Cash', 'Dec 23'), findsOneWidget);
@@ -727,13 +735,6 @@ void main() {
       await openTransaction(app, '-30.00');
       expect(find.text('Transfer'), findsOneWidget);
       expect(find.text('Other side'), findsNothing);
-      expect(
-        find.text(
-          'It is one side of a transfer between your accounts. If something '
-          'is wrong, delete it and enter it correctly.',
-        ),
-        findsOneWidget,
-      );
       await app.tap(find.text('Delete'));
       await app.waitFor(find.byType(DeleteTransactionScreen));
       await tester.pumpAndSettle();
@@ -768,14 +769,6 @@ void main() {
         );
       });
     }
-
-    testApp('with a side of the bank stays', (tester, app) async {
-      await addTransfer(app, credit: {'source': 'notification'});
-      await openTransaction(app, '-30.00');
-
-      expect(find.text('It cannot be edited or deleted'), findsOneWidget);
-      expect(find.text('Delete'), findsNothing);
-    });
 
     testApp('whose balances have it already says so once', (tester, app) async {
       final (:card, :cash, savings: _) = await openFeed(app);
@@ -953,18 +946,6 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('It cannot be edited or deleted'), findsNothing);
-  });
-
-  testApp('UC-25: one with other records joined says so', (tester, app) async {
-    final (:card, cash: _, savings: _) = await openFeed(app);
-    final id = app.server.addTransaction(card, -3000);
-    app.server
-      ..addTransaction(card, -3000, columns: {'merged_into': id})
-      ..change();
-    await openTransaction(app, '-30.00');
-
-    expect(find.textContaining('First take them apart'), findsOneWidget);
-    expect(find.text('Edit'), findsNothing);
   });
 
   for (final (minor, amount, hint) in [

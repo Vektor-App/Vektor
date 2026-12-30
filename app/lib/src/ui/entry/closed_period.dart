@@ -17,7 +17,10 @@ bool isInClosedPeriod(FeedView? feed, LocalDate day) {
 
 /// What a transaction in a closed period changes.
 class ClosedPeriodNote extends StatelessWidget {
-  const ClosedPeriodNote({super.key});
+  const ClosedPeriodNote({this.correctsReserve = false, super.key});
+
+  /// What the period has covered of it changes.
+  final bool correctsReserve;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class ClosedPeriodNote extends StatelessWidget {
     return WarningBlock(
       tone: Tone.warn,
       title: texts.entryClosed,
-      text: texts.entryClosedText,
+      text: correctsReserve ? texts.entryClosedReserve : texts.entryClosedText,
     );
   }
 }

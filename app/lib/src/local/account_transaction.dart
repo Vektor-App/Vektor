@@ -2,6 +2,9 @@ import 'package:vektor_core/vektor_core.dart';
 
 enum TransactionKind { everyday, large, discrepancy }
 
+/// How much of a transaction can be corrected.
+enum Correctable { nothing, amount, everything }
+
 /// A row of `transactions` in the replica.
 class AccountTransaction {
   const AccountTransaction({
@@ -65,31 +68,44 @@ class AccountTransaction {
         _ => false,
       };
 
-  /// The rules of `EditTransaction` and `DeleteTransaction`: the others change
-  /// more than a balance.
-  bool get canBeCorrected =>
-      _isEnteredByHand &&
-      !isTransfer &&
-      !isMerged &&
-      switch (assignment) {
-        null || Everyday() || LargeOther() || OtherIncome() => true,
-        _ => false,
-      };
+  /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A debt,
+  /// a shared expense and an exchange have records of their own, a payout keeps
+  /// its inflow.
+  bool canBeDeleted(Assignment? purpose) => switch (purpose ?? assignment) {
+    Payout() || Debt() || Shared() || Exchange() || Settlement() => false,
+    _ => true,
+  };
 
-  /// The rule of `DeleteTransaction` for a transfer, which goes as a whole.
-  /// [otherSide] is null while it is not known.
-  bool canDeleteTransfer(AccountTransaction? otherSide) =>
-      isTransfer &&
-      [
-        this,
-        ?otherSide,
-      ].every((side) => side._isEnteredByHand && !side.isMerged);
+  /// What `EditTransaction` can change. The [otherSide] is that of a transfer.
+  Correctable correctable(AccountTransaction? otherSide, Assignment? purpose) {
+    final sides = [this, ?otherSide];
+    final assignment = purpose ?? this.assignment;
+    final isPayout = assignment is Payout;
 
-  bool get _isEnteredByHand =>
-      source == BalanceSource.manual &&
-      occurredAt != null &&
-      kind != TransactionKind.discrepancy &&
-      !isHold;
+    // The bank says what a hold is.
+    if (!canBeDeleted(purpose) && !isPayout || sides.any((one) => one.isHold)) {
+      return Correctable.nothing;
+    }
+
+    final unknown = sides.where(
+      (one) => one.kind == TransactionKind.discrepancy,
+    );
+    if (unknown.isEmpty) {
+      return isPayout ? Correctable.amount : Correctable.everything;
+    }
+
+    // It is what its balance says, only a purpose can be of a part of it.
+    final isPlain =
+        !isTransfer &&
+        switch (assignment) {
+          null || Everyday() || LargeOther() || OtherIncome() => true,
+          _ => false,
+        };
+
+    return isPlain || unknown.any((one) => one.isMerged)
+        ? Correctable.nothing
+        : Correctable.amount;
+  }
 
   /// Null also when it is no transfer.
   AccountTransaction? otherSideIn(List<AccountTransaction> all) => !isTransfer
@@ -187,6 +203,14 @@ class MomentChange extends TransactionChange {
   final DateTime became;
 }
 
+/// Of a line of a statement, which has only a day.
+class DayChange extends TransactionChange {
+  const DayChange(super.transactionId, super.at, this.was, this.became);
+
+  final LocalDate was;
+  final LocalDate became;
+}
+
 /// The ids of the accounts.
 class AccountChange extends TransactionChange {
   const AccountChange(super.transactionId, super.at, this.was, this.became);
@@ -231,6 +255,19 @@ TransactionChange readTransactionChange(Map<String, Object?> json) =>
       {
         'transaction_id': final String id,
         'at': final String at,
+        'field': 'occurredOn',
+        'was': final String was,
+        'became': final String became,
+      } =>
+        DayChange(
+          id,
+          DateTime.parse(at),
+          LocalDate.parse(was),
+          LocalDate.parse(became),
+        ),
+      {
+        'transaction_id': final String id,
+        'at': final String at,
         'field': 'accountId',
         'was': final String was,
         'became': final String became,
@@ -267,7 +304,7 @@ List<TransactionChange> changesOf(List<TransactionChange> changes, String id) =>
 int _order(TransactionChange change) => switch (change) {
   AmountChange() => 0,
   AccountChange() => 1,
-  MomentChange() => 2,
+  MomentChange() || DayChange() => 2,
   AssignmentChange() => 3,
 };
 

@@ -185,7 +185,12 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                     ],
                     // A lost answer can be here after all.
                     if (code != null && separated == null)
-                      _refusal(context, code),
+                      unmergeRefusal(
+                            context,
+                            code,
+                            Money(transaction.minor, widget.currency),
+                          ) ??
+                          RefusalBlock(code: code),
                     if (isOffline) ButtonNote(texts.connectionNeeded),
                   ],
                 ),
@@ -246,30 +251,34 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
     );
   }
 
-  Widget _refusal(BuildContext context, DomainErrorCode code) {
-    final texts = AppLocalizations.of(context);
-
-    return switch (code) {
-      DomainErrorCode.closedPeriodsNotRewritten => SeenWhole(
-        child: Semantics(
-          liveRegion: true,
-          child: WarningBlock(
-            tone: Tone.bad,
-            title: texts.planClosed,
-            text: texts.joinedClosed,
-          ),
-        ),
-      ),
-      DomainErrorCode.splitMismatch => RefusalBlock(
-        code: code,
-        unavailableText: texts.duplicateMovedApart(
-          signedText(context, Money(widget.transaction.minor, widget.currency)),
-        ),
-      ),
-      _ => RefusalBlock(code: code),
-    };
-  }
-
   Money _amountOf(TransactionRecord record) =>
       Money(record.ownMinor, widget.currency);
+}
+
+/// Why a record of a transaction of [amount] is not taken apart. Null: another
+/// try can help.
+Widget? unmergeRefusal(
+  BuildContext context,
+  DomainErrorCode code,
+  Money amount,
+) {
+  final texts = AppLocalizations.of(context);
+
+  return switch (code) {
+    DomainErrorCode.closedPeriodsNotRewritten => SeenWhole(
+      child: Semantics(
+        liveRegion: true,
+        child: WarningBlock(
+          tone: Tone.bad,
+          title: texts.planClosed,
+          text: texts.joinedClosed,
+        ),
+      ),
+    ),
+    DomainErrorCode.splitMismatch => RefusalBlock(
+      code: code,
+      unavailableText: texts.duplicateMovedApart(signedText(context, amount)),
+    ),
+    _ => null,
+  };
 }

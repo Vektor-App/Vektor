@@ -507,13 +507,6 @@ void main() {
     await app.waitFor(find.text('from a savings pot'));
     await app.waitFor(find.text('Large expense'));
     expect(find.text('200.00'), findsOneWidget);
-    expect(
-      find.text(
-        'To correct the amount, the date or the account, delete it and record '
-        'it again.',
-      ),
-      findsOneWidget,
-    );
     await app.tap(find.text('Change where it came from'));
     await app.waitFor(became('300.00', '0.00'));
     expect(find.text(_toZero), findsOneWidget);
@@ -521,6 +514,7 @@ void main() {
     await tester.pumpAndSettle();
     await app.tap(find.text('Delete'));
     await app.waitFor(find.text('Delete the transaction?'));
+    await app.waitFor(became('0.00', '300.00'));
     await app.submit();
     await app.waitFor(find.text('Accumulated'));
     await tester.pumpAndSettle();

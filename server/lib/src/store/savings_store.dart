@@ -132,3 +132,40 @@ Future<({SavingsTarget target, int amount})?> findSpending(
       ? null
       : (target: SavingsTarget.fromJson(row[1]), amount: row[2]! as int);
 }
+
+/// The spend of a corrected transaction, see [findSpending], as it is now.
+Future<void> updateSpending(
+  ScopedDb db,
+  String transactionId, {
+  required Money amount,
+  required Money was,
+  LocalDate? recoveryDate,
+  required DateTime at,
+}) async {
+  final rows = await db.query(
+    r'''
+    UPDATE savings_events SET amount = $3, was = $4, became = $5,
+      recovery_date = $6::text::date, at = $7
+    WHERE user_id = $1::uuid AND id = (
+      SELECT id FROM savings_events
+      WHERE user_id = $1::uuid AND transaction_id = $2::uuid
+      ORDER BY rev DESC LIMIT 1
+    )
+    RETURNING id::text
+    ''',
+    [
+      db.userId.value,
+      transactionId,
+      TypedValue(Type.bigInteger, amount.minor),
+      TypedValue(Type.bigInteger, was.minor),
+      TypedValue(Type.bigInteger, (was + amount).minor),
+      recoveryDate?.toString(),
+      at,
+    ],
+  );
+  await db.record(
+    Entity.savingsEvents,
+    rows.single.single! as String,
+    ChangeOp.upsert,
+  );
+}

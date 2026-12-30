@@ -75,8 +75,9 @@ class SilenceWorker(context: Context, parameters: WorkerParameters) :
                 .setContentIntent(openApp())
                 .setAutoCancel(true)
                 .build()
-            manager.notify(app.packageName, 1, notification)
+            // First, else `hideExcept` can take it away at once.
             inbox.setNotified(app)
+            manager.notify(app.packageName, 1, notification)
         }
 
         return Result.success()

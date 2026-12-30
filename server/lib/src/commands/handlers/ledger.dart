@@ -1,19 +1,25 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../../engine/state_loader.dart';
 import '../../engine/time_zone.dart';
 import '../../ledger/assignment_service.dart';
 import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
+import '../../store/duplicate_store.dart';
 import '../../store/import_store.dart';
 import '../../store/ledger_store.dart';
 import '../../store/notification_source_store.dart';
+import '../../store/period_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../../store/state_store.dart';
 import '../../store/template_store.dart';
 import '../account_currency.dart';
 import '../command_handler.dart';
+
+/// The moment and the day of a transaction, or only its day.
+typedef _When = ({DateTime? at, LocalDate on});
 
 class LedgerHandler implements CommandHandler {
   LedgerHandler(this._clock, this._random)
@@ -91,54 +97,146 @@ class LedgerHandler implements CommandHandler {
 
   Future<Object?> _editTransaction(ScopedDb db, EditTransaction command) async {
     final EditTransaction(transactionId: id) = command;
-    final old = await _findCorrectable(db, id);
+    final sides = await _findSides(db, id, command.otherSideId);
+    final old = sides[id]!;
+    final assignment = await findAssignment(db, id);
     final accountId = command.accountId ?? old.accountId;
+    final isMoved = accountId != old.accountId;
     final was = await _amountOf(db, old);
     final amount = command.amount ?? was;
-    await _checkAccount(
-      db,
-      accountId,
-      amount,
-      mayBeArchived: accountId == old.accountId,
-    );
+    await _checkAccount(db, accountId, amount, mayBeArchived: !isMoved);
 
     if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
 
-    // "Other large" is only of an expense, "other income" of an inflow.
-    if (amount.isNegative != was.isNegative) {
-      final purpose = await findAssignment(db, id);
+    // The rest is only of an expense, or only of an inflow.
+    if (amount.isNegative != was.isNegative &&
+        (old.isInTransfer || assignment is! Everyday?)) {
+      throw DomainError.invalidPayload('payload.amount');
+    }
 
-      if (purpose is LargeOther || purpose is OtherIncome) {
-        throw DomainError.invalidPayload('payload.amount');
-      }
+    if (command.time != null && old.occurredAt == null) {
+      throw DomainError.invalidPayload('payload.time');
     }
 
     final zone = TimeZone((await loadFeedUser(db)).timeZone!);
-    final wasAt = old.occurredAt!;
-    var at = _momentOf(command, wasAt, zone);
+    final isOtherAmount = amount != was;
+    final isOtherTime =
+        _whenOf(command, old, zone) != (at: old.occurredAt, on: old.occurredOn);
+    if (!isMoved && !isOtherAmount && !isOtherTime) return null;
 
-    if (at != wasAt) {
-      await _checkMoment(db, at, 'payload.date');
-      // As when it was entered.
-      final now = _clock.now();
-      if (at.isAfter(now)) at = now;
+    // The bank says what a hold is. An unknown one is what its balance says, only
+    // a purpose can be of another part of it.
+    final isPlain = !old.isInTransfer && AssignmentService.isPlain(assignment);
+    bool isFixed(StoredTransaction side) =>
+        side.isHold ||
+        side.kind == 'discrepancy' &&
+            (isMoved || isOtherTime || side.isMerged || isPlain);
+
+    if (sides.values.any(isFixed)) {
+      throw DomainError.invalidPayload('payload.transactionId');
     }
 
+    if (isMoved && !await _assignments.canMove(db, id, accountId)) {
+      throw DomainError.invalidPayload('payload.accountId');
+    }
+
+    if (assignment case Payout(:final payoutId)) {
+      if (isMoved || isOtherTime) {
+        throw const DomainError(DomainErrorCode.payoutLinked);
+      }
+
+      await _correctPayout(db, payoutId, amount, command);
+    }
+
+    for (final MapEntry(key: side, value: transaction) in sides.entries) {
+      final minor = side == id ? amount.minor : -amount.minor;
+
+      for (final record in [side, ...await findMerged(db, side)]) {
+        await _rewrite(
+          db,
+          record,
+          accountId: side == id ? accountId : transaction.accountId,
+          amount: isOtherAmount ? Money(minor, amount.currency) : null,
+          whenOf: isOtherTime ? (was) => _whenOf(command, was, zone) : null,
+        );
+      }
+    }
+
+    await _assignments.follow(db, id, amount: isOtherAmount ? amount : null);
+
+    for (final side in sides.keys) {
+      await _ingestor.release(db, side);
+    }
+
+    await _ingestor.compareAgain(db, id);
+
+    return null;
+  }
+
+  /// The amount of the payout that opened the period is the one of its inflow
+  /// (UC-9).
+  Future<void> _correctPayout(
+    ScopedDb db,
+    String payoutId,
+    Money amount,
+    EditTransaction command,
+  ) async {
+    final state = (await StateLoader.load(db))!;
+    final payout = state.payouts.firstWhere((payout) => payout.id == payoutId);
+
+    if (state.openPeriod?.payoutId != payoutId) {
+      throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
+    }
+
+    if (command.reason == null) {
+      throw const DomainError(DomainErrorCode.reasonRequired);
+    }
+
+    await updatePayout(
+      db,
+      payoutId,
+      was: payout.amount,
+      amount: amount,
+      transactionId: command.transactionId,
+      reason: command.reason,
+      at: _clock.now(),
+    );
+  }
+
+  /// Writes what is new of the record [id] with its history.
+  Future<void> _rewrite(
+    ScopedDb db,
+    String id, {
+    required String accountId,
+    required Money? amount,
+    required _When Function(StoredTransaction was)? whenOf,
+  }) async {
+    final old = (await findTransaction(db, id))!;
+    final when = whenOf == null
+        ? (at: old.occurredAt, on: old.occurredOn)
+        : await _notLater(db, whenOf(old));
+    final was = await _amountOf(db, old);
     final changes = [
-      if (amount != was) ('amount', was.toJson(), amount.toJson()),
-      if (at != wasAt)
-        ('occurredAt', wasAt.toIso8601String(), at.toIso8601String()),
+      if (amount != null && amount != was)
+        ('amount', was.toJson(), amount.toJson()),
+      if (when.at != old.occurredAt)
+        (
+          'occurredAt',
+          old.occurredAt?.toIso8601String(),
+          when.at?.toIso8601String(),
+        )
+      else if (when.on != old.occurredOn)
+        ('occurredOn', '${old.occurredOn}', '${when.on}'),
       if (accountId != old.accountId) ('accountId', old.accountId, accountId),
     ];
-    if (changes.isEmpty) return null;
 
     await updateTransaction(
       db,
       id,
       accountId: accountId,
-      amount: amount.minor,
-      occurredAt: at,
-      occurredOn: '${zone.dateOf(at)}',
+      amount: amount?.minor,
+      occurredAt: when.at,
+      occurredOn: when.on,
     );
 
     for (final (field, was, became) in changes) {
@@ -146,10 +244,6 @@ class LedgerHandler implements CommandHandler {
     }
 
     if (accountId != old.accountId) await insertUnseenAfterMove(db, id);
-
-    await _ingestor.release(db, id);
-
-    return null;
   }
 
   Future<Object?> _deleteTransaction(
@@ -157,76 +251,75 @@ class LedgerHandler implements CommandHandler {
     DeleteTransaction command,
   ) async {
     final DeleteTransaction(transactionId: id, :otherSideId) = command;
-    final transfer = await findTransferOf(db, id);
+    final sides = await _findSides(db, id, otherSideId);
 
-    if (transfer == null) {
-      await _findCorrectable(db, id);
+    if (await findAssignment(db, id) is Payout) {
+      throw const DomainError(DomainErrorCode.payoutLinked);
+    }
+
+    if (sides.length == 2 && sides.values.any((side) => side.isHold)) {
+      await _assignments.leaveTransfer(db, id);
+      sides.removeWhere((side, _) => side != id);
     } else {
-      for (final side in transfer.sides) {
-        await _checkSide(db, side);
+      await _assignments.remove(db, id, isHold: sides[id]!.isHold);
+    }
+
+    for (final MapEntry(key: side, value: transaction) in sides.entries) {
+      if (transaction.isHold) {
+        for (final record in [side, ...await findHoldsOf(db, side)]) {
+          await cancelHold(db, record);
+        }
+      } else {
+        for (final record in [side, ...await findMerged(db, side)]) {
+          await deleteTransaction(db, record, at: _clock.now());
+          await _remember(db, record, 'deleted', false, true);
+        }
       }
-    }
 
-    // The user has to know about both: they can be joined without the user.
-    if (transfer?.sides.where((side) => side != id).firstOrNull !=
-        otherSideId) {
-      throw DomainError.invalidPayload('payload.otherSideId');
-    }
-
-    await _assignments.undoSavings(db, id);
-
-    for (final side in transfer?.sides ?? [id]) {
-      await deleteTransaction(db, side, at: _clock.now());
-      await _remember(db, side, 'deleted', false, true);
       await resolveReviewItems(db, side);
     }
 
-    for (final side in transfer?.sides ?? [id]) {
-      await _ingestor.release(db, side, isGone: true);
+    for (final MapEntry(key: side, value: transaction) in sides.entries) {
+      await _ingestor.release(db, side, isGone: !transaction.isHold);
     }
 
     return null;
   }
 
-  /// A side of a transfer that can be deleted: as [_findCorrectable], whatever
-  /// the transfer was for.
-  Future<void> _checkSide(ScopedDb db, String id) async {
-    final transaction = await findTransaction(db, id);
-    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
+  /// The transaction [id] and the other side of its transfer, which can be
+  /// corrected and deleted. Debts, shared expenses, settlements and exchanges
+  /// have records of their own.
+  Future<Map<String, StoredTransaction>> _findSides(
+    ScopedDb db,
+    String id,
+    String? otherSideId,
+  ) async {
+    final transfer = await findTransferOf(db, id);
+    final sides = <String, StoredTransaction>{};
 
-    if (!_isEnteredByHand(transaction) || transaction.isMerged) {
-      throw DomainError.invalidPayload('payload.transactionId');
+    for (final side in transfer?.sides ?? [id]) {
+      final transaction = await findTransaction(db, side);
+
+      if (transaction == null || !transaction.isPosted && !transaction.isHold) {
+        throw const DomainError(DomainErrorCode.notFound);
+      }
+
+      sides[side] = transaction;
     }
-  }
 
-  static bool _isEnteredByHand(StoredTransaction transaction) =>
-      transaction.isManual &&
-      transaction.isPosted &&
-      transaction.kind != 'discrepancy';
+    final assignment = await findAssignment(db, id);
 
-  /// Entered by hand, on its own, and everyday, waiting, "other large" or "other
-  /// income": the others change more than a balance.
-  Future<StoredTransaction> _findCorrectable(ScopedDb db, String id) async {
-    final transaction = await findTransaction(db, id);
-    if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
-
-    final isPlain = switch (transaction.assignment) {
-      null => true,
-      final json => switch (Assignment.fromJson(json)) {
-        Everyday() || LargeOther() || OtherIncome() => true,
-        Payout() => throw const DomainError(DomainErrorCode.payoutLinked),
-        _ => false,
-      },
-    };
-
-    if (!_isEnteredByHand(transaction) ||
-        transaction.isMerged ||
-        transaction.isInTransfer ||
-        !isPlain) {
+    if (await findMergedInto(db, id) != null ||
+        assignment is! Payout && !AssignmentService.canChange(assignment)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
-    return transaction;
+    // The user has to know about both: they can be joined without the user.
+    if (sides.keys.where((side) => side != id).firstOrNull != otherSideId) {
+      throw DomainError.invalidPayload('payload.otherSideId');
+    }
+
+    return sides;
   }
 
   Future<Money> _amountOf(ScopedDb db, StoredTransaction transaction) async {
@@ -237,6 +330,37 @@ class LedgerHandler implements CommandHandler {
       transaction.amount,
       currencies[accountCurrency(await loadSettings(db), role)]!,
     );
+  }
+
+  /// When [was] was made, with the date and the time of [command]. A line of a
+  /// statement can have only a day.
+  _When _whenOf(EditTransaction command, StoredTransaction was, TimeZone zone) {
+    final occurredAt = was.occurredAt;
+    if (occurredAt == null) {
+      return (at: null, on: command.date ?? was.occurredOn);
+    }
+
+    final at = _momentOf(command, occurredAt, zone);
+
+    return (at: at, on: at == occurredAt ? was.occurredOn : zone.dateOf(at));
+  }
+
+  /// A later time of today is now, as when it was entered.
+  Future<_When> _notLater(ScopedDb db, _When when) async {
+    final now = _clock.now();
+    final today = TimeZone((await loadFeedUser(db)).timeZone!).dateOf(now);
+
+    if (when.at case final at?) {
+      await _checkMoment(db, at, 'payload.date');
+
+      return at.isAfter(now) ? (at: now, on: today) : when;
+    }
+
+    if (when.on.compareTo(today) > 0) {
+      throw const DomainError(DomainErrorCode.futureDate);
+    }
+
+    return when;
   }
 
   /// [was] with the date and the time of [command]. The seconds stay while the

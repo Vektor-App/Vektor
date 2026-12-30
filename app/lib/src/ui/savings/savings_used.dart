@@ -13,6 +13,7 @@ class SavingsUsedBlock extends StatelessWidget {
     required this.data,
     required this.ids,
     required this.savings,
+    this.onOpen,
     super.key,
   });
 
@@ -24,15 +25,18 @@ class SavingsUsedBlock extends StatelessWidget {
   /// The goals and the cushion of the plan. Null when there is no feed.
   final List<SavingsView>? savings;
 
+  /// Opens one of them that is in the plan, where its spending can be cancelled.
+  final void Function(String itemId)? onOpen;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final SavingsUsedBlock(:ids, :savings) = this;
+    final SavingsUsedBlock(:ids, :savings, :onOpen) = this;
 
     return StreamBuilder(
       stream: data.planItems,
       builder: (_, items) {
-        final spent = <String>[];
+        final spent = <String, String>{};
         final gone = <String>[];
 
         if (ids is List && savings != null) {
@@ -41,13 +45,13 @@ class SavingsUsedBlock extends StatelessWidget {
 
             final isInPlan = savings.any((view) => view.itemId == item.id);
             if (planItemName(texts, item) case final name?) {
-              (isInPlan ? spent : gone).add(name);
+              isInPlan ? spent[item.id] = name : gone.add(name);
             }
           }
         }
 
         final reasons = [
-          if (spent.isNotEmpty) texts.savingsUsedSpent(spent.join(', ')),
+          if (spent.isNotEmpty) texts.savingsUsedSpent(spent.values.join(', ')),
           if (gone.isNotEmpty) texts.savingsUsedGone(gone.join(', ')),
         ];
 
@@ -58,6 +62,14 @@ class SavingsUsedBlock extends StatelessWidget {
             title: texts.savingsUsed,
             // Null while this device does not have the items yet.
             text: reasons.isEmpty ? null : reasons.join('\n'),
+            actions: [
+              if (onOpen != null)
+                for (final MapEntry(:key, :value) in spent.entries)
+                  TextButton(
+                    onPressed: () => onOpen(key),
+                    child: Text(texts.savingsUsedOpen(value)),
+                  ),
+            ],
           ),
         );
       },

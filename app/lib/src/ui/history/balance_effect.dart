@@ -6,21 +6,41 @@ import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../entry/closed_period.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../money_text.dart';
 import '../theme.dart';
 import 'became_text.dart';
+import 'correction_effect.dart';
 
 /// Where a transaction counts, as it was or as it will be.
-typedef TransactionPlace = ({String accountId, Money amount, DateTime at});
+typedef TransactionPlace = ({
+  String accountId,
+  Money amount,
+  DateTime at,
+  bool isHold,
+});
 
-/// Of one that can be corrected. [currency] is that of the account.
-TransactionPlace placeOf(AccountTransaction transaction, Currency currency) => (
+/// [currency] is that of the account.
+TransactionPlace placeOf(
+  AccountTransaction transaction,
+  Currency currency,
+  String timeZone,
+) => (
   accountId: transaction.accountId,
   amount: Money(transaction.minor, currency),
-  at: transaction.occurredAt!,
+  at: momentOf(transaction, timeZone),
+  isHold: transaction.isHold,
 );
+
+/// On the clocks of [timeZone]. A line of a statement has only its day: the
+/// start of it.
+DateTime momentOf(AccountTransaction transaction, String timeZone) =>
+    switch (transaction.occurredAt) {
+      null => atClock(transaction.occurredOn, timeZone, hour: 0, minute: 0),
+      final at => inTimeZone(at, timeZone),
+    };
 
 /// What an edit or a deletion does to the balances, and why it may do nothing: a
 /// balance that is later than the transaction has it already.
@@ -30,6 +50,8 @@ class BalanceEffect extends StatelessWidget {
     required this.timeZone,
     required this.was,
     required this.becomes,
+    this.effect = const CorrectionEffect(),
+    this.title,
     super.key,
   });
 
@@ -41,8 +63,14 @@ class BalanceEffect extends StatelessWidget {
   /// Both sides of a transfer, else one.
   final List<TransactionPlace> was;
 
-  /// Null: deleted.
-  final TransactionPlace? becomes;
+  /// The same ones. Empty: deleted.
+  final List<TransactionPlace> becomes;
+
+  /// Besides the balances.
+  final CorrectionEffect effect;
+
+  /// "What will change" by default.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -50,10 +78,12 @@ class BalanceEffect extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final lines = <Widget>[];
     final included = <(String, String)>[];
+    // The sides of a transfer between two everyday accounts make nothing.
+    var everyday = 0;
 
     for (final id in {
       for (final place in was) place.accountId,
-      ?becomes?.accountId,
+      for (final place in becomes) place.accountId,
     }) {
       final account = shown.accounts
           .where((account) => account.id == id)
@@ -63,34 +93,24 @@ class BalanceEffect extends StatelessWidget {
           .firstOrNull;
       if (account == null || balance == null) continue;
 
-      bool isIncluded(TransactionPlace? place) =>
-          place != null &&
+      bool isIncluded(TransactionPlace place) =>
           place.accountId == id &&
-          !place.at.isAfter(balance.asOf);
-      Money counted(TransactionPlace? place) =>
-          place == null || place.accountId != id || isIncluded(place)
-          ? Money(0, balance.available.currency)
-          : place.amount;
+          !place.at.isAfter(balance.asOf) &&
+          // A posted balance has no hold in it.
+          !(place.isHold && balance.posted != null);
+      Money sumOf(List<TransactionPlace> places) => places
+          .where((place) => place.accountId == id && !isIncluded(place))
+          .fold(
+            Money(0, balance.available.currency),
+            (sum, place) => sum + place.amount,
+          );
 
-      final next = was.fold(
-        balance.available + counted(becomes),
-        (sum, place) => sum - counted(place),
-      );
-      final hasIncluded = was.any(isIncluded) || isIncluded(becomes);
+      final next = balance.available - sumOf(was) + sumOf(becomes);
+      final hasIncluded = was.any(isIncluded) || becomes.any(isIncluded);
       final now = moneyText(context, balance.available);
 
       if (next != balance.available) {
-        lines.add(
-          EndLine(
-            label: account.name,
-            style: textTheme.bodyLarge!,
-            end: BecameText(
-              was: now,
-              became: moneyText(context, next),
-              style: textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-        );
+        lines.add(_line(context, account.name, balance.available, next));
       } else if (hasIncluded) {
         lines.add(
           Text(
@@ -106,9 +126,24 @@ class BalanceEffect extends StatelessWidget {
           momentText(context, inTimeZone(balance.asOf, timeZone), shown.now),
         ));
       }
+
+      if (becomes.isEmpty && account.type == AccountType.everyday) {
+        for (final place in was.where(isIncluded)) {
+          final day = dayOf(inTimeZone(place.at, timeZone));
+          if (isInClosedPeriod(shown.feed, day)) continue;
+
+          everyday += place.amount.minor;
+        }
+      }
     }
 
-    if (lines.isEmpty) return const SizedBox.shrink();
+    for (final (:label, :was, :became) in effect.lines) {
+      if (was == became) continue;
+
+      lines.add(_line(context, label, was, became));
+    }
+
+    if (lines.isEmpty && effect.notes.isEmpty) return const SizedBox.shrink();
 
     return AppCard(
       child: Column(
@@ -117,9 +152,13 @@ class BalanceEffect extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(texts.transactionEffect, style: textTheme.titleMedium),
+            child: Text(
+              title ?? texts.transactionEffect,
+              style: textTheme.titleMedium,
+            ),
           ),
           ...lines,
+          for (final note in effect.notes) Text(note),
           if (included.isNotEmpty)
             Text(
               switch (included) {
@@ -127,19 +166,43 @@ class BalanceEffect extends StatelessWidget {
                   account,
                   moment,
                 ),
-                // A transaction has one account, or two before and after.
-                _ => texts.transactionIncludedBoth(
-                  included.first.$1,
-                  included.first.$2,
-                  included.last.$1,
-                  included.last.$2,
+                [final first, final second] => texts.transactionIncludedBoth(
+                  first.$1,
+                  first.$2,
+                  second.$1,
+                  second.$2,
                 ),
+                // A transfer with another account on one side.
+                _ => [
+                  for (final (account, moment) in included)
+                    texts.transactionIncluded(account, moment),
+                ].join('\n'),
               },
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+          if (everyday < 0)
+            Text(
+              texts.effectEveryday(
+                moneyText(context, Money(-everyday, was.first.amount.currency)),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context, String label, Money was, Money became) {
+    final style = Theme.of(context).textTheme.bodyLarge!;
+
+    return EndLine(
+      label: label,
+      style: style,
+      end: BecameText(
+        was: moneyText(context, was),
+        became: moneyText(context, became),
+        style: style.copyWith(fontWeight: FontWeight.w700),
       ),
     );
   }

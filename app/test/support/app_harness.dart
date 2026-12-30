@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
@@ -36,6 +37,15 @@ void testApp(
     await app.waitUntil(() => isClosed);
   }
 });
+
+final _loading = find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      AppLocalizations.supportedLocales.any(
+        (locale) =>
+            widget.data == lookupAppLocalizations(locale).devicesLoading,
+      ),
+);
 
 class AppHarness {
   AppHarness._(this.tester);
@@ -160,8 +170,13 @@ class AppHarness {
 
   /// Lets the database work, which is in an isolate of its own. Not for a finder
   /// with `first`, `last` or `at`: it throws while there is nothing to find.
+  ///
+  /// A screen is there before its data: it is waited for as well.
   Future<void> waitFor(Finder finder) async {
-    await waitUntil(() => finder.evaluate().isNotEmpty, reason: '$finder');
+    await waitUntil(
+      () => finder.evaluate().isNotEmpty && _loading.evaluate().isEmpty,
+      reason: '$finder, and nothing that still loads',
+    );
     // The end of the transition between screens.
     await tester.pump(const Duration(seconds: 1));
   }

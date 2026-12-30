@@ -9,6 +9,7 @@ import '../../local/savings_event.dart';
 import '../../local/transfer.dart';
 import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
+import '../app_card.dart';
 import '../assign/cancel_withdrawal_screen.dart';
 import '../command_form.dart';
 import '../done_message.dart';
@@ -147,38 +148,41 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
           data: widget.data,
           timeZone: widget.timeZone,
           builder: (context, data) {
-            final list = data?.transactions;
-            final current = list
-                ?.where((other) => other.id == widget.transaction.id)
-                .firstOrNull;
+            final texts = AppLocalizations.of(context);
+            if (_sentWith case final sent?) return _buildForm(context, sent);
 
-            // By another device, or by this one, and the answer was lost.
-            if (_sentWith == null && list != null && current == null) {
-              return TransactionGone(
-                title: AppLocalizations.of(context).transactionDeleteTitle,
-                isByThis: _sent is DeleteTransaction,
-              );
+            // What the deletion changes is not known without all of them.
+            if ((data, records.data, accounts.data, changes.data) case (
+              final data?,
+              final records?,
+              final accounts?,
+              final changes?,
+            )) {
+              final current = data.transactions
+                  .where((other) => other.id == widget.transaction.id)
+                  .firstOrNull;
+
+              // By another device, or by this one, and the answer was lost.
+              if (current == null) {
+                return TransactionGone(
+                  title: texts.transactionDeleteTitle,
+                  isByThis: _sent is DeleteTransaction,
+                );
+              }
+
+              return _buildForm(context, (
+                data: data,
+                records: records,
+                accounts: accounts,
+                changes: changesOf(changes, current.id),
+                transaction: current,
+                otherSide: current.otherSideIn(data.transactions),
+              ));
             }
 
-            return _buildForm(
-              context,
-              _sentWith ??
-                  (
-                    data: data,
-                    records: records.data ?? const [],
-                    accounts: accounts.data ?? const [],
-                    changes: changesOf(
-                      changes.data ?? const [],
-                      widget.transaction.id,
-                    ),
-                    transaction: current ?? widget.transaction,
-                    otherSide:
-                        (current ?? widget.transaction).otherSideIn(
-                          list ?? const [],
-                        ) ??
-                        // Not when the two are apart meanwhile.
-                        (list == null ? widget.otherSide : null),
-                  ),
+            return ScreenLayout(
+              header: BackHeader(title: texts.transactionDeleteTitle),
+              children: [AppCard(child: Text(texts.devicesLoading))],
             );
           },
         ),
@@ -191,10 +195,10 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
     final (:data, :records, :accounts, :changes, :transaction, :otherSide) =
         form;
     final DeleteTransactionScreen(:currency, :timeZone) = widget;
-    final shown = data?.shown;
+    final shown = data.shown;
     final sides = [transaction, ?otherSide];
     final purpose =
-        transferOf(data?.transfers ?? const [], transaction)?.assignment ??
+        transferOf(data.transfers, transaction)?.assignment ??
         transaction.assignment ??
         changes.whereType<AssignmentChange>().firstOrNull?.became;
     // From a savings pot, also when it is a transfer that has one side.
@@ -214,7 +218,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             gone.any((side) => side.id == record.row.mergedInto))
           record,
     ];
-    final effect = data == null || isPart
+    final effect = isPart
         ? const CorrectionEffect()
         : correctionEffect(
             context,
@@ -285,8 +289,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
         child: Text(texts.endDeviceKeep),
       ),
       builder: (errorOf, _) => [
-        if (shown != null && shown.offlineSince != null)
-          OfflineMark(shown: shown),
+        if (shown.offlineSince != null) OfflineMark(shown: shown),
         if (errorOf('otherSideId') != null ||
             otherSide?.id != widget.otherSide?.id)
           SeenWhole(
@@ -299,31 +302,29 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
               ),
             ),
           ),
-        if (shown != null) ...[
-          for (final side in gone)
-            TransactionSummary(
-              transaction: side,
-              accountName: accountName(texts, accounts, side.accountId),
-              otherAccount: otherAccountName(side, sides, accounts),
-              purpose: purpose,
-              currency: currency,
-              now: shown.now,
-              timeZone: timeZone,
-            ),
-          if (canDelete)
-            BalanceEffect(
-              shown: shown,
-              timeZone: timeZone,
-              was: [for (final side in gone) placeOf(side, currency, timeZone)],
-              becomes: const [],
-              effect: effect,
-              title: merged.isEmpty ? null : texts.deleteIf,
-            ),
-          if (isUsed) _usedBlock(effect.used, shown.feed?.savings),
-          if (canDelete &&
-              gone.any((side) => isInClosedPeriod(shown.feed, side.occurredOn)))
-            ClosedPeriodNote(correctsReserve: effect.correctsReserve),
-        ],
+        for (final side in gone)
+          TransactionSummary(
+            transaction: side,
+            accountName: accountName(texts, accounts, side.accountId),
+            otherAccount: otherAccountName(side, sides, accounts),
+            purpose: purpose,
+            currency: currency,
+            now: shown.now,
+            timeZone: timeZone,
+          ),
+        if (canDelete)
+          BalanceEffect(
+            shown: shown,
+            timeZone: timeZone,
+            was: [for (final side in gone) placeOf(side, currency, timeZone)],
+            becomes: const [],
+            effect: effect,
+            title: merged.isEmpty ? null : texts.deleteIf,
+          ),
+        if (isUsed) _usedBlock(effect.used, shown.feed?.savings),
+        if (canDelete &&
+            gone.any((side) => isInClosedPeriod(shown.feed, side.occurredOn)))
+          ClosedPeriodNote(correctsReserve: effect.correctsReserve),
         // This device cannot count how.
         if (!isPart &&
             effect.lines.isEmpty &&
@@ -336,7 +337,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             title: texts.deleteJoined(merged.length + gone.length),
             text: texts.deleteJoinedText,
           ),
-        if (isSaved && data != null && purpose != null)
+        if (isSaved && purpose != null)
           _savedBlock(texts, data, purpose)
         else if (canDelete)
           WarningBlock(
@@ -348,7 +349,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
                 : texts.transferDeleteBoth,
             text: _whatFollows(texts, transaction, otherSide),
           ),
-        if (otherSide != null && !isPart && shown != null)
+        if (otherSide != null && !isPart)
           _RuleNote(
             data: widget.data,
             shown: shown,
@@ -432,7 +433,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
   ) => switch (error.code) {
     DomainErrorCode.savingsUsed => _usedBlock(
       error.params['list'],
-      form.data?.shown.feed?.savings,
+      form.data.shown.feed?.savings,
     ),
     // Another device has set the money aside, this one does not know it yet.
     DomainErrorCode.invalidPayload
@@ -465,8 +466,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
 }
 
 typedef _Shown = ({
-  /// Null until it is read.
-  PayoutData? data,
+  PayoutData data,
   List<TransactionRecord> records,
 
   /// Also those of the archive.

@@ -340,9 +340,10 @@ void main() {
         await app.submit();
       }
 
-      await app.waitFor(find.text('The cuts are taken back'));
-
-      expect(find.text('Correct the amount'), findsOneWidget);
+      await app.waitUntil(
+        () => find.text('The cuts are taken back').evaluate().isNotEmpty,
+      );
+      await app.waitFor(find.text('Correct the amount'));
       expect(app.server.applied, hasLength(1));
     });
   }

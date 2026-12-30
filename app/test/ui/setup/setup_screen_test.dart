@@ -361,7 +361,9 @@ void main() {
     await tester.pump();
 
     expect(find.text('Loading your data'), findsOneWidget);
-    await app.waitFor(find.text('Server unavailable'));
+    await app.waitUntil(
+      () => find.text('Server unavailable').evaluate().isNotEmpty,
+    );
     app.server
       ..before = null
       ..isOnline = true;
@@ -720,7 +722,9 @@ void main() {
       ),
     );
     await tester.pump();
-    await app.waitFor(find.text('Loading your data'));
+    await app.waitUntil(
+      () => find.text('Loading your data').evaluate().isNotEmpty,
+    );
 
     // A record that is not sent yet is asked about.
     app.server.isOnline = false;

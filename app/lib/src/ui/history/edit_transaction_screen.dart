@@ -194,21 +194,28 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         data: data,
         timeZone: widget.timeZone,
         builder: (context, records) {
-          final list = records?.transactions;
-          final current = list
-              ?.where((other) => other.id == transaction.id)
+          final all = accounts.data;
+
+          // What the correction changes is not known without both.
+          if (records == null || all == null) {
+            return ScreenLayout(
+              header: BackHeader(title: texts.transactionEdit),
+              children: [AppCard(child: Text(texts.devicesLoading))],
+            );
+          }
+
+          final current = records.transactions
+              .where((other) => other.id == transaction.id)
               .firstOrNull;
 
-          return list != null && current == null
+          return current == null
               ? TransactionGone(title: texts.transactionEdit)
               : _buildForm(
                   context,
                   records,
-                  current ?? transaction,
-                  current == null
-                      ? widget.otherSide
-                      : current.otherSideIn(list!),
-                  accounts.data ?? const [],
+                  current,
+                  current.otherSideIn(records.transactions),
+                  all,
                 );
         },
       ),
@@ -218,7 +225,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   /// Another device can have changed [current] since the screen was opened.
   Widget _buildForm(
     BuildContext context,
-    PayoutData? records,
+    PayoutData records,
     AccountTransaction current,
     AccountTransaction? otherSide,
     // Also those of the archive.
@@ -230,7 +237,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         ?.copyWith(color: scheme.onSurfaceVariant);
     final EditTransactionScreen(:data, :currency, :timeZone, :transaction) =
         widget;
-    final transfer = transferOf(records?.transfers ?? const [], current);
+    final transfer = transferOf(records.transfers, current);
     final purpose = transfer?.assignment ?? current.assignment;
     final isPayout = purpose is Payout;
     final hasOnlyAmount =
@@ -294,7 +301,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           );
         }
 
-        final effect = records == null || !isChanged
+        final effect = !isChanged
             ? const CorrectionEffect()
             : correctionEffect(
                 context,

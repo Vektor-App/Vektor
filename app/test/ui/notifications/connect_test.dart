@@ -458,12 +458,18 @@ void main() {
         for (final step in ['Continue', 'Continue', 'Done, continue']) {
           await app.tap(find.text(step));
         }
-        await app.waitFor(find.text(shown));
+        // The list is never read: `waitFor` would wait for it as well.
+        Future<void> see(String text) async {
+          await app.waitUntil(() => find.text(text).evaluate().isNotEmpty);
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        await see(shown);
         expect(find.text('Not now'), findsNothing);
 
         await app.goOffline();
         await app.tap(find.text('Skip'));
-        await app.waitFor(find.text('Server connection needed'));
+        await see('Server connection needed');
         await app.goOnline();
         await app.tap(find.text('Skip'));
         await app.waitFor(find.byType(MainScreen));

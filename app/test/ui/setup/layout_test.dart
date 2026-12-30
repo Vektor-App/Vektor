@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/local/settings.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/leave_form_screen.dart';
@@ -13,6 +14,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
+import '../import/statement_support.dart';
 
 ExpectedIncome _income(num amount) => ExpectedIncome(
   usual: IncomeAmount(euros(amount)),
@@ -113,7 +115,12 @@ void main() {
     await check('new account');
     final form = tester.element(find.byType(AccountFormScreen));
     final data = (form.widget as AccountFormScreen).data;
-    final settings = (await tester.runAsync(() => data.settings.first))!;
+    late Settings settings;
+    await waitForData(app, data.settings, (next) {
+      if (next != null) settings = next;
+
+      return next != null;
+    });
     for (final screen in [
       const LeaveFormScreen(
         warning: 'The account may have been added already',

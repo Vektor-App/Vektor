@@ -4932,5 +4932,18 @@
   "potDeleteFinal": "It cannot be restored. The deletion can only be undone in the plan history until the next period begins, and the money does not come back. If you may need the savings pot again, archive it instead.",
   "potDeleteRules": "Transfer rules for it stop working.",
   "potDeleteClosed": "Closed periods still show this savings pot. Its transactions stay in the history of the account, but can no longer be cancelled, edited or deleted.",
-  "cushionStays": "The cushion cannot be deleted once money has come to it or gone out of it."
+  "cushionStays": "The cushion cannot be deleted once money has come to it or gone out of it.",
+  "dataTitle": "Data and account",
+  "dataYours": "Your data",
+  "dataExportText": "One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone.",
+  "dataExportRunning": "Collecting your data",
+  "dataExportRunningText": "The file will be saved on this device.",
+  "dataExportCancel": "Cancel",
+  "dataDelete": "Delete the account",
+  "dataDeleteTitle": "Delete the account?",
+  "dataDeleteForGood": "This cannot be undone",
+  "dataDeleteText": "Everything is deleted from the server: accounts, transactions, the plan, savings and their history. All devices are signed out, and the data on them is deleted as soon as they are online. Server backups keep a copy for up to 15 days.",
+  "dataDeleteExport": "Export the data first",
+  "dataDeleteWrong": "Wrong password. The account was not deleted.",
+  "dataDeleteUnconfirmed": "The account may already be deleted. Check the connection and try again: if it is, this device will be signed out."
 }

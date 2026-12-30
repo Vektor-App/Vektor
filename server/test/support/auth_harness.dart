@@ -173,6 +173,9 @@ class AuthHarness {
   Future<Reply> logout(String token) =>
       request('POST', '/v1/auth/logout', token: token);
 
+  Future<Reply> deleteMe(String token, String password) =>
+      request('DELETE', '/v1/me', token: token, body: {'password': password});
+
   Future<Reply> command(
     String token,
     String type,

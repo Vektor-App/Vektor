@@ -12,6 +12,8 @@ import 'secrets.dart';
 
 final _login = RegExp(r'^[^\s\p{C}]+$', unicode: true);
 
+const _wrongPassword = DomainError(DomainErrorCode.wrongPassword);
+
 /// Writes an event of the current request.
 typedef _Write = Future<void> Function(AuthTx tx, AuthEvent event);
 
@@ -188,43 +190,7 @@ class AuthService {
     String current,
     String next,
   ) async {
-    const wrongPassword = DomainError(DomainErrorCode.wrongPassword);
-    final user = await _store.transaction((tx) => tx.userById(ctx.userId));
-    if (user == null) throw const SessionTerminated();
-
-    Future<void> log(AuthTx tx, AuthEvent event) => _log.write(
-      tx,
-      event,
-      login: user.login,
-      userId: user.id,
-      sessionId: ctx.sessionId,
-      ip: ctx.ip,
-    );
-
-    final lock = await _store.transaction(
-      (tx) => _lockError(tx, user.login, log),
-    );
-    if (lock != null) throw lock;
-
-    final isCorrect = await _verify(current, user.passwordHash);
-    final error = await _store.transaction((tx) async {
-      // A password replaced on another device has ended this session: then the
-      // old one is not a wrong attempt.
-      if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
-        return const SessionTerminated();
-      }
-
-      return isCorrect
-          ? _clearFailures(tx, user.login, log)
-          : _countFailure(
-              tx,
-              user.login,
-              wrongPassword,
-              AuthEvent.passwordFailed,
-              log,
-            );
-    });
-    if (error != null) throw error;
+    final user = await _checkPassword(ctx, current);
 
     PasswordPolicy.check(
       next,
@@ -242,9 +208,9 @@ class AuthService {
         checkedHash: user.passwordHash,
         newHash: newHash,
       );
-      if (!isReplaced) throw wrongPassword;
+      if (!isReplaced) throw _wrongPassword;
 
-      await log(tx, AuthEvent.passwordChanged);
+      await _logOf(ctx, user)(tx, AuthEvent.passwordChanged);
       await _endAll(
         tx,
         user,
@@ -254,6 +220,69 @@ class AuthService {
       );
     });
   }
+
+  /// Deletes the user with everything that belongs to them. Of the sessions only
+  /// the hash of the token stays, so their devices learn that they have ended.
+  Future<void> deleteMe(AuthContext ctx, String password) async {
+    final user = await _checkPassword(ctx, password);
+
+    await _store.transaction(of: user.id, (tx) async {
+      if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
+        throw const SessionTerminated();
+      }
+
+      final isDeleted = await tx.deleteUser(
+        user.id,
+        checkedHash: user.passwordHash,
+        at: _clock.now(),
+      );
+      if (!isDeleted) throw _wrongPassword;
+    });
+  }
+
+  /// Counts a wrong [password] like one at the sign-in.
+  Future<StoredUser> _checkPassword(AuthContext ctx, String password) async {
+    final user = await _store.transaction((tx) => tx.userById(ctx.userId));
+    if (user == null) throw const SessionTerminated();
+
+    final log = _logOf(ctx, user);
+    final lock = await _store.transaction(
+      (tx) => _lockError(tx, user.login, log),
+    );
+    if (lock != null) throw lock;
+
+    final isCorrect = await _verify(password, user.passwordHash);
+    final error = await _store.transaction((tx) async {
+      // A password replaced on another device has ended this session: then the
+      // old one is not a wrong attempt.
+      if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
+        return const SessionTerminated();
+      }
+
+      return isCorrect
+          ? _clearFailures(tx, user.login, log)
+          : _countFailure(
+              tx,
+              user.login,
+              _wrongPassword,
+              AuthEvent.passwordFailed,
+              log,
+            );
+    });
+    if (error != null) throw error;
+
+    return user;
+  }
+
+  _Write _logOf(AuthContext ctx, StoredUser user) =>
+      (tx, event) => _log.write(
+        tx,
+        event,
+        login: user.login,
+        userId: user.id,
+        sessionId: ctx.sessionId,
+        ip: ctx.ip,
+      );
 
   Future<void> logout(AuthContext ctx) async {
     final hasEnded = await _end(

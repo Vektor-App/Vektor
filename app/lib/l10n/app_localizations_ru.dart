@@ -6996,4 +6996,46 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get cushionStays =>
       'Подушку нельзя удалить, если в неё уже приходили деньги или из неё брали.';
+
+  @override
+  String get dataTitle => 'Данные и учётная запись';
+
+  @override
+  String get dataYours => 'Ваши данные';
+
+  @override
+  String get dataExportText =>
+      'Один файл JSON, в котором всё: счета, операции, план и его история. Он открывается без приложения. Текстов уведомлений в нём нет: они только на телефоне.';
+
+  @override
+  String get dataExportRunning => 'Собираем данные';
+
+  @override
+  String get dataExportRunningText => 'Файл сохранится на этом устройстве.';
+
+  @override
+  String get dataExportCancel => 'Отменить';
+
+  @override
+  String get dataDelete => 'Удалить учётную запись';
+
+  @override
+  String get dataDeleteTitle => 'Удалить учётную запись?';
+
+  @override
+  String get dataDeleteForGood => 'Отменить это нельзя';
+
+  @override
+  String get dataDeleteText =>
+      'С сервера удалится всё: счета, операции, план, накопления и их история. На всех устройствах вы выйдете из приложения, и данные с них удалятся, как только появится связь. Резервные копии сервера хранят данные ещё до 15 дней.';
+
+  @override
+  String get dataDeleteExport => 'Сначала сохранить данные';
+
+  @override
+  String get dataDeleteWrong => 'Неверный пароль. Учётная запись не удалена.';
+
+  @override
+  String get dataDeleteUnconfirmed =>
+      'Возможно, учётная запись уже удалена. Проверьте соединение и повторите: если это так, вы выйдете из приложения на этом устройстве.';
 }

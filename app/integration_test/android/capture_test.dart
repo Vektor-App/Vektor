@@ -364,6 +364,7 @@ class _Phone {
 
   Future<void> signOut() async {
     await tap('More');
+    await tap('Data and account');
     await tap('Sign out');
     await waitFor(_tester, find.text('Server address'));
   }

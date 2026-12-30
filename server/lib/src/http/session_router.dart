@@ -35,6 +35,9 @@ class SessionRouter {
   void post(String path, SessionHandler run) =>
       _router.post(path, _withSession(run));
 
+  void delete(String path, SessionHandler run) =>
+      _router.delete(path, _withSession(run));
+
   Handler _withSession(SessionHandler run) =>
       (request) => run(
         request,

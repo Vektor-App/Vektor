@@ -42,6 +42,11 @@ class Session {
 
   DateTime now() => _clock.now().toLocal();
 
+  /// Throws [ConnectionNeeded] when it is known that nothing can be sent.
+  Future<void> checkOnline() async {
+    if (!(await engine.status.first).online) throw const ConnectionNeeded();
+  }
+
   /// Ends a session of this user, also one that has already ended.
   Future<void> endSession(String sessionId) async {
     try {
@@ -266,8 +271,31 @@ class Auth {
   Future<void> changePassword(String current, String next) async {
     final session = _openedSession!;
 
+    await _finishingEnded(
+      session,
+      () => session.api.changePassword(current, next),
+    );
+    await _passwordChanged(session);
+  }
+
+  /// Deletes the user on the server and then the data on this device. Throws the
+  /// [DomainError] of a refusal.
+  Future<void> deleteMe(String password) async {
+    final session = _openedSession!;
+
+    await session.checkOnline();
+    await _finishingEnded(session, () => session.api.deleteMe(password));
+    await _ended(session, _End.terminated);
+  }
+
+  /// Closes the [session] when the answer to the request [send] is that it has
+  /// ended.
+  Future<void> _finishingEnded(
+    Session session,
+    Future<void> Function() send,
+  ) async {
     try {
-      await session.api.changePassword(current, next);
+      await send();
     } on SessionTerminated {
       await _ended(session, _End.terminated);
       rethrow;
@@ -275,8 +303,6 @@ class Auth {
       await _ended(session, _End.expired);
       rethrow;
     }
-
-    await _passwordChanged(session);
   }
 
   Future<void> _passwordChanged(Session session) async {

@@ -6998,4 +6998,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cushionStays =>
       'The cushion cannot be deleted once money has come to it or gone out of it.';
+
+  @override
+  String get dataTitle => 'Data and account';
+
+  @override
+  String get dataYours => 'Your data';
+
+  @override
+  String get dataExportText =>
+      'One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone.';
+
+  @override
+  String get dataExportRunning => 'Collecting your data';
+
+  @override
+  String get dataExportRunningText => 'The file will be saved on this device.';
+
+  @override
+  String get dataExportCancel => 'Cancel';
+
+  @override
+  String get dataDelete => 'Delete the account';
+
+  @override
+  String get dataDeleteTitle => 'Delete the account?';
+
+  @override
+  String get dataDeleteForGood => 'This cannot be undone';
+
+  @override
+  String get dataDeleteText =>
+      'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. All devices are signed out, and the data on them is deleted as soon as they are online. Server backups keep a copy for up to 15 days.';
+
+  @override
+  String get dataDeleteExport => 'Export the data first';
+
+  @override
+  String get dataDeleteWrong => 'Wrong password. The account was not deleted.';
+
+  @override
+  String get dataDeleteUnconfirmed =>
+      'The account may already be deleted. Check the connection and try again: if it is, this device will be signed out.';
 }

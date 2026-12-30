@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart' hide Skip;
@@ -482,6 +483,161 @@ void main() {
       }
     },
   );
+
+  test('test_sync_and_export_never_contain_secret_columns', () async {
+    final server = await AuthHarness.start();
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    await _addRows(server, 'anna', account: _accountA);
+    final secrets = [
+      token,
+      _password,
+      for (final [secret] in await server.rows('''
+        SELECT password_hash FROM users
+        UNION SELECT encode(token_hash, 'hex') FROM sessions
+        UNION SELECT encode(token_hash, 'base64') FROM sessions
+      '''))
+        secret! as String,
+    ];
+    expect(secrets, hasLength(greaterThan(5)));
+
+    for (final path in ['/v1/sync?since=0&wait=0', '/v1/export']) {
+      final reply = await server.request('GET', path, token: token);
+      expect(reply.status, 200);
+      final text = jsonEncode(reply.json);
+
+      for (final secret in secrets) {
+        expect(text, isNot(contains(secret)), reason: path);
+      }
+      for (final column in ['password', 'token', 'last_sign_in', 'user_id']) {
+        expect(text, isNot(contains(column)), reason: path);
+      }
+    }
+  });
+
+  test('test_account_deletion_makes_sign_in_impossible_and_data_gone', () async {
+    final server = await AuthHarness.start();
+    final tokens = <String, List<String>>{};
+    final tables = [
+      for (final [table] in await server.rows('''
+          SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'
+          AND tablename NOT IN ('users', 'login_throttle', 'schema_migrations')
+          ORDER BY tablename
+        '''))
+        table! as String,
+    ];
+    Future<String> rowsOf(String table, String id) async =>
+        (await server.rows(
+              "SELECT coalesce(string_agg(t::text, ' ' ORDER BY t::text), '') "
+              "FROM $table t WHERE user_id = '$id'",
+            )).single.single!
+            as String;
+
+    final ids = <String, String>{};
+    for (final (login, account) in [
+      ('anna', _accountA),
+      ('boris', _accountB),
+    ]) {
+      await server.createUser(login, _password);
+      tokens[login] = [
+        for (final device in [deviceA, deviceB])
+          await server.token(login, _password, deviceId: device),
+      ];
+      await _addRows(server, login, account: account);
+      await server.command(tokens[login]!.first, 'updateSettings', {
+        'language': 'en',
+      });
+      ids[login] =
+          (await server.rows(
+                "SELECT id::text FROM users WHERE login = '$login'",
+              )).single.single!
+              as String;
+    }
+    final [anna, boris] = ids.values.toList();
+
+    // A new table goes here, into the deletion and into the export.
+    for (final table in tables) {
+      expect(await rowsOf(table, anna), isNotEmpty, reason: 'no row: $table');
+    }
+    final before = {
+      for (final table in tables) table: await rowsOf(table, boris),
+    };
+    final exported = (await server.request(
+      'GET',
+      '/v1/export',
+      token: tokens['anna']!.first,
+    )).json!;
+    expect(
+      {
+        for (final MapEntry(:key, :value) in exported.entries)
+          if (value case [_, ...])
+            key.replaceAllMapped(
+              RegExp('[A-Z]'),
+              (letter) => '_${letter[0]!.toLowerCase()}',
+            ),
+      },
+      {
+        'settings',
+        ...tables.toSet().difference({
+          // Of the devices and the sign-ins.
+          'sessions',
+          'auth_events',
+          // How the server works.
+          'applied_commands',
+          'change_log',
+          'covered_expenses',
+          'dismissed_pairs',
+          'unseen_records',
+        }),
+      },
+    );
+    for (final text in [boris, _accountB, 'boris']) {
+      expect(jsonEncode(exported), isNot(contains(text)));
+    }
+
+    server.clock.advance(const Duration(hours: 1));
+    final reply = await server.deleteMe(tokens['anna']!.first, _password);
+
+    expect(reply.status, 204);
+    final dump = await server.dump();
+    for (final text in [anna, _accountA, 'anna']) {
+      expect(dump, isNot(contains(text)));
+    }
+    expect({
+      for (final table in tables) table: await rowsOf(table, boris),
+    }, before);
+    expect(
+      await server.login('anna', _password),
+      isError(401, 'wrongCredentials'),
+    );
+    for (final token in tokens['anna']!) {
+      expect(await server.sync(token), isError(401, 'sessionTerminated'));
+    }
+    for (final token in tokens['boris']!) {
+      expect((await server.sync(token)).status, 200);
+    }
+
+    // Only the token of each session and why it has ended.
+    final left = await server.rows('''
+        SELECT device_id, device_name, created_at, last_seen_at, ended_at,
+          end_reason, rev, count(*)::int
+        FROM sessions WHERE user_id IS NULL GROUP BY 1, 2, 3, 4, 5, 6, 7
+      ''');
+    final now = server.clock.now();
+    expect(left, [
+      [null, null, now, now, now, 'user_deleted', 0, 3],
+    ]);
+
+    // Somebody else can have the login now.
+    await server.createUser('anna', _password);
+    final fresh = await server.token('anna', _password);
+    final again = await server.request('GET', '/v1/export', token: fresh);
+    expect(again.json!['accounts'], isEmpty);
+    expect(
+      await server.sync(tokens['anna']!.first),
+      isError(401, 'sessionTerminated'),
+    );
+  });
 
   test('a row cannot refer to a row of another user', () async {
     final server = await AuthHarness.start();

@@ -78,6 +78,26 @@ class ApiClient {
     }
   }
 
+  /// All data of the user as the content of one JSON file. [abort] ends the
+  /// request at once, with [ServerUnavailable].
+  Stream<List<int>> export({Future<void>? abort}) async* {
+    final file = await _send(
+      'GET',
+      '/v1/export',
+      timeout: exportTimeout,
+      abort: abort,
+    );
+
+    // The page of a proxy would be taken for a copy of the data.
+    yield _object(file)?['formatVersion'] is int
+        ? file
+        : throw const ServerUnavailable();
+  }
+
+  /// Deletes the user with all data and ends every session.
+  Future<void> deleteMe(String password) =>
+      _send('DELETE', '/v1/me', body: {'password': password}, success: 204);
+
   /// Without changes the server answers after [wait]. [abort] ends the request
   /// at once, with [ServerUnavailable].
   Future<SyncBatch> sync(

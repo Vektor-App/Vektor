@@ -8,6 +8,7 @@ import '../limits.dart';
 import 'change_log.dart';
 import 'db.dart';
 import 'rev_notifier.dart';
+import 'user_deletion.dart';
 import 'user_lock.dart' as user_lock;
 
 enum EndReason {
@@ -382,10 +383,17 @@ class AuthTx {
     DeviceId? deviceId,
     String? ip,
   }) => _tx.execute(
+    // The user can be deleted at this moment: then neither the id nor the login
+    // is written. Waits for the deletion, or makes it wait.
     r'''
+    WITH owner AS (
+      SELECT id FROM users WHERE id = $4::uuid FOR KEY SHARE
+    )
     INSERT INTO auth_events
       (at, kind, login, user_id, session_id, end_reason, device_id, ip)
-    VALUES ($1, $2, $3, $4::uuid, $5::uuid, $6, $7::uuid, $8)
+    SELECT $1, $2, CASE WHEN id IS NOT NULL THEN $3 END, id,
+      $5::uuid, $6, $7::uuid, $8
+    FROM (SELECT 1) one LEFT JOIN owner ON true
     ''',
     parameters: [
       at,
@@ -398,6 +406,44 @@ class AuthTx {
       ip,
     ],
   );
+
+  /// Deletes the user with all of their rows, under their lock. Returns false if
+  /// the password is no longer the one that was checked.
+  Future<bool> deleteUser(
+    UserId id, {
+    required String checkedHash,
+    required DateTime at,
+  }) async {
+    // The lock of the row: see [insertEvent], which can run without the one of
+    // the user.
+    final rows = await _tx.execute(
+      r'''
+      SELECT rev FROM users WHERE id = $1::uuid AND password_hash = $2
+      FOR UPDATE
+      ''',
+      parameters: [id.value, checkedHash],
+    );
+    if (rows.isEmpty) return false;
+
+    await deleteUserData(_tx, id);
+    await _tx.execute(
+      r'''
+      UPDATE sessions SET ended_at = $2, end_reason = 'user_deleted',
+        user_id = NULL, device_id = NULL, device_name = NULL,
+        temporary = false, created_at = $2, last_seen_at = $2, rev = 0
+      WHERE user_id = $1::uuid
+      ''',
+      parameters: [id.value, at],
+    );
+    await _tx.execute(
+      r'DELETE FROM users WHERE id = $1::uuid',
+      parameters: [id.value],
+    );
+    // Wakes the devices that wait for changes.
+    _revs[id] = (rows.single.single! as int) + 1;
+
+    return true;
+  }
 
   /// The end of the lock, null if the login is not locked.
   Future<DateTime?> lockedUntil(

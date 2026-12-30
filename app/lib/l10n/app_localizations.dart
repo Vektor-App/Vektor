@@ -11240,6 +11240,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The cushion cannot be deleted once money has come to it or gone out of it.'**
   String get cushionStays;
+
+  /// No description provided for @dataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data and account'**
+  String get dataTitle;
+
+  /// No description provided for @dataYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get dataYours;
+
+  /// No description provided for @dataExportText.
+  ///
+  /// In en, this message translates to:
+  /// **'One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone.'**
+  String get dataExportText;
+
+  /// No description provided for @dataExportRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Collecting your data'**
+  String get dataExportRunning;
+
+  /// No description provided for @dataExportRunningText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file will be saved on this device.'**
+  String get dataExportRunningText;
+
+  /// No description provided for @dataExportCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dataExportCancel;
+
+  /// No description provided for @dataDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account'**
+  String get dataDelete;
+
+  /// No description provided for @dataDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account?'**
+  String get dataDeleteTitle;
+
+  /// No description provided for @dataDeleteForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone'**
+  String get dataDeleteForGood;
+
+  /// No description provided for @dataDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. All devices are signed out, and the data on them is deleted as soon as they are online. Server backups keep a copy for up to 15 days.'**
+  String get dataDeleteText;
+
+  /// No description provided for @dataDeleteExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export the data first'**
+  String get dataDeleteExport;
+
+  /// No description provided for @dataDeleteWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. The account was not deleted.'**
+  String get dataDeleteWrong;
+
+  /// No description provided for @dataDeleteUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The account may already be deleted. Check the connection and try again: if it is, this device will be signed out.'**
+  String get dataDeleteUnconfirmed;
 }
 
 class _AppLocalizationsDelegate

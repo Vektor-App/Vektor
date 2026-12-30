@@ -136,12 +136,14 @@ void main() {
 
     Future<void> signOut() async {
       await tap(tester, find.text('More').last);
+      await tap(tester, find.text('Data and account'));
       await tap(tester, find.text('Sign out'));
     }
 
     await signOut();
     await waitFor(tester, find.text('3 unsent records will be lost'));
     await tap(tester, find.text('Stay signed in'));
+    await tap(tester, find.byTooltip('Back'));
     expect(await untilPayout(other), 100000);
 
     network.isOnline = true;

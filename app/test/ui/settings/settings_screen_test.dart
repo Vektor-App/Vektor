@@ -9,7 +9,6 @@ import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
-import 'package:vektor_app/src/ui/module_switch.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/settings/language_screen.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
@@ -331,7 +330,7 @@ void main() {
     final ids = <String>[];
     app.server
       ..onCommand = ids.add
-      ..commandRefusal = ('moduleDisabled', const {});
+      ..commandRefusal = ('notFound', const {});
     await app.tap(find.text('Русский'));
     await app.waitFor(find.text('The server has refused the request'));
 
@@ -491,17 +490,17 @@ void main() {
     expect(find.byType(MainScreen), findsOneWidget);
   });
 
-  testApp('a module is turned on with one press, and says that it stays on', (
-    tester,
-    app,
-  ) async {
+  testApp('a module is turned on and off with one press', (tester, app) async {
     app.server.settings['modules'] = ['scenarios'];
     await openSettings(app);
     bool isOn() => tester.widget<Switch>(find.byType(Switch)).value;
     expect(isOn(), isFalse);
-    // It is said before it is pressed.
+    // Before any press.
     expect(
-      find.text('A module that is on cannot be turned off yet.'),
+      find.text(
+        'A module that is off hides its data and does not delete it. '
+        'Its amounts are not in “can spend” and the forecast.',
+      ),
       findsOneWidget,
     );
 
@@ -512,23 +511,37 @@ void main() {
 
     app.server.commandRefusal = null;
     await app.tap(find.text('Debts'));
+    await tester.pump();
+    expect(find.text('Saving'), findsOneWidget);
     await app.waitUntil(isOn);
+    await app.waitUntil(() => find.text('Saving').evaluate().isEmpty);
     // Together with those that are on already.
     expect(app.server.applied.single['payload'], {
       'modules': unorderedEquals(['scenarios', 'debts']),
     });
-    expect(
-      find.text('A module that is on cannot be turned off yet.'),
-      findsOneWidget,
-    );
+    expect(find.byType(RefusalBlock), findsNothing);
+    await app.settle();
+
+    app.server.commandRefusal = ('busy', const {});
+    await app.tap(find.text('Debts'));
+    await app.waitFor(find.byType(RefusalBlock));
+    expect(isOn(), isTrue);
+
+    // The answer is lost, but the settings come.
+    app.server
+      ..commandRefusal = null
+      ..losesAnswerTo = 'POST /v1/commands';
+    await app.tap(find.text('Debts'));
+    await app.waitUntil(() => !isOn());
+    await app.settle();
+    expect(app.server.applied.last['payload'], {
+      'modules': ['scenarios'],
+    });
     expect(find.byType(RefusalBlock), findsNothing);
 
+    await app.tap(find.text('Debts'));
+    await app.waitUntil(isOn);
     await app.settle();
-    expect(
-      tester.widget<ModuleSwitch>(find.byType(ModuleSwitch)).onChanged,
-      isNull,
-    );
-
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('Debts'));
   });

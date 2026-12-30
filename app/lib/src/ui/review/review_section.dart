@@ -367,7 +367,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 stream: widget.data.notificationSources,
                 builder: (_, sources) => StreamBuilder(
                   stream: widget.data.templates,
-                  builder: (_, templates) => DebtsBuilder(
+                  builder: (_, templates) => DebtsDataBuilder(
                     data: widget.data,
                     timeZone: widget.timeZone,
                     builder: (context, debts) {
@@ -589,6 +589,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   refusal: refusal,
                   transfer: transfer,
                   debt: debts.linkedTo(transaction.id),
+                  isDebtOff: transaction.assignment is Debt && !debts.isOn,
                   what: switch (purpose ?? transaction.assignment) {
                     FromGoal(:final goalId) => potName(texts, items, goalId),
                     FromCushion() => texts.savingsCushion,

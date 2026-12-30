@@ -182,7 +182,7 @@ class MoreSection extends StatelessWidget {
           if (settings.hasDebts)
             AppCard(
               hasRows: true,
-              child: DebtsBuilder(
+              child: DebtsDataBuilder(
                 data: session.data,
                 timeZone: settings.timeZone!,
                 builder: (context, debts) => Entry(

@@ -9,7 +9,7 @@ import '../refusal_block.dart';
 import '../single_action.dart';
 import '../theme.dart';
 
-/// The optional parts of the app. A tap turns one on at once (UC-24).
+/// The optional parts of the app. A tap turns one on or off at once (UC-24).
 class ModulesCard extends StatefulWidget {
   const ModulesCard({required this.data, required this.modules, super.key});
 
@@ -23,13 +23,21 @@ class ModulesCard extends StatefulWidget {
 }
 
 class _ModulesCardState extends State<ModulesCard> with SingleAction {
-  void _handleTurnOn(Module module) {
+  /// What the last tap was for.
+  bool? _wanted;
+
+  void _handleChanged(Module module, {required bool isOn}) {
     final ModulesCard(:data, :modules) = widget;
     final command = UpdateSettings(
       data.newCommandId(),
-      modules: {...modules, module},
+      modules: {
+        for (final other in modules)
+          if (other != module) other,
+        if (isOn) module,
+      },
     );
 
+    _wanted = isOn;
     start(() => data.submit(command));
   }
 
@@ -44,7 +52,7 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.betweenCards,
         children: [
-          if (error != null && !isOn) RefusalBlock(code: error.code),
+          if (error != null && isOn != _wanted) RefusalBlock(code: error.code),
           AppCard(
             hasRows: true,
             child: Column(
@@ -55,25 +63,40 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,
                   ),
-                  child: Semantics(
-                    header: true,
-                    child: Text(texts.modules, style: textTheme.titleMedium),
+                  child: Row(
+                    spacing: AppSpace.betweenCards,
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            texts.modules,
+                            style: textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      if (isRunning)
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(texts.saving, style: textTheme.bodySmall),
+                        ),
+                    ],
                   ),
                 ),
                 ModuleSwitch(
                   title: texts.debts,
                   text: texts.modulesDebtsText,
                   value: isOn,
-                  onChanged: isOn || isRunning
+                  onChanged: isRunning
                       ? null
-                      : (_) => _handleTurnOn(Module.debts),
+                      : (isOn) => _handleChanged(Module.debts, isOn: isOn),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,
                   ),
                   child: Text(
-                    texts.modulesStayOn,
+                    texts.modulesOffText,
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

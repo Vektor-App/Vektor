@@ -615,6 +615,7 @@
   },
   "breakdownNotCounted": "Not counted here",
   "breakdownNotCountedText": "The next payout and money that others owe you.",
+  "breakdownNotCountedPayout": "The next payout.",
   "breakdownNotCountedNoIncome": "Money that others owe you.",
   "breakdownNextPeriod": "Payments from {date} on belong to the next period",
   "@breakdownNextPeriod": {
@@ -5157,6 +5158,10 @@
   "debtOfTransactionNote": "Lent, borrowed or given back",
   "debtCorrect": "Correct the amount, date or account",
   "debtInArchive": "The account of this transaction is in the archive: restore it to delete the record or to make it something else",
+  "debtModuleOff": "The module “Debts” is off: turn it on in the settings to change what this was",
+  "debtOffDeleted": "Its debt in the module “Debts” is deleted too.",
+  "debtOffFollows": "The amount of the debt in the module “Debts” changes too.",
+  "debtOffStaysApart": "The debt of the second one stays in the module “Debts”, but without it.",
   "debtRefused": "The debt could not be saved",
   "debtRefusedText": "The person, the account or the transaction has changed since. Go back and look again.",
   "debtDelete": "Delete the record",
@@ -5325,7 +5330,16 @@
   },
   "modules": "Modules",
   "modulesDebtsText": "Who owes whom, with people outside the app",
-  "modulesStayOn": "A module that is on cannot be turned off yet.",
+  "modulesOffText": "A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.",
+  "moduleOff": "The module “{module}” is off",
+  "@moduleOff": {
+    "placeholders": {
+      "module": {
+        "type": "String"
+      }
+    }
+  },
+  "moduleOffText": "It was turned off on another device. Nothing is deleted: turn it on in the settings to go on.",
   "setupModules": "Add what you need",
   "setupModulesText": "You can also turn it on later in settings."
 }

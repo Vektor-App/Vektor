@@ -45,7 +45,13 @@ class BreakdownScreen extends StatelessWidget {
   final String timeZone;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.settings,
+    builder: (context, settings) =>
+        _build(context, hasDebts: settings.data?.hasDebts ?? false),
+  );
+
+  Widget _build(BuildContext context, {required bool hasDebts}) {
     final texts = AppLocalizations.of(context);
 
     return StreamBuilder(
@@ -190,21 +196,24 @@ class BreakdownScreen extends StatelessWidget {
                       today: today,
                     ),
                   ),
-                  day == PayoutDay.delayed
-                      ? WarningBlock(
-                          tone: Tone.info,
-                          icon: Icons.flag_outlined,
-                          title: texts.breakdownNextPeriod(payoutText),
-                          text: texts.breakdownNextPeriodText,
-                        )
-                      : WarningBlock(
-                          tone: Tone.info,
-                          icon: Icons.shield_outlined,
-                          title: texts.breakdownNotCounted,
-                          text: day == PayoutDay.none
-                              ? texts.breakdownNotCountedNoIncome
-                              : texts.breakdownNotCountedText,
-                        ),
+                  if (day == PayoutDay.delayed)
+                    WarningBlock(
+                      tone: Tone.info,
+                      icon: Icons.flag_outlined,
+                      title: texts.breakdownNextPeriod(payoutText),
+                      text: texts.breakdownNextPeriodText,
+                    )
+                  else if (day != PayoutDay.none || hasDebts)
+                    WarningBlock(
+                      tone: Tone.info,
+                      icon: Icons.shield_outlined,
+                      title: texts.breakdownNotCounted,
+                      text: day == PayoutDay.none
+                          ? texts.breakdownNotCountedNoIncome
+                          : hasDebts
+                          ? texts.breakdownNotCountedText
+                          : texts.breakdownNotCountedPayout,
+                    ),
                 ],
               );
             },

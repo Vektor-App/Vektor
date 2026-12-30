@@ -23,6 +23,7 @@ import '../entry.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../payout/replace_transaction_screen.dart';
 import '../savings/by_rule.dart';
@@ -129,7 +130,7 @@ class TransactionScreen extends StatelessWidget {
         data: data,
         timeZone: timeZone,
         title: texts.entryTransaction,
-        builder: (_, shown, all) => DebtsBuilder(
+        builder: (_, shown, all) => DebtsDataBuilder(
           data: data,
           timeZone: timeZone,
           builder: (_, debts) => StreamBuilder(
@@ -206,6 +207,7 @@ class TransactionScreen extends StatelessWidget {
                     accounts,
                   );
                   final isDebt = transaction.assignment is Debt;
+                  final isDebtOff = isDebt && !debts!.isOn;
                   // It would count at once, and the account does not.
                   final isDebtInArchive =
                       isDebt &&
@@ -322,6 +324,8 @@ class TransactionScreen extends StatelessWidget {
                         accounts: accounts,
                         now: shown.now,
                       ),
+                      if (isDebtOff)
+                        ModuleOffBlock(data: data, title: texts.debtModuleOff),
                       JoinedRecords(
                         key: const ValueKey('joined'),
                         data: data,
@@ -366,7 +370,7 @@ class TransactionScreen extends StatelessWidget {
                                   toId: transaction.accountId,
                                 ),
                         ),
-                      if (debit != null)
+                      if (debit != null && !isDebtOff)
                         TakenCard(
                           data: data,
                           currency: currency,
@@ -381,27 +385,31 @@ class TransactionScreen extends StatelessWidget {
                           shown: shown,
                           all: all,
                         ),
-                      _ByRule(
-                        data: data,
-                        transaction: transaction,
-                        currency: currency,
-                        origin: byRuleOrigin(
-                          context,
-                          transaction,
-                          shown.accounts,
-                          shown.now,
-                          timeZone,
+                      if (!isDebtOff)
+                        _ByRule(
+                          data: data,
+                          transaction: transaction,
+                          currency: currency,
+                          origin: byRuleOrigin(
+                            context,
+                            transaction,
+                            shown.accounts,
+                            shown.now,
+                            timeZone,
+                          ),
+                          savings: shown.feed?.savings,
+                          isOffline: shown.offlineSince != null,
                         ),
-                        savings: shown.feed?.savings,
-                        isOffline: shown.offlineSince != null,
-                      ),
                       if (payer != null)
                         RestoreFirst(
                           data: data,
                           account: payer,
                           isOffline: shown.offlineSince != null,
                         ),
-                      if (transfers.hasData && !isClosed && payer == null)
+                      if (transfers.hasData &&
+                          !isClosed &&
+                          payer == null &&
+                          !isDebtOff)
                         _ChangePurpose(
                           data: data,
                           subject: (items, {required hasDebts}) =>
@@ -420,7 +428,7 @@ class TransactionScreen extends StatelessWidget {
                               ),
                           isOffline: shown.offlineSince != null,
                         ),
-                      if (transfers.hasData)
+                      if (transfers.hasData && !isDebtOff)
                         BackToReview(
                           key: const ValueKey('review'),
                           data: data,
@@ -446,7 +454,8 @@ class TransactionScreen extends StatelessWidget {
                                   )),
                           isOffline: shown.offlineSince != null,
                         ),
-                      if (isDebtInArchive)
+                      // It would not help before the module is on.
+                      if (isDebtInArchive && !isDebtOff)
                         WarningBlock(
                           tone: Tone.info,
                           title: texts.debtInArchive,

@@ -63,10 +63,11 @@ class _Lender {
     String name,
     num euros, {
     String role = 'primary',
+    String type = 'everyday',
   }) async =>
       (await send('createAccount', {
             'name': name,
-            'type': 'everyday',
+            'type': type,
             'currencyRole': role,
             'balance': {
               ..._money(euros),
@@ -74,6 +75,11 @@ class _Lender {
             },
           }))['accountId']!
           as String;
+
+  /// The module of debts, on or off.
+  Future<void> turn({required bool isOn}) => send('updateSettings', {
+    'modules': [if (isOn) 'debts'],
+  });
 
   Future<void> add(Json data) => send('addPlanItem', {
     'kind': data['type'],
@@ -223,6 +229,8 @@ class _Lender {
     for (final balance in (await feed()).current.balances)
       _eur(balance.available),
   ];
+
+  Future<int> reserve() async => _eur((await feed()).current.reserve!.amount);
 
   /// What the person owes. Null without records.
   Future<int?> owes([String? id]) async {
@@ -550,7 +558,7 @@ void main() {
 
   test('every command is refused while the module is off', () async {
     final (record, _) = await anna.lend('lent', 90);
-    await anna.send('updateSettings', {'modules': <String>[]});
+    await anna.turn(isOn: false);
     final id = {'counterpartyId': anna.robin};
 
     for (final (type, payload) in [
@@ -566,10 +574,211 @@ void main() {
     }
 
     // Back as it was (AC-46 has the rest).
-    await anna.send('updateSettings', {
-      'modules': ['debts'],
-    });
+    await anna.turn(isOn: true);
     expect(await anna.owes(), 90);
+  });
+
+  group('AC-46: turned off', () {
+    /// All its numbers.
+    Future<Json> numbers() async => (await anna.feed()).toJson()..remove('rev');
+
+    test('the debts are in no number, and back as they were', () async {
+      final savings = await anna.account('Savings', 0, type: 'savings');
+      await anna.add({
+        'type': 'goal',
+        'name': 'Trip',
+        'accountId': savings,
+        'target': _money(3000),
+        'kind': 'asap',
+        'contribution': _money(3000),
+      });
+      final without = await numbers();
+      await anna.lend('borrowed', 150, {'expectedDate': '2027-01-10'});
+      await anna.lend('borrowed', 400, {'expectedDate': '2027-01-20'});
+      await anna.lend('lent', 60, {
+        'counterpartyId': anna.kim,
+        'expectedDate': '2027-02-20',
+      });
+      final withDebts = await numbers();
+      final FeedView(:canSpend, :payouts) = await anna.feed();
+      expect(_eur(canSpend.untilPayout), 1350);
+      expect(
+        [
+          for (final PayoutView(:deductions) in payouts.take(2))
+            for (final PayoutDeduction(:kind, :amount) in deductions)
+              if (kind == PayoutDeductionKind.debts) _eur(amount),
+        ],
+        [-400, 60],
+      );
+      // The date of the goal follows them.
+      expect(withDebts['savings'], isNot(without['savings']));
+      final before = (await server.sync(anna.token)).json!['rev']! as int;
+
+      await anna.turn(isOn: false);
+
+      expect(await numbers(), without);
+      // Only the settings: every record is there, also for the export.
+      final synced = await server.sync(anna.token, since: before);
+      expect(
+        [
+          for (final change in synced.json!['changes']! as List)
+            (change as Json)['entity'],
+        ],
+        ['users'],
+      );
+      final file = await server.request('GET', '/v1/export', token: anna.token);
+      expect(file.json!['debtRecords'], hasLength(3));
+
+      await anna.turn(isOn: true);
+      expect(await numbers(), withDebts);
+    });
+
+    test('a transaction stays for its debt', () async {
+      final large = await anna.record(-240);
+      final (lent, _) = await anna.lend('lent', 240, {'transactionId': large});
+      final (_, small) = await anna.lend('lent', 50, {'accountId': anna.cash});
+      final (_, came) = await anna.lend('borrowed', 100, {
+        'accountId': anna.card,
+      });
+      final purpose = {'type': 'debt', 'recordId': lent};
+      Future<List<Object?>> state() async {
+        final FeedView(:current, :canSpend) = await anna.feed();
+
+        return [
+          current.reviewCount,
+          _eur(current.everydaySpent!),
+          _eur(canSpend.untilPayout),
+          await anna.balances(),
+          for (final id in [large, small!, came!]) await anna.purposeOf(id),
+        ];
+      }
+
+      final before = await state();
+      expect(before.take(3), [0, 0, 1310]);
+
+      await anna.turn(isOn: false);
+      expect(await state(), before);
+
+      // The hidden record would be gone.
+      for (final (type, assignment) in [
+        ('assign', {'type': 'peopleUnexpected'}),
+        ('unassign', purpose),
+      ]) {
+        await refused(
+          () => anna.command(type, {
+            'transactionId': large,
+            'assignment': assignment,
+          }),
+          'moduleDisabled',
+        );
+      }
+      // Any other one is as always.
+      final other = await anna.record(-210);
+      await anna.send('assign', {
+        'transactionId': other,
+        'assignment': {'type': 'largeOther'},
+      });
+      await anna.send('unassign', {
+        'transactionId': other,
+        'assignment': {'type': 'largeOther'},
+      });
+
+      // Its record follows it.
+      await anna.send('editTransaction', {
+        'transactionId': large,
+        'amount': _money(-250),
+      });
+      await anna.send('deleteTransaction', {'transactionId': small});
+      await anna.turn(isOn: true);
+      expect(await anna.records(), [
+        ['borrowed', 100, '2026-12-24', true],
+        ['lent', 250, '2026-12-24', true],
+      ]);
+      expect(await anna.owes(), 150);
+    });
+
+    test('what two devices do at once', () async {
+      final payload = anna.debt('lent', 90, {'accountId': anna.card});
+      final id = server.random.uuid();
+      server.clock.advance(const Duration(minutes: 1));
+      Future<Reply> lendAgain() =>
+          server.command(anna.token, 'recordDebt', payload, id: id);
+      final first = await lendAgain();
+      final withoutConnection = server.clock.now();
+      await anna.turn(isOn: false);
+
+      // Its answer was lost: it is recorded already.
+      expect((await lendAgain()).json, first.json);
+      await refused(
+        () => anna.command('recordDebt', payload),
+        'moduleDisabled',
+      );
+
+      server.clock.advance(const Duration(minutes: 5));
+      await anna.send('recordTransaction', {
+        'accountId': anna.card,
+        'amount': _money(-30),
+        'occurredAt': withoutConnection.toIso8601String(),
+        'intent': 'everyday',
+      });
+      expect(await anna.balances(), [880, 500]);
+
+      await anna.turn(isOn: true);
+      expect(await anna.owes(), 90);
+      final late = await server.overtake(
+        () => anna.command('recordDebt', payload),
+        ["UPDATE users SET modules = '{}'"],
+      );
+      expect(late, isError(422, 'moduleDisabled'));
+    });
+
+    test('a closed period and the reserve stay as they are', () async {
+      Future<void> pay(String date) => anna.send('confirmPayout', {
+        'expectedDate': date,
+        'actualDate': date,
+        'amount': _money(2000),
+        'closingMarks': <Object?>[],
+      });
+      Future<Object> closed(int periods) async => [
+        await server.rows(
+          'SELECT to_jsonb(p) FROM periods p ORDER BY start_date '
+          'LIMIT $periods',
+        ),
+        await server.rows(
+          'SELECT to_jsonb(r) FROM reserve_entries r ORDER BY rev '
+          'LIMIT ${periods - 1}',
+        ),
+      ];
+
+      await anna.add({'type': 'peopleLine', 'amount': _money(300)});
+      await anna.lend('borrowed', 150, {'expectedDate': '2027-02-01'});
+      final large = await anna.record(-240);
+      await anna.lend('lent', 240, {'transactionId': large});
+      days(22);
+      await pay('2027-01-15');
+      Json lentOn(String date) => {'accountId': anna.card, 'date': date};
+      await anna.lend('lent', 50, lentOn('2027-01-15'));
+      days(31);
+      await pay('2027-02-15');
+      // More than the line: the rest would be from the reserve.
+      await anna.lend('lent', 340, lentOn('2027-02-15'));
+      final before = await closed(2);
+      expect(await anna.reserve(), 300);
+
+      await anna.turn(isOn: false);
+      expect(await closed(2), before);
+      expect(await anna.reserve(), 300);
+      days(28);
+      await pay('2027-03-15');
+      expect(await anna.reserve(), 600);
+      final after = await closed(3);
+
+      await anna.turn(isOn: true);
+      expect(await closed(3), after);
+      expect(await closed(2), before);
+      expect(await anna.reserve(), 600);
+      expect(await anna.owes(), 480);
+    });
   });
 
   test('what cannot be a debt writes nothing', () async {
@@ -929,6 +1138,24 @@ void main() {
       expect(await anna.waits(first), isTrue);
       expect(await anna.owes(), 300);
       expect(await anna.balances(), [400, 500]);
+    });
+
+    test('is one with it, and apart again, with the module off', () async {
+      final (first, record) = await twice();
+      final purpose = {'type': 'debt', 'recordId': record};
+      await anna.turn(isOn: false);
+      await anna.decide('merge');
+      expect(await anna.purposeOf(first), purpose);
+      expect((await anna.feed()).current.reviewCount, 0);
+
+      final [[later]] = await server.rows(
+        'SELECT id::text FROM transactions WHERE merged_into IS NOT NULL',
+      );
+      await anna.send('unmerge', {'transactionId': later});
+      expect(await anna.purposeOf('$later'), purpose);
+
+      await anna.turn(isOn: true);
+      expect(await anna.owes(), 300);
     });
 
     test('is another one', () async {

@@ -89,7 +89,9 @@ class DebtFormScreen extends StatefulWidget {
 }
 
 class _DebtFormScreenState extends State<DebtFormScreen> {
-  late final _amount = TextEditingController(
+  /// Null until the form is shown: the module can be off (UC-24).
+  TextEditingController? _shownAmount;
+  TextEditingController get _amount => _shownAmount ??= TextEditingController(
     text: switch (widget.record?.minor ?? widget.entry?.amount.minor) {
       final minor? => moneyInputText(context, Money(minor, widget.currency)),
       null => '',
@@ -136,7 +138,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
 
   @override
   void dispose() {
-    _amount.dispose();
+    _shownAmount?.dispose();
     super.dispose();
   }
 

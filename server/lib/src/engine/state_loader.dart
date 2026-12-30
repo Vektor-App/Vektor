@@ -16,11 +16,12 @@ abstract final class StateLoader {
     Set<String> without = const {},
   }) async {
     final user = await loadFeedUser(db);
+    final settings = await loadSettings(db);
     final timeZone = user.timeZone;
     final currency =
         currencies[switch (role) {
           CurrencyRole.primary => user.primaryCurrency,
-          CurrencyRole.second => (await loadSettings(db)).secondCurrency,
+          CurrencyRole.second => settings.secondCurrency,
         }];
     if (timeZone == null || currency == null) return null;
 
@@ -165,9 +166,9 @@ abstract final class StateLoader {
               transactionId: row['transaction_id'] as String?,
             ),
       ],
-      // And the debts.
+      // And the debts, while their module is on (UC-24).
       debts: [
-        if (role == CurrencyRole.primary)
+        if (role == CurrencyRole.primary && settings.hasDebts)
           for (final row in rows.debts)
             DebtRecord(
               id: row['id']! as String,

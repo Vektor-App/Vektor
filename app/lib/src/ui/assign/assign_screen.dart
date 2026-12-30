@@ -11,6 +11,7 @@ import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
 import '../savings/savings_text.dart';
@@ -60,7 +61,16 @@ class _AssignScreenState extends State<AssignScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: widget.subject.data.settings,
+    builder: (context, settings) => _build(
+      context,
+      // Another device can turn it off meanwhile (UC-24).
+      hasDebts: settings.data?.hasDebts ?? widget.subject.hasDebts,
+    ),
+  );
+
+  Widget _build(BuildContext context, {required bool hasDebts}) {
     final texts = AppLocalizations.of(context);
     final subject = widget.subject;
     final AssignSubject(:isExpense, :isWhole, :isInPlan, :itemId, :shown) =
@@ -72,7 +82,10 @@ class _AssignScreenState extends State<AssignScreen> {
       shown.feed,
       subject.transaction.occurredOn,
     );
-    final missing = chosen == null
+    final isDebtOff = subject.purpose is Debt && !hasDebts;
+    final missing = isDebtOff
+        ? texts.moduleOff(texts.debts)
+        : chosen == null
         ? _isStepNow
               ? texts.planUnchanged
               : texts.assignMissing
@@ -97,7 +110,7 @@ class _AssignScreenState extends State<AssignScreen> {
       finalRefusal: (error) => assignRefusal(texts, error, subject),
       onDone: () => _finish(chosen!),
       others: [
-        if (itemId != null && !isWhole)
+        if (itemId != null && !isWhole && !isDebtOff)
           (
             label: texts.reviewEveryday,
             command: (id) => subject.command(id, const Everyday()),
@@ -107,128 +120,136 @@ class _AssignScreenState extends State<AssignScreen> {
       onOtherDone: () => _finish(const Everyday()),
       builder: (_, _) => [
         SubjectBlock(subject: subject),
-        // Also for the answers that ask for the rest on their own screens.
-        if (subject.debt case final debt?)
+        if (isDebtOff)
+          ModuleOffBlock(data: subject.data, title: texts.debtModuleOff)
+        else ...[
+          // Also for the answers that ask for the rest on their own screens.
+          if (subject.debt case final debt?)
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.betweenCards,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      texts.debtOtherAnswer,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  LinkedDebtChange(
+                    debt: debt,
+                    amount: Money(0, subject.currency),
+                  ),
+                ],
+              ),
+            ),
           AppCard(
+            hasRows: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.inline,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    texts.debtOtherAnswer,
-                    style: Theme.of(context).textTheme.titleMedium,
+                if (isExpense && isInPlan)
+                  _answer(
+                    const PeopleUnexpected(),
+                    texts.assignPeople,
+                    switch (_lineLeft) {
+                      null => texts.lineWhat,
+                      final left => texts.assignPeopleLeft(
+                        moneyText(context, left),
+                      ),
+                    },
                   ),
-                ),
-                LinkedDebtChange(
-                  debt: debt,
-                  amount: Money(0, subject.currency),
-                ),
+                if (isExpense && !isWhole)
+                  _answer(const LargeOther(), texts.reviewKeepLarge),
+                if (subject.events case final events when events.isNotEmpty)
+                  _step(
+                    texts.eventKind,
+                    events.length == 1
+                        ? '${events.single.event.name}, '
+                              '${dayText(context, events.single.date, today: dayOf(shown.now))}'
+                        : _names([
+                            for (final option in events) option.event.name,
+                          ]),
+                    openWhichEvent,
+                    isNow: subject.purpose is EventSpend,
+                  ),
+                if (subject.hasPayments)
+                  _step(
+                    texts.paymentKind,
+                    subject.payments.isEmpty
+                        ? texts.assignPaymentsMarked
+                        : _names([
+                            for (final PaymentView(:itemId, :occurrence)
+                                in subject.payments)
+                              ?paymentOn(
+                                subject.items,
+                                itemId,
+                                occurrence,
+                              )?.name,
+                          ]),
+                    openWhichPayment,
+                    isNow: subject.purpose is PaymentPaid,
+                  ),
+                if (subject.payout != null)
+                  _step(texts.assignPayout, texts.assignPayoutNote, openPayout),
+                if (!isExpense && !isWhole)
+                  _answer(
+                    const OtherIncome(),
+                    texts.reviewKeepIncome,
+                    texts.assignIncomeNote,
+                  ),
+                if (isWhole)
+                  _answer(const OwnTransfer(), texts.reviewKeepTransfer),
+                if (subject.others.isNotEmpty)
+                  _step(
+                    texts.assignOwn,
+                    null,
+                    openOwnTransfer,
+                    isNow: switch (subject.purpose) {
+                      OwnTransfer() => true,
+                      ToSavings() => !subject.canBeSaved,
+                      _ => isTaken(subject.purpose) && !isExpense,
+                    },
+                  ),
+                if (subject.canBeDebt && hasDebts)
+                  _step(
+                    texts.debtOfTransaction,
+                    texts.debtOfTransactionNote,
+                    openDebt,
+                    isNow: subject.purpose is Debt,
+                  ),
+                if (isWhole || subject.canBeSaved)
+                  if (subject.potsOn(subject.creditAccountId) case final pots
+                      when pots.isNotEmpty)
+                    _step(
+                      texts.assignSavings,
+                      _names(_potNames(pots)),
+                      isWhole ? openWholeSplit : openInflowSplit,
+                      isNow: subject.purpose is ToSavings,
+                    ),
+                if (isExpense || isWhole)
+                  if (subject.spendableOn(subject.debitAccountId)
+                      case final pots when pots.isNotEmpty)
+                    _step(
+                      texts.entryFromPot,
+                      _names(_potNames(pots)),
+                      openWholeSpend,
+                      isNow: isTaken(subject.purpose),
+                    ),
               ],
             ),
           ),
-        AppCard(
-          hasRows: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.inline,
-            children: [
-              if (isExpense && isInPlan)
-                _answer(
-                  const PeopleUnexpected(),
-                  texts.assignPeople,
-                  switch (_lineLeft) {
-                    null => texts.lineWhat,
-                    final left => texts.assignPeopleLeft(
-                      moneyText(context, left),
-                    ),
-                  },
-                ),
-              if (isExpense && !isWhole)
-                _answer(const LargeOther(), texts.reviewKeepLarge),
-              if (subject.events case final events when events.isNotEmpty)
-                _step(
-                  texts.eventKind,
-                  events.length == 1
-                      ? '${events.single.event.name}, '
-                            '${dayText(context, events.single.date, today: dayOf(shown.now))}'
-                      : _names([
-                          for (final option in events) option.event.name,
-                        ]),
-                  openWhichEvent,
-                  isNow: subject.purpose is EventSpend,
-                ),
-              if (subject.hasPayments)
-                _step(
-                  texts.paymentKind,
-                  subject.payments.isEmpty
-                      ? texts.assignPaymentsMarked
-                      : _names([
-                          for (final PaymentView(:itemId, :occurrence)
-                              in subject.payments)
-                            ?paymentOn(subject.items, itemId, occurrence)?.name,
-                        ]),
-                  openWhichPayment,
-                  isNow: subject.purpose is PaymentPaid,
-                ),
-              if (subject.payout != null)
-                _step(texts.assignPayout, texts.assignPayoutNote, openPayout),
-              if (!isExpense && !isWhole)
-                _answer(
-                  const OtherIncome(),
-                  texts.reviewKeepIncome,
-                  texts.assignIncomeNote,
-                ),
-              if (isWhole)
-                _answer(const OwnTransfer(), texts.reviewKeepTransfer),
-              if (subject.others.isNotEmpty)
-                _step(
-                  texts.assignOwn,
-                  null,
-                  openOwnTransfer,
-                  isNow: switch (subject.purpose) {
-                    OwnTransfer() => true,
-                    ToSavings() => !subject.canBeSaved,
-                    _ => isTaken(subject.purpose) && !isExpense,
-                  },
-                ),
-              if (subject.canBeDebt)
-                _step(
-                  texts.debtOfTransaction,
-                  texts.debtOfTransactionNote,
-                  openDebt,
-                  isNow: subject.purpose is Debt,
-                ),
-              if (isWhole || subject.canBeSaved)
-                if (subject.potsOn(subject.creditAccountId) case final pots
-                    when pots.isNotEmpty)
-                  _step(
-                    texts.assignSavings,
-                    _names(_potNames(pots)),
-                    isWhole ? openWholeSplit : openInflowSplit,
-                    isNow: subject.purpose is ToSavings,
-                  ),
-              if (isExpense || isWhole)
-                if (subject.spendableOn(subject.debitAccountId) case final pots
-                    when pots.isNotEmpty)
-                  _step(
-                    texts.entryFromPot,
-                    _names(_potNames(pots)),
-                    openWholeSpend,
-                    isNow: isTaken(subject.purpose),
-                  ),
-            ],
-          ),
-        ),
-        if (chosen is PeopleUnexpected &&
-            !isUnchanged &&
-            !isClosed &&
-            subject.account != null)
-          ?_lineEffect(context),
-        if (subject.account == null)
-          WarningBlock(tone: Tone.info, title: texts.assignArchived),
-        if (isClosed) const ClosedPeriodNote(),
+          if (chosen is PeopleUnexpected &&
+              !isUnchanged &&
+              !isClosed &&
+              subject.account != null)
+            ?_lineEffect(context),
+          if (subject.account == null)
+            WarningBlock(tone: Tone.info, title: texts.assignArchived),
+          if (isClosed) const ClosedPeriodNote(),
+        ],
       ],
     );
   }

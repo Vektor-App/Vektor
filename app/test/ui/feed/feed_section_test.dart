@@ -117,7 +117,14 @@ void main() {
     // Nor does the breakdown speak of a payout.
     await app.tap(find.text('What it is made of'));
     await app.waitFor(find.byType(BreakdownScreen));
-    expect(find.text('Money that others owe you.'), findsOneWidget);
+    await app.settle();
+    // Without the module of debts nothing is left out.
+    expect(find.text('Not counted here'), findsNothing);
+    expect(find.textContaining('payout'), findsNothing);
+    app.server
+      ..settings['modules'] = ['debts']
+      ..change();
+    await app.waitFor(find.text('Money that others owe you.'));
     expect(find.textContaining('payout'), findsNothing);
   });
 

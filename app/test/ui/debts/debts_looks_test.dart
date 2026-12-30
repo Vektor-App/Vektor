@@ -91,6 +91,10 @@ Future<void> _walk(
   await back();
   await app.tap(find.text(texts.archiveAction));
   await isShown(ArchivePersonScreen);
+  await back();
+  app.turnOffDebts();
+  await app.waitFor(find.text(texts.moduleOff(texts.debts)));
+  await isShown(CounterpartyScreen, 'module off');
 }
 
 void main() {

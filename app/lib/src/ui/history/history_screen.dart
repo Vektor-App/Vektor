@@ -78,7 +78,7 @@ class HistoryScreen extends StatelessWidget {
             stream: data.duplicates,
             builder: (_, duplicates) => StreamBuilder(
               stream: data.allAccounts,
-              builder: (_, accounts) => DebtsBuilder(
+              builder: (_, accounts) => DebtsDataBuilder(
                 data: data,
                 timeZone: timeZone,
                 builder: (context, debts) => _build(

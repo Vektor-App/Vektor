@@ -1050,6 +1050,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The next payout and money that others owe you.';
 
   @override
+  String get breakdownNotCountedPayout => 'The next payout.';
+
+  @override
   String get breakdownNotCountedNoIncome => 'Money that others owe you.';
 
   @override
@@ -7340,6 +7343,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'The account of this transaction is in the archive: restore it to delete the record or to make it something else';
 
   @override
+  String get debtModuleOff =>
+      'The module “Debts” is off: turn it on in the settings to change what this was';
+
+  @override
+  String get debtOffDeleted => 'Its debt in the module “Debts” is deleted too.';
+
+  @override
+  String get debtOffFollows =>
+      'The amount of the debt in the module “Debts” changes too.';
+
+  @override
+  String get debtOffStaysApart =>
+      'The debt of the second one stays in the module “Debts”, but without it.';
+
+  @override
   String get debtRefused => 'The debt could not be saved';
 
   @override
@@ -7549,7 +7567,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modulesDebtsText => 'Who owes whom, with people outside the app';
 
   @override
-  String get modulesStayOn => 'A module that is on cannot be turned off yet.';
+  String get modulesOffText =>
+      'A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.';
+
+  @override
+  String moduleOff(String module) {
+    return 'The module “$module” is off';
+  }
+
+  @override
+  String get moduleOffText =>
+      'It was turned off on another device. Nothing is deleted: turn it on in the settings to go on.';
 
   @override
   String get setupModules => 'Add what you need';

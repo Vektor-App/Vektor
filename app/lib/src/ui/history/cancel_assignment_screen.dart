@@ -13,6 +13,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
 import '../feed/feed_notes.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../savings/pot_screen.dart';
@@ -187,10 +188,11 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final isUsed = effect.used.isNotEmpty;
     final isPaid = hasPaidClosed(data, assignment);
     final payer = archivedPayer(transaction, shown.feed, accounts);
+    final isDebtOff = assignment is Debt && !data.debts.isOn;
 
     return CommandForm(
       data: widget.data,
-      command: isUsed || isPaid || payer != null
+      command: isUsed || isPaid || payer != null || isDebtOff
           ? null
           : (id) => Unassign(
               id,
@@ -203,6 +205,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           ? texts.assignClosed
           : payer != null
           ? texts.paidArchived
+          : isDebtOff
+          ? texts.moduleOff(texts.debts)
           : null,
       send: (command) => _send(command, data),
       header: (_) => BackHeader(title: texts.assignCancelTitle),
@@ -254,6 +258,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             account: payer,
             isOffline: shown.offlineSince != null,
           )
+        else if (isDebtOff)
+          ModuleOffBlock(data: widget.data, title: texts.debtModuleOff)
         else ...[
           BalanceEffect(
             shown: shown,

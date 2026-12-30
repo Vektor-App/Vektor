@@ -73,6 +73,18 @@ CorrectionEffect correctionEffect(
           );
   }
 
+  // Its module is off, but the record still follows the transaction (UC-24).
+  if (data.debts.recordOf(transaction.id) case final record?) {
+    return CorrectionEffect(
+      notes: [
+        if (next == 0)
+          texts.debtOffDeleted
+        else if (next != record.minor)
+          texts.debtOffFollows,
+      ],
+    );
+  }
+
   final feed = shown.feed;
   if (feed == null) return const CorrectionEffect();
 

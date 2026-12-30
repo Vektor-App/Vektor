@@ -619,6 +619,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Main flow:** the user turns the modules "Debts", "Second currency", "Shared expenses", "What-if scenarios" on and off for themselves. This does not affect other users.
 - **Alternative / error:**
   - Turning off a module that has data — the data is not deleted but hidden from this user's interface and calculations. Turning it on returns everything as it was.
+  - Turning off "Debts" when transactions were a debt or a repayment — they stay in the history as they were said: they are neither spending nor income and do not wait in the review. They can be corrected and deleted, with their debt; what they were for can be changed after the module is on again.
   - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on.
   - Turning off "Second currency" — second-currency accounts are hidden, their notifications continue to be recorded.
 - **Result:** the interface contains only what this user needs.

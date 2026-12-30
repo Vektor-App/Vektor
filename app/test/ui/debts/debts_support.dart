@@ -14,6 +14,11 @@ extension DebtsHarness on AppHarness {
 
   void turnOnDebts() => server.settings['modules'] = [Module.debts.name];
 
+  /// As another device does it.
+  void turnOffDebts() => server
+    ..settings['modules'] = <String>[]
+    ..change();
+
   Future<void> openMore({
     Locale locale = const Locale('en'),
     Size size = const Size(390, 844),

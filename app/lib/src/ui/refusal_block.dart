@@ -61,6 +61,12 @@ class RefusalBlock extends StatelessWidget {
         texts.savingsNoAccount,
         null,
       ),
+      DomainErrorCode.moduleDisabled => (
+        Tone.bad,
+        // The only one with commands so far.
+        texts.moduleOff(texts.debts),
+        texts.moduleOffText,
+      ),
       _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 

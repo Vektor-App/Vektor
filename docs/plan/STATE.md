@@ -444,6 +444,12 @@
 | 2026-12-30 | The card of the second currency in the feed has the lines of the exchanges of the open period; "More" has the row "Exchange", which opens the form | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | The second currency needs its own threshold, in the setup and at the first turning on in the settings | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | The other side of an exchange is offered from the transactions within 3 days, the nearest one is chosen | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | With the second currency on its code, not a sign, stands in the labels of the amounts; both sides of an exchange have theirs. With one currency nothing changes | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | In the form of an exchange an amount follows its currency: when the direction turns, the amounts change places | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | The note of the second currency in the feed is right under its accounts and speaks of their balances; the lines of the exchanges come after it | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | After an exchange is saved from the review, the line says what "Undo" would do; with accounts only in the second currency the feed asks for one in the main currency | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | When another device has decided the chosen other side of an exchange, the form says so and stays, and the user chooses again; `alreadyReviewed` of `RecordExchange` names the decided transactions in `list` | orchestrator, to be confirmed by the user | design.md, ui.md |
+| 2026-12-30 | With every account of the second currency in the archive the exchanges of the period stay in the feed, in a card without the note of the balances | orchestrator, to be confirmed by the user | ui.md |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions

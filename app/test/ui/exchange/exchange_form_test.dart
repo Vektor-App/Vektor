@@ -20,6 +20,9 @@ void main() {
     await app.openExchange();
     expect(app.canSubmit, isFalse);
     expect(find.textContaining('Rate'), findsNothing);
+    // Heard apart as well.
+    expect(app.field('Amount, EUR'), findsOneWidget);
+    expect(app.field('Amount, CZK'), findsOneWidget);
 
     // One amount is not enough, and a zero is none.
     await app.typeAmounts('400', '');
@@ -33,7 +36,7 @@ void main() {
     expect(find.text('22.5'), findsOneWidget);
     expect(find.text('Rate, CZK per 1 EUR'), findsOneWidget);
     expect(
-      find.text('Exchange into the second currency: 400.00'),
+      find.text('Exchange into the second currency: 400.00\u00A0EUR'),
       findsOneWidget,
     );
     expect(
@@ -73,7 +76,7 @@ void main() {
     await app.typeAmounts('9000', '400');
     expect(find.text('22.5'), findsOneWidget);
     expect(
-      find.text('Exchange from the second currency: 400.00'),
+      find.text('Exchange from the second currency: 400.00\u00A0EUR'),
       findsOneWidget,
     );
     expect(
@@ -96,6 +99,45 @@ void main() {
         'amount': {'minor': 40000, 'currency': 'EUR'},
       }),
     );
+  });
+
+  testApp('what is typed stays with its currency when the way turns', (
+    tester,
+    app,
+  ) async {
+    final (:cash, :purse, card: _, crowns: _) = app.addMoney();
+    await app.openFeedTab();
+    await app.openExchange();
+    await app.typeAmounts('400', '9000');
+
+    // Another account in the same currency changes nothing.
+    await choose(app, 'Card', 'Cash');
+    expect(app.typedIn('Amount, EUR'), '400');
+    expect(app.typedIn('Amount, CZK'), '9000');
+
+    await choose(app, 'Cash', 'Purse');
+    expect(app.typedIn('Amount, CZK'), '9000');
+    expect(app.typedIn('Amount, EUR'), '400');
+    // The account that gave is the one that receives.
+    expect(find.text('Cash'), findsOneWidget);
+    expect(find.text('22.5'), findsOneWidget);
+    expect(
+      find.text('Exchange from the second currency: 400.00\u00A0EUR'),
+      findsOneWidget,
+    );
+    await app.submit();
+    await app.waitUntil(() => app.server.exchanges.isNotEmpty);
+    expect(app.lastPayload, {
+      'from': {
+        'accountId': purse,
+        'amount': {'minor': 900000, 'currency': 'CZK'},
+      },
+      'to': {
+        'accountId': cash,
+        'amount': {'minor': 40000, 'currency': 'EUR'},
+      },
+      'date': '2026-12-24',
+    });
   });
 
   testApp('it needs an account in each currency', (tester, app) async {

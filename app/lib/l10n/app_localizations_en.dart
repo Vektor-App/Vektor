@@ -7577,7 +7577,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.';
+      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.';
 
   @override
   String moduleOff(String module) {
@@ -7792,7 +7792,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The exchange is then taken apart, and its other transaction waits in “Review”.';
 
   @override
-  String get feedSecondNote => 'Not part of the forecast or “can spend”.';
+  String get feedSecondNote =>
+      'The balances of these accounts are not part of the forecast or “can spend”: they are in another currency, and nothing is converted.';
 
   @override
   String exchangeLastOn(String day) {
@@ -7826,4 +7827,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staleHoldExchangeOff =>
       'It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first.';
+
+  @override
+  String get feedNoMainAccount => 'Add an account in the main currency';
+
+  @override
+  String get feedNoMainAccountText =>
+      '“Can spend” and the forecast are counted in the main currency only.';
+
+  @override
+  String get exchangeUndoSplits =>
+      '“Undo” takes the exchange apart: both transactions stay and wait in “Review”.';
+
+  @override
+  String get exchangeSideTaken => 'The other side already has another purpose';
+
+  @override
+  String get exchangeSideTakenText =>
+      'Another device was first. Choose another transaction or “Not recorded yet”.';
 }

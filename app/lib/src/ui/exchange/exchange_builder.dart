@@ -37,6 +37,10 @@ class ExchangesData {
     to: Money(record.toMinor, _currencyOf(record.toAccountId)),
   );
 
+  /// Whether there is something to show for the days of a period.
+  bool hasAny(bool Function(LocalDate day) isIn) =>
+      isOn && records.any((record) => isIn(record.date));
+
   /// Into the second currency, else back from it.
   bool isInto(ExchangeRecord record) =>
       account(record.fromAccountId)?.isPrimary ?? true;

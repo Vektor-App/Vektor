@@ -7,6 +7,7 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../entry.dart';
 import '../history/history_screen.dart';
+import '../money_text.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
 import '../whole_words.dart';
@@ -94,7 +95,17 @@ class AccountsScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppCard.rowPadding,
                               ),
-                              child: WholeWords(title, style: titleStyle),
+                              child: WholeWords(
+                                switch (balances[accounts.first.id]) {
+                                  final balance? when type == null =>
+                                    currencyLabel(
+                                      title,
+                                      balance.available.currency,
+                                    ),
+                                  _ => title,
+                                },
+                                style: titleStyle,
+                              ),
                             ),
                           ),
                           for (final account in accounts)

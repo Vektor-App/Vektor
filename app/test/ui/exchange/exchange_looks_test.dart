@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
+import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/assign/assign_screen.dart';
 import 'package:vektor_app/src/ui/exchange/assign_exchange_screen.dart';
 import 'package:vektor_app/src/ui/exchange/exchange_form_screen.dart';
@@ -52,7 +53,7 @@ Future<void> _walk(
 
   await app.openFeedTab(
     locale: Locale(language),
-    size: const Size(320, 640),
+    size: const Size(320, 568),
     textScale: textScale,
     brightness: brightness,
   );
@@ -76,6 +77,9 @@ Future<void> _walk(
 
   await app.tap(find.byIcon(Icons.more_horiz_rounded).last);
   await app.waitFor(find.text(texts.exchange));
+  await app.tap(find.text(texts.accounts));
+  await isShown(AccountsScreen);
+  await back();
   await app.tap(find.text(texts.exchange));
   await isShown(ExchangeFormScreen, 'empty');
   await tester.enterText(find.byType(TextField).at(0), '123456');

@@ -2,17 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons, Switch;
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
+import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/entry/balance_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/plan/payment_form_screen.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
+import 'package:vektor_app/src/ui/theme.dart';
 
 import '../../support/app_harness.dart';
-import '../entry/entry_support.dart' show choose, openEntry;
+import '../entry/entry_support.dart' show archive, choose, openEntry, regular;
 import 'exchange_support.dart';
 
-const _note = 'Not part of the forecast or “can spend”.';
+const _note =
+    'The balances of these accounts are not part of the forecast or '
+    '“can spend”: they are in another currency, and nothing is converted.';
+const _title = 'Second currency, CZK';
 
 /// Where the money in the second currency is shown, and where it is not (UC-21,
 /// UC-24).
@@ -39,19 +44,24 @@ void main() {
     // The euros of two accounts, and no crown.
     expect(find.text('1,200.00 until payout'), findsOneWidget);
     await app.waitFor(find.text('Exchange into the second currency'));
-    expect(find.text('800.00'), findsOneWidget);
+    expect(find.text('800.00\u00A0EUR'), findsOneWidget);
     expect(find.text('Exchange from the second currency'), findsOneWidget);
-    expect(find.text('+100.00'), findsOneWidget);
+    expect(find.text('+100.00\u00A0EUR'), findsOneWidget);
     expect(find.text(_note), findsOneWidget);
     // Its accounts are under its title, the others are above it.
-    final title = topOf(tester, 'Second currency');
+    final title = topOf(tester, _title);
     expect(topOf(tester, 'Card'), lessThan(title));
     expect(topOf(tester, 'Crowns'), greaterThan(title));
+    // The note is of the accounts, so the exchanges are after it.
     expect(topOf(tester, _note), greaterThan(topOf(tester, 'Purse')));
+    expect(
+      topOf(tester, _note),
+      lessThan(topOf(tester, 'Exchange into the second currency')),
+    );
 
     app.server.turnOffSecond();
     await app.waitUntil(() => find.text('Crowns').evaluate().isEmpty);
-    for (final text in ['Purse', 'Second currency', _note, '+100.00']) {
+    for (final text in ['Purse', _title, _note, '+100.00\u00A0EUR']) {
       expect(find.text(text), findsNothing, reason: text);
     }
     expect(find.text('1,200.00 until payout'), findsOneWidget);
@@ -76,9 +86,86 @@ void main() {
       ..addAccount('Crowns', minor: 200000, isSecond: true);
     await app.openFeedTab();
 
-    expect(find.text('Add an account and the current balance'), findsOneWidget);
+    expect(find.text('Add an account and the current balance'), findsNothing);
+    expect(find.text('Add an account in the main currency'), findsOneWidget);
+    expect(
+      find.text(
+        '“Can spend” and the forecast are counted in the main currency only.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('2,000.00'), findsOneWidget);
     expect(find.text('0.00'), findsOneWidget);
+  });
+
+  testApp('its exchanges stay in the feed when its accounts are archived', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..turnOnSecond()
+      ..editFeed = regular;
+    final card = app.server.addAccount('Card', minor: 100000);
+    final crowns = app.server.addAccount(
+      'Crowns',
+      minor: 200000,
+      isSecond: true,
+    );
+    app.addTrade((card: card, cash: card, crowns: crowns, purse: crowns));
+    await app.openFeedTab();
+    await app.waitFor(find.text('400.00\u00A0EUR'));
+
+    await archive(app, crowns);
+    await app.waitUntil(() => find.text('Crowns').evaluate().isEmpty);
+    await tester.pumpAndSettle();
+    // No amount in crowns is left, so the title has no code.
+    expect(find.text('Second currency'), findsOneWidget);
+    expect(find.text('Exchange into the second currency'), findsOneWidget);
+    expect(find.text('400.00\u00A0EUR'), findsOneWidget);
+    // There is no balance to speak of.
+    expect(find.text(_note), findsNothing);
+    expect(find.text('Neither spending nor income.'), findsOneWidget);
+
+    app.server.turnOffSecond();
+    await app.waitUntil(() => find.text('Second currency').evaluate().isEmpty);
+    expect(find.text('400.00\u00A0EUR'), findsNothing);
+  });
+
+  testApp('with one currency there is no gap and no code in the feed', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addAccount('Card', minor: 100000)
+      ..addClosedPeriod('2026-11-15', '2026-12-15')
+      ..addOpenPeriod('2026-12-15');
+    await app.openFeedTab();
+    await app.waitFor(find.text('Closed periods'));
+
+    double gapAfterCard() =>
+        tester
+            .getTopLeft(
+              find
+                  .ancestor(
+                    of: find.text('Closed periods'),
+                    matching: find.byType(AppCard),
+                  )
+                  .first,
+            )
+            .dy -
+        tester
+            .getBottomLeft(
+              find
+                  .ancestor(
+                    of: find.byType(AccountLink),
+                    matching: find.byType(AppCard),
+                  )
+                  .first,
+            )
+            .dy;
+
+    expect(gapAfterCard(), AppSpace.betweenCards);
+    expect(app.texts, isNot(contains('EUR')));
   });
 
   testApp('the accounts are in a group of their own', (tester, app) async {
@@ -100,7 +187,7 @@ void main() {
     final tops = [
       for (final text in ['Everyday', 'Card', 'Savings', 'Pillow'])
         topOf(tester, text),
-      for (final text in ['Second currency', 'Chest']) topOf(tester, text),
+      for (final text in [_title, 'Chest']) topOf(tester, text),
     ];
     expect(tops, [...tops]..sort());
     expect(
@@ -110,6 +197,32 @@ void main() {
       ),
       findsNWidgets(6),
     );
+  });
+
+  testApp('only what is in two currencies says which one it is', (
+    tester,
+    app,
+  ) async {
+    final money = app.addMoney();
+    app.server
+      ..addTransaction(money.card, -5000)
+      ..addTransaction(money.crowns, -7000);
+    await app.openFeedTab();
+    for (final (name, amount, note, summary) in [
+      ('Card', '-50.00', 'everyday', 'Card\n'),
+      (
+        'Crowns',
+        '-70.00',
+        'everyday, in the second currency, CZK',
+        'Crowns, CZK\n',
+      ),
+    ]) {
+      await app.openSide(name, amount);
+      expect(find.textContaining(summary), findsOneWidget, reason: name);
+      await app.back();
+      expect(find.text(note), findsOneWidget, reason: name);
+      await app.back();
+    }
   });
 
   testApp('an entry is in the currency of its account', (tester, app) async {
@@ -224,7 +337,7 @@ void main() {
     await tester.pumpAndSettle();
     await app.tap(find.textContaining('Nov 15'));
     await app.waitFor(find.text('Exchange into the second currency'));
-    expect(find.text('400.00'), findsOneWidget);
+    expect(find.text('400.00\u00A0EUR'), findsOneWidget);
     expect(find.text('Neither spending nor income.'), findsOneWidget);
 
     app.server.turnOffSecond();

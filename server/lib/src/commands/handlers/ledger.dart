@@ -145,8 +145,12 @@ class LedgerHandler implements CommandHandler {
 
     final zone = TimeZone((await loadFeedUser(db)).timeZone!);
     final isOtherAmount = amount != was;
-    final isOtherTime =
-        _whenOf(command, old, zone) != (at: old.occurredAt, on: old.occurredOn);
+    // The sides can be of different days.
+    final isOtherTime = sides.values.any(
+      (side) =>
+          _whenOf(command, side, zone) !=
+          (at: side.occurredAt, on: side.occurredOn),
+    );
     if (!isMoved &&
         !isOtherAmount &&
         !isOtherTime &&

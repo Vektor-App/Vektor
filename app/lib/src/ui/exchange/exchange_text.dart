@@ -10,7 +10,6 @@ import '../feed/can_spend.dart';
 import '../history/became_text.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
-import '../review/review_card.dart' show signedText;
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -117,8 +116,8 @@ class ExchangeNote extends StatelessWidget {
       tone: Tone.info,
       icon: Icons.swap_horiz_rounded,
       title: isInto
-          ? texts.exchangeLineInto(moneyText(context, amounts.from))
-          : texts.exchangeLineFrom(moneyText(context, amounts.to)),
+          ? texts.exchangeLineInto(moneyCodeText(context, amounts.from))
+          : texts.exchangeLineFrom(moneyCodeText(context, amounts.to)),
       text: isInto ? texts.exchangeLineIntoText : texts.exchangeLineFromText,
     );
   }
@@ -167,6 +166,25 @@ Widget? exchangeRefusal(AppLocalizations texts, DomainError error) =>
       _ => null,
     };
 
+/// Another device has said what the other side was for (UC-21).
+class ExchangeSideTaken extends StatelessWidget {
+  const ExchangeSideTaken({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+
+    return Semantics(
+      liveRegion: true,
+      child: WarningBlock(
+        tone: Tone.bad,
+        title: texts.exchangeSideTaken,
+        text: texts.exchangeSideTakenText,
+      ),
+    );
+  }
+}
+
 /// What was exchanged on the days of a period: lines of their own, neither
 /// spending nor income (UC-21).
 List<Widget> exchangeLines(
@@ -192,28 +210,33 @@ List<Widget> exchangeLines(
 
   final currency = exchanges.settings.primaryCurrency!;
 
+  Widget line(String label, String amount, TextStyle amountStyle) => EndLine(
+    label: label,
+    style: style,
+    end: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(amount, style: amountStyle),
+    ),
+  );
+
   return [
     if (into > 0)
-      AmountLine(
-        label: texts.exchangeInto,
-        amount: Money(into, currency),
-        style: style,
-        amountStyle: bold,
+      line(
+        texts.exchangeInto,
+        moneyCodeText(context, Money(into, currency)),
+        bold,
       ),
     if (back > 0)
-      EndLine(
-        label: texts.exchangeFrom,
-        style: style,
-        end: Text(
-          signedText(context, Money(back, currency)),
-          style: bold.copyWith(color: AppColors.of(context).ok),
-        ),
+      line(
+        texts.exchangeFrom,
+        '+${moneyCodeText(context, Money(back, currency))}',
+        bold.copyWith(color: AppColors.of(context).ok),
       ),
   ];
 }
 
-/// Of a closed period. Nothing when there was no exchange, or while the module
-/// is off.
+/// Of a period, without the accounts. Nothing when there was no exchange, or
+/// while the module is off.
 class ExchangesCard extends StatelessWidget {
   const ExchangesCard({required this.exchanges, required this.isIn, super.key});
 
@@ -224,10 +247,7 @@ class ExchangesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final lines = exchanges.isOn
-        ? exchangeLines(context, exchanges, isIn)
-        : const <Widget>[];
-    if (lines.isEmpty) return const SizedBox.shrink();
+    if (!exchanges.hasAny(isIn)) return const SizedBox.shrink();
 
     return AppCard(
       child: Column(
@@ -238,7 +258,7 @@ class ExchangesCard extends StatelessWidget {
             header: true,
             child: Text(texts.secondCurrency, style: textTheme.titleLarge),
           ),
-          ...lines,
+          ...exchangeLines(context, exchanges, isIn),
           Text(
             texts.exchangeNeither,
             style: textTheme.bodySmall?.copyWith(

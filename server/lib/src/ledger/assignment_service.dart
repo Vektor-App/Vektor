@@ -47,6 +47,7 @@ class AssignmentService {
     final transaction = (await findTransaction(db, id))!;
     final transfer = await findTransferOf(db, id);
     final was = await findAssignment(db, id);
+    await checkModule(db, was);
     final assignment = withAnswerOf(was, chosen);
 
     if (!transaction.isCounted ||
@@ -111,6 +112,14 @@ class AssignmentService {
 
     if (assignment case Exchange(:final exchangeId)) {
       await setExchangeSide(db, exchangeId, id);
+    }
+  }
+
+  /// The record of a debt would be deleted with another answer than [was], and
+  /// nobody sees it while the module is off (UC-24).
+  static Future<void> checkModule(ScopedDb db, Assignment? was) async {
+    if (was is Debt && !(await loadSettings(db)).hasDebts) {
+      throw DomainError.moduleDisabled(Module.debts);
     }
   }
 

@@ -15,6 +15,7 @@ import '../entry/entry_builder.dart';
 import '../feed/feed_notes.dart';
 import '../history/transaction_text.dart';
 import '../leave_form_screen.dart';
+import '../money_text.dart';
 import '../review/review_card.dart' show signedText;
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
@@ -51,6 +52,26 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
   /// The [_candidates] when the command was sent: the new purpose of the other
   /// side can come before the answer.
   List<AccountTransaction>? _sent;
+
+  /// Whether [error] is about the asked transaction, which has its answer then,
+  /// and not about the other side that was chosen.
+  bool _isAsked(DomainError error) => switch (error.params['list']) {
+    final List<Object?> ids => ids.contains(widget.subject.transaction.id),
+    _ => false,
+  };
+
+  /// From the queue an answer of another device is as good as this one.
+  Future<void> _send(Command command) async {
+    try {
+      await widget.subject.data.submit(command);
+    } on DomainError catch (error) {
+      if (error.code != DomainErrorCode.alreadyReviewed ||
+          widget.subject.itemId == null ||
+          !_isAsked(error)) {
+        rethrow;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -214,20 +235,29 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
       fieldErrors: {
         isExpense ? 'to.amount' : 'from.amount': texts.amountRefused,
       },
-      finalRefusal: (error) => exchangeRefusal(texts, error),
+      finalRefusal: (error) =>
+          error.code == DomainErrorCode.alreadyReviewed && !_isAsked(error)
+          ? const ExchangeSideTaken()
+          : exchangeRefusal(texts, error),
       unconfirmedText: texts.splitUnconfirmed,
       unconfirmedLeave: (_) => LeaveFormScreen(
         warning: texts.exchangeLeaveWarning,
         text: texts.transferLeaveWarningText,
       ),
-      onSubmit: () => _sent = candidates,
+      send: _send,
+      onSubmit: () {
+        _sent = candidates;
+        // No other one is chosen by itself when this one is gone.
+        _other = (id: side?.id);
+      },
       onFailed: ({required isUnconfirmed}) {
         if (!isUnconfirmed) setState(() => _sent = null);
       },
       onDone: () => Navigator.of(context).pop(true),
       builder: (errorOf, submit) => [
         if (isOffline) OfflineMark(shown: shown),
-        SubjectBlock(subject: subject),
+        if (isSideGone) const ExchangeSideTaken(),
+        SubjectBlock(subject: subject, showsCode: true),
         if (candidates.isNotEmpty || isSideGone)
           AppCard(
             hasRows: true,
@@ -249,7 +279,8 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
                 ),
                 for (final one in candidates)
                   ChoiceOption(
-                    label: signedText(context, Money(one.minor, currency)),
+                    label:
+                        '${signedText(context, Money(one.minor, currency))}\u00A0${currency.code}',
                     note: [
                       accountName(texts, accounts, one.accountId),
                       transactionMomentText(
@@ -288,9 +319,12 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
                   onChanged: (account) => setState(() => _account = account),
                 ),
                 AmountField(
-                  label: isExpense
-                      ? texts.exchangeAmountReceived
-                      : texts.exchangeAmountGiven,
+                  label: currencyLabel(
+                    isExpense
+                        ? texts.exchangeAmountReceived
+                        : texts.exchangeAmountGiven,
+                    currency,
+                  ),
                   controller: _amount,
                   currency: currency,
                   error: hasAmount

@@ -12180,7 +12180,7 @@ abstract class AppLocalizations {
   /// No description provided for @modulesOffText.
   ///
   /// In en, this message translates to:
-  /// **'A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.'**
+  /// **'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.'**
   String get modulesOffText;
 
   /// No description provided for @moduleOff.
@@ -12552,7 +12552,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedSecondNote.
   ///
   /// In en, this message translates to:
-  /// **'Not part of the forecast or “can spend”.'**
+  /// **'The balances of these accounts are not part of the forecast or “can spend”: they are in another currency, and nothing is converted.'**
   String get feedSecondNote;
 
   /// No description provided for @exchangeLastOn.
@@ -12602,6 +12602,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first.'**
   String get staleHoldExchangeOff;
+
+  /// No description provided for @feedNoMainAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account in the main currency'**
+  String get feedNoMainAccount;
+
+  /// No description provided for @feedNoMainAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'“Can spend” and the forecast are counted in the main currency only.'**
+  String get feedNoMainAccountText;
+
+  /// No description provided for @exchangeUndoSplits.
+  ///
+  /// In en, this message translates to:
+  /// **'“Undo” takes the exchange apart: both transactions stay and wait in “Review”.'**
+  String get exchangeUndoSplits;
+
+  /// No description provided for @exchangeSideTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'The other side already has another purpose'**
+  String get exchangeSideTaken;
+
+  /// No description provided for @exchangeSideTakenText.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device was first. Choose another transaction or “Not recorded yet”.'**
+  String get exchangeSideTakenText;
 }
 
 class _AppLocalizationsDelegate

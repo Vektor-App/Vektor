@@ -408,6 +408,80 @@ void main() {
       expect(await anna.purposeOf(from), exchangeOf(id));
     });
 
+    test('the refusal names what is decided already', () async {
+      final from = await anna.record(anna.card, _eur(-400));
+      final to = await anna.record(anna.purse, _czk(9000));
+      final payload = anna.exchange(
+        from: of(from),
+        to: of(to),
+        more: {'expectStatus': 'waiting'},
+      );
+      final decided = <String>[];
+
+      for (final (id, type) in [(to, 'otherIncome'), (from, 'largeOther')]) {
+        await anna.send('assign', {
+          ...of(id),
+          'assignment': {'type': type},
+        });
+        decided.add(id);
+        await refused(
+          () => anna.command('recordExchange', payload),
+          'alreadyReviewed',
+          {'list': unorderedEquals(decided)},
+        );
+      }
+    });
+
+    for (final isDebit in [true, false]) {
+      test('a hidden debt is not taken off '
+          '${isDebit ? 'what I gave' : 'what I received'}', () async {
+        await anna.send('updateSettings', {
+          'module': {'name': 'debts', 'isOn': true},
+        });
+        final person = (await anna.send('saveCounterparty', {
+          'name': 'Robin',
+        }))['counterpartyId'];
+        final id = await anna.record(anna.card, _eur(isDebit ? -400 : 400));
+        await anna.send('recordDebt', {
+          'counterpartyId': person,
+          'kind': isDebit ? 'lent' : 'borrowed',
+          'amount': _eur(400),
+          'date': '2026-12-24',
+          ...of(id),
+        });
+        final purpose = await anna.purposeOf(id);
+        await anna.send('updateSettings', {
+          'module': {'name': 'debts', 'isOn': false},
+        });
+
+        await refused(
+          () => anna.command(
+            'recordExchange',
+            isDebit
+                ? anna.exchange(from: of(id))
+                : anna.exchange(
+                    from: {'accountId': anna.purse, 'amount': _czk(9000)},
+                    to: {
+                      'accountId': anna.card,
+                      'amount': _eur(400),
+                      ...of(id),
+                    },
+                  ),
+          ),
+          'moduleDisabled',
+          {'module': 'debts'},
+        );
+
+        expect(await anna.purposeOf(id), purpose);
+        expect(
+          await server.rows('SELECT transaction_id::text FROM debt_records'),
+          [
+            [id],
+          ],
+        );
+      });
+    }
+
     test('an answer that was lost is given again', () async {
       final id = server.random.uuid();
       server.clock.advance(const Duration(minutes: 1));
@@ -527,7 +601,9 @@ void main() {
       (
         anna.exchange(from: {...of(taken), 'amount': _eur(250)}),
         'alreadyReviewed',
-        isEmpty,
+        {
+          'list': [taken],
+        },
       ),
     ]) {
       await refused(
@@ -674,6 +750,50 @@ void main() {
         '2000.0 CZK',
       ]);
     });
+
+    for (final (name, isFromDebit) in [('gave', true), ('received', false)]) {
+      test('of two days comes to the one of what $name', () async {
+        final from = await anna.record(anna.card, _eur(-400));
+        days(2);
+        final to = await anna.record(anna.purse, _czk(9000));
+        // The day is of the side in the primary currency.
+        await anna.trade(
+          anna.exchange(
+            from: of(from),
+            to: of(to),
+            more: {'date': '2026-12-24'},
+          ),
+        );
+        final day = isFromDebit ? '2026-12-24' : '2026-12-26';
+
+        await anna.send(
+          'editTransaction',
+          isFromDebit
+              ? edit(from, to, {
+                  'amount': _eur(-400),
+                  'otherAmount': _czk(9000),
+                  'date': day,
+                })
+              : edit(to, from, {
+                  'amount': _czk(9000),
+                  'otherAmount': _eur(-400),
+                  'date': day,
+                }),
+        );
+
+        expect(await anna.exchanges(), [
+          [40000, 900000, day, true],
+        ]);
+        expect(
+          await server.rows(
+            'SELECT DISTINCT occurred_on::text FROM transactions',
+          ),
+          [
+            [day],
+          ],
+        );
+      });
+    }
 
     test('stays between the two currencies', () async {
       final (_, from, to) = await anna.trade();

@@ -7571,7 +7571,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'Выключенный модуль скрывает свои данные, но не удаляет их. Его суммы не входят в «можно потратить» и прогноз.';
+      'Выключенный модуль скрывает свои данные, но не удаляет их. Долги при этом не входят в «можно потратить» и прогноз. Вторая валюта в них не входит, даже когда включена.';
 
   @override
   String moduleOff(String module) {
@@ -7785,7 +7785,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Тогда обмен разделится, а вторая его операция будет ждать в разборе.';
 
   @override
-  String get feedSecondNote => 'Не входит в прогноз и в «можно потратить».';
+  String get feedSecondNote =>
+      'Остатки этих счетов не входят в прогноз и в «можно потратить»: они в другой валюте, по курсу не пересчитываются.';
 
   @override
   String exchangeLastOn(String day) {
@@ -7819,4 +7820,22 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get staleHoldExchangeOff =>
       'Это одна сторона обмена. Если банк её отменил, сначала включите модуль «Вторая валюта» в настройках.';
+
+  @override
+  String get feedNoMainAccount => 'Добавьте счёт в основной валюте';
+
+  @override
+  String get feedNoMainAccountText =>
+      '«Можно потратить» и прогноз считаются только в основной валюте.';
+
+  @override
+  String get exchangeUndoSplits =>
+      '«Отменить» разделит обмен: обе операции останутся и будут ждать в разборе.';
+
+  @override
+  String get exchangeSideTaken => 'У второй стороны уже другое назначение';
+
+  @override
+  String get exchangeSideTakenText =>
+      'Это указали на другом устройстве. Выберите другую операцию или «Ещё не записана».';
 }

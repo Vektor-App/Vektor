@@ -32,6 +32,7 @@ class SubjectBlock extends StatelessWidget {
   const SubjectBlock({
     required this.subject,
     this.namesOther = true,
+    this.showsCode = false,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class SubjectBlock extends StatelessWidget {
 
   /// False: the account of the other side is hidden now.
   final bool namesOther;
+
+  /// Also of the primary currency: next to an amount in the other one.
+  final bool showsCode;
 
   @override
   Widget build(BuildContext context) => SunBlock(
@@ -48,11 +52,16 @@ class SubjectBlock extends StatelessWidget {
         final textTheme = Theme.of(context).textTheme;
         final AssignSubject(:transaction, :currency, :shown, :timeZone) =
             subject;
-        final account = accountName(
+        final name = accountName(
           texts,
           shown.allAccounts,
           transaction.accountId,
         );
+        final account =
+            showsCode ||
+                subject.hasSecond && !(subject.account?.isPrimary ?? true)
+            ? currencyLabel(name, currency)
+            : name;
         final moment = transactionMomentText(
           context,
           transaction,

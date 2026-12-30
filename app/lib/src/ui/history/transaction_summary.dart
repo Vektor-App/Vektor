@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../feed/can_spend.dart';
+import '../money_text.dart';
 import '../sun_block.dart';
 import 'transaction_text.dart';
 
@@ -17,6 +18,7 @@ class TransactionSummary extends StatelessWidget {
     required this.timeZone,
     this.otherAccount,
     this.purpose,
+    this.showsCode = false,
     super.key,
   });
 
@@ -32,6 +34,9 @@ class TransactionSummary extends StatelessWidget {
   /// Of the account.
   final Currency currency;
 
+  /// Of the [currency], see `Settings.showsCode`.
+  final bool showsCode;
+
   /// On the clocks of [timeZone].
   final DateTime now;
   final String timeZone;
@@ -41,6 +46,9 @@ class TransactionSummary extends StatelessWidget {
     child: Builder(
       builder: (context) {
         final textTheme = Theme.of(context).textTheme;
+        final account = showsCode
+            ? currencyLabel(accountName, currency)
+            : accountName;
 
         return MergeSemantics(
           child: Column(
@@ -60,7 +68,7 @@ class TransactionSummary extends StatelessWidget {
                 style: textTheme.displayMedium,
               ),
               Text(
-                '$accountName\n'
+                '$account\n'
                 '${transactionMomentText(context, transaction, now, timeZone)}',
                 style: textTheme.bodyMedium,
               ),

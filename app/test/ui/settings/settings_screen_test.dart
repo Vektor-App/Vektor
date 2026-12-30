@@ -499,7 +499,8 @@ void main() {
     expect(
       find.text(
         'A module that is off hides its data and does not delete it. '
-        'Its amounts are not in “can spend” and the forecast.',
+        'Debts are not in “can spend” and the forecast then. '
+        'The second currency is never in them, even when it is on.',
       ),
       findsOneWidget,
     );

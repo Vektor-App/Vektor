@@ -187,8 +187,12 @@ class FeedSection extends StatelessWidget {
         ];
 
         final addFirst = EmptyState(
-          title: texts.feedNoAccounts,
-          text: texts.feedNoAccountsText,
+          title: accounts.isEmpty
+              ? texts.feedNoAccounts
+              : texts.feedNoMainAccount,
+          text: accounts.isEmpty
+              ? texts.feedNoAccountsText
+              : texts.feedNoMainAccountText,
           action: (
             label: texts.addAccount,
             onPressed: () =>
@@ -410,7 +414,11 @@ class FeedSection extends StatelessWidget {
           ),
         );
         final second = accounts.where((account) => !account.isPrimary).toList();
-        final balances = shown.planAccounts.isEmpty
+        bool isInPeriod(LocalDate day) => switch (current.start) {
+          null => true,
+          final start => day.compareTo(start) >= 0,
+        };
+        final planBalances = shown.planAccounts.isEmpty
             ? addFirst
             : _Balances(
                 accounts: shown.planAccounts,
@@ -446,32 +454,40 @@ class FeedSection extends StatelessWidget {
                 onOpen: handleHistory,
                 onEnter: handleBalance,
               );
+        // The exchanges of the period stay when their accounts are archived.
+        final balances = second.isNotEmpty
+            ? planBalances
+            : ExchangesDataBuilder(
+                data: data,
+                timeZone: timeZone,
+                builder: (_, exchanges) => _Blocks([
+                  planBalances,
+                  if (exchanges != null && exchanges.hasAny(isInPeriod))
+                    ExchangesCard(exchanges: exchanges, isIn: isInPeriod),
+                ]),
+              );
         final secondBalances = second.isEmpty
             ? null
             : ExchangesDataBuilder(
                 data: data,
                 timeZone: timeZone,
                 builder: (context, exchanges) => _Balances(
-                  title: texts.secondCurrency,
+                  title: switch (exchanges?.settings.secondCurrency) {
+                    null => texts.secondCurrency,
+                    final second => currencyLabel(texts.secondCurrency, second),
+                  },
                   accounts: second,
                   aboveBalance: const {},
                   others: [
                     for (final line in [
-                      if (exchanges != null)
-                        ...exchangeLines(
-                          context,
-                          exchanges,
-                          (day) => switch (current.start) {
-                            null => true,
-                            final start => day.compareTo(start) >= 0,
-                          },
-                        ),
                       Text(
                         texts.feedSecondNote,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (exchanges != null)
+                        ...exchangeLines(context, exchanges, isInPeriod),
                     ])
                       Padding(
                         padding: const EdgeInsets.symmetric(

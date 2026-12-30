@@ -677,8 +677,6 @@ class UserData {
     Assign(expectStatus: ExpectedStatus.waiting, otherAccountId: String()) ||
     // Not found can be the person.
     RecordDebt(expectStatus: ExpectedStatus.waiting) ||
-    // Or the other account.
-    RecordExchange(expectStatus: ExpectedStatus.waiting) ||
     DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
     ResolveDuplicate() ||
     Unmerge() ||

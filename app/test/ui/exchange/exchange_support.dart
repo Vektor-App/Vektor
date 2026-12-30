@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons, TextButton;
+import 'package:material_ui/material_ui.dart' show Icons, TextButton, TextField;
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/exchange/exchange_form_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
@@ -101,8 +101,20 @@ extension ExchangeHarness on AppHarness {
     await tester.pumpAndSettle();
   }
 
-  /// The amount of the [index]th card of the form.
-  Finder amountAt(int index) => field('Amount').at(index);
+  /// The amount of the [index]th card of the form, of whichever currency.
+  Finder amountAt(int index) => find
+      .descendant(
+        of: find.ancestor(
+          of: find.textContaining('Amount, '),
+          matching: find.byType(MergeSemantics),
+        ),
+        matching: find.byType(TextField),
+      )
+      .at(index);
+
+  /// What is typed in the field with [label].
+  String typedIn(String label) =>
+      tester.widget<TextField>(field(label)).controller!.text;
 
   Future<void> typeAmounts(String from, String to) async {
     await tester.enterText(amountAt(0), from);

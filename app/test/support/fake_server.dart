@@ -1053,6 +1053,22 @@ class FakeServer {
         return _error(422, 'alreadyReviewed');
       }
 
+      if (body['type'] == 'recordExchange') {
+        final decided = [
+          for (final side in ['from', 'to'])
+            if ((payload[side]! as Map)['transactionId'] case final String id
+                when _assignmentOf(transactions[id]!) is Map &&
+                    (payload['expectStatus'] != null ||
+                        (_assignmentOf(transactions[id]!)! as Map)['type'] ==
+                            'exchange'))
+              id,
+        ];
+
+        if (decided.isNotEmpty) {
+          return _error(422, 'alreadyReviewed', {'list': decided});
+        }
+      }
+
       // After "no payout" on another device.
       if (body['type'] == 'confirmPayout' &&
           payload['noPayout'] != true &&

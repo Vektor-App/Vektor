@@ -7,6 +7,16 @@ import 'package:vektor_core/vektor_core.dart';
 String moneyText(BuildContext context, Money money) =>
     _text(context, money, NumberFormat.decimalPattern);
 
+/// [money] with the code of its currency: `400.00 EUR`, for one that stands among
+/// amounts in the other currency.
+String moneyCodeText(BuildContext context, Money money) =>
+    '${moneyText(context, money)}\u00A0${money.currency.code}';
+
+/// What amounts are of, with the code of their currency: `Amount, CZK`. Only
+/// where there are two currencies (UC-21), see `Settings.showsCode`.
+String currencyLabel(String label, Currency currency) =>
+    '$label, ${currency.code}';
+
 /// The same without separators of thousands, for a field to type in.
 String moneyInputText(BuildContext context, Money money) =>
     _text(context, money, (locale) => NumberFormat('0', locale));

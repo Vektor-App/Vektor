@@ -342,6 +342,10 @@ class TransactionScreen extends StatelessWidget {
                         otherAccount: otherAccount,
                         purpose: purpose,
                         currency: currency,
+                        showsCode: exchanges.settings.showsCode(
+                          currency,
+                          purpose ?? transaction.assignment,
+                        ),
                         now: shown.now,
                         timeZone: timeZone,
                       ),
@@ -827,7 +831,7 @@ class _ExchangeCard extends StatelessWidget {
             (texts.exchangeReceived, amounts.to),
           ])
             AmountLine(
-              label: label,
+              label: currencyLabel(label, amount.currency),
               amount: amount,
               style: style,
               amountStyle: style.copyWith(fontWeight: FontWeight.w700),

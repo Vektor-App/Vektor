@@ -249,7 +249,7 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
             child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
           AmountField(
-            label: texts.entryAmount,
+            label: currencyLabel(texts.entryAmount, currency),
             controller: controller,
             currency: currency,
             error: isMissing ? texts.exchangeBothAmounts : refused,
@@ -365,8 +365,12 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
               record == null || account.isPrimary == from.isPrimary,
           onAccount: (account) => setState(() {
             _from = account;
-            // They are always of different currencies.
-            if (account.isPrimary == to.isPrimary) _to = null;
+            // The exchange goes the other way now: what was typed stays with
+            // its currency.
+            if (account.isPrimary == to.isPrimary) {
+              _to = from;
+              _amounts = (from: amounts.to, to: amounts.from);
+            }
           }),
         ),
         card(

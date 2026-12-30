@@ -206,12 +206,13 @@ class HistoryScreen extends StatelessWidget {
     final lastBalance = archived == null
         ? null
         : lastBalanceOf(archived, shown.feed);
+    final note = archived != null
+        ? archivedOn(context, archived.archivedAt, shown.now, timeZone)
+        : accountNote(texts, account);
     final top = [
       BackHeader(
         title: account.name,
-        subtitle: archived != null
-            ? archivedOn(context, archived.archivedAt, shown.now, timeZone)
-            : accountNote(texts, account),
+        subtitle: account.isPrimary ? note : currencyLabel(note, own),
       ),
       if (shown.offlineSince != null) OfflineMark(shown: shown),
       ?joinedNotes(

@@ -83,10 +83,17 @@ class BalanceEffect extends StatelessWidget {
     // second currency is in no spending.
     Money? everyday;
 
-    for (final id in {
+    final ids = {
       for (final place in was) place.accountId,
       for (final place in becomes) place.accountId,
-    }) {
+    };
+    // Those of the second currency are here only while its module is on.
+    final showsCode = shown.accounts.any(
+      (account) => ids.contains(account.id) && !account.isPrimary,
+    );
+    final amountText = showsCode ? moneyCodeText : moneyText;
+
+    for (final id in ids) {
       final account = shown.accounts
           .where((account) => account.id == id)
           .firstOrNull;
@@ -109,10 +116,13 @@ class BalanceEffect extends StatelessWidget {
 
       final next = balance.available - sumOf(was) + sumOf(becomes);
       final hasIncluded = was.any(isIncluded) || becomes.any(isIncluded);
-      final now = moneyText(context, balance.available);
+      final now = amountText(context, balance.available);
+      final label = showsCode
+          ? currencyLabel(account.name, balance.available.currency)
+          : account.name;
 
       if (next != balance.available) {
-        lines.add(_line(context, account.name, balance.available, next));
+        lines.add(_line(context, label, balance.available, next));
       } else if (hasIncluded) {
         lines.add(
           Text(
@@ -194,7 +204,7 @@ class BalanceEffect extends StatelessWidget {
           if (everyday != null && everyday.isNegative)
             Text(
               texts.effectEveryday(
-                moneyText(context, Money(-everyday.minor, everyday.currency)),
+                amountText(context, Money(-everyday.minor, everyday.currency)),
               ),
             ),
         ],

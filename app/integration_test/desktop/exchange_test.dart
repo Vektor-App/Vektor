@@ -58,8 +58,8 @@ void main() {
     await tap(find.byType(FilledButton));
 
     await waitFor(tester, find.text('I gave'));
-    await tester.enterText(field('Amount').at(0), '400');
-    await tester.enterText(field('Amount').at(1), '9000');
+    await tester.enterText(field('Amount, EUR'), '400');
+    await tester.enterText(field('Amount, CZK'), '9000');
     await tester.pumpAndSettle();
     expect(find.text('22.5'), findsOneWidget);
     await tap(find.byType(FilledButton));
@@ -67,7 +67,7 @@ void main() {
 
     await tap(find.text('Feed'));
     await waitFor(tester, find.text('Exchange into the second currency'));
-    expect(find.text('400.00'), findsOneWidget);
+    expect(find.text('400.00\u00A0EUR'), findsOneWidget);
     expect(find.text('11,000.00'), findsOneWidget);
 
     final SyncBatch(:changes, :feed) = await other.sync(

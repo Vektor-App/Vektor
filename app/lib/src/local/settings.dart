@@ -95,6 +95,11 @@ class Settings {
   bool hides(Currency currency) =>
       !hasSecondCurrency && currency == secondCurrency;
 
+  /// Whether a transaction in [currency] says which one that is: the primary one
+  /// does so only next to the other one, in an exchange.
+  bool showsCode(Currency currency, Assignment? purpose) =>
+      hasSecondCurrency && (currency == secondCurrency || purpose is Exchange);
+
   /// The [threshold] for the transactions in [currency].
   Money? thresholdIn(Currency currency) =>
       currency == secondCurrency ? secondThreshold : threshold;

@@ -218,6 +218,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       otherAccount: otherAccountName(transaction, sides, accounts),
       purpose: assignment,
       currency: currency,
+      showsCode: settings.showsCode(currency, assignment),
       now: shown.now,
       timeZone: timeZone,
     );

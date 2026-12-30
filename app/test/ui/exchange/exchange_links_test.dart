@@ -21,6 +21,10 @@ const _undoText =
     'The exchange is taken apart, both transactions stay. The other one waits '
     'in “Review”, and so does this one if it is large or was decided there.';
 
+const _undoSplits =
+    '“Undo” takes the exchange apart: '
+    'both transactions stay and wait in “Review”.';
+
 /// The transactions with an exchange: its page, the review and the duplicates
 /// (UC-14, UC-21, UC-25).
 void main() {
@@ -61,7 +65,8 @@ void main() {
     await app.openSide('Crowns', '+9,000.00');
     expect(find.text('Exchange from Card'), findsOneWidget);
     expect(find.text('exchange'), findsOneWidget);
-    for (final text in ['I gave', '400.00', 'I received', '22.5']) {
+    expect(find.textContaining('Crowns, CZK\n'), findsOneWidget);
+    for (final text in ['I gave, EUR', '400.00', 'I received, CZK', '22.5']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
 
@@ -70,6 +75,10 @@ void main() {
     await app.settle();
     expect(find.text('Delete the exchange?'), findsOneWidget);
     // Each side in its own currency.
+    expect(find.textContaining('Card, EUR\n'), findsOneWidget);
+    expect(find.textContaining('Crowns, CZK\n'), findsOneWidget);
+    expect(find.text('Card, EUR'), findsOneWidget);
+    expect(find.text('Crowns, CZK'), findsOneWidget);
     expect(became('1,000.00', '1,400.00'), findsOneWidget);
     expect(became('2,000.00', '-7,000.00'), findsOneWidget);
     expect(find.textContaining('will count as everyday'), findsNothing);
@@ -80,6 +89,26 @@ void main() {
       'otherSideId': trade.from,
     });
     expect(app.server.exchanges, isEmpty);
+  });
+
+  testApp('the deletion says what counts then, with its currency', (
+    tester,
+    app,
+  ) async {
+    // The balances have it already.
+    app.addTrade(app.addMoney());
+    await app.openFeedTab();
+    await app.openSide('Card', '-400.00');
+    await app.tap(find.text('Delete'));
+    await app.waitFor(find.byType(DeleteTransactionScreen));
+    await app.settle();
+    for (final text in [
+      'Card stays 1,000.00\u00A0EUR',
+      'Crowns stays 2,000.00\u00A0CZK',
+      '400.00\u00A0EUR will count as everyday spending.',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
   });
 
   for (final wasInReview in [true, false]) {
@@ -97,6 +126,7 @@ void main() {
       await app.waitFor(find.byType(CancelAssignmentScreen));
       await app.settle();
       expect(find.text(_undoText), findsOneWidget);
+      expect(find.textContaining('Card, EUR\n'), findsOneWidget);
       expect(app.server.applied, isEmpty);
 
       await app.submit();
@@ -148,12 +178,13 @@ void main() {
       'Edit',
       'Delete',
       '22.5',
-      'I received',
+      'I received, CZK',
     ]) {
       expect(find.text(text), findsNothing, reason: text);
     }
     expect(app.texts, isNot(contains('Crowns')));
     expect(app.texts, isNot(contains('CZK')));
+    expect(app.texts, isNot(contains('EUR')));
     // It is still no everyday spending.
     expect(find.text('exchange'), findsOneWidget);
 
@@ -245,9 +276,10 @@ void main() {
     await app.tap(find.text('Exchange'));
     await app.waitFor(find.byType(AssignExchangeScreen));
     await app.settle();
-    expect(find.text('+7,000.00'), findsNothing);
-    expect(find.text('-8,000.00'), findsNothing);
-    expect(find.text('+9,000.00'), findsOneWidget);
+    expect(find.textContaining('+7,000.00'), findsNothing);
+    expect(find.textContaining('-8,000.00'), findsNothing);
+    expect(find.text('+9,000.00\u00A0CZK'), findsOneWidget);
+    expect(find.text('Card, EUR, Today, 11:00'), findsOneWidget);
     expect(find.text('22.5'), findsOneWidget);
 
     await app.submit();
@@ -266,7 +298,9 @@ void main() {
       'date': '2026-12-24',
       'expectStatus': 'waiting',
     });
-    expect(find.text(_undoText), findsOneWidget);
+    // Nothing is taken apart yet.
+    expect(find.text(_undoSplits), findsOneWidget);
+    expect(find.text(_undoText), findsNothing);
 
     app.server.turnOffSecond();
     await app.waitFor(find.text(_moduleOff));
@@ -291,7 +325,7 @@ void main() {
     await app.settle();
     expect(app.canSubmit, isFalse);
     expect(find.text('Both real amounts are needed.'), findsOneWidget);
-    await tester.enterText(app.field('Amount given'), '400');
+    await tester.enterText(app.field('Amount given, EUR'), '400');
     await tester.pump();
     expect(find.text('22.5'), findsOneWidget);
     await app.submit();
@@ -312,6 +346,63 @@ void main() {
       }),
     );
   });
+
+  for (final isAsked in [true, false]) {
+    testApp('another device was first with '
+        '${isAsked ? 'the asked transaction' : 'the other side'}', (
+      tester,
+      app,
+    ) async {
+      final money = app.addMoney();
+      final from = addWaiting(app, money.card, -40000);
+      final to = addWaiting(app, money.crowns, 900000, day: '2026-12-22');
+      await openReview(app);
+      await app.tap(find.text('Something else').first);
+      await app.waitFor(find.byType(AssignScreen));
+      await app.tap(find.text('Exchange'));
+      await app.waitFor(find.byType(AssignExchangeScreen));
+      await app.settle();
+
+      // It is not here yet.
+      app.server.review(
+        isAsked ? from : to,
+        isAsked ? const LargeOther() : const OtherIncome(),
+      );
+      await app.submit();
+
+      if (isAsked) {
+        // It has its answer: there is nothing left to do here.
+        await app.waitUntil(
+          () => find.byType(AssignExchangeScreen).evaluate().isEmpty,
+        );
+        expect(app.server.exchanges, isEmpty);
+
+        return;
+      }
+
+      const gone = 'The other side already has another purpose';
+      await app.waitFor(find.text(gone));
+      expect(app.server.exchanges, isEmpty);
+
+      // It stays said when the new purpose comes, and no other one is chosen.
+      app.server.change();
+      await app.waitUntil(
+        () => find.textContaining('+9,000.00').evaluate().isEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AssignExchangeScreen), findsOneWidget);
+      expect(find.text(gone), findsOneWidget);
+      expect(app.canSubmit, isFalse);
+
+      await app.tap(find.text('Not recorded yet'));
+      await tester.pump();
+      expect(find.text(gone), findsNothing);
+      await tester.enterText(app.field('Amount received, CZK'), '9000');
+      await tester.pump();
+      await app.submit();
+      await app.waitUntil(() => app.server.exchanges.isNotEmpty);
+    });
+  }
 
   testApp('a transaction in the second currency is large by its own limit', (
     tester,

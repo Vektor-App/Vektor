@@ -5342,7 +5342,7 @@
   },
   "modules": "Modules",
   "modulesDebtsText": "Who owes whom, with people outside the app",
-  "modulesOffText": "A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.",
+  "modulesOffText": "A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.",
   "moduleOff": "The module “{module}” is off",
   "@moduleOff": {
     "placeholders": {
@@ -5453,7 +5453,7 @@
   "cancelledExchange": "The exchange is taken apart, its other transaction waits in “Review”.",
   "exchangeRateChanged": "Rate changed",
   "exchangeOtherAnswerText": "The exchange is then taken apart, and its other transaction waits in “Review”.",
-  "feedSecondNote": "Not part of the forecast or “can spend”.",
+  "feedSecondNote": "The balances of these accounts are not part of the forecast or “can spend”: they are in another currency, and nothing is converted.",
   "exchangeLastOn": "last on {day}",
   "@exchangeLastOn": {
     "placeholders": {
@@ -5478,5 +5478,10 @@
     }
   },
   "staleHoldExchange": "It is one side of an exchange. If the bank has cancelled it, the exchange is taken apart, and the other transaction waits in “Review”.",
-  "staleHoldExchangeOff": "It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first."
+  "staleHoldExchangeOff": "It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first.",
+  "feedNoMainAccount": "Add an account in the main currency",
+  "feedNoMainAccountText": "“Can spend” and the forecast are counted in the main currency only.",
+  "exchangeUndoSplits": "“Undo” takes the exchange apart: both transactions stay and wait in “Review”.",
+  "exchangeSideTaken": "The other side already has another purpose",
+  "exchangeSideTakenText": "Another device was first. Choose another transaction or “Not recorded yet”."
 }

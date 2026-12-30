@@ -383,6 +383,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             otherAccount: otherAccountName(side, sides, accounts),
             purpose: purpose,
             currency: currencyOf(side),
+            showsCode: now.showsCode(currencyOf(side), purpose),
             now: shown.now,
             timeZone: timeZone,
           ),

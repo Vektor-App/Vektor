@@ -145,7 +145,7 @@ class DecidedCard extends StatelessWidget {
                       },
                       _ when isDebtOff => texts.debtModuleOff,
                       _ when isExchangeOff => texts.exchangeModuleOff,
-                      _ when now is Exchange => texts.exchangeUndoText,
+                      _ when now is Exchange => texts.exchangeUndoSplits,
                       _ when debt != null => texts.debtUndoDeletes(
                         debt!.person.name,
                       ),

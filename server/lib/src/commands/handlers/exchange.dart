@@ -41,20 +41,21 @@ class ExchangeHandler implements CommandHandler<RecordExchange> {
         throw DomainError.invalidPayload('payload.to.accountId');
       }
 
-      final isFirstAnswer = command.expectStatus == ExpectedStatus.waiting;
+      await _checkDecided(db, [
+        ?from.transactionId,
+        ?to.transactionId,
+      ], isFirstAnswer: command.expectStatus == ExpectedStatus.waiting);
       final debit = await _checkTransaction(
         db,
         from,
         'payload.from',
         isExpense: true,
-        isFirstAnswer: isFirstAnswer,
       );
       final credit = await _checkTransaction(
         db,
         to,
         'payload.to',
         isExpense: false,
-        isFirstAnswer: isFirstAnswer,
       );
       final (first, second) = fromRole == CurrencyRole.primary
           ? (debit, credit)
@@ -130,6 +131,26 @@ class ExchangeHandler implements CommandHandler<RecordExchange> {
     return role;
   }
 
+  /// None of the transactions [ids] is a side of an exchange: the other side
+  /// would lose it without being shown. The first answer is only for what has
+  /// none. The refusal names them: the app was asked about one of them only.
+  static Future<void> _checkDecided(
+    ScopedDb db,
+    List<String> ids, {
+    required bool isFirstAnswer,
+  }) async {
+    final decided = <String>[];
+
+    for (final id in ids) {
+      final was = await findAssignment(db, id);
+      if (was is Exchange || was != null && isFirstAnswer) decided.add(id);
+    }
+
+    if (decided.isNotEmpty) {
+      throw DomainError(DomainErrorCode.alreadyReviewed, {'list': decided});
+    }
+  }
+
   /// The user has seen the same transaction, and it can be this side. Null when
   /// it is still to be recorded.
   static Future<StoredTransaction?> _checkTransaction(
@@ -137,20 +158,12 @@ class ExchangeHandler implements CommandHandler<RecordExchange> {
     ExchangeSide side,
     String field, {
     required bool isExpense,
-    required bool isFirstAnswer,
   }) async {
     final id = side.transactionId;
     if (id == null) return null;
 
     final transaction = await findTransaction(db, id);
     if (transaction == null) throw const DomainError(DomainErrorCode.notFound);
-
-    // The other side of an exchange would lose it without being shown.
-    final was = await findAssignment(db, id);
-
-    if (was is Exchange || was != null && isFirstAnswer) {
-      throw const DomainError(DomainErrorCode.alreadyReviewed);
-    }
 
     if (transaction.accountId != side.accountId) {
       throw DomainError.invalidPayload('$field.accountId');

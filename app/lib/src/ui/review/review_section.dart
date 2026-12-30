@@ -478,7 +478,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     ReviewSummary summaryOf(AccountTransaction transaction) => ReviewSummary(
       transaction: transaction,
       otherSide: transaction.otherSideIn(transactions),
-      accounts: shown.accounts,
+      accounts: shown.allAccounts,
       currency: widget.currency,
       now: shown.now,
       timeZone: widget.timeZone,
@@ -535,7 +535,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             firstPurpose:
                 transferOf(transfers, pair.first.transaction)?.assignment ??
                 pair.first.transaction.assignment,
-            accounts: shown.accounts,
+            accounts: shown.allAccounts,
             currency: widget.currency,
             now: shown.now,
             timeZone: widget.timeZone,

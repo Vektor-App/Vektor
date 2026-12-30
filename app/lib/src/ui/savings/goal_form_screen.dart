@@ -352,6 +352,13 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
         date: next.date,
         payouts: payouts,
         today: today,
+        isSame: switch (widget.item?.at(from)) {
+          Goal(:final target, :final date, :final contribution) =>
+            target == next.target &&
+                date == next.date &&
+                contribution == next.contribution,
+          _ => false,
+        },
         was: wasDate == null
             ? null
             : contributionByDate(was!.target - there, wasDate, payouts),

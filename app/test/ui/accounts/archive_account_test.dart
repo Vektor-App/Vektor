@@ -306,15 +306,15 @@ void main() {
 
     expect(
       find.text(
-        '“Can spend” and the forecast become lower by 120.00. Holds on this '
-        'account are not counted either.',
+        'Together with the holds on this account: “Can spend” and the forecast '
+        'become lower by 120.00.',
       ),
       findsOneWidget,
     );
     await app.tap(find.text('Keep'));
     await app.tap(find.byTooltip('Archive Empty'));
     await app.waitFor(
-      find.text('Holds on this account are not counted either'),
+      find.text('Holds on this account will no longer be counted'),
     );
     expect(
       find.text('“Can spend” and the forecast become higher by 15.00.'),
@@ -335,6 +335,54 @@ void main() {
     );
     expect(find.textContaining('This also counts its holds'), findsOneWidget);
   });
+
+  for (final (besides, archived, restored) in [
+    (-8000, 'become lower by 160.00.', 'does not change.'),
+    (3000, 'become lower by 50.00.', 'become higher by 110.00.'),
+    (8000, 'does not change.', 'become higher by 160.00.'),
+    (12000, 'become higher by 40.00.', 'become higher by 200.00.'),
+    (-20000, 'become lower by 280.00.', 'become lower by 120.00.'),
+  ]) {
+    testApp('holds of $besides on 80.00: the text has the sign of all', (
+      tester,
+      app,
+    ) async {
+      String effect(String end) => end.startsWith('does')
+          ? '“Can spend” $end'
+          : '“Can spend” and the forecast $end';
+      app.server.addAccount('Card', minor: 80000);
+      final cash = addUsed(app, 'Cash', 8000);
+      app.server.besides[cash] = besides;
+      await openArchiving(app, 'Cash');
+      expect(
+        find.text(
+          'Together with the holds on this account: ${effect(archived)}',
+        ),
+        findsOneWidget,
+      );
+      await app.tap(find.text('Keep'));
+
+      app.server.archiveAccount(cash);
+      await app.tap(find.text('Archived'));
+      await app.waitFor(find.byType(ArchivedAccountsScreen));
+      await app.settle();
+      final lines = [
+        find.text('If you restore it: ${effect(restored)}'),
+        find.text(
+          'This also counts its holds and your answers since it was archived.',
+        ),
+      ];
+      expect(lines[0], findsOneWidget);
+      expect(lines[1], findsOneWidget);
+
+      // The history says the same.
+      await app.tap(find.text('Cash'));
+      await app.waitFor(find.byType(HistoryScreen));
+      await app.settle();
+      expect(lines[0], findsOneWidget);
+      expect(lines[1], findsOneWidget);
+    });
+  }
 
   testApp('an account in the second currency is not in the plan', (
     tester,

@@ -198,7 +198,8 @@ class ReviewCard extends StatelessWidget {
   /// Why it is here, and what a choice changes.
   List<String> _why(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final ReviewSummary(:transaction, :account) = summary;
+    final ReviewSummary(:transaction, account: own) = summary;
+    final account = own == null || own.isArchived ? null : own;
     final threshold = this.threshold;
     final isExpense = transaction.minor < 0;
     final isDifference = transaction.kind == TransactionKind.discrepancy;
@@ -250,7 +251,6 @@ class ReviewSummary extends StatelessWidget {
   final DateTime now;
   final String timeZone;
 
-  /// Null: it is in the archive.
   Account? get account => accounts
       .where((account) => account.id == transaction.accountId)
       .firstOrNull;

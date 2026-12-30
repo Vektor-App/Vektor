@@ -156,7 +156,7 @@ class CancelWithdrawalScreen extends StatelessWidget {
                   WarningBlock(
                     tone: Tone.warn,
                     title: texts.withdrawalTransferStays(
-                      accountName(texts, shown.accounts, credit.accountId),
+                      accountName(texts, shown.allAccounts, credit.accountId),
                     ),
                     text: texts.withdrawalTransferStaysText,
                   ),

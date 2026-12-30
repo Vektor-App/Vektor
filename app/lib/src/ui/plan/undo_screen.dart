@@ -196,7 +196,7 @@ class _Effect extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    final accounts = shown.accounts;
+    final accounts = shown.allAccounts;
     final today = dayOf(shown.now);
     final now = version.data;
     // Null also when a change begins before the item was there.

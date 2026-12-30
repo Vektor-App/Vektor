@@ -6842,7 +6842,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountArchiveHolds =>
-      'Блокировки на этом счёте тоже не учитываются';
+      'Блокировки на этом счёте больше не будут учитываться';
+
+  @override
+  String accountArchiveWithHolds(String effect) {
+    return 'С учётом блокировок на этом счёте: $effect';
+  }
 
   @override
   String accountArchiveBalance(String amount) {

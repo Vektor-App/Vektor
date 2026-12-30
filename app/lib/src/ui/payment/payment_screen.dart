@@ -111,6 +111,7 @@ class PaymentScreen extends StatelessWidget {
             payment: payment,
             transactions: transactions,
             accounts: shown.accounts,
+            allAccounts: shown.allAccounts,
             currency: currency,
             now: shown.now,
             timeZone: timeZone,
@@ -130,6 +131,7 @@ class _PaymentForm extends StatefulWidget {
     required this.payment,
     required this.transactions,
     required this.accounts,
+    required this.allAccounts,
     required this.currency,
     required this.now,
     required this.timeZone,
@@ -144,6 +146,9 @@ class _PaymentForm extends StatefulWidget {
   /// All of this device.
   final List<AccountTransaction> transactions;
   final List<Account> accounts;
+
+  /// With the archived ones.
+  final List<Account> allAccounts;
 
   /// The primary one.
   final Currency currency;
@@ -331,7 +336,7 @@ class _PaymentFormState extends State<_PaymentForm> {
     bool looksRight = false,
   }) => PaymentExpense(
     transaction: transaction,
-    accounts: widget.accounts,
+    accounts: widget.allAccounts,
     currency: widget.currency,
     now: widget.now,
     timeZone: widget.timeZone,

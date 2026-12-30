@@ -201,6 +201,8 @@ class HistoryScreen extends StatelessWidget {
                   moneyText(context, lastBalance.available),
                 ),
         ),
+        for (final line in restoreEffect(context, archived, lastBalance))
+          Text(line),
         RestoreButton(
           data: data,
           kind: ArchivedKind.account,

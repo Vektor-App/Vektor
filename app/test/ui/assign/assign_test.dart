@@ -302,10 +302,13 @@ void main() {
       ..addAccount('Second')
       ..archiveAccount(ids.card);
     await openReviewTab(app);
+    expect(find.textContaining('Card · '), findsOneWidget);
     await openElse(app);
     await app.tap(find.text('People / unexpected'));
 
     expect(app.canSubmit, isTrue);
+    expect(find.textContaining('Card, '), findsOneWidget);
+    expect(find.textContaining('account that is gone'), findsNothing);
     expect(find.textContaining('from the line'), findsNothing);
     expect(find.textContaining('left in this period'), findsNothing);
     expect(find.text('Mandatory payment'), findsNothing);

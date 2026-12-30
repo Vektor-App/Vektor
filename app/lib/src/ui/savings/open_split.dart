@@ -40,7 +40,7 @@ Future<void> openSplit(
         ),
         fromName: fromId == null
             ? null
-            : accountName(texts, shown.accounts, fromId),
+            : accountName(texts, shown.allAccounts, fromId),
         toId: toId,
         toName: accountName(texts, shown.accounts, toId),
         day: side.occurredOn,

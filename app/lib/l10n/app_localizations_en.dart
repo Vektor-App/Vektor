@@ -6846,7 +6846,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountArchiveHolds =>
-      'Holds on this account are not counted either';
+      'Holds on this account will no longer be counted';
+
+  @override
+  String accountArchiveWithHolds(String effect) {
+    return 'Together with the holds on this account: $effect';
+  }
 
   @override
   String accountArchiveBalance(String amount) {

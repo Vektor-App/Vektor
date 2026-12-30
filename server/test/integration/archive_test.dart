@@ -971,6 +971,83 @@ void main() {
       expect((await numbers()).skip(1), archived.skip(1));
     });
 
+    test('a goal on another account from today takes nothing again', () async {
+      await live();
+      final vault = await createAccount('Vault', 0, type: 'savings');
+      final trip = await added(goal('Trip'));
+      final glasses = await added({
+        'type': 'goal',
+        'name': 'Glasses',
+        'accountId': savings,
+        'target': _money(900),
+        'kind': 'byDate',
+        'date': '2027-06-01',
+      });
+      server.clock.advance(const Duration(days: 22));
+      await send('confirmPayout', {
+        'expectedDate': '2027-01-15',
+        'actualDate': '2027-01-15',
+        'amount': _money(0),
+        'noPayout': true,
+        'closingMarks': <Object?>[],
+      });
+      Future<Object?> move(
+        String id,
+        String account, {
+        int contribution = 100,
+      }) => send('revisePlanItem', {
+        'itemId': id,
+        'data': id == trip
+            ? {
+                ...goal('Trip', account: account),
+                'contribution': _money(contribution),
+              }
+            : {
+                'type': 'goal',
+                'name': 'Glasses',
+                'accountId': account,
+                'target': _money(900),
+                'kind': 'byDate',
+                'date': '2027-06-01',
+              },
+        'effectiveFrom': '2027-01-15',
+        'reason': 'x',
+      });
+      var home = savings;
+
+      // Nothing, a part and all of the contribution is set aside.
+      for (final euros in [0, 40, 60]) {
+        if (euros > 0) {
+          for (final id in [trip, glasses]) {
+            await ok(
+              assign(await record(card, -euros), {
+                'type': 'toSavings',
+                'splits': [
+                  {
+                    'target': {'type': 'goal', 'itemId': id},
+                    'amount': _money(euros),
+                  },
+                ],
+              }),
+            );
+          }
+        }
+
+        final before = await numbers();
+        final other = home == savings ? vault : savings;
+        for (final id in [trip, glasses]) {
+          await move(id, other);
+          expect(await numbers(), before, reason: '$euros');
+        }
+        home = other;
+      }
+
+      // Another contribution does take the rest.
+      final before = await canSpend();
+      await move(trip, home, contribution: 150);
+      expect(await canSpend(), before - 50);
+    });
+
     test(
       'while a payout is late, the plan before it holds the account',
       () async {

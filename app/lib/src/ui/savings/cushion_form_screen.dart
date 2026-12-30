@@ -268,6 +268,11 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
                   date: null,
                   payouts: payouts,
                   today: today,
+                  isSame: switch (item?.at(from)) {
+                    Cushion(:final size, :final contribution) =>
+                      size == next.size && contribution == next.contribution,
+                    _ => false,
+                  },
                   isCushion: true,
                 ),
           ],

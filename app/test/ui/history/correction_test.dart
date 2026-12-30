@@ -458,6 +458,64 @@ void main() {
       expect(became('80.00', '50.00'), findsOneWidget);
     });
 
+    testApp('of an expense that was named when its account was in the archive '
+        'changes nothing for the event', (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final gift = app.server.addPlanVersion(
+        YearlyEvent(
+          name: 'Gifts',
+          amount: euros(150),
+          date: LocalDate(2026, 12, 25),
+          repeats: true,
+        ),
+      );
+      final event = EventSpend(gift).toJson();
+      for (final (minor, at) in [(-3000, '13:00'), (-5000, '11:00')]) {
+        final id = app.server.addTransaction(
+          card,
+          minor,
+          columns: {'assignment': event},
+        );
+        app.server
+          ..correct(id, 'assignment', null, event)
+          ..transactionHistory.last['at'] = '2026-12-24T$at:00.000Z';
+      }
+      app.server.change();
+      await app.tap(find.widgetWithText(AccountLink, 'Card'));
+      await app.waitFor(find.byType(TransactionLine));
+      app.server.archiveAccount(card);
+      await app.waitFor(find.text('Not part of any calculation'));
+
+      for (final (amount, isCounted) in [('-30.00', false), ('-50.00', true)]) {
+        await app.tap(find.widgetWithText(TransactionLine, amount));
+        await app.waitFor(find.byType(TransactionScreen));
+        await app.waitFor(find.text('Delete'));
+        await app.tap(find.text('Delete'));
+        await app.waitFor(find.byType(DeleteTransactionScreen));
+        await app.waitFor(find.text('Keep'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Gifts: spent'),
+          isCounted ? findsOneWidget : findsNothing,
+        );
+        await app.tap(find.text('Keep'));
+        await tester.pumpAndSettle();
+
+        await app.tap(find.text('Edit'));
+        await app.waitFor(find.byType(EditTransactionScreen));
+        await app.waitFor(find.text('Save'));
+        await enter(app, '20');
+        expect(
+          find.text('Gifts: spent'),
+          isCounted ? findsOneWidget : findsNothing,
+        );
+        await app.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await app.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+      }
+    });
+
     testApp('of one for people gives the reserve and the line back', (
       tester,
       app,

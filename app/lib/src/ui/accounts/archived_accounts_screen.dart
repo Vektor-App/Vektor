@@ -96,9 +96,6 @@ class _ArchivedAccount extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final balance = lastBalanceOf(account, shown.feed);
-    final effect = balance == null
-        ? null
-        : canSpendEffect(context, account, balance.available, balance.besides);
 
     return AppCard(
       hasRows: true,
@@ -129,8 +126,8 @@ class _ArchivedAccount extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.inline,
               children: [
-                if (effect != null) Text(texts.accountRestoreEffect(effect)),
-                if (balance?.besides != null) Text(texts.accountRestoreBesides),
+                for (final line in restoreEffect(context, account, balance))
+                  Text(line),
                 RestoreButton(
                   data: data,
                   kind: ArchivedKind.account,

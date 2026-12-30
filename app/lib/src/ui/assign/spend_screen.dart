@@ -560,7 +560,7 @@ Future<Assignment?> openSpend(
           accountId: accountId,
           accountName: accountName(
             AppLocalizations.of(context),
-            shown.accounts,
+            shown.allAccounts,
             accountId,
           ),
           day: debit.occurredOn,

@@ -31,6 +31,26 @@ BalanceView? lastBalanceOf(Account account, FeedView? feed) => feed
     .where((balance) => balance.accountId == account.id)
     .firstOrNull;
 
+/// What restoring [account] changes, as lines. None when nothing does, or when
+/// [balance] is not known.
+List<String> restoreEffect(
+  BuildContext context,
+  Account account,
+  BalanceView? balance,
+) {
+  if (balance == null) return const [];
+
+  final texts = AppLocalizations.of(context);
+  final BalanceView(:available, :besides) = balance;
+  final effect = canSpendEffect(context, account, available, besides);
+
+  return [
+    if (effect != null || besides != null)
+      texts.accountRestoreEffect(effect ?? texts.canSpendSame),
+    if (besides != null) texts.accountRestoreBesides,
+  ];
+}
+
 /// What becomes of "can spend" when the balance of [account] changes by
 /// [amount], and by [besides], see `BalanceView`. Null when nothing.
 String? canSpendEffect(

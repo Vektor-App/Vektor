@@ -218,7 +218,14 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             gone.any((side) => side.id == record.row.mergedInto))
           record,
     ];
-    final effect = isPart
+    final effect =
+        isPart ||
+            countsLater(
+              transaction,
+              purpose,
+              accounts: accounts,
+              changes: changes,
+            )
         ? const CorrectionEffect()
         : correctionEffect(
             context,

@@ -11,6 +11,9 @@ import 'balance_text.dart';
 typedef FeedData = ({
   List<Account> accounts,
 
+  /// With the archived ones: for the names.
+  List<Account> allAccounts,
+
   /// Null: there are no numbers to show, [isUnreadable] tells why.
   FeedView? feed,
 
@@ -52,19 +55,24 @@ class FeedDataBuilder extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<SyncStatus>(
     stream: data.engine.status,
     builder: (_, status) => StreamBuilder(
-      stream: data.accounts,
+      stream: data.allAccounts,
       builder: (_, accounts) => StreamBuilder(
         stream: data.feed,
         builder: (context, feed) {
-          final list = accounts.data;
+          final all = accounts.data;
           final saved = feed.data;
-          if (list == null || saved == null) return builder(context, null);
+          if (all == null || saved == null) return builder(context, null);
 
+          final list = [
+            for (final account in all)
+              if (!account.isArchived) account,
+          ];
           final now = inTimeZone(data.now(), timeZone);
           final asOf = status.data?.dataAsOf;
 
           return builder(context, (
             accounts: list,
+            allAccounts: all,
             feed: saved.view,
             isUnreadable: saved.isUnreadable,
             hasUnsent: saved.hasUnsent,

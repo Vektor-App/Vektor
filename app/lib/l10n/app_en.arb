@@ -4796,7 +4796,15 @@
       }
     }
   },
-  "accountArchiveHolds": "Holds on this account are not counted either",
+  "accountArchiveHolds": "Holds on this account will no longer be counted",
+  "accountArchiveWithHolds": "Together with the holds on this account: {effect}",
+  "@accountArchiveWithHolds": {
+    "placeholders": {
+      "effect": {
+        "type": "String"
+      }
+    }
+  },
   "accountArchiveBalance": "The balance {amount} will no longer be counted",
   "@accountArchiveBalance": {
     "placeholders": {

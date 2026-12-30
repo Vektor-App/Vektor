@@ -138,7 +138,7 @@ class FeedSection extends StatelessWidget {
       builder: (context, shown) {
         if (shown == null) return const Section(child: _Loading());
 
-        final (
+        final FeedData(
           :accounts,
           :feed,
           :isUnreadable,
@@ -569,7 +569,7 @@ class FeedSection extends StatelessWidget {
   PaymentExpense _inflow(AccountTransaction inflow, FeedData shown) =>
       PaymentExpense(
         transaction: inflow,
-        accounts: shown.accounts,
+        accounts: shown.allAccounts,
         currency: currency,
         now: shown.now,
         timeZone: timeZone,

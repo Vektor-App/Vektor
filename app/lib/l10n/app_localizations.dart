@@ -11022,8 +11022,14 @@ abstract class AppLocalizations {
   /// No description provided for @accountArchiveHolds.
   ///
   /// In en, this message translates to:
-  /// **'Holds on this account are not counted either'**
+  /// **'Holds on this account will no longer be counted'**
   String get accountArchiveHolds;
+
+  /// No description provided for @accountArchiveWithHolds.
+  ///
+  /// In en, this message translates to:
+  /// **'Together with the holds on this account: {effect}'**
+  String accountArchiveWithHolds(String effect);
 
   /// No description provided for @accountArchiveBalance.
   ///

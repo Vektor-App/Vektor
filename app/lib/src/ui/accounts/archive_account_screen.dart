@@ -446,11 +446,9 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
               title: isNotZero
                   ? texts.accountArchiveBalance(moneyText(context, balance))
                   : texts.accountArchiveHolds,
-              text: [
-                effect ?? texts.canSpendSame,
-                if (isNotZero && view?.besides != null)
-                  '${texts.accountArchiveHolds}.',
-              ].join(' '),
+              text: isNotZero && view?.besides != null
+                  ? texts.accountArchiveWithHolds(effect ?? texts.canSpendSame)
+                  : effect ?? texts.canSpendSame,
             ),
           ),
         if (isLast)

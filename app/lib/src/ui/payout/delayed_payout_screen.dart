@@ -139,7 +139,7 @@ class _DelayedPayoutScreenState extends State<DelayedPayoutScreen> {
           AppCard(
             child: PaymentExpense(
               transaction: inflow,
-              accounts: shown.shown.accounts,
+              accounts: shown.shown.allAccounts,
               currency: currency,
               now: shown.shown.now,
               timeZone: timeZone,

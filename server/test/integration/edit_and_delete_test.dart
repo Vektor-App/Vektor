@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:postgres/postgres.dart' show QueryMode;
 import 'package:test/test.dart';
 import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
+import 'package:vektor_server/src/log.dart';
+import 'package:vektor_server/src/store/migrator.dart';
 
 import '../support/auth_harness.dart';
 
@@ -1051,13 +1052,19 @@ void main() {
   });
 
   group('016: what closed periods have covered before the migration is', () {
-    Future<void> migrateAgain() => server.db.transaction((tx) async {
-      await tx.execute('DROP TABLE covered_expenses');
-      await tx.execute(
-        File('migrations/016_covered_expenses.sql').readAsStringSync(),
-        queryMode: QueryMode.simple,
-      );
-    });
+    Future<void> migrateAgain() async {
+      await server.db.transaction((tx) async {
+        await tx.execute('DROP TABLE covered_expenses');
+        await tx.execute(
+          "DELETE FROM schema_migrations WHERE name = '016_covered_expenses'",
+        );
+      });
+      await Migrator(
+        server.db,
+        Directory('migrations'),
+        Log(server.clock, StringBuffer()),
+      ).run();
+    }
 
     test('the part that the line had, nothing for what came later', () async {
       home.given = 700;

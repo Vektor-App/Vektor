@@ -13,8 +13,10 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/forecast.dart';
 import '../../support/savings.dart';
+import '../import/statement_support.dart' show waitForData;
 import 'history_support.dart';
 
 const _zone = 'Europe/Berlin';
@@ -99,11 +101,19 @@ void main() {
       await app.settle();
 
       final data = app.session.data;
-      late List<AccountTransaction> all;
-      late List<Account> accounts;
-      await app.act(() async {
-        all = await data.transactions.first;
-        accounts = await data.allAccounts.first;
+      var all = const <AccountTransaction>[];
+      var accounts = const <Account>[];
+      // `first` would wait for ever for a query that a screen has started in
+      // the fake time of the test.
+      await waitForData(app, data.transactions, (next) {
+        all = next;
+
+        return next.any((transaction) => transaction.id == inflow);
+      });
+      await waitForData(app, data.allAccounts, (next) {
+        accounts = next;
+
+        return next.any((account) => account.isArchived);
       });
       AccountTransaction one(String id) =>
           all.firstWhere((transaction) => transaction.id == id);
@@ -177,9 +187,8 @@ void main() {
 
         expect(tester.takeException(), isNull, reason: state);
         expect(brokenWords(tester), isEmpty, reason: state);
+        await expectTextsReadable(tester, reason: state);
         for (final guideline in [
-          // With large letters a text can be cut at the edge of the scroll.
-          if (textScale == 1) textContrastGuideline,
           iOSTapTargetGuideline,
           labeledTapTargetGuideline,
         ]) {

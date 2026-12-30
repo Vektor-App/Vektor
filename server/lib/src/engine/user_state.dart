@@ -483,7 +483,15 @@ class UserState {
       ],
       itemMarks: [
         for (final mark in itemMarks)
-          if (!isIgnored(mark.transactionId)) mark,
+          if (!isIgnored(mark.transactionId))
+            mark
+          else if (mark.carriedTo != null)
+            ItemMark(
+              item: mark.item,
+              kind: MarkKind.carried,
+              periodId: mark.periodId,
+              carriedTo: mark.carriedTo,
+            ),
       ],
       savingsEvents: [
         for (final event in savingsEvents)

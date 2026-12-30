@@ -74,10 +74,21 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     }
   }
 
+  /// Whether nothing changes yet: the account is in the archive, and what is
+  /// said about its expenses counts when it is back.
+  bool _isLater(PayoutData data) =>
+      (widget.assignment is EventSpend ||
+          widget.assignment is PeopleUnexpected) &&
+      !data.shown.accounts.any(
+        (account) => account.id == widget.transaction.accountId,
+      );
+
   /// By this screen, for the one under it.
-  String _whatChanged(BuildContext context, List<PlanItem> items) {
+  String _whatChanged(BuildContext context, PayoutData data) {
     final texts = AppLocalizations.of(context);
+    final PayoutData(:items) = data;
     final assignment = widget.assignment;
+    if (_isLater(data)) return '${texts.assignArchived}.';
 
     return [
       if (assignment case ToSavings(:final splits))
@@ -120,7 +131,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       );
     }
 
-    final PayoutData(:shown, :items, :transactions, :transfers) = data;
+    final PayoutData(:shown, :transactions, :transfers) = data;
     final transaction = transactions
         .where((other) => other.id == widget.transaction.id)
         .firstOrNull;
@@ -133,7 +144,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         transaction.assignment;
     if (jsonEncode(now?.toJson()) != jsonEncode(assignment.toJson())) {
       final isCancelled = _wasSent && (now == null || now is OwnTransfer);
-      final changed = _whatChanged(context, items);
+      final changed = _whatChanged(context, data);
 
       return ScreenLayout(
         header: BackHeader(
@@ -158,15 +169,18 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final accounts = all ?? shown.accounts;
     final otherSide = transaction.otherSideIn(transactions);
     final sides = [transaction, ?otherSide];
-    final effect = correctionEffect(
-      context,
-      data,
-      timeZone: timeZone,
-      transaction: transaction,
-      otherSide: otherSide,
-      purpose: assignment,
-      to: null,
-    );
+    final isLater = _isLater(data);
+    final effect = isLater
+        ? const CorrectionEffect()
+        : correctionEffect(
+            context,
+            data,
+            timeZone: timeZone,
+            transaction: transaction,
+            otherSide: otherSide,
+            purpose: assignment,
+            to: null,
+          );
     final isUsed = effect.used.isNotEmpty;
     final isPaid = hasPaidClosed(data, assignment);
 
@@ -190,7 +204,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       runningLabel: texts.saving,
       finalRefusal: (error) =>
           unassignRefusal(context, widget.data, shown.feed?.savings, error),
-      onDone: () => Navigator.of(context).pop(_whatChanged(context, items)),
+      onDone: () => Navigator.of(context).pop(_whatChanged(context, data)),
       secondary: ({required mayBeApplied}) => TextButton(
         onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
         child: Text(texts.withdrawalLeave),
@@ -236,6 +250,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             becomes: const [],
             effect: effect,
           ),
+          if (isLater)
+            WarningBlock(tone: Tone.info, title: texts.assignArchived),
           if (effect.correctsReserve)
             const ClosedPeriodNote(correctsReserve: true),
           Text(

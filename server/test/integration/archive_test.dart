@@ -908,6 +908,69 @@ void main() {
       expect(await canSpend(), spent ~/ 100 + 490);
     });
 
+    test('a payment that was carried is carried again without it', () async {
+      final (:rent, event: _) = await live();
+      server.clock.advance(const Duration(days: 22));
+      await send('confirmPayout', {
+        'expectedDate': '2027-01-15',
+        'actualDate': '2027-01-15',
+        'amount': _money(0),
+        'noPayout': true,
+        'closingMarks': [
+          {
+            'item': {'itemId': rent, 'occurrence': '2026-12-28'},
+            'mark': 'carried',
+          },
+        ],
+      });
+      Future<List<(PaymentMark, bool)>> payments() async => [
+        for (final view in (await feed()).current.payments)
+          if (view.occurrence == LocalDate(2026, 12, 28))
+            (view.mark, view.transactionId != null),
+      ];
+      expect(await payments(), [(PaymentMark.unpaid, false)]);
+
+      final held = await hold(-300);
+      await ok(
+        assign(held, {
+          'type': 'paymentPaid',
+          'itemId': rent,
+          'occurrence': '2026-12-28',
+        }),
+      );
+      expect(await payments(), [(PaymentMark.paid, true)]);
+      final [paid, ...] = await numbers();
+
+      await ok(archive(cash, isConfirmed: true));
+      expect(await payments(), [(PaymentMark.unpaid, false)]);
+      // 180 were missing on the account.
+      expect(await canSpend(), paid! ~/ 100 + 180 - 300);
+    });
+
+    test('a deposit is not everyday spending when it is undone', () async {
+      await live();
+      final trip = await added(goal('Trip'), opening: 600);
+      final deposit = await record(cash, -50);
+      final toTrip = {
+        'type': 'toSavings',
+        'splits': [
+          {
+            'target': {'type': 'goal', 'itemId': trip},
+            'amount': _money(50),
+          },
+        ],
+      };
+      await ok(assign(deposit, toTrip));
+      expect(await savedIn(), {trip: 650});
+      await ok(archive(cash, isConfirmed: true));
+      final archived = await numbers();
+      expect(archived.skip(1), [20000, 5000, 0]);
+
+      await send('unassign', {'transactionId': deposit, 'assignment': toTrip});
+      expect(await savedIn(), {trip: 600});
+      expect((await numbers()).skip(1), archived.skip(1));
+    });
+
     test(
       'while a payout is late, the plan before it holds the account',
       () async {

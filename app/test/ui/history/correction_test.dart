@@ -799,6 +799,48 @@ void main() {
       expect(button, findsNothing);
     });
 
+    testApp('S-26c: on an archived account counts when that is back', (
+      tester,
+      app,
+    ) async {
+      const later =
+          'The account is in the archive: the answer counts when it is '
+          'restored';
+      final ids = await openPlan(
+        app,
+        reserve: ReserveView(
+          accountId: '00000000-0000-4000-b000-000000000009',
+          amount: euros(120),
+          line: euros(180),
+          lineLeft: euros(150),
+          expenses: [
+            CoveredExpense(
+              transactionId: '00000000-0000-4000-b000-000000000000',
+              byLine: euros(30),
+              byReserve: euros(0),
+            ),
+          ],
+        ),
+      );
+      app.server.addTransaction(
+        ids.card,
+        -3000,
+        columns: {'assignment': const PeopleUnexpected().toJson()},
+      );
+      await openPage(app, '-30.00');
+      await openCancel(app);
+      expect(became('150.00', '180.00'), findsOneWidget);
+      expect(find.text(later), findsNothing);
+
+      app.server.archiveAccount(ids.card);
+      await app.waitFor(find.text(later));
+      expect(became('150.00', '180.00'), findsNothing);
+      await app.submit();
+      await app.waitFor(find.text('The assignment is cancelled'));
+      expect(find.textContaining('$later. '), findsOneWidget);
+      expect(find.textContaining('the reserve any more'), findsNothing);
+    });
+
     testApp('is not offered for everyday', (tester, app) async {
       await openWith(app, const Everyday());
 

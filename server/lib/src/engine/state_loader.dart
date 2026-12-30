@@ -171,8 +171,11 @@ abstract final class StateLoader {
             row['id']! as String: switch (row['was']) {
               null => null,
               final was => switch (Assignment.fromJson(was)) {
-                // What it did with the pot is undone already.
-                ToSavings() || FromGoal() || FromCushion() => null,
+                // What it did with the pot is undone already, but it was not
+                // everyday spending.
+                ToSavings() ||
+                FromGoal() ||
+                FromCushion() => const OwnTransfer(),
                 final purpose => purpose,
               },
             },

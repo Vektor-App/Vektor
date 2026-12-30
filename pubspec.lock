@@ -728,10 +728,10 @@ packages:
     dependency: transitive
     description:
       name: pdfium_dart
-      sha256: b8cfc581c0267075f7052d803a46bbc05c7b3ced8537f432060366edd61679aa
+      sha256: "1f9eeb39e3106d6fdf3de2b90dffde59865f020a405289030bde0442fa5c7210"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.4"
+    version: "0.4.5"
   pdfium_flutter:
     dependency: transitive
     description:
@@ -792,10 +792,10 @@ packages:
     dependency: transitive
     description:
       name: postgres
-      sha256: "373876997402698c7c0e8f0a20faf0797eaf928fd8cb6f6f00387ad20b3b79d3"
+      sha256: "9a9f2cfae799df24f16dae063412a1278540aa174b55a5d011b23f809faaea89"
       url: "https://pub.dev"
     source: hosted
-    version: "3.7.2"
+    version: "3.8.0"
   process:
     dependency: transitive
     description:

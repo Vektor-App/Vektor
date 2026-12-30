@@ -141,7 +141,7 @@ class PlanHistoryScreen extends StatelessWidget {
     final (:version, :was, :goalDates, :reason, :madeAt, itemId: _, seq: _) =
         row;
     final PlanVersion(:kind, data: became, :effectiveFrom) = version;
-    final List<Account> accounts = shown.accounts;
+    final List<Account> accounts = shown.allAccounts;
     final today = dayOf(shown.now);
     final day = dayOf(inTimeZone(madeAt, timeZone));
     final dayMade = dayText(context, day, today: today);

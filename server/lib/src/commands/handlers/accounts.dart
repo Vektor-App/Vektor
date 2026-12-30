@@ -1,7 +1,11 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../../engine/balance_calculator.dart';
+import '../../engine/plan_resolver.dart';
 import '../../engine/state_loader.dart';
+import '../../engine/user_state.dart' show UserState;
 import '../../store/account_store.dart';
+import '../../store/plan_store.dart' show insertPlanVersion, restorePlanItem;
 import '../../store/savings_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
@@ -17,7 +21,9 @@ class AccountsHandler implements CommandHandler {
   @override
   Future<Object?> handle(ScopedDb db, Command command) => switch (command) {
     CreateAccount() => _create(db, command),
+    ArchiveAccount() => _archive(db, command),
     DeleteAccount() => _delete(db, command),
+    RestoreArchived() => _restore(db, command),
     _ => throw ArgumentError.value(command, 'command'),
   };
 
@@ -54,6 +60,114 @@ class AccountsHandler implements CommandHandler {
     return {'accountId': id};
   }
 
+  /// Its transactions stay, and so do those that wait in the review and its
+  /// holds (UC-25.1).
+  Future<Object?> _archive(ScopedDb db, ArchiveAccount command) async {
+    final ArchiveAccount(accountId: id, :balanceConfirmed) = command;
+    final account = await findAccount(db, id);
+
+    if (account == null || !account.isActive) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    await _checkPlan(db, id);
+
+    final state = await StateLoader.load(
+      db,
+      role: CurrencyRole.values.byName(account.currencyRole),
+    );
+    // Before the time zone is set, its balance is not known.
+    if (state == null) throw DomainError.invalidPayload('payload.accountId');
+
+    final balance = BalanceCalculator.current(state, id)?.available;
+
+    if (balance != null && balance.minor != 0 && !balanceConfirmed) {
+      throw DomainError(DomainErrorCode.balanceNotZero, {
+        'amount': balance.toJson(),
+      });
+    }
+
+    await archiveAccount(db, id, at: _clock.now());
+
+    return null;
+  }
+
+  Future<Object?> _restore(ScopedDb db, RestoreArchived command) async {
+    final RestoreArchived(:kind, archivedId: id, :accountId) = command;
+
+    switch (kind) {
+      case ArchivedKind.account:
+        if (!await restoreAccount(db, id)) {
+          throw const DomainError(DomainErrorCode.notFound);
+        }
+      case ArchivedKind.goal:
+        await _restoreGoal(db, id, accountId);
+    }
+
+    return null;
+  }
+
+  /// With [accountId] the goal is on this account from now on, as after a change
+  /// of the plan.
+  Future<void> _restoreGoal(ScopedDb db, String id, String? accountId) async {
+    final state = await StateLoader.load(db);
+    final item = state?.planItems
+        .where((item) => item.id == id && item.isArchived)
+        .firstOrNull;
+    if (item == null) throw const DomainError(DomainErrorCode.notFound);
+
+    final day = PlanResolver.dayOf(state!, state.timeZone.dateOf(_clock.now()));
+    // What is planned for later has an account of its own.
+    final content = {
+      day: ?item.at(day),
+      for (final version in item.versions)
+        if (version.effectiveFrom.compareTo(day) > 0)
+          version.effectiveFrom: ?version.data,
+    };
+
+    for (final MapEntry(key: from, value: data) in content.entries) {
+      final was = data as Goal;
+      final account = accountId ?? was.accountId;
+      _checkSavingsAccount(state, account);
+      if (account == was.accountId) continue;
+
+      await insertPlanVersion(
+        db,
+        id: _random.uuid(),
+        itemId: id,
+        kind: PlanVersionKind.changed.name,
+        effectiveFrom: from,
+        was: was,
+        data: Goal(
+          name: was.name,
+          accountId: account,
+          kind: was.kind,
+          target: was.target,
+          date: was.date,
+          contribution: was.contribution,
+        ),
+        at: _clock.now(),
+      );
+    }
+
+    await restorePlanItem(db, id);
+  }
+
+  static void _checkSavingsAccount(UserState state, String id) {
+    final savings = [
+      for (final account in state.activeAccounts)
+        if (account.type == AccountType.savings) account.id,
+    ];
+
+    if (savings.isEmpty) {
+      throw const DomainError(DomainErrorCode.needsSavingsAccount);
+    }
+
+    if (!savings.contains(id)) {
+      throw DomainError.invalidPayload('payload.accountId');
+    }
+  }
+
   Future<Object?> _delete(ScopedDb db, DeleteAccount command) async {
     final id = command.accountId;
 
@@ -79,12 +193,13 @@ class AccountsHandler implements CommandHandler {
     // There is no plan before the currency and the time zone are set.
     if (state == null) return;
 
-    final today = state.timeZone.dateOf(_clock.now());
+    // Until a late payout is confirmed, the plan before it is in force.
+    final day = PlanResolver.dayOf(state, state.timeZone.dateOf(_clock.now()));
     final savings = <String>[];
     final others = <String>[];
 
     for (final item in state.planItems) {
-      final content = item.contentFrom(today);
+      final content = item.contentFrom(day);
 
       if (content.any(
         (data) => switch (data) {

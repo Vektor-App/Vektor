@@ -30,7 +30,8 @@ class DeviationSetter {
     String at = 'payload',
     bool mayBeCut = false,
   }) async {
-    final (item, found) = _find(state, today, ref, '$at.item');
+    final UserState(:counted) = state;
+    final (item, found) = _find(counted, today, ref, '$at.item');
     final data = item.made.first.data!;
     final isPossible = switch (change) {
       Skip() || SetAmount() => true,
@@ -57,7 +58,7 @@ class DeviationSetter {
       default:
     }
 
-    final isCut = mayBeCut && _isLess(state, today, found, change);
+    final isCut = mayBeCut && _isLess(counted, today, found, change);
 
     await _replace(db, state, item, found, change, reason, isCut: isCut);
 
@@ -78,16 +79,17 @@ class DeviationSetter {
     String itemAt = 'payload.item',
     String amountAt = 'payload.change.amount',
   }) async {
-    final (item, found) = _find(state, today, ref, itemAt);
+    final UserState(:counted) = state;
+    final (item, found) = _find(counted, today, ref, itemAt);
     final data = item.made.first.data;
 
     if (data is! Goal && data is! Cushion) {
       throw DomainError.invalidPayload('payload.change');
     }
 
-    final free = Forecaster.allocationView(state, today)!.free;
+    final free = Forecaster.allocationView(counted, today)!.free;
     final SavingsPot(:target, :size, :accumulated, :left) = SavingsLedger.pots(
-      state,
+      counted,
       today,
     ).firstWhere((pot) => pot.itemId == item.id);
 

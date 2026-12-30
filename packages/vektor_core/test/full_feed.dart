@@ -17,6 +17,16 @@ Map<String, Object?> fullFeed() => {
         'source': 'statement',
         'asOf': '2026-12-20T22:59:59.000Z',
         'holds': _eur(-10000),
+        'besides': _eur(-4000),
+      },
+    ],
+    'archivedBalances': [
+      {
+        'accountId': _id,
+        'available': _eur(12000),
+        'source': 'manual',
+        'asOf': '2026-12-20T10:00:00.000Z',
+        'holds': _eur(0),
       },
     ],
     'reviewCount': 2,

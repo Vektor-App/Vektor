@@ -8,6 +8,7 @@ class Account {
     required this.type,
     required this.isPrimary,
     required this.isArchived,
+    this.archivedAt,
   });
 
   /// Throws a [FormatException] if the row cannot be read.
@@ -25,6 +26,10 @@ class Account {
         type: AccountType.values.byName(type),
         isPrimary: json['currency_role'] == CurrencyRole.primary.name,
         isArchived: json['status'] == 'archived',
+        archivedAt: switch (json['archived_at']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
       ),
     _ => throw const FormatException('Not an account'),
   };
@@ -36,4 +41,7 @@ class Account {
   /// In the primary currency.
   final bool isPrimary;
   final bool isArchived;
+
+  /// Null while it is not.
+  final DateTime? archivedAt;
 }

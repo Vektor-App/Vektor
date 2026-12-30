@@ -101,4 +101,32 @@ void main() {
 
     expect(all.map((item) => item.id), [_line]);
   });
+
+  test('an item in the archive is known by its row', () {
+    final entry = readArchivedItem({
+      'id': _rent,
+      'status': 'archived',
+      'archived_at': '2026-12-24T09:00:00.000Z',
+    });
+    final rows = [
+      readPlanVersion(_row(1)),
+      readPlanVersion(_row(2, item: _rent)),
+    ];
+    final [line, rent] = planItemsOf(rows, archived: [entry.key]);
+
+    expect(entry.value, DateTime.utc(2026, 12, 24, 9));
+    expect(line.isArchived, isFalse);
+    expect(rent.id, _rent);
+    expect(rent.isArchived, isTrue);
+    for (final status in ['active', 'paused']) {
+      expect(
+        () => readArchivedItem({
+          'id': _rent,
+          'status': status,
+          'archived_at': null,
+        }),
+        throwsFormatException,
+      );
+    }
+  });
 }

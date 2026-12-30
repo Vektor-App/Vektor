@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:vektor_core/vektor_core.dart';
 
+import '../engine/state_loader.dart';
+import '../store/account_store.dart';
 import '../store/period_store.dart';
 import '../store/scoped_db.dart';
 import '../store/settings_store.dart';
@@ -17,12 +19,28 @@ class ReserveCorrector {
   final RandomSource _random;
 
   Future<void> correct(ScopedDb db) async {
+    // As in `UserState.counted`.
+    final state = await hasArchivedAccounts(db)
+        ? await StateLoader.load(db)
+        : null;
+    final before = state?.purposesBefore ?? const {};
+    final wereForPeople = [
+      for (final MapEntry(:key, :value) in before.entries)
+        if (value is PeopleUnexpected) key,
+    ];
+    final changed = await findChangedExpenses(
+      db,
+      ignored: {
+        ...?state?.ignoredInArchive,
+        ...before.keys.toSet().difference({...wereForPeople}),
+      },
+      forPeople: wereForPeople,
+    );
     var returned = 0;
 
-    for (final (:transactionId, :periodId, :was, :now)
-        in await findChangedExpenses(db)) {
+    for (final (:transactionId, :periodId, :was, :now) in changed) {
       final reserve = await loadReserve(db);
-      final before =
+      final expense =
           was ??
           ClosedExpense(
             transactionId: transactionId,
@@ -33,7 +51,7 @@ class ReserveCorrector {
             covered: 0,
           );
 
-      returned += await _save(db, before, _follow(before, now, reserve));
+      returned += await _save(db, expense, _follow(expense, now, reserve));
     }
 
     if (returned <= 0) return;

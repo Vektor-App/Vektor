@@ -73,6 +73,13 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
   Assignment? get _purpose =>
       widget.transfer?.assignment ?? widget.transaction.assignment;
 
+  @override
+  void didUpdateWidget(BackToReview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.canUndo != oldWidget.canUndo) edited();
+  }
+
   void _handlePressed() {
     final BackToReview(:data, :transaction) = widget;
     final id = data.newCommandId();
@@ -130,7 +137,13 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpace.betweenCards,
           children: [
-            ?_message(isRunning: isRunning, error: error),
+            ?_message(
+              isRunning: isRunning,
+              // The page knows of the archive by now, or the account is back.
+              error: isEdited && error?.code == DomainErrorCode.accountArchived
+                  ? null
+                  : error,
+            ),
             if (canUndo)
               Builder(
                 builder: (context) => SecondaryButton(

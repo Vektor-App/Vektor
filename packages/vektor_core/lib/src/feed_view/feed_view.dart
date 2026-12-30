@@ -95,6 +95,7 @@ class CurrentPeriodView {
     this.kind,
     this.start,
     this.balances = const [],
+    this.archivedBalances = const [],
     this.reviewCount = 0,
     this.everydaySpent,
     this.everydayLeft,
@@ -115,6 +116,9 @@ class CurrentPeriodView {
       balances:
           fields.optional('balances', readList(BalanceView.fromJson)) ??
           const [],
+      archivedBalances:
+          fields.optional('archivedBalances', readList(BalanceView.fromJson)) ??
+          const [],
       reviewCount: fields.optional('reviewCount', readInt) ?? 0,
       everydaySpent: fields.optional('everydaySpent', readTotal),
       everydayLeft: fields.optional('everydayLeft', readTotal),
@@ -132,6 +136,9 @@ class CurrentPeriodView {
 
   /// Of the active accounts in the primary currency.
   final List<BalanceView> balances;
+
+  /// Of the archived ones in the primary currency. They are in no sum.
+  final List<BalanceView> archivedBalances;
 
   /// The items that wait in the "review" queue.
   final int reviewCount;
@@ -159,6 +166,9 @@ class CurrentPeriodView {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
     'balances': [for (final balance in balances) balance.toJson()],
+    'archivedBalances': [
+      for (final balance in archivedBalances) balance.toJson(),
+    ],
     'reviewCount': reviewCount,
     'everydaySpent': ?everydaySpent?.toJson(),
     'everydayLeft': ?everydayLeft?.toJson(),
@@ -178,6 +188,7 @@ class BalanceView {
     required this.source,
     required this.asOf,
     required this.holds,
+    this.besides,
   });
 
   factory BalanceView.fromJson(
@@ -193,6 +204,7 @@ class BalanceView {
       source: fields.required('source', readEnum(BalanceSource.values)),
       asOf: fields.required('asOf', readMoment),
       holds: fields.required('holds', readTotal),
+      besides: fields.optional('besides', readTotal),
     ),
   );
 
@@ -212,6 +224,11 @@ class BalanceView {
   /// already part of [available].
   final Money holds;
 
+  /// How much more than by [available] "can spend" changes when the account goes
+  /// to the archive, or for an archived one, when it is back. Null when it does
+  /// not, also from a server of an older version.
+  final Money? besides;
+
   Map<String, Object?> toJson() => {
     'accountId': accountId,
     'available': available.toJson(),
@@ -219,5 +236,6 @@ class BalanceView {
     'source': source.name,
     'asOf': asOf.toIso8601String(),
     'holds': holds.toJson(),
+    'besides': ?besides?.toJson(),
   };
 }

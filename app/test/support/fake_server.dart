@@ -96,6 +96,9 @@ class FakeServer {
   /// By the id of the account, in minor units.
   final balances = <String, int>{};
 
+  /// When the goals in the archive were archived, by id.
+  final archivedGoals = <String, String>{};
+
   /// The rows of the versions of the plan, in the order in which they were made.
   final planVersions = <Map<String, Object?>>[];
 
@@ -1008,6 +1011,12 @@ class FakeServer {
         for (final row in rows) _upsert('sessions', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in accounts.entries)
           _upsert('accounts', id, row),
+        for (final id in {for (final row in planVersions) row['item_id']})
+          _upsert('plan_items', id! as String, {
+            'id': id,
+            'status': archivedGoals.containsKey(id) ? 'archived' : 'active',
+            'archived_at': archivedGoals[id],
+          }),
         for (final row in planVersions)
           _upsert('plan_versions', row['id']! as String, row),
         for (final row in periods)
@@ -1063,16 +1072,8 @@ class FakeServer {
       rev: _rev,
       computedFor: LocalDate(2026, 12, 24),
       current: CurrentPeriodView(
-        balances: [
-          for (final MapEntry(key: id, value: minor) in balances.entries)
-            BalanceView(
-              accountId: id,
-              available: Money(minor, currency),
-              source: BalanceSource.manual,
-              asOf: DateTime.utc(2026, 12, 24, 9),
-              holds: Money(0, currency),
-            ),
-        ],
+        balances: _balancesOf(currency, isArchived: false),
+        archivedBalances: _balancesOf(currency, isArchived: true),
       ),
       canSpend: canSpendOf([
         CanSpendTerm(
@@ -1080,7 +1081,7 @@ class FakeServer {
           amount: Money(0, currency),
           items: [
             for (final MapEntry(key: id, value: minor) in balances.entries)
-              if (accounts[id]?['type'] == 'everyday')
+              if (accounts[id]?['type'] == 'everyday' && !_isArchived(id))
                 CanSpendItem(id: id, amount: Money(minor, currency)),
           ],
         ),
@@ -1088,6 +1089,50 @@ class FakeServer {
     );
 
     return editFeed?.call(feed) ?? feed;
+  }
+
+  bool _isArchived(String id) => accounts[id]?['status'] == 'archived';
+
+  List<BalanceView> _balancesOf(
+    Currency currency, {
+    required bool isArchived,
+  }) => [
+    for (final MapEntry(key: id, value: minor) in balances.entries)
+      if (_isArchived(id) == isArchived)
+        BalanceView(
+          accountId: id,
+          available: Money(minor, currency),
+          source: BalanceSource.manual,
+          asOf: DateTime.utc(2026, 12, 24, 9),
+          holds: Money(0, currency),
+          besides: switch (besides[id]) {
+            null => null,
+            final minor => Money(minor, currency),
+          },
+        ),
+  ];
+
+  /// See `BalanceView.besides`, by the accounts.
+  final Map<String, int> besides = {};
+
+  /// This device or another one has archived the account [id].
+  void archiveAccount(String id) {
+    accounts[id] = {
+      ...accounts[id]!,
+      'status': 'archived',
+      'archived_at': '2026-12-24T12:00:00.000Z',
+    };
+    for (final row in notificationSources) {
+      if (row['account_id'] == id) row['account_id'] = null;
+    }
+    change();
+  }
+
+  /// This device or another one has archived the goal [id], see [closedGoals].
+  void archiveGoal(String id) {
+    closedGoals.add(id);
+    archivedGoals[id] = '2026-12-24T12:00:00.000Z';
+    change();
   }
 
   /// The rules of `UpdateSettings` for another primary currency.
@@ -1385,7 +1430,20 @@ class FakeServer {
 
         return null;
       case 'archiveGoal':
-        closedGoals.add(payload['goalId']! as String);
+        archiveGoal(payload['goalId']! as String);
+
+        return null;
+      case 'archiveAccount':
+        archiveAccount(payload['accountId']! as String);
+
+        return null;
+      case 'restoreArchived':
+        final id = payload['id']! as String;
+        if (accounts[id] case final account?) {
+          accounts[id] = {...account, 'status': 'active', 'archived_at': null};
+        }
+        closedGoals.remove(id);
+        archivedGoals.remove(id);
         change();
 
         return null;

@@ -65,6 +65,20 @@ SavingsEvent readSavingsEvent(Map<String, Object?> json) => switch (json) {
   _ => throw const FormatException('Not a savings event'),
 };
 
+/// The other side of a transfer of all that was in a goal. Null when it was
+/// released: then it is not set aside any more.
+SavingsEvent? otherSideOf(SavingsEvent move, List<SavingsEvent> events) =>
+    events
+        .where(
+          (event) =>
+              event.transactionId == null &&
+              !event.isOpening &&
+              event.at == move.at &&
+              event.amount == -move.amount &&
+              event.target != move.target,
+        )
+        .firstOrNull;
+
 /// The spends and withdrawals of [events] that still count: each cancellation
 /// takes one of the same amount away.
 List<SavingsEvent> takenOf(

@@ -31,6 +31,7 @@ class CushionFormScreen extends StatefulWidget {
     required this.currency,
     required this.timeZone,
     this.item,
+    this.from,
     this.scope,
     super.key,
   });
@@ -46,6 +47,9 @@ class CushionFormScreen extends StatefulWidget {
   /// The cushion to change, with all its versions. Null: there is none yet.
   final PlanItem? item;
 
+  /// The day that is offered first. Null: that of the next payout.
+  final LocalDate? from;
+
   /// The question what to change, see `ChangeScope`. Null: it was not asked.
   final Scope? scope;
 
@@ -55,7 +59,14 @@ class CushionFormScreen extends StatefulWidget {
 
 class _CushionFormScreenState extends State<CushionFormScreen> {
   late final _was =
-      widget.item?.versions.map((version) => version.data).nonNulls.lastOrNull
+      (switch (widget.from) {
+                final from? => widget.item?.at(from),
+                null => null,
+              } ??
+              widget.item?.versions
+                  .map((version) => version.data)
+                  .nonNulls
+                  .lastOrNull)
           as Cushion?;
   late final _size = _field(_was?.size);
   late final _contribution = switch (widget.scope?.typed.text) {
@@ -105,6 +116,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
         final from = item == null
             ? today
             : _from ??
+                  widget.from ??
                   changeFrom(item, feed?.canSpend.nextExpectedPayout, today);
         final was = item?.at(from) as Cushion? ?? _was;
         final size = AmountField.parse(_size.text, currency);
@@ -256,6 +268,11 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
                   date: null,
                   payouts: payouts,
                   today: today,
+                  isSame: switch (item?.at(from)) {
+                    Cushion(:final size, :final contribution) =>
+                      size == next.size && contribution == next.contribution,
+                    _ => false,
+                  },
                   isCushion: true,
                 ),
           ],

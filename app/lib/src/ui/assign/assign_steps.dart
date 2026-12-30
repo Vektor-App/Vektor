@@ -244,7 +244,7 @@ Future<Assignment?> openWholeSplit(
   subject,
   fromName: accountName(
     AppLocalizations.of(context),
-    subject.shown.accounts,
+    subject.shown.allAccounts,
     subject.debitAccountId!,
   ),
   to: subject.shown.accounts.firstWhere(

@@ -58,6 +58,17 @@ Future<void> archivePlanItem(
   await db.record(Entity.planItems, id, ChangeOp.upsert);
 }
 
+Future<void> restorePlanItem(ScopedDb db, String id) async {
+  await db.query(
+    r'''
+    UPDATE plan_items SET status = 'active', archived_at = NULL
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id],
+  );
+  await db.record(Entity.planItems, id, ChangeOp.upsert);
+}
+
 /// Adds the next version of the item. [was] and [data] are the content before
 /// and after it on [effectiveFrom], null when there is none. [goalDates] is what
 /// it does to the forecast of a goal or of the cushion.

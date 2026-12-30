@@ -449,8 +449,13 @@ typedef ChangedExpense = ({
   int now,
 });
 
-/// First those that have become less.
-Future<List<ChangedExpense>> findChangedExpenses(ScopedDb db) async {
+/// First those that have become less. The [ignored] ones are not expenses "for
+/// people and the unexpected", those [forPeople] are, whatever they are for now.
+Future<List<ChangedExpense>> findChangedExpenses(
+  ScopedDb db, {
+  required Iterable<String> ignored,
+  required Iterable<String> forPeople,
+}) async {
   final rows = await db.query(
     r'''
     WITH expenses AS (
@@ -459,7 +464,8 @@ Future<List<ChangedExpense>> findChangedExpenses(ScopedDb db) async {
       JOIN periods p ON p.user_id = t.user_id
         AND t.occurred_on >= p.start_date AND t.occurred_on < p.end_date
       WHERE t.user_id = $1::uuid AND p.kind = 'regular' AND p.status = 'closed'
-        AND t.assignment->>'type' = 'peopleUnexpected'
+        AND (t.assignment->>'type' = 'peopleUnexpected' OR t.id = ANY($3))
+        AND t.id <> ALL($2)
         AND coalesce(t.remaining, t.amount) < 0
         AND t.deleted_at IS NULL AND t.merged_into IS NULL
         AND t.status <> 'cancelled'
@@ -480,7 +486,11 @@ Future<List<ChangedExpense>> findChangedExpenses(ScopedDb db) async {
     WHERE k.amount IS DISTINCT FROM coalesce(e.amount, 0)
     ORDER BY coalesce(e.amount, 0) - coalesce(k.amount, 0), 1, 2
     ''',
-    [db.userId.value],
+    [
+      db.userId.value,
+      TypedValue(Type.uuidArray, [...ignored]),
+      TypedValue(Type.uuidArray, [...forPeople]),
+    ],
   );
 
   return [

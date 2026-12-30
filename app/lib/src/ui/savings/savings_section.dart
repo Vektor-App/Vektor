@@ -22,6 +22,7 @@ import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import 'above_balance.dart';
+import 'archived_pots_screen.dart';
 import 'cushion_form_screen.dart';
 import 'goal_form_screen.dart';
 import 'pot_card.dart';
@@ -161,6 +162,7 @@ class SavingsSection extends StatelessWidget {
         ),
     ];
     final hasCushion = planItemOf<Cushion>(items, today) != null;
+    final archived = items.where((item) => item.isArchived).length;
     final rows = [
       if (hasAccount && feed != null && !hasCushion)
         Entry(
@@ -194,6 +196,18 @@ class SavingsSection extends StatelessWidget {
           ].join(', '),
           onTap: () => open(
             RulesScreen(data: data, currency: currency, timeZone: timeZone),
+          ),
+        ),
+      if (archived > 0)
+        Entry(
+          title: texts.archive,
+          text: texts.potsCount(archived),
+          onTap: () => open(
+            ArchivedPotsScreen(
+              data: data,
+              currency: currency,
+              timeZone: timeZone,
+            ),
           ),
         ),
     ];

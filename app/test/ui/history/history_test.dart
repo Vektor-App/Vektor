@@ -1068,8 +1068,8 @@ void main() {
     await choose(app, 'Card', 'Cash');
 
     await archive(app, cash);
+    await app.waitFor(find.text('This account was deleted or archived.'));
     expect(find.text('Cash'), findsOneWidget);
-    expect(find.text('This account was deleted or archived.'), findsOneWidget);
     expect(app.canSubmit, isFalse);
     await choose(app, 'Cash', 'Pillow');
     await app.tap(find.text('Save'));

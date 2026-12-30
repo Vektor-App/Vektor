@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:test/test.dart';
+import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/migrator.dart';
@@ -343,9 +344,13 @@ class _Household {
       :payouts,
     ) = SyncBatch.fromJson(reply.json)
         .feed!;
-    num on(String id) => _eur(
-      current.balances.singleWhere((view) => view.accountId == id).available,
-    );
+    // Null: it is in the archive.
+    num? on(String id) => switch (current.balances
+        .where((view) => view.accountId == id)
+        .firstOrNull) {
+      final view? => _eur(view.available),
+      null => null,
+    };
     SavingsView of(String id) =>
         savings.singleWhere((view) => view.itemId == id);
     final events = canSpend.terms
@@ -420,6 +425,16 @@ class _Household {
     'SELECT p::text FROM periods p JOIN users u ON u.id = p.user_id '
     "WHERE p.status = 'closed' AND u.login = '$login' ORDER BY p.id",
   );
+}
+
+/// The same ids for the same step, however many were given before it.
+class _IdsOfStep extends RandomSource {
+  var _ids = SeededRandomSource(1);
+
+  void begin(int step) => _ids = SeededRandomSource(1000 + step);
+
+  @override
+  List<int> bytes(int n) => _ids.bytes(n);
 }
 
 void main() {
@@ -1049,6 +1064,171 @@ void main() {
 
       expect(changed(before, await home.numbers()), isEmpty);
     });
+  });
+
+  group('S-26c: the expenses for people of closed periods, on an account that '
+      'goes to the archive and back,', () {
+    /// Those of the reserve and of the open period.
+    Future<Numbers> counted() async =>
+        (await home.numbers())
+          ..removeWhere((name, _) => name == 'cash' || name == 'review');
+
+    /// The same corrections of up to [most] euros, with or without the archive.
+    /// Gives the numbers after them, before all is again as it was, and in
+    /// "whole" the reserve with what was covered.
+    Future<Numbers> play(
+      int seed, {
+      required int most,
+      required bool isArchived,
+      _IdsOfStep? ids,
+    }) async {
+      final random = Random(seed);
+      home.given = 1 + random.nextInt(most);
+      await live([home]);
+      const days = ['2027-01-20', '2027-02-14', '2027-02-16', '2027-02-19'];
+      Future<(String, int, String, bool)> spend({String? on}) async {
+        final euros = 1 + random.nextInt(most);
+        final day = days[random.nextInt(days.length)];
+        final isOnCash = random.nextBool() && on == null;
+
+        return (
+          await home.record(
+            -euros,
+            on: isOnCash ? home.cash : home.card,
+            at: '${day}T11:00:00Z',
+            purpose: _people,
+          ),
+          euros,
+          day,
+          isOnCash,
+        );
+      }
+
+      final expenses = [for (var i = 0; i < 6; i++) await spend()];
+      final late = <String>[];
+      go('2027-03-15T12:00:00Z');
+      await home.pay('2027-03-15');
+      final before = await home.numbers();
+      final closed = await home.closedPeriods();
+      var isAway = false;
+
+      Future<void> move() async {
+        if (isArchived) {
+          await home.send(
+            isAway ? 'restoreArchived' : 'archiveAccount',
+            isAway
+                ? {'kind': 'account', 'id': home.cash}
+                : {'accountId': home.cash, 'balanceConfirmed': true},
+          );
+        }
+
+        isAway = !isAway;
+      }
+
+      for (var step = 0; step < 30; step++) {
+        ids?.begin(step);
+        final (id, _, _, isOnCash) = expenses[random.nextInt(expenses.length)];
+
+        switch (random.nextInt(7)) {
+          case 0 || 1:
+            await move();
+          case 2 || 3:
+            final was = await counted();
+            await home.send('assign', {
+              'transactionId': id,
+              'assignment': random.nextBool() ? _largeOther : _people,
+            });
+
+            if (isArchived && isAway && isOnCash) {
+              expect(changed(was, await counted()), isEmpty);
+            }
+          case 4:
+            await home.corrected(
+              (id, null),
+              {'date': days[random.nextInt(days.length)]},
+            );
+          case 5 when late.isNotEmpty:
+            await home.corrected((late.removeLast(), null));
+          case 5:
+            late.add((await spend(on: home.card)).$1);
+          default:
+            await home.corrected((id, null), to(-(1 + random.nextInt(most))));
+        }
+      }
+
+      if (isAway) await move();
+      final [[whole]] = await server.rows('''
+        SELECT ((SELECT coalesce(sum(amount), 0) FROM reserve_entries) + sum(covered + (
+          SELECT coalesce(sum((part->>1)::bigint), 0)
+          FROM jsonb_array_elements(added) part
+        )))::bigint FROM covered_expenses
+      ''');
+      final after = {...await home.numbers(), 'whole': whole};
+      ids?.begin(100);
+
+      for (final id in late) {
+        await home.corrected((id, null));
+      }
+
+      for (final (id, euros, day, _) in expenses..shuffle(random)) {
+        await home.corrected((id, null), {...to(-euros), 'date': day});
+        await home.send('assign', {'transactionId': id, 'assignment': _people});
+      }
+
+      expect(await home.closedPeriods(), closed);
+
+      expect(changed(before, await home.numbers()), isEmpty);
+
+      return after;
+    }
+
+    for (var seed = 1; seed <= 6; seed++) {
+      test('are the same when all is as before again (seed $seed)', () async {
+        await play(seed, most: 700, isArchived: true);
+      });
+    }
+
+    // Who gets the last of a reserve depends on the order: here is enough.
+    for (var seed = 1; seed <= 4; seed++) {
+      test('are as without the archive (seed $seed)', () async {
+        final start = server.clock.now();
+        final after = await play(seed, most: 40, isArchived: true);
+        expect(after['reserve'], greaterThan(0));
+
+        server.clock.advance(start.difference(server.clock.now()));
+        home = _Household(server, 'boris');
+        final other = await play(seed, most: 40, isArchived: false);
+        expect(changed(other, after)..remove('whole'), isEmpty);
+      });
+    }
+
+    // Here it is not enough: the archive gives a part back later, so another
+    // expense can have it. The sum finds an entry of the reserve that is missing
+    // or too much, but not what an expense has kept that it should give back.
+    for (var seed = 1; seed <= 6; seed++) {
+      test(
+        'share the same money as without the archive (seed $seed)',
+        () async {
+          Future<Object?> shared({required bool isArchived}) async {
+            final ids = _IdsOfStep();
+            server = await AuthHarness.start(random: ids);
+            home = _Household(server, 'anna');
+
+            return (await play(
+              seed,
+              most: 700,
+              isArchived: isArchived,
+              ids: ids,
+            ))['whole'];
+          }
+
+          expect(
+            await shared(isArchived: true),
+            await shared(isArchived: false),
+          );
+        },
+      );
+    }
   });
 
   group('016: what closed periods have covered before the migration is', () {

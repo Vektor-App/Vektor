@@ -151,7 +151,7 @@ class _ReplaceTransactionScreenState extends State<ReplaceTransactionScreen> {
                   if (expenseText(
                         context,
                         inflow,
-                        shown.accounts,
+                        shown.allAccounts,
                         now: shown.now,
                         timeZone: timeZone,
                       )

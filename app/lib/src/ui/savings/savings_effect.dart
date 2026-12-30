@@ -48,6 +48,7 @@ class SavingsEffect extends StatelessWidget {
     required this.payouts,
     required this.today,
     this.was,
+    this.isSame = false,
     this.isCushion = false,
     super.key,
   });
@@ -63,13 +64,21 @@ class SavingsEffect extends StatelessWidget {
 
   /// The contribution without the change.
   final Money? was;
+
+  /// The change leaves the contributions as they are, only the name or the
+  /// account is another one: nothing begins.
+  final bool isSame;
   final bool isCushion;
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final (:dates, :isNow) = payouts;
-    final first = isNow ? texts.potEffectNow : texts.potEffectLater;
+    final first = isSame
+        ? null
+        : isNow
+        ? texts.potEffectNow
+        : texts.potEffectLater;
     final contribution = this.contribution;
     final date = this.date;
     if (missing.minor <= 0) {
@@ -112,11 +121,11 @@ class SavingsEffect extends StatelessWidget {
       title: isCushion
           ? texts.cushionEffectFull(day)
           : texts.potEffectReached(day),
-      text: '${texts.potEffectIf} $first',
+      text: [texts.potEffectIf, ?first].join(' '),
     );
   }
 
-  Widget _block({required String title, required String text}) => WarningBlock(
+  Widget _block({required String title, required String? text}) => WarningBlock(
     tone: Tone.info,
     icon: Icons.flag_outlined,
     title: title,

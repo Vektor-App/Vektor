@@ -85,6 +85,7 @@ abstract final class ProvisionalFeed {
         kind: current.kind,
         start: current.start,
         balances: [...balances.values],
+        archivedBalances: current.archivedBalances,
         reviewCount: current.reviewCount,
         everydaySpent: current.everydaySpent,
         everydayLeft: current.everydayLeft,
@@ -170,6 +171,7 @@ abstract final class ProvisionalFeed {
           : isReplacing
           ? balance.holds - amount
           : balance.holds,
+      besides: balance.besides,
     );
   }
 
@@ -188,6 +190,7 @@ abstract final class ProvisionalFeed {
       source: source,
       asOf: at,
       holds: balance.holds,
+      besides: balance.besides,
     );
   }
 

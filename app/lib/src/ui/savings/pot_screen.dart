@@ -38,6 +38,7 @@ class PotScreen extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.itemId,
+    this.from,
     super.key,
   });
 
@@ -49,6 +50,10 @@ class PotScreen extends StatelessWidget {
   /// Of the user.
   final String timeZone;
   final String itemId;
+
+  /// The day that a change of the plan begins with. Null: that of the next
+  /// payout.
+  final LocalDate? from;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
@@ -117,6 +122,7 @@ class PotScreen extends StatelessWidget {
             currency: currency,
             timeZone: timeZone,
             item: item,
+            from: from,
             scope: scope,
           )
         : GoalFormScreen(
@@ -127,6 +133,7 @@ class PotScreen extends StatelessWidget {
             kind: kind,
             date: date,
             isAmountFirst: isAmountFirst,
+            from: from,
             scope: scope,
           );
     void open(Widget screen) =>
@@ -263,7 +270,6 @@ class PotScreen extends StatelessWidget {
             timeZone: timeZone,
             itemId: itemId,
             target: view.target,
-            isEmpty: !hasMoney,
             isOffline: isOffline,
           ),
       ],
@@ -291,6 +297,7 @@ class PotScreen extends StatelessWidget {
           timeZone: timeZone,
           target: view.target,
           shown: shown,
+          items: items,
         ),
       ],
     );

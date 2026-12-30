@@ -28,6 +28,7 @@ class PotHistory extends StatelessWidget {
     required this.timeZone,
     required this.target,
     required this.shown,
+    required this.items,
     super.key,
   });
 
@@ -40,6 +41,9 @@ class PotHistory extends StatelessWidget {
   final String timeZone;
   final SavingsTarget target;
   final FeedData shown;
+
+  /// Of every kind.
+  final List<PlanItem> items;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
@@ -69,6 +73,7 @@ class PotHistory extends StatelessWidget {
                     context,
                     event,
                     byId[event.transactionId],
+                    otherSide: otherSideOf(event, events.data!),
                     counts: taken.contains(event),
                   ),
                   spent: target.itemId != null && taken.contains(event)
@@ -133,11 +138,12 @@ class PotHistory extends StatelessWidget {
       '${minor > 0 ? '+' : ''}${moneyText(context, Money(minor, currency))}';
 
   /// [transaction] is what the money was spent on. A spend that does not [counts]
-  /// was cancelled.
+  /// was cancelled. [otherSide]: where all the money of a goal went, or came from.
   RoadEvent _ofEvent(
     BuildContext context,
     SavingsEvent event,
     AccountTransaction? transaction, {
+    required SavingsEvent? otherSide,
     required bool counts,
   }) {
     final texts = AppLocalizations.of(context);
@@ -149,7 +155,7 @@ class PotHistory extends StatelessWidget {
         title: event.isOpening
             ? texts.potOpeningAmount
             : !event.isCancel
-            ? texts.potOtherChange
+            ? _moveText(texts, event, otherSide)
             : target.itemId == null
             ? texts.withdrawalCancelled
             : texts.potBack,
@@ -220,6 +226,23 @@ class PotHistory extends StatelessWidget {
     );
   }
 
+  String _moveText(
+    AppLocalizations texts,
+    SavingsEvent event,
+    SavingsEvent? otherSide,
+  ) {
+    if (otherSide == null) return texts.potReleased;
+
+    final (from, to) = event.amount < 0
+        ? (event, otherSide)
+        : (otherSide, event);
+
+    return texts.potMoved(
+      targetName(texts, items, from.target),
+      targetName(texts, items, to.target),
+    );
+  }
+
   /// Null when nothing of it is for the [target], and while this device does
   /// not have its transactions.
   ({DateTime at, RoadEvent event, int spent})? _ofTransfer(
@@ -261,7 +284,9 @@ class PotHistory extends StatelessWidget {
             ? originOf(transfer) == null
                   ? texts.splitAside
                   : texts.potTransfer
-            : texts.potTransferFrom(accountName(texts, shown.accounts, from)),
+            : texts.potTransferFrom(
+                accountName(texts, shown.allAccounts, from),
+              ),
         time: day,
         value: _signed(context, part.amount.minor),
         action: TextButton(

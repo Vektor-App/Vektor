@@ -7,6 +7,7 @@ import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../accounts/restore_first.dart';
 import '../app_card.dart';
 import '../assign/assign_screen.dart';
 import '../assign/assign_subject.dart';
@@ -178,6 +179,7 @@ class TransactionScreen extends StatelessWidget {
                   _ => null,
                 };
                 final isPayout = transaction.assignment is Payout;
+                final payer = archivedPayer(transaction, shown.feed, accounts);
                 final sidesAreHeld =
                     transaction.isHold || (otherSide?.isHold ?? false);
                 final isOpenPayout =
@@ -331,7 +333,13 @@ class TransactionScreen extends StatelessWidget {
                       savings: shown.feed?.savings,
                       isOffline: shown.offlineSince != null,
                     ),
-                    if (transfers.hasData && !isClosed)
+                    if (payer != null)
+                      RestoreFirst(
+                        data: data,
+                        account: payer,
+                        isOffline: shown.offlineSince != null,
+                      ),
+                    if (transfers.hasData && !isClosed && payer == null)
                       _ChangePurpose(
                         data: data,
                         subject: (items) => AssignSubject(
@@ -362,6 +370,7 @@ class TransactionScreen extends StatelessWidget {
                             transaction.isTransfer && waitingItem != null,
                         canUndo:
                             !isClosed &&
+                            payer == null &&
                             canUndoReview(transaction, transfer) &&
                             (wasInReview ||
                                 canCancel(

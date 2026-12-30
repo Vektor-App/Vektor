@@ -235,7 +235,7 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
             else
               PaymentExpense(
                 transaction: inflow,
-                accounts: shown.accounts,
+                accounts: shown.allAccounts,
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,

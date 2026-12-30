@@ -560,7 +560,7 @@ Future<Assignment?> openSpend(
           accountId: accountId,
           accountName: accountName(
             AppLocalizations.of(context),
-            shown.accounts,
+            shown.allAccounts,
             accountId,
           ),
           day: debit.occurredOn,
@@ -577,7 +577,9 @@ Future<Assignment?> openSpend(
       ),
     ),
   );
-  if (saved != null) await offerClosing(navigator, data, saved.assignment);
+  if (saved != null) {
+    await offerClosing(navigator, data, saved.assignment, timeZone: timeZone);
+  }
 
   return saved?.assignment;
 }

@@ -458,6 +458,64 @@ void main() {
       expect(became('80.00', '50.00'), findsOneWidget);
     });
 
+    testApp('of an expense that was named when its account was in the archive '
+        'changes nothing for the event', (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final gift = app.server.addPlanVersion(
+        YearlyEvent(
+          name: 'Gifts',
+          amount: euros(150),
+          date: LocalDate(2026, 12, 25),
+          repeats: true,
+        ),
+      );
+      final event = EventSpend(gift).toJson();
+      for (final (minor, at) in [(-3000, '13:00'), (-5000, '11:00')]) {
+        final id = app.server.addTransaction(
+          card,
+          minor,
+          columns: {'assignment': event},
+        );
+        app.server
+          ..correct(id, 'assignment', null, event)
+          ..transactionHistory.last['at'] = '2026-12-24T$at:00.000Z';
+      }
+      app.server.change();
+      await app.tap(find.widgetWithText(AccountLink, 'Card'));
+      await app.waitFor(find.byType(TransactionLine));
+      app.server.archiveAccount(card);
+      await app.waitFor(find.text('Not part of any calculation'));
+
+      for (final (amount, isCounted) in [('-30.00', false), ('-50.00', true)]) {
+        await app.tap(find.widgetWithText(TransactionLine, amount));
+        await app.waitFor(find.byType(TransactionScreen));
+        await app.waitFor(find.text('Delete'));
+        await app.tap(find.text('Delete'));
+        await app.waitFor(find.byType(DeleteTransactionScreen));
+        await app.waitFor(find.text('Keep'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Gifts: spent'),
+          isCounted ? findsOneWidget : findsNothing,
+        );
+        await app.tap(find.text('Keep'));
+        await tester.pumpAndSettle();
+
+        await app.tap(find.text('Edit'));
+        await app.waitFor(find.byType(EditTransactionScreen));
+        await app.waitFor(find.text('Save'));
+        await enter(app, '20');
+        expect(
+          find.text('Gifts: spent'),
+          isCounted ? findsOneWidget : findsNothing,
+        );
+        await app.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await app.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+      }
+    });
+
     testApp('of one for people gives the reserve and the line back', (
       tester,
       app,
@@ -797,6 +855,138 @@ void main() {
         findsOneWidget,
       );
       expect(button, findsNothing);
+    });
+
+    testApp('S-26c: on an archived account counts when that is back', (
+      tester,
+      app,
+    ) async {
+      const later =
+          'The account is in the archive: the answer counts when it is '
+          'restored';
+      final ids = await openPlan(
+        app,
+        reserve: ReserveView(
+          accountId: '00000000-0000-4000-b000-000000000009',
+          amount: euros(120),
+          line: euros(180),
+          lineLeft: euros(150),
+          expenses: [
+            CoveredExpense(
+              transactionId: '00000000-0000-4000-b000-000000000000',
+              byLine: euros(30),
+              byReserve: euros(0),
+            ),
+          ],
+        ),
+      );
+      app.server.addTransaction(
+        ids.card,
+        -3000,
+        columns: {'assignment': const PeopleUnexpected().toJson()},
+      );
+      await openPage(app, '-30.00');
+      await openCancel(app);
+      expect(became('150.00', '180.00'), findsOneWidget);
+      expect(find.text(later), findsNothing);
+
+      app.server.archiveAccount(ids.card);
+      await app.waitFor(find.text(later));
+      expect(became('150.00', '180.00'), findsNothing);
+      await app.submit();
+      await app.waitFor(find.text('The assignment is cancelled'));
+      expect(find.textContaining('$later. '), findsOneWidget);
+      expect(find.textContaining('the reserve any more'), findsNothing);
+    });
+
+    /// The expense has paid a payment of this period.
+    Future<String> openPaid(AppHarness app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final server = app.server;
+      final rent = server.addPlanVersion(
+        MandatoryPayment(
+          name: 'Rent',
+          amount: euros(30),
+          frequency: const EveryPeriod(20),
+          accountId: card,
+        ),
+      );
+      final day = LocalDate(2026, 12, 20);
+      final paid = server.addTransaction(
+        card,
+        -3000,
+        columns: {'assignment': PaymentPaid(rent, day).toJson()},
+      );
+      server
+        ..addMark(
+          ItemRef(rent, day),
+          'paid',
+          periodId: server.addOpenPeriod('2026-12-15'),
+        )
+        ..editFeed = (feed) => withPayments(feed, [
+          PaymentView(
+            itemId: rent,
+            occurrence: day,
+            amount: euros(30),
+            mark: PaymentMark.paid,
+            transactionId: paid,
+          ),
+        ]);
+      await openPage(app, '-30.00');
+
+      return card;
+    }
+
+    testApp('of a payment waits until the account is out of the archive', (
+      tester,
+      app,
+    ) async {
+      final card = await openPaid(app);
+      final change = find.text('Change what it was');
+      expect(button, findsOneWidget);
+      expect(change, findsOneWidget);
+
+      app.server.archiveAccount(card);
+      await app.waitFor(find.text('Restore the account first'));
+      expect(button, findsNothing);
+      expect(change, findsNothing);
+      expect(find.text('Delete'), findsOneWidget);
+
+      await app.tap(find.text('Restore the account'));
+      await app.waitFor(find.text('The account is back. Check its balance'));
+      await app.waitUntil(
+        () => find.text('Restore the account first').evaluate().isEmpty,
+      );
+      expect(app.server.applied.single['type'], 'restoreArchived');
+      expect(button, findsOneWidget);
+      expect(change, findsOneWidget);
+    });
+
+    testApp('of a payment says so, also when it is asked already', (
+      tester,
+      app,
+    ) async {
+      final card = await openPaid(app);
+      await openCancel(app);
+      app.server.commandRefusal = ('accountArchived', {'accountId': card});
+      await app.submit();
+      await app.waitFor(find.text('Restore the account first'));
+
+      app.server
+        ..commandRefusal = null
+        ..archiveAccount(card);
+      await app.waitFor(find.text('Restore the account'));
+      expect(
+        find.text('Rent: the payment will be unpaid again.'),
+        findsNothing,
+      );
+      expect(app.canSubmit, isFalse);
+
+      await app.tap(find.text('Restore the account'));
+      await app.waitFor(find.text('Rent: the payment will be unpaid again.'));
+      await app.submit();
+      await app.waitFor(find.byType(TransactionScreen));
+      expect(app.server.applied.last['type'], 'unassign');
     });
 
     testApp('is not offered for everyday', (tester, app) async {

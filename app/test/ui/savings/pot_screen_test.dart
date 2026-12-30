@@ -489,27 +489,24 @@ void main() {
     await app.waitFor(find.text('Delete the cushion?'));
   });
 
-  testApp('a pot that was changed says to undo the changes first', (
+  testApp('a cushion that was changed says to undo the changes first', (
     tester,
     app,
   ) async {
     final ids = add(app);
     app.server.addPlanVersion(
-      Goal(
-        name: 'Laptop',
+      Cushion(
         accountId: ids.pillow,
-        kind: GoalKind.asap,
-        target: euros(1000),
-        contribution: euros(100),
+        size: euros(3500),
+        contribution: euros(250),
       ),
-      itemId: ids.laptop,
+      itemId: ids.cushion,
       reason: 'Dearer',
     );
     await openSavings(app);
-    await openPot(app, 'Laptop');
+    await openPot(app, 'Emergency cushion');
 
-    expect(find.text('Delete the savings pot'), findsNothing);
-    expect(find.textContaining('cannot be deleted'), findsNothing);
+    expect(find.text('Delete the cushion'), findsNothing);
     expect(
       find.text('To delete this, first undo its changes in the plan history.'),
       findsOneWidget,
@@ -518,45 +515,24 @@ void main() {
     await app.waitFor(find.byType(PlanHistoryScreen));
   });
 
-  testApp('a pot with transfers says that it cannot be deleted yet', (
+  testApp('AC-153: a cushion with money movements has no way out', (
     tester,
     app,
   ) async {
     final ids = add(app);
     transfer(app, ids);
     await openSavings(app);
-
-    for (final name in ['Laptop', 'Emergency cushion']) {
-      await openPot(app, name);
-      expect(
-        find.text(
-          'This cannot be deleted yet, and its opening amount cannot be '
-          'corrected. It will come later.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Only an empty savings pot can be closed for now.'),
-        name == 'Laptop' ? findsOneWidget : findsNothing,
-      );
-      expect(find.text('Close the savings pot'), findsNothing);
-      expect(find.textContaining('Delete the'), findsNothing);
-      await app.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-    }
-  });
-
-  testApp('an empty cushion cannot be closed', (tester, app) async {
-    final ids = add(app);
-    transfer(app, ids);
-    app.server.editFeed = (feed) => withSavings(withForecast(feed), [
-      savingsOf(ids.cushion, ids.pillow, isCushion: true, accumulated: 0),
-    ]);
-    await openSavings(app);
     await openPot(app, 'Emergency cushion');
-    await app.waitFor(find.textContaining('This cannot be deleted yet'));
 
-    expect(find.text('Close the savings pot'), findsNothing);
+    expect(
+      find.text(
+        'The cushion cannot be deleted once money has come to it or gone out '
+        'of it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Archive the savings pot'), findsNothing);
+    expect(find.textContaining('Delete the'), findsNothing);
   });
 
   testApp('the refusal of a change says why', (tester, app) async {

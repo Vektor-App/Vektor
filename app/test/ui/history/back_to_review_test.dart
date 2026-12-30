@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/history/cancel_assignment_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/forecast.dart';
 import '../entry/entry_support.dart';
 
 const _command = 'POST /v1/commands';
@@ -216,4 +218,71 @@ void main() {
     );
     expect(tester.widget<TextButton>(button).enabled, isTrue);
   });
+
+  for (final wasInReview in [true, false]) {
+    testApp('UC-25: a refusal for an account that another device has archived '
+        'goes when that is known here, '
+        '${wasInReview ? 'back to review' : 'cancel assignment'}', (
+      tester,
+      app,
+    ) async {
+      final sync = Completer<void>();
+      final day = LocalDate(2026, 12, 20);
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final rent = app.server.addPlanVersion(
+        MandatoryPayment(
+          name: 'Rent',
+          amount: euros(240),
+          frequency: const EveryPeriod(20),
+          accountId: card,
+        ),
+      );
+      final id = app.server.addTransaction(
+        card,
+        -24000,
+        columns: {'assignment': PaymentPaid(rent, day).toJson()},
+      );
+      if (wasInReview) {
+        app.server
+          ..addToReview(id)
+          ..review(id, PaymentPaid(rent, day));
+      }
+      app.server.editFeed = (feed) => withPayments(feed, [
+        PaymentView(
+          itemId: rent,
+          occurrence: day,
+          amount: euros(240),
+          mark: PaymentMark.paid,
+          transactionId: id,
+        ),
+      ]);
+      await open(app);
+      final cancel = find.text('Cancel assignment');
+      final first = find.text('Restore the account first');
+      final restore = find.text('Restore the account');
+
+      if (!wasInReview) {
+        await app.tap(cancel);
+        await app.waitFor(find.byType(CancelAssignmentScreen));
+      }
+      app.server
+        ..syncHeld = sync.future
+        ..commandRefusal = ('accountArchived', {'accountId': card});
+      await app.tap(wasInReview ? button : cancel.last);
+      await app.waitFor(find.byType(RefusalBlock));
+      expect(first, findsOneWidget);
+
+      app.server
+        ..commandRefusal = null
+        ..archiveAccount(card);
+      sync.complete();
+      await app.waitFor(restore);
+      expect(find.byType(RefusalBlock), findsNothing);
+
+      await app.tap(restore);
+      await app.waitUntil(() => first.evaluate().isEmpty);
+      await app.tap(wasInReview ? button : cancel.last);
+      await app.waitUntil(() => app.server.applied.last['type'] == 'unassign');
+    });
+  }
 }

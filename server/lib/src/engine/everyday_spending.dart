@@ -24,7 +24,9 @@ abstract final class EverydaySpending {
         for (final item in state.reviewItems) item.transactionId,
     };
 
-    return state.everydayAccounts
+    // What was spent from one before it was archived is spent.
+    return state.accounts
+        .where((account) => account.type == AccountType.everyday)
         .map((account) => _ofAccount(state, account.id, start, end, waiting))
         .fold(Money(0, state.currency), (sum, spent) => sum + spent);
   }

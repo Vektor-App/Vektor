@@ -45,6 +45,11 @@ class RefusalBlock extends StatelessWidget {
         texts.alreadyReviewed,
         texts.alreadyReviewedText,
       ),
+      DomainErrorCode.accountArchived => (
+        Tone.bad,
+        texts.paidArchived,
+        texts.paidArchivedText,
+      ),
       DomainErrorCode.goalDateInPast => (Tone.bad, texts.potDatePassed, null),
       DomainErrorCode.needsSavingsAccount => (
         Tone.bad,

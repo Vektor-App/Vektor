@@ -54,7 +54,8 @@ class FeedBuilder {
     return feed;
   }
 
-  static FeedView build(UserState state, DateTime now) {
+  static FeedView build(UserState all, DateTime now) {
+    final state = all.counted;
     final period = state.openPeriod;
     final today = state.timeZone.dateOf(now);
     final canSpend = CanSpendCalculator.compute(state, now);
@@ -74,19 +75,8 @@ class FeedBuilder {
       current: CurrentPeriodView(
         kind: period?.kind,
         start: period?.start,
-        balances: [
-          for (final account in state.activeAccounts)
-            if (BalanceCalculator.current(state, account.id)
-                case final balance?)
-              BalanceView(
-                accountId: account.id,
-                available: balance.available,
-                posted: balance.posted,
-                source: balance.source,
-                asOf: balance.asOf,
-                holds: balance.holds,
-              ),
-        ],
+        balances: _balances(all, canSpend, now, isActive: true),
+        archivedBalances: _balances(all, canSpend, now, isActive: false),
         reviewCount: state.reviewItems.length,
         everydaySpent: period == null
             ? null
@@ -137,6 +127,51 @@ class FeedBuilder {
       ],
       hints: Hints.compute(state, today),
     );
+  }
+
+  static List<BalanceView> _balances(
+    UserState state,
+    CanSpendView canSpend,
+    DateTime now, {
+    required bool isActive,
+  }) => [
+    for (final account in state.accounts)
+      if (account.isActive == isActive)
+        if (BalanceCalculator.current(state, account.id) case final balance?)
+          BalanceView(
+            accountId: account.id,
+            available: balance.available,
+            posted: balance.posted,
+            source: balance.source,
+            asOf: balance.asOf,
+            holds: balance.holds,
+            besides: _besides(state, account, balance.available, canSpend, now),
+          ),
+  ];
+
+  /// How much more than by the [balance] of [account] "can spend" changes when
+  /// it goes to the archive, or comes back: by its holds and by what was said
+  /// there. Null when it does not.
+  static Money? _besides(
+    UserState state,
+    Account account,
+    Money balance,
+    CanSpendView canSpend,
+    DateTime now,
+  ) {
+    final other = state.withOther(account);
+    if (other == null) return null;
+
+    final change =
+        CanSpendCalculator.compute(other.counted, now).untilPayout -
+        canSpend.untilPayout;
+    final besides = account.type != AccountType.everyday
+        ? change
+        : account.isActive
+        ? change + balance
+        : change - balance;
+
+    return besides.minor == 0 ? null : besides;
   }
 
   static bool _isSilent(NotificationSource source, DateTime now) =>

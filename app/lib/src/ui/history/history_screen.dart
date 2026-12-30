@@ -8,6 +8,8 @@ import '../../local/duplicate.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../accounts/archive_text.dart';
+import '../accounts/restore_button.dart';
 import '../app_card.dart';
 import '../day_text.dart';
 import '../empty_state.dart';
@@ -165,13 +167,21 @@ class HistoryScreen extends StatelessWidget {
       ),
     );
 
+    final archived = isActive
+        ? null
+        : accounts.firstWhere((other) => other.id == account.id);
+    final lastBalance = archived == null
+        ? null
+        : lastBalanceOf(archived, shown.feed);
     final top = [
       BackHeader(
         title: account.name,
-        subtitle: switch (account.type) {
-          AccountType.everyday => texts.accountEverydayNote,
-          AccountType.savings => texts.accountSavingsNote,
-        },
+        subtitle: archived != null
+            ? archivedOn(context, archived.archivedAt, shown.now, timeZone)
+            : switch (account.type) {
+                AccountType.everyday => texts.accountEverydayNote,
+                AccountType.savings => texts.accountSavingsNote,
+              },
       ),
       if (shown.offlineSince != null) OfflineMark(shown: shown),
       ?joinedNotes(
@@ -181,12 +191,29 @@ class HistoryScreen extends StatelessWidget {
         accounts: accounts,
         all: all,
       ),
-      if (!isActive)
+      if (archived != null) ...[
         WarningBlock(
           tone: Tone.info,
           title: texts.historyArchived,
-          text: texts.historyArchivedText,
+          text: lastBalance == null
+              ? texts.historyArchivedText
+              : texts.historyArchivedBalance(
+                  moneyText(context, lastBalance.available),
+                ),
         ),
+        for (final line in restoreEffect(context, archived, lastBalance))
+          Text(line),
+        RestoreButton(
+          data: data,
+          kind: ArchivedKind.account,
+          id: archived.id,
+          name: archived.name,
+          label: texts.accountRestore,
+          done: texts.accountRestored,
+          isOffline: shown.offlineSince != null,
+        ),
+        if (shown.offlineSince != null) ButtonNote(texts.connectionNeeded),
+      ],
       if (shown.feed == null)
         NoFeedBlock(
           isUnreadable: shown.isUnreadable,

@@ -42,6 +42,9 @@ class Sessions extends ReplicaTable {}
 class Accounts extends ReplicaTable {}
 
 @UseRowClass(ReplicaRow)
+class PlanItems extends ReplicaTable {}
+
+@UseRowClass(ReplicaRow)
 class PlanVersions extends ReplicaTable {}
 
 @UseRowClass(ReplicaRow)
@@ -214,6 +217,7 @@ const _start = (rev: 0, lastSyncAt: null);
     Users,
     Sessions,
     Accounts,
+    PlanItems,
     PlanVersions,
     Transactions,
     TransactionHistory,
@@ -283,6 +287,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       users,
       sessions,
       accounts,
+      planItems,
       planVersions,
       transactions,
       transactionHistory,
@@ -313,7 +318,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

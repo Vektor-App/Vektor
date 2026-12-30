@@ -39,6 +39,7 @@ enum DomainErrorCode {
   accountInUse,
   balanceNotZero,
   savingsUsed,
+  accountArchived,
 
   // Only on the client.
   connectionNeeded,

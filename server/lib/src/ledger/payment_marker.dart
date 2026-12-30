@@ -80,7 +80,9 @@ class PaymentMarker {
       return null;
     }
 
-    final isSame = old?.kind.name == mark.name;
+    // It does not count with a hold of an archived account.
+    final isSame =
+        old?.kind.name == mark.name && !state.ignoredInArchive.contains(was);
     // A device that names no transaction may not know the one of another.
     final paidWith = transactionId ?? (isSame ? was : null);
     if (isSame && paidWith == was) return null;
@@ -167,7 +169,8 @@ class PaymentMarker {
     return (item!, date);
   }
 
-  /// An expense of any account and amount that has no other meaning yet.
+  /// An expense of any active account and any amount that has no other meaning
+  /// yet.
   static void _checkExpense(UserState state, String id) {
     final expense = state.accounts
         .expand((account) => state.transactionsOf(account.id))
@@ -180,7 +183,8 @@ class PaymentMarker {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    if (!expense.amount.isNegative) {
+    if (!expense.amount.isNegative ||
+        state.activeAccounts.every((own) => own.id != expense.accountId)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
   }

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' hide Split;
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/period.dart';
 import '../../local/savings_event.dart';
@@ -234,6 +235,32 @@ CorrectionEffect correctionEffect(
     default:
       return const CorrectionEffect();
   }
+}
+
+/// Whether the [purpose] of [transaction] is not counted until its account is out
+/// of the archive: it was said while the account was there, or this is a hold.
+/// Else the account keeps what was said before.
+bool countsLater(
+  AccountTransaction transaction,
+  Assignment? purpose, {
+  required List<Account> accounts,
+  required List<TransactionChange> changes,
+}) {
+  if (purpose is! EventSpend && purpose is! PeopleUnexpected) return false;
+
+  final archivedAt = accounts
+      .where((account) => account.id == transaction.accountId)
+      .firstOrNull
+      ?.archivedAt;
+
+  return archivedAt != null &&
+      (transaction.isHold ||
+          changes.any(
+            (change) =>
+                change is AssignmentChange &&
+                change.transactionId == transaction.id &&
+                change.at.isAfter(archivedAt),
+          ));
 }
 
 bool _isIn(Period period, LocalDate day) =>

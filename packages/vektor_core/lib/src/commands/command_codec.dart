@@ -27,7 +27,9 @@ abstract final class CommandCodec {
         final read = switch (fields.required('type', readString)) {
           'updateSettings' => _updateSettings,
           'createAccount' => _createAccount,
+          'archiveAccount' => _archiveAccount,
           'deleteAccount' => _deleteAccount,
+          'restoreArchived' => _restoreArchived,
           'recordTransaction' => _recordTransaction,
           'editTransaction' => _editTransaction,
           'deleteTransaction' => _deleteTransaction,
@@ -102,7 +104,22 @@ abstract final class CommandCodec {
           'balance': command.balance.toJson(),
         },
       ),
+      ArchiveAccount() => (
+        'archiveAccount',
+        {
+          'accountId': command.accountId,
+          'balanceConfirmed': command.balanceConfirmed,
+        },
+      ),
       DeleteAccount() => ('deleteAccount', {'accountId': command.accountId}),
+      RestoreArchived() => (
+        'restoreArchived',
+        {
+          'kind': command.kind.name,
+          'id': command.archivedId,
+          'accountId': ?command.accountId,
+        },
+      ),
       RecordTransaction() => (
         'recordTransaction',
         {
@@ -368,8 +385,30 @@ Command _createAccount(CommandId id, JsonFields payload) => CreateAccount(
   balance: payload.required('balance', readMoney),
 );
 
+Command _archiveAccount(CommandId id, JsonFields payload) => ArchiveAccount(
+  id,
+  accountId: payload.required('accountId', readUuid),
+  balanceConfirmed: payload.required('balanceConfirmed', readBool),
+);
+
 Command _deleteAccount(CommandId id, JsonFields payload) =>
     DeleteAccount(id, accountId: payload.required('accountId', readUuid));
+
+/// The account is only of a goal.
+Command _restoreArchived(CommandId id, JsonFields payload) {
+  final kind = payload.required('kind', readEnum(ArchivedKind.values));
+  final accountId = payload.optional('accountId', readUuid);
+  if (accountId != null && kind != ArchivedKind.goal) {
+    throw payload.invalid('accountId');
+  }
+
+  return RestoreArchived(
+    id,
+    kind: kind,
+    archivedId: payload.required('id', readUuid),
+    accountId: accountId,
+  );
+}
 
 Command _recordTransaction(CommandId id, JsonFields payload) =>
     RecordTransaction(

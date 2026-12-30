@@ -190,34 +190,40 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
     return StreamBuilder(
       stream: data.allAccounts,
-      builder: (_, accounts) => PayoutDataBuilder(
-        data: data,
-        timeZone: widget.timeZone,
-        builder: (context, records) {
-          final all = accounts.data;
+      builder: (_, accounts) => StreamBuilder(
+        stream: data.transactionChanges,
+        builder: (_, changes) => PayoutDataBuilder(
+          data: data,
+          timeZone: widget.timeZone,
+          builder: (context, records) {
+            // What the correction changes is not known without all of them.
+            if ((records, accounts.data, changes.data) case (
+              final records?,
+              final all?,
+              final changes?,
+            )) {
+              final current = records.transactions
+                  .where((other) => other.id == transaction.id)
+                  .firstOrNull;
 
-          // What the correction changes is not known without both.
-          if (records == null || all == null) {
+              return current == null
+                  ? TransactionGone(title: texts.transactionEdit)
+                  : _buildForm(
+                      context,
+                      records,
+                      current,
+                      current.otherSideIn(records.transactions),
+                      all,
+                      changes,
+                    );
+            }
+
             return ScreenLayout(
               header: BackHeader(title: texts.transactionEdit),
               children: [AppCard(child: Text(texts.devicesLoading))],
             );
-          }
-
-          final current = records.transactions
-              .where((other) => other.id == transaction.id)
-              .firstOrNull;
-
-          return current == null
-              ? TransactionGone(title: texts.transactionEdit)
-              : _buildForm(
-                  context,
-                  records,
-                  current,
-                  current.otherSideIn(records.transactions),
-                  all,
-                );
-        },
+          },
+        ),
       ),
     );
   }
@@ -230,6 +236,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     AccountTransaction? otherSide,
     // Also those of the archive.
     List<Account> all,
+    List<TransactionChange> changes,
   ) {
     final texts = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
@@ -301,7 +308,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           );
         }
 
-        final effect = !isChanged
+        final effect =
+            !isChanged ||
+                countsLater(current, purpose, accounts: all, changes: changes)
             ? const CorrectionEffect()
             : correctionEffect(
                 context,

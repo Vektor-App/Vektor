@@ -280,6 +280,32 @@ void main() {
     );
   }
 
+  testApp('another account of a pot takes no contribution again', (
+    tester,
+    app,
+  ) async {
+    final ids = addSavings(app);
+    app.server
+      ..addAccount('Vault', type: 'savings')
+      ..editFeed = (feed) => withSavings(withForecast(feed), viewsOf(ids));
+    await openSavings(app);
+    await openPot(app, 'Laptop');
+    await app.tap(find.text('Edit'));
+    await app.tap(find.text('In the plan'));
+    await app.waitFor(find.text('Edit the savings pot'));
+    await app.settle();
+    expect(find.textContaining('The first contribution'), findsNothing);
+    await app.tap(choiceOf('Account'));
+    await app.tap(find.text('Vault'));
+    await app.settle();
+    expect(find.textContaining('Expected: '), findsOneWidget);
+    expect(find.text('If every payout has enough for it.'), findsOneWidget);
+    expect(find.textContaining('The first contribution'), findsNothing);
+
+    await type(app, {'With each payout': '70'});
+    expect(find.textContaining('The first contribution'), findsOneWidget);
+  });
+
   testApp('a lost answer is not another pot', (tester, app) async {
     addPillow(app);
     await openSavings(app);

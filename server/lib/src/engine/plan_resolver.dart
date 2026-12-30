@@ -78,18 +78,21 @@ abstract final class PlanResolver {
         _ => amount,
       };
 
-  /// The plan of the open period. Until its next payout is confirmed, that is
-  /// the plan of the day before the payout.
-  static Plan current(UserState state, LocalDate today) {
+  /// The plan of the open period.
+  static Plan current(UserState state, LocalDate today) =>
+      planAt(state, dayOf(state, today));
+
+  /// The day whose plan the open period has. Until its next payout is confirmed,
+  /// that is the day before the payout.
+  static LocalDate dayOf(UserState state, LocalDate today) {
     final period = state.openPeriod;
     final next = period?.nextExpectedDate;
     final date = next == null || today.compareTo(next) < 0
         ? today
         : dayBefore(next);
 
-    return planAt(
-      state,
-      period != null && date.compareTo(period.start) < 0 ? period.start : date,
-    );
+    return period != null && date.compareTo(period.start) < 0
+        ? period.start
+        : date;
   }
 }

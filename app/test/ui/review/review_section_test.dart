@@ -710,9 +710,12 @@ void main() {
       expect(find.textContaining('to this account'), findsOneWidget);
 
       await archive(app, card);
-      await app.waitFor(find.textContaining('an account that is gone'));
+      await app.waitUntil(
+        () => find.textContaining('everyday spending').evaluate().isEmpty,
+      );
 
-      expect(find.textContaining('everyday spending'), findsNothing);
+      expect(find.textContaining('Card · '), findsNWidgets(3));
+      expect(find.textContaining('an account that is gone'), findsNothing);
       expect(find.textContaining('to this account'), findsNothing);
       expect(
         find.text('The balance is lower than the app counted.'),

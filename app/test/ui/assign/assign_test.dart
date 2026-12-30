@@ -292,6 +292,34 @@ void main() {
     expect(find.text(saved), findsNothing);
   });
 
+  testApp('an answer on an archived account counts when it is back', (
+    tester,
+    app,
+  ) async {
+    final ids = addPlan(app);
+    addExpense(app, ids.card, -24000);
+    app.server
+      ..addAccount('Second')
+      ..archiveAccount(ids.card);
+    await openReviewTab(app);
+    expect(find.textContaining('Card · '), findsOneWidget);
+    await openElse(app);
+    await app.tap(find.text('People / unexpected'));
+
+    expect(app.canSubmit, isTrue);
+    expect(find.textContaining('Card, '), findsOneWidget);
+    expect(find.textContaining('account that is gone'), findsNothing);
+    expect(find.textContaining('from the line'), findsNothing);
+    expect(find.textContaining('left in this period'), findsNothing);
+    expect(find.text('Mandatory payment'), findsNothing);
+    expect(
+      find.text(
+        'The account is in the archive: the answer counts when it is restored',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testApp('everyday is there too', (tester, app) async {
     final ids = addPlan(app);
     addExpense(app, ids.card, -24000);

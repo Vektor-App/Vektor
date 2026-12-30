@@ -63,6 +63,9 @@ class AssignmentService {
     }
 
     await _checkPayment(db, id, was);
+    if (was is PaymentPaid && !isSame(was, assignment)) {
+      await _checkArchive(db, id);
+    }
 
     if (_isOfTransfer(assignment)) {
       return _chooseTransfer(db, id, transfer, was, assignment, otherAccountId);
@@ -81,6 +84,11 @@ class AssignmentService {
     if (isSame(was, assignment)) return;
 
     if (assignment is PaymentPaid) {
+      // The payment would be unpaid until the account is back.
+      if (!(await findAccount(db, transaction.accountId))!.isActive) {
+        throw DomainError.invalidPayload('payload.transactionId');
+      }
+
       return PaymentMarker(_clock, _random).pay(db, id, assignment);
     }
 
@@ -151,6 +159,21 @@ class AssignmentService {
     if (was is PaymentPaid && await hasPaidInClosedPeriod(db, transactionId)) {
       throw const DomainError(DomainErrorCode.closedPeriodsNotRewritten);
     }
+  }
+
+  /// What the transaction [id] of an archived account has paid stays paid until
+  /// the account is restored: the money is spent in every number. A hold there
+  /// does not count, so its payment is unpaid already.
+  static Future<void> _checkArchive(ScopedDb db, String id) async {
+    final accountId = (await findTransaction(db, id))!.accountId;
+    if ((await findAccount(db, accountId))!.isActive) return;
+
+    // The plan is in the primary currency.
+    if ((await StateLoader.load(db))!.ignoredInArchive.contains(id)) return;
+
+    throw DomainError(DomainErrorCode.accountArchived, {
+      'accountId': accountId,
+    });
   }
 
   /// Puts back what [transactionId] has taken out of a goal or the cushion. It
@@ -286,6 +309,8 @@ class AssignmentService {
   /// again, what the user had marked as everyday stays so. Any other purpose has
   /// effects that may not fit any more: the user decides again.
   Future<void> undoPayment(ScopedDb db, String transactionId) async {
+    await _checkArchive(db, transactionId);
+
     final before = await findPreviousAssignment(db, transactionId);
     final isEveryday = before is Everyday;
 

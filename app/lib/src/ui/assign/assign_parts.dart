@@ -7,6 +7,7 @@ import '../day_text.dart';
 import '../history/transaction_text.dart';
 import '../money_text.dart';
 import '../review/review_card.dart' show signedText;
+import '../savings/savings_text.dart';
 import '../savings/savings_used.dart';
 import '../sun_block.dart';
 import '../tone.dart';
@@ -21,7 +22,7 @@ String subjectName(AppLocalizations texts, AssignSubject subject) =>
       otherAccount: otherAccountName(
         subject.transaction,
         subject.all,
-        subject.shown.accounts,
+        subject.shown.allAccounts,
       ),
       purpose: subject.purpose,
     );
@@ -40,7 +41,11 @@ class SubjectBlock extends StatelessWidget {
         final textTheme = Theme.of(context).textTheme;
         final AssignSubject(:transaction, :currency, :shown, :timeZone) =
             subject;
-        final account = subject.account?.name ?? texts.transactionNoAccount;
+        final account = accountName(
+          texts,
+          shown.allAccounts,
+          transaction.accountId,
+        );
         final moment = transactionMomentText(
           context,
           transaction,

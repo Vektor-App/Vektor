@@ -192,8 +192,13 @@ class _AssignScreenState extends State<AssignScreen> {
             ],
           ),
         ),
-        if (chosen is PeopleUnexpected && !isUnchanged && !isClosed)
+        if (chosen is PeopleUnexpected &&
+            !isUnchanged &&
+            !isClosed &&
+            subject.account != null)
           ?_lineEffect(context),
+        if (subject.account == null)
+          WarningBlock(tone: Tone.info, title: texts.assignArchived),
         if (isClosed) const ClosedPeriodNote(),
       ],
     );
@@ -205,6 +210,7 @@ class _AssignScreenState extends State<AssignScreen> {
     final reserve = shown.feed?.current.reserve;
 
     return reserve?.line == null ||
+            widget.subject.account == null ||
             isInClosedPeriod(shown.feed, transaction.occurredOn)
         ? null
         : reserve!.lineLeft;

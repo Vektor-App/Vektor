@@ -46,4 +46,40 @@ void main() {
     expect(transfer.assignment, isA<OwnTransfer>());
     expect(() => readTransfer({'id': _goal}), throwsFormatException);
   });
+
+  test('the other side of a transfer of all the money of a goal', () {
+    SavingsEvent event(
+      SavingsTarget target,
+      int amount, {
+      int second = 0,
+      String kind = 'move',
+      String? transactionId,
+    }) => readSavingsEvent({
+      'id': _debit,
+      'target': target.toJson(),
+      'kind': kind,
+      'amount': amount,
+      'was': 0,
+      'became': 0,
+      'reason': null,
+      'recovery_date': null,
+      'transaction_id': transactionId,
+      'at': DateTime.utc(2026, 12, 24, 9, 0, second).toIso8601String(),
+    });
+    final out = event(const SavingsTarget.goal(_goal), -30000);
+    final into = event(SavingsTarget.cushion, 30000);
+
+    expect(otherSideOf(out, [out, into]), into);
+    expect(otherSideOf(into, [out, into]), out);
+    // Released.
+    expect(otherSideOf(out, [out]), isNull);
+    for (final other in [
+      event(SavingsTarget.cushion, 30000, second: 1),
+      event(SavingsTarget.cushion, 20000),
+      event(SavingsTarget.cushion, 30000, kind: 'opening'),
+      event(SavingsTarget.cushion, 30000, transactionId: _debit),
+    ]) {
+      expect(otherSideOf(out, [out, other]), isNull);
+    }
+  });
 }

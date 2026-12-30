@@ -321,7 +321,7 @@ class _EntryScreenState extends State<EntryScreen> {
     }
 
     if (mounted && saved != null) {
-      await offerClosing(navigator, data, saved.assignment);
+      await offerClosing(navigator, data, saved.assignment, timeZone: timeZone);
     }
 
     // Else the same purchase could be entered again.

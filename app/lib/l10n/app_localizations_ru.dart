@@ -604,7 +604,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountHasTransactionsText =>
-      'Его нельзя удалить: пропала бы история.';
+      'Его нельзя удалить: пропала бы история. В архиве счёт не участвует в расчётах, а история остаётся.';
 
   @override
   String get feedEmpty => 'Ваша лента';
@@ -3105,9 +3105,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get potOpeningAmount => 'Начальная сумма';
 
   @override
-  String get potOtherChange => 'Другое изменение';
-
-  @override
   String get potChangeSplit => 'Изменить, куда отложено';
 
   @override
@@ -3414,10 +3411,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cushionDelete => 'Удалить подушку';
-
-  @override
-  String get potDeleteLater =>
-      'Удалить её и исправить начальную сумму пока нельзя, это появится позже.';
 
   @override
   String get potOpeningFix =>
@@ -4673,13 +4666,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get spentClosed => 'Эта копилка закрыта';
+  String get spentClosed => 'Этой копилки больше нет в плане';
 
   @override
-  String get potClose => 'Закрыть копилку';
+  String get potClose => 'Убрать копилку в архив';
 
   @override
-  String get potCloseTitle => 'Закрыть копилку?';
+  String get potCloseTitle => 'Убрать копилку в архив?';
 
   @override
   String get potCloseText =>
@@ -4687,17 +4680,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get potCloseHistory =>
-      'Операции останутся в истории счёта. Пока копилка закрыта, их нельзя отменить, изменить или удалить.';
+      'Операции останутся в истории счёта. Пока копилка в архиве, их нельзя отменить, изменить или удалить. После восстановления перевод в неё можно отменить, только когда в ней хватает денег.';
+
+  @override
+  String get potCloseRules =>
+      'Правила перевода в неё не действуют, пока она в архиве.';
 
   @override
   String get potCloseLater =>
-      'Открыть её снова можно будет в одной из следующих версий.';
+      'Позже её можно восстановить: архив есть в разделе «Копилки».';
 
   @override
   String get potCloseKeep => 'Копить дальше';
 
   @override
-  String get potClosed => 'Копилка закрыта';
+  String get potClosed => 'Копилка в архиве';
 
   @override
   String potCloseSpent(String name) {
@@ -4705,14 +4702,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get potCloseMoney => 'В ней снова есть деньги';
-
-  @override
-  String get potCloseEmptyOnly => 'Пока закрыть можно только пустую копилку.';
-
-  @override
   String get potSpentEmptyText =>
-      'Взносы на ту же цель продолжаются. Если она больше не нужна, закройте копилку.';
+      'Взносы на ту же цель продолжаются. Если она больше не нужна, уберите копилку в архив.';
 
   @override
   String withdrawalTransferStays(String account) {
@@ -4744,11 +4735,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get spentClosedText =>
-      'Вернуть в неё деньги нельзя, поэтому операцию нельзя изменить или удалить. Открыть копилку снова можно будет в одной из следующих версий.';
+      'Вернуть в неё деньги нельзя, поэтому операцию нельзя изменить или удалить. Если копилка в архиве, сначала восстановите её в разделе «Копилки».';
 
   @override
-  String get potCloseGone =>
-      'Эта копилка уже закрыта, или запланировано её удаление';
+  String get potCloseGone => 'Эта копилка уже в архиве или удалена';
 
   @override
   String get templates => 'Шаблоны';
@@ -5218,6 +5208,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assignOwn => 'Между своими счетами';
+
+  @override
+  String get assignArchived =>
+      'Счёт в архиве: ответ учтётся, когда счёт восстановлен';
 
   @override
   String get assignPayout => 'Выплата';
@@ -6770,4 +6764,236 @@ class AppLocalizationsRu extends AppLocalizations {
   String statementHeaderOwnText(String none) {
     return 'Если строки с названиями столбцов нет, выберите «$none».';
   }
+
+  @override
+  String get archive => 'Архив';
+
+  @override
+  String get archiveAction => 'В архив';
+
+  @override
+  String get archiveRestore => 'Восстановить';
+
+  @override
+  String get archiveEmpty => 'В архиве ничего нет';
+
+  @override
+  String archivedOn(String day) {
+    return 'В архиве с $day';
+  }
+
+  @override
+  String get archivedAlready => 'В архиве';
+
+  @override
+  String get accountsArchived => 'Счета в архиве';
+
+  @override
+  String get accountsArchivedText =>
+      'Они не участвуют в расчётах. Восстановленный счёт снова считается с последним остатком: введите тот, что на нём сейчас. Если для него читалось приложение банка, выберите для приложения счёт заново.';
+
+  @override
+  String accountRestoreEffect(String effect) {
+    return 'Если восстановить: $effect';
+  }
+
+  @override
+  String get accountRestoreBesides =>
+      'Здесь учтены и блокировки на счёте, и ваши ответы, пока он был в архиве.';
+
+  @override
+  String get accountRestore => 'Восстановить счёт';
+
+  @override
+  String get accountRestored => 'Счёт снова в расчётах. Проверьте его остаток';
+
+  @override
+  String get paidArchived => 'Сначала восстановите счёт';
+
+  @override
+  String get paidArchivedText =>
+      'Платёж оплачен со счёта, который сейчас в архиве. Пока счёт не восстановлен, платёж остаётся оплаченным.';
+
+  @override
+  String accountArchiveNamed(String name) {
+    return 'Убрать в архив $name';
+  }
+
+  @override
+  String get accountArchiveTitle => 'Убрать счёт в архив?';
+
+  @override
+  String get accountArchiveInstead => 'Убрать счёт в архив';
+
+  @override
+  String get accountArchiveBack => 'Вернуться к счёту';
+
+  @override
+  String get accountArchiveNotYet => 'Этот счёт пока нельзя убрать в архив';
+
+  @override
+  String get accountArchiveFirst =>
+      'Сначала измените вот это: выберите другой счёт. Правила переводов можно и удалить, а копилки убрать в архив.';
+
+  @override
+  String get accountArchiveNoOther =>
+      'Сначала измените вот это. Другого счёта такого типа нет: добавьте его. Правила переводов можно и удалить, а копилки убрать в архив.';
+
+  @override
+  String get accountUsePayment => 'обязательный платёж';
+
+  @override
+  String accountUseMoves(String day) {
+    return 'переезжает с $day';
+  }
+
+  @override
+  String get accountArchiveHolds =>
+      'Блокировки на этом счёте больше не будут учитываться';
+
+  @override
+  String accountArchiveWithHolds(String effect) {
+    return 'С учётом блокировок на этом счёте: $effect';
+  }
+
+  @override
+  String accountArchiveBalance(String amount) {
+    return 'Остаток $amount больше не будет учитываться';
+  }
+
+  @override
+  String get accountArchiveLast =>
+      'Другого повседневного счёта нет: «можно потратить» будет не из чего считать';
+
+  @override
+  String get accountArchiveHistory =>
+      'История останется. То, что ждёт разбора, можно разобрать, но ответы учтутся, только когда счёт восстановлен.';
+
+  @override
+  String accountArchiveApps(String apps) {
+    return 'Новые уведомления ($apps) будут ждать разбора, пока вы не выберете для них другой счёт.';
+  }
+
+  @override
+  String get accountArchived => 'Счёт в архиве';
+
+  @override
+  String canSpendLower(String amount) {
+    return '«Можно потратить» и прогноз станут меньше на $amount.';
+  }
+
+  @override
+  String canSpendHigher(String amount) {
+    return '«Можно потратить» и прогноз станут больше на $amount.';
+  }
+
+  @override
+  String get canSpendSame => '«Можно потратить» не изменится.';
+
+  @override
+  String historyArchivedBalance(String amount) {
+    return 'История остаётся. Последний остаток: $amount, он снова будет учитываться, если восстановить счёт.';
+  }
+
+  @override
+  String get potsArchived => 'Копилки в архиве';
+
+  @override
+  String potsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count копилки',
+      many: '$count копилок',
+      few: '$count копилки',
+      one: '$count копилка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get potBackEmpty =>
+      'Восстановленная копилка начинает с 0,00: деньги не вернутся. Взносы снова появятся в плане.';
+
+  @override
+  String potArchivedTo(String amount, String name) {
+    return '$amount: переведены в «$name»';
+  }
+
+  @override
+  String potArchivedReleased(String amount) {
+    return '$amount: больше не отложены';
+  }
+
+  @override
+  String get potRestored => 'Копилка снова в плане, в ней 0,00';
+
+  @override
+  String get potRestoredElsewhere =>
+      'Другое устройство уже восстановило эту копилку. Счёт указан на её странице';
+
+  @override
+  String potRestoredOn(String account) {
+    return 'Копилка снова в плане, на счёте «$account»';
+  }
+
+  @override
+  String get potRestoreTitle => 'Восстановить копилку?';
+
+  @override
+  String get potRestoreAccount =>
+      'Счёт, на котором она была, больше не используется. Выберите, где копить теперь.';
+
+  @override
+  String potMoved(String from, String to) {
+    return 'Перенос накопленного: из «$from» в «$to»';
+  }
+
+  @override
+  String get potReleased => 'Больше не отложено';
+
+  @override
+  String potMoveAmount(String amount) {
+    return 'В ней $amount';
+  }
+
+  @override
+  String get potMoveWhere => 'Куда деть деньги?';
+
+  @override
+  String get potMoveRelease => 'Не откладывать';
+
+  @override
+  String get potMoveReleaseText =>
+      'Деньги останутся на накопительном счёте, но больше ни на что не отложены. «Можно потратить» не изменится.';
+
+  @override
+  String potMoveBank(String from, String to) {
+    return 'Сами деньги пока на счёте «$from». Переведите их на «$to» в банке.';
+  }
+
+  @override
+  String get potMoveMissing => 'Выберите, куда деть деньги.';
+
+  @override
+  String get potCloseLaterEmpty =>
+      'Позже её можно восстановить, но начнёт она с 0,00: деньги не вернутся.';
+
+  @override
+  String get potCloseGoneText => 'Деньги второй раз не переносились.';
+
+  @override
+  String get potDeleteFinal =>
+      'Вернуть её нельзя. Удаление можно только отменить в истории плана, пока не начался следующий период, и деньги не вернутся. Если копилка может ещё понадобиться, лучше уберите её в архив.';
+
+  @override
+  String get potDeleteRules => 'Правила перевода в неё перестанут действовать.';
+
+  @override
+  String get potDeleteClosed =>
+      'В закрытых периодах копилка останется. Её операции останутся в истории счёта, но отменить, изменить или удалить их уже не получится.';
+
+  @override
+  String get cushionStays =>
+      'Подушку нельзя удалить, если в неё уже приходили деньги или из неё брали.';
 }

@@ -1,11 +1,11 @@
 {
-    "name": "vektor",
-    "short_name": "vektor",
+    "name": "Vektor",
+    "short_name": "Vektor",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FBECE6",
     "theme_color": "#6D2460",
-    "description": "A new Flutter project.",
+    "description": "A personal finance planner for irregular income.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

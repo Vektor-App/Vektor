@@ -407,6 +407,7 @@
 | 2026-12-30 | One export of a user at once, the second gets `loginBusy` immediately | orchestrator, to be confirmed by the user | design.md §8 |
 | 2026-12-30 | In English the account of the user is "your Vektor account" | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | "Sign out" moved from "More" to "Data and account", as on the mock-ups | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | The logo is "The road up" on plum; inside the app it takes the colours of the theme, the app icon stays the same, Android has it in one colour too | user | ui.md, `docs/ui/logo.svg` |
 | 2026-12-30 | A debt record says the direction itself: lent, borrowed, given back to me, given back by me | orchestrator, to be confirmed by the user | spec.md, design.md §4.3 |
 | 2026-12-30 | One balance per person. What closes a debt takes from the open record with the nearest date first, those without a date last, whatever the order of entering | orchestrator, to be confirmed by the user | design.md §4.5 |
 | 2026-12-30 | "Can spend" subtracts my debts that are due before the next payout, without a schedule within a month, and those due today or earlier also while the payout is late. A debt without a date is in neither "can spend" nor the forecast, and its person says so | orchestrator, to be confirmed by the user | design.md §4.5, ui.md |
@@ -432,7 +433,6 @@
 | 2026-12-30 | While "Debts" is off, a transaction that was a debt keeps this purpose and says so in the history: it is no spending, no income and does not wait in the review. What it was for cannot be changed (`moduleDisabled`), because its hidden record would be deleted without a word; it can be corrected and deleted, with the debt, and the screen says so | orchestrator, to be confirmed by the user | spec.md UC-24, design.md §4.3, ui.md |
 | 2026-12-30 | A screen of the debts that is open when another device turns the module off says that the module is off, and a form keeps what was typed | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | While "Debts" is off nobody is named and no amount of a debt is shown, on every screen in the same way: a transaction says "debt or loan". An edit, a deletion or a merge that changes the hidden record says so, without a name and a number, and nothing offers to restore a person or the account of such a transaction | orchestrator, to be confirmed by the user | ui.md |
-| 2026-12-30 | The logo is "The road up" on plum; inside the app it takes the colours of the theme, the app icon stays the same, Android has it in one colour too | user | ui.md, `docs/ui/logo.svg` |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions

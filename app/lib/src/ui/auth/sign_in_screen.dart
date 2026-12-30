@@ -9,6 +9,7 @@ import '../app_card.dart';
 import '../app_scope.dart';
 import '../control.dart';
 import '../labeled_field.dart';
+import '../logo.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
@@ -151,13 +152,22 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
           padding: const EdgeInsets.fromLTRB(12, 32, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
             children: [
-              Semantics(
-                header: true,
-                child: WholeWords(
-                  texts.appTitle,
-                  style: textTheme.displayMedium!,
-                ),
+              Row(
+                spacing: 14,
+                children: [
+                  const Logo(size: 52),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: WholeWords(
+                        texts.appTitle,
+                        style: textTheme.displayMedium!,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               Text(
                 texts.signInSubtitle,

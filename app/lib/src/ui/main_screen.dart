@@ -6,6 +6,7 @@ import '../local/settings.dart';
 import 'app_scope.dart';
 import 'control.dart';
 import 'feed/feed_section.dart';
+import 'logo.dart';
 import 'more/more_section.dart';
 import 'notifications/capture_warnings.dart';
 import 'plan/plan_section.dart';
@@ -234,9 +235,17 @@ class SideBar extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Text(
-                AppLocalizations.of(context).appTitle,
-                style: textTheme.titleLarge,
+              child: Row(
+                spacing: 10,
+                children: [
+                  const Logo(size: 32),
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context).appTitle,
+                      style: textTheme.titleLarge,
+                    ),
+                  ),
+                ],
               ),
             ),
             for (final (index, (:icon, :label, :count)) in items.indexed)

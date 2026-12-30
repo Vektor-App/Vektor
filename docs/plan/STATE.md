@@ -432,6 +432,7 @@
 | 2026-12-30 | While "Debts" is off, a transaction that was a debt keeps this purpose and says so in the history: it is no spending, no income and does not wait in the review. What it was for cannot be changed (`moduleDisabled`), because its hidden record would be deleted without a word; it can be corrected and deleted, with the debt, and the screen says so | orchestrator, to be confirmed by the user | spec.md UC-24, design.md §4.3, ui.md |
 | 2026-12-30 | A screen of the debts that is open when another device turns the module off says that the module is off, and a form keeps what was typed | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | While "Debts" is off nobody is named and no amount of a debt is shown, on every screen in the same way: a transaction says "debt or loan". An edit, a deletion or a merge that changes the hidden record says so, without a name and a number, and nothing offers to restore a person or the account of such a transaction | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | The logo is "The road up" on plum; inside the app it takes the colours of the theme, the app icon stays the same, Android has it in one colour too | user | ui.md, `docs/ui/logo.svg` |
 
 ## Open questions
 - [x] Before the first tag (phase 6): Trivy blocked the image because of 33 fixable findings (2 critical) in Infisical CLI 0.43.98. Closed 2026-12-24: the Infisical server is updated to v0.167.31, the CLI to 0.46.1, no exceptions

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/auth/sign_in_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/theme.dart';
 
 import '../../support/app_harness.dart';
 
@@ -278,9 +279,10 @@ void main() {
 
   testWidgets('on the web the server is the one of the page', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
+        theme: lightTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: SignInScreen(
+        home: const SignInScreen(
           serverUrl: null,
           login: null,
           webOrigin: 'https://vektor.example.org',

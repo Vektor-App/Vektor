@@ -314,7 +314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutUnsentText =>
-      'They were made without a connection. Connect to the server to send them first.';
+      'They are not on the server yet. Open the feed: it shows what happens with them.';
 
   @override
   String get signOutUnknown => 'Unsent records will be lost';
@@ -7045,7 +7045,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataDeleteDevices =>
-      'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. A device that has already asked you to sign in again keeps its data: to delete it too, sign in there first.';
+      'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. If a device already shows the sign-in screen, its data stays on it. To delete it too, sign in there before you delete your Vektor account.';
 
   @override
   String get dataEntryText => 'Save to a file, sign out, delete';

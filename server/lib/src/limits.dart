@@ -40,6 +40,10 @@ const importSlotWait = Duration(seconds: 10);
 const maxConcurrentExports = 1;
 const exportSlotWait = Duration(seconds: 10);
 
+/// How long a user has no other export while one is being sent. The client gives
+/// an export as much.
+const exportSendLimit = Duration(minutes: 5);
+
 /// How many commands of a user wait for the one that runs.
 const maxWaitingCommands = 20;
 

@@ -576,7 +576,7 @@ abstract class AppLocalizations {
   /// No description provided for @signOutUnsentText.
   ///
   /// In en, this message translates to:
-  /// **'They were made without a connection. Connect to the server to send them first.'**
+  /// **'They are not on the server yet. Open the feed: it shows what happens with them.'**
   String get signOutUnsentText;
 
   /// No description provided for @signOutUnknown.
@@ -11322,7 +11322,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataDeleteDevices.
   ///
   /// In en, this message translates to:
-  /// **'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. A device that has already asked you to sign in again keeps its data: to delete it too, sign in there first.'**
+  /// **'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. If a device already shows the sign-in screen, its data stays on it. To delete it too, sign in there before you delete your Vektor account.'**
   String get dataDeleteDevices;
 
   /// No description provided for @dataEntryText.

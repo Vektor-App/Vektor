@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -455,6 +458,89 @@ void main() {
     expect(await (await first).readAsString(), contains('Card of anna'));
   });
 
+  group('an export that is being sent', () {
+    final request = Request('GET', Uri.parse('http://localhost/v1/export'));
+    late AuthContext anna;
+
+    setUp(() async {
+      anna = await server.auth.authenticate(await withData('anna'), ip: null);
+    });
+
+    Future<bool> isFree(ExportRoutes routes) async {
+      try {
+        await (await routes.export(request, anna)).read().drain<void>();
+
+        return true;
+      } on DomainError catch (error) {
+        expect(error.code, DomainErrorCode.loginBusy);
+
+        return false;
+      }
+    }
+
+    test('is the only one of its user', () async {
+      final routes = ExportRoutes(SyncStore(server.db), server.clock);
+
+      final reply = await routes.export(request, anna);
+      expect(await isFree(routes), isFalse);
+
+      final json = await reply.readAsString();
+      expect(json, contains('Card of anna'));
+      expect(reply.contentLength, utf8.encode(json).length);
+      expect(await isFree(routes), isTrue);
+    });
+
+    test('does not hold up its user for good', () async {
+      final timers = HeldTimers(exportSendLimit);
+      final routes = ExportRoutes(SyncStore(server.db), server.clock);
+      final slow = await timers.run(() => routes.export(request, anna));
+      expect(timers.active, 1);
+
+      timers.fire();
+      final next = await routes.export(request, anna);
+
+      // The end of the first one is not that of the second.
+      await slow.read().drain<void>();
+      expect(await isFree(routes), isFalse);
+      await next.read().drain<void>();
+      expect(await isFree(routes), isTrue);
+    });
+
+    test('counts until a client that reads slowly has it all', () async {
+      final routes = ExportRoutes(
+        SyncStore(server.db),
+        server.clock,
+        // More than the buffers of a connection take.
+        encode: (_) async => Uint8List(32 * 1024 * 1024),
+      );
+      final http = await shelf_io.serve(
+        (request) => routes.export(request, anna),
+        '127.0.0.1',
+        0,
+      );
+      addTearDown(() => http.close(force: true));
+      final client = await Socket.connect('127.0.0.1', http.port);
+      addTearDown(client.destroy);
+      client.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n');
+      final started = Completer<void>();
+      late final StreamSubscription<List<int>> reading;
+      reading = client.listen((_) {
+        reading.pause();
+        started.complete();
+      });
+      await started.future.timeout(_timeout);
+
+      expect(await isFree(routes), isFalse);
+
+      client.destroy();
+      final waited = Stopwatch()..start();
+      while (!await isFree(routes)) {
+        expect(waited.elapsed, lessThan(_timeout));
+        await pumpEventQueue();
+      }
+    });
+  });
+
   test('the devices that wait for changes learn it at once', () async {
     await server.createUser('anna', _password);
     final timers = HeldTimers(const Duration(seconds: 25));
@@ -618,6 +704,31 @@ void main() {
       },
     );
   }
+
+  // Else the time of the answer would tell which login exists.
+  test('a locked login is refused without a write, existing or not', () async {
+    await server.createUser('anna', _password);
+    for (final login in ['anna', 'nobody']) {
+      // The first refusal of a lock is logged.
+      for (var i = 0; i < 6; i++) {
+        await server.login(login, 'wrong horse');
+      }
+    }
+
+    await server.db.transaction((tx) async {
+      // Nobody else can write or lock a row, only read.
+      await tx.execute(
+        'LOCK TABLE users, login_throttle, auth_events IN EXCLUSIVE MODE',
+      );
+
+      for (final login in ['anna', 'nobody']) {
+        expect(
+          await server.login(login, _password).timeout(_timeout),
+          isError(429, 'loginLocked'),
+        );
+      }
+    });
+  });
 
   test('the count of a login goes with its user, not that of others', () async {
     await server.createUser('anna', _password);

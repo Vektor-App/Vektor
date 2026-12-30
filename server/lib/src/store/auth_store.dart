@@ -450,18 +450,25 @@ class AuthTx {
     return true;
   }
 
-  /// The end of the lock, null if the login is not locked.
-  Future<DateTime?> lockedUntil(
+  /// The end of the lock and whether [markLockLogged] has marked it, null if the
+  /// login is not locked.
+  Future<({DateTime until, bool isLogged})?> lockOf(
     Uint8List loginHash, {
     required DateTime at,
   }) async {
     final rows = await _tx.execute(
-      r'SELECT locked_until FROM login_throttle WHERE login_hash = $1',
+      'SELECT locked_until, lock_logged FROM login_throttle '
+      r'WHERE login_hash = $1',
       parameters: [TypedValue(Type.byteArray, loginHash)],
     );
-    final until = rows.firstOrNull?.first as DateTime?;
 
-    return until != null && at.isBefore(until) ? until : null;
+    return switch (rows.firstOrNull) {
+      [final DateTime until, final bool isLogged] when at.isBefore(until) => (
+        until: until,
+        isLogged: isLogged,
+      ),
+      _ => null,
+    };
   }
 
   /// Returns true once for each lock.

@@ -13,6 +13,7 @@ import 'secrets.dart';
 final _login = RegExp(r'^[^\s\p{C}]+$', unicode: true);
 
 const _wrongPassword = DomainError(DomainErrorCode.wrongPassword);
+const _wrongCredentials = DomainError(DomainErrorCode.wrongCredentials);
 
 /// Writes an event of the current request.
 typedef _Write = Future<void> Function(AuthTx tx, AuthEvent event);
@@ -52,15 +53,14 @@ class AuthService {
       deviceId: deviceId,
       ip: ip,
     );
-    const wrong = DomainError(DomainErrorCode.wrongCredentials);
     Future<DomainError> countFailure(AuthTx tx) =>
-        _countFailure(tx, login, wrong, AuthEvent.loginFailed, log);
+        _countFailure(tx, login, _wrongCredentials, AuthEvent.loginFailed, log);
     // Deleted after they were found. Until then the deletion waits.
     Future<bool> isGone(AuthTx tx) async =>
         user != null && !await tx.holdUser(user.id);
 
     final lock = await _store.transaction(
-      (tx) async => await isGone(tx) ? wrong : await _lockError(tx, login, log),
+      (tx) => _lockError(tx, login, log, isGone: isGone),
     );
     if (lock != null) throw lock;
 
@@ -71,7 +71,8 @@ class AuthService {
 
     if (user == null || !isCorrect) {
       throw await _store.transaction(
-        (tx) async => await isGone(tx) ? wrong : await countFailure(tx),
+        (tx) async =>
+            await isGone(tx) ? _wrongCredentials : await countFailure(tx),
       );
     }
 
@@ -84,7 +85,7 @@ class AuthService {
     );
 
     final error = await _store.transaction(of: user.id, (tx) async {
-      if (await isGone(tx)) return wrong;
+      if (await isGone(tx)) return _wrongCredentials;
 
       if (_hasExpired(user.temporaryUntil)) {
         final lock = await _lockError(tx, login, log);
@@ -378,15 +379,28 @@ class AuthService {
 
   /// `loginLocked` while the login is locked. Only the first refusal of a lock
   /// is logged, so repeated requests do not fill the sign-in log.
-  Future<DomainError?> _lockError(AuthTx tx, String login, _Write log) async {
+  ///
+  /// [isGone] is asked only before a write: a lock of the row would take longer
+  /// for a login that exists. If it is true, nothing is written and the answer is
+  /// `wrongCredentials`.
+  Future<DomainError?> _lockError(
+    AuthTx tx,
+    String login,
+    _Write log, {
+    Future<bool> Function(AuthTx tx)? isGone,
+  }) async {
     final hash = hashLogin(login);
-    final until = await tx.lockedUntil(hash, at: _clock.now());
-    if (until == null) return null;
+    final lock = await tx.lockOf(hash, at: _clock.now());
+    if (lock == null) return null;
 
-    if (await tx.markLockLogged(hash)) await log(tx, AuthEvent.loginLocked);
+    if (!lock.isLogged) {
+      if (isGone != null && await isGone(tx)) return _wrongCredentials;
+
+      if (await tx.markLockLogged(hash)) await log(tx, AuthEvent.loginLocked);
+    }
 
     return DomainError(DomainErrorCode.loginLocked, {
-      'until': until.toIso8601String(),
+      'until': lock.until.toIso8601String(),
     });
   }
 

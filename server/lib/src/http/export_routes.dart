@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -21,7 +22,8 @@ class ExportRoutes {
   final Future<List<int>> Function(Map<String, Object?> file) _encode;
   final _slots = Slots(maxConcurrentExports, wait: exportSlotWait);
 
-  /// One export of a user at once, so nobody fills the queue of the others.
+  /// One export of a user at once, so nobody fills the queue of the others, or
+  /// the memory with files that are read slowly.
   final Set<UserId> _exporting = {};
 
   /// All rows are from one state of the database.
@@ -30,8 +32,9 @@ class ExportRoutes {
       throw const DomainError(DomainErrorCode.loginBusy);
     }
 
+    final List<int> json;
     try {
-      final json = await _slots.run(() async {
+      json = await _slots.run(() async {
         final file = await _store.snapshot(auth.userId, (db) async {
           // It may have ended while the request waited.
           if (!await db.isSessionOpen(auth.sessionId)) {
@@ -43,10 +46,32 @@ class ExportRoutes {
 
         return _encode(file);
       });
-
-      return encodedJsonResponse(200, json);
-    } finally {
+    } on Object {
       _exporting.remove(auth.userId);
+      rethrow;
+    }
+
+    // A client can stay connected without reading.
+    final limit = Timer(exportSendLimit, () => _exporting.remove(auth.userId));
+    void handleEnd() {
+      if (!limit.isActive) return;
+
+      limit.cancel();
+      _exporting.remove(auth.userId);
+    }
+
+    return encodedJsonResponse(
+      200,
+      _send(json, handleEnd),
+    ).change(headers: {'content-length': '${json.length}'});
+  }
+
+  /// Calls [onEnd] when the [json] is with the client or the client is gone.
+  Stream<List<int>> _send(List<int> json, void Function() onEnd) async* {
+    try {
+      yield json;
+    } finally {
+      onEnd();
     }
   }
 }

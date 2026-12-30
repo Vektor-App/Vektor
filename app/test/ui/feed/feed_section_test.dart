@@ -128,7 +128,7 @@ void main() {
     app.server.addAccount('Card', minor: 168420);
     await app.show();
     await app.signIn();
-    await app.waitFor(find.byType(MainScreen));
+    await app.waitUntil(() => find.byType(MainScreen).evaluate().isNotEmpty);
 
     expect(find.text('Loading your data'), findsOneWidget);
     await app.waitUntil(() {

@@ -203,6 +203,26 @@ void main() {
   });
 
   group('UC-25: a deletion', () {
+    testApp('offers nothing before it knows what changes', (tester, app) async {
+      final ids = await openPlan(app);
+      addSaved(app, ids, savedFor(ids));
+      await openPage(app, '-100.00');
+      await tester.ensureVisible(find.text('Delete'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+
+      // A new screen is laid out unseen for its first frame.
+      Finder onIt(String text) => find.descendant(
+        of: find.byType(DeleteTransactionScreen, skipOffstage: false),
+        matching: find.text(text, skipOffstage: false),
+        skipOffstage: false,
+      );
+      expect(onIt('Loading your data'), findsOneWidget);
+      expect(onIt('Keep'), findsNothing);
+      await app.waitFor(find.text('Keep'));
+    });
+
     testApp('whose answer was lost says that it is done', (tester, app) async {
       final ids = await openPlan(app);
       addSaved(app, ids, savedFor(ids));

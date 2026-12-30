@@ -31,13 +31,13 @@ const _files = [
     // https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium/8125
     file: 'web/pdfium.js',
     package: 'pdfium_dart',
-    version: '0.4.4',
+    version: '0.4.5',
     sha256: '9bdac90c5714c50187d5a96ce04b2dd9b01c5a8e6ded68978536ee3820f6e218',
   ),
   (
     file: 'web/pdfium.wasm',
     package: 'pdfium_dart',
-    version: '0.4.4',
+    version: '0.4.5',
     sha256: 'e192a1af355b2c8af4f25783aac0fadc14c0471e310100ed96ff73f903b06c10',
   ),
 ];

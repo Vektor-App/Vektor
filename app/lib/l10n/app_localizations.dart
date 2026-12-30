@@ -2271,6 +2271,18 @@ abstract class AppLocalizations {
   /// **'If the bank has cancelled it, the payment that it paid becomes unpaid again.'**
   String get staleHoldPaid;
 
+  /// No description provided for @staleHoldDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, the record “{kind}” ({name}) is deleted too.'**
+  String staleHoldDebt(String kind, String name);
+
+  /// No description provided for @staleHoldDebtOff.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, its debt in the module “Debts” is deleted too.'**
+  String get staleHoldDebtOff;
+
   /// No description provided for @staleHoldTransfer.
   ///
   /// In en, this message translates to:

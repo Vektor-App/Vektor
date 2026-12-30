@@ -4,8 +4,11 @@ import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/assign/assign_screen.dart';
 import 'package:vektor_app/src/ui/chip.dart' as kinds;
+import 'package:vektor_app/src/ui/command_form.dart';
+import 'package:vektor_app/src/ui/debts/counterparty_screen.dart';
 import 'package:vektor_app/src/ui/debts/debt_form_screen.dart';
 import 'package:vektor_app/src/ui/debts/debts_screen.dart';
+import 'package:vektor_app/src/ui/debts/delete_debt_screen.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/feed/breakdown_screen.dart';
 import 'package:vektor_app/src/ui/history/cancel_assignment_screen.dart';
@@ -467,6 +470,212 @@ void main() {
     app.turnOffDebts();
     await app.waitFor(find.text('The next payout.'));
     expect(find.textContaining('owe you'), findsNothing);
+  });
+
+  /// Loses the answer to what [open] has filled in, with the module off since.
+  /// Returns the ids of all commands. [wasRefused]: it did not get to the server.
+  Future<Set<String>> loseAnswer(
+    AppHarness app, {
+    String off = 'The module “Debts” is off',
+    bool wasRefused = false,
+  }) async {
+    final ids = <String>{};
+    app.server
+      ..onCommand = ids.add
+      ..commandRefusal = wasRefused ? ('moduleDisabled', const {}) : null
+      ..losesAnswerTo = 'POST /v1/commands';
+    await app.submit();
+    await app.waitUntil(() => app.server.losesAnswerTo == null);
+    await app.waitUntil(() => app.canSubmit);
+    app.server.commandRefusal = null;
+
+    app.turnOffDebts();
+    await app.waitFor(find.text(off));
+    expect(find.textContaining('Robin'), findsNothing);
+
+    return ids;
+  }
+
+  Future<void> openForm(AppHarness app, String button) async {
+    await app.tap(find.text(button));
+    await app.waitFor(find.byType(CommandForm));
+    await app.settle();
+  }
+
+  Future<void> openPersonForm(
+    AppHarness app,
+    String button, {
+    bool hasRecord = false,
+  }) async {
+    final robin = app.server.addPerson('Robin');
+    if (hasRecord) app.server.addDebt(robin, DebtKind.lent, 20000);
+    await app.openDebts();
+    await app.tap(find.text('Robin'));
+    await app.waitFor(find.byType(CounterpartyScreen));
+    await app.settle();
+    await openForm(app, button);
+  }
+
+  Future<void> openRecord(AppHarness app) async {
+    app.server
+      ..addAccount('Card', minor: 80000)
+      ..addPerson('Robin');
+    await app.openDebts();
+    await openForm(app, 'Record a debt');
+    await app.tester.enterText(app.field('Amount'), '45');
+    await app.tap(find.text('Robin'));
+  }
+
+  final forms = <String, Future<void> Function(AppHarness app)>{
+    'recordDebt': openRecord,
+    'editDebtRecord': (app) async {
+      await openPersonForm(app, 'Edit', hasRecord: true);
+      await app.tester.enterText(app.field('Amount'), '45');
+      await app.tester.pump();
+    },
+    'deleteDebtRecord': (app) async {
+      await openPersonForm(app, 'Edit', hasRecord: true);
+      await app.tap(find.text('Delete the record'));
+      await app.waitFor(find.byType(DeleteDebtScreen));
+      await app.settle();
+    },
+    'archiveCounterparty': (app) =>
+        openPersonForm(app, 'Archive', hasRecord: true),
+    'deleteCounterparty': (app) => openPersonForm(app, 'Delete'),
+    'saveCounterparty': (app) async {
+      await openPersonForm(app, 'Change the name');
+      await app.tester.enterText(app.field('Name or nickname'), 'Robin K.');
+      await app.tester.pump();
+    },
+    'saveCounterparty of a new one': (app) async {
+      await app.openDebts();
+      await openForm(app, 'Add a counterparty');
+      await app.tester.enterText(app.field('Name or nickname'), 'Robin');
+      await app.tester.pump();
+    },
+  };
+
+  for (final MapEntry(key: name, value: open) in forms.entries) {
+    final type = name.split(' ').first;
+
+    for (final isBackOn in [true, false]) {
+      testApp('$name is sent once after a lost answer, '
+          'the module is on again: $isBackOn', (tester, app) async {
+        await open(app);
+        final ids = await loseAnswer(app);
+        expect(app.canSubmit, isTrue);
+
+        if (isBackOn) {
+          turnOn(app);
+          await app.waitUntil(
+            () => find.text('The module “Debts” is off').evaluate().isEmpty,
+          );
+        }
+        // A new person is followed by the form of the first debt.
+        final form = tester.state(find.byType(CommandForm));
+        await app.submit();
+        await app.waitUntil(() => !form.mounted);
+
+        expect(ids, hasLength(1));
+        expect(app.server.applied.single['type'], type);
+        expect(
+          app.server.debtRecords,
+          hasLength(
+            {
+                  'deleteDebtRecord',
+                  'deleteCounterparty',
+                  'saveCounterparty',
+                }.contains(type)
+                ? 0
+                : 1,
+          ),
+        );
+      });
+    }
+
+    testApp('$name cannot be sent while the module is off', (
+      tester,
+      app,
+    ) async {
+      await open(app);
+      app.turnOffDebts();
+      await app.waitFor(find.text('The module “Debts” is off'));
+
+      expect(app.canSubmit, isFalse);
+      expect(find.textContaining('Robin'), findsNothing);
+      expect(find.textContaining('200.00'), findsNothing);
+      expect(find.textContaining('45'), findsNothing);
+      expect(find.text('Open the settings'), findsOneWidget);
+    });
+  }
+
+  testApp('a record that may be there is not left without a question', (
+    tester,
+    app,
+  ) async {
+    await openRecord(app);
+    final ids = await loseAnswer(app, wasRefused: true);
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('The record may have been saved already'));
+    await app.tap(find.text('Stay'));
+    await app.waitFor(find.text('The module “Debts” is off'));
+
+    // It works, whatever is locked.
+    await app.tap(find.text('Open the settings'));
+    await app.waitFor(find.byType(SettingsScreen));
+    await app.settle();
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.byType(DebtFormScreen));
+    await app.settle();
+
+    // Now it is known that nothing was saved, and that is said once.
+    app.server.commandRefusal = ('moduleDisabled', const {});
+    await app.submit();
+    await app.waitUntil(() => !app.canSubmit);
+    await app.settle();
+    expect(find.text('The module “Debts” is off'), findsNWidgets(2));
+    expect(find.byType(WarningBlock), findsOneWidget);
+
+    app.server.commandRefusal = null;
+    turnOn(app);
+    await app.waitFor(find.text('45'));
+    expect(find.text('The module “Debts” is off'), findsNothing);
+    await app.submit();
+    await app.waitFor(find.text('Recorded'));
+    expect(ids, hasLength(1));
+    expect(app.server.debtRecords, hasLength(1));
+  });
+
+  testApp('another answer to "What was it?" is sent once', (tester, app) async {
+    await openLoan(app, wasInReview: true);
+    await app.tap(find.text('Change what it was'));
+    await app.waitFor(find.text('Other large'));
+    await app.tap(find.text('Other large'));
+    await tester.pump();
+    final ids = await loseAnswer(app, off: moduleOff);
+
+    await app.submit();
+    await app.waitUntil(() => find.byType(AssignScreen).evaluate().isEmpty);
+    expect(ids, hasLength(1));
+    expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('"Cancel assignment" is sent with the same id', (tester, app) async {
+    await openLoan(app);
+    await app.tap(find.text('Cancel assignment'));
+    await app.waitFor(find.byType(CancelAssignmentScreen));
+    await app.waitFor(find.text('You lent: Robin, 240.00'));
+    final ids = await loseAnswer(app, off: moduleOff, wasRefused: true);
+    expect(app.canSubmit, isTrue);
+
+    turnOn(app);
+    await app.waitFor(find.text('You lent: Robin, 240.00'));
+    await app.submit();
+    await app.waitUntil(
+      () => find.byType(CancelAssignmentScreen).evaluate().isEmpty,
+    );
+    expect(ids, hasLength(1));
+    expect(app.server.applied, hasLength(1));
   });
 
   testApp('a form that was never shown closes', (tester, app) async {

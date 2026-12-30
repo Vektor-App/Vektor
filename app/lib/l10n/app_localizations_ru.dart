@@ -1397,6 +1397,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Если банк её отменил, платёж, который ею оплачен, снова станет неоплаченным.';
 
   @override
+  String staleHoldDebt(String kind, String name) {
+    return 'Если банк её отменил, запись «$kind» ($name) тоже удалится.';
+  }
+
+  @override
+  String get staleHoldDebtOff =>
+      'Если банк её отменил, долг по ней в модуле «Долги» тоже удалится.';
+
+  @override
   String get staleHoldTransfer =>
       'Это одна сторона перевода. Если банк её отменил, уйдёт только она, вторая останется в операциях.';
 

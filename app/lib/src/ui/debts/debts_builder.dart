@@ -5,8 +5,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/debt.dart';
 import '../../local/user_data.dart';
 import '../feed/feed_builder.dart';
-import '../module_off_block.dart';
 import '../screen_layout.dart';
+import 'debts_off_block.dart';
 
 /// The record of a debt that a transaction is for.
 typedef LinkedDebt = ({
@@ -127,8 +127,9 @@ class DebtsDataBuilder extends StatelessWidget {
   );
 }
 
-/// The same for a screen of the module. Another device can turn it off while the
-/// screen is open: then that is said in its place (UC-24).
+/// The same for a screen of the module that only shows something. Another device
+/// can turn it off while the screen is open: then that is said in its place
+/// (UC-24). A form stays, see `CommandForm.moduleOff`.
 class DebtsBuilder extends StatelessWidget {
   const DebtsBuilder({
     required this.data,
@@ -147,29 +148,11 @@ class DebtsBuilder extends StatelessWidget {
   Widget build(BuildContext context) => DebtsDataBuilder(
     data: data,
     timeZone: timeZone,
-    builder: (context, debts) =>
-        debts?.isOn ?? true ? builder(context, debts) : _DebtsOff(data: data),
+    builder: (context, debts) => debts?.isOn ?? true
+        ? builder(context, debts)
+        : ScreenLayout(
+            header: BackHeader(title: AppLocalizations.of(context).debts),
+            children: [DebtsOffBlock(data: data)],
+          ),
   );
-}
-
-class _DebtsOff extends StatelessWidget {
-  const _DebtsOff({required this.data});
-
-  final UserData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-
-    return ScreenLayout(
-      header: BackHeader(title: texts.debts),
-      children: [
-        ModuleOffBlock(
-          data: data,
-          title: texts.moduleOff(texts.debts),
-          text: texts.moduleOffText,
-        ),
-      ],
-    );
-  }
 }

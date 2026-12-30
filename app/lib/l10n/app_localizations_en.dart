@@ -1400,6 +1400,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'If the bank has cancelled it, the payment that it paid becomes unpaid again.';
 
   @override
+  String staleHoldDebt(String kind, String name) {
+    return 'If the bank has cancelled it, the record “$kind” ($name) is deleted too.';
+  }
+
+  @override
+  String get staleHoldDebtOff =>
+      'If the bank has cancelled it, its debt in the module “Debts” is deleted too.';
+
+  @override
   String get staleHoldTransfer =>
       'It is one side of a transfer. If the bank has cancelled it, only this side goes, the other one stays in your transactions.';
 

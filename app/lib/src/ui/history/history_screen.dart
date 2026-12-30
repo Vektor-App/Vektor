@@ -292,6 +292,7 @@ class HistoryScreen extends StatelessWidget {
           data: data,
           hold: hold,
           isOfTransfer: hold.otherSideIn(all) != null,
+          debt: debts?.linkedTo(hold.id),
           currency: currency,
           today: dayOf(shown.now),
           isOffline: shown.offlineSince != null,

@@ -32,6 +32,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'debt_text.dart';
 import 'debts_builder.dart';
+import 'debts_off_block.dart';
 import 'delete_debt_screen.dart';
 import 'who_field.dart';
 
@@ -89,7 +90,7 @@ class DebtFormScreen extends StatefulWidget {
 }
 
 class _DebtFormScreenState extends State<DebtFormScreen> {
-  /// Null until the form is shown: the module can be off (UC-24).
+  /// Null until the form is shown.
   TextEditingController? _shownAmount;
   TextEditingController get _amount => _shownAmount ??= TextEditingController(
     text: switch (widget.record?.minor ?? widget.entry?.amount.minor) {
@@ -172,7 +173,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => DebtsBuilder(
+  Widget build(BuildContext context) => DebtsDataBuilder(
     data: widget.data,
     timeZone: widget.timeZone,
     builder: (_, debts) => StreamBuilder(
@@ -291,6 +292,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
     final isInArchive =
         transaction != null &&
         debts.shown.accounts.every((one) => one.id != transaction.accountId);
+    final isOff = !debts.isOn;
     final missing = isOffline
         ? texts.connectionNeeded
         : gone != null
@@ -338,10 +340,11 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
                         ? null
                         : ExpectedStatus.waiting,
                   ),
-      missing: missing,
+      missing: isOff ? texts.moduleOff(texts.debts) : missing,
+      moduleOff: isOff ? [DebtsOffBlock(data: data)] : null,
       header: (_) => BackHeader(
         title: _title(context),
-        subtitle: widget.person == null
+        subtitle: widget.person == null || isOff
             ? null
             : balance.minor == 0
             ? widget.person!.name
@@ -350,7 +353,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
       ),
       label: _isLinked || record != null
           ? texts.save
-          : turns
+          : turns && !isOff
           ? texts.debtRecordAmount(moneyText(context, amount!))
           : texts.debtRecordAction,
       runningLabel: texts.saving,
@@ -374,7 +377,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
       onDone: subject != null
           ? () => Navigator.of(context).pop(true)
           : () => closeWith(context, texts.debtSaved, true),
-      secondary: record == null || subject != null
+      secondary: record == null || subject != null || isOff
           ? null
           : ({required mayBeApplied}) => TextButton(
               onPressed: mayBeApplied || isOffline || isInArchive

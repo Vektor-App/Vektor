@@ -912,6 +912,18 @@
   "reviewLateHistoryOpen": "Open the history of the account",
   "staleHoldTitle": "What became of this hold?",
   "staleHoldPaid": "If the bank has cancelled it, the payment that it paid becomes unpaid again.",
+  "staleHoldDebt": "If the bank has cancelled it, the record “{kind}” ({name}) is deleted too.",
+  "@staleHoldDebt": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHoldDebtOff": "If the bank has cancelled it, its debt in the module “Debts” is deleted too.",
   "staleHoldTransfer": "It is one side of a transfer. If the bank has cancelled it, only this side goes, the other one stays in your transactions.",
   "paymentAdd": "Add a payment",
   "paymentNew": "New payment",

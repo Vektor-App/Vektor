@@ -8,6 +8,7 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../accounts/restore_first.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
@@ -183,10 +184,11 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           );
     final isUsed = effect.used.isNotEmpty;
     final isPaid = hasPaidClosed(data, assignment);
+    final payer = archivedPayer(transaction, shown.feed, accounts);
 
     return CommandForm(
       data: widget.data,
-      command: isUsed || isPaid
+      command: isUsed || isPaid || payer != null
           ? null
           : (id) => Unassign(
               id,
@@ -197,6 +199,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           ? texts.savingsUsedFirst
           : isPaid
           ? texts.assignClosed
+          : payer != null
+          ? texts.paidArchived
           : null,
       send: (command) => _send(command, data),
       header: (_) => BackHeader(title: texts.assignCancelTitle),
@@ -241,6 +245,12 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             tone: Tone.bad,
             title: texts.assignClosed,
             text: texts.assignClosedText,
+          )
+        else if (payer != null)
+          RestoreFirst(
+            data: widget.data,
+            account: payer,
+            isOffline: shown.offlineSince != null,
           )
         else ...[
           BalanceEffect(

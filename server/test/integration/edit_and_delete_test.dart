@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:test/test.dart';
+import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart' hide EverydaySpending;
 import 'package:vektor_server/src/log.dart';
 import 'package:vektor_server/src/store/migrator.dart';
@@ -424,6 +425,16 @@ class _Household {
     'SELECT p::text FROM periods p JOIN users u ON u.id = p.user_id '
     "WHERE p.status = 'closed' AND u.login = '$login' ORDER BY p.id",
   );
+}
+
+/// The same ids for the same step, however many were given before it.
+class _IdsOfStep extends RandomSource {
+  var _ids = SeededRandomSource(1);
+
+  void begin(int step) => _ids = SeededRandomSource(1000 + step);
+
+  @override
+  List<int> bytes(int n) => _ids.bytes(n);
 }
 
 void main() {
@@ -1063,11 +1074,13 @@ void main() {
           ..removeWhere((name, _) => name == 'cash' || name == 'review');
 
     /// The same corrections of up to [most] euros, with or without the archive.
-    /// Gives the numbers after them, before all is again as it was.
+    /// Gives the numbers after them, before all is again as it was, and in
+    /// "whole" the reserve with what was covered.
     Future<Numbers> play(
       int seed, {
       required int most,
       required bool isArchived,
+      _IdsOfStep? ids,
     }) async {
       final random = Random(seed);
       home.given = 1 + random.nextInt(most);
@@ -1113,6 +1126,7 @@ void main() {
       }
 
       for (var step = 0; step < 30; step++) {
+        ids?.begin(step);
         final (id, _, _, isOnCash) = expenses[random.nextInt(expenses.length)];
 
         switch (random.nextInt(7)) {
@@ -1143,7 +1157,14 @@ void main() {
       }
 
       if (isAway) await move();
-      final after = await home.numbers();
+      final [[whole]] = await server.rows('''
+        SELECT ((SELECT coalesce(sum(amount), 0) FROM reserve_entries) + sum(covered + (
+          SELECT coalesce(sum((part->>1)::bigint), 0)
+          FROM jsonb_array_elements(added) part
+        )))::bigint FROM covered_expenses
+      ''');
+      final after = {...await home.numbers(), 'whole': whole};
+      ids?.begin(100);
 
       for (final id in late) {
         await home.corrected((id, null));
@@ -1177,8 +1198,35 @@ void main() {
         server.clock.advance(start.difference(server.clock.now()));
         home = _Household(server, 'boris');
         final other = await play(seed, most: 40, isArchived: false);
-        expect(changed(other, after), isEmpty);
+        expect(changed(other, after)..remove('whole'), isEmpty);
       });
+    }
+
+    // Here it is not enough: the archive gives a part back later, so another
+    // expense can have it, but nothing is lost and nothing comes from nowhere.
+    for (var seed = 1; seed <= 6; seed++) {
+      test(
+        'share the same money as without the archive (seed $seed)',
+        () async {
+          Future<Object?> shared({required bool isArchived}) async {
+            final ids = _IdsOfStep();
+            server = await AuthHarness.start(random: ids);
+            home = _Household(server, 'anna');
+
+            return (await play(
+              seed,
+              most: 700,
+              isArchived: isArchived,
+              ids: ids,
+            ))['whole'];
+          }
+
+          expect(
+            await shared(isArchived: true),
+            await shared(isArchived: false),
+          );
+        },
+      );
     }
   });
 

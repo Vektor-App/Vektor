@@ -149,7 +149,7 @@ class PayoutHandler implements CommandHandler {
     await savePeriodPlan(
       db,
       openedId,
-      allocation: Forecaster.allocation(opened, after.computedFor),
+      allocation: Forecaster.allocation(opened.counted, after.computedFor),
       nextForecast: after.payouts.firstOrNull,
       goalDates: _goalDates(before, after),
     );

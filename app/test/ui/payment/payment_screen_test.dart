@@ -126,6 +126,67 @@ void main() {
   Map<String, Object?> payload(AppHarness app) =>
       app.server.applied.last['payload']! as Map<String, Object?>;
 
+  /// The payment is paid from an account that is in the archive.
+  Future<void> archivePayer(AppHarness app) async {
+    final cash = app.server.addAccount('Cash', minor: 12000);
+    final paid = app.server.addTransaction(
+      cash,
+      -2400,
+      columns: {'assignment': PaymentPaid(internet, due).toJson()},
+    );
+    app.server
+      ..paymentMarks['$internet $due'] = (
+        mark: PaymentMark.paid,
+        transactionId: paid,
+      )
+      ..archiveAccount(cash);
+  }
+
+  testApp('UC-25: paid from an account of the archive, it stays paid until '
+      'that is back', (tester, app) async {
+    await open(app);
+    await archivePayer(app);
+    await openPayment(app);
+    await app.waitFor(find.text('Restore the account'));
+
+    // At the button too.
+    expect(find.text('Restore the account first'), findsNWidgets(2));
+    expect(app.canSubmit, isFalse);
+
+    await app.tap(find.text('Restore the account'));
+    await app.waitUntil(
+      () => find.text('Restore the account first').evaluate().isEmpty,
+    );
+    expect(app.server.applied.single['type'], 'restoreArchived');
+    await app.tap(find.text('Mark as not paid'));
+    await app.waitFor(find.text('Payments of this period'));
+    expect(payload(app)['mark'], 'unpaid');
+  });
+
+  testApp('UC-25: the way to restore the account fits a small phone with large '
+      'letters', (tester, app) async {
+    await loadNunito(tester);
+    await open(
+      app,
+      locale: const Locale('ru'),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await archivePayer(app);
+    await app.tap(find.byIcon(Icons.article_outlined));
+    await app.waitFor(find.text('Internet'));
+    await app.tap(find.text('Internet').first);
+    await app.waitFor(find.text('Восстановить счёт', skipOffstage: false));
+    await tester.pumpAndSettle();
+
+    expect(brokenWords(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+    await app.goOffline();
+    await tester.pumpAndSettle();
+    expect(brokenWords(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testApp('S-5 an unpaid payment lowers "can spend", a paid one does not', (
     tester,
     app,

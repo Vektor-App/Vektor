@@ -658,7 +658,7 @@ void main() {
       ];
     }
 
-    Future<String> hold(int euros, {String? on}) async {
+    Future<String> hold(int euros, {String? on, bool isPosted = false}) async {
       await send('recordNotification', {
         'sourceRef': server.random.uuid(),
         'notificationKey': _key,
@@ -666,7 +666,7 @@ void main() {
         'postedAt': server.clock.now().toIso8601String(),
         'parsed': {
           'amount': _money(euros),
-          'isHold': true,
+          'isHold': !isPosted,
           'balanceKind': 'available',
         },
       });
@@ -834,9 +834,20 @@ void main() {
     test('an answer before the period is closed changes nothing in it', () async {
       Future<List<Object?>> closed({required bool isAnswered}) async {
         await live();
+        final trip = await added({
+          'type': 'yearlyEvent',
+          'name': 'Trip',
+          'amount': _money(90),
+          'date': '2027-02-01',
+          'repeats': false,
+        });
         final large = await record(cash, -300);
+        final early = await record(cash, -60);
         await ok(archive(cash, isConfirmed: true));
-        if (isAnswered) await ok(assign(large, people));
+        if (isAnswered) {
+          await ok(assign(large, people));
+          await ok(assign(early, {'type': 'eventSpend', 'itemId': trip}));
+        }
         server.clock.advance(const Duration(days: 22));
         await send('confirmPayout', {
           'expectedDate': '2027-01-15',
@@ -906,6 +917,201 @@ void main() {
         'mark': 'paid',
       });
       expect(await canSpend(), spent ~/ 100 + 490);
+    });
+
+    Json paidRent(String rent) => {
+      'type': 'paymentPaid',
+      'itemId': rent,
+      'occurrence': '2026-12-28',
+    };
+
+    Future<List<(PaymentMark, bool)>> payments(String rent) async => [
+      for (final view in (await feed()).current.payments)
+        if (view.itemId == rent && view.occurrence == LocalDate(2026, 12, 28))
+          (view.mark, view.transactionId != null),
+    ];
+
+    test('a payment that it has paid stays paid until it is back', () async {
+      final (rent: payment, event: _) = await live();
+      final gym = await added({...rent(card), 'name': 'Gym'});
+      final spent = await record(cash, -300);
+      final other = await record(card, -300);
+      await ok(assign(spent, paidRent(payment)));
+      await ok(archive(cash, isConfirmed: true));
+      final archived = await numbers();
+      expect(await payments(payment), [(PaymentMark.paid, true)]);
+
+      Json marked(String mark, [String? transaction]) => {
+        'itemId': payment,
+        'occurrence': '2026-12-28',
+        'mark': mark,
+        'transactionId': ?transaction,
+      };
+      for (final (type, payload) in [
+        ('unassign', {'transactionId': spent, 'assignment': paidRent(payment)}),
+        for (final assignment in [
+          {'type': 'largeOther'},
+          people,
+          {'type': 'ownTransfer'},
+          paidRent(gym),
+        ])
+          ('assign', {'transactionId': spent, 'assignment': assignment}),
+        ('markPayment', marked('unpaid')),
+        ('markPayment', marked('skipped')),
+        ('markPayment', marked('outside')),
+        ('markPayment', marked('paid', other)),
+        ('assign', {'transactionId': other, 'assignment': paidRent(payment)}),
+      ]) {
+        await refuses(
+          () => server.command(token, type, payload),
+          'accountArchived',
+          {'accountId': cash},
+        );
+      }
+
+      // The same again is no change.
+      await send('markPayment', marked('paid'));
+      await ok(assign(spent, paidRent(payment)));
+      expect(await numbers(), archived);
+
+      await ok(restore('account', cash));
+      await send('unassign', {
+        'transactionId': spent,
+        'assignment': paidRent(payment),
+      });
+      expect(await payments(payment), [(PaymentMark.unpaid, false)]);
+    });
+
+    for (final (name, type, changes, isPaid) in [
+      ('deleted', 'deleteTransaction', <String, Object?>{}, false),
+      ('smaller', 'editTransaction', {'amount': _money(-200)}, true),
+      ('earlier', 'editTransaction', {'date': '2026-12-20'}, true),
+    ]) {
+      test('an expense that has paid is $name at once', () async {
+        Future<(List<int?>, List<int?>)> corrected({
+          required bool isArchived,
+        }) async {
+          final (:rent, event: _) = await live();
+          final spent = await record(cash, -300);
+          await ok(assign(spent, paidRent(rent)));
+          if (isArchived) await ok(archive(cash, isConfirmed: true));
+          await send(type, {'transactionId': spent, ...changes});
+          expect(await payments(rent), [
+            (isPaid ? PaymentMark.paid : PaymentMark.unpaid, isPaid),
+          ]);
+
+          final first = await numbers();
+          final FeedView(:current) = await feed();
+          final left = [
+            ...current.balances,
+            ...current.archivedBalances,
+          ].singleWhere((view) => view.accountId == cash).available.minor;
+          if (isArchived) await ok(restore('account', cash));
+
+          return (
+            [first[0]! - (isArchived ? 0 : left), ...first.skip(1)],
+            await numbers(),
+          );
+        }
+
+        final (first, back) = await corrected(isArchived: true);
+        await openUser('boris');
+        final (firstOther, other) = await corrected(isArchived: false);
+        expect(first, firstOther);
+        expect(back, other);
+      });
+    }
+
+    test('records that are taken apart leave the payment paid', () async {
+      final (:rent, event: _) = await live();
+      await hold(-300, isPosted: true);
+      await send('recordTransaction', {
+        'accountId': cash,
+        'amount': _money(-300),
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'review',
+        'assignment': paidRent(rent),
+      });
+      final [[item, later]] = await server.rows(
+        'SELECT id::text, transaction_id::text FROM review_items '
+        "WHERE kind = 'duplicate' AND status = 'waiting'",
+      );
+      await send('resolveDuplicate', {
+        'reviewItemId': item,
+        'decision': 'merge',
+      });
+      expect(await payments(rent), [(PaymentMark.paid, true)]);
+      final [merged, ...] = await numbers();
+      await ok(archive(cash, isConfirmed: true));
+      final [archived, ...] = await numbers();
+
+      // The other one is an expense of its own at once, like a new record.
+      await send('unmerge', {'transactionId': later});
+      expect(await payments(rent), [(PaymentMark.paid, true)]);
+      expect(await numbers(), [archived, 20000, 5000, 30000]);
+      await ok(restore('account', cash));
+      expect(await payments(rent), [(PaymentMark.paid, true)]);
+      expect(await numbers(), [merged! - 30000, 20000, 5000, 30000]);
+    });
+
+    test('no more is free for a goal than the feed says', () async {
+      await live();
+      final trip = await added(goal('Trip'), opening: 100);
+      final event = await added({
+        'type': 'yearlyEvent',
+        'name': 'Wedding',
+        'amount': _money(90),
+        'date': '2027-02-01',
+        'repeats': false,
+      });
+      // Before the payout: the new period needs less for the event.
+      final early = await record(cash, -60);
+      server.clock.advance(const Duration(days: 22));
+      await send('confirmPayout', {
+        'expectedDate': '2027-01-15',
+        'actualDate': '2027-01-15',
+        'amount': _money(2000),
+        'closingMarks': <Object?>[],
+      });
+      await ok(archive(cash, isConfirmed: true));
+      Future<int> free() async =>
+          (await feed()).current.allocation!.free.minor ~/ 100;
+      final before = await free();
+      await ok(assign(early, {'type': 'eventSpend', 'itemId': event}));
+      expect(await free(), before);
+
+      final [[period]] = await server.rows(
+        "SELECT id::text FROM periods WHERE status = 'open'",
+      );
+      Json extra(int euros) => {
+        'periodId': period,
+        'item': {'itemId': trip},
+        'change': {'type': 'extraContribution', 'amount': _money(euros)},
+      };
+      await refuses(
+        () => server.command(token, 'setDeviation', extra(before + 1)),
+        'invalidPayload',
+        _field('change.amount'),
+      );
+      await send('setDeviation', extra(before));
+      expect(await free(), 0);
+    });
+
+    test('a payment of a hold is changed as it is shown', () async {
+      final (:rent, event: _) = await live();
+      final held = await hold(-300);
+      await ok(assign(held, paidRent(rent)));
+      await ok(archive(cash, isConfirmed: true));
+      expect(await payments(rent), [(PaymentMark.unpaid, false)]);
+
+      final [[period]] = await server.rows(
+        "SELECT id::text FROM periods WHERE status = 'open'",
+      );
+      await send('setDeviation', {
+        'periodId': period,
+        'item': {'itemId': rent, 'occurrence': '2026-12-28'},
+        'change': {'type': 'setAmount', 'amount': _money(250)},
+      });
     });
 
     test('a payment that was carried is carried again without it', () async {

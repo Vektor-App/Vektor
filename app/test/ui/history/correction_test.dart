@@ -899,6 +899,96 @@ void main() {
       expect(find.textContaining('the reserve any more'), findsNothing);
     });
 
+    /// The expense has paid a payment of this period.
+    Future<String> openPaid(AppHarness app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      final server = app.server;
+      final rent = server.addPlanVersion(
+        MandatoryPayment(
+          name: 'Rent',
+          amount: euros(30),
+          frequency: const EveryPeriod(20),
+          accountId: card,
+        ),
+      );
+      final day = LocalDate(2026, 12, 20);
+      final paid = server.addTransaction(
+        card,
+        -3000,
+        columns: {'assignment': PaymentPaid(rent, day).toJson()},
+      );
+      server
+        ..addMark(
+          ItemRef(rent, day),
+          'paid',
+          periodId: server.addOpenPeriod('2026-12-15'),
+        )
+        ..editFeed = (feed) => withPayments(feed, [
+          PaymentView(
+            itemId: rent,
+            occurrence: day,
+            amount: euros(30),
+            mark: PaymentMark.paid,
+            transactionId: paid,
+          ),
+        ]);
+      await openPage(app, '-30.00');
+
+      return card;
+    }
+
+    testApp('of a payment waits until the account is out of the archive', (
+      tester,
+      app,
+    ) async {
+      final card = await openPaid(app);
+      final change = find.text('Change what it was');
+      expect(button, findsOneWidget);
+      expect(change, findsOneWidget);
+
+      app.server.archiveAccount(card);
+      await app.waitFor(find.text('Restore the account first'));
+      expect(button, findsNothing);
+      expect(change, findsNothing);
+      expect(find.text('Delete'), findsOneWidget);
+
+      await app.tap(find.text('Restore the account'));
+      await app.waitFor(find.text('The account is back. Check its balance'));
+      await app.waitUntil(
+        () => find.text('Restore the account first').evaluate().isEmpty,
+      );
+      expect(app.server.applied.single['type'], 'restoreArchived');
+      expect(button, findsOneWidget);
+      expect(change, findsOneWidget);
+    });
+
+    testApp('of a payment says so, also when it is asked already', (
+      tester,
+      app,
+    ) async {
+      final card = await openPaid(app);
+      await openCancel(app);
+      app.server.commandRefusal = ('accountArchived', {'accountId': card});
+      await app.submit();
+      await app.waitFor(find.text('Restore the account first'));
+
+      app.server
+        ..commandRefusal = null
+        ..archiveAccount(card);
+      await app.waitFor(find.text('Restore the account'));
+      expect(
+        find.text('Rent: the payment will be unpaid again.'),
+        findsNothing,
+      );
+      expect(app.canSubmit, isFalse);
+
+      await app.tap(find.text('Restore the account'));
+      await app.waitFor(find.text('Rent: the payment will be unpaid again.'));
+      await app.submit();
+      await app.waitFor(find.byType(TransactionScreen));
+      expect(app.server.applied.last['type'], 'unassign');
+    });
+
     testApp('is not offered for everyday', (tester, app) async {
       await openWith(app, const Everyday());
 

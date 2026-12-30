@@ -6812,6 +6812,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountRestored => 'The account is back. Check its balance';
 
   @override
+  String get paidArchived => 'Restore the account first';
+
+  @override
+  String get paidArchivedText =>
+      'The payment was paid from an account that is in the archive. It stays paid until the account is back.';
+
+  @override
   String accountArchiveNamed(String name) {
     return 'Archive $name';
   }

@@ -10965,6 +10965,18 @@ abstract class AppLocalizations {
   /// **'The account is back. Check its balance'**
   String get accountRestored;
 
+  /// No description provided for @paidArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the account first'**
+  String get paidArchived;
+
+  /// No description provided for @paidArchivedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment was paid from an account that is in the archive. It stays paid until the account is back.'**
+  String get paidArchivedText;
+
   /// No description provided for @accountArchiveNamed.
   ///
   /// In en, this message translates to:

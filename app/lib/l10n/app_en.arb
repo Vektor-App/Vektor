@@ -4773,6 +4773,8 @@
   "accountRestoreBesides": "This also counts its holds and your answers since it was archived.",
   "accountRestore": "Restore the account",
   "accountRestored": "The account is back. Check its balance",
+  "paidArchived": "Restore the account first",
+  "paidArchivedText": "The payment was paid from an account that is in the archive. It stays paid until the account is back.",
   "accountArchiveNamed": "Archive {name}",
   "@accountArchiveNamed": {
     "placeholders": {

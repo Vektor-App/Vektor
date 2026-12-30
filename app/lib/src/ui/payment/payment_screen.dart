@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
+import '../accounts/restore_first.dart';
 import '../app_card.dart';
 import '../choice_screen.dart';
 import '../command_form.dart';
@@ -250,6 +251,7 @@ class _PaymentFormState extends State<_PaymentForm> {
     final match = matchOf(feed, itemId, occurrence);
     final expense = find(paying, _chosen) ?? find(paying, match);
     final paidWith = isUnpaid ? null : find(transactions, transactionId);
+    final payer = archivedPayer(paidWith, feed, widget.allAccounts);
 
     final (label, command) = switch (mark) {
       PaymentMark.unpaid when expense != null => (
@@ -267,7 +269,8 @@ class _PaymentFormState extends State<_PaymentForm> {
 
     return CommandForm(
       data: data,
-      command: command,
+      command: payer == null ? command : null,
+      missing: payer == null ? null : texts.paidArchived,
       isApplied: _isApplied,
       header: (_) => header,
       label: label,
@@ -326,6 +329,8 @@ class _PaymentFormState extends State<_PaymentForm> {
           ),
         if (paidWith != null)
           _Expense(title: texts.paymentPaidWith, expense: _expense(paidWith)),
+        if (payer != null)
+          RestoreFirst(data: data, account: payer, isOffline: offline != null),
         ?_note(context, isAhead: isAhead, isLinkShown: paidWith != null),
       ],
     );

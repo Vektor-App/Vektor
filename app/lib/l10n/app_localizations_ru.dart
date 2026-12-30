@@ -6808,6 +6808,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountRestored => 'Счёт снова в расчётах. Проверьте его остаток';
 
   @override
+  String get paidArchived => 'Сначала восстановите счёт';
+
+  @override
+  String get paidArchivedText =>
+      'Платёж оплачен со счёта, который сейчас в архиве. Пока счёт не восстановлен, платёж остаётся оплаченным.';
+
+  @override
   String accountArchiveNamed(String name) {
     return 'Убрать в архив $name';
   }

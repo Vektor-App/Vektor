@@ -62,37 +62,41 @@ class AuthView extends StatelessWidget {
   }
 
   /// [settings] is null until they are read.
-  Widget _screen(Auth auth, AuthState state, Settings? settings) =>
-      switch (state) {
-        SignedIn(:final session) => HomeView(
-          session: session,
-          settings: settings,
-        ),
-        StartFailed(:final error, :final canSignOut) => StartErrorScreen(
-          error: error,
-          canSignOut: canSignOut,
-        ),
-        SignedOut(:final serverUrl, :final login) => SignInScreen(
-          serverUrl: serverUrl,
-          login: login,
-          webOrigin: kIsWeb ? Uri.base.origin : null,
-        ),
-        PasswordChangeNeeded(:final temporaryPassword) =>
-          NewPasswordScreen.forced(temporaryPassword: temporaryPassword),
-        SignOutStopped(:final count) => SignOutScreen(
-          count: count,
-          onStay: auth.staySignedIn,
-        ),
-        SigningOut() => const _SigningOutScreen(),
-        WipeFailed() => _WipeFailedScreen(
-          onRetry: () => auth.signOut(confirmedUnsent: true),
-        ),
-      };
+  Widget _screen(
+    Auth auth,
+    AuthState state,
+    Settings? settings,
+  ) => switch (state) {
+    SignedIn(:final session) => HomeView(session: session, settings: settings),
+    StartFailed(:final error, :final canSignOut) => StartErrorScreen(
+      error: error,
+      canSignOut: canSignOut,
+    ),
+    SignedOut(:final serverUrl, :final login, :final isDeleted) => SignInScreen(
+      serverUrl: serverUrl,
+      login: login,
+      isDeleted: isDeleted,
+      webOrigin: kIsWeb ? Uri.base.origin : null,
+    ),
+    PasswordChangeNeeded(:final temporaryPassword) => NewPasswordScreen.forced(
+      temporaryPassword: temporaryPassword,
+    ),
+    SignOutStopped(:final count) => SignOutScreen(
+      count: count,
+      onStay: auth.staySignedIn,
+    ),
+    SigningOut(:final isDeleting) => _SigningOutScreen(isDeleting: isDeleting),
+    WipeFailed() => _WipeFailedScreen(
+      onRetry: () => auth.signOut(confirmedUnsent: true),
+    ),
+  };
 }
 
 /// A record that is being sent gets its answer first, so it can take a while.
 class _SigningOutScreen extends StatelessWidget {
-  const _SigningOutScreen();
+  const _SigningOutScreen({required this.isDeleting});
+
+  final bool isDeleting;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +112,7 @@ class _SigningOutScreen extends StatelessWidget {
             children: [
               const CircularProgressIndicator(),
               Text(
-                texts.signOutRunning,
+                isDeleting ? texts.deleteRunning : texts.signOutRunning,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Text(texts.signOutRunningText, textAlign: TextAlign.center),

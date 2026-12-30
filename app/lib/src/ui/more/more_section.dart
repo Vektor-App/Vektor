@@ -211,6 +211,7 @@ class MoreSection extends StatelessWidget {
                 ),
                 Entry(
                   title: texts.dataTitle,
+                  text: texts.dataEntryText,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => DataScreen(session: session),

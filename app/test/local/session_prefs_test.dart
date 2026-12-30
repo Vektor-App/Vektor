@@ -29,7 +29,12 @@ void main() {
       SessionPrefs.open(SeededRandomSource(starts++));
 
   Future<void> signIn(SessionPrefs prefs, {String login = 'anna'}) =>
-      prefs.saveSession(serverUrl: server, login: login, token: _token);
+      prefs.saveSession(
+        serverUrl: server,
+        userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+        login: login,
+        token: _token,
+      );
 
   Future<Map<String, Object>> plainFile() =>
       SharedPreferencesAsyncPlatform.instance!.getPreferences(
@@ -75,7 +80,7 @@ void main() {
   test('the token is not in the plain file', () async {
     await signIn(await start());
 
-    expect(await plainFile(), hasLength(4));
+    expect(await plainFile(), hasLength(5));
     expect('${await plainFile()}', isNot(contains(_token)));
   });
 
@@ -114,6 +119,7 @@ void main() {
     FlutterSecureStoragePlatform.instance = _NoKeyring();
     await (await start()).saveSession(
       serverUrl: ServerUrl.parse('https://evil.example'),
+      userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
       login: 'anna',
       token: 'other',
     );
@@ -131,8 +137,12 @@ void main() {
     final working = FlutterSecureStoragePlatform.instance;
 
     for (final change in <Future<void> Function(SessionPrefs)>[
-      (prefs) =>
-          prefs.saveSession(serverUrl: server, login: 'anna', token: 'new'),
+      (prefs) => prefs.saveSession(
+        serverUrl: server,
+        userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+        login: 'anna',
+        token: 'new',
+      ),
       (prefs) => prefs.clearToken(),
     ]) {
       await signIn(await start());

@@ -44,7 +44,12 @@ Future<String> _visit() async {
   final found =
       'token: ${prefs.token}, rev: ${db.rev}, unsent: ${outbox.length}';
 
-  await prefs.saveSession(serverUrl: server, login: 'anna', token: 'test');
+  await prefs.saveSession(
+    serverUrl: server,
+    userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    login: 'anna',
+    token: 'test',
+  );
   await db.applyBatch(
     SyncBatch(rev: db.rev + 1, changes: const [], hasMore: false),
   );

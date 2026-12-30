@@ -16,21 +16,18 @@ Future<(QueryExecutor, Future<void> Function()? delete)> openDatabase(
   String name,
 ) async {
   final file = await _file(name);
-  if (isShared) {
-    return (await connectShared(file), () => deleteDatabase(name));
-  }
+  final executor = isShared
+      ? await connectShared(file)
+      : NativeDatabase.createInBackground(file);
 
-  Future<void> delete() async {
-    if (file.existsSync()) await file.delete();
-  }
-
-  return (NativeDatabase.createInBackground(file), delete);
+  return (executor, () => deleteDatabase(name));
 }
 
 /// Only a browser can lack one.
 Future<void> checkStorage() async {}
 
-/// For a database that is not open here. The capture engine can still have it.
+/// For a database that is not open here, or not any more. The capture engine can
+/// still have it.
 Future<void> deleteDatabase(String name) async {
   final file = await _file(name);
   if (isShared) await stopShared(file);

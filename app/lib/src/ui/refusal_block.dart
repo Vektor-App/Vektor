@@ -25,6 +25,11 @@ class RefusalBlock extends StatelessWidget {
         texts.serverUnavailable,
         unavailableText ?? texts.serverUnavailableShort,
       ),
+      DomainErrorCode.serverTooOld => (
+        Tone.warn,
+        texts.serverTooOld,
+        texts.serverTooOldText,
+      ),
       DomainErrorCode.loginBusy => (
         Tone.warn,
         texts.serverBusy,

@@ -16,6 +16,9 @@ class FakeServer {
 
   final users = <String, _User>{};
 
+  /// By login. The others have [annaDevice].
+  final userIds = <String, String>{};
+
   /// Of the last sign-in.
   String? deviceId;
 
@@ -34,6 +37,9 @@ class FakeServer {
 
   /// False: no answer, and nothing is done.
   var isOnline = true;
+
+  /// Of a version without the export and the deletion of the user.
+  var isOld = false;
 
   /// The next answer to this request is lost, after everything is done.
   String? losesAnswerTo;
@@ -928,6 +934,10 @@ class FakeServer {
 
     if (user.isTemporary) return _error(403, 'passwordChangeRequired');
 
+    if (isOld && (name == 'DELETE /v1/me' || name == 'GET /v1/export')) {
+      return http.Response('', 404);
+    }
+
     if (name == 'DELETE /v1/me') {
       if (body['password'] != user.password) {
         return _error(422, 'wrongPassword');
@@ -1030,7 +1040,10 @@ class FakeServer {
     'rev': _rev,
     'changes': [
       if (since < _rev) ...[
-        _upsert('users', annaDevice, {'login': login, ...settings}),
+        _upsert('users', userIds[login] ?? annaDevice, {
+          'login': login,
+          ...settings,
+        }),
         for (final row in rows) _upsert('sessions', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in accounts.entries)
           _upsert('accounts', id, row),
@@ -1906,7 +1919,7 @@ class FakeServer {
 
     return _json({
       'token': token,
-      'user': {'id': annaDevice, 'login': login},
+      'user': {'id': userIds[login] ?? annaDevice, 'login': login},
       'mustChangePassword': user.isTemporary,
     });
   }

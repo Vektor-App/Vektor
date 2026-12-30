@@ -175,6 +175,7 @@ void main() {
 
   Future<void> openData(AppHarness app) async {
     await openMore(app);
+    expect(find.text('Save to a file, sign out, delete'), findsOneWidget);
     await app.tap(find.text('Data and account'));
     await app.waitFor(find.byType(DataScreen));
   }

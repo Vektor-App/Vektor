@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -31,6 +32,8 @@ class DataScreen extends StatefulWidget {
 }
 
 class _DataScreenState extends State<DataScreen> with SingleAction {
+  late final _unsent = widget.session.db.watchUnsentCount();
+
   /// Ends the export that runs.
   var _cancel = Completer<void>();
 
@@ -75,8 +78,11 @@ class _DataScreenState extends State<DataScreen> with SingleAction {
   }
 
   Future<void> _handleDelete() async {
-    final wantsExport = await Navigator.of(context)
-        .push(MaterialPageRoute<bool>(builder: (_) => const DeleteMeScreen()));
+    final wantsExport = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => DeleteMeScreen(session: widget.session),
+      ),
+    );
 
     if (wantsExport == true && mounted) _handleExport();
   }
@@ -89,98 +95,126 @@ class _DataScreenState extends State<DataScreen> with SingleAction {
       color: colorScheme.onSurfaceVariant,
     );
 
-    return buildAction(({
-      required isRunning,
-      required isEdited,
-      required error,
-    }) {
-      if (isRunning) {
-        return ScreenLayout(
-          header: BackHeader(title: texts.dataTitle),
-          actions: [
-            TextButton(
-              onPressed: _handleCancel,
-              child: Text(texts.dataExportCancel),
-            ),
-          ],
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: AppCard(
+    return StreamBuilder(
+      stream: _unsent,
+      builder: (context, snapshot) {
+        final unsent = snapshot.data ?? 0;
+
+        return buildAction(({
+          required isRunning,
+          required isEdited,
+          required error,
+        }) {
+          if (isRunning) {
+            return ScreenLayout(
+              header: BackHeader(title: texts.dataTitle),
+              actions: [
+                TextButton(
+                  onPressed: _handleCancel,
+                  child: Text(texts.dataExportCancel),
+                ),
+              ],
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpace.betweenCards,
+                      children: [
+                        WholeWords(
+                          texts.dataExportRunning,
+                          style: textTheme.titleLarge!,
+                        ),
+                        ExcludeSemantics(
+                          child: LinearProgressIndicator(
+                            minHeight: 12,
+                            borderRadius: const BorderRadius.all(
+                              AppRadius.chip,
+                            ),
+                            color: colorScheme.primary,
+                            backgroundColor: colorScheme.primaryContainer,
+                          ),
+                        ),
+                        Text(texts.dataExportRunningText, style: muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return ScreenLayout(
+            header: BackHeader(title: texts.dataTitle),
+            actions: [
+              TextButton(
+                onPressed: _handleDelete,
+                style: controlStyle(colorScheme, content: colorScheme.error),
+                child: Text(texts.dataDelete, textAlign: TextAlign.center),
+              ),
+            ],
+            children: [
+              if (error != null)
+                RefusalBlock(
+                  code: error.code,
+                  unavailableText: error.code == DomainErrorCode.loginBusy
+                      ? texts.dataExportBusy
+                      : null,
+                )
+              else if (_isSaved case final isSaved?)
+                SeenWhole(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: isSaved
+                        // A browser does not tell whether it was saved.
+                        ? WarningBlock(
+                            tone: Tone.ok,
+                            title: kIsWeb
+                                ? texts.dataExportInBrowser
+                                : texts.templateExported,
+                          )
+                        : WarningBlock(
+                            tone: Tone.bad,
+                            title: texts.templateNotExported,
+                            text: texts.templateNotExportedText,
+                          ),
+                  ),
+                ),
+              if (unsent > 0)
+                WarningBlock(
+                  tone: Tone.bad,
+                  title: texts.dataExportUnsent(unsent),
+                  text: texts.signOutUnsentText,
+                ),
+              AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppSpace.betweenCards,
                   children: [
-                    WholeWords(
-                      texts.dataExportRunning,
-                      style: textTheme.titleLarge!,
+                    WholeWords(texts.dataYours, style: textTheme.titleMedium!),
+                    Text(texts.dataExportText, style: muted),
+                    SecondaryButton(
+                      label: error == null
+                          ? texts.templateExport
+                          : texts.tryAgain,
+                      onPressed: _handleExport,
                     ),
-                    ExcludeSemantics(
-                      child: LinearProgressIndicator(
-                        minHeight: 12,
-                        borderRadius: const BorderRadius.all(AppRadius.chip),
-                        color: colorScheme.primary,
-                        backgroundColor: colorScheme.primaryContainer,
-                      ),
-                    ),
-                    Text(texts.dataExportRunningText, style: muted),
                   ],
                 ),
               ),
-            ),
-          ],
-        );
-      }
-
-      return ScreenLayout(
-        header: BackHeader(title: texts.dataTitle),
-        actions: [
-          TextButton(
-            onPressed: _handleDelete,
-            style: controlStyle(colorScheme, content: colorScheme.error),
-            child: Text(texts.dataDelete, textAlign: TextAlign.center),
-          ),
-        ],
-        children: [
-          if (error != null)
-            RefusalBlock(code: error.code)
-          else if (_isSaved case final isSaved?)
-            SeenWhole(
-              child: Semantics(
-                liveRegion: true,
-                child: isSaved
-                    ? WarningBlock(tone: Tone.ok, title: texts.templateExported)
-                    : WarningBlock(
-                        tone: Tone.bad,
-                        title: texts.templateNotExported,
-                        text: texts.templateNotExportedText,
-                      ),
-              ),
-            ),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
-              children: [
-                WholeWords(texts.dataYours, style: textTheme.titleMedium!),
-                Text(texts.dataExportText, style: muted),
-                SecondaryButton(
-                  label: error == null ? texts.templateExport : texts.tryAgain,
-                  onPressed: _handleExport,
+              AppCard(
+                hasRows: true,
+                child: Entry(
+                  title: texts.signOut,
+                  text: texts.signOutText,
+                  onTap: () => signOut(context),
                 ),
-              ],
-            ),
-          ),
-          AppCard(
-            hasRows: true,
-            child: Entry(
-              title: texts.signOut,
-              text: texts.signOutText,
-              onTap: () => signOut(context),
-            ),
-          ),
-        ],
-      );
-    });
+              ),
+            ],
+          );
+        });
+      },
+    );
   }
 }

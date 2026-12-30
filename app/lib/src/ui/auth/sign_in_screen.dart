@@ -23,6 +23,7 @@ class SignInScreen extends StatefulWidget {
     required this.serverUrl,
     required this.login,
     this.webOrigin,
+    this.isDeleted = false,
     super.key,
   });
 
@@ -32,6 +33,9 @@ class SignInScreen extends StatefulWidget {
 
   /// The server that the page has come from. Then no address is asked for.
   final String? webOrigin;
+
+  /// The user was just deleted from this device.
+  final bool isDeleted;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -182,7 +186,17 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
               spacing: AppSpace.betweenCards,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (error != null) _Refusal(error),
+                if (error != null)
+                  _Refusal(error)
+                else if (widget.isDeleted)
+                  Semantics(
+                    liveRegion: true,
+                    child: WarningBlock(
+                      tone: Tone.ok,
+                      title: texts.dataDeleted,
+                      text: texts.dataDeletedText,
+                    ),
+                  ),
                 if (webAddressError != null)
                   WarningBlock(tone: Tone.bad, title: webAddressError),
                 Locked(

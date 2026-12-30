@@ -8,6 +8,8 @@ import 'package:vektor_app/src/ui/data/data_screen.dart';
 import 'package:vektor_app/src/ui/data/delete_me_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
+import 'package:vektor_core/testing.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 
@@ -86,7 +88,7 @@ void main() {
     await app.tap(find.text('Export to a file'));
     await app.waitFor(find.text('Collecting your data'));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('Delete the account'), findsNothing);
+    expect(find.text('Delete your Vektor account'), findsNothing);
     await app.tap(find.text('Cancel'));
     await app.waitFor(find.text('Export to a file'));
     answer.complete();
@@ -158,6 +160,73 @@ void main() {
     expect(find.text('Server unavailable'), findsNothing);
   });
 
+  testApp('a busy server says nothing of attempts', (tester, app) async {
+    await open(tester, app);
+    app.server.busy = ('loginBusy', const {});
+
+    await app.tap(find.text('Export to a file'));
+    await app.waitFor(find.text('Server busy, try again later'));
+
+    expect(find.textContaining('attempt'), findsNothing);
+    expect(find.textContaining('another file'), findsOneWidget);
+  });
+
+  testApp('a server without the export and the deletion says so', (
+    tester,
+    app,
+  ) async {
+    await open(tester, app);
+    app.server.isOld = true;
+
+    await app.tap(find.text('Export to a file'));
+    await app.waitFor(find.text('The server cannot do this yet'));
+    expect(app.files.saved, isEmpty);
+
+    await app.tap(find.text('Delete your Vektor account'));
+    await app.waitFor(find.byType(DeleteMeScreen));
+    await delete(tester, app);
+    await app.waitFor(find.text('The server cannot do this yet'));
+
+    expect(find.textContaining('may already be deleted'), findsNothing);
+    expect(canPress(tester, 'Keep'), isTrue);
+    expect(canPress(tester, 'Export the data first'), isTrue);
+  });
+
+  testApp('the records that the server does not have are named', (
+    tester,
+    app,
+  ) async {
+    await open(tester, app);
+    expect(find.textContaining('not sent to the server yet'), findsOneWidget);
+    expect(find.textContaining('unsent record'), findsNothing);
+
+    await tester.runAsync(() async {
+      final refused = CommandId.random(SeededRandomSource(5));
+      await app.session.db.enqueue(UpdateSettings(refused));
+      await app.session.db.markFailed(
+        refused,
+        const DomainError(DomainErrorCode.notFound),
+      );
+    });
+    await app.waitFor(find.text('1 unsent record will not be in the file'));
+
+    await app.tap(find.text('Delete your Vektor account'));
+    await app.waitFor(find.text('1 unsent record will be lost'));
+    expect(
+      find.textContaining('Unsent records on them are lost'),
+      findsOneWidget,
+    );
+  });
+
+  testApp('a connection that is back is seen at once', (tester, app) async {
+    await open(tester, app);
+    await app.goOffline();
+    app.server.isOnline = true;
+
+    await app.tap(find.text('Export to a file'));
+    await app.waitFor(find.text('The file is saved'));
+  });
+
   testApp('without a connection nothing is sent', (tester, app) async {
     await open(tester, app);
     await app.goOffline();
@@ -165,7 +234,7 @@ void main() {
     await app.tap(find.text('Export to a file'));
     await app.waitFor(find.text('Server connection needed'));
 
-    await app.tap(find.text('Delete the account'));
+    await app.tap(find.text('Delete your Vektor account'));
     await app.waitFor(find.byType(DeleteMeScreen));
     await delete(tester, app);
     await app.waitFor(find.text('Server connection needed'));
@@ -179,7 +248,7 @@ void main() {
   for (final (locale, title, texts) in [
     (
       const Locale('en'),
-      'Delete the account?',
+      'Delete your Vektor account?',
       ['This cannot be undone', 'accounts, transactions, the plan', '15 days'],
     ),
     (
@@ -205,17 +274,65 @@ void main() {
 
   testApp('the deletion signs out and wipes this device', (tester, app) async {
     await openDelete(tester, app);
+    final states = <AuthState>[];
+    final subscription = app.auth.states.listen(states.add);
+    addTearDown(subscription.cancel);
 
     await delete(tester, app);
     await app.waitFor(find.text('Server address'));
 
     expect(app.server.users, isEmpty);
-    expect(app.auth.state, isA<SignedOut>());
+    // It does not change once more after it has come up.
+    expect(states.whereType<SignedOut>(), hasLength(1));
     expect(app.storage.databases, isEmpty);
     expect(app.files.deletions, 1);
+    expect(find.text('Your Vektor account is deleted'), findsOneWidget);
+    expect(find.textContaining('up to 15 days'), findsOneWidget);
+    expect(find.text('vektor.example.org'), findsOneWidget);
+    expect(find.text('alex'), findsNothing);
+
     app.restart();
     await tester.runAsync(app.auth.open);
-    expect(app.auth.state, isA<SignedOut>());
+    final SignedOut(:login, :isDeleted) = app.auth.state as SignedOut;
+    expect(login, isNull);
+    expect(isDeleted, isFalse);
+  });
+
+  testApp('a deletion that the sync learns first is said as well', (
+    tester,
+    app,
+  ) async {
+    await openDelete(tester, app);
+    final answer = Completer<void>();
+    app.server.beforeAnswer = (request) async {
+      if (request == _delete) await answer.future;
+    };
+
+    await delete(tester, app);
+    app.server.wake();
+    await app.waitFor(find.text('Server address'));
+    expect(find.text('Your Vektor account is deleted'), findsNothing);
+    answer.complete();
+    await app.waitFor(find.text('Your Vektor account is deleted'));
+
+    expect(find.text('alex'), findsNothing);
+  });
+
+  testApp('while this device is wiped it goes on with "Deleting"', (
+    tester,
+    app,
+  ) async {
+    await openDelete(tester, app);
+    final wiped = Completer<void>();
+    app.files.held = wiped.future;
+
+    await delete(tester, app);
+    await app.waitUntil(() => app.auth.state is SigningOut);
+
+    expect(find.text('Deleting'), findsOneWidget);
+    expect(find.text('Signing out'), findsNothing);
+    wiped.complete();
+    await app.waitFor(find.text('Your Vektor account is deleted'));
   });
 
   testApp('the password is asked for, and Enter does not delete', (
@@ -242,7 +359,7 @@ void main() {
 
     await delete(tester, app, typed: 'wrong horse');
     await app.waitFor(
-      find.text('Wrong password. The account was not deleted.'),
+      find.text('Wrong password. Your Vektor account was not deleted.'),
     );
 
     await app.waitUntil(() => app.isTypingIn('Password'));
@@ -270,7 +387,9 @@ void main() {
     expect(app.canSubmit, isFalse);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, isEmpty);
-    expect(find.text('Export the data first'), findsNothing);
+    // What is lost is still said.
+    expect(find.text('Export the data first'), findsOneWidget);
+    expect(find.textContaining('up to 15 days'), findsOneWidget);
     expect(canPress(tester, 'Keep'), isTrue);
   });
 
@@ -300,6 +419,12 @@ void main() {
     expect(app.canSubmit, isFalse);
     expect(canPress(tester, 'Keep'), isFalse);
     expect(canPress(tester, 'Export the data first'), isFalse);
+    // Else nobody would see the answer.
+    expect(tester.widget<BackArrow>(find.byType(BackArrow)).onPressed, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(DeleteMeScreen), findsOneWidget);
     answer.complete();
     await app.waitFor(find.text('Server address'));
   });
@@ -314,10 +439,12 @@ void main() {
     await app.waitFor(find.text('Server unavailable'));
 
     expect(
-      find.textContaining('The account may already be deleted.'),
+      find.textContaining('Your Vektor account may already be deleted.'),
       findsOneWidget,
     );
-    expect(canPress(tester, 'Keep'), isFalse);
+    // The arrow and the button do the same.
+    expect(canPress(tester, 'Keep'), isTrue);
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
     app.server
       ..before = null
       ..isOnline = true;
@@ -338,6 +465,9 @@ void main() {
     await app.waitFor(find.text('Server address'));
 
     expect(app.storage.databases, isEmpty);
+    // Another device can have ended the session as well.
+    expect(find.text('Your Vektor account is deleted'), findsNothing);
+    expect(find.text('alex'), findsOneWidget);
   });
 
   testApp('the export is offered before the deletion', (tester, app) async {
@@ -348,7 +478,7 @@ void main() {
 
     expect(app.files.saved, hasLength(1));
     expect(app.server.users, isNotEmpty);
-    await app.tap(find.text('Delete the account'));
+    await app.tap(find.text('Delete your Vektor account'));
     await app.waitFor(find.byType(DeleteMeScreen));
   });
 

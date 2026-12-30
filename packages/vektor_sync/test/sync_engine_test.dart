@@ -849,6 +849,53 @@ void main() {
       expect(h.syncTimes, [0, 0, 5]);
     });
 
+    _test('checkOnline does not wait for the end of the pause', (h) {
+      h.onSync = () => _down;
+      unawaited(h.engine.run());
+      h.async.elapse(const Duration(seconds: 20));
+      final before = h.syncs.length;
+
+      expect(h.settle(h.engine.checkOnline()), isFalse);
+      expect(h.syncs, hasLength(before + 1));
+
+      h.answerSyncs([() => _page(1, language: 'ru')]);
+      expect(h.settle(h.engine.checkOnline()), isTrue);
+      expect(h.syncTimes[before + 1], 20);
+
+      // While the server answers nothing more is sent.
+      final after = h.syncs.length;
+      expect(h.settle(h.engine.checkOnline()), isTrue);
+      expect(h.syncs, hasLength(after));
+    });
+
+    _test('checkOnline does not cut off a request that is on its way', (h) {
+      final answer = Completer<http.Response>();
+      h.answerSyncs([() => _down, () => answer.future]);
+      unawaited(h.engine.run());
+      h.async.elapse(const Duration(seconds: 5));
+      expect(h.syncs, hasLength(2));
+
+      bool? isOnline;
+      unawaited(h.engine.checkOnline().then((value) => isOnline = value));
+      h.async.elapse(_second);
+      expect(isOnline, isNull);
+      answer.complete(_page(1, language: 'ru'));
+      h.async.elapse(_second);
+
+      expect(isOnline, isTrue);
+    });
+
+    _test('checkOnline ends with the sync', (h) {
+      h.answerSyncs([() => _down, _Harness._never]);
+      unawaited(h.engine.run());
+      h.async.elapse(const Duration(seconds: 5));
+
+      final check = h.engine.checkOnline();
+      h.settle(h.engine.stop().then((_) => 0));
+
+      expect(h.settle(check), isFalse);
+    });
+
     _test('stop ends a pause at once', (h) {
       h.onSync = () => _down;
       final run = h.engine.run().then((_) => true);

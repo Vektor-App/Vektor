@@ -79,13 +79,14 @@ class ApiClient {
   }
 
   /// All data of the user as the content of one JSON file. [abort] ends the
-  /// request at once, with [ServerUnavailable].
+  /// request at once, with [ServerUnavailable]. Throws [ServerTooOld].
   Stream<List<int>> export({Future<void>? abort}) async* {
     final file = await _send(
       'GET',
       '/v1/export',
       timeout: exportTimeout,
       abort: abort,
+      isNew: true,
     );
 
     // The page of a proxy would be taken for a copy of the data.
@@ -94,9 +95,15 @@ class ApiClient {
         : throw const ServerUnavailable();
   }
 
-  /// Deletes the user with all data and ends every session.
-  Future<void> deleteMe(String password) =>
-      _send('DELETE', '/v1/me', body: {'password': password}, success: 204);
+  /// Deletes the user with all data and ends every session. Throws
+  /// [ServerTooOld].
+  Future<void> deleteMe(String password) => _send(
+    'DELETE',
+    '/v1/me',
+    body: {'password': password},
+    success: 204,
+    isNew: true,
+  );
 
   /// Without changes the server answers after [wait]. [abort] ends the request
   /// at once, with [ServerUnavailable].
@@ -153,13 +160,15 @@ class ApiClient {
     return _object(answer) ?? (throw const ServerUnavailable());
   }
 
-  /// Returns the body of an answer with the status [success].
+  /// Returns the body of an answer with the status [success]. A server that is
+  /// older than this app can lack a route that [isNew].
   Future<List<int>> _send(
     String method,
     String path, {
     Map<String, String>? query,
     Object? body,
     int success = 200,
+    bool isNew = false,
     Duration timeout = requestTimeout,
     Future<void>? abort,
   }) async {
@@ -192,6 +201,8 @@ class ApiClient {
         _http.send(request).then(http.Response.fromStream),
         ended.future.then((_) => throw const ServerUnavailable()),
       ]);
+
+      if (isNew && response.statusCode == 404) throw const ServerTooOld();
 
       return response.statusCode == success
           ? response.bodyBytes

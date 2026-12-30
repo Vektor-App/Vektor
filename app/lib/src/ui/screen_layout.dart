@@ -190,6 +190,7 @@ class BackHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onBack,
+    this.isLocked = false,
     super.key,
   });
 
@@ -199,11 +200,18 @@ class BackHeader extends StatelessWidget {
   /// Closes the screen by default.
   final VoidCallback? onBack;
 
+  /// The arrow is disabled.
+  final bool isLocked;
+
   @override
   Widget build(BuildContext context) => Row(
     spacing: 6,
     children: [
-      BackArrow(onPressed: onBack ?? () => Navigator.of(context).pop()),
+      BackArrow(
+        onPressed: isLocked
+            ? null
+            : onBack ?? () => Navigator.of(context).pop(),
+      ),
       Expanded(
         child: ScreenTitle(title: title, subtitle: subtitle),
       ),

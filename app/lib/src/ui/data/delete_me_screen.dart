@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/auth.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../control.dart';
@@ -17,21 +18,21 @@ import '../warning_block.dart';
 /// Asks for the password before the user is deleted. Closes with true to export
 /// the data first.
 class DeleteMeScreen extends StatefulWidget {
-  const DeleteMeScreen({super.key});
+  const DeleteMeScreen({required this.session, super.key});
+
+  final Session session;
 
   @override
   State<DeleteMeScreen> createState() => _DeleteMeScreenState();
 }
 
 class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
+  late final _unsent = widget.session.db.watchUnsentCount();
   final _password = TextEditingController();
   final _focus = FocusNode();
 
   /// Found before anything was sent.
   var _isMissing = false;
-
-  /// The answer was lost: the user may be deleted.
-  var _isUnconfirmed = false;
 
   @override
   void dispose() {
@@ -60,15 +61,8 @@ class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
         try {
           await auth.deleteMe(_password.text);
         } on DomainError catch (error) {
-          switch (error.code) {
-            case DomainErrorCode.serverUnavailable:
-              _isUnconfirmed = true;
-            case DomainErrorCode.wrongPassword:
-              _isUnconfirmed = false;
-            case DomainErrorCode.loginLocked:
-              _isUnconfirmed = false;
-              if (mounted) _password.clear();
-            default:
+          if (error.code == DomainErrorCode.loginLocked && mounted) {
+            _password.clear();
           }
 
           rethrow;
@@ -83,88 +77,103 @@ class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
 
-    return buildAction(({
-      required isRunning,
-      required isEdited,
-      required error,
-    }) {
-      final code = isEdited ? null : error?.code;
-      final canRepeat = switch (error?.code) {
-        DomainErrorCode.serverUnavailable ||
-        DomainErrorCode.connectionNeeded ||
-        DomainErrorCode.loginBusy => true,
-        _ => false,
-      };
+    return StreamBuilder(
+      stream: _unsent,
+      builder: (context, snapshot) {
+        final unsent = snapshot.data ?? 0;
 
-      return ScreenLayout(
-        header: BackHeader(
-          title: texts.dataDeleteTitle,
-          subtitle: texts.dataDeleteForGood,
-        ),
-        actions: [
-          MainButton(
-            label: isRunning
-                ? texts.deleteRunning
-                : canRepeat
-                ? texts.tryAgain
-                : texts.dataDelete,
-            onPressed: isRunning || code == DomainErrorCode.loginLocked
-                ? null
-                : _handleDelete,
-            isDestructive: true,
-          ),
-          TextButton(
-            onPressed: isRunning || _isUnconfirmed
-                ? null
-                : () => Navigator.of(context).pop(),
-            child: Text(texts.endDeviceKeep),
-          ),
-        ],
-        children: [
-          if (error != null) ?_refusal(texts, error),
-          if (error?.code != DomainErrorCode.loginLocked)
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
-                children: [
-                  Text(
-                    texts.dataDeleteText,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  SecondaryButton(
-                    label: texts.dataDeleteExport,
-                    onPressed: isRunning || _isUnconfirmed
-                        ? null
-                        : () => Navigator.of(context).pop(true),
-                  ),
-                ],
-              ),
+        return buildAction(({
+          required isRunning,
+          required isEdited,
+          required error,
+        }) {
+          final code = isEdited ? null : error?.code;
+          final canRepeat = switch (error?.code) {
+            DomainErrorCode.serverUnavailable ||
+            DomainErrorCode.connectionNeeded ||
+            DomainErrorCode.loginBusy => true,
+            _ => false,
+          };
+
+          final screen = ScreenLayout(
+            header: BackHeader(
+              title: texts.dataDeleteTitle,
+              subtitle: texts.dataDeleteForGood,
+              isLocked: isRunning,
             ),
-          Locked(
-            isLocked: isRunning,
-            child: AppCard(
-              child: LabeledField(
-                label: texts.signInPassword,
-                controller: _password,
-                focusNode: _focus,
-                error: _isMissing
-                    ? texts.passwordEmpty
-                    : code == DomainErrorCode.wrongPassword
-                    ? texts.dataDeleteWrong
-                    : null,
-                obscureText: true,
-                isVerbatim: true,
-                // Only the button deletes, not the keyboard.
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.password],
-                onChanged: _handleEdit,
+            actions: [
+              MainButton(
+                label: isRunning
+                    ? texts.deleteRunning
+                    : canRepeat
+                    ? texts.tryAgain
+                    : texts.dataDelete,
+                onPressed: isRunning || code == DomainErrorCode.loginLocked
+                    ? null
+                    : _handleDelete,
+                isDestructive: true,
               ),
-            ),
-          ),
-        ],
-      );
-    });
+              TextButton(
+                onPressed: isRunning ? null : () => Navigator.of(context).pop(),
+                child: Text(texts.endDeviceKeep),
+              ),
+            ],
+            children: [
+              if (error != null) ?_refusal(texts, error),
+              if (unsent > 0)
+                WarningBlock(
+                  tone: Tone.bad,
+                  title: texts.signOutUnsent(unsent),
+                  text: texts.signOutUnsentText,
+                ),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    for (final text in [
+                      texts.dataDeleteText,
+                      texts.dataDeleteDevices,
+                    ])
+                      Text(text, style: Theme.of(context).textTheme.bodyLarge),
+                    SecondaryButton(
+                      label: texts.dataDeleteExport,
+                      onPressed: isRunning
+                          ? null
+                          : () => Navigator.of(context).pop(true),
+                    ),
+                  ],
+                ),
+              ),
+              Locked(
+                isLocked: isRunning,
+                child: AppCard(
+                  child: LabeledField(
+                    label: texts.signInPassword,
+                    controller: _password,
+                    focusNode: _focus,
+                    error: _isMissing
+                        ? texts.passwordEmpty
+                        : code == DomainErrorCode.wrongPassword
+                        ? texts.dataDeleteWrong
+                        : null,
+                    obscureText: true,
+                    isVerbatim: true,
+                    // Only the button deletes, not the keyboard.
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.password],
+                    onChanged: _handleEdit,
+                  ),
+                ),
+              ),
+            ],
+          );
+
+          // Else nobody would see the answer.
+          return PopScope(canPop: !isRunning, child: screen);
+        });
+      },
+    );
   }
 
   /// Null when the error is shown under the field.

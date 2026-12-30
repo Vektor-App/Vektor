@@ -112,6 +112,16 @@ class SyncState extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// At most one row: the user whose data this is. The database is found by the
+/// login, which somebody else can get after a user was deleted.
+class DataOwner extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get userId => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DataClassName('OutboxRow')
 class Outbox extends Table {
   /// The order of creation.
@@ -235,6 +245,7 @@ const _start = (rev: 0, lastSyncAt: null);
     Imports,
     FeedCache,
     SyncState,
+    DataOwner,
     Outbox,
     LastAccount,
     TemplateSamples,
@@ -318,7 +329,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -425,6 +436,24 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
   Future<void> load() async => _syncPoint = await _readSyncPoint();
 
+  /// Returns false if the data is of another user. Else it is of [userId] from
+  /// now on: the owner is not known before the first sign-in, and where an older
+  /// version has synced nothing yet.
+  Future<bool> claim(String userId) => transaction(() async {
+    final saved = await select(dataOwner).getSingleOrNull();
+    // An older version has only the row of the user.
+    final owners = saved != null
+        ? [saved.userId]
+        : [for (final user in await select(users).get()) user.id];
+    if (owners.isNotEmpty && !owners.contains(userId)) return false;
+
+    await into(dataOwner).insertOnConflictUpdate(
+      DataOwnerCompanion.insert(id: const Value(1), userId: userId),
+    );
+
+    return true;
+  });
+
   @override
   int get rev => _syncPoint.rev;
 
@@ -507,8 +536,13 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
 
   /// Every record that a sign-out would lose, also a refused one and one that
   /// this version cannot read.
-  Future<int> countUnsent() =>
-      outbox.count(where: (row) => row.sentRev.isNull()).getSingle();
+  Future<int> countUnsent() => _unsentCount().getSingle();
+
+  /// The same as a stream. Call it once and keep the stream.
+  Stream<int> watchUnsentCount() => _unsentCount().watchSingle();
+
+  Selectable<int> _unsentCount() =>
+      outbox.count(where: (row) => row.sentRev.isNull());
 
   @override
   Future<void> markSent(CommandId id, int rev) => transaction(() async {

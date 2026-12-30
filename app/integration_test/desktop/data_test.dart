@@ -45,7 +45,7 @@ void main() {
       await openApp(tester, login);
       await tap(find.text('More'));
       await tap(find.text('Data and account'));
-      await tap(find.text('Delete the account'));
+      await tap(find.text('Delete your Vektor account'));
       await waitFor(tester, find.text('This cannot be undone'));
       expect(find.textContaining('up to 15 days'), findsOneWidget);
 
@@ -59,12 +59,13 @@ void main() {
       expect(file['formatVersion'], 1);
       expect(file['accounts'], hasLength(1));
 
-      await tap(find.text('Delete the account'));
+      await tap(find.text('Delete your Vektor account'));
       await waitFor(tester, field('Password'));
       await tester.enterText(field('Password'), seededPassword);
       await tester.pump();
       await tap(find.byType(FilledButton));
       await waitFor(tester, find.text('Server address'));
+      expect(find.text('Your Vektor account is deleted'), findsOneWidget);
 
       expect(storage.databases, isEmpty);
       expect(storage.keyring, isEmpty);

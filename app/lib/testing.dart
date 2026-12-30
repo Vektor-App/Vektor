@@ -205,6 +205,7 @@ class FakeFileAccess implements FileAccess {
 
   @override
   Future<void> deleteCopies() async {
+    await held;
     deletions++;
     copies = 0;
   }

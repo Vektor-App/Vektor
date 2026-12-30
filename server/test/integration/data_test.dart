@@ -3,10 +3,16 @@ import 'dart:convert';
 
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
+import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_server/src/auth/auth_context.dart';
+import 'package:vektor_server/src/auth/auth_service.dart';
+import 'package:vektor_server/src/auth/password_hasher.dart';
 import 'package:vektor_server/src/http/export_routes.dart';
+import 'package:vektor_server/src/limits.dart';
+import 'package:vektor_server/src/store/auth_store.dart';
 import 'package:vektor_server/src/store/db.dart';
+import 'package:vektor_server/src/store/rev_notifier.dart';
 import 'package:vektor_server/src/store/sync_store.dart';
 
 import '../support/auth_harness.dart';
@@ -47,6 +53,27 @@ const _lists = [
   'sharedHistory',
   'scenarios',
 ];
+
+/// Passwords are checked only after [release].
+class _HeldHasher extends PasswordHasher {
+  _HeldHasher() : super(SeededRandomSource(1));
+
+  final _released = Completer<void>();
+  final _asked = StreamController<void>();
+
+  Future<void> waitFor(int count) =>
+      _asked.stream.take(count).drain<void>().timeout(_timeout);
+
+  void release() => _released.complete();
+
+  @override
+  Future<bool> verify(String password, String stored) async {
+    _asked.add(null);
+    await _released.future;
+
+    return super.verify(password, stored);
+  }
+}
 
 void main() {
   late AuthHarness server;
@@ -152,13 +179,24 @@ void main() {
       expect(list(name), hasLength(count), reason: name);
     }
 
-    // What a new device gets, but for the sessions.
+    for (final (name, column) in [
+      ('transactions', 'recorded_rev'),
+      ('payouts', 'command_id'),
+    ]) {
+      expect(list(name).first, isNot(contains(column)));
+    }
+
+    // What a new device gets, but for the sessions and what only the app needs.
     final batch = SyncBatch.fromJson((await server.sync(token)).json);
     expect(
       [for (final name in _lists) ...list(name)],
       unorderedEquals([
         for (final change in batch.changes)
-          if (change.entity != 'sessions') ?change.row,
+          if (change.entity != 'sessions')
+            if (change.row case final row?)
+              {...row}
+                ..remove('recorded_rev')
+                ..remove('command_id'),
       ]),
     );
     for (final secret in [token, 'argon2', 'token', 'hash', 'password']) {
@@ -369,6 +407,54 @@ void main() {
     );
   });
 
+  test('an export keeps its place until its file is ready', () async {
+    final timers = HeldTimers(exportSlotWait);
+    final encoding = Completer<void>();
+    final isEncoding = Completer<void>();
+    final routes = ExportRoutes(
+      SyncStore(server.db),
+      server.clock,
+      encode: (file) async {
+        isEncoding.complete();
+        await encoding.future;
+
+        return utf8.encode(jsonEncode(file));
+      },
+    );
+    final request = Request('GET', Uri.parse('http://localhost/v1/export'));
+    final [anna, boris] = [
+      for (final login in ['anna', 'boris'])
+        await server.auth.authenticate(await withData(login), ip: null),
+    ];
+    final isBusy = throwsA(
+      isA<DomainError>().having(
+        (error) => error.code,
+        'code',
+        DomainErrorCode.loginBusy,
+      ),
+    );
+
+    final first = routes.export(request, anna);
+    await isEncoding.future.timeout(_timeout);
+
+    // One user cannot fill the queue of all.
+    await expectLater(
+      timers.run(() => routes.export(request, anna)).timeout(_timeout),
+      isBusy,
+    );
+    expect(timers.active, 0);
+    final other = expectLater(
+      timers.run(() => routes.export(request, boris)),
+      isBusy,
+    );
+    await timers.waitFor(1);
+    timers.fire();
+    await other;
+
+    encoding.complete();
+    expect(await (await first).readAsString(), contains('Card of anna'));
+  });
+
   test('the devices that wait for changes learn it at once', () async {
     await server.createUser('anna', _password);
     final timers = HeldTimers(const Duration(seconds: 25));
@@ -425,11 +511,12 @@ void main() {
           server.clock,
         ).login('anna', _password, DeviceId.parse(deviceB), 'Phone', ip: null),
         testAuthService(ends, server.clock).logout(auth),
+        testAuthService(server.db, server.clock).resetPassword('anna'),
       ];
       for (final request in waiting) {
         request.ignore();
       }
-      await waitForLock(server.db, 4);
+      await waitForLock(server.db, 5);
     });
 
     expect((await deletion).status, 204);
@@ -445,23 +532,155 @@ void main() {
       ),
     );
     await expectLater(waiting[2], throwsA(isA<SessionTerminated>()));
+    // No password of a user who is gone.
+    await expectLater(
+      waiting[3],
+      throwsA(
+        isA<DomainError>().having(
+          (error) => error.code,
+          'code',
+          DomainErrorCode.userNotFound,
+        ),
+      ),
+    );
     expect(await server.dump(), isNot(contains('anna')));
     expect(await countUsers(), 0);
   });
 
-  test(
-    'a wrong sign-in during the deletion neither fails nor stops it',
-    () async {
+  /// Of the deleted user, but for the tombstones of the sessions.
+  Future<void> expectNoTrace() async {
+    for (final table in ['auth_events', 'login_throttle']) {
+      expect(await server.rows('SELECT * FROM $table'), isEmpty, reason: table);
+    }
+  }
+
+  for (final when in ['before', 'during']) {
+    test(
+      'a wrong password checked $when the deletion leaves nothing',
+      () async {
+        await server.createUser('anna', _password);
+        final token = await server.token('anna', _password);
+        final hasher = _HeldHasher();
+        // Of one server they would share the places of the hasher.
+        final late = AuthService(
+          AuthStore(server.db, RevNotifier()),
+          hasher,
+          server.clock,
+          server.random,
+        );
+        final auth = await server.auth.authenticate(token, ip: null);
+        final waiting = [
+          late.login(
+            'anna',
+            'wrong horse',
+            DeviceId.parse(deviceB),
+            'Phone',
+            ip: '10.0.0.7',
+          ),
+          late.changePassword(auth, 'wrong horse', 'another horse'),
+        ];
+        for (final request in waiting) {
+          request.ignore();
+        }
+        await hasher.waitFor(2);
+
+        Future<Reply> delete() => server.deleteMe(token, _password);
+        final reply = when == 'before'
+            ? await delete()
+            // It has the row of the user and waits for its sign-in log.
+            : await server.overtake(
+                () async {
+                  final deletion = delete();
+                  await waitForLock(server.db);
+                  hasher.release();
+
+                  return deletion;
+                },
+                const [],
+                hold: 'SELECT 1 FROM auth_events FOR UPDATE',
+                requests: 3,
+              );
+        expect(reply.status, 204);
+        if (when == 'before') hasher.release();
+
+        await expectLater(
+          waiting[0],
+          throwsA(
+            isA<DomainError>().having(
+              (error) => error.code,
+              'code',
+              DomainErrorCode.wrongCredentials,
+            ),
+          ),
+        );
+        await expectLater(waiting[1], throwsA(isA<SessionTerminated>()));
+        await expectNoTrace();
+      },
+    );
+  }
+
+  test('the count of a login goes with its user, not that of others', () async {
+    await server.createUser('anna', _password);
+    final token = await server.token('anna', _password);
+    await server.login('nobody', 'wrong horse');
+    final [[before]] = await server.rows(
+      'SELECT login_throttle::text FROM login_throttle',
+    );
+    // The right password that deletes was checked before this one.
+    final reply = await server.overtake(
+      () => server.deleteMe(token, _password),
+      [
+        'INSERT INTO login_throttle '
+            '(login_hash, failed_count, last_failed_at, lock_logged) '
+            "SELECT sha256('anna'::bytea), failed_count, last_failed_at, "
+            'lock_logged FROM login_throttle',
+      ],
+    );
+    expect(reply.status, 204);
+
+    expect(
+      await server.rows('SELECT login_throttle::text FROM login_throttle'),
+      [
+        [before],
+      ],
+    );
+    // An unknown login is counted as before.
+    for (var i = 0; i < 5; i++) {
+      expect((await server.login('anna', 'wrong horse')).status, 401);
+    }
+    expect(await server.login('anna', _password), isError(429, 'loginLocked'));
+  });
+
+  Future<Reply> signIn(String token) => server.login('anna', 'wrong horse');
+  Future<Reply> changePassword(String token) =>
+      server.changePassword(token, 'wrong horse', 'another horse');
+
+  for (final (name, isLocked, send, code) in [
+    ('a wrong sign-in', false, signIn, 'wrongCredentials'),
+    ('a sign-in after a lock', true, signIn, 'wrongCredentials'),
+    ('a wrong current password', false, changePassword, 'sessionTerminated'),
+    ('a password after a lock', true, changePassword, 'sessionTerminated'),
+  ]) {
+    test('$name during the deletion neither fails nor stops it', () async {
       await server.createUser('anna', _password);
       final token = await server.token('anna', _password);
-      late Future<Reply> signIn;
+      late Future<Reply> meanwhile;
 
       // The deletion has the row of the user and waits for its sign-in log.
       final deletion = server.db.transaction((tx) async {
         await tx.execute('SELECT 1 FROM auth_events FOR UPDATE');
         final reply = server.deleteMe(token, _password);
         await waitForLock(server.db);
-        signIn = server.login('anna', 'wrong horse');
+
+        if (isLocked) {
+          await server.rows(
+            'INSERT INTO login_throttle (login_hash, failed_count, '
+            'last_failed_at, locked_until, lock_logged) VALUES '
+            "(sha256('anna'::bytea), 5, '2026-12-24', '2100-01-01', false)",
+          );
+        }
+
+        meanwhile = send(token);
         await waitForLock(server.db, 2);
 
         return (reply,);
@@ -469,8 +688,9 @@ void main() {
 
       final (reply,) = await deletion;
       expect((await reply).status, 204);
-      expect(await signIn, isError(401, 'wrongCredentials'));
+      expect(await meanwhile, isError(401, code));
       expect(await server.dump(), isNot(contains('anna')));
-    },
-  );
+      await expectNoTrace();
+    });
+  }
 }

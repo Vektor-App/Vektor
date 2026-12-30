@@ -52,15 +52,16 @@ class AuthService {
       deviceId: deviceId,
       ip: ip,
     );
-    Future<DomainError> countFailure(AuthTx tx) => _countFailure(
-      tx,
-      login,
-      const DomainError(DomainErrorCode.wrongCredentials),
-      AuthEvent.loginFailed,
-      log,
-    );
+    const wrong = DomainError(DomainErrorCode.wrongCredentials);
+    Future<DomainError> countFailure(AuthTx tx) =>
+        _countFailure(tx, login, wrong, AuthEvent.loginFailed, log);
+    // Deleted after they were found. Until then the deletion waits.
+    Future<bool> isGone(AuthTx tx) async =>
+        user != null && !await tx.holdUser(user.id);
 
-    final lock = await _store.transaction((tx) => _lockError(tx, login, log));
+    final lock = await _store.transaction(
+      (tx) async => await isGone(tx) ? wrong : await _lockError(tx, login, log),
+    );
     if (lock != null) throw lock;
 
     final isCorrect = await _verify(
@@ -69,7 +70,9 @@ class AuthService {
     );
 
     if (user == null || !isCorrect) {
-      throw await _store.transaction(countFailure);
+      throw await _store.transaction(
+        (tx) async => await isGone(tx) ? wrong : await countFailure(tx),
+      );
     }
 
     final token = generateToken(_random);
@@ -81,6 +84,8 @@ class AuthService {
     );
 
     final error = await _store.transaction(of: user.id, (tx) async {
+      if (await isGone(tx)) return wrong;
+
       if (_hasExpired(user.temporaryUntil)) {
         final lock = await _lockError(tx, login, log);
         if (lock != null) return lock;
@@ -237,6 +242,8 @@ class AuthService {
         at: _clock.now(),
       );
       if (!isDeleted) throw _wrongPassword;
+
+      await tx.deleteLock(hashLogin(user.login));
     });
   }
 
@@ -247,7 +254,9 @@ class AuthService {
 
     final log = _logOf(ctx, user);
     final lock = await _store.transaction(
-      (tx) => _lockError(tx, user.login, log),
+      (tx) async => await tx.holdUser(user.id)
+          ? await _lockError(tx, user.login, log)
+          : const SessionTerminated(),
     );
     if (lock != null) throw lock;
 
@@ -255,7 +264,8 @@ class AuthService {
     final error = await _store.transaction((tx) async {
       // A password replaced on another device has ended this session: then the
       // old one is not a wrong attempt.
-      if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
+      if (!await tx.holdUser(user.id) ||
+          !await tx.isSessionOpen(user.id, ctx.sessionId)) {
         return const SessionTerminated();
       }
 
@@ -333,6 +343,10 @@ class AuthService {
       if (user == null) throw const DomainError(DomainErrorCode.userNotFound);
 
       await tx.lockUser(user.id);
+      if (!await tx.holdUser(user.id)) {
+        throw const DomainError(DomainErrorCode.userNotFound);
+      }
+
       await tx.setTemporaryPassword(
         user.id,
         passwordHash: hash,

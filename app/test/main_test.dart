@@ -32,6 +32,7 @@ void main() {
       final prefs = await SessionPrefs.open(SeededRandomSource(1));
       await prefs.saveSession(
         serverUrl: serverUrl,
+        userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
         login: 'anna',
         token: 'token',
       );

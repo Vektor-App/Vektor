@@ -6,6 +6,11 @@ class ServerUnavailable extends DomainError {
   const ServerUnavailable() : super(DomainErrorCode.serverUnavailable);
 }
 
+/// The server has no such route, so nothing has happened.
+class ServerTooOld extends DomainError {
+  const ServerTooOld() : super(DomainErrorCode.serverTooOld);
+}
+
 /// The device is offline and the command was not sent.
 class ConnectionNeeded extends DomainError {
   const ConnectionNeeded() : super(DomainErrorCode.connectionNeeded);

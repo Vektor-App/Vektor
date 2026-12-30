@@ -558,6 +558,22 @@ void main() {
       expect(await readRow(db, 'users', _boris), isNotNull);
     });
 
+    test('from the version without the owner', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE data_owner')
+        ..execute('PRAGMA user_version = 17')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      // The replica still has the row of its user.
+      expect(await db.claim('somebody else'), isFalse);
+      expect(await pendingIds(db), [testCommand(0).id]);
+      expect(await db.claim(_anna), isTrue);
+    });
+
     for (final version in [3, 4, 5]) {
       test(
         'from $version keeps what is sent and not in the feed yet',
@@ -1068,6 +1084,7 @@ void main() {
     final server = ServerUrl.parse('https://vektor.example.org');
     await prefs.saveSession(
       serverUrl: server,
+      userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
       login: 'anna',
       token: 'secret-token',
     );

@@ -294,6 +294,19 @@ void main() {
     );
   });
 
+  test('a server without a new route is too old, not unavailable', () async {
+    for (final body in ['', '<html>']) {
+      final api = _answering(404, body);
+
+      for (final send in [
+        () => api.export().toList(),
+        () => api.deleteMe(_password),
+      ]) {
+        await expectLater(send(), throwsA(isA<ServerTooOld>()));
+      }
+    }
+  });
+
   test('an export has more time and can be cancelled', () {
     fakeAsync((async) {
       final api = _client((_) => Completer<http.Response>().future);

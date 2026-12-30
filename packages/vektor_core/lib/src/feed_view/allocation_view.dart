@@ -141,7 +141,7 @@ class AllocationView {
     String itemId,
     String? cushionId,
   ) => switch (kind) {
-    PayoutDeductionKind.payments => false,
+    PayoutDeductionKind.payments || PayoutDeductionKind.debts => false,
     PayoutDeductionKind.everyday => ref.kind == PriorityKind.everyday,
     PayoutDeductionKind.events => ref.kind == PriorityKind.events,
     PayoutDeductionKind.line => ref.kind == PriorityKind.line,

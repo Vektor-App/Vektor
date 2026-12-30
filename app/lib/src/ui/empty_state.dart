@@ -21,7 +21,7 @@ class EmptyState extends StatelessWidget {
 
   /// Empty because everything is done: with a check mark.
   final bool isDone;
-  final ({String label, VoidCallback onPressed})? action;
+  final ({String label, VoidCallback? onPressed})? action;
 
   @override
   Widget build(BuildContext context) {

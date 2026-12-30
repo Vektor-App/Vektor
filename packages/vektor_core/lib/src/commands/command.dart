@@ -111,7 +111,7 @@ class DeleteAccount extends Command {
   final String accountId;
 }
 
-enum ArchivedKind { account, goal }
+enum ArchivedKind { account, goal, counterparty }
 
 /// Out of the archive: it counts again. A goal comes back without the money that
 /// was moved out of it (UC-25).
@@ -588,6 +588,107 @@ class ResolveHold extends Command {
 
   final String transactionId;
   final HoldDecision decision;
+}
+
+/// A person outside the app (UC-20). Without [counterpartyId] a new one.
+class SaveCounterparty extends Command {
+  const SaveCounterparty(super.id, {this.counterpartyId, required this.name});
+
+  final String? counterpartyId;
+  final String name;
+}
+
+/// Takes the person and the debts out of every calculation, the records stay.
+class ArchiveCounterparty extends Command {
+  const ArchiveCounterparty(super.id, {required this.counterpartyId});
+
+  final String counterpartyId;
+}
+
+/// Only one without debt records.
+class DeleteCounterparty extends Command {
+  const DeleteCounterparty(super.id, {required this.counterpartyId});
+
+  final String counterpartyId;
+}
+
+enum DebtKind {
+  lent,
+  borrowed,
+
+  /// A repayment to the user.
+  returnedToMe,
+
+  /// A repayment of the user.
+  returnedByMe;
+
+  /// Whether the money goes from the user to the person: then the person owes
+  /// more, or the user less.
+  bool get isGiven => this == lent || this == returnedByMe;
+
+  bool get isRepayment => this == returnedToMe || this == returnedByMe;
+}
+
+/// With [transactionId] it is what this transaction was for, with [accountId] a
+/// new transaction is recorded too. With neither it was cash or before the app:
+/// no balance changes.
+class RecordDebt extends Command {
+  const RecordDebt(
+    super.id, {
+    required this.counterpartyId,
+    required this.kind,
+    required this.amount,
+    required this.date,
+    this.expectedDate,
+    this.transactionId,
+    this.accountId,
+    this.expectStatus,
+  });
+
+  final String counterpartyId;
+  final DebtKind kind;
+
+  /// Always positive. That of [transactionId], like [date].
+  final Money amount;
+  final LocalDate date;
+
+  /// When the rest of it is expected back.
+  final LocalDate? expectedDate;
+  final String? transactionId;
+  final String? accountId;
+
+  /// As in [Assign], only with [transactionId].
+  final ExpectedStatus? expectStatus;
+}
+
+/// The whole new content of the record: without [expectedDate] it has none.
+class EditDebtRecord extends Command {
+  const EditDebtRecord(
+    super.id, {
+    required this.recordId,
+    required this.counterpartyId,
+    required this.kind,
+    this.amount,
+    this.date,
+    this.expectedDate,
+  });
+
+  final String recordId;
+  final String counterpartyId;
+  final DebtKind kind;
+
+  /// Null, like [date], for a record with a transaction: those are changed
+  /// there.
+  final Money? amount;
+  final LocalDate? date;
+  final LocalDate? expectedDate;
+}
+
+/// Its transaction stays, without a purpose.
+class DeleteDebtRecord extends Command {
+  const DeleteDebtRecord(super.id, {required this.recordId});
+
+  final String recordId;
 }
 
 /// A new parsing template, or another content of the one [templateId].

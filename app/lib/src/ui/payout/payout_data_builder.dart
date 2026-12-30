@@ -8,6 +8,7 @@ import '../../local/period.dart';
 import '../../local/savings_event.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../debts/debts_builder.dart';
 import '../feed/feed_builder.dart';
 
 /// What the screens of a payout are drawn from.
@@ -22,6 +23,7 @@ typedef PayoutData = ({
   List<ItemMark> marks,
   List<ConfirmedPayout> payouts,
   List<Period> periods,
+  DebtsData debts,
 });
 
 /// Gives them to [builder], null until all of them are read.
@@ -54,11 +56,11 @@ class PayoutDataBuilder extends StatelessWidget {
               stream: data.payouts,
               builder: (_, payouts) => StreamBuilder(
                 stream: data.periods,
-                builder: (_, periods) => FeedDataBuilder(
+                builder: (_, periods) => DebtsBuilder(
                   data: data,
                   timeZone: timeZone,
-                  builder: (context, shown) => builder(context, switch ((
-                    shown,
+                  builder: (context, debts) => builder(context, switch ((
+                    debts,
                     items.data,
                     transactions.data,
                     transfers.data,
@@ -68,7 +70,7 @@ class PayoutDataBuilder extends StatelessWidget {
                     periods.data,
                   )) {
                     (
-                      final shown?,
+                      final debts?,
                       final items?,
                       final transactions?,
                       final transfers?,
@@ -78,7 +80,7 @@ class PayoutDataBuilder extends StatelessWidget {
                       final periods?,
                     ) =>
                       (
-                        shown: shown,
+                        shown: debts.shown,
                         items: items,
                         transactions: transactions,
                         transfers: transfers,
@@ -86,6 +88,7 @@ class PayoutDataBuilder extends StatelessWidget {
                         marks: marks,
                         payouts: payouts,
                         periods: periods,
+                        debts: debts,
                       ),
                     _ => null,
                   }),

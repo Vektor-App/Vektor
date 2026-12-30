@@ -6,6 +6,7 @@ import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
 import '../entry/closed_period.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
@@ -143,7 +144,10 @@ class BalanceEffect extends StatelessWidget {
       lines.add(_line(context, label, was, became));
     }
 
-    if (lines.isEmpty && effect.notes.isEmpty) return const SizedBox.shrink();
+    final debt = effect.debt;
+    if (lines.isEmpty && effect.notes.isEmpty && debt == null) {
+      return const SizedBox.shrink();
+    }
 
     return AppCard(
       child: Column(
@@ -159,6 +163,8 @@ class BalanceEffect extends StatelessWidget {
           ),
           ...lines,
           for (final note in effect.notes) Text(note),
+          if (debt case (:final linked, :final amount))
+            LinkedDebtChange(debt: linked, amount: amount),
           if (included.isNotEmpty)
             Text(
               switch (included) {

@@ -158,6 +158,11 @@ void main() {
       await choose(tester, 'Time zone', 'kyiv', 'Europe/Kyiv');
       await submit(tester);
 
+      await waitFor(tester, find.text('Add what you need'));
+      await tester.tap(find.text('Debts'));
+      await tester.pump();
+      await submit(tester);
+
       await waitFor(tester, find.text('Your accounts'));
       await addAccount(
         tester,
@@ -200,11 +205,16 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await waitFor(tester, find.text('Your accounts'));
       await tester.tap(find.byTooltip('Back'));
+      await waitFor(tester, find.text('Add what you need'));
+      await tester.tap(find.byTooltip('Back'));
       await waitFor(tester, find.text('Start with the basics'));
       await waitFor(
         tester,
         find.text('It cannot be changed: there is already an account.'),
       );
+      await submit(tester);
+      await waitFor(tester, find.text('Add what you need'));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
       await submit(tester);
       await waitFor(tester, find.text('Your accounts'));
       await submit(tester);
@@ -236,8 +246,7 @@ void main() {
           containsPair('primary_currency', 'EUR'),
           containsPair('time_zone', 'Europe/Kyiv'),
           containsPair('threshold_primary', 20000),
-          // No module has a switch yet.
-          containsPair('modules', isEmpty),
+          containsPair('modules', ['debts']),
           containsPair('setup_step', 'done'),
         ),
       );

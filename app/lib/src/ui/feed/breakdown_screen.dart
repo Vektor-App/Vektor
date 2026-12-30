@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/debt.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../debts/counterparty_screen.dart';
+import '../debts/debt_text.dart';
 import '../entry.dart';
 import '../money_text.dart';
 import '../payment/payment_screen.dart';
@@ -47,146 +50,165 @@ class BreakdownScreen extends StatelessWidget {
 
     return StreamBuilder(
       stream: data.planItems,
-      builder: (_, planItems) => OneOffBuilder(
-        data: data,
-        builder: (_, oneOffs) => FeedDataBuilder(
+      builder: (_, planItems) => StreamBuilder(
+        stream: data.counterparties,
+        builder: (_, people) => OneOffBuilder(
           data: data,
-          timeZone: timeZone,
-          builder: (context, shown) {
-            if (shown == null) {
-              return ScreenLayout(
-                header: BackHeader(title: texts.feedMadeOf),
-                children: [AppCard(child: Text(texts.devicesLoading))],
-              );
-            }
+          builder: (_, oneOffs) => FeedDataBuilder(
+            data: data,
+            timeZone: timeZone,
+            builder: (context, shown) {
+              if (shown == null) {
+                return ScreenLayout(
+                  header: BackHeader(title: texts.feedMadeOf),
+                  children: [AppCard(child: Text(texts.devicesLoading))],
+                );
+              }
 
-            final feed = shown.feed;
-            final offline = shown.offlineSince == null
-                ? null
-                : OfflineMark(shown: shown);
-            if (feed == null) {
+              final feed = shown.feed;
+              final offline = shown.offlineSince == null
+                  ? null
+                  : OfflineMark(shown: shown);
+              if (feed == null) {
+                return ScreenLayout(
+                  header: BackHeader(title: texts.feedMadeOf),
+                  children: [
+                    ?offline,
+                    NoFeedBlock(
+                      isUnreadable: shown.isUnreadable,
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                    ),
+                  ],
+                );
+              }
+
+              final today = dayOf(shown.now);
+              final canSpend = feed.canSpend;
+              final payout = canSpend.nextExpectedPayout;
+              final day = PayoutDay.of(canSpend, today);
+              final payoutText = payout == null
+                  ? ''
+                  : dayText(context, payout, today: today);
+
               return ScreenLayout(
-                header: BackHeader(title: texts.feedMadeOf),
+                header: BackHeader(
+                  title: texts.feedMadeOf,
+                  subtitle: switch (day) {
+                    PayoutDay.none => null,
+                    PayoutDay.ahead =>
+                      (feed.current.kind == PeriodKind.initial
+                          ? texts.breakdownPerDayInitial
+                          : texts.breakdownPerDay)(
+                        moneyText(context, canSpend.perDay(today)!),
+                        today.daysUntil(payout!),
+                      ),
+                    PayoutDay.today => texts.feedPayoutToday,
+                    PayoutDay.delayed => texts.breakdownDelayed(payoutText),
+                  },
+                ),
                 children: [
                   ?offline,
-                  NoFeedBlock(
-                    isUnreadable: shown.isUnreadable,
-                    data: data,
-                    currency: currency,
-                    timeZone: timeZone,
+                  _Total(
+                    canSpend: canSpend,
+                    label: day == PayoutDay.none
+                        ? texts.feedCanSpend
+                        : texts.breakdownUntilPayout,
+                    isProvisional: feed.provisional,
+                    today: today,
+                    balanceAsOf: shown.balanceAsOf,
                   ),
-                ],
-              );
-            }
-
-            final today = dayOf(shown.now);
-            final canSpend = feed.canSpend;
-            final payout = canSpend.nextExpectedPayout;
-            final day = PayoutDay.of(canSpend, today);
-            final payoutText = payout == null
-                ? ''
-                : dayText(context, payout, today: today);
-
-            return ScreenLayout(
-              header: BackHeader(
-                title: texts.feedMadeOf,
-                subtitle: switch (day) {
-                  PayoutDay.none => null,
-                  PayoutDay.ahead =>
-                    (feed.current.kind == PeriodKind.initial
-                        ? texts.breakdownPerDayInitial
-                        : texts.breakdownPerDay)(
-                      moneyText(context, canSpend.perDay(today)!),
-                      today.daysUntil(payout!),
-                    ),
-                  PayoutDay.today => texts.feedPayoutToday,
-                  PayoutDay.delayed => texts.breakdownDelayed(payoutText),
-                },
-              ),
-              children: [
-                ?offline,
-                _Total(
-                  canSpend: canSpend,
-                  label: day == PayoutDay.none
-                      ? texts.feedCanSpend
-                      : texts.breakdownUntilPayout,
-                  isProvisional: feed.provisional,
-                  today: today,
-                  balanceAsOf: shown.balanceAsOf,
-                ),
-                AppCard(
-                  hasRows: true,
-                  child: _Terms(
-                    feed: feed,
-                    names: {
-                      for (final account in shown.accounts)
-                        account.id: account.name,
-                    },
-                    plan: planItems.data ?? const [],
-                    oneOffs: oneOffs,
-                    onEvent: (itemId, occurrence) => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => OneOffScreen(
-                          data: data,
-                          currency: currency,
-                          timeZone: timeZone,
-                          itemId: itemId,
-                          occurrence: occurrence,
-                        ),
-                      ),
-                    ),
-                    onPayment: (itemId, occurrence) =>
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => PaymentScreen(
-                              data: data,
-                              currency: currency,
-                              timeZone: timeZone,
-                              itemId: itemId,
-                              occurrence: occurrence,
+                  AppCard(
+                    hasRows: true,
+                    child: _Terms(
+                      feed: feed,
+                      names: {
+                        for (final account in shown.accounts)
+                          account.id: account.name,
+                      },
+                      people: {
+                        for (final Counterparty(:id, :name)
+                            in people.data ?? const <Counterparty>[])
+                          id: name,
+                      },
+                      plan: planItems.data ?? const [],
+                      oneOffs: oneOffs,
+                      onEvent: (itemId, occurrence) =>
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OneOffScreen(
+                                data: data,
+                                currency: currency,
+                                timeZone: timeZone,
+                                itemId: itemId,
+                                occurrence: occurrence,
+                              ),
                             ),
                           ),
-                        ),
-                    onReserve: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ReserveScreen(
-                          data: data,
-                          currency: currency,
-                          timeZone: timeZone,
+                      onPayment: (itemId, occurrence) =>
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PaymentScreen(
+                                data: data,
+                                currency: currency,
+                                timeZone: timeZone,
+                                itemId: itemId,
+                                occurrence: occurrence,
+                              ),
+                            ),
+                          ),
+                      onReserve: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReserveScreen(
+                            data: data,
+                            currency: currency,
+                            timeZone: timeZone,
+                          ),
                         ),
                       ),
-                    ),
-                    onPot: (itemId) => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PotScreen(
-                          data: data,
-                          currency: currency,
-                          timeZone: timeZone,
-                          itemId: itemId,
+                      onPot: (itemId) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PotScreen(
+                            data: data,
+                            currency: currency,
+                            timeZone: timeZone,
+                            itemId: itemId,
+                          ),
                         ),
                       ),
+                      onPerson: (id) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CounterpartyScreen(
+                            data: data,
+                            currency: currency,
+                            timeZone: timeZone,
+                            id: id,
+                          ),
+                        ),
+                      ),
+                      today: today,
                     ),
-                    today: today,
                   ),
-                ),
-                day == PayoutDay.delayed
-                    ? WarningBlock(
-                        tone: Tone.info,
-                        icon: Icons.flag_outlined,
-                        title: texts.breakdownNextPeriod(payoutText),
-                        text: texts.breakdownNextPeriodText,
-                      )
-                    : WarningBlock(
-                        tone: Tone.info,
-                        icon: Icons.shield_outlined,
-                        title: texts.breakdownNotCounted,
-                        text: day == PayoutDay.none
-                            ? texts.breakdownNotCountedNoIncome
-                            : texts.breakdownNotCountedText,
-                      ),
-              ],
-            );
-          },
+                  day == PayoutDay.delayed
+                      ? WarningBlock(
+                          tone: Tone.info,
+                          icon: Icons.flag_outlined,
+                          title: texts.breakdownNextPeriod(payoutText),
+                          text: texts.breakdownNextPeriodText,
+                        )
+                      : WarningBlock(
+                          tone: Tone.info,
+                          icon: Icons.shield_outlined,
+                          title: texts.breakdownNotCounted,
+                          text: day == PayoutDay.none
+                              ? texts.breakdownNotCountedNoIncome
+                              : texts.breakdownNotCountedText,
+                        ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -239,6 +261,7 @@ class _Terms extends StatelessWidget {
   const _Terms({
     required this.feed,
     required this.names,
+    required this.people,
     required this.plan,
     required this.oneOffs,
     required this.today,
@@ -246,12 +269,16 @@ class _Terms extends StatelessWidget {
     required this.onPayment,
     required this.onReserve,
     required this.onPot,
+    required this.onPerson,
   });
 
   final FeedView feed;
 
   /// Of the accounts by their ids.
   final Map<String, String> names;
+
+  /// The names of the people outside the app by their ids.
+  final Map<String, String> people;
   final List<PlanItem> plan;
 
   /// Null until they are read.
@@ -267,6 +294,9 @@ class _Terms extends StatelessWidget {
 
   /// Opens a goal or the cushion.
   final ValueChanged<String> onPot;
+
+  /// Opens the debts with a person.
+  final ValueChanged<String> onPerson;
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +465,13 @@ class _Terms extends StatelessWidget {
                 ),
               )
             : null;
+      case CanSpendTermKind.debts:
+        return Entry(
+          title: people[id] ?? texts.debts,
+          text: dueText(context, occurrence, isMine: true, today: today),
+          value: size,
+          onTap: () => onPerson(id),
+        );
     }
   }
 

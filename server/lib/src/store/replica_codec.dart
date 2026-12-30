@@ -219,6 +219,16 @@ abstract final class ReplicaCodec {
       'template_id',
       'imported_at',
     ],
+    Entity.counterparties => const ['id', 'name', 'status', 'archived_at'],
+    Entity.debtRecords => const [
+      'id',
+      'counterparty_id',
+      'kind',
+      'amount',
+      'date',
+      'expected_date',
+      'transaction_id',
+    ],
   };
 
   static const _dates = {

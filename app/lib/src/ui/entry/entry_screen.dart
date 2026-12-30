@@ -14,6 +14,7 @@ import '../chip_field.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../day_text.dart';
+import '../debts/debt_form_screen.dart';
 import '../done_message.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
@@ -139,6 +140,9 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// Of an expense: it was not everyday, and that is said at once.
   late var _isLarge = widget.purchase != null;
+
+  /// Lent, borrowed or given back: whom it is with is asked next.
+  var _isDebt = false;
   late var _account = widget.account;
 
   /// Of a transfer. Null: the first one that fits.
@@ -330,8 +334,43 @@ class _EntryScreenState extends State<EntryScreen> {
     }
   }
 
+  Future<void> _handleDebt(
+    Account account,
+    Money amount,
+    DateTime moment,
+  ) async {
+    final EntryScreen(:data, :currency, :timeZone) = widget;
+    final navigator = Navigator.of(context);
+    var mayBeSaved = false;
+    final isSaved = await navigator.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => DebtFormScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          entry: (
+            amount: amount,
+            day: dayOf(moment),
+            account: account,
+            isGiven: _kind == _EntryKind.expense,
+          ),
+          onMayBeSaved: (value) => mayBeSaved = value,
+        ),
+      ),
+    );
+
+    // Else the same debt could be entered again.
+    if (mounted && (isSaved == true || mayBeSaved)) navigator.pop();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: widget.data.settings,
+    builder: (context, settings) =>
+        _buildEntry(context, hasDebts: settings.data?.hasDebts ?? false),
+  );
+
+  Widget _buildEntry(BuildContext context, {required bool hasDebts}) {
     final texts = AppLocalizations.of(context);
     final EntryScreen(:data, :currency, :timeZone, :spend, :purchase) = widget;
     final title = purchase == null ? texts.entryTitle : texts.potPurchase;
@@ -366,9 +405,17 @@ class _EntryScreenState extends State<EntryScreen> {
         final isPurchase =
             _kind == _EntryKind.expense && _isFromPot && ownPots.isNotEmpty;
         final isLarge = _kind == _EntryKind.expense && _isLarge;
+        // What replaces a notification is one transaction, without a record.
+        final canBeDebt =
+            hasDebts &&
+            !isTransfer &&
+            purchase == null &&
+            widget.instead == null &&
+            account.isPrimary;
+        final isDebt = canBeDebt && _isDebt;
         final missing = isTransfer && isOffline
             ? texts.entryTransferOnline
-            : isLarge && isOffline
+            : (isLarge || isDebt) && isOffline
             ? texts.connectionNeeded
             : isPurchase && isOffline
             ? texts.savingsOffline
@@ -394,7 +441,11 @@ class _EntryScreenState extends State<EntryScreen> {
                 (isPurchase || isTransfer && ownPots.isNotEmpty)
             ? () => _handleSpend(account, to, amount!, moment, savings)
             : null;
-        final handleContinue = handleSplit ?? handleSpend;
+        final handleContinue = isDebt
+            ? missing != null
+                  ? null
+                  : () => _handleDebt(account, amount!, moment)
+            : handleSplit ?? handleSpend;
 
         return CommandForm(
           data: data,
@@ -432,7 +483,7 @@ class _EntryScreenState extends State<EntryScreen> {
           mainAction: handleContinue == null
               ? null
               : (label: texts.continueAction, onPressed: handleContinue),
-          label: isPurchase
+          label: isPurchase || isDebt
               ? handleContinue == null
                     ? texts.continueAction
                     : null
@@ -600,11 +651,15 @@ class _EntryScreenState extends State<EntryScreen> {
                           Chip(
                             label: label,
                             isSelected:
-                                !isPurchase && !isLarge && intent == _intent,
+                                !isPurchase &&
+                                !isLarge &&
+                                !isDebt &&
+                                intent == _intent,
                             onTap: () => setState(() {
                               _intent = intent;
                               _isFromPot = false;
                               _isLarge = false;
+                              _isDebt = false;
                             }),
                           ),
                         if (purchase != null)
@@ -617,7 +672,19 @@ class _EntryScreenState extends State<EntryScreen> {
                           Chip(
                             label: texts.entryFromPot,
                             isSelected: isPurchase,
-                            onTap: () => setState(() => _isFromPot = true),
+                            onTap: () => setState(() {
+                              _isFromPot = true;
+                              _isDebt = false;
+                            }),
+                          ),
+                        if (canBeDebt)
+                          Chip(
+                            label: texts.debtOfTransaction,
+                            isSelected: isDebt,
+                            onTap: () => setState(() {
+                              _isDebt = true;
+                              _isFromPot = false;
+                            }),
                           ),
                       ],
                     ),

@@ -4,6 +4,7 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
+import '../debts/debts_builder.dart';
 import '../feed/feed_builder.dart';
 import '../payout/inflow_choice.dart';
 import '../plan/plan_item_text.dart';
@@ -24,6 +25,8 @@ class AssignSubject {
     required this.all,
     required this.items,
     required this.shown,
+    this.hasDebts = false,
+    this.debt,
     this.itemId,
   });
 
@@ -45,6 +48,12 @@ class AssignSubject {
   /// Of the plan.
   final List<PlanItem> items;
   final FeedData shown;
+
+  /// The module of debts is on.
+  final bool hasDebts;
+
+  /// The record that another answer deletes.
+  final LinkedDebt? debt;
 
   /// Of the "review" queue while the [transaction] waits there. Null: what was
   /// said about it changes.
@@ -72,7 +81,10 @@ class AssignSubject {
   bool get canChange =>
       !(transfer?.isByRule ?? false) &&
       switch (purpose) {
-        Payout() || Debt() || Shared() || Exchange() || Settlement() => false,
+        Payout() || Shared() || Exchange() || Settlement() => false,
+        // It counts at once, so the account has to be there, and the person too
+        // (UC-20).
+        Debt() => account != null && !(debt?.person.isArchived ?? false),
         _ => true,
       };
 
@@ -84,6 +96,10 @@ class AssignSubject {
 
   /// The plan is in the primary currency.
   bool get isInPlan => !isWhole && (account?.isPrimary ?? true);
+
+  /// It can have been a debt or a repayment. The debts are in the primary
+  /// currency.
+  bool get canBeDebt => hasDebts && !isWhole && (account?.isPrimary ?? false);
 
   /// Those that can be the other side of an own transfer.
   List<Account> get others => [

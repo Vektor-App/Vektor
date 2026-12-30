@@ -12,6 +12,8 @@ import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
@@ -76,14 +78,19 @@ class HistoryScreen extends StatelessWidget {
             stream: data.duplicates,
             builder: (_, duplicates) => StreamBuilder(
               stream: data.allAccounts,
-              builder: (context, accounts) => _build(
-                context,
-                shown,
-                all,
-                transfers.data ?? const [],
-                records.data ?? const [],
-                duplicates.data,
-                accounts.data ?? shown.accounts,
+              builder: (_, accounts) => DebtsBuilder(
+                data: data,
+                timeZone: timeZone,
+                builder: (context, debts) => _build(
+                  context,
+                  shown,
+                  all,
+                  transfers.data ?? const [],
+                  records.data ?? const [],
+                  duplicates.data,
+                  accounts.data ?? shown.accounts,
+                  debts,
+                ),
               ),
             ),
           ),
@@ -101,6 +108,7 @@ class HistoryScreen extends StatelessWidget {
     List<DuplicateItem>? duplicates,
     // Also those of the archive.
     List<Account> accounts,
+    DebtsData? debts,
   ) {
     final texts = AppLocalizations.of(context);
     void open(Widget screen) =>
@@ -316,6 +324,10 @@ class HistoryScreen extends StatelessWidget {
                 otherAccountName(transaction, all, accounts),
             purposeOf: (transaction) =>
                 transferOf(transfers, transaction)?.assignment,
+            debtOf: (transaction) => switch (debts?.linkedTo(transaction.id)) {
+              null => null,
+              final debt => linkedDebtText(texts, debt),
+            },
             currency: currency,
             timeZone: timeZone,
             onOpen: handleOpen,
@@ -504,6 +516,7 @@ class _Day extends StatelessWidget {
     required this.transactions,
     required this.otherAccountOf,
     required this.purposeOf,
+    required this.debtOf,
     required this.currency,
     required this.timeZone,
     required this.onOpen,
@@ -513,6 +526,7 @@ class _Day extends StatelessWidget {
   final List<AccountTransaction> transactions;
   final String? Function(AccountTransaction transaction) otherAccountOf;
   final Assignment? Function(AccountTransaction transaction) purposeOf;
+  final String? Function(AccountTransaction transaction) debtOf;
   final Currency currency;
   final String timeZone;
   final ValueChanged<AccountTransaction> onOpen;
@@ -549,6 +563,7 @@ class _Day extends StatelessWidget {
                   transaction: transaction,
                   otherAccount: otherAccountOf(transaction),
                   purpose: purposeOf(transaction),
+                  debt: debtOf(transaction),
                   currency: currency,
                   timeZone: timeZone,
                   onTap: () => onOpen(transaction),

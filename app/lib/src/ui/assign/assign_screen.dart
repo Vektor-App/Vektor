@@ -8,6 +8,7 @@ import '../app_card.dart';
 import '../choice_screen.dart';
 import '../command_form.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
 import '../money_text.dart';
@@ -106,6 +107,27 @@ class _AssignScreenState extends State<AssignScreen> {
       onOtherDone: () => _finish(const Everyday()),
       builder: (_, _) => [
         SubjectBlock(subject: subject),
+        // Also for the answers that ask for the rest on their own screens.
+        if (subject.debt case final debt?)
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.betweenCards,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    texts.debtOtherAnswer,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                LinkedDebtChange(
+                  debt: debt,
+                  amount: Money(0, subject.currency),
+                ),
+              ],
+            ),
+          ),
         AppCard(
           hasRows: true,
           child: Column(
@@ -170,6 +192,13 @@ class _AssignScreenState extends State<AssignScreen> {
                     ToSavings() => !subject.canBeSaved,
                     _ => isTaken(subject.purpose) && !isExpense,
                   },
+                ),
+              if (subject.canBeDebt)
+                _step(
+                  texts.debtOfTransaction,
+                  texts.debtOfTransactionNote,
+                  openDebt,
+                  isNow: subject.purpose is Debt,
                 ),
               if (isWhole || subject.canBeSaved)
                 if (subject.potsOn(subject.creditAccountId) case final pots
@@ -253,7 +282,7 @@ class _AssignScreenState extends State<AssignScreen> {
 
   /// What was said before has its own screen.
   bool get _isStepNow => switch (widget.subject.purpose) {
-    EventSpend() || PaymentPaid() || ToSavings() => true,
+    EventSpend() || PaymentPaid() || ToSavings() || Debt() => true,
     OwnTransfer() => !widget.subject.isWhole,
     final purpose => isTaken(purpose),
   };

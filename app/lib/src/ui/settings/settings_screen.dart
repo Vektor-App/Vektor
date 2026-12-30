@@ -16,6 +16,7 @@ import 'currency_screen.dart';
 import 'language_field.dart';
 import 'language_screen.dart';
 import 'main_currency_field.dart';
+import 'modules_card.dart';
 import 'theme_screen.dart';
 import 'threshold_form.dart';
 import 'time_zone_field.dart';
@@ -126,6 +127,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+            if (settings != null)
+              ModulesCard(data: data, modules: settings.modules),
             // Where the user has just tapped.
             if (_isPasswordChanged)
               Semantics(

@@ -45,6 +45,11 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
+    // Only `RecordDebt` makes one.
+    if (assignment is Debt) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+
     // An app without transfers offers only these for one that waits.
     final isOfOldApp =
         expectStatus == ExpectedStatus.waiting &&
@@ -83,7 +88,8 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    if (!AssignmentService.canChange(old)) {
+    if (!AssignmentService.canChange(old) ||
+        await AssignmentService.isDebtInArchive(db, id, old)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 

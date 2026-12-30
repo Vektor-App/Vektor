@@ -75,6 +75,7 @@ class _Household {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
       'thresholds': {'primary': _money(200)},
+      'modules': ['debts'],
     });
     card = await account('Card', 'everyday', 1000);
     cash = await account('Cash', 'everyday', 500);
@@ -311,6 +312,24 @@ class _Household {
     return (debit, credit);
   }
 
+  /// A person owes 500, and gives [euros] back to the card.
+  Future<Sides> paidBack(num euros) async {
+    final person = await send('saveCounterparty', {'name': 'Robin'});
+    Json debt(String kind, num amount) => {
+      'counterpartyId': (person! as Json)['counterpartyId'],
+      'kind': kind,
+      'amount': _money(amount),
+      'date': '2027-02-20',
+    };
+    await send('recordDebt', debt('lent', 500));
+    final result = await send('recordDebt', {
+      ...debt('returnedToMe', euros),
+      'accountId': card,
+    });
+
+    return ((result! as Json)['transactionId']! as String, null);
+  }
+
   Future<Sides> paid(num euros) async {
     final id = await record(-euros);
     await send('markPayment', {
@@ -342,6 +361,7 @@ class _Household {
       :canSpend,
       :savings,
       :payouts,
+      :debts,
     ) = SyncBatch.fromJson(reply.json)
         .feed!;
     // Null: it is in the archive.
@@ -376,6 +396,7 @@ class _Household {
       'everyday': _eur(current.everydaySpent!),
       'free': _eur(current.allocation!.free),
       'review': current.reviewCount,
+      'debts': debts.fold<num>(0, (sum, debt) => sum + _eur(debt.balance)),
     };
   }
 
@@ -694,6 +715,18 @@ void main() {
             () async => (home.inflow, null),
             {...to(1900), 'reason': 'Counted again'},
             {'card': -100, 'canSpend': -100, 'free': -100},
+          ),
+          (
+            'a repayment of a debt, 200 → 150',
+            () => home.paidBack(200),
+            to(150),
+            {'card': -50, 'canSpend': -50, 'debts': 50},
+          ),
+          (
+            'AC-182: a repayment of a debt, deleted',
+            () => home.paidBack(200),
+            null,
+            {'card': -200, 'canSpend': -200, 'debts': 200},
           ),
           (
             'AC-183: a hold for people, deleted',

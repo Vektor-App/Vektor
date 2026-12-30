@@ -27,6 +27,7 @@ typedef Settings = ({
   int? thresholdPrimary,
   int? thresholdSecond,
   bool hasSecondCurrency,
+  bool hasDebts,
   String setupStep,
 });
 
@@ -34,7 +35,8 @@ Future<Settings> loadSettings(ScopedDb db) async {
   final rows = await db.query(
     r'''
     SELECT primary_currency, second_currency, threshold_primary,
-      threshold_second, 'secondCurrency' = ANY(modules), setup_step
+      threshold_second, 'secondCurrency' = ANY(modules), setup_step,
+      'debts' = ANY(modules)
     FROM users WHERE id = $1::uuid
     ''',
     [db.userId.value],
@@ -48,6 +50,7 @@ Future<Settings> loadSettings(ScopedDb db) async {
     thresholdSecond: row[3] as int?,
     hasSecondCurrency: row[4]! as bool,
     setupStep: row[5]! as String,
+    hasDebts: row[6]! as bool,
   );
 }
 

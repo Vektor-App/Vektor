@@ -25,6 +25,7 @@ enum DomainErrorCode {
   sessionExpired,
   sessionTerminated,
   counterpartyHasBalance,
+  counterpartyHasRecords,
   payoutLinked,
   exchangeNeedsBothAmounts,
   splitMismatch,

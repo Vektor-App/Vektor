@@ -151,6 +151,13 @@ Map<String, Object?> fullFeed() => {
           },
         ],
       },
+      {
+        'kind': 'debts',
+        'amount': _eur(-14000),
+        'items': [
+          {'id': _id, 'amount': _eur(-14000), 'occurrence': '2027-01-10'},
+        ],
+      },
     ],
     'nextExpectedPayout': '2027-01-15',
     'delayed': true,
@@ -194,6 +201,13 @@ Map<String, Object?> fullFeed() => {
           'amount': _eur(-40000),
           'items': [
             {'id': _id, 'amount': _eur(-40000)},
+          ],
+        },
+        {
+          'kind': 'debts',
+          'amount': _eur(20000),
+          'items': [
+            {'id': _id, 'amount': _eur(20000), 'occurrence': '2027-01-20'},
           ],
         },
       ],
@@ -240,6 +254,17 @@ Map<String, Object?> fullFeed() => {
       'forecast': <String, Object?>{},
       'status': 'building',
     },
+  ],
+  'debts': [
+    {
+      'counterpartyId': _id,
+      'balance': _eur(-20000),
+      'parts': [
+        {'recordId': _id, 'amount': _eur(-14000), 'expectedDate': '2027-01-10'},
+        {'recordId': _id, 'amount': _eur(-6000)},
+      ],
+    },
+    {'counterpartyId': _id, 'balance': _eur(0), 'parts': <Object?>[]},
   ],
   'warnings': [
     {

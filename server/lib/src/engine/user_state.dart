@@ -43,6 +43,7 @@ class UserState {
     this.dismissedPairs = const [],
     this.reserveEntries = const [],
     this.savingsEvents = const [],
+    this.debts = const [],
     this.purposesBefore = const {},
     this.decidedSince = const {},
   });
@@ -79,6 +80,9 @@ class UserState {
 
   /// What changed the goals and the cushion besides the transfers to them.
   final List<SavingsEvent> savingsEvents;
+
+  /// With the people outside the app, also with the archived ones.
+  final List<DebtRecord> debts;
 
   /// What transactions of an archived account were for when it was archived, by
   /// their ids: of those where the user has said something else since.
@@ -497,6 +501,14 @@ class UserState {
         for (final event in savingsEvents)
           if (!isIgnored(event.transactionId)) event,
       ],
+      debts: [
+        for (final record in debts)
+          if (switch (byId[record.transactionId]) {
+            final t? when ignoredInArchive.contains(t.id) => !_isHeld(t),
+            _ => true,
+          })
+            record,
+      ],
       purposesBefore: const {},
       decidedSince: const {},
     );
@@ -530,6 +542,7 @@ class UserState {
     List<PlanItem>? planItems,
     List<ItemMark>? itemMarks,
     List<SavingsEvent>? savingsEvents,
+    List<DebtRecord>? debts,
     Map<String, Assignment?>? purposesBefore,
     Set<String>? decidedSince,
   }) => UserState(
@@ -550,6 +563,7 @@ class UserState {
     dismissedPairs: dismissedPairs,
     reserveEntries: reserveEntries,
     savingsEvents: savingsEvents ?? this.savingsEvents,
+    debts: debts ?? this.debts,
     purposesBefore: purposesBefore ?? this.purposesBefore,
     decidedSince: decidedSince ?? this.decidedSince,
   );
@@ -1085,5 +1099,36 @@ class SavingsEvent {
   final DateTime at;
 
   /// Of a spend, a withdrawal and its cancellation.
+  final String? transactionId;
+}
+
+/// A loan or a repayment (UC-20).
+class DebtRecord {
+  const DebtRecord({
+    required this.id,
+    required this.counterpartyId,
+    this.isActive = true,
+    required this.kind,
+    required this.amount,
+    required this.date,
+    this.expectedDate,
+    this.transactionId,
+  });
+
+  final String id;
+  final String counterpartyId;
+
+  /// Whether the person is not archived.
+  final bool isActive;
+  final DebtKind kind;
+
+  /// Always positive.
+  final Money amount;
+  final LocalDate date;
+
+  /// When the rest of it is expected back.
+  final LocalDate? expectedDate;
+
+  /// Whose money it is. Null for cash, or before the app.
   final String? transactionId;
 }

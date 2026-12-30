@@ -173,6 +173,16 @@ Future<List<(Entity, String)>> _addRows(
     UPDATE transactions SET import_id = '${ids[Entity.imports]}'
     WHERE user_id = '$user'
     ''',
+    '''
+    INSERT INTO counterparties (user_id, id, name, status)
+    VALUES (${key(Entity.counterparties)}, 'Robin of $login', 'active')
+    ''',
+    '''
+    INSERT INTO debt_records (user_id, id, counterparty_id, kind, amount, date,
+      expected_date, transaction_id)
+    VALUES (${key(Entity.debtRecords)}, '${ids[Entity.counterparties]}', 'lent',
+      1, '2026-12-22', '2027-03-20', '${ids[Entity.transactions]}')
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -200,6 +210,7 @@ void main() {
     await server.command(anna, 'updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
+      'modules': ['debts'],
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
     final payout = foreign.singleWhere((row) => row.$1 == Entity.payouts).$2;
@@ -219,6 +230,10 @@ void main() {
     final template = foreign
         .singleWhere((row) => row.$1 == Entity.templates)
         .$2;
+    final person = foreign
+        .singleWhere((row) => row.$1 == Entity.counterparties)
+        .$2;
+    final debt = foreign.singleWhere((row) => row.$1 == Entity.debtRecords).$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -354,6 +369,26 @@ void main() {
         transactionId: transaction,
         decision: HoldDecision.cancelled,
       ),
+      SaveCounterparty: (id) =>
+          SaveCounterparty(id, counterpartyId: person, name: 'Kim'),
+      ArchiveCounterparty: (id) =>
+          ArchiveCounterparty(id, counterpartyId: person),
+      DeleteCounterparty: (id) =>
+          DeleteCounterparty(id, counterpartyId: person),
+      RecordDebt: (id) => RecordDebt(
+        id,
+        counterpartyId: person,
+        kind: DebtKind.lent,
+        amount: Money(1, currencies['EUR']!),
+        date: from,
+      ),
+      EditDebtRecord: (id) => EditDebtRecord(
+        id,
+        recordId: debt,
+        counterpartyId: person,
+        kind: DebtKind.lent,
+      ),
+      DeleteDebtRecord: (id) => DeleteDebtRecord(id, recordId: debt),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,
@@ -477,6 +512,8 @@ void main() {
         ('balance_snapshots', 'date', '2026-12-23'),
         ('imports', 'period_from', '2026-12-01'),
         ('imports', 'period_to', '2026-12-31'),
+        ('debt_records', 'date', '2026-12-22'),
+        ('debt_records', 'expected_date', '2027-03-20'),
       ]) {
         final change = changes.singleWhere((c) => c.entity == table);
         expect(change.row, containsPair(column, date), reason: table);
@@ -655,7 +692,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(36));
+    expect(references, hasLength(38));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

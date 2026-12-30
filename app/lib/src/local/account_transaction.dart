@@ -68,11 +68,11 @@ class AccountTransaction {
         _ => false,
       };
 
-  /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A debt,
-  /// a shared expense and an exchange have records of their own, a payout keeps
+  /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A
+  /// shared expense and an exchange have records of their own, a payout keeps
   /// its inflow.
   bool canBeDeleted(Assignment? purpose) => switch (purpose ?? assignment) {
-    Payout() || Debt() || Shared() || Exchange() || Settlement() => false,
+    Payout() || Shared() || Exchange() || Settlement() => false,
     _ => true,
   };
 

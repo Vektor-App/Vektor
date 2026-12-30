@@ -57,6 +57,12 @@ abstract final class CommandCodec {
           'resolveDuplicate' => _resolveDuplicate,
           'unmerge' => _unmerge,
           'resolveHold' => _resolveHold,
+          'saveCounterparty' => _saveCounterparty,
+          'archiveCounterparty' => _archiveCounterparty,
+          'deleteCounterparty' => _deleteCounterparty,
+          'recordDebt' => _recordDebt,
+          'editDebtRecord' => _editDebtRecord,
+          'deleteDebtRecord' => _deleteDebtRecord,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -323,6 +329,46 @@ abstract final class CommandCodec {
           'transactionId': command.transactionId,
           'decision': command.decision.name,
         },
+      ),
+      SaveCounterparty() => (
+        'saveCounterparty',
+        {'counterpartyId': ?command.counterpartyId, 'name': command.name},
+      ),
+      ArchiveCounterparty() => (
+        'archiveCounterparty',
+        {'counterpartyId': command.counterpartyId},
+      ),
+      DeleteCounterparty() => (
+        'deleteCounterparty',
+        {'counterpartyId': command.counterpartyId},
+      ),
+      RecordDebt() => (
+        'recordDebt',
+        {
+          'counterpartyId': command.counterpartyId,
+          'kind': command.kind.name,
+          'amount': command.amount.toJson(),
+          'date': '${command.date}',
+          'expectedDate': ?command.expectedDate?.toString(),
+          'transactionId': ?command.transactionId,
+          'accountId': ?command.accountId,
+          'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
+      EditDebtRecord() => (
+        'editDebtRecord',
+        {
+          'recordId': command.recordId,
+          'counterpartyId': command.counterpartyId,
+          'kind': command.kind.name,
+          'amount': ?command.amount?.toJson(),
+          'date': ?command.date?.toString(),
+          'expectedDate': ?command.expectedDate?.toString(),
+        },
+      ),
+      DeleteDebtRecord() => (
+        'deleteDebtRecord',
+        {'recordId': command.recordId},
       ),
       SaveTemplate() => (
         'saveTemplate',
@@ -708,6 +754,66 @@ Command _resolveHold(CommandId id, JsonFields payload) => ResolveHold(
   transactionId: payload.required('transactionId', readUuid),
   decision: payload.required('decision', readEnum(HoldDecision.values)),
 );
+
+Command _saveCounterparty(CommandId id, JsonFields payload) => SaveCounterparty(
+  id,
+  counterpartyId: payload.optional('counterpartyId', readUuid),
+  name: payload.required('name', readName),
+);
+
+Command _archiveCounterparty(CommandId id, JsonFields payload) =>
+    ArchiveCounterparty(
+      id,
+      counterpartyId: payload.required('counterpartyId', readUuid),
+    );
+
+Command _deleteCounterparty(CommandId id, JsonFields payload) =>
+    DeleteCounterparty(
+      id,
+      counterpartyId: payload.required('counterpartyId', readUuid),
+    );
+
+Command _recordDebt(CommandId id, JsonFields payload) {
+  final transactionId = payload.optional('transactionId', readUuid);
+  final accountId = payload.optional('accountId', readUuid);
+  final expectStatus = payload.optional(
+    'expectStatus',
+    readEnum(ExpectedStatus.values),
+  );
+
+  if (transactionId != null && accountId != null) {
+    throw payload.invalid('accountId');
+  }
+
+  if (transactionId == null && expectStatus != null) {
+    throw payload.invalid('expectStatus');
+  }
+
+  return RecordDebt(
+    id,
+    counterpartyId: payload.required('counterpartyId', readUuid),
+    kind: payload.required('kind', readEnum(DebtKind.values)),
+    amount: payload.required('amount', readPositiveAmount),
+    date: payload.required('date', _readDay),
+    expectedDate: payload.optional('expectedDate', _readPlanDate),
+    transactionId: transactionId,
+    accountId: accountId,
+    expectStatus: expectStatus,
+  );
+}
+
+Command _editDebtRecord(CommandId id, JsonFields payload) => EditDebtRecord(
+  id,
+  recordId: payload.required('recordId', readUuid),
+  counterpartyId: payload.required('counterpartyId', readUuid),
+  kind: payload.required('kind', readEnum(DebtKind.values)),
+  amount: payload.optional('amount', readPositiveAmount),
+  date: payload.optional('date', _readDay),
+  expectedDate: payload.optional('expectedDate', _readPlanDate),
+);
+
+Command _deleteDebtRecord(CommandId id, JsonFields payload) =>
+    DeleteDebtRecord(id, recordId: payload.required('recordId', readUuid));
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   id,

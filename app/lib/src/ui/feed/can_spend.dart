@@ -36,6 +36,7 @@ String termText(AppLocalizations texts, CanSpendTermKind kind) =>
       CanSpendTermKind.payments => texts.breakdownPayments,
       CanSpendTermKind.events => texts.payoutEvents,
       CanSpendTermKind.line => texts.payoutLine,
+      CanSpendTermKind.debts => texts.breakdownDebts,
     };
 
 /// The main number of a screen, always whole: a long one gets smaller.

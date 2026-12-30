@@ -34,13 +34,15 @@ class SavingsForecast {
   final _shortfalls = <String, ContributionShortfall>{};
 
   /// The contributions of [payout], by plan item. [others] is what its other
-  /// deductions take.
+  /// deductions take. [debts], which have no priority, go before all of them:
+  /// above zero they bring money.
   Map<String, Money> add(
     LocalDate payout,
     Plan plan,
     Corridor income,
-    Map<PriorityKind, Money> others,
-  ) {
+    Map<PriorityKind, Money> others, {
+    required Money debts,
+  }) {
     final contributions = _contributionsOf(_planned, payout, plan);
     _planned.save(contributions, payout, plan);
     _findShortfalls(payout, plan, income.cautious, others, contributions);
@@ -53,7 +55,7 @@ class SavingsForecast {
         _contributionsOf(path, payout, plan),
         payout,
         plan,
-        money,
+        money + debts,
         others,
       );
     }

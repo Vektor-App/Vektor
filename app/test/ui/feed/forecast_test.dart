@@ -224,18 +224,6 @@ void main() {
     }
   });
 
-  testApp('the forecast says what it does not subtract', (tester, app) async {
-    await openFeed(app);
-
-    expect(
-      find.text(
-        'Forecast without a contingency reserve, most likely overstated',
-      ),
-      findsNothing,
-    );
-    expect(find.text('Debts are not subtracted yet.'), findsOneWidget);
-  });
-
   testWidgets('says that it does not have the records that are not sent', (
     tester,
   ) async {

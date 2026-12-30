@@ -4,6 +4,7 @@ import '../engine/purchase.dart';
 import '../engine/state_loader.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
+import '../store/debt_store.dart';
 import '../store/duplicate_store.dart';
 import '../store/ledger_store.dart';
 import '../store/scoped_db.dart';
@@ -46,15 +47,25 @@ class DuplicateService {
     await _combine(db, firstId);
 
     // What was said about the first one stays.
-    if (purpose != null && await findAssignment(db, firstId) == null) {
-      await db.attempt(
-        () => _assignments.choose(
-          db,
-          firstId,
-          purpose.assignment,
-          otherAccountId: purpose.otherAccountId,
-        ),
-      );
+    final said = await findAssignment(db, firstId);
+    final isGiven =
+        purpose != null &&
+        said == null &&
+        await db.attempt(
+              () => _assignments.choose(
+                db,
+                firstId,
+                purpose.assignment,
+                otherAccountId: purpose.otherAccountId,
+              ),
+            ) ==
+            null;
+
+    // The person still owes the money, unless the first one says the same.
+    if (purpose?.assignment case Debt(:final recordId)
+        when !isGiven &&
+            !(said is Debt && await isSameDebt(db, recordId, said.recordId))) {
+      await setDebtTransaction(db, recordId, null);
     }
 
     // The user has already said that it is everyday.

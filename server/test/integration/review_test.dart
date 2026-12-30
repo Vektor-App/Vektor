@@ -401,8 +401,8 @@ void main() {
     final large = await record(-250);
 
     for (final purpose in [
-      {'type': 'debt', 'recordId': _otherId},
       {'type': 'shared', 'expenseId': _otherId},
+      {'type': 'settlement', 'settlementId': _otherId},
     ]) {
       await server.rows(
         "UPDATE transactions SET assignment = '${jsonEncode(purpose)}' "
@@ -959,14 +959,14 @@ void main() {
       );
 
       final large = await record(-250);
-      const debt = {'type': 'debt', 'recordId': _otherId};
+      const shared = {'type': 'shared', 'expenseId': _otherId};
       await server.rows(
-        "UPDATE transactions SET assignment = '${jsonEncode(debt)}' "
+        "UPDATE transactions SET assignment = '${jsonEncode(shared)}' "
         "WHERE id = '$large'",
       );
       await server.rows("UPDATE review_items SET status = 'reviewed'");
       await refuses(
-        () => unassign(large, debt),
+        () => unassign(large, shared),
         'invalidPayload',
         'payload.transactionId',
       );

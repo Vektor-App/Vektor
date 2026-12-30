@@ -11,6 +11,7 @@ import '../../local/savings_event.dart';
 import '../../local/time_zone.dart';
 import '../assign/assign_subject.dart';
 import '../day_text.dart';
+import '../debts/debts_builder.dart';
 import '../entry/closed_period.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
@@ -24,6 +25,7 @@ class CorrectionEffect {
     this.notes = const [],
     this.used = const [],
     this.correctsReserve = false,
+    this.debt,
   });
 
   final List<({String label, Money was, Money became})> lines;
@@ -35,17 +37,22 @@ class CorrectionEffect {
 
   /// The closed period stays, what it has covered changes in the reserve now.
   final bool correctsReserve;
+
+  /// The one that changes, and the next amount of its record without the sign.
+  /// Zero: it is deleted.
+  final ({LinkedDebt linked, Money amount})? debt;
 }
 
 /// The fields that the command has. Null: this one stays as it is.
 typedef Correction = ({Money? amount, LocalDate? day});
 
 /// As the server counts it. The [transaction] is for [purpose] and gets the
-/// values of [to]. Null: it is not for [purpose] any more, also when it is
+/// values of [to], in the [currency] of its account. Null: it is not for [purpose] any more, also when it is
 /// deleted.
 CorrectionEffect correctionEffect(
   BuildContext context,
   PayoutData data, {
+  required Currency currency,
   required String timeZone,
   required AccountTransaction transaction,
   required AccountTransaction? otherSide,
@@ -54,12 +61,22 @@ CorrectionEffect correctionEffect(
 }) {
   final texts = AppLocalizations.of(context);
   final PayoutData(:shown, :items) = data;
-  final feed = shown.feed;
-  final currency = feed?.canSpend.untilPayout.currency;
-  if (feed == null || currency == null) return const CorrectionEffect();
-
-  Money of(int minor) => Money(minor, currency);
   final next = to == null ? 0 : (to.amount?.minor ?? transaction.minor).abs();
+
+  // Also of one that waits as a possible duplicate: it has no purpose yet. It is
+  // known without the numbers of the server.
+  if (data.debts.linkedTo(transaction.id) case final linked?) {
+    return next == linked.record.minor
+        ? const CorrectionEffect()
+        : CorrectionEffect(
+            debt: (linked: linked, amount: Money(next, currency)),
+          );
+  }
+
+  final feed = shown.feed;
+  if (feed == null) return const CorrectionEffect();
+
+  Money of(int minor) => Money(minor, feed.canSpend.untilPayout.currency);
   final day = to?.day ?? transaction.occurredOn;
   SavingsView? viewOf(SavingsTarget target) =>
       feed.savings.where((view) => view.target == target).firstOrNull;

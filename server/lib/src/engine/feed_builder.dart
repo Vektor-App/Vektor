@@ -6,6 +6,7 @@ import '../store/scoped_db.dart';
 import '../store/state_store.dart';
 import 'balance_calculator.dart';
 import 'can_spend_calculator.dart';
+import 'debt_ledger.dart';
 import 'everyday_spending.dart';
 import 'forecaster.dart';
 import 'hints.dart';
@@ -89,6 +90,7 @@ class FeedBuilder {
       canSpend: canSpend,
       payouts: payouts,
       savings: savings,
+      debts: DebtLedger.views(state),
       warnings: [
         for (final source in state.sources)
           if (_isSilent(source, now))

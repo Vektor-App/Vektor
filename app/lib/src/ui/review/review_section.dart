@@ -22,6 +22,7 @@ import '../assign/assign_subject.dart';
 import '../assign/spend_screen.dart';
 import '../assign/take_saved.dart';
 import '../day_text.dart';
+import '../debts/debts_builder.dart';
 import '../empty_state.dart';
 import '../entry/entry_screen.dart';
 import '../feed/feed_builder.dart';
@@ -366,10 +367,11 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 stream: widget.data.notificationSources,
                 builder: (_, sources) => StreamBuilder(
                   stream: widget.data.templates,
-                  builder: (_, templates) => FeedDataBuilder(
+                  builder: (_, templates) => DebtsBuilder(
                     data: widget.data,
                     timeZone: widget.timeZone,
-                    builder: (context, shown) {
+                    builder: (context, debts) {
+                      final shown = debts?.shown;
                       // Without the sources a card would have the wrong app and
                       // account, without the others wrong names and answers.
                       if (review == null ||
@@ -419,6 +421,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                               events.requireData,
                               sources.requireData,
                               templates.requireData,
+                              debts: debts!,
+                              hasDebts: settings.data?.hasDebts ?? false,
                               isRunning: isRunning,
                               error: error,
                             ),
@@ -457,6 +461,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     List<SavingsEvent> events,
     List<NotificationSource> sources,
     List<SavedTemplate> templates, {
+    required DebtsData debts,
+    required bool hasDebts,
     required bool isRunning,
     required DomainError? error,
   }) {
@@ -540,6 +546,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             now: shown.now,
             timeZone: widget.timeZone,
             isOffline: isOffline,
+            debts: debts,
             isLaterWaiting: waiting.containsKey(pair.later.id),
             isLaterAwaited: pairs.any(
               (other) =>
@@ -581,6 +588,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   isRunning: isRunning && isUndo,
                   refusal: refusal,
                   transfer: transfer,
+                  debt: debts.linkedTo(transaction.id),
                   what: switch (purpose ?? transaction.assignment) {
                     FromGoal(:final goalId) => potName(texts, items, goalId),
                     FromCushion() => texts.savingsCushion,
@@ -643,6 +651,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 all: transactions,
                 items: items,
                 shown: shown,
+                hasDebts: hasDebts,
                 itemId: waiting[transaction.id],
               );
 

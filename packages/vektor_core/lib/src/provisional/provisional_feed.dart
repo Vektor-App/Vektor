@@ -96,6 +96,7 @@ abstract final class ProvisionalFeed {
       canSpend: _canSpend(feed.canSpend, balances, records),
       payouts: feed.payouts,
       savings: feed.savings,
+      debts: feed.debts,
       warnings: [
         for (final warning in feed.warnings)
           if (warning is! Silence ||

@@ -1962,9 +1962,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Forecast without a contingency reserve, most likely overstated';
 
   @override
-  String get roadOverstatedText => 'Debts are not subtracted yet.';
-
-  @override
   String get roadUnsent =>
       'The forecast does not have the records that are not sent yet.';
 
@@ -6806,6 +6803,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This also counts its holds and your answers since it was archived.';
 
   @override
+  String get accountRestoreFirst => 'Restore the account first';
+
+  @override
   String get accountRestore => 'Restore the account';
 
   @override
@@ -7081,4 +7081,479 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get serverTooOldText =>
       'The server has to be updated first. Nothing was changed.';
+
+  @override
+  String get debts => 'Debts';
+
+  @override
+  String get debtsText => 'With people outside the app';
+
+  @override
+  String get debtsEmpty => 'No debts yet';
+
+  @override
+  String get debtsEmptyText =>
+      'Add a person, then record who has lent to whom.';
+
+  @override
+  String get debtsAddPerson => 'Add a counterparty';
+
+  @override
+  String get debtsToMe => 'Owed to you';
+
+  @override
+  String get debtsByMe => 'You owe';
+
+  @override
+  String debtsToMeSum(String amount) {
+    return 'owed to you $amount';
+  }
+
+  @override
+  String debtsByMeSum(String amount) {
+    return 'you owe $amount';
+  }
+
+  @override
+  String get debtsClosed => 'Closed';
+
+  @override
+  String get debtsClosedText => 'Nobody owes anything here.';
+
+  @override
+  String debtsPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get debtsNoRecords => 'No records yet';
+
+  @override
+  String get debtsRecord => 'Record a debt';
+
+  @override
+  String debtExpectedBy(String day) {
+    return 'expected by $day';
+  }
+
+  @override
+  String debtGiveBackBy(String day) {
+    return 'to give back by $day';
+  }
+
+  @override
+  String debtOverdueSince(String day) {
+    return 'overdue since $day';
+  }
+
+  @override
+  String get debtNoDate => 'without a date';
+
+  @override
+  String debtPartOf(String amount, String when) {
+    return '$amount $when';
+  }
+
+  @override
+  String get debtOwesMe => 'Owes you';
+
+  @override
+  String get debtIOwe => 'You owe';
+
+  @override
+  String get debtSettled => 'Settled';
+
+  @override
+  String debtClosedOn(String day) {
+    return 'Closed on $day';
+  }
+
+  @override
+  String get debtInForecast => 'It is in the forecast, not in “can spend”.';
+
+  @override
+  String get debtOutOfForecast =>
+      'The repayment is out of the forecast until you set a new date.';
+
+  @override
+  String get debtInCanSpend => 'It is subtracted from “can spend”.';
+
+  @override
+  String get debtNotYetInCanSpend =>
+      'It is in the forecast, not in “can spend” yet.';
+
+  @override
+  String get debtNotInForecast =>
+      'It is not in the forecast until it has a date.';
+
+  @override
+  String get debtSetNewDate => 'Set a new date';
+
+  @override
+  String get debtSetDate => 'Set a date';
+
+  @override
+  String get debtChangeDate => 'Change the date';
+
+  @override
+  String get debtLent => 'You lent';
+
+  @override
+  String get debtBorrowed => 'You borrowed';
+
+  @override
+  String get debtReturnedToMe => 'Gave back to you';
+
+  @override
+  String get debtReturnedByMe => 'You gave back';
+
+  @override
+  String get debtRecordRepayment => 'Record a repayment';
+
+  @override
+  String get debtRecordMore => 'Lend or borrow more';
+
+  @override
+  String get debtRecordAgain => 'Lend or borrow again';
+
+  @override
+  String get debtNew => 'New record';
+
+  @override
+  String get debtRepayment => 'Repayment';
+
+  @override
+  String get debtEdit => 'Edit the record';
+
+  @override
+  String debtEditNamed(String record) {
+    return 'Edit, $record';
+  }
+
+  @override
+  String get debtWhat => 'What happened';
+
+  @override
+  String get debtWho => 'Who';
+
+  @override
+  String get debtWhoMissing => 'Choose who.';
+
+  @override
+  String get debtSomeoneNew => 'Someone new';
+
+  @override
+  String get debtBackToMe => 'Expected back by, if you like';
+
+  @override
+  String get debtBackByMe => 'To give back by, if you like';
+
+  @override
+  String get debtRemoveDate => 'Remove the date';
+
+  @override
+  String get debtToAccount => 'To the account';
+
+  @override
+  String get debtFromAccount => 'From the account';
+
+  @override
+  String get debtNoAccount => 'No account';
+
+  @override
+  String get debtNoAccountNote => 'Cash, or before the app: no balance changes';
+
+  @override
+  String get debtRecordAction => 'Record';
+
+  @override
+  String debtRecordAmount(String amount) {
+    return 'Record $amount';
+  }
+
+  @override
+  String get debtFuture => 'This day has not come yet.';
+
+  @override
+  String get debtFutureMissing => 'Choose today or an earlier day.';
+
+  @override
+  String debtOpposite(String amount) {
+    return 'The difference of $amount will become a debt in the opposite direction';
+  }
+
+  @override
+  String debtOppositeByMe(String name, String amount) {
+    return 'After this you owe $name $amount.';
+  }
+
+  @override
+  String debtOppositeToMe(String name, String amount) {
+    return 'After this $name owes you $amount.';
+  }
+
+  @override
+  String debtNamedToMe(String name) {
+    return '$name owes you';
+  }
+
+  @override
+  String debtNamedByMe(String name) {
+    return 'You owe $name';
+  }
+
+  @override
+  String debtOwesAmount(String who, String amount) {
+    return '$who: $amount';
+  }
+
+  @override
+  String get debtSaved => 'Recorded';
+
+  @override
+  String get debtLeaveWarning => 'The record may have been saved already';
+
+  @override
+  String get debtLeaveWarningText =>
+      'Check the debts when there is a connection.';
+
+  @override
+  String get debtPersonGone => 'This person was deleted or archived.';
+
+  @override
+  String get debtOfTransaction => 'Debt or loan';
+
+  @override
+  String get debtOfTransactionNote => 'Lent, borrowed or given back';
+
+  @override
+  String get debtCorrect => 'Correct the amount, date or account';
+
+  @override
+  String get debtInArchive =>
+      'The account of this transaction is in the archive: restore it to delete the record or to make it something else';
+
+  @override
+  String get debtRefused => 'The debt could not be saved';
+
+  @override
+  String get debtRefusedText =>
+      'The person, the account or the transaction has changed since. Go back and look again.';
+
+  @override
+  String get debtDelete => 'Delete the record';
+
+  @override
+  String get debtDeleteTitle => 'Delete the record?';
+
+  @override
+  String get debtDeleteReview =>
+      'The transaction stays and waits in “Review” again.';
+
+  @override
+  String get debtDeleteEveryday =>
+      'The transaction stays, as everyday spending.';
+
+  @override
+  String get debtDeleteIncome => 'The transaction stays, as everyday income.';
+
+  @override
+  String get debtDeleteCash =>
+      'It is linked to no transaction: no balance changes.';
+
+  @override
+  String get debtDeleted => 'The record is deleted';
+
+  @override
+  String get personAddTitle => 'Who is it?';
+
+  @override
+  String get personName => 'Name or nickname';
+
+  @override
+  String get personNameHint => 'Only you see it.';
+
+  @override
+  String get personNameMissing => 'Enter a name.';
+
+  @override
+  String get personAdd => 'Add';
+
+  @override
+  String get personUnconfirmed =>
+      'The person may have been added already. Try again to find out: nobody is added twice.';
+
+  @override
+  String get personLeaveWarning => 'The person may have been added already';
+
+  @override
+  String get personRename => 'Change the name';
+
+  @override
+  String get personArchiveTitle => 'Archive this person?';
+
+  @override
+  String personArchiveBalance(String amount) {
+    return 'The debt of $amount will no longer be counted';
+  }
+
+  @override
+  String get personArchiveToMe =>
+      'It leaves the list, the sums and the forecast.';
+
+  @override
+  String get personArchiveByMe =>
+      'It leaves the list, the sums, “can spend” and the forecast.';
+
+  @override
+  String get personArchiveText =>
+      'The records stay. You can restore the person later.';
+
+  @override
+  String get personArchived => 'The person is in the archive';
+
+  @override
+  String get personArchivedText =>
+      'The debt is in no calculation. Restore the person to record or change something.';
+
+  @override
+  String get personRestored => 'The person is back';
+
+  @override
+  String get personOnlyArchive =>
+      'A person with records can only be archived: the history stays.';
+
+  @override
+  String get personDeleteTitle => 'Delete this person?';
+
+  @override
+  String get personDeleteText =>
+      'There are no records of debts with this person.';
+
+  @override
+  String get personHasRecords => 'There are records of debts';
+
+  @override
+  String get personHasRecordsText =>
+      'The history would be lost. Archive the person instead.';
+
+  @override
+  String get personDeleted => 'The person is deleted';
+
+  @override
+  String get personGone => 'This person is not here any more';
+
+  @override
+  String get peopleArchived => 'Archived people';
+
+  @override
+  String get peopleArchivedText =>
+      'Their debts are not part of any calculation. The debts of a restored person count again.';
+
+  @override
+  String get transactionDebt => 'debt or loan';
+
+  @override
+  String get cancelledDebt => 'The record of the debt is deleted.';
+
+  @override
+  String debtLinked(String kind, String name) {
+    return '$kind: $name';
+  }
+
+  @override
+  String debtLinkedAmount(String debt, String amount) {
+    return '$debt, $amount';
+  }
+
+  @override
+  String debtPersonInArchive(String name) {
+    return '$name is in the archive: restore the person to change this debt';
+  }
+
+  @override
+  String debtPersonArchived(String name) {
+    return '$name is in the archive now';
+  }
+
+  @override
+  String get debtPersonArchivedText =>
+      'Nothing can be recorded until the person is restored.';
+
+  @override
+  String debtPersonDeleted(String name) {
+    return '$name is not here any more';
+  }
+
+  @override
+  String get debtPersonDeletedText =>
+      'The person was deleted. Nothing can be recorded here.';
+
+  @override
+  String get debtOtherAnswer => 'If it was something else';
+
+  @override
+  String debtNamedAmount(String named, String amount) {
+    return '$named $amount';
+  }
+
+  @override
+  String debtUndoDeletes(String name) {
+    return 'Debt with $name. “Undo” deletes the record.';
+  }
+
+  @override
+  String debtStays(String kind, String name) {
+    return 'The record “$kind” ($name) stays.';
+  }
+
+  @override
+  String debtStaysApart(String kind, String name) {
+    return 'The record “$kind” ($name) stays, without a transaction.';
+  }
+
+  @override
+  String get personRestoreFirst => 'Restore the person first';
+
+  @override
+  String debtEitherInArchive(String name) {
+    return 'The account of this transaction or $name is in the archive now';
+  }
+
+  @override
+  String get effectDebtGone => 'The record of the debt is deleted.';
+
+  @override
+  String get breakdownDebts => 'Your debts';
+
+  @override
+  String payoutDebtToMe(String name, String day) {
+    return '$name gives back, $day';
+  }
+
+  @override
+  String payoutDebtByMe(String name, String day) {
+    return 'You give back to $name, $day';
+  }
+
+  @override
+  String get modules => 'Modules';
+
+  @override
+  String get modulesDebtsText => 'Who owes whom, with people outside the app';
+
+  @override
+  String get modulesStayOn => 'A module that is on cannot be turned off yet.';
+
+  @override
+  String get setupModules => 'Add what you need';
+
+  @override
+  String get setupModulesText => 'You can also turn it on later in settings.';
 }

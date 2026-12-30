@@ -3160,12 +3160,6 @@ abstract class AppLocalizations {
   /// **'Forecast without a contingency reserve, most likely overstated'**
   String get roadOverstated;
 
-  /// No description provided for @roadOverstatedText.
-  ///
-  /// In en, this message translates to:
-  /// **'Debts are not subtracted yet.'**
-  String get roadOverstatedText;
-
   /// No description provided for @roadUnsent.
   ///
   /// In en, this message translates to:
@@ -10953,6 +10947,12 @@ abstract class AppLocalizations {
   /// **'This also counts its holds and your answers since it was archived.'**
   String get accountRestoreBesides;
 
+  /// No description provided for @accountRestoreFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the account first'**
+  String get accountRestoreFirst;
+
   /// No description provided for @accountRestore.
   ///
   /// In en, this message translates to:
@@ -11372,6 +11372,786 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server has to be updated first. Nothing was changed.'**
   String get serverTooOldText;
+
+  /// No description provided for @debts.
+  ///
+  /// In en, this message translates to:
+  /// **'Debts'**
+  String get debts;
+
+  /// No description provided for @debtsText.
+  ///
+  /// In en, this message translates to:
+  /// **'With people outside the app'**
+  String get debtsText;
+
+  /// No description provided for @debtsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No debts yet'**
+  String get debtsEmpty;
+
+  /// No description provided for @debtsEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a person, then record who has lent to whom.'**
+  String get debtsEmptyText;
+
+  /// No description provided for @debtsAddPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a counterparty'**
+  String get debtsAddPerson;
+
+  /// No description provided for @debtsToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Owed to you'**
+  String get debtsToMe;
+
+  /// No description provided for @debtsByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe'**
+  String get debtsByMe;
+
+  /// No description provided for @debtsToMeSum.
+  ///
+  /// In en, this message translates to:
+  /// **'owed to you {amount}'**
+  String debtsToMeSum(String amount);
+
+  /// No description provided for @debtsByMeSum.
+  ///
+  /// In en, this message translates to:
+  /// **'you owe {amount}'**
+  String debtsByMeSum(String amount);
+
+  /// No description provided for @debtsClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get debtsClosed;
+
+  /// No description provided for @debtsClosedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody owes anything here.'**
+  String get debtsClosedText;
+
+  /// No description provided for @debtsPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String debtsPeople(int count);
+
+  /// No description provided for @debtsNoRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'No records yet'**
+  String get debtsNoRecords;
+
+  /// No description provided for @debtsRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a debt'**
+  String get debtsRecord;
+
+  /// No description provided for @debtExpectedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'expected by {day}'**
+  String debtExpectedBy(String day);
+
+  /// No description provided for @debtGiveBackBy.
+  ///
+  /// In en, this message translates to:
+  /// **'to give back by {day}'**
+  String debtGiveBackBy(String day);
+
+  /// No description provided for @debtOverdueSince.
+  ///
+  /// In en, this message translates to:
+  /// **'overdue since {day}'**
+  String debtOverdueSince(String day);
+
+  /// No description provided for @debtNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'without a date'**
+  String get debtNoDate;
+
+  /// No description provided for @debtPartOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} {when}'**
+  String debtPartOf(String amount, String when);
+
+  /// No description provided for @debtOwesMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Owes you'**
+  String get debtOwesMe;
+
+  /// No description provided for @debtIOwe.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe'**
+  String get debtIOwe;
+
+  /// No description provided for @debtSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get debtSettled;
+
+  /// No description provided for @debtClosedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed on {day}'**
+  String debtClosedOn(String day);
+
+  /// No description provided for @debtInForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'It is in the forecast, not in “can spend”.'**
+  String get debtInForecast;
+
+  /// No description provided for @debtOutOfForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'The repayment is out of the forecast until you set a new date.'**
+  String get debtOutOfForecast;
+
+  /// No description provided for @debtInCanSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'It is subtracted from “can spend”.'**
+  String get debtInCanSpend;
+
+  /// No description provided for @debtNotYetInCanSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'It is in the forecast, not in “can spend” yet.'**
+  String get debtNotYetInCanSpend;
+
+  /// No description provided for @debtNotInForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not in the forecast until it has a date.'**
+  String get debtNotInForecast;
+
+  /// No description provided for @debtSetNewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new date'**
+  String get debtSetNewDate;
+
+  /// No description provided for @debtSetDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a date'**
+  String get debtSetDate;
+
+  /// No description provided for @debtChangeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the date'**
+  String get debtChangeDate;
+
+  /// No description provided for @debtLent.
+  ///
+  /// In en, this message translates to:
+  /// **'You lent'**
+  String get debtLent;
+
+  /// No description provided for @debtBorrowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You borrowed'**
+  String get debtBorrowed;
+
+  /// No description provided for @debtReturnedToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Gave back to you'**
+  String get debtReturnedToMe;
+
+  /// No description provided for @debtReturnedByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave back'**
+  String get debtReturnedByMe;
+
+  /// No description provided for @debtRecordRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a repayment'**
+  String get debtRecordRepayment;
+
+  /// No description provided for @debtRecordMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Lend or borrow more'**
+  String get debtRecordMore;
+
+  /// No description provided for @debtRecordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Lend or borrow again'**
+  String get debtRecordAgain;
+
+  /// No description provided for @debtNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New record'**
+  String get debtNew;
+
+  /// No description provided for @debtRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayment'**
+  String get debtRepayment;
+
+  /// No description provided for @debtEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the record'**
+  String get debtEdit;
+
+  /// No description provided for @debtEditNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit, {record}'**
+  String debtEditNamed(String record);
+
+  /// No description provided for @debtWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened'**
+  String get debtWhat;
+
+  /// No description provided for @debtWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who'**
+  String get debtWho;
+
+  /// No description provided for @debtWhoMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who.'**
+  String get debtWhoMissing;
+
+  /// No description provided for @debtSomeoneNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone new'**
+  String get debtSomeoneNew;
+
+  /// No description provided for @debtBackToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected back by, if you like'**
+  String get debtBackToMe;
+
+  /// No description provided for @debtBackByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'To give back by, if you like'**
+  String get debtBackByMe;
+
+  /// No description provided for @debtRemoveDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the date'**
+  String get debtRemoveDate;
+
+  /// No description provided for @debtToAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'To the account'**
+  String get debtToAccount;
+
+  /// No description provided for @debtFromAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'From the account'**
+  String get debtFromAccount;
+
+  /// No description provided for @debtNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'No account'**
+  String get debtNoAccount;
+
+  /// No description provided for @debtNoAccountNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash, or before the app: no balance changes'**
+  String get debtNoAccountNote;
+
+  /// No description provided for @debtRecordAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get debtRecordAction;
+
+  /// No description provided for @debtRecordAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {amount}'**
+  String debtRecordAmount(String amount);
+
+  /// No description provided for @debtFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'This day has not come yet.'**
+  String get debtFuture;
+
+  /// No description provided for @debtFutureMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose today or an earlier day.'**
+  String get debtFutureMissing;
+
+  /// No description provided for @debtOpposite.
+  ///
+  /// In en, this message translates to:
+  /// **'The difference of {amount} will become a debt in the opposite direction'**
+  String debtOpposite(String amount);
+
+  /// No description provided for @debtOppositeByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'After this you owe {name} {amount}.'**
+  String debtOppositeByMe(String name, String amount);
+
+  /// No description provided for @debtOppositeToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'After this {name} owes you {amount}.'**
+  String debtOppositeToMe(String name, String amount);
+
+  /// No description provided for @debtNamedToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} owes you'**
+  String debtNamedToMe(String name);
+
+  /// No description provided for @debtNamedByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe {name}'**
+  String debtNamedByMe(String name);
+
+  /// No description provided for @debtOwesAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{who}: {amount}'**
+  String debtOwesAmount(String who, String amount);
+
+  /// No description provided for @debtSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get debtSaved;
+
+  /// No description provided for @debtLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The record may have been saved already'**
+  String get debtLeaveWarning;
+
+  /// No description provided for @debtLeaveWarningText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the debts when there is a connection.'**
+  String get debtLeaveWarningText;
+
+  /// No description provided for @debtPersonGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This person was deleted or archived.'**
+  String get debtPersonGone;
+
+  /// No description provided for @debtOfTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Debt or loan'**
+  String get debtOfTransaction;
+
+  /// No description provided for @debtOfTransactionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent, borrowed or given back'**
+  String get debtOfTransactionNote;
+
+  /// No description provided for @debtCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the amount, date or account'**
+  String get debtCorrect;
+
+  /// No description provided for @debtInArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'The account of this transaction is in the archive: restore it to delete the record or to make it something else'**
+  String get debtInArchive;
+
+  /// No description provided for @debtRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The debt could not be saved'**
+  String get debtRefused;
+
+  /// No description provided for @debtRefusedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The person, the account or the transaction has changed since. Go back and look again.'**
+  String get debtRefusedText;
+
+  /// No description provided for @debtDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the record'**
+  String get debtDelete;
+
+  /// No description provided for @debtDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the record?'**
+  String get debtDeleteTitle;
+
+  /// No description provided for @debtDeleteReview.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction stays and waits in “Review” again.'**
+  String get debtDeleteReview;
+
+  /// No description provided for @debtDeleteEveryday.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction stays, as everyday spending.'**
+  String get debtDeleteEveryday;
+
+  /// No description provided for @debtDeleteIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction stays, as everyday income.'**
+  String get debtDeleteIncome;
+
+  /// No description provided for @debtDeleteCash.
+  ///
+  /// In en, this message translates to:
+  /// **'It is linked to no transaction: no balance changes.'**
+  String get debtDeleteCash;
+
+  /// No description provided for @debtDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The record is deleted'**
+  String get debtDeleted;
+
+  /// No description provided for @personAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is it?'**
+  String get personAddTitle;
+
+  /// No description provided for @personName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or nickname'**
+  String get personName;
+
+  /// No description provided for @personNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you see it.'**
+  String get personNameHint;
+
+  /// No description provided for @personNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get personNameMissing;
+
+  /// No description provided for @personAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get personAdd;
+
+  /// No description provided for @personUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The person may have been added already. Try again to find out: nobody is added twice.'**
+  String get personUnconfirmed;
+
+  /// No description provided for @personLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The person may have been added already'**
+  String get personLeaveWarning;
+
+  /// No description provided for @personRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the name'**
+  String get personRename;
+
+  /// No description provided for @personArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive this person?'**
+  String get personArchiveTitle;
+
+  /// No description provided for @personArchiveBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'The debt of {amount} will no longer be counted'**
+  String personArchiveBalance(String amount);
+
+  /// No description provided for @personArchiveToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves the list, the sums and the forecast.'**
+  String get personArchiveToMe;
+
+  /// No description provided for @personArchiveByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves the list, the sums, “can spend” and the forecast.'**
+  String get personArchiveByMe;
+
+  /// No description provided for @personArchiveText.
+  ///
+  /// In en, this message translates to:
+  /// **'The records stay. You can restore the person later.'**
+  String get personArchiveText;
+
+  /// No description provided for @personArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'The person is in the archive'**
+  String get personArchived;
+
+  /// No description provided for @personArchivedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The debt is in no calculation. Restore the person to record or change something.'**
+  String get personArchivedText;
+
+  /// No description provided for @personRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'The person is back'**
+  String get personRestored;
+
+  /// No description provided for @personOnlyArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'A person with records can only be archived: the history stays.'**
+  String get personOnlyArchive;
+
+  /// No description provided for @personDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this person?'**
+  String get personDeleteTitle;
+
+  /// No description provided for @personDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no records of debts with this person.'**
+  String get personDeleteText;
+
+  /// No description provided for @personHasRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'There are records of debts'**
+  String get personHasRecords;
+
+  /// No description provided for @personHasRecordsText.
+  ///
+  /// In en, this message translates to:
+  /// **'The history would be lost. Archive the person instead.'**
+  String get personHasRecordsText;
+
+  /// No description provided for @personDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The person is deleted'**
+  String get personDeleted;
+
+  /// No description provided for @personGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This person is not here any more'**
+  String get personGone;
+
+  /// No description provided for @peopleArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived people'**
+  String get peopleArchived;
+
+  /// No description provided for @peopleArchivedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Their debts are not part of any calculation. The debts of a restored person count again.'**
+  String get peopleArchivedText;
+
+  /// No description provided for @transactionDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'debt or loan'**
+  String get transactionDebt;
+
+  /// No description provided for @cancelledDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'The record of the debt is deleted.'**
+  String get cancelledDebt;
+
+  /// No description provided for @debtLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}: {name}'**
+  String debtLinked(String kind, String name);
+
+  /// No description provided for @debtLinkedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{debt}, {amount}'**
+  String debtLinkedAmount(String debt, String amount);
+
+  /// No description provided for @debtPersonInArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in the archive: restore the person to change this debt'**
+  String debtPersonInArchive(String name);
+
+  /// No description provided for @debtPersonArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in the archive now'**
+  String debtPersonArchived(String name);
+
+  /// No description provided for @debtPersonArchivedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be recorded until the person is restored.'**
+  String get debtPersonArchivedText;
+
+  /// No description provided for @debtPersonDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is not here any more'**
+  String debtPersonDeleted(String name);
+
+  /// No description provided for @debtPersonDeletedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The person was deleted. Nothing can be recorded here.'**
+  String get debtPersonDeletedText;
+
+  /// No description provided for @debtOtherAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'If it was something else'**
+  String get debtOtherAnswer;
+
+  /// No description provided for @debtNamedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{named} {amount}'**
+  String debtNamedAmount(String named, String amount);
+
+  /// No description provided for @debtUndoDeletes.
+  ///
+  /// In en, this message translates to:
+  /// **'Debt with {name}. “Undo” deletes the record.'**
+  String debtUndoDeletes(String name);
+
+  /// No description provided for @debtStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The record “{kind}” ({name}) stays.'**
+  String debtStays(String kind, String name);
+
+  /// No description provided for @debtStaysApart.
+  ///
+  /// In en, this message translates to:
+  /// **'The record “{kind}” ({name}) stays, without a transaction.'**
+  String debtStaysApart(String kind, String name);
+
+  /// No description provided for @personRestoreFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the person first'**
+  String get personRestoreFirst;
+
+  /// No description provided for @debtEitherInArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'The account of this transaction or {name} is in the archive now'**
+  String debtEitherInArchive(String name);
+
+  /// No description provided for @effectDebtGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The record of the debt is deleted.'**
+  String get effectDebtGone;
+
+  /// No description provided for @breakdownDebts.
+  ///
+  /// In en, this message translates to:
+  /// **'Your debts'**
+  String get breakdownDebts;
+
+  /// No description provided for @payoutDebtToMe.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gives back, {day}'**
+  String payoutDebtToMe(String name, String day);
+
+  /// No description provided for @payoutDebtByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You give back to {name}, {day}'**
+  String payoutDebtByMe(String name, String day);
+
+  /// No description provided for @modules.
+  ///
+  /// In en, this message translates to:
+  /// **'Modules'**
+  String get modules;
+
+  /// No description provided for @modulesDebtsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Who owes whom, with people outside the app'**
+  String get modulesDebtsText;
+
+  /// No description provided for @modulesStayOn.
+  ///
+  /// In en, this message translates to:
+  /// **'A module that is on cannot be turned off yet.'**
+  String get modulesStayOn;
+
+  /// No description provided for @setupModules.
+  ///
+  /// In en, this message translates to:
+  /// **'Add what you need'**
+  String get setupModules;
+
+  /// No description provided for @setupModulesText.
+  ///
+  /// In en, this message translates to:
+  /// **'You can also turn it on later in settings.'**
+  String get setupModulesText;
 }
 
 class _AppLocalizationsDelegate

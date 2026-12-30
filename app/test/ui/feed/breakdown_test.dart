@@ -21,6 +21,7 @@ const _titles = {
   CanSpendTermKind.payments: 'Unpaid payments',
   CanSpendTermKind.events: 'Yearly events',
   CanSpendTermKind.line: 'For people and the unexpected',
+  CanSpendTermKind.debts: 'Your debts',
 };
 
 typedef _Ids = ({
@@ -29,6 +30,7 @@ typedef _Ids = ({
   String gym,
   String gift,
   String line,
+  String kim,
 });
 
 /// In minor units, as it is shown.
@@ -118,6 +120,7 @@ void main() {
         ),
       ),
       line: server.addPlanVersion(PeopleLine(euros(300))),
+      kim: server.addPerson('Kim'),
     );
   }
 
@@ -132,6 +135,7 @@ void main() {
     int? gym,
     int? gift,
     int? line,
+    int? debt,
     PeriodKind kind = PeriodKind.regular,
     bool isDelayed = false,
   }) {
@@ -193,6 +197,14 @@ void main() {
                 spent: money(30000 - line),
               ),
             ]),
+          if (debt != null)
+            term(CanSpendTermKind.debts, [
+              CanSpendItem(
+                id: ids.kim,
+                amount: money(-debt),
+                occurrence: LocalDate(2027, 1, 5),
+              ),
+            ]),
         ],
         payout: canSpend.nextExpectedPayout,
         delayed: isDelayed,
@@ -209,7 +221,7 @@ void main() {
     await app.waitFor(find.byType(Entry));
   }
 
-  testApp('S-9 all six terms add up to "can spend"', (tester, app) async {
+  testApp('S-9 all seven terms add up to "can spend"', (tester, app) async {
     final ids = add(app);
     app.server.editFeed = (feed) => feedOf(
       feed,
@@ -219,6 +231,7 @@ void main() {
       gym: 4000,
       gift: 3000,
       line: 18000,
+      debt: 5000,
     );
     await open(app);
 
@@ -229,6 +242,7 @@ void main() {
       CanSpendTermKind.payments: -4000,
       CanSpendTermKind.events: -3000,
       CanSpendTermKind.line: -18000,
+      CanSpendTermKind.debts: -5000,
     });
     // Why the lines are less than the plan says.
     expect(find.text('set aside 100.00 of 250.00'), findsOneWidget);
@@ -355,6 +369,7 @@ void main() {
         gym: 1 + random.nextInt(10000),
         gift: some(20000),
         line: some(30000),
+        debt: some(30000),
         isDelayed: random.nextInt(4) == 0,
       );
     };

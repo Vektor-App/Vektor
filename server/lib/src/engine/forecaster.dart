@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart' as plan_ show EverydaySpending;
 
 import '../limits.dart';
 import 'can_spend_calculator.dart';
+import 'debt_ledger.dart';
 import 'everyday_spending.dart';
 import 'period_calendar.dart';
 import 'plan_resolver.dart';
@@ -78,16 +79,22 @@ abstract final class Forecaster {
         ),
         ?_deduction(PayoutDeductionKind.line, _line(plan, zero), zero),
       ];
+      final debts = _deduction(
+        PayoutDeductionKind.debts,
+        DebtLedger.between(state, date, end, today, isNext: i == 0),
+        zero,
+      );
       final contributions = savings.add(date, plan, income, {
         for (final PayoutDeduction(:kind, :amount) in others)
           _priorities[kind]!: zero - amount,
-      });
+      }, debts: debts?.amount ?? zero);
       final deductions = [
         ...others,
         ?_deduction(PayoutDeductionKind.contributions, [
           for (final MapEntry(:key, :value) in contributions.entries)
             if (value.minor > 0) CanSpendItem(id: key, amount: zero - value),
         ], zero),
+        ?debts,
       ];
       final deducted = deductions.fold(zero, (sum, d) => sum + d.amount);
 

@@ -116,6 +116,23 @@ Map<String, Object?> _deviation([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+Map<String, Object?> _debt([Map<String, Object?> changes = const {}]) =>
+    _command('recordDebt', {
+      'counterpartyId': _id,
+      'kind': 'lent',
+      'amount': _money(20000),
+      'date': '2026-12-24',
+      ...changes,
+    });
+
+Map<String, Object?> _debtRecord([Map<String, Object?> changes = const {}]) =>
+    _command('editDebtRecord', {
+      'recordId': _id,
+      'counterpartyId': _id,
+      'kind': 'returnedByMe',
+      ...changes,
+    });
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -127,13 +144,29 @@ void main() {
           'balanceConfirmed': isConfirmed,
         }),
       _command('deleteAccount', {'accountId': _id}),
-      for (final kind in ['account', 'goal'])
+      for (final kind in ['account', 'goal', 'counterparty'])
         _command('restoreArchived', {'kind': kind, 'id': _id}),
       _command('restoreArchived', {
         'kind': 'goal',
         'id': _id,
         'accountId': _id,
       }),
+      _command('saveCounterparty', {'name': 'Robin'}),
+      _command('saveCounterparty', {'counterpartyId': _id, 'name': 'Robin'}),
+      _command('archiveCounterparty', {'counterpartyId': _id}),
+      _command('deleteCounterparty', {'counterpartyId': _id}),
+      _debt(),
+      for (final kind in ['borrowed', 'returnedToMe', 'returnedByMe'])
+        _debt({'kind': kind, 'expectedDate': '2027-03-20'}),
+      _debt({'accountId': _id}),
+      _debt({'transactionId': _id, 'expectStatus': 'waiting'}),
+      _debtRecord(),
+      _debtRecord({
+        'amount': _money(20000),
+        'date': '2026-12-24',
+        'expectedDate': '2027-03-20',
+      }),
+      _command('deleteDebtRecord', {'recordId': _id}),
       _command('terminateSession', {'sessionId': _id}),
       _command('editTransaction', {'transactionId': _id}),
       _command('editTransaction', {
@@ -736,6 +769,16 @@ void main() {
         }),
         'payload.accountId',
       ),
+      (_command('saveCounterparty', {'name': ' '}), 'payload.name'),
+      (_debt({'amount': _money(0)}), 'payload.amount'),
+      (_debt({'amount': _money(-1)}), 'payload.amount'),
+      (_debt({'kind': 'repayment'}), 'payload.kind'),
+      (_debt({'date': '9999-01-01'}), 'payload.date'),
+      (_debt({'expectedDate': '9999-01-01'}), 'payload.expectedDate'),
+      (_debt({'transactionId': _id, 'accountId': _id}), 'payload.accountId'),
+      (_debt({'expectStatus': 'waiting'}), 'payload.expectStatus'),
+      (_debtRecord({'amount': _money(0)}), 'payload.amount'),
+      (_debtRecord({'transactionId': _id}), 'payload.transactionId'),
       (_command('deleteAccount', {}), 'payload.accountId'),
       (_command('deleteAccount', {'accountId': 'x'}), 'payload.accountId'),
       (_transaction({'accountId': 'x'}), 'payload.accountId'),

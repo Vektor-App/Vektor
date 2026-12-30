@@ -67,22 +67,18 @@ class ForecastChart extends StatelessWidget {
           ?_shortfall(context),
           if (isProvisional)
             WarningBlock(tone: Tone.info, title: texts.roadUnsent),
-          // The last text goes when the forecast subtracts the debts (phase 62).
-          onSetLine != null
-              ? WarningBlock(
-                  tone: Tone.warn,
-                  title: texts.roadOverstated,
-                  text:
-                      '${texts.lineOverstatedText}\n'
-                      '${texts.roadOverstatedText}',
-                  actions: [
-                    TextButton(
-                      onPressed: onSetLine,
-                      child: Text(texts.lineSetAmount),
-                    ),
-                  ],
-                )
-              : WarningBlock(tone: Tone.info, title: texts.roadOverstatedText),
+          if (onSetLine != null)
+            WarningBlock(
+              tone: Tone.warn,
+              title: texts.roadOverstated,
+              text: texts.lineOverstatedText,
+              actions: [
+                TextButton(
+                  onPressed: onSetLine,
+                  child: Text(texts.lineSetAmount),
+                ),
+              ],
+            ),
         ],
       ),
     );

@@ -57,6 +57,10 @@ void main() {
       'primary_currency': 'EUR',
       'time_zone': 'America/Argentina/Buenos_Aires',
     });
+    goTo('modules');
+    await app.waitFor(find.byType(Switch));
+    await check('modules');
+
     goTo('accounts');
     await app.waitFor(find.byType(TextButton));
     await check('no accounts');

@@ -165,6 +165,21 @@ abstract final class StateLoader {
               transactionId: row['transaction_id'] as String?,
             ),
       ],
+      // And the debts.
+      debts: [
+        if (role == CurrencyRole.primary)
+          for (final row in rows.debts)
+            DebtRecord(
+              id: row['id']! as String,
+              counterpartyId: row['counterparty_id']! as String,
+              isActive: row['is_active']! as bool,
+              kind: DebtKind.values.byName(row['kind']! as String),
+              amount: Money(row['amount']! as int, currency),
+              date: _date(row['date'])!,
+              expectedDate: _date(row['expected_date']),
+              transactionId: row['transaction_id'] as String?,
+            ),
+      ],
       purposesBefore: {
         for (final row in rows.changesInArchive)
           if (row['is_renamed']! as bool)

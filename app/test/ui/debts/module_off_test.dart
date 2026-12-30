@@ -492,6 +492,8 @@ void main() {
     app.turnOffDebts();
     await app.waitFor(find.text(off));
     expect(find.textContaining('Robin'), findsNothing);
+    // Not "Delete": what it deletes is not on the screen.
+    expect(find.text('Try again'), findsOneWidget);
 
     return ids;
   }

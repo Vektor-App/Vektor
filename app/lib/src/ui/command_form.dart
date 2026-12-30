@@ -345,7 +345,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       // It can name what is hidden now.
       if (moduleOff != null && !_isRepeat) error = null;
 
-      final unconfirmedText = _isUnconfirmed ? widget.unconfirmedText : null;
+      final unconfirmedText = _isUnconfirmed
+          ? widget.unconfirmedText ??
+                // What the button does is not on the screen any more.
+                (moduleOff != null && _isRepeat ? texts.splitUnconfirmed : null)
+          : null;
       final isLocked = isRunning || unconfirmedText != null;
       final isReconnected =
           isOnline && error?.code == DomainErrorCode.connectionNeeded;

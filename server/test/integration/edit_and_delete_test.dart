@@ -1203,7 +1203,8 @@ void main() {
     }
 
     // Here it is not enough: the archive gives a part back later, so another
-    // expense can have it, but nothing is lost and nothing comes from nowhere.
+    // expense can have it. The sum finds an entry of the reserve that is missing
+    // or too much, but not what an expense has kept that it should give back.
     for (var seed = 1; seed <= 6; seed++) {
       test(
         'share the same money as without the archive (seed $seed)',

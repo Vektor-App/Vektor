@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +23,7 @@ const _confirmed = 'The Internet payment is marked as paid';
 void main() {
   late String internet;
   late String card;
+  late String cash;
 
   /// Looks like the payment when it is matched.
   late String expense;
@@ -126,9 +129,9 @@ void main() {
   Map<String, Object?> payload(AppHarness app) =>
       app.server.applied.last['payload']! as Map<String, Object?>;
 
-  /// The payment is paid from an account that is in the archive.
-  Future<void> archivePayer(AppHarness app) async {
-    final cash = app.server.addAccount('Cash', minor: 12000);
+  /// The payment is paid from another account.
+  Future<void> payFromCash(AppHarness app) async {
+    cash = app.server.addAccount('Cash', minor: 12000);
     final paid = app.server.addTransaction(
       cash,
       -2400,
@@ -139,7 +142,12 @@ void main() {
         mark: PaymentMark.paid,
         transactionId: paid,
       )
-      ..archiveAccount(cash);
+      ..change();
+  }
+
+  Future<void> archivePayer(AppHarness app) async {
+    await payFromCash(app);
+    app.server.archiveAccount(cash);
   }
 
   testApp('UC-25: paid from an account of the archive, it stays paid until '
@@ -158,6 +166,36 @@ void main() {
       () => find.text('Restore the account first').evaluate().isEmpty,
     );
     expect(app.server.applied.single['type'], 'restoreArchived');
+    await app.tap(find.text('Mark as not paid'));
+    await app.waitFor(find.text('Payments of this period'));
+    expect(payload(app)['mark'], 'unpaid');
+  });
+
+  testApp('UC-25: a refusal for an account that another device has archived '
+      'goes when that is known here', (tester, app) async {
+    final sync = Completer<void>();
+    await open(app);
+    await payFromCash(app);
+    await openPayment(app);
+    await app.waitFor(find.text('Mark as not paid'));
+
+    app.server
+      ..syncHeld = sync.future
+      ..commandRefusal = ('accountArchived', {'accountId': cash});
+    await app.tap(find.text('Mark as not paid'));
+    await app.waitFor(find.byType(RefusalBlock));
+    expect(find.text('Restore the account first'), findsOneWidget);
+
+    app.server
+      ..commandRefusal = null
+      ..archiveAccount(cash);
+    sync.complete();
+    await app.waitFor(find.text('Restore the account'));
+    expect(find.byType(RefusalBlock), findsNothing);
+
+    await app.tap(find.text('Restore the account'));
+    await app.waitUntil(() => app.canSubmit);
+    expect(find.text('Restore the account first'), findsNothing);
     await app.tap(find.text('Mark as not paid'));
     await app.waitFor(find.text('Payments of this period'));
     expect(payload(app)['mark'], 'unpaid');

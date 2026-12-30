@@ -1097,6 +1097,75 @@ void main() {
       expect(await free(), 0);
     });
 
+    test('what a hold has set aside is kept for when it is back', () async {
+      await live();
+      final trip = await added(goal('Trip'), opening: 100);
+      final gym = await added(goal('Gym'));
+      final held = await hold(-80);
+      await ok(
+        assign(held, {
+          'type': 'toSavings',
+          'splits': [
+            for (final (id, euros) in [(trip, 50), (gym, 30)])
+              {
+                'target': {'type': 'goal', 'itemId': id},
+                'amount': _money(euros),
+              },
+          ],
+        }),
+      );
+      server.clock.advance(const Duration(days: 1));
+      await send('recordBalance', {
+        'accountId': savings,
+        'amount': _money(1000),
+        'kind': 'available',
+        'at': server.clock.now().toIso8601String(),
+      });
+      await ok(archive(cash, isConfirmed: true));
+      expect(await savedIn(), {trip: 100, gym: 0});
+
+      // 180 of the 1000 are for the two goals then.
+      await refuses(
+        () => server.command(token, 'addPlanItem', {
+          'kind': 'goal',
+          'data': goal('Bike'),
+          'effectiveFrom': '2026-12-25',
+          'opening': _money(821),
+        }),
+        'invalidPayload',
+        _field('opening'),
+      );
+      final [[version]] = await server.rows(
+        "SELECT id::text FROM plan_versions WHERE item_id = '$gym'",
+      );
+      await refuses(
+        () => server.command(token, 'undoPlanVersion', {
+          'itemId': gym,
+          'versionId': version,
+        }),
+        'undoUnavailable',
+      );
+      for (final (day, code, params) in [
+        ('2026-12-30', 'invalidPayload', _field('effectiveFrom')),
+        ('2026-12-25', 'moveToRequired', null),
+      ]) {
+        await refuses(
+          () => server.command(token, 'deletePlanItem', {
+            'itemId': gym,
+            'effectiveFrom': day,
+            'reason': 'x',
+          }),
+          code,
+          params,
+        );
+      }
+
+      final spent = await record(savings, -150);
+      await ok(assign(spent, {'type': 'fromGoal', 'goalId': trip}));
+      await ok(restore('account', cash));
+      expect(await savedIn(), {trip: 0, gym: 30});
+    });
+
     test('a payment of a hold is changed as it is shown', () async {
       final (:rent, event: _) = await live();
       final held = await hold(-300);

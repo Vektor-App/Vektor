@@ -191,6 +191,13 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   var _isRepeated = false;
   var _isConfirming = false;
 
+  @override
+  void didUpdateWidget(CommandForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if ((widget.command == null) != (oldWidget.command == null)) edited();
+  }
+
   /// The fields still hold what was sent last.
   bool get _isSame => switch (widget.command) {
     null => false,
@@ -312,6 +319,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       required error,
     }) {
       if (_last case final last? when widget.isApplied?.call(last) ?? false) {
+        error = null;
+      }
+
+      // The screen knows of the archive by now, or the account is back.
+      if (isEdited && error?.code == DomainErrorCode.accountArchived) {
         error = null;
       }
 

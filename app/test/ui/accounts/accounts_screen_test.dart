@@ -416,10 +416,13 @@ void main() {
     await app.submit();
 
     await app.waitUntil(
-      () => find.byType(AccountFormScreen).evaluate().isEmpty,
+      () =>
+          find.byType(AccountFormScreen).evaluate().isEmpty &&
+          find
+              .text('Add an account and the current balance')
+              .evaluate()
+              .isEmpty,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('Add an account and the current balance'), findsNothing);
   });
 
   testApp('an account that was added, but the list does not come', (

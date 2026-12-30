@@ -595,6 +595,8 @@ void main() {
           .enabled,
       isFalse,
     );
+    // The pot still reads the feed: the database would be closed under it.
+    await app.settle();
   });
 
   for (final (locale, brightness) in [

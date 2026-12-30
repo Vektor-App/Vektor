@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/assign/status_line.dart';
 import 'package:vektor_app/src/ui/history/became_text.dart';
+import 'package:vektor_app/src/ui/review/review_section.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -86,6 +87,7 @@ Finder statusBecame(String was, String became) => find.byWidgetPredicate(
 Future<void> openReviewTab(AppHarness app) async {
   await openSavings(app, isFeed: true);
   await app.tap(find.byIcon(Icons.inbox_outlined).last);
+  await app.waitFor(find.byType(ReviewSection));
   await app.tester.pumpAndSettle();
 }
 

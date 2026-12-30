@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
@@ -54,9 +53,18 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
         timeZone: timeZone,
         builder: (context, shown) {
           final texts = AppLocalizations.of(context);
-          final all = items.data ?? const <PlanItem>[];
+          final all = items.data;
+
+          // The choice of the account would be empty.
+          if (shown == null || all == null) {
+            return ScreenLayout(
+              header: BackHeader(title: texts.potRestoreTitle),
+              children: [AppCard(child: Text(texts.devicesLoading))],
+            );
+          }
+
           final savings = [
-            for (final account in shown?.accounts ?? const <Account>[])
+            for (final account in shown.accounts)
               if (account.type == AccountType.savings) account,
           ];
           final account = savings
@@ -64,7 +72,7 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
               .firstOrNull;
 
           final item = all.where((item) => item.id == goalId).firstOrNull;
-          final goal = shown == null || item == null || item.isArchived
+          final goal = item == null || item.isArchived
               ? null
               : item.at(planDay(shown.feed, dayOf(shown.now)));
 
@@ -74,7 +82,7 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
             return DoneScreen(
               title: texts.potRestoreTitle,
               text: texts.potRestoredOn(
-                accountName(texts, shown!.accounts, accountId),
+                accountName(texts, shown.accounts, accountId),
               ),
             );
           }

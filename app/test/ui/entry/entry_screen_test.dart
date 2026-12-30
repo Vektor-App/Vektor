@@ -74,9 +74,8 @@ void main() {
     expect(find.text('offline'), findsOneWidget);
     expect(app.server.applied, isEmpty);
     await app.tap(find.text('What it is made of'));
-    await tester.pumpAndSettle();
+    await app.waitFor(find.text('970.00'));
     expect(find.text(_provisional), findsOneWidget);
-    expect(find.text('970.00'), findsOneWidget);
     await app.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
@@ -302,11 +301,8 @@ void main() {
       expect(find.text('Card'), findsWidgets);
 
       await archive(app, card);
+      await app.waitFor(find.text('This account was deleted or archived.'));
       expect(find.text('Cash'), findsNothing);
-      expect(
-        find.text('This account was deleted or archived.'),
-        findsOneWidget,
-      );
       expect(app.canSubmit, isFalse);
 
       await choose(app, 'Card', 'Cash');
@@ -330,7 +326,7 @@ void main() {
         await archive(app, id);
       }
 
-      expect(find.text('No accounts yet'), findsOneWidget);
+      await app.waitFor(find.text('No accounts yet'));
       expect(find.text('Save'), findsNothing);
       expect(find.textContaining('Choose another'), findsNothing);
     });

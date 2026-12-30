@@ -92,6 +92,9 @@ class FakeServer {
   final counterparties = <String, Map<String, Object?>>{};
   final debtRecords = <String, Map<String, Object?>>{};
 
+  /// The rows of the exchanges by id, see [addExchange].
+  final exchanges = <String, Map<String, Object?>>{};
+
   /// Every statement that has come, also only to be looked at.
   final statements = <ImportRequest>[];
 
@@ -166,12 +169,36 @@ class FakeServer {
   final _deletedSources = <String>{};
   final _deletedPeople = <String>{};
   final _deletedDebts = <String>{};
+  final _deletedExchanges = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
   void change() {
     _rev++;
     wake();
+  }
+
+  /// The module of the second currency (UC-21). Call [change] after it when the
+  /// app is open.
+  void turnOnSecond({String currency = 'CZK', int threshold = 500000}) {
+    settings = {
+      ...settings,
+      'second_currency': currency,
+      'threshold_second': threshold,
+      'modules': [
+        ...settings['modules']! as List,
+        if (!_hasSecond) Module.secondCurrency.name,
+      ],
+    };
+  }
+
+  /// The currency stays, as the server keeps it.
+  void turnOffSecond() {
+    settings['modules'] = [
+      for (final module in settings['modules']! as List)
+        if (module != Module.secondCurrency.name) module,
+    ];
+    change();
   }
 
   void deleteAccount(String id) {
@@ -181,14 +208,19 @@ class FakeServer {
     change();
   }
 
-  String addAccount(String name, {String type = 'everyday', int minor = 0}) {
+  String addAccount(
+    String name, {
+    String type = 'everyday',
+    int minor = 0,
+    bool isSecond = false,
+  }) {
     final id =
         '00000000-0000-4000-9000-${'${accounts.length + _deletedAccounts.length}'.padLeft(12, '0')}';
     accounts[id] = {
       'id': id,
       'name': name,
       'type': type,
-      'currency_role': 'primary',
+      'currency_role': isSecond ? 'second' : 'primary',
       'status': 'active',
       'archived_at': null,
     };
@@ -332,6 +364,11 @@ class FakeServer {
         case {'type': 'debt', 'recordId': final String old}
         when assignment is! Debt || assignment.recordId != old) {
       deleteDebt(old);
+    }
+    if (transactions[transactionId]!['assignment']
+        case {'type': 'exchange', 'exchangeId': final String old}
+        when assignment is! Exchange || assignment.exchangeId != old) {
+      _leaveExchange(old, transactionId);
     }
     transactions[transactionId]!['assignment'] = assignment?.toJson();
 
@@ -1098,6 +1135,8 @@ class FakeServer {
           _upsert('counterparties', id, row),
         for (final MapEntry(key: id, value: row) in debtRecords.entries)
           _upsert('debt_records', id, row),
+        for (final MapEntry(key: id, value: row) in exchanges.entries)
+          _upsert('exchanges', id, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
@@ -1107,6 +1146,7 @@ class FakeServer {
           ('deviations', _deletedDeviations),
           ('counterparties', _deletedPeople),
           ('debt_records', _deletedDebts),
+          ('exchanges', _deletedExchanges),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1125,8 +1165,8 @@ class FakeServer {
       rev: _rev,
       computedFor: LocalDate(2026, 12, 24),
       current: CurrentPeriodView(
-        balances: _balancesOf(currency, isArchived: false),
-        archivedBalances: _balancesOf(currency, isArchived: true),
+        balances: _balancesOf(isArchived: false),
+        archivedBalances: _balancesOf(isArchived: true),
       ),
       canSpend: canSpendOf([
         CanSpendTerm(
@@ -1134,7 +1174,9 @@ class FakeServer {
           amount: Money(0, currency),
           items: [
             for (final MapEntry(key: id, value: minor) in balances.entries)
-              if (accounts[id]?['type'] == 'everyday' && !_isArchived(id))
+              if (accounts[id]?['type'] == 'everyday' &&
+                  !_isSecond(id) &&
+                  !_isArchived(id))
                 CanSpendItem(id: id, amount: Money(minor, currency)),
           ],
         ),
@@ -1149,21 +1191,31 @@ class FakeServer {
 
   bool _isArchived(String id) => accounts[id]?['status'] == 'archived';
 
-  List<BalanceView> _balancesOf(
-    Currency currency, {
-    required bool isArchived,
-  }) => [
+  bool _isSecond(Object? accountId) =>
+      accounts[accountId]?['currency_role'] == 'second';
+
+  bool get _hasSecond =>
+      (settings['modules']! as List).contains(Module.secondCurrency.name);
+
+  /// Of the money on the account.
+  Currency _currencyOf(Object? accountId) =>
+      currencies[settings[_isSecond(accountId)
+          ? 'second_currency'
+          : 'primary_currency']]!;
+
+  /// Those of the second currency only while its module is on.
+  List<BalanceView> _balancesOf({required bool isArchived}) => [
     for (final MapEntry(key: id, value: minor) in balances.entries)
-      if (_isArchived(id) == isArchived)
+      if (_isArchived(id) == isArchived && (!_isSecond(id) || _hasSecond))
         BalanceView(
           accountId: id,
-          available: Money(minor, currency),
+          available: Money(minor, _currencyOf(id)),
           source: BalanceSource.manual,
           asOf: DateTime.utc(2026, 12, 24, 9),
-          holds: Money(0, currency),
+          holds: Money(0, _currencyOf(id)),
           besides: switch (besides[id]) {
             null => null,
-            final minor => Money(minor, currency),
+            final minor => Money(minor, _currencyOf(id)),
           },
         ),
   ];
@@ -1255,6 +1307,82 @@ class FakeServer {
     if (transactionId != null) review(transactionId, Debt(id));
 
     return id;
+  }
+
+  /// Of two transactions that are there. Gives the id.
+  String addExchange(
+    String fromId,
+    String toId, {
+    List<Map<String, Object?>> history = const [],
+  }) {
+    final id =
+        '00000000-0000-4000-a0e1-${'${exchanges.length + _deletedExchanges.length}'.padLeft(12, '0')}';
+    exchanges[id] = {'id': id, 'history': history};
+    _followExchange(id, fromId, toId);
+    review(fromId, Exchange(id));
+    review(toId, Exchange(id));
+
+    return id;
+  }
+
+  /// The amounts, the accounts and the day are those of the transactions.
+  void _followExchange(String id, String fromId, String toId) {
+    final from = transactions[fromId]!;
+    final to = transactions[toId]!;
+    exchanges[id] = {
+      ...exchanges[id]!,
+      'from_account': from['account_id'],
+      'from_amount': (from['amount']! as int).abs(),
+      'to_account': to['account_id'],
+      'to_amount': to['amount'],
+      'date': (_isSecond(from['account_id']) ? to : from)['occurred_on'],
+      'from_tx': fromId,
+      'to_tx': toId,
+    };
+  }
+
+  /// [id] is for something else now: the other side waits.
+  void _leaveExchange(String exchangeId, String id) {
+    final row = exchanges.remove(exchangeId);
+    if (row == null) return;
+
+    _deletedExchanges.add(exchangeId);
+    final otherId = (row['from_tx'] == id ? row['to_tx'] : row['from_tx'])!;
+    transactions[otherId]!['assignment'] = null;
+    if (reviewItems.values.every((item) => item['transaction_id'] != otherId)) {
+      addToReview(otherId as String);
+    }
+    review(otherId as String, null);
+  }
+
+  Object? _recordExchange(Map<String, Object?> payload) {
+    final [from, to] = [
+      for (final (side, sign) in [('from', -1), ('to', 1)])
+        switch (payload[side]) {
+          {'transactionId': final String id} => id,
+          {
+            'accountId': final String accountId,
+            'amount': {'minor': final int minor},
+          } =>
+            _recordSide(accountId, sign * minor, payload['date']! as String),
+          _ => throw ArgumentError.value(payload),
+        },
+    ];
+    final id = addExchange(from, to);
+    change();
+
+    return {'exchangeId': id};
+  }
+
+  String _recordSide(String accountId, int minor, String day) {
+    balances[accountId] = balances[accountId]! + minor;
+
+    return addTransaction(
+      accountId,
+      minor,
+      at: '${day}T11:00:00.000Z',
+      on: day,
+    );
   }
 
   /// This device or another one has archived the person [id].
@@ -1368,20 +1496,31 @@ class FakeServer {
   void _edit(Map<String, Object?> payload) {
     final id = payload['transactionId']! as String;
     final amount = payload['amount'] as Map<String, Object?>?;
+    final otherAmount = payload['otherAmount'] as Map<String, Object?>?;
+    final exchangeId = switch (transactions[id]!['assignment']) {
+      {'type': 'exchange', 'exchangeId': final String exchangeId} => exchangeId,
+      _ => null,
+    };
+    final before = _amountsOf(exchangeId);
 
     for (final side in [id, ?payload['otherSideId'] as String?]) {
       final row = transactions[side]!;
       final accountId = row['account_id']! as String;
+      final currency = _currencyOf(accountId).code;
       balances[accountId] = balances[accountId]! - (row['amount']! as int);
 
       if (amount?['minor'] case final int minor) {
-        final next = side == id ? minor : -minor;
-        correct(
-          side,
-          'amount',
-          {'minor': row['amount'], 'currency': 'EUR'},
-          {'minor': next, 'currency': 'EUR'},
-        );
+        final next = side == id
+            ? minor
+            : otherAmount?['minor'] as int? ?? -minor;
+        if (next != row['amount'] || otherAmount == null) {
+          correct(
+            side,
+            'amount',
+            {'minor': row['amount'], 'currency': currency},
+            {'minor': next, 'currency': currency},
+          );
+        }
         row['amount'] = next;
         if (row['remaining'] != null) row['remaining'] = next;
       }
@@ -1398,13 +1537,30 @@ class FakeServer {
         row['occurred_on'] = date;
       }
 
-      if (payload['accountId'] case final String next when side == id) {
-        correct(id, 'accountId', accountId, next);
+      if (payload[side == id ? 'accountId' : 'otherAccountId']
+          case final String next) {
+        correct(side, 'accountId', accountId, next);
         row['account_id'] = next;
       }
 
       final next = row['account_id']! as String;
       balances[next] = balances[next]! + (row['amount']! as int);
+    }
+
+    if (exchangeId != null) {
+      final row = exchanges[exchangeId]!;
+      _followExchange(
+        exchangeId,
+        row['from_tx']! as String,
+        row['to_tx']! as String,
+      );
+      final after = _amountsOf(exchangeId);
+      if ('$after' != '$before') {
+        exchanges[exchangeId]!['history'] = [
+          ...row['history']! as List,
+          {'at': '2026-12-24T11:30:00.000Z', 'was': before, 'became': after},
+        ];
+      }
     }
 
     final transfer = transfers[transactions[id]!['transfer_id']];
@@ -1430,6 +1586,18 @@ class FakeServer {
       default:
     }
   }
+
+  Map<String, Object?>? _amountsOf(String? exchangeId) =>
+      switch (exchanges[exchangeId]) {
+        null => null,
+        final row => {
+          for (final side in ['from', 'to'])
+            side: {
+              'minor': row['${side}_amount'],
+              'currency': _currencyOf(row['${side}_account']).code,
+            },
+        },
+      };
 
   /// Null: not of a transfer, or it is not here.
   String? _otherSideOf(String id) {
@@ -1490,6 +1658,16 @@ class FakeServer {
       }) {
         deleteDebt(record);
       }
+      if (row['assignment'] case {
+        'type': 'exchange',
+        'exchangeId': final String exchange,
+      }) {
+        if (isPart) {
+          _leaveExchange(exchange, side);
+        } else if (exchanges.remove(exchange) != null) {
+          _deletedExchanges.add(exchange);
+        }
+      }
       reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
     }
 
@@ -1534,6 +1712,7 @@ class FakeServer {
         const columns = {
           'language': 'language',
           'primaryCurrency': 'primary_currency',
+          'secondCurrency': 'second_currency',
           'timeZone': 'time_zone',
           'setupStep': 'setup_step',
         };
@@ -1550,7 +1729,18 @@ class FakeServer {
         if (payload['thresholds'] case {'primary': {'minor': final minor}}) {
           settings['threshold_primary'] = minor;
         }
-        settings['modules'] = payload['modules'] ?? settings['modules'];
+        if (payload['thresholds'] case {'second': {'minor': final minor}}) {
+          settings['threshold_second'] = minor;
+        }
+        settings['modules'] = switch (payload) {
+          {'modules': final modules?} => modules,
+          {'module': {'name': final String name, 'isOn': final bool isOn}} => [
+            for (final module in settings['modules']! as List)
+              if (module != name) module,
+            if (isOn) name,
+          ],
+          _ => settings['modules'],
+        };
         change();
 
         return null;
@@ -1559,6 +1749,7 @@ class FakeServer {
           payload['name']! as String,
           type: payload['type']! as String,
           minor: (payload['balance']! as Map)['minor'] as int,
+          isSecond: payload['currencyRole'] == 'second',
         );
         change();
 
@@ -1696,6 +1887,8 @@ class FakeServer {
         change();
 
         return null;
+      case 'recordExchange':
+        return _recordExchange(payload);
       case 'undoPlanVersion':
         final id = payload['itemId']! as String;
         final item = _planItem(id)!;
@@ -1790,7 +1983,9 @@ class FakeServer {
         final id = payload['accountId']! as String;
         final minor = (payload['amount']! as Map)['minor'] as int;
         final difference = minor - balances[id]!;
-        final threshold = settings['threshold_primary'] as int?;
+        final threshold =
+            settings[_isSecond(id) ? 'threshold_second' : 'threshold_primary']
+                as int?;
         balances[id] = minor;
 
         if (threshold != null && difference.abs() >= threshold) {

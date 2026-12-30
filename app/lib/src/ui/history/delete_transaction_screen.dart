@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/savings_event.dart';
+import '../../local/settings.dart';
 import '../../local/transfer.dart';
 import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
@@ -14,6 +15,9 @@ import '../assign/cancel_withdrawal_screen.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
+import '../exchange/exchange_builder.dart';
+import '../exchange/exchange_text.dart';
+import '../module_off_block.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../payout/payout_data_builder.dart';
@@ -58,7 +62,7 @@ class DeleteTransactionScreen extends StatefulWidget {
   /// As it was when the screen was opened.
   final AccountTransaction transaction;
 
-  /// When it is a transfer with both sides.
+  /// When it is a transfer or an exchange with both sides.
   final AccountTransaction? otherSide;
 
   @override
@@ -144,23 +148,30 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
       stream: widget.data.allAccounts,
       builder: (_, accounts) => StreamBuilder(
         stream: widget.data.transactionChanges,
-        builder: (_, changes) => PayoutDataBuilder(
+        builder: (_, changes) => _Settings(
           data: widget.data,
           timeZone: widget.timeZone,
-          builder: (context, data) {
+          builder: (context, settings, data) {
             final texts = AppLocalizations.of(context);
-            if (_sentWith case final sent?) return _buildForm(context, sent);
+            if (_sentWith case final sent?) {
+              return _buildForm(context, sent, settings ?? sent.settings);
+            }
 
             // What the deletion changes is not known without all of them.
-            if ((data, records.data, accounts.data, changes.data) case (
-              final data?,
-              final records?,
-              final accounts?,
-              final changes?,
-            )) {
-              final current = data.transactions
-                  .where((other) => other.id == widget.transaction.id)
-                  .firstOrNull;
+            if ((data, records.data, accounts.data, changes.data, settings)
+                case (
+                  final data?,
+                  final records?,
+                  final accounts?,
+                  final changes?,
+                  final settings?,
+                )) {
+              final isHidden = settings.hides(widget.currency);
+              final current = isHidden
+                  ? widget.transaction
+                  : data.transactions
+                        .where((other) => other.id == widget.transaction.id)
+                        .firstOrNull;
 
               // By another device, or by this one, and the answer was lost.
               if (current == null) {
@@ -174,10 +185,15 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
                 data: data,
                 records: records,
                 accounts: accounts,
+                settings: settings,
                 changes: changesOf(changes, current.id),
                 transaction: current,
-                otherSide: current.otherSideIn(data.transactions),
-              ));
+                // With the module off it is not known any more, but the last
+                // command can still be sent again.
+                otherSide:
+                    current.otherSideIn(data.transactions) ??
+                    (settings.hasSecondCurrency ? null : widget.otherSide),
+              ), settings);
             }
 
             return ScreenLayout(
@@ -190,13 +206,26 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
     ),
   );
 
-  Widget _buildForm(BuildContext context, _Shown form) {
+  Widget _buildForm(BuildContext context, _Shown form, Settings now) {
     final texts = AppLocalizations.of(context);
-    final (:data, :records, :accounts, :changes, :transaction, :otherSide) =
-        form;
+    final (
+      :data,
+      :records,
+      :accounts,
+      :settings,
+      :changes,
+      :transaction,
+      :otherSide,
+    ) = form;
     final DeleteTransactionScreen(:currency, :timeZone) = widget;
     final shown = data.shown;
     final sides = [transaction, ?otherSide];
+    // Those of an exchange differ.
+    Currency currencyOf(AccountTransaction side) =>
+        settings.currencyOf(
+          accounts.where((account) => account.id == side.accountId).firstOrNull,
+        ) ??
+        currency;
     final purpose =
         transferOf(data.transfers, transaction)?.assignment ??
         transaction.assignment ??
@@ -238,6 +267,11 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             to: null,
           );
     final isUsed = effect.used.isNotEmpty;
+    final isExchange = purpose is Exchange;
+    final isHidden = now.hides(currency);
+    final isOff = isHidden || isExchange && !now.hasSecondCurrency;
+    // The module is on, and that side waits as a possible duplicate.
+    final isSideHidden = isExchange && !isOff && otherSide == null;
     // The server leaves the savings to the user then.
     final isSaved = isPart && (purpose is ToSavings || isTaken(purpose));
     final undoFirst = isTaken(purpose)
@@ -263,21 +297,53 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
       for (final record in merged) separate(record),
       (label: texts.deleteAction, command: delete, isFilled: true),
     ];
-    final canDelete = !isUsed && !isSaved;
+    final canDelete = !isUsed && !isSaved && !isSideHidden;
     final isBlocked = merged.isEmpty && !canDelete;
 
     return CommandForm(
       data: widget.data,
       command: isBlocked ? null : first.command,
-      missing: !isBlocked
+      missing: isOff
+          ? texts.moduleOff(texts.secondCurrency)
+          : !isBlocked
           ? null
           : isSaved
           ? undoFirst
+          : isSideHidden
+          ? texts.transferLocked
           : texts.savingsUsedFirst,
+      moduleOff: !isOff
+          ? null
+          : [
+              if (shown.offlineSince != null) OfflineMark(shown: shown),
+              if (isHidden)
+                SecondCurrencyOff(data: widget.data)
+              else ...[
+                TransactionSummary(
+                  transaction: transaction,
+                  accountName: accountName(
+                    texts,
+                    accounts,
+                    transaction.accountId,
+                  ),
+                  otherAccount: null,
+                  purpose: purpose,
+                  currency: currency,
+                  now: shown.now,
+                  timeZone: timeZone,
+                ),
+                ModuleOffBlock(
+                  data: widget.data,
+                  title: texts.exchangeModuleOff,
+                ),
+              ],
+            ],
       send: (command) => _send(command, form),
       header: (_) => BackHeader(
         title: transaction.isTransfer && !isPurchase && !isGift && !isPart
             ? texts.transferDeleteTitle
+            : isExchange && !isPart
+            ? texts.exchangeDeleteTitle
             : texts.transactionDeleteTitle,
       ),
       // Another device has joined it, and this one does not know it yet.
@@ -288,7 +354,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
       isDestructive: merged.isEmpty,
       others: [
         for (final other in others)
-          if (canDelete || other.label != texts.deleteAction) other,
+          if (!isOff && (canDelete || other.label != texts.deleteAction)) other,
       ],
       destructiveOther: texts.deleteAction,
       onDone: _handleDone,
@@ -316,15 +382,19 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
             accountName: accountName(texts, accounts, side.accountId),
             otherAccount: otherAccountName(side, sides, accounts),
             purpose: purpose,
-            currency: currency,
+            currency: currencyOf(side),
             now: shown.now,
             timeZone: timeZone,
           ),
+        if (isSideHidden) ExchangeSideHidden(data: widget.data),
         if (canDelete)
           BalanceEffect(
             shown: shown,
             timeZone: timeZone,
-            was: [for (final side in gone) placeOf(side, currency, timeZone)],
+            was: [
+              for (final side in gone)
+                placeOf(side, currencyOf(side), timeZone),
+            ],
             becomes: const [],
             effect: effect,
             title: merged.isEmpty ? null : texts.deleteIf,
@@ -357,7 +427,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
                 : texts.transferDeleteBoth,
             text: _whatFollows(texts, transaction, otherSide),
           ),
-        if (otherSide != null && !isPart)
+        if (otherSide != null && !isPart && !isExchange)
           _RuleNote(
             data: widget.data,
             shown: shown,
@@ -380,7 +450,9 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
       return otherSide.isHold ? texts.deletePostedSide : texts.deleteHoldSide;
     }
 
-    return otherSide != null
+    return transaction.assignment is Exchange
+        ? null
+        : otherSide != null
         ? texts.transferDeleteApart
         : transaction.isHold
         ? texts.deleteHold
@@ -479,12 +551,41 @@ typedef _Shown = ({
 
   /// Also those of the archive.
   List<Account> accounts,
+  Settings settings,
 
   /// Of the [transaction], the last one first.
   List<TransactionChange> changes,
   AccountTransaction transaction,
   AccountTransaction? otherSide,
 });
+
+/// The plan and the settings, each null until it is read.
+class _Settings extends StatelessWidget {
+  const _Settings({
+    required this.data,
+    required this.timeZone,
+    required this.builder,
+  });
+
+  final UserData data;
+  final String timeZone;
+  final Widget Function(
+    BuildContext context,
+    Settings? settings,
+    PayoutData? data,
+  )
+  builder;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.settings,
+    builder: (_, settings) => PayoutDataBuilder(
+      data: data,
+      timeZone: timeZone,
+      builder: (context, shown) => builder(context, settings.data, shown),
+    ),
+  );
+}
 
 /// A rule would join the two again. Nothing when there is none.
 class _RuleNote extends StatelessWidget {

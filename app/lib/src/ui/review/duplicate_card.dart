@@ -40,6 +40,7 @@ class DuplicateCard extends StatefulWidget {
     required this.onAnswer,
     required this.onOpen,
     this.debts,
+    this.hasSecond = false,
     super.key,
   });
 
@@ -79,6 +80,9 @@ class DuplicateCard extends StatefulWidget {
   /// Null until they are read.
   final DebtsData? debts;
 
+  /// The module of the second currency is on.
+  final bool hasSecond;
+
   @override
   State<DuplicateCard> createState() => _DuplicateCardState();
 }
@@ -117,6 +121,7 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
             ? null
             : RefusalBlock(
                 code: error.code,
+                params: error.params,
                 unavailableText: !isMoved
                     ? null
                     : isWaiting
@@ -250,6 +255,12 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
                       kindOf(laterDebt),
                       laterDebt.person.name,
                     ),
+            ),
+          if (item.purpose is Exchange && firstPurpose != null)
+            Text(
+              widget.hasSecond
+                  ? texts.duplicateExchangeApart
+                  : texts.exchangeModuleOff,
             ),
           Text(texts.duplicateDifferentText),
           ?refusal,

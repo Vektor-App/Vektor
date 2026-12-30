@@ -161,6 +161,13 @@ void main() {
       await waitFor(tester, find.text('Add what you need'));
       await tester.tap(find.text('Debts'));
       await tester.pump();
+      await tester.tap(find.text('Second currency'));
+      await waitFor(tester, find.text('Choose'));
+      await tester.tap(find.text('Choose'));
+      await waitFor(tester, inField('Search', TextField));
+      await enter(tester, {'Search': 'czk'});
+      await tester.tap(find.text('CZK Kč'));
+      await tester.pumpAndSettle();
       await submit(tester);
 
       await waitFor(tester, find.text('Your accounts'));
@@ -214,13 +221,22 @@ void main() {
       );
       await submit(tester);
       await waitFor(tester, find.text('Add what you need'));
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(
+        [
+          for (final module in tester.widgetList<Switch>(find.byType(Switch)))
+            module.value,
+        ],
+        [true, true],
+      );
       await submit(tester);
       await waitFor(tester, find.text('Your accounts'));
       await submit(tester);
       await waitFor(tester, find.text('What is a large expense for you?'));
 
-      await enter(tester, {'From this amount': '200'});
+      await enter(tester, {
+        'From this amount': '200',
+        'In the second currency, from': '5000',
+      });
       await submit(tester);
       await waitFor(tester, find.text('When and how much?'));
       // In a low window it is under the edge.
@@ -241,14 +257,16 @@ void main() {
       ];
       expect(
         rows('users').single,
-        allOf(
+        allOf([
           containsPair('language', 'en'),
           containsPair('primary_currency', 'EUR'),
           containsPair('time_zone', 'Europe/Kyiv'),
           containsPair('threshold_primary', 20000),
-          containsPair('modules', ['debts']),
+          containsPair('second_currency', 'CZK'),
+          containsPair('threshold_second', 500000),
+          containsPair('modules', unorderedEquals(['debts', 'secondCurrency'])),
           containsPair('setup_step', 'done'),
-        ),
+        ]),
       );
       expect(
         {for (final row in rows('accounts')) row['name']: row['type']},

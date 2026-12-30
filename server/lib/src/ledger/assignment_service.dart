@@ -9,10 +9,12 @@ import '../engine/state_loader.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
 import '../store/debt_store.dart';
+import '../store/exchange_store.dart';
 import '../store/ledger_store.dart';
 import '../store/period_store.dart';
 import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
+import '../store/settings_store.dart';
 import 'payment_marker.dart';
 import 'threshold.dart';
 import 'transfer_matcher.dart';
@@ -50,6 +52,7 @@ class AssignmentService {
     if (!transaction.isCounted ||
         !canChange(was) ||
         await isDebtInArchive(db, id, was) ||
+        await isExchangeInArchive(db, was) ||
         transfer != null && transfer.isWhole && !_isOfTransfer(assignment)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
@@ -80,6 +83,7 @@ class AssignmentService {
       PeopleUnexpected() || EventSpend() || PaymentPaid() =>
         transaction.amount < 0 && await _isPrimary(db, transaction.accountId),
       Debt() => await _isPrimary(db, transaction.accountId),
+      Exchange() => true,
       _ => false,
     };
     if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
@@ -97,13 +101,103 @@ class AssignmentService {
 
     if (assignment is EventSpend) await _checkEvent(db, assignment.itemId);
     if (assignment is Debt) await _checkDebt(db, id, assignment);
+    if (assignment is Exchange) await _checkExchange(db, id, assignment);
 
     await _replace(db, id, assignment);
 
     if (assignment case Debt(:final recordId)) {
       await setDebtTransaction(db, recordId, id);
     }
+
+    if (assignment case Exchange(:final exchangeId)) {
+      await setExchangeSide(db, exchangeId, id);
+    }
   }
+
+  /// The exchange is there and has this side, in the currency of the
+  /// transaction. Of an archived account it is only one that was there before.
+  static Future<void> _checkExchange(
+    ScopedDb db,
+    String id,
+    Exchange chosen,
+  ) async {
+    final exchange = await findExchange(db, chosen.exchangeId);
+    if (exchange == null) throw const DomainError(DomainErrorCode.notFound);
+
+    final transaction = (await findTransaction(db, id))!;
+    final (accountId, sideId) = transaction.amount < 0
+        ? (exchange.fromAccount, exchange.fromId)
+        : (exchange.toAccount, exchange.toId);
+
+    if (sideId == null && await _isInArchive(db, id)) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    if (await _isPrimary(db, accountId) !=
+        await _isPrimary(db, transaction.accountId)) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+  }
+
+  /// Whether [assignment] is an exchange with an archived account: it cannot be
+  /// taken apart until that is back, as with [isDebtInArchive].
+  static Future<bool> isExchangeInArchive(
+    ScopedDb db,
+    Assignment? assignment,
+  ) async {
+    if (assignment is! Exchange) return false;
+
+    final exchange = await findExchange(db, assignment.exchangeId);
+
+    for (final id in [?exchange?.fromAccount, ?exchange?.toAccount]) {
+      if (!(await findAccount(db, id))!.isActive) return true;
+    }
+
+    return false;
+  }
+
+  /// After a command: an exchange has both of its sides or is not there. The
+  /// side that is left waits for the user, its money was moved; a hold only when
+  /// it is large. While the module is off nobody sees the other side, so nothing
+  /// is taken apart (UC-24).
+  Future<void> leaveExchanges(ScopedDb db) async {
+    final broken = await findBrokenExchanges(db);
+
+    if (broken.isNotEmpty && !(await loadSettings(db)).hasSecondCurrency) {
+      throw DomainError.moduleDisabled(Module.secondCurrency);
+    }
+
+    for (final id in broken) {
+      final (:fromId, :toId, fromAccount: _, toAccount: _) =
+          (await findExchange(db, id))!;
+      await deleteExchange(db, id);
+
+      for (final side in [?fromId, ?toId]) {
+        final left = await findTransaction(db, side);
+        if (left == null ||
+            !left.isCounted ||
+            !left.isPosted && !left.isHold ||
+            !isSame(await findAssignment(db, side), Exchange(id))) {
+          continue;
+        }
+
+        await _replace(db, side, null);
+
+        if (!left.isHold || await _isLarge(db, left)) {
+          await putInReview(db, [side], newId: _random.uuid());
+        }
+      }
+    }
+  }
+
+  static Future<bool> _isLarge(ScopedDb db, StoredTransaction t) async =>
+      isLarge(
+        db,
+        CurrencyRole.values.byName(
+          (await findAccount(db, t.accountId))!.currencyRole,
+        ),
+        t.amount,
+      );
 
   /// The record is there and is of this transaction. Of an archived account it is
   /// only one that was there before.
@@ -426,7 +520,8 @@ class AssignmentService {
     EventSpend() ||
     OtherIncome() ||
     PaymentPaid() ||
-    Debt() => true,
+    Debt() ||
+    Exchange() => true,
     _ => _isOfTransfer(assignment),
   };
 

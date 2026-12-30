@@ -493,7 +493,7 @@ void main() {
   testApp('a module is turned on and off with one press', (tester, app) async {
     app.server.settings['modules'] = ['scenarios'];
     await openSettings(app);
-    bool isOn() => tester.widget<Switch>(find.byType(Switch)).value;
+    bool isOn() => tester.widget<Switch>(find.byType(Switch).first).value;
     expect(isOn(), isFalse);
     // Before any press.
     expect(
@@ -515,10 +515,11 @@ void main() {
     expect(find.text('Saving'), findsOneWidget);
     await app.waitUntil(isOn);
     await app.waitUntil(() => find.text('Saving').evaluate().isEmpty);
-    // Together with those that are on already.
+    // Only this one: another device can have changed the others.
     expect(app.server.applied.single['payload'], {
-      'modules': unorderedEquals(['scenarios', 'debts']),
+      'module': {'name': 'debts', 'isOn': true},
     });
+    expect(app.server.settings['modules'], ['scenarios', 'debts']);
     expect(find.byType(RefusalBlock), findsNothing);
     await app.settle();
 
@@ -535,7 +536,7 @@ void main() {
     await app.waitUntil(() => !isOn());
     await app.settle();
     expect(app.server.applied.last['payload'], {
-      'modules': ['scenarios'],
+      'module': {'name': 'debts', 'isOn': false},
     });
     expect(find.byType(RefusalBlock), findsNothing);
 

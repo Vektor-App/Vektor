@@ -91,7 +91,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final BalanceScreen(:data, :currency, :timeZone) = widget;
+    final BalanceScreen(:data, :timeZone) = widget;
 
     return StreamBuilder(
       stream: data.settings,
@@ -101,6 +101,9 @@ class _BalanceScreenState extends State<BalanceScreen> {
         title: texts.balanceTitle,
         chosen: _account,
         builder: (context, shown, account, {required isGone}) {
+          final currency =
+              settings.data?.currencyOf(account) ?? widget.currency;
+          final threshold = settings.data?.thresholdIn(currency);
           final counted = _counted(shown.feed, account.id);
           final amount = AmountField.parse(
             _amount.text,
@@ -115,7 +118,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
           final canReview =
               shown.offlineSince == null &&
               difference != null &&
-              _isLarge(difference, settings.data?.threshold);
+              _isLarge(difference, threshold);
           final Command Function(CommandId id)? command =
               amount == null || isGone
               ? null
@@ -180,7 +183,9 @@ class _BalanceScreenState extends State<BalanceScreen> {
                     AccountField(
                       accounts: shown.accounts,
                       value: account,
-                      error: isGone ? texts.entryAccountGone : null,
+                      error: isGone
+                          ? accountGoneText(texts, settings.data, currency)
+                          : null,
                       onChanged: (account) =>
                           setState(() => _account = account),
                     ),
@@ -204,8 +209,9 @@ class _BalanceScreenState extends State<BalanceScreen> {
               if (difference != null && difference.minor != 0)
                 _Difference(
                   amount: difference,
-                  threshold: settings.data?.threshold,
-                  isEveryday: account.type == AccountType.everyday,
+                  threshold: threshold,
+                  isEveryday:
+                      account.isPrimary && account.type == AccountType.everyday,
                 ),
               if (shown.offlineSince != null) const OfflineNote(),
             ],
@@ -242,7 +248,7 @@ class _Difference extends StatelessWidget {
   /// Null: nothing is large.
   final Money? threshold;
 
-  /// Of the account.
+  /// Whether it changes the everyday spending.
   final bool isEveryday;
 
   @override
@@ -267,7 +273,7 @@ class _Difference extends StatelessWidget {
       );
     }
 
-    // The savings are not a part of the everyday spending.
+    // The savings and the second currency are not a part of it.
     if (!isEveryday) return const SizedBox.shrink();
 
     return WarningBlock(

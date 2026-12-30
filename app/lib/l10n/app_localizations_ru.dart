@@ -7587,4 +7587,236 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get setupModulesText => 'Включить можно и позже, в настройках.';
+
+  @override
+  String get secondCurrency => 'Вторая валюта';
+
+  @override
+  String get secondCurrencyMissing => 'Выберите вторую валюту.';
+
+  @override
+  String get secondCurrencyRefused =>
+      'Во второй валюте уже есть счёт, поэтому она остаётся прежней.';
+
+  @override
+  String get secondCurrencyLocked => 'Её не изменить: в ней уже есть счёт.';
+
+  @override
+  String get secondCurrencyHint =>
+      'Счета в ней ведутся отдельно и не пересчитываются. После первого счёта в ней её не изменить.';
+
+  @override
+  String get secondCurrencyFixed => 'в ней уже есть счёт';
+
+  @override
+  String get secondThreshold => 'Крупная трата во второй валюте';
+
+  @override
+  String get thresholdSecondFrom => 'Во второй валюте от';
+
+  @override
+  String get modulesSecondCurrencyText => 'Отдельные счета и обмен';
+
+  @override
+  String get moduleOffRefusal => 'Этот модуль выключен';
+
+  @override
+  String get exchange => 'Обмен';
+
+  @override
+  String get exchangeEdit => 'Изменить обмен';
+
+  @override
+  String get exchangeGave => 'Отдано';
+
+  @override
+  String get exchangeReceived => 'Получено';
+
+  @override
+  String get exchangeIsInto => 'Во вторую валюту';
+
+  @override
+  String get exchangeIsFrom => 'Из второй валюты';
+
+  @override
+  String get exchangeReceivedOn => 'На какой счёт пришло';
+
+  @override
+  String get exchangeAmountReceived => 'Сколько пришло';
+
+  @override
+  String get exchangeGivenFrom => 'С какого счёта ушло';
+
+  @override
+  String get exchangeAmountGiven => 'Сколько ушло';
+
+  @override
+  String get exchangeNotRecorded => 'Ещё не записана';
+
+  @override
+  String get exchangeRate => 'Курс';
+
+  @override
+  String get exchangeInto => 'Обмен во вторую валюту';
+
+  @override
+  String get exchangeFrom => 'Обмен из второй валюты';
+
+  @override
+  String get exchangeNeither => 'Это не траты и не доход.';
+
+  @override
+  String exchangeLineInto(String amount) {
+    return 'Обмен во вторую валюту: $amount';
+  }
+
+  @override
+  String exchangeLineFrom(String amount) {
+    return 'Обмен из второй валюты: $amount';
+  }
+
+  @override
+  String get exchangeLineIntoText =>
+      'Отдельная строка периода, а не повседневная трата.';
+
+  @override
+  String get exchangeLineFromText => 'Отдельная строка периода, а не доход.';
+
+  @override
+  String get exchangeBothAmounts => 'Нужны обе настоящие суммы.';
+
+  @override
+  String get exchangeCheck =>
+      'Проверьте обе суммы: курс считается из них заново.';
+
+  @override
+  String get exchangeSave => 'Сохранить обмен';
+
+  @override
+  String get exchangeSaveBoth => 'Обе суммы верны, сохранить';
+
+  @override
+  String get exchangeSaved => 'Обмен сохранён';
+
+  @override
+  String get exchangeNoAccount => 'Для обмена нужен счёт в каждой валюте';
+
+  @override
+  String get exchangeNoSecondAccount =>
+      'Сначала добавьте счёт во второй валюте.';
+
+  @override
+  String get exchangeNoMainAccount =>
+      'Сначала добавьте счёт в основной валюте.';
+
+  @override
+  String get exchangeGone => 'Этого обмена больше нет';
+
+  @override
+  String get exchangeGoneText =>
+      'Его удалили, или одна из его операций теперь что-то другое.';
+
+  @override
+  String get exchangeRefused => 'Обмен не сохранён';
+
+  @override
+  String get exchangeRefusedText =>
+      'С тех пор изменился счёт или операция. Вернитесь и посмотрите ещё раз.';
+
+  @override
+  String get exchangeLeaveWarning => 'Возможно, обмен уже сохранён';
+
+  @override
+  String get exchangeSideWaits => 'Одна сторона, возможно, записана дважды';
+
+  @override
+  String get exchangeSideWaitsText => 'Сначала решите это в разборе.';
+
+  @override
+  String get accountCurrency => 'Валюта';
+
+  @override
+  String accountCurrencyMain(String code) {
+    return 'Основная: $code';
+  }
+
+  @override
+  String accountCurrencySecond(String code) {
+    return 'Вторая: $code';
+  }
+
+  @override
+  String get transactionExchange => 'обмен';
+
+  @override
+  String exchangeTo(String account) {
+    return 'Обмен на счёт «$account»';
+  }
+
+  @override
+  String exchangeFromAccount(String account) {
+    return 'Обмен со счёта «$account»';
+  }
+
+  @override
+  String get exchangeModuleOff =>
+      'Модуль «Вторая валюта» выключен: чтобы изменить этот обмен, включите его в настройках';
+
+  @override
+  String get exchangeInArchive =>
+      'Один из счетов в архиве: чтобы изменить, что это было, восстановите его';
+
+  @override
+  String get exchangeDeleteTitle => 'Удалить обмен?';
+
+  @override
+  String get exchangeUndoText =>
+      'Обмен разделится, обе операции останутся. Вторая будет ждать в разборе, и эта тоже, если она крупная или решалась там.';
+
+  @override
+  String get cancelledExchange =>
+      'Обмен разделён, вторая его операция ждёт в разборе.';
+
+  @override
+  String get exchangeRateChanged => 'Курс изменён';
+
+  @override
+  String get exchangeOtherAnswerText =>
+      'Тогда обмен разделится, а вторая его операция будет ждать в разборе.';
+
+  @override
+  String get feedSecondNote => 'Не входит в прогноз и в «можно потратить».';
+
+  @override
+  String exchangeLastOn(String day) {
+    return 'последний $day';
+  }
+
+  @override
+  String get accountSecondNote => 'во второй валюте';
+
+  @override
+  String get entryBetweenCurrencies =>
+      'Между валютами это обмен: откройте «Ещё», затем «Обмен».';
+
+  @override
+  String get sourceAccountHidden =>
+      'Счёт этого приложения во второй валюте, а её модуль выключен. Уведомления всё равно записываются.';
+
+  @override
+  String get duplicateExchangeApart =>
+      'Тогда обмен из второй записи разделится, а другая его операция будет ждать в разборе.';
+
+  @override
+  String rateUnit(String many, String one) {
+    return '$many за 1 $one';
+  }
+
+  @override
+  String get staleHoldExchange =>
+      'Это одна сторона обмена. Если банк её отменил, обмен отменится, а вторая операция попадёт в «Разбор».';
+
+  @override
+  String get staleHoldExchangeOff =>
+      'Это одна сторона обмена. Если банк её отменил, сначала включите модуль «Вторая валюта» в настройках.';
 }

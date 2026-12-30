@@ -40,7 +40,7 @@ class SavingsFormBuilder extends StatelessWidget {
     builder: (context, shown) {
       final texts = AppLocalizations.of(context);
       final accounts = [
-        for (final account in shown?.accounts ?? const <Account>[])
+        for (final account in shown?.planAccounts ?? const <Account>[])
           if (account.type == AccountType.savings) account,
       ];
       final account =

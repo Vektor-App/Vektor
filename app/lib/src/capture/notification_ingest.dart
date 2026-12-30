@@ -296,7 +296,7 @@ class NotificationIngest {
   Future<Currency?> _currencyOf(NotificationSource source) async {
     final data = _session.data;
     final settings = await data.settings.first;
-    final account = (await data.allAccounts.first)
+    final account = (await data.everyAccount.first)
         .where((account) => account.id == source.accountId)
         .firstOrNull;
 

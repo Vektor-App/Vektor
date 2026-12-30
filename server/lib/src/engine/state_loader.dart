@@ -17,15 +17,44 @@ abstract final class StateLoader {
   }) async {
     final user = await loadFeedUser(db);
     final settings = await loadSettings(db);
-    final timeZone = user.timeZone;
-    final currency =
-        currencies[switch (role) {
-          CurrencyRole.primary => user.primaryCurrency,
-          CurrencyRole.second => settings.secondCurrency,
-        }];
-    if (timeZone == null || currency == null) return null;
+    if (user.timeZone == null || _currencyOf(settings, role) == null) {
+      return null;
+    }
 
-    final rows = await loadStateRows(db);
+    return _state(
+      await loadStateRows(db),
+      user,
+      settings,
+      role,
+      without: without,
+    );
+  }
+
+  static Currency? _currencyOf(Settings settings, CurrencyRole role) =>
+      currencies[switch (role) {
+        CurrencyRole.primary => settings.primaryCurrency,
+        CurrencyRole.second => settings.secondCurrency,
+      }];
+
+  static UserState _state(
+    StateRows rows,
+    FeedUser user,
+    Settings settings,
+    CurrencyRole role, {
+    Set<String> without = const {},
+  }) {
+    final currency = _currencyOf(settings, role)!;
+    // Nobody sees them while their module is off (UC-24), so nothing about them
+    // waits for the user then.
+    final hidden = {
+      if (role == CurrencyRole.primary && !settings.hasSecondCurrency)
+        for (final row in rows.accounts)
+          if (row['currency_role'] == CurrencyRole.second.name) row['id'],
+    };
+    final hiddenTransactions = {
+      for (final row in rows.transactions)
+        if (hidden.contains(row['account_id'])) row['id'],
+    };
     final accounts = [
       for (final row in rows.accounts)
         if (row['currency_role'] == role.name) _account(row),
@@ -49,8 +78,14 @@ abstract final class StateLoader {
     return UserState(
       rev: user.rev,
       currency: currency,
-      timeZone: TimeZone(timeZone),
+      timeZone: TimeZone(user.timeZone!),
       accounts: accounts,
+      second:
+          role == CurrencyRole.primary &&
+              settings.hasSecondCurrency &&
+              _currencyOf(settings, CurrencyRole.second) != null
+          ? _state(rows, user, settings, CurrencyRole.second)
+          : null,
       snapshots: [
         for (final row in rows.snapshots.where(isLoaded))
           _snapshot(row, currency, unseen[row['id']]),
@@ -73,12 +108,13 @@ abstract final class StateLoader {
       ],
       reviewItems: [
         for (final row in rows.reviewItems)
-          ReviewItem(
-            id: row['id']! as String,
-            kind: ReviewItemKind.values.byName(row['kind']! as String),
-            transactionId: row['transaction_id'] as String?,
-            otherTransactionId: row['other_transaction_id'] as String?,
-          ),
+          if (!hiddenTransactions.contains(row['transaction_id']))
+            ReviewItem(
+              id: row['id']! as String,
+              kind: ReviewItemKind.values.byName(row['kind']! as String),
+              transactionId: row['transaction_id'] as String?,
+              otherTransactionId: row['other_transaction_id'] as String?,
+            ),
       ],
       sources: [
         for (final row in rows.sources)

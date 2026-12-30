@@ -9,9 +9,17 @@ import 'warning_block.dart';
 /// Why the server has not done what was asked. The screens show the refusals of
 /// their own fields themselves.
 class RefusalBlock extends StatelessWidget {
-  const RefusalBlock({required this.code, this.unavailableText, super.key});
+  const RefusalBlock({
+    required this.code,
+    this.params = const {},
+    this.unavailableText,
+    super.key,
+  });
 
   final DomainErrorCode code;
+
+  /// Of the error.
+  final Map<String, Object?> params;
 
   /// Under the title instead of the usual text.
   final String? unavailableText;
@@ -63,8 +71,11 @@ class RefusalBlock extends StatelessWidget {
       ),
       DomainErrorCode.moduleDisabled => (
         Tone.bad,
-        // The only one with commands so far.
-        texts.moduleOff(texts.debts),
+        switch (params['module']) {
+          'debts' => texts.moduleOff(texts.debts),
+          'secondCurrency' => texts.moduleOff(texts.secondCurrency),
+          _ => texts.moduleOffRefusal,
+        },
         texts.moduleOffText,
       ),
       _ => (Tone.bad, texts.requestRefused, unavailableText),

@@ -72,9 +72,14 @@ class AccountsScreen extends StatelessWidget {
                 for (final (type, title) in [
                   (AccountType.everyday, texts.accountsEveryday),
                   (AccountType.savings, texts.accountsSavings),
+                  (null, texts.secondCurrency),
                 ])
                   if (accounts
-                          ?.where((account) => account.type == type)
+                          ?.where(
+                            (account) =>
+                                type ==
+                                (account.isPrimary ? account.type : null),
+                          )
                           .toList()
                       case final accounts? when accounts.isNotEmpty)
                     AppCard(

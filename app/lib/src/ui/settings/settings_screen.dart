@@ -15,7 +15,7 @@ import '../warning_block.dart';
 import 'currency_screen.dart';
 import 'language_field.dart';
 import 'language_screen.dart';
-import 'main_currency_field.dart';
+import 'currency_field.dart';
 import 'modules_card.dart';
 import 'theme_screen.dart';
 import 'threshold_form.dart';
@@ -67,6 +67,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Localizations.localeOf(context).languageCode,
             );
 
+        void handleThreshold() => open(
+          ThresholdForm(
+            data: data,
+            currency: currency!,
+            threshold: threshold,
+            second: settings!.second,
+            header: (_) => BackHeader(title: texts.threshold),
+            label: texts.save,
+          ),
+        );
+
         return ScreenLayout(
           header: BackHeader(title: texts.settings),
           children: [
@@ -114,21 +125,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: threshold == null
                           ? texts.choose
                           : moneyText(context, threshold),
-                      onTap: () => open(
-                        ThresholdForm(
-                          data: data,
-                          currency: currency,
-                          threshold: threshold,
-                          header: (_) => BackHeader(title: texts.threshold),
-                          label: texts.save,
+                      onTap: handleThreshold,
+                    ),
+                    if (settings!.second case (
+                      :final currency,
+                      threshold: final second,
+                    )) ...[
+                      StreamBuilder(
+                        stream: data.hasSecondAccounts,
+                        builder: (context, snapshot) => Entry(
+                          title: texts.secondCurrency,
+                          text: snapshot.data == true
+                              ? texts.secondCurrencyFixed
+                              : null,
+                          value: currencyName(currency.code),
+                          onTap: snapshot.data == false
+                              ? () => open(
+                                  CurrencyScreen(
+                                    data: data,
+                                    settings: settings,
+                                    isSecond: true,
+                                  ),
+                                )
+                              : null,
                         ),
                       ),
-                    ),
+                      Entry(
+                        title: texts.secondThreshold,
+                        value: second == null
+                            ? texts.choose
+                            : moneyText(context, second),
+                        onTap: handleThreshold,
+                      ),
+                    ],
                   ],
                 ),
               ),
-            if (settings != null)
-              ModulesCard(data: data, modules: settings.modules),
+            if (settings != null) ModulesCard(data: data, settings: settings),
             // Where the user has just tapped.
             if (_isPasswordChanged)
               Semantics(

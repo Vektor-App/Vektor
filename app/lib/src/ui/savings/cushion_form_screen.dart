@@ -9,6 +9,7 @@ import '../amount_field.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../done_message.dart';
+import '../feed/feed_builder.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
 import '../plan/plan_item_name.dart';
@@ -227,7 +228,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
                     },
                   ),
                   SavingsAccountField(
-                    accounts: shown.accounts,
+                    accounts: shown.planAccounts,
                     value: account,
                     onChanged: (account) => setState(() => _account = account),
                   ),

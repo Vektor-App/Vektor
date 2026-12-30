@@ -114,7 +114,11 @@ class _PayoutFormState extends State<PayoutForm> {
 
           return list == null || items == null
               ? ScreenLayout(header: header(false), children: [?above])
-              : _buildForm(context, list, items);
+              : _buildForm(context, [
+                  // The plan is in the primary currency.
+                  for (final account in list)
+                    if (account.isPrimary) account,
+                ], items);
         },
       ),
     );

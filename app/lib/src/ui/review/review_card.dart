@@ -216,8 +216,9 @@ class ReviewCard extends StatelessWidget {
         texts.reviewTransfer
       else if (account?.type == AccountType.savings)
         texts.reviewSavingsAccount
-      // One in the archive is not in the everyday spending.
-      else if (account != null)
+      // One in the archive is not in the everyday spending, and the second
+      // currency never is.
+      else if (account != null && account.isPrimary)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
       if (isSavedFor) texts.reviewSavedFor,
       if (isDifference && account != null && sorted == null)

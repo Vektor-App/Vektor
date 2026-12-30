@@ -12206,6 +12206,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can also turn it on later in settings.'**
   String get setupModulesText;
+
+  /// No description provided for @secondCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Second currency'**
+  String get secondCurrency;
+
+  /// No description provided for @secondCurrencyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the second currency.'**
+  String get secondCurrencyMissing;
+
+  /// No description provided for @secondCurrencyRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already an account in the second currency, so it stays as it was.'**
+  String get secondCurrencyRefused;
+
+  /// No description provided for @secondCurrencyLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be changed: there is already an account in it.'**
+  String get secondCurrencyLocked;
+
+  /// No description provided for @secondCurrencyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its accounts are kept apart and never converted. It cannot be changed after the first account in it.'**
+  String get secondCurrencyHint;
+
+  /// No description provided for @secondCurrencyFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'there is already an account in it'**
+  String get secondCurrencyFixed;
+
+  /// No description provided for @secondThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Large in the second currency'**
+  String get secondThreshold;
+
+  /// No description provided for @thresholdSecondFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'In the second currency, from'**
+  String get thresholdSecondFrom;
+
+  /// No description provided for @modulesSecondCurrencyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate accounts and exchange'**
+  String get modulesSecondCurrencyText;
+
+  /// No description provided for @moduleOffRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'This module is off'**
+  String get moduleOffRefusal;
+
+  /// No description provided for @exchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get exchange;
+
+  /// No description provided for @exchangeEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the exchange'**
+  String get exchangeEdit;
+
+  /// No description provided for @exchangeGave.
+  ///
+  /// In en, this message translates to:
+  /// **'I gave'**
+  String get exchangeGave;
+
+  /// No description provided for @exchangeReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'I received'**
+  String get exchangeReceived;
+
+  /// No description provided for @exchangeIsInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the second currency'**
+  String get exchangeIsInto;
+
+  /// No description provided for @exchangeIsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From the second currency'**
+  String get exchangeIsFrom;
+
+  /// No description provided for @exchangeReceivedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Received on'**
+  String get exchangeReceivedOn;
+
+  /// No description provided for @exchangeAmountReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received'**
+  String get exchangeAmountReceived;
+
+  /// No description provided for @exchangeGivenFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Given from'**
+  String get exchangeGivenFrom;
+
+  /// No description provided for @exchangeAmountGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount given'**
+  String get exchangeAmountGiven;
+
+  /// No description provided for @exchangeNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded yet'**
+  String get exchangeNotRecorded;
+
+  /// No description provided for @exchangeRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get exchangeRate;
+
+  /// No description provided for @exchangeInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange into the second currency'**
+  String get exchangeInto;
+
+  /// No description provided for @exchangeFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange from the second currency'**
+  String get exchangeFrom;
+
+  /// No description provided for @exchangeNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither spending nor income.'**
+  String get exchangeNeither;
+
+  /// No description provided for @exchangeLineInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange into the second currency: {amount}'**
+  String exchangeLineInto(String amount);
+
+  /// No description provided for @exchangeLineFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange from the second currency: {amount}'**
+  String exchangeLineFrom(String amount);
+
+  /// No description provided for @exchangeLineIntoText.
+  ///
+  /// In en, this message translates to:
+  /// **'A separate line of the period, not everyday spending.'**
+  String get exchangeLineIntoText;
+
+  /// No description provided for @exchangeLineFromText.
+  ///
+  /// In en, this message translates to:
+  /// **'A separate line of the period, not income.'**
+  String get exchangeLineFromText;
+
+  /// No description provided for @exchangeBothAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Both real amounts are needed.'**
+  String get exchangeBothAmounts;
+
+  /// No description provided for @exchangeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check both amounts: the rate is counted from them again.'**
+  String get exchangeCheck;
+
+  /// No description provided for @exchangeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the exchange'**
+  String get exchangeSave;
+
+  /// No description provided for @exchangeSaveBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both amounts are right, save'**
+  String get exchangeSaveBoth;
+
+  /// No description provided for @exchangeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange is saved'**
+  String get exchangeSaved;
+
+  /// No description provided for @exchangeNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'An exchange needs an account in each currency'**
+  String get exchangeNoAccount;
+
+  /// No description provided for @exchangeNoSecondAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one in the second currency first.'**
+  String get exchangeNoSecondAccount;
+
+  /// No description provided for @exchangeNoMainAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one in the main currency first.'**
+  String get exchangeNoMainAccount;
+
+  /// No description provided for @exchangeGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This exchange is no longer there'**
+  String get exchangeGone;
+
+  /// No description provided for @exchangeGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted, or one of its transactions is something else now.'**
+  String get exchangeGoneText;
+
+  /// No description provided for @exchangeRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange could not be saved'**
+  String get exchangeRefused;
+
+  /// No description provided for @exchangeRefusedText.
+  ///
+  /// In en, this message translates to:
+  /// **'An account or a transaction has changed since. Go back and look again.'**
+  String get exchangeRefusedText;
+
+  /// No description provided for @exchangeLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange may have been saved already'**
+  String get exchangeLeaveWarning;
+
+  /// No description provided for @exchangeSideWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'One side may be recorded twice'**
+  String get exchangeSideWaits;
+
+  /// No description provided for @exchangeSideWaitsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide about it in “Review” first.'**
+  String get exchangeSideWaitsText;
+
+  /// No description provided for @accountCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get accountCurrency;
+
+  /// No description provided for @accountCurrencyMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main: {code}'**
+  String accountCurrencyMain(String code);
+
+  /// No description provided for @accountCurrencySecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Second: {code}'**
+  String accountCurrencySecond(String code);
+
+  /// No description provided for @transactionExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'exchange'**
+  String get transactionExchange;
+
+  /// No description provided for @exchangeTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange to {account}'**
+  String exchangeTo(String account);
+
+  /// No description provided for @exchangeFromAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange from {account}'**
+  String exchangeFromAccount(String account);
+
+  /// No description provided for @exchangeModuleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The module “Second currency” is off: turn it on in the settings to change this exchange'**
+  String get exchangeModuleOff;
+
+  /// No description provided for @exchangeInArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'One of its accounts is in the archive: restore it to make this something else'**
+  String get exchangeInArchive;
+
+  /// No description provided for @exchangeDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the exchange?'**
+  String get exchangeDeleteTitle;
+
+  /// No description provided for @exchangeUndoText.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange is taken apart, both transactions stay. The other one waits in “Review”, and so does this one if it is large or was decided there.'**
+  String get exchangeUndoText;
+
+  /// No description provided for @cancelledExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange is taken apart, its other transaction waits in “Review”.'**
+  String get cancelledExchange;
+
+  /// No description provided for @exchangeRateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate changed'**
+  String get exchangeRateChanged;
+
+  /// No description provided for @exchangeOtherAnswerText.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange is then taken apart, and its other transaction waits in “Review”.'**
+  String get exchangeOtherAnswerText;
+
+  /// No description provided for @feedSecondNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not part of the forecast or “can spend”.'**
+  String get feedSecondNote;
+
+  /// No description provided for @exchangeLastOn.
+  ///
+  /// In en, this message translates to:
+  /// **'last on {day}'**
+  String exchangeLastOn(String day);
+
+  /// No description provided for @accountSecondNote.
+  ///
+  /// In en, this message translates to:
+  /// **'in the second currency'**
+  String get accountSecondNote;
+
+  /// No description provided for @entryBetweenCurrencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Between two currencies it is an exchange: open “More”, then “Exchange”.'**
+  String get entryBetweenCurrencies;
+
+  /// No description provided for @sourceAccountHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'The account of this app is in the second currency, and that module is off. Its notifications are still recorded.'**
+  String get sourceAccountHidden;
+
+  /// No description provided for @duplicateExchangeApart.
+  ///
+  /// In en, this message translates to:
+  /// **'The exchange of the second record is then taken apart, and its other transaction waits in “Review”.'**
+  String get duplicateExchangeApart;
+
+  /// No description provided for @rateUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{many} per 1 {one}'**
+  String rateUnit(String many, String one);
+
+  /// No description provided for @staleHoldExchange.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of an exchange. If the bank has cancelled it, the exchange is taken apart, and the other transaction waits in “Review”.'**
+  String get staleHoldExchange;
+
+  /// No description provided for @staleHoldExchangeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first.'**
+  String get staleHoldExchangeOff;
 }
 
 class _AppLocalizationsDelegate

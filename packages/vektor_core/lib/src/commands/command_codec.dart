@@ -63,6 +63,7 @@ abstract final class CommandCodec {
           'recordDebt' => _recordDebt,
           'editDebtRecord' => _editDebtRecord,
           'deleteDebtRecord' => _deleteDebtRecord,
+          'recordExchange' => _recordExchange,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -98,6 +99,10 @@ abstract final class CommandCodec {
             },
           },
           'modules': ?command.modules?.map((module) => module.name).toList(),
+          'module': ?switch (command.module) {
+            null => null,
+            (:final module, :final isOn) => {'name': module.name, 'isOn': isOn},
+          },
           'setupStep': ?command.setupStep?.name,
         },
       ),
@@ -150,6 +155,8 @@ abstract final class CommandCodec {
             (:final hour, :final minute) => '${_two(hour)}:${_two(minute)}',
           },
           'accountId': ?command.accountId,
+          'otherAmount': ?command.otherAmount?.toJson(),
+          'otherAccountId': ?command.otherAccountId,
           'reason': ?command.reason,
         },
       ),
@@ -370,6 +377,15 @@ abstract final class CommandCodec {
         'deleteDebtRecord',
         {'recordId': command.recordId},
       ),
+      RecordExchange() => (
+        'recordExchange',
+        {
+          'from': _exchangeSide(command.from),
+          'to': _exchangeSide(command.to),
+          'date': '${command.date}',
+          'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
       SaveTemplate() => (
         'saveTemplate',
         {
@@ -406,22 +422,45 @@ abstract final class CommandCodec {
   }
 }
 
-Command _updateSettings(CommandId id, JsonFields payload) => UpdateSettings(
-  id,
-  language: payload.optional('language', readEnum(Language.values)),
-  timeZone: payload.optional('timeZone', readName),
-  primaryCurrency: payload.optional('primaryCurrency', readCurrency),
-  secondCurrency: payload.optional('secondCurrency', readCurrency),
-  thresholds: payload.optional('thresholds', _readThresholds),
-  modules: payload.optional('modules', (json, at) {
+Map<String, Object?> _exchangeSide(ExchangeSide side) => {
+  'accountId': side.accountId,
+  'amount': ?side.amount?.toJson(),
+  'transactionId': ?side.transactionId,
+};
+
+Command _updateSettings(CommandId id, JsonFields payload) {
+  final modules = payload.optional('modules', (json, at) {
     final modules = readList(readEnum(Module.values))(json, at);
     final unique = modules.toSet();
     if (unique.length != modules.length) throw payload.invalid('modules');
 
     return unique;
-  }),
-  setupStep: payload.optional('setupStep', readEnum(SetupStep.values)),
-);
+  });
+  final module = payload.optional('module', _readModule);
+  if (modules != null && module != null) throw payload.invalid('module');
+
+  return UpdateSettings(
+    id,
+    language: payload.optional('language', readEnum(Language.values)),
+    timeZone: payload.optional('timeZone', readName),
+    primaryCurrency: payload.optional('primaryCurrency', readCurrency),
+    secondCurrency: payload.optional('secondCurrency', readCurrency),
+    thresholds: payload.optional('thresholds', _readThresholds),
+    modules: modules,
+    module: module,
+    setupStep: payload.optional('setupStep', readEnum(SetupStep.values)),
+  );
+}
+
+({Module module, bool isOn}) _readModule(Object? json, JsonPlace at) =>
+    readObject(
+      json,
+      at,
+      (fields) => (
+        module: fields.required('name', readEnum(Module.values)),
+        isOn: fields.required('isOn', readBool),
+      ),
+    );
 
 Command _createAccount(CommandId id, JsonFields payload) => CreateAccount(
   id,
@@ -476,6 +515,8 @@ Command _editTransaction(CommandId id, JsonFields payload) => EditTransaction(
   date: payload.optional('date', _readDay),
   time: payload.optional('time', _readTime),
   accountId: payload.optional('accountId', readUuid),
+  otherAmount: payload.optional('otherAmount', readMoney),
+  otherAccountId: payload.optional('otherAccountId', readUuid),
   reason: _reason(payload),
 );
 
@@ -814,6 +855,39 @@ Command _editDebtRecord(CommandId id, JsonFields payload) => EditDebtRecord(
 
 Command _deleteDebtRecord(CommandId id, JsonFields payload) =>
     DeleteDebtRecord(id, recordId: payload.required('recordId', readUuid));
+
+Command _recordExchange(CommandId id, JsonFields payload) {
+  final from = payload.required('from', _readExchangeSide);
+  final to = payload.required('to', _readExchangeSide);
+  final expectStatus = payload.optional(
+    'expectStatus',
+    readEnum(ExpectedStatus.values),
+  );
+
+  if (from.transactionId == null &&
+      to.transactionId == null &&
+      expectStatus != null) {
+    throw payload.invalid('expectStatus');
+  }
+
+  return RecordExchange(
+    id,
+    from: from,
+    to: to,
+    date: payload.required('date', _readDay),
+    expectStatus: expectStatus,
+  );
+}
+
+ExchangeSide _readExchangeSide(Object? json, JsonPlace at) => readObject(
+  json,
+  at,
+  (side) => ExchangeSide(
+    accountId: side.required('accountId', readUuid),
+    amount: side.optional('amount', readPositiveAmount),
+    transactionId: side.optional('transactionId', readUuid),
+  ),
+);
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   id,

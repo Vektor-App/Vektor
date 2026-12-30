@@ -230,7 +230,7 @@ class PlanSection extends StatelessWidget {
     LocalDate today,
   ) {
     final texts = AppLocalizations.of(context);
-    final accounts = shown.accounts;
+    final accounts = shown.planAccounts;
     final now =
         (item.at(today) ?? item.contentFrom(today).first) as IncomeSchedule;
 

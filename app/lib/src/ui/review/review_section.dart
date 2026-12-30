@@ -10,6 +10,7 @@ import '../../local/auth.dart';
 import '../../local/duplicate.dart';
 import '../../local/review_item.dart';
 import '../../local/savings_event.dart';
+import '../../local/settings.dart';
 import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
@@ -192,9 +193,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     final accounts = await data.accounts.first;
     final account =
         accounts
-            .where(
-              (account) => account.id == source?.accountId && account.isPrimary,
-            )
+            .where((account) => account.id == source?.accountId)
             .firstOrNull ??
         last;
     if (!mounted || account == null) return;
@@ -313,8 +312,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
   void _handleEdit(
     AccountTransaction transaction,
     AccountTransaction? otherSide,
+    Currency currency,
   ) {
-    final ReviewSection(:data, :currency, :timeZone) = widget;
+    final ReviewSection(:data, :timeZone) = widget;
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -333,8 +333,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
   void _handleSeparate(
     AccountTransaction transaction,
     AccountTransaction otherSide,
+    Currency currency,
   ) {
-    final ReviewSection(:data, :currency, :timeZone) = widget;
+    final ReviewSection(:data, :timeZone) = widget;
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -376,6 +377,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                       // account, without the others wrong names and answers.
                       if (review == null ||
                           shown == null ||
+                          !settings.hasData ||
                           !items.hasData ||
                           !transfers.hasData ||
                           !events.hasData ||
@@ -415,14 +417,13 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                               context,
                               review,
                               shown,
-                              settings.data?.threshold,
+                              settings.requireData!,
                               items.requireData,
                               transfers.requireData,
                               events.requireData,
                               sources.requireData,
                               templates.requireData,
                               debts: debts!,
-                              hasDebts: settings.data?.hasDebts ?? false,
                               isRunning: isRunning,
                               error: error,
                             ),
@@ -455,14 +456,13 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     BuildContext context,
     ReviewData review,
     FeedData shown,
-    Money? threshold,
+    Settings settings,
     List<PlanItem> items,
     List<Transfer> transfers,
     List<SavingsEvent> events,
     List<NotificationSource> sources,
     List<SavedTemplate> templates, {
     required DebtsData debts,
-    required bool hasDebts,
     required bool isRunning,
     required DomainError? error,
   }) {
@@ -481,11 +481,18 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
         if (pair.item.isWaiting || _answered.contains(pair.item.id)) pair,
     ];
     final isOffline = shown.offlineSince != null;
+    Currency currencyOf(AccountTransaction transaction) =>
+        settings.currencyOf(
+          shown.allAccounts
+              .where((account) => account.id == transaction.accountId)
+              .firstOrNull,
+        ) ??
+        widget.currency;
     ReviewSummary summaryOf(AccountTransaction transaction) => ReviewSummary(
       transaction: transaction,
       otherSide: transaction.otherSideIn(transactions),
       accounts: shown.allAccounts,
-      currency: widget.currency,
+      currency: currencyOf(transaction),
       now: shown.now,
       timeZone: widget.timeZone,
     );
@@ -537,16 +544,20 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           builder: (takeFocus) => DuplicateCard(
             data: widget.data,
             pair: pair,
-            amountAfter: Money(minorAfterMerge(pair, records), widget.currency),
+            amountAfter: Money(
+              minorAfterMerge(pair, records),
+              currencyOf(pair.first.transaction),
+            ),
             firstPurpose:
                 transferOf(transfers, pair.first.transaction)?.assignment ??
                 pair.first.transaction.assignment,
             accounts: shown.allAccounts,
-            currency: widget.currency,
+            currency: currencyOf(pair.first.transaction),
             now: shown.now,
             timeZone: widget.timeZone,
             isOffline: isOffline,
             debts: debts,
+            hasSecond: settings.hasSecondCurrency,
             isLaterWaiting: waiting.containsKey(pair.later.id),
             isLaterAwaited: pairs.any(
               (other) =>
@@ -567,12 +578,13 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           _Place(
             key: ValueKey(transaction.id),
             builder: (takeFocus) {
+              final currency = currencyOf(transaction);
               final isLast = transaction.id == _last?.id;
               final isUndo = isLast && _last!.isUndo;
               final isDecided = decided.containsKey(transaction.id);
               // After a lost answer the change can still come.
               final refusal = isLast && isUndo == isDecided && error != null
-                  ? RefusalBlock(code: error.code)
+                  ? RefusalBlock(code: error.code, params: error.params)
                   : null;
 
               final transfer = transferOf(transfers, transaction);
@@ -582,7 +594,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
               if (decided[transaction.id] case final choice?) {
                 return DecidedCard(
                   transaction: transaction,
-                  currency: widget.currency,
+                  currency: currency,
                   choice: choice,
                   isLast: isLast,
                   isRunning: isRunning && isUndo,
@@ -590,6 +602,9 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   transfer: transfer,
                   debt: debts.linkedTo(transaction.id),
                   isDebtOff: transaction.assignment is Debt && !debts.isOn,
+                  isExchangeOff:
+                      transaction.assignment is Exchange &&
+                      !settings.hasSecondCurrency,
                   what: switch (purpose ?? transaction.assignment) {
                     FromGoal(:final goalId) => potName(texts, items, goalId),
                     FromCushion() => texts.savingsCushion,
@@ -645,14 +660,15 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
 
               final subject = AssignSubject(
                 data: widget.data,
-                currency: widget.currency,
+                currency: currency,
                 timeZone: widget.timeZone,
                 transaction: transaction,
                 transfer: transfer,
                 all: transactions,
                 items: items,
                 shown: shown,
-                hasDebts: hasDebts,
+                hasDebts: settings.hasDebts,
+                hasSecond: settings.hasSecondCurrency,
                 itemId: waiting[transaction.id],
               );
 
@@ -666,7 +682,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
 
               return ReviewCard(
                 summary: summaryOf(transaction),
-                threshold: threshold,
+                threshold: settings.thresholdIn(currency),
                 isBusy: isRunning,
                 isAgain: isUndo,
                 refusal: refusal,
@@ -685,7 +701,8 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                         ) ==
                         Correctable.nothing
                     ? null
-                    : () => _handleEdit(transaction, subject.otherSide),
+                    : () =>
+                          _handleEdit(transaction, subject.otherSide, currency),
                 isSavedFor: saved != null,
                 sorted: sorted,
                 late: late,
@@ -855,11 +872,15 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
         step(openWholeSplit, texts.assignSavings),
       if (debit != null && canBeTaken(debit, purpose, savings))
         step(openWholeSpend, texts.entryFromPot),
+      // For the others it is among the rest.
+      if (subject.canBeExchange && !(subject.account?.isPrimary ?? true))
+        step(openExchange, texts.exchange),
       if (!isWhole) step(openAssign, texts.assignElse),
       if (otherSide != null)
         (
           label: texts.reviewSeparate,
-          onPressed: () => _handleSeparate(transaction, otherSide),
+          onPressed: () =>
+              _handleSeparate(transaction, otherSide, subject.currency),
           isRunning: false,
         ),
     ];

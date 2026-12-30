@@ -35,6 +35,15 @@ typedef FeedData = ({
   DateTime? offlineSince,
 });
 
+extension FeedAccounts on FeedData {
+  /// The [accounts] that the plan and the savings can use: those in the primary
+  /// currency.
+  List<Account> get planAccounts => [
+    for (final account in accounts)
+      if (account.isPrimary) account,
+  ];
+}
+
 /// Gives them to [builder], null until they are read. Every answer of the server
 /// and every try to reach it draws again, so "today" does not stay behind.
 class FeedDataBuilder extends StatelessWidget {
@@ -90,7 +99,8 @@ class FeedDataBuilder extends StatelessWidget {
   LocalDate? _oldBalance(List<Account> accounts, FeedView? feed, DateTime now) {
     final everyday = {
       for (final account in accounts)
-        if (account.type == AccountType.everyday) account.id,
+        if (account.isPrimary && account.type == AccountType.everyday)
+          account.id,
     };
     final old = [
       for (final balance in feed?.current.balances ?? const <BalanceView>[])

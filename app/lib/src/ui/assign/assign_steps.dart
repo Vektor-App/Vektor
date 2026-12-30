@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../debts/debt_form_screen.dart';
+import '../exchange/assign_exchange_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../payout/payout_card.dart';
@@ -212,6 +213,20 @@ Future<Assignment?> openDebt(
         subject: subject,
         record: record,
       ),
+    ),
+  );
+
+  return isSaved == true ? _savedPurpose(subject) : null;
+}
+
+/// What the other side of an exchange was (UC-21).
+Future<Assignment?> openExchange(
+  BuildContext context,
+  AssignSubject subject,
+) async {
+  final isSaved = await Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AssignExchangeScreen(subject: subject),
     ),
   );
 

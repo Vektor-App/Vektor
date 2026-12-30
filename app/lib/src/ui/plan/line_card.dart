@@ -187,7 +187,9 @@ void openLineForm(
         : changeFrom(item, feed?.canSpend.nextExpectedPayout, today),
     item: item,
     amount: amount,
-    reserve: item == null ? _reserveChoice(items, shown.accounts, today) : null,
+    reserve: item == null
+        ? _reserveChoice(items, shown.planAccounts, today)
+        : null,
     scope: scope,
   );
 

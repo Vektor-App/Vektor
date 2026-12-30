@@ -35,11 +35,17 @@ String transactionName(
         final name when transaction.minor < 0 => texts.transferTo(name),
         final name => texts.transferFrom(name),
       },
+      AccountTransaction(assignment: Exchange()) => switch (otherAccount) {
+        null => texts.exchange,
+        final name when transaction.minor < 0 => texts.exchangeTo(name),
+        final name => texts.exchangeFromAccount(name),
+      },
       AccountTransaction(minor: < 0) => texts.entryExpense,
       _ => texts.entryIncome,
     };
 
-/// The account of the other side of a transfer. Null when it is not known.
+/// The account of the other side of a transfer or an exchange. Null when it is
+/// not known.
 String? otherAccountName(
   AccountTransaction transaction,
   List<AccountTransaction> all,
@@ -85,6 +91,7 @@ String? transactionKindText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
+  Exchange() => texts.transactionExchange,
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
@@ -117,6 +124,7 @@ String purposeText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
+  Exchange() => texts.transactionExchange,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
   ToSavings(:final from) => switch (from) {

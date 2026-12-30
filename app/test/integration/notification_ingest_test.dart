@@ -44,6 +44,61 @@ void main() {
     expect(await phone.itemStatuses(), isEmpty);
   });
 
+  test('S-25b: AC-133: of an account in the second currency it is recorded '
+      'also while the module is off', () async {
+    final czk = currencies['CZK']!;
+    final text = purchase.replaceAll('EUR', 'CZK');
+    CommandId id() => CommandId.random(SecureRandomSource());
+    final data = phone.session.data;
+    await phone.choose(sample: text);
+    await data.submit(
+      UpdateSettings(
+        id(),
+        secondCurrency: czk,
+        module: (module: Module.secondCurrency, isOn: true),
+      ),
+    );
+    await data.submit(
+      CreateAccount(
+        id(),
+        name: 'Crowns',
+        type: AccountType.everyday,
+        currencyRole: CurrencyRole.second,
+        balance: Money(100000, czk),
+      ),
+    );
+    await until(() async => (await data.accounts.first).length == 2);
+    final crowns = (await data.accounts.first).firstWhere(
+      (account) => !account.isPrimary,
+    );
+    await data.submit(
+      SaveNotificationSource(
+        id(),
+        package: bank,
+        appLabel: 'Bank',
+        templateId: await phone.templateId,
+        accountId: crowns.id,
+        silenceDays: 7,
+        warningHidden: false,
+      ),
+    );
+    await data.submit(
+      UpdateSettings(
+        id(),
+        module: (module: Module.secondCurrency, isOn: false),
+      ),
+    );
+    await until(() async => (await data.accounts.first).length == 1);
+
+    phone.post(text);
+    phone.startCapture();
+    await phone.settled();
+
+    final row = (await phone.serverRows('transactions')).single;
+    expect((row['account_id'], row['amount']), (crowns.id, -2360));
+    expect(await phone.itemStatuses(), isEmpty);
+  });
+
   test('caught offline, it is sent once with the connection', () async {
     await phone.choose();
     phone.client.isOnline = false;

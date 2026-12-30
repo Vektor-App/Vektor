@@ -131,7 +131,7 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
   ) {
     final texts = AppLocalizations.of(context);
     final RuleFormScreen(:data, :currency, :rule) = widget;
-    final accounts = shown.accounts;
+    final accounts = shown.planAccounts;
     final amount = AmountField.parse(_amount.text, currency);
     // Another account in its place would send the transfers elsewhere.
     final isToGone = rule != null && to.id != _toId;

@@ -973,6 +973,7 @@ void main() {
   test('the amounts are in the currency of the account', () async {
     server
       ..settings['second_currency'] = 'UAH'
+      ..settings['modules'] = [Module.secondCurrency.name]
       ..accounts[card]!['currency_role'] = CurrencyRole.second.name
       ..change();
     await session().data.accounts.firstWhere(

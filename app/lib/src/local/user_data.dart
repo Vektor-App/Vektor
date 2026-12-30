@@ -11,6 +11,7 @@ import 'confirmed_payout.dart';
 import 'debt.dart';
 import 'deviation.dart';
 import 'duplicate.dart';
+import 'exchange.dart';
 import 'imported_file.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
@@ -70,14 +71,51 @@ class UserData {
   );
 
   /// With the archived ones, by name.
-  late final Stream<List<Account>> allAccounts = _db
+  late final Stream<List<Account>> allAccounts = _both(
+    everyAccount,
+    _hiddenAccounts,
+    (accounts, hidden) => [
+      for (final account in accounts)
+        if (!hidden.contains(account.id)) account,
+    ],
+  );
+
+  /// Also those that the user does not see now, because the module of the second
+  /// currency is off (UC-24).
+  late final Stream<List<Account>> everyAccount = _db
       .watchRows(_db.accounts, Account.fromJson)
       .map((rows) => [...rows]..sort(_byName));
 
-  /// The archived ones count too: from the first one on the server keeps the
-  /// main currency.
-  late final Stream<bool> hasAccounts = allAccounts.map(
+  /// Their ids.
+  late final Stream<Set<String>> _hiddenAccounts = _both(
+    everyAccount,
+    settings,
+    (accounts, settings) => {
+      if (!(settings?.hasSecondCurrency ?? false))
+        for (final account in accounts)
+          if (!account.isPrimary) account.id,
+    },
+  );
+
+  /// The ids of the transactions on them.
+  late final Stream<Set<String>> hiddenTransactions = _both(
+    _db.watchRows(_db.transactions, readTransaction),
+    _hiddenAccounts,
+    (rows, hidden) => {
+      for (final (:transaction, mergedInto: _, isGone: _) in rows)
+        if (hidden.contains(transaction.accountId)) transaction.id,
+    },
+  );
+
+  /// The archived and the hidden ones count too: from the first one on the server
+  /// keeps the main currency.
+  late final Stream<bool> hasAccounts = everyAccount.map(
     (accounts) => accounts.isNotEmpty,
+  );
+
+  /// The same for the second currency.
+  late final Stream<bool> hasSecondAccounts = everyAccount.map(
+    (accounts) => accounts.any((account) => !account.isPrimary),
   );
 
   /// With all their versions, also the deleted ones.
@@ -186,7 +224,14 @@ class UserData {
   /// server does not have yet are not there, and neither are those that may be
   /// the same as another one, until the user decides about them.
   late final Stream<List<AccountTransaction>> transactions = _both(
-    _db.watchRows(_db.transactions, readTransaction).map(transactionsOf),
+    _both(
+      _db.watchRows(_db.transactions, readTransaction).map(transactionsOf),
+      _hiddenAccounts,
+      (transactions, hidden) => [
+        for (final transaction in transactions)
+          if (!hidden.contains(transaction.accountId)) transaction,
+      ],
+    ),
     duplicates,
     (transactions, duplicates) {
       final undecided = {
@@ -202,9 +247,13 @@ class UserData {
   );
 
   /// Of all transactions, also those that do not count, in no order.
-  late final Stream<List<TransactionRecord>> records = _db.watchRows(
-    _db.transactions,
-    TransactionRecord.fromJson,
+  late final Stream<List<TransactionRecord>> records = _both(
+    _db.watchRows(_db.transactions, TransactionRecord.fromJson),
+    _hiddenAccounts,
+    (records, hidden) => [
+      for (final record in records)
+        if (!hidden.contains(record.transaction.accountId)) record,
+    ],
   );
 
   /// The possible duplicates, also those that are decided, in no order.
@@ -235,6 +284,18 @@ class UserData {
   late final Stream<List<DebtRecord>> debtRecords = _db
       .watchRows(_db.debtRecords, readDebtRecord)
       .map(debtRecordsOf);
+
+  /// Also while their module is off, the last one first.
+  late final Stream<List<ExchangeRecord>> exchanges = _db
+      .watchRows(_db.exchanges, readExchange)
+      .map(
+        (exchanges) => [...exchanges]
+          ..sort((a, b) {
+            final byDay = b.date.compareTo(a.date);
+
+            return byDay == 0 ? b.id.compareTo(a.id) : byDay;
+          }),
+      );
 
   /// What the user decides or has decided about, in no order.
   late final Stream<List<ReviewItem>> reviewItems = _db.watchRows(
@@ -616,6 +677,8 @@ class UserData {
     Assign(expectStatus: ExpectedStatus.waiting, otherAccountId: String()) ||
     // Not found can be the person.
     RecordDebt(expectStatus: ExpectedStatus.waiting) ||
+    // Or the other account.
+    RecordExchange(expectStatus: ExpectedStatus.waiting) ||
     DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
     ResolveDuplicate() ||
     Unmerge() ||

@@ -5353,5 +5353,130 @@
   },
   "moduleOffText": "It was turned off on another device. Nothing is deleted: turn it on in the settings to go on.",
   "setupModules": "Add what you need",
-  "setupModulesText": "You can also turn it on later in settings."
+  "setupModulesText": "You can also turn it on later in settings.",
+  "secondCurrency": "Second currency",
+  "secondCurrencyMissing": "Choose the second currency.",
+  "secondCurrencyRefused": "There is already an account in the second currency, so it stays as it was.",
+  "secondCurrencyLocked": "It cannot be changed: there is already an account in it.",
+  "secondCurrencyHint": "Its accounts are kept apart and never converted. It cannot be changed after the first account in it.",
+  "secondCurrencyFixed": "there is already an account in it",
+  "secondThreshold": "Large in the second currency",
+  "thresholdSecondFrom": "In the second currency, from",
+  "modulesSecondCurrencyText": "Separate accounts and exchange",
+  "moduleOffRefusal": "This module is off",
+  "exchange": "Exchange",
+  "exchangeEdit": "Edit the exchange",
+  "exchangeGave": "I gave",
+  "exchangeReceived": "I received",
+  "exchangeIsInto": "Into the second currency",
+  "exchangeIsFrom": "From the second currency",
+  "exchangeReceivedOn": "Received on",
+  "exchangeAmountReceived": "Amount received",
+  "exchangeGivenFrom": "Given from",
+  "exchangeAmountGiven": "Amount given",
+  "exchangeNotRecorded": "Not recorded yet",
+  "exchangeRate": "Rate",
+  "exchangeInto": "Exchange into the second currency",
+  "exchangeFrom": "Exchange from the second currency",
+  "exchangeNeither": "Neither spending nor income.",
+  "exchangeLineInto": "Exchange into the second currency: {amount}",
+  "@exchangeLineInto": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "exchangeLineFrom": "Exchange from the second currency: {amount}",
+  "@exchangeLineFrom": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "exchangeLineIntoText": "A separate line of the period, not everyday spending.",
+  "exchangeLineFromText": "A separate line of the period, not income.",
+  "exchangeBothAmounts": "Both real amounts are needed.",
+  "exchangeCheck": "Check both amounts: the rate is counted from them again.",
+  "exchangeSave": "Save the exchange",
+  "exchangeSaveBoth": "Both amounts are right, save",
+  "exchangeSaved": "The exchange is saved",
+  "exchangeNoAccount": "An exchange needs an account in each currency",
+  "exchangeNoSecondAccount": "Add one in the second currency first.",
+  "exchangeNoMainAccount": "Add one in the main currency first.",
+  "exchangeGone": "This exchange is no longer there",
+  "exchangeGoneText": "It was deleted, or one of its transactions is something else now.",
+  "exchangeRefused": "The exchange could not be saved",
+  "exchangeRefusedText": "An account or a transaction has changed since. Go back and look again.",
+  "exchangeLeaveWarning": "The exchange may have been saved already",
+  "exchangeSideWaits": "One side may be recorded twice",
+  "exchangeSideWaitsText": "Decide about it in “Review” first.",
+  "accountCurrency": "Currency",
+  "accountCurrencyMain": "Main: {code}",
+  "@accountCurrencyMain": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "accountCurrencySecond": "Second: {code}",
+  "@accountCurrencySecond": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionExchange": "exchange",
+  "exchangeTo": "Exchange to {account}",
+  "@exchangeTo": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "exchangeFromAccount": "Exchange from {account}",
+  "@exchangeFromAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "exchangeModuleOff": "The module “Second currency” is off: turn it on in the settings to change this exchange",
+  "exchangeInArchive": "One of its accounts is in the archive: restore it to make this something else",
+  "exchangeDeleteTitle": "Delete the exchange?",
+  "exchangeUndoText": "The exchange is taken apart, both transactions stay. The other one waits in “Review”, and so does this one if it is large or was decided there.",
+  "cancelledExchange": "The exchange is taken apart, its other transaction waits in “Review”.",
+  "exchangeRateChanged": "Rate changed",
+  "exchangeOtherAnswerText": "The exchange is then taken apart, and its other transaction waits in “Review”.",
+  "feedSecondNote": "Not part of the forecast or “can spend”.",
+  "exchangeLastOn": "last on {day}",
+  "@exchangeLastOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSecondNote": "in the second currency",
+  "entryBetweenCurrencies": "Between two currencies it is an exchange: open “More”, then “Exchange”.",
+  "sourceAccountHidden": "The account of this app is in the second currency, and that module is off. Its notifications are still recorded.",
+  "duplicateExchangeApart": "The exchange of the second record is then taken apart, and its other transaction waits in “Review”.",
+  "rateUnit": "{many} per 1 {one}",
+  "@rateUnit": {
+    "placeholders": {
+      "many": {
+        "type": "String"
+      },
+      "one": {
+        "type": "String"
+      }
+    }
+  },
+  "staleHoldExchange": "It is one side of an exchange. If the bank has cancelled it, the exchange is taken apart, and the other transaction waits in “Review”.",
+  "staleHoldExchangeOff": "It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first."
 }

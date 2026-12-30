@@ -13,6 +13,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../day_text.dart';
+import '../entry/entry_builder.dart';
 import '../plan/payout_form.dart';
 import '../screen_layout.dart';
 import '../settings/threshold_form.dart';
@@ -116,7 +117,7 @@ class _SetupScreenState extends State<SetupScreen> {
       SetupStep.modules => ModulesStep(
         key: ValueKey(step),
         data: data,
-        modules: settings.modules,
+        settings: settings,
         header: header(texts.setupModules, texts.setupModulesText),
         nextStep: nextStep,
         onDone: handleDone,
@@ -137,6 +138,7 @@ class _SetupScreenState extends State<SetupScreen> {
         data: data,
         currency: settings.primaryCurrency!,
         threshold: settings.threshold,
+        second: settings.second,
         header: header(texts.setupThreshold),
         label: texts.continueAction,
         nextStep: nextStep,
@@ -345,10 +347,7 @@ class _Accounts extends StatelessWidget {
                 account: account,
                 balance: balances[account.id]?.available,
                 text: [
-                  switch (account.type) {
-                    AccountType.everyday => texts.accountEverydayNote,
-                    AccountType.savings => texts.accountSavingsNote,
-                  },
+                  accountNote(texts, account),
                   if (balances[account.id] case BalanceView(:final asOf))
                     momentText(context, inTimeZone(asOf, timeZone), now),
                 ].join(', '),

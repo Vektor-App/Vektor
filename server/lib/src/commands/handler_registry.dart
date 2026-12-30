@@ -1,12 +1,15 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../ledger/assignment_service.dart';
 import '../ledger/ingestor.dart';
 import '../ledger/reserve_corrector.dart';
 import '../store/debt_store.dart';
+import '../store/exchange_store.dart';
 import '../store/scoped_db.dart';
 import 'command_handler.dart';
 import 'handlers/accounts.dart';
 import 'handlers/debts.dart';
+import 'handlers/exchange.dart';
 import 'handlers/ledger.dart';
 import 'handlers/payout.dart';
 import 'handlers/plan.dart';
@@ -23,6 +26,7 @@ class HandlerRegistry {
   HandlerRegistry._(Clock clock, RandomSource random, this._statements)
     : _accounts = _Resolving(AccountsHandler(clock, random), clock, random),
       _debts = _Resolving(DebtsHandler(clock, random), clock, random),
+      _exchange = _Resolving(ExchangeHandler(clock, random), clock, random),
       _ledger = _Resolving(_statements, clock, random),
       _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
@@ -34,6 +38,7 @@ class HandlerRegistry {
 
   final CommandHandler _accounts;
   final CommandHandler _debts;
+  final CommandHandler _exchange;
   final CommandHandler _ledger;
   final CommandHandler _payout;
   final PlanHandler _plan;
@@ -57,6 +62,7 @@ class HandlerRegistry {
     RecordDebt() ||
     EditDebtRecord() ||
     DeleteDebtRecord() => _debts,
+    RecordExchange() => _exchange,
     CreateAccount() ||
     ArchiveAccount() ||
     DeleteAccount() ||
@@ -94,21 +100,26 @@ class HandlerRegistry {
 }
 
 /// What these commands change can change what is unknown of a balance, what
-/// closed periods have taken from the reserve, and the debts.
+/// closed periods have taken from the reserve, the debts and the exchanges.
 class _Resolving implements CommandHandler {
-  _Resolving(this._handler, Clock clock, RandomSource random)
-    : _ingestor = Ingestor(clock, random),
-      _reserve = ReserveCorrector(clock, random);
+  _Resolving(this._handler, this._clock, RandomSource random)
+    : _assignments = AssignmentService(_clock, random),
+      _ingestor = Ingestor(_clock, random),
+      _reserve = ReserveCorrector(_clock, random);
 
   final CommandHandler _handler;
+  final Clock _clock;
+  final AssignmentService _assignments;
   final Ingestor _ingestor;
   final ReserveCorrector _reserve;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
     final result = await _handler.handle(db, command);
+    await _assignments.leaveExchanges(db);
     await _ingestor.resolveUnknown(db);
     await followTransactions(db);
+    await followExchanges(db, at: _clock.now());
     await _reserve.correct(db);
 
     return result;

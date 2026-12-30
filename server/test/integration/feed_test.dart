@@ -351,7 +351,7 @@ void main() {
     await expectSuggested();
   });
 
-  test('the second currency is not in the feed', () async {
+  test('the second currency is only among the balances', () async {
     await settings({
       'secondCurrency': 'USD',
       'modules': ['secondCurrency'],
@@ -366,7 +366,10 @@ void main() {
 
     final feed = (await sync()).feed!;
     expect(feed.canSpend.untilPayout.toJson(), _eur(100000));
-    expect(feed.current.balances, hasLength(1));
+    expect([
+      for (final balance in feed.current.balances)
+        '${balance.available.minor} ${balance.available.currency.code}',
+    ], unorderedEquals(['100000 EUR', '700 USD']));
   });
 
   test(

@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../choice_screen.dart';
@@ -49,7 +50,8 @@ class EntryBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: data.allAccounts,
+    // A form stays when its account is hidden meanwhile (UC-24).
+    stream: data.everyAccount,
     builder: (_, all) => FeedDataBuilder(
       data: data,
       timeZone: timeZone,
@@ -86,6 +88,24 @@ class EntryBuilder extends StatelessWidget {
   }
 }
 
+/// `savings, in the second currency`.
+String accountNote(AppLocalizations texts, Account account) => [
+  switch (account.type) {
+    AccountType.everyday => texts.accountEverydayNote,
+    AccountType.savings => texts.accountSavingsNote,
+  },
+  if (!account.isPrimary) texts.accountSecondNote,
+].join(', ');
+
+/// Why the account of an entry in [currency] cannot be used any more.
+String accountGoneText(
+  AppLocalizations texts,
+  Settings? settings,
+  Currency currency,
+) => settings?.hides(currency) ?? false
+    ? texts.moduleOff(texts.secondCurrency)
+    : texts.entryAccountGone;
+
 /// Opens the list of accounts.
 class AccountField extends StatelessWidget {
   const AccountField({
@@ -117,10 +137,7 @@ class AccountField extends StatelessWidget {
           values: byId.keys.toList(),
           selected: value?.id,
           labelOf: (id) => byId[id]!.name,
-          noteOf: (_, id) => switch (byId[id]!.type) {
-            AccountType.everyday => texts.accountEverydayNote,
-            AccountType.savings => texts.accountSavingsNote,
-          },
+          noteOf: (_, id) => accountNote(texts, byId[id]!),
         ),
       ),
     );

@@ -47,7 +47,7 @@ class PaymentsCard extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final today = dayOf(shown.now);
-    final hasAccounts = shown.accounts.isNotEmpty;
+    final hasAccounts = shown.planAccounts.isNotEmpty;
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -58,7 +58,7 @@ class PaymentsCard extends StatelessWidget {
       Widget form([Scope? scope]) => PaymentFormScreen(
         data: data,
         currency: currency,
-        accounts: shown.accounts,
+        accounts: shown.planAccounts,
         today: today,
         feed: shown.feed,
         from: from,

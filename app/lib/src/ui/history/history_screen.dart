@@ -7,6 +7,7 @@ import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
+import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
@@ -16,7 +17,9 @@ import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
+import '../entry/entry_builder.dart';
 import '../entry/entry_screen.dart';
+import '../exchange/exchange_builder.dart';
 import '../feed/balance_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
@@ -64,7 +67,12 @@ class HistoryScreen extends StatelessWidget {
   final Account account;
 
   @override
-  Widget build(BuildContext context) => HistoryBuilder(
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.settings,
+    builder: (_, settings) => _buildHistory(settings.data),
+  );
+
+  Widget _buildHistory(Settings? settings) => HistoryBuilder(
     data: data,
     timeZone: timeZone,
     title: account.name,
@@ -90,6 +98,7 @@ class HistoryScreen extends StatelessWidget {
                   duplicates.data,
                   accounts.data ?? shown.accounts,
                   debts,
+                  settings,
                 ),
               ),
             ),
@@ -109,8 +118,24 @@ class HistoryScreen extends StatelessWidget {
     // Also those of the archive.
     List<Account> accounts,
     DebtsData? debts,
+    Settings? settings,
   ) {
     final texts = AppLocalizations.of(context);
+    final own = account.isPrimary ? currency : settings?.currencyOf(account);
+    if (own == null) {
+      return ScreenLayout(
+        header: BackHeader(title: account.name),
+        children: [AppCard(child: Text(texts.devicesLoading))],
+      );
+    }
+
+    if (settings?.hides(own) ?? false) {
+      return ScreenLayout(
+        header: BackHeader(title: texts.secondCurrency),
+        children: [SecondCurrencyOff(data: data)],
+      );
+    }
+
     void open(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -186,10 +211,7 @@ class HistoryScreen extends StatelessWidget {
         title: account.name,
         subtitle: archived != null
             ? archivedOn(context, archived.archivedAt, shown.now, timeZone)
-            : switch (account.type) {
-                AccountType.everyday => texts.accountEverydayNote,
-                AccountType.savings => texts.accountSavingsNote,
-              },
+            : accountNote(texts, account),
       ),
       if (shown.offlineSince != null) OfflineMark(shown: shown),
       ?joinedNotes(
@@ -291,9 +313,10 @@ class HistoryScreen extends StatelessWidget {
           key: ValueKey(hold.id),
           data: data,
           hold: hold,
-          isOfTransfer: hold.otherSideIn(all) != null,
+          isOfTransfer: hold.isTransfer && hold.otherSideIn(all) != null,
           debt: debts?.linkedTo(hold.id),
-          currency: currency,
+          hasSecond: settings?.hasSecondCurrency ?? true,
+          currency: own,
           today: dayOf(shown.now),
           isOffline: shown.offlineSince != null,
           onOpen: () => handleOpen(hold),
@@ -329,7 +352,7 @@ class HistoryScreen extends StatelessWidget {
               null => null,
               final debt => linkedDebtText(texts, debt),
             },
-            currency: currency,
+            currency: own,
             timeZone: timeZone,
             onOpen: handleOpen,
           ),

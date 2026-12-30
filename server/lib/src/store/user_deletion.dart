@@ -11,6 +11,7 @@ const _deletions = [
     AND (transfer_id IS NOT NULL OR discrepancy_of_snapshot IS NOT NULL)
   ''',
   r'DELETE FROM debt_records WHERE user_id = $1::uuid',
+  r'DELETE FROM exchanges WHERE user_id = $1::uuid',
   r'DELETE FROM counterparties WHERE user_id = $1::uuid',
   r'DELETE FROM covered_expenses WHERE user_id = $1::uuid',
   r'DELETE FROM dismissed_pairs WHERE user_id = $1::uuid',

@@ -323,6 +323,8 @@ class _SourceCard extends StatelessWidget {
     final last = source.lastNotificationAt;
     final isRead = !isGone && !isOff;
     final silentDays = this.silentDays;
+    // It is in the second currency, and that module is off (UC-24).
+    final isHidden = account == null && source.accountId != null;
 
     return AppCard(
       hasRows: true,
@@ -369,7 +371,10 @@ class _SourceCard extends StatelessWidget {
 
                     Text(
                       [
-                        account?.name ?? texts.sourceNoAccount,
+                        account?.name ??
+                            (isHidden
+                                ? texts.secondCurrency
+                                : texts.sourceNoAccount),
                         if (!hasTemplate) texts.sourceNoTemplate,
                       ].join(', '),
                       style: muted,
@@ -379,6 +384,8 @@ class _SourceCard extends StatelessWidget {
 
                 if (isGone)
                   Text(texts.sourceGone, style: textTheme.bodySmall)
+                else if (isHidden)
+                  Text(texts.sourceAccountHidden, style: textTheme.bodySmall)
                 else if (account == null)
                   Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
 

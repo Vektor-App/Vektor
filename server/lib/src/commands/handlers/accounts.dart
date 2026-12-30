@@ -70,6 +70,7 @@ class AccountsHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.notFound);
     }
 
+    await _checkModule(db, id);
     await _checkPlan(db, id);
 
     final state = await StateLoader.load(
@@ -97,6 +98,8 @@ class AccountsHandler implements CommandHandler {
 
     switch (kind) {
       case ArchivedKind.account:
+        await _checkModule(db, id);
+
         if (!await restoreAccount(db, id)) {
           throw const DomainError(DomainErrorCode.notFound);
         }
@@ -181,11 +184,22 @@ class AccountsHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.accountHasTransactions);
     }
 
+    await _checkModule(db, id);
     await _checkPlan(db, id);
 
     await deleteAccount(db, id);
 
     return null;
+  }
+
+  /// An account in the second currency is hidden while its module is off.
+  static Future<void> _checkModule(ScopedDb db, String accountId) async {
+    if (await findAccount(db, accountId) case final account?) {
+      accountCurrency(
+        await loadSettings(db),
+        CurrencyRole.values.byName(account.currencyRole),
+      );
+    }
   }
 
   /// The plan items and the transfer rules on the account have to be moved to

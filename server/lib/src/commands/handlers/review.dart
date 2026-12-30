@@ -46,8 +46,8 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    // Only `RecordDebt` makes one.
-    if (assignment is Debt) {
+    // Only `RecordDebt` and `RecordExchange` make one.
+    if (assignment is Debt || assignment is Exchange) {
       throw DomainError.invalidPayload('payload.assignment');
     }
 
@@ -94,7 +94,8 @@ class ReviewHandler implements CommandHandler {
     await _checkModule(db, old);
 
     if (!AssignmentService.canChange(old) ||
-        await AssignmentService.isDebtInArchive(db, id, old)) {
+        await AssignmentService.isDebtInArchive(db, id, old) ||
+        await AssignmentService.isExchangeInArchive(db, old)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
@@ -107,7 +108,7 @@ class ReviewHandler implements CommandHandler {
   /// is off (UC-24).
   static Future<void> _checkModule(ScopedDb db, Assignment? was) async {
     if (was is Debt && !(await loadSettings(db)).hasDebts) {
-      throw const DomainError(DomainErrorCode.moduleDisabled);
+      throw DomainError.moduleDisabled(Module.debts);
     }
   }
 

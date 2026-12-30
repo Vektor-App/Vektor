@@ -66,6 +66,7 @@ void main() {
               'id': 'card',
               'name': 'Card',
               'type': 'everyday',
+              'currency_role': 'primary',
               'status': 'active',
             },
           ),

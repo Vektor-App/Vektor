@@ -79,8 +79,9 @@ class BalanceEffect extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final lines = <Widget>[];
     final included = <(String, String)>[];
-    // The sides of a transfer between two everyday accounts make nothing.
-    var everyday = 0;
+    // The sides of a transfer between two everyday accounts make nothing. The
+    // second currency is in no spending.
+    Money? everyday;
 
     for (final id in {
       for (final place in was) place.accountId,
@@ -128,12 +129,14 @@ class BalanceEffect extends StatelessWidget {
         ));
       }
 
-      if (becomes.isEmpty && account.type == AccountType.everyday) {
+      if (becomes.isEmpty &&
+          account.isPrimary &&
+          account.type == AccountType.everyday) {
         for (final place in was.where(isIncluded)) {
           final day = dayOf(inTimeZone(place.at, timeZone));
           if (isInClosedPeriod(shown.feed, day)) continue;
 
-          everyday += place.amount.minor;
+          everyday = everyday == null ? place.amount : everyday + place.amount;
         }
       }
     }
@@ -188,10 +191,10 @@ class BalanceEffect extends StatelessWidget {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
-          if (everyday < 0)
+          if (everyday != null && everyday.isNegative)
             Text(
               texts.effectEveryday(
-                moneyText(context, Money(-everyday, was.first.amount.currency)),
+                moneyText(context, Money(-everyday.minor, everyday.currency)),
               ),
             ),
         ],

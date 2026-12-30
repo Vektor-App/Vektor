@@ -91,7 +91,7 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
           records.data ?? const [],
           duplicates.data ?? const [],
           isRunning: isRunning,
-          code: error?.code,
+          error: error,
         ),
       ),
     ),
@@ -102,7 +102,7 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
     List<TransactionRecord> records,
     List<DuplicateItem> duplicates, {
     required bool isRunning,
-    required DomainErrorCode? code,
+    required DomainError? error,
   }) {
     final texts = AppLocalizations.of(context);
     final JoinedRecords(:transaction, :isOffline) = widget;
@@ -184,13 +184,13 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                       ),
                     ],
                     // A lost answer can be here after all.
-                    if (code != null && separated == null)
+                    if (error != null && separated == null)
                       unmergeRefusal(
                             context,
-                            code,
+                            error.code,
                             Money(transaction.minor, widget.currency),
                           ) ??
-                          RefusalBlock(code: code),
+                          RefusalBlock(code: error.code, params: error.params),
                     if (isOffline) ButtonNote(texts.connectionNeeded),
                   ],
                 ),

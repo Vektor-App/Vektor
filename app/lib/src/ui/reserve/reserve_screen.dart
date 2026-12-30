@@ -376,7 +376,7 @@ class _ChangeAccount extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = dayOf(shown.now);
     final accounts = [
-      for (final account in shown.accounts)
+      for (final account in shown.planAccounts)
         if (account.type == AccountType.everyday) account,
     ];
 

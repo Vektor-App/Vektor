@@ -133,6 +133,20 @@ Map<String, Object?> _debtRecord([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+Map<String, Object?> _side([Map<String, Object?> changes = const {}]) => {
+  'accountId': _id,
+  'amount': _money(40000),
+  ...changes,
+};
+
+Map<String, Object?> _exchange([Map<String, Object?> changes = const {}]) =>
+    _command('recordExchange', {
+      'from': _side(),
+      'to': _side({'amount': _money(900000, 'CZK')}),
+      'date': '2026-12-24',
+      ...changes,
+    });
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -167,6 +181,21 @@ void main() {
         'expectedDate': '2027-03-20',
       }),
       _command('deleteDebtRecord', {'recordId': _id}),
+      _exchange(),
+      _exchange({
+        'from': _side({'transactionId': _id}),
+        // The server says that it is needed.
+        'to': {'accountId': _id},
+        'expectStatus': 'waiting',
+      }),
+      _command('editTransaction', {
+        'transactionId': _id,
+        'otherSideId': _id,
+        'amount': _money(-40000),
+        'accountId': _id,
+        'otherAmount': _money(880000, 'CZK'),
+        'otherAccountId': _id,
+      }),
       _command('terminateSession', {'sessionId': _id}),
       _command('editTransaction', {'transactionId': _id}),
       _command('editTransaction', {
@@ -326,6 +355,10 @@ void main() {
         'modules': ['debts', 'secondCurrency', 'sharedExpenses', 'scenarios'],
         'setupStep': 'threshold',
       }),
+      for (final isOn in [true, false])
+        _settings({
+          'module': {'name': 'secondCurrency', 'isOn': isOn},
+        }),
     ]) {
       final command = CommandCodec.decode(json);
 
@@ -779,6 +812,21 @@ void main() {
       (_debt({'expectStatus': 'waiting'}), 'payload.expectStatus'),
       (_debtRecord({'amount': _money(0)}), 'payload.amount'),
       (_debtRecord({'transactionId': _id}), 'payload.transactionId'),
+      (_exchange({'from': null}), 'payload.from'),
+      (
+        _exchange({
+          'to': {'amount': _money(1)},
+        }),
+        'payload.to.accountId',
+      ),
+      (
+        _exchange({
+          'to': _side({'amount': _money(0)}),
+        }),
+        'payload.to.amount',
+      ),
+      (_exchange({'date': '9999-01-01'}), 'payload.date'),
+      (_exchange({'expectStatus': 'waiting'}), 'payload.expectStatus'),
       (_command('deleteAccount', {}), 'payload.accountId'),
       (_command('deleteAccount', {'accountId': 'x'}), 'payload.accountId'),
       (_transaction({'accountId': 'x'}), 'payload.accountId'),
@@ -847,6 +895,19 @@ void main() {
           'modules': ['debts', 'debts'],
         }),
         'payload.modules',
+      ),
+      (
+        _settings({
+          'modules': ['debts'],
+          'module': {'name': 'secondCurrency', 'isOn': true},
+        }),
+        'payload.module',
+      ),
+      (
+        _settings({
+          'module': {'name': 'admin', 'isOn': true},
+        }),
+        'payload.module.name',
       ),
       (_settings({'setupStep': 'unknown'}), 'payload.setupStep'),
     ]) {

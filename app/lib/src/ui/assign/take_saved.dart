@@ -14,7 +14,7 @@ SavingsView? savedFor(AccountTransaction transaction, FeedData shown) =>
     transaction.minor < 0 &&
         !transaction.isTransfer &&
         transaction.kind != TransactionKind.discrepancy &&
-        shown.accounts.any(
+        shown.planAccounts.any(
           (account) =>
               account.id == transaction.accountId &&
               account.type == AccountType.everyday,

@@ -95,6 +95,9 @@ class Counterparties extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class DebtRecords extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Exchanges extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -251,6 +254,7 @@ const _start = (rev: 0, lastSyncAt: null);
     Imports,
     Counterparties,
     DebtRecords,
+    Exchanges,
     FeedCache,
     SyncState,
     DataOwner,
@@ -324,6 +328,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       imports,
       counterparties,
       debtRecords,
+      exchanges,
     ])
       table.actualTableName: table,
   };
@@ -339,7 +344,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

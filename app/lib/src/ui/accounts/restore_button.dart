@@ -88,7 +88,7 @@ class _RestoreButtonState extends State<RestoreButton> with SingleAction {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpace.inline,
           children: [
-            if (code != null) RefusalBlock(code: code),
+            if (code != null) RefusalBlock(code: code, params: error!.params),
             SecondaryButton(
               label: isRunning ? AppLocalizations.of(context).saving : label,
               semanticsLabel: '$label, $name',

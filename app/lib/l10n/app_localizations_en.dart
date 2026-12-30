@@ -2297,7 +2297,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deletePostedSide =>
-      'Only this side is deleted. The other one, which the bank has not posted yet, stays. A large one waits in \"Review\".';
+      'Only this side is deleted. The other one, which the bank has not posted yet, stays. If the amount is large, it waits in \"Review\".';
 
   @override
   String get cancelFirst => 'First cancel the assignment.';

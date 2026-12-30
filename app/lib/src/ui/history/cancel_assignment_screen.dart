@@ -10,6 +10,7 @@ import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
+import '../entry/closed_period.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
@@ -58,8 +59,12 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
   /// the new data.
   PayoutData? _sent;
 
+  /// The answer to it can be lost.
+  var _wasSent = false;
+
   Future<void> _send(Command command, PayoutData shown) async {
     _sent = shown;
+    _wasSent = true;
 
     try {
       await widget.data.submit(command);
@@ -67,6 +72,31 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       if (mounted) setState(() => _sent = null);
       rethrow;
     }
+  }
+
+  /// By this screen, for the one under it.
+  String _whatChanged(BuildContext context, List<PlanItem> items) {
+    final texts = AppLocalizations.of(context);
+    final assignment = widget.assignment;
+
+    return [
+      if (assignment case ToSavings(:final splits))
+        for (final Split(:target, :amount) in splits)
+          texts.cancelledSaved(
+            moneyText(context, amount),
+            targetName(texts, items, target),
+          ),
+      ?switch (assignment) {
+        PaymentPaid(:final itemId) => texts.cancelledPayment(
+          potName(texts, items, itemId),
+        ),
+        EventSpend(:final itemId) => texts.cancelledEvent(
+          potName(texts, items, itemId),
+        ),
+        PeopleUnexpected() => texts.cancelledPeople,
+        _ => null,
+      },
+    ].join(' ');
   }
 
   @override
@@ -102,15 +132,23 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         transferOf(transfers, transaction)?.assignment ??
         transaction.assignment;
     if (jsonEncode(now?.toJson()) != jsonEncode(assignment.toJson())) {
+      final isCancelled = _wasSent && (now == null || now is OwnTransfer);
+      final changed = _whatChanged(context, items);
+
       return ScreenLayout(
-        header: BackHeader(title: texts.assignCancelTitle),
+        header: BackHeader(
+          title: texts.assignCancelTitle,
+          onBack: isCancelled ? () => Navigator.of(context).pop(changed) : null,
+        ),
         children: [
           Semantics(
             liveRegion: true,
             child: WarningBlock(
               tone: Tone.info,
-              title: texts.assignCancelChanged,
-              text: texts.assignCancelChangedText,
+              title: isCancelled
+                  ? texts.assignCancelled
+                  : texts.assignCancelChanged,
+              text: isCancelled ? changed : texts.assignCancelChangedText,
             ),
           ),
         ],
@@ -152,31 +190,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       runningLabel: texts.saving,
       finalRefusal: (error) =>
           unassignRefusal(context, widget.data, shown.feed?.savings, error),
-      onDone: () => Navigator.of(context).pop(
-        [
-          for (final (:amount, :target) in switch (assignment) {
-            ToSavings(:final splits) => [
-              for (final Split(:target, :amount) in splits)
-                (amount: amount, target: target),
-            ],
-            _ => const <({Money amount, SavingsTarget target})>[],
-          })
-            texts.cancelledSaved(
-              moneyText(context, amount),
-              targetName(texts, items, target),
-            ),
-          ?switch (assignment) {
-            PaymentPaid(:final itemId) => texts.cancelledPayment(
-              potName(texts, items, itemId),
-            ),
-            EventSpend(:final itemId) => texts.cancelledEvent(
-              potName(texts, items, itemId),
-            ),
-            PeopleUnexpected() => texts.cancelledPeople,
-            _ => null,
-          },
-        ].join(' '),
-      ),
+      onDone: () => Navigator.of(context).pop(_whatChanged(context, items)),
       secondary: ({required mayBeApplied}) => TextButton(
         onPressed: mayBeApplied ? null : () => Navigator.of(context).pop(),
         child: Text(texts.withdrawalLeave),
@@ -222,6 +236,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             becomes: const [],
             effect: effect,
           ),
+          if (effect.correctsReserve)
+            const ClosedPeriodNote(correctsReserve: true),
           Text(
             otherSide == null
                 ? texts.assignCancelStays

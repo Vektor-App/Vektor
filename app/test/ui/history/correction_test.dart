@@ -613,7 +613,7 @@ void main() {
         'Pillow',
         '+100.00',
         'Only this side is deleted. The other one, which the bank has not '
-            'posted yet, stays. A large one waits in "Review".',
+            'posted yet, stays. If the amount is large, it waits in "Review".',
         '1,000.00',
       ),
     ]) {

@@ -1579,7 +1579,7 @@
   },
   "deleteHold": "It will count as cancelled by the bank.",
   "deleteHoldSide": "Only this side is deleted, as cancelled by the bank. The other one stays and waits in \"Review\".",
-  "deletePostedSide": "Only this side is deleted. The other one, which the bank has not posted yet, stays. A large one waits in \"Review\".",
+  "deletePostedSide": "Only this side is deleted. The other one, which the bank has not posted yet, stays. If the amount is large, it waits in \"Review\".",
   "cancelFirst": "First cancel the assignment.",
   "giveBackFirst": "First put the money back into the savings.",
   "deleteSavedTitle": "This transfer has changed your savings",

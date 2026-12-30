@@ -3715,7 +3715,7 @@ abstract class AppLocalizations {
   /// No description provided for @deletePostedSide.
   ///
   /// In en, this message translates to:
-  /// **'Only this side is deleted. The other one, which the bank has not posted yet, stays. A large one waits in \"Review\".'**
+  /// **'Only this side is deleted. The other one, which the bank has not posted yet, stays. If the amount is large, it waits in \"Review\".'**
   String get deletePostedSide;
 
   /// No description provided for @cancelFirst.

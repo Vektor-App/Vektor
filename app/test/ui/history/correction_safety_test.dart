@@ -607,6 +607,45 @@ void main() {
       expect(find.byType(BecameText), findsNothing);
     });
 
+    testApp(
+      'of an expense for people of a closed period corrects the reserve',
+      (tester, app) async {
+        final (:card, cash: _, savings: _) = await openFeed(app);
+        app.server.addTransaction(
+          card,
+          -3000,
+          at: '2026-12-10T10:00:00.000Z',
+          on: '2026-12-10',
+          columns: {'assignment': _people.toJson()},
+        );
+        await openPage(app, '-30.00');
+        await app.tap(find.text('Cancel assignment'));
+        await app.waitFor(find.byType(CancelAssignmentScreen));
+
+        await app.waitFor(find.text(_reserveNow));
+      },
+    );
+
+    testApp('whose answer was lost says that it is done', (tester, app) async {
+      final ids = await openPlan(app);
+      addSaved(app, ids, savedFor(ids));
+      await openPage(app, '-100.00');
+      await app.tap(find.text('Cancel assignment'));
+      await app.waitFor(find.byType(CancelAssignmentScreen));
+      await tester.pumpAndSettle();
+      app.server.losesAnswerTo = _command;
+      await app.submit();
+
+      await app.waitFor(find.text('The assignment is cancelled'));
+      expect(find.text('100.00 is taken out of “Trip”.'), findsOneWidget);
+      expect(find.text('It is something else now'), findsNothing);
+
+      await app.tap(find.byTooltip('Back'));
+      await app.waitFor(
+        find.textContaining('It is just a transfer between your accounts now'),
+      );
+    });
+
     testApp('of what another device has changed says so', (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);
       final id = app.server.addTransaction(

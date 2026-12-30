@@ -44,7 +44,8 @@ class ScreenLayout extends StatelessWidget {
   final bool isHeld;
 
   /// Those of [actions] that are under the [keyboardAction]. While the user types
-  /// they are at the end of the screen: the content needs the room.
+  /// they are at the end of the screen: the content needs the room. When they
+  /// take more than a half of the screen, they scroll by themselves.
   final List<Widget> heldActions;
 
   /// The second column. Only from [twoColumnsFrom].
@@ -58,10 +59,11 @@ class ScreenLayout extends StatelessWidget {
     bool hasRoom(double min) =>
         (isHeld || keyboard > 0) &&
         height >= MediaQuery.textScalerOf(context).scale(min);
+    final holdsOthers = heldActions.isNotEmpty && keyboard == 0 && hasRoom(140);
     final held = [
       if (hasRoom(180)) ?keyboardNote,
       if (hasRoom(140)) ?keyboardAction,
-      if (keyboard == 0 && hasRoom(280)) ...heldActions,
+      if (holdsOthers) ...heldActions,
     ];
     final rest = [
       for (final action in actions)
@@ -107,7 +109,19 @@ class ScreenLayout extends StatelessWidget {
             ),
             // On the web a touch outside the field closes the keyboard:
             // the button would move away from under the finger.
-            child: TextFieldTapRegion(child: _Blocks(held)),
+            child: TextFieldTapRegion(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: holdsOthers
+                      ? height / 2 - 2 * AppSpace.inline
+                      : double.infinity,
+                ),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: _Blocks(held),
+                ),
+              ),
+            ),
           ),
       ],
     );

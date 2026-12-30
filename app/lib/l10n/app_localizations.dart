@@ -12249,12 +12249,6 @@ abstract class AppLocalizations {
   /// **'Large in the second currency'**
   String get secondThreshold;
 
-  /// No description provided for @thresholdSecondFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'In the second currency, from'**
-  String get thresholdSecondFrom;
-
   /// No description provided for @modulesSecondCurrencyText.
   ///
   /// In en, this message translates to:

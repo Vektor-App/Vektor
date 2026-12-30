@@ -112,7 +112,7 @@ class _ThresholdFormState extends State<ThresholdForm> {
         if (widget.second case (:final currency, threshold: _))
           AppCard(
             child: AmountField(
-              label: texts.thresholdSecondFrom,
+              label: currencyLabel(texts.secondThreshold, currency),
               controller: _second,
               currency: currency,
               textInputAction: TextInputAction.done,

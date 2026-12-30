@@ -68,7 +68,7 @@ class RecordSummary extends StatelessWidget {
                   style: textTheme.bodyLarge!,
                 ),
                 Text(
-                  '${account?.name ?? texts.transactionNoAccount} · '
+                  '${accountNameIn(texts, account, amount.currency)} · '
                   '${transactionMomentText(context, transaction, now, timeZone)}',
                   style: note,
                 ),

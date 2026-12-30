@@ -10,6 +10,7 @@ import '../amount_field.dart';
 import '../choice_screen.dart';
 import '../in_language.dart';
 import '../labeled_field.dart';
+import '../money_text.dart';
 import '../theme.dart';
 
 /// What a [CurrencyField] holds. Its owner disposes it.
@@ -164,7 +165,9 @@ class CurrencyField extends StatelessWidget {
         ),
         if (choice.needsThreshold)
           AmountField(
-            label: isSecond ? texts.secondThreshold : texts.threshold,
+            label: isSecond
+                ? currencyLabel(texts.secondThreshold, currency!)
+                : texts.threshold,
             controller: choice._threshold,
             currency: currency!,
             error: errorOf('thresholds'),

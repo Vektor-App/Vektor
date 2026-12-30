@@ -11,6 +11,7 @@ import '../command_form.dart';
 import '../exchange/exchange_builder.dart';
 import '../labeled_field.dart';
 import '../leave_form_screen.dart';
+import '../money_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -111,7 +112,9 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
       builder: (errorOf, submit) => [
         SunBlock(
           child: AmountField(
-            label: texts.accountBalance,
+            label: _isSecond
+                ? currencyLabel(texts.accountBalance, currency)
+                : texts.accountBalance,
             controller: _balance,
             currency: currency,
             isLarge: true,

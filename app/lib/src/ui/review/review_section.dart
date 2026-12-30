@@ -595,6 +595,10 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 return DecidedCard(
                   transaction: transaction,
                   currency: currency,
+                  showsCode: settings.showsCode(
+                    currency,
+                    purpose ?? transaction.assignment,
+                  ),
                   choice: choice,
                   isLast: isLast,
                   isRunning: isRunning && isUndo,

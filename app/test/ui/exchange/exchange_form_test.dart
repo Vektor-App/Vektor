@@ -154,7 +154,7 @@ void main() {
     await app.waitFor(find.byType(AccountFormScreen));
     await app.settle();
     await tester.enterText(app.field('Name'), 'Crowns');
-    await tester.enterText(app.field('On it right now'), '2000');
+    await tester.enterText(app.field('On it right now, CZK'), '2000');
     await tester.pump();
     await app.submit();
 

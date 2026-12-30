@@ -123,7 +123,7 @@ void main() {
       await app.waitFor(find.text('Add an account'));
       await openForm(app, 'Add an account');
       await app.tester.enterText(app.field('Name'), 'Crowns');
-      await app.tester.enterText(app.field('On it right now'), '9000');
+      await app.tester.enterText(app.field('On it right now, CZK'), '9000');
     },
     ('the first answer in the second currency', 'assign'): (app) async {
       await openExpense(app, isWaiting: true);
@@ -139,7 +139,7 @@ void main() {
     ('a corrected transaction', 'editTransaction'): (app) async {
       await openExpense(app);
       await openForm(app, 'Edit');
-      await app.tester.enterText(app.field('Amount'), '310');
+      await app.tester.enterText(app.field('Amount, CZK'), '310');
     },
     ('a deleted transaction', 'deleteTransaction'): (app) async {
       await openExpense(app);

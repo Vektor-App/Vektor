@@ -7612,9 +7612,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get secondThreshold => 'Крупная трата во второй валюте';
 
   @override
-  String get thresholdSecondFrom => 'Во второй валюте от';
-
-  @override
   String get modulesSecondCurrencyText => 'Отдельные счета и обмен';
 
   @override

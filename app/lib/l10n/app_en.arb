@@ -5361,7 +5361,6 @@
   "secondCurrencyHint": "Its accounts are kept apart and never converted. It cannot be changed after the first account in it.",
   "secondCurrencyFixed": "there is already an account in it",
   "secondThreshold": "Large in the second currency",
-  "thresholdSecondFrom": "In the second currency, from",
   "modulesSecondCurrencyText": "Separate accounts and exchange",
   "moduleOffRefusal": "This module is off",
   "exchange": "Exchange",

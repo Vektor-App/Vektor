@@ -384,6 +384,7 @@ class _EntryScreenState extends State<EntryScreen> {
       chosen: _account,
       builder: (context, shown, account, {required isGone}) {
         final currency = settings?.currencyOf(account) ?? widget.currency;
+        final showsCode = settings?.showsCode(currency, null) ?? false;
         final goneText = accountGoneText(texts, settings, currency);
         final now = shown.now;
         final moment = _moment ?? now;
@@ -607,7 +608,9 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             SunBlock(
               child: AmountField(
-                label: texts.entryAmount,
+                label: showsCode
+                    ? currencyLabel(texts.entryAmount, currency)
+                    : texts.entryAmount,
                 controller: _amount,
                 currency: currency,
                 isLarge: true,

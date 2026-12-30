@@ -7619,9 +7619,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secondThreshold => 'Large in the second currency';
 
   @override
-  String get thresholdSecondFrom => 'In the second currency, from';
-
-  @override
   String get modulesSecondCurrencyText => 'Separate accounts and exchange';
 
   @override

@@ -235,7 +235,7 @@ void main() {
 
       await enter(tester, {
         'From this amount': '200',
-        'In the second currency, from': '5000',
+        'Large in the second currency, CZK': '5000',
       });
       await submit(tester);
       await waitFor(tester, find.text('When and how much?'));

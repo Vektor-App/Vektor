@@ -440,7 +440,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ] else
               SunBlock(
                 child: AmountField(
-                  label: texts.entryAmount,
+                  label: account.isPrimary
+                      ? texts.entryAmount
+                      : currencyLabel(texts.entryAmount, currency),
                   controller: _amount,
                   currency: currency,
                   isLarge: true,

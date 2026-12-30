@@ -43,7 +43,7 @@ void main() {
     await tester.enterText(field('Search'), 'czk');
     await tester.pumpAndSettle();
     await tap(find.text('CZK Kč'));
-    await tester.enterText(field('Large in the second currency'), '5000');
+    await tester.enterText(field('Large in the second currency, CZK'), '5000');
     await tester.pumpAndSettle();
     await tap(find.byType(FilledButton));
     await waitFor(tester, find.text('CZK Kč'));
@@ -53,7 +53,7 @@ void main() {
     await tap(find.text('Add an account'));
     await waitFor(tester, find.text('New account'));
     await tester.enterText(field('Name'), 'Crowns');
-    await tester.enterText(field('On it right now'), '2000');
+    await tester.enterText(field('On it right now, CZK'), '2000');
     await tester.pumpAndSettle();
     await tap(find.byType(FilledButton));
 

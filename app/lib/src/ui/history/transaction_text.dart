@@ -9,6 +9,7 @@ import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
+import '../money_text.dart';
 
 /// Where it was, else what it is. [otherAccount] is of the other side of a
 /// transfer, [purpose] of the transfer that the [transaction] is a side of.
@@ -55,6 +56,18 @@ String? otherAccountName(
 
   return accounts.where((account) => account.id == id).firstOrNull?.name;
 }
+
+/// The name of [account] with an amount in its [currency], and the code of that
+/// when it is the second one (UC-21).
+String accountNameIn(
+  AppLocalizations texts,
+  Account? account,
+  Currency currency,
+) => switch (account) {
+  null => texts.transactionNoAccount,
+  Account(isPrimary: true, :final name) => name,
+  Account(:final name) => currencyLabel(name, currency),
+};
 
 /// The names of the accounts of a transfer with both sides.
 ({String from, String to}) routeOf(

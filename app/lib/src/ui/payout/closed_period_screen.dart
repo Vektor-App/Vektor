@@ -170,11 +170,16 @@ class ClosedPeriodScreen extends StatelessWidget {
         ExchangesDataBuilder(
           data: data,
           timeZone: timeZone,
-          builder: (_, exchanges) => exchanges == null
-              ? const SizedBox.shrink()
-              : ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
+          builder: (_, exchanges) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.betweenCards,
+            children: [
+              if (exchanges != null && exchanges.hasAny(fact.isIn))
+                ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
+              ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
+            ],
+          ),
         ),
-        ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
       ],
     );
   }

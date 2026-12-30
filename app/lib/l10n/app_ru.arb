@@ -2023,7 +2023,6 @@
   "secondCurrencyHint": "Счета в ней ведутся отдельно и не пересчитываются. После первого счёта в ней её не изменить.",
   "secondCurrencyFixed": "в ней уже есть счёт",
   "secondThreshold": "Крупная трата во второй валюте",
-  "thresholdSecondFrom": "Во второй валюте от",
   "modulesSecondCurrencyText": "Отдельные счета и обмен",
   "moduleOffRefusal": "Этот модуль выключен",
   "exchange": "Обмен",

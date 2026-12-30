@@ -25,6 +25,7 @@ class DecidedCard extends StatelessWidget {
     required this.isRunning,
     required this.onUndo,
     required this.today,
+    this.showsCode = false,
     this.transfer,
     this.what,
     this.byReserve,
@@ -41,6 +42,9 @@ class DecidedCard extends StatelessWidget {
 
   /// Of the account.
   final Currency currency;
+
+  /// Of the [currency], see `Settings.showsCode`.
+  final bool showsCode;
 
   /// Of the user. What the transaction is can be another decision, made before.
   final Assignment choice;
@@ -88,7 +92,11 @@ class DecidedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final amount = signedText(context, Money(transaction.minor, currency));
+    final amount = signedText(
+      context,
+      Money(transaction.minor, currency),
+      showsCode: showsCode,
+    );
     final purpose = transfer?.assignment;
     final now =
         purpose ??

@@ -279,8 +279,11 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
                 ),
                 for (final one in candidates)
                   ChoiceOption(
-                    label:
-                        '${signedText(context, Money(one.minor, currency))}\u00A0${currency.code}',
+                    label: signedText(
+                      context,
+                      Money(one.minor, currency),
+                      showsCode: true,
+                    ),
                     note: [
                       accountName(texts, accounts, one.accountId),
                       transactionMomentText(

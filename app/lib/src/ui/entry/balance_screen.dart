@@ -103,6 +103,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
         builder: (context, shown, account, {required isGone}) {
           final currency =
               settings.data?.currencyOf(account) ?? widget.currency;
+          final showsCode = settings.data?.showsCode(currency, null) ?? false;
           final threshold = settings.data?.thresholdIn(currency);
           final counted = _counted(shown.feed, account.id);
           final amount = AmountField.parse(
@@ -161,7 +162,9 @@ class _BalanceScreenState extends State<BalanceScreen> {
             builder: (_, submit) => [
               SunBlock(
                 child: AmountField(
-                  label: texts.balanceNow,
+                  label: showsCode
+                      ? currencyLabel(texts.balanceNow, currency)
+                      : texts.balanceNow,
                   controller: _amount,
                   currency: currency,
                   isLarge: true,

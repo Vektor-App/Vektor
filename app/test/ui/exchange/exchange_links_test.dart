@@ -283,7 +283,7 @@ void main() {
     expect(find.text('22.5'), findsOneWidget);
 
     await app.submit();
-    await app.waitFor(find.text('-400.00: exchange'));
+    await app.waitFor(find.text('-400.00\u00A0EUR: exchange'));
     expect(app.lastPayload, {
       'from': {
         'accountId': money.card,
@@ -329,7 +329,7 @@ void main() {
     await tester.pump();
     expect(find.text('22.5'), findsOneWidget);
     await app.submit();
-    await app.waitFor(find.text('+9,000.00: exchange'));
+    await app.waitFor(find.text('+9,000.00\u00A0CZK: exchange'));
     expect(
       app.lastPayload,
       containsPair('from', {

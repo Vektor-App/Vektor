@@ -235,8 +235,7 @@ List<Widget> exchangeLines(
   ];
 }
 
-/// Of a period, without the accounts. Nothing when there was no exchange, or
-/// while the module is off.
+/// Of a period, without the accounts. Only when it [ExchangesData.hasAny].
 class ExchangesCard extends StatelessWidget {
   const ExchangesCard({required this.exchanges, required this.isIn, super.key});
 
@@ -247,7 +246,6 @@ class ExchangesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-    if (!exchanges.hasAny(isIn)) return const SizedBox.shrink();
 
     return AppCard(
       child: Column(

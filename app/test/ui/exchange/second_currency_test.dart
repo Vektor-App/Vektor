@@ -286,17 +286,17 @@ void main() {
     await app.waitFor(find.byType(BalanceScreen));
     await app.settle();
     // 300 is large for the euros only.
-    await tester.enterText(app.field('In the account now'), '1700');
+    await tester.enterText(app.field('In the account now, CZK'), '1700');
     await tester.pump();
     expect(find.textContaining('at or above your threshold'), findsNothing);
     expect(find.textContaining('everyday'), findsNothing);
-    await tester.enterText(app.field('In the account now'), '8000');
+    await tester.enterText(app.field('In the account now, CZK'), '8000');
     await tester.pump();
     expect(
       find.textContaining('at or above your threshold of 5,000.00'),
       findsOneWidget,
     );
-    await tester.enterText(app.field('In the account now'), '1700');
+    await tester.enterText(app.field('In the account now, CZK'), '1700');
     await tester.pump();
     await app.submit();
     await app.waitUntil(() => app.server.applied.isNotEmpty);
@@ -382,7 +382,10 @@ void main() {
       await app.tap(find.textContaining('CZK').last);
       await tester.pumpAndSettle();
       expect(app.canSubmit, isFalse);
-      await tester.enterText(app.field('Large in the second currency'), '5000');
+      await tester.enterText(
+        app.field('Large in the second currency, CZK'),
+        '5000',
+      );
       await tester.pump();
       await app.submit();
       await app.waitUntil(() => find.byType(CurrencyScreen).evaluate().isEmpty);

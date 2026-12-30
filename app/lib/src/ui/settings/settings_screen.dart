@@ -151,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       Entry(
-                        title: texts.secondThreshold,
+                        title: currencyLabel(texts.secondThreshold, currency),
                         value: second == null
                             ? texts.choose
                             : moneyText(context, second),

@@ -253,7 +253,7 @@ void main() {
           return;
         }
 
-        await app.waitFor(find.text('This transaction cannot be deleted'));
+        await app.waitFor(find.text('It cannot be deleted: it is a payout'));
         expect(find.text('Correct the amount'), findsOneWidget);
         expect(find.text('Replace the transaction'), findsOneWidget);
       },

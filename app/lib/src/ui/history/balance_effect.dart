@@ -50,7 +50,8 @@ class BalanceEffect extends StatelessWidget {
     required this.timeZone,
     required this.was,
     required this.becomes,
-    this.effect = noEffect,
+    this.effect = const CorrectionEffect(),
+    this.title,
     super.key,
   });
 
@@ -68,13 +69,17 @@ class BalanceEffect extends StatelessWidget {
   /// Besides the balances.
   final CorrectionEffect effect;
 
+  /// "What will change" by default.
+  final String? title;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final lines = <Widget>[];
     final included = <(String, String)>[];
-    final notes = [...effect.notes];
+    // The sides of a transfer between two everyday accounts make nothing.
+    var everyday = 0;
 
     for (final id in {
       for (final place in was) place.accountId,
@@ -125,18 +130,9 @@ class BalanceEffect extends StatelessWidget {
       if (becomes.isEmpty && account.type == AccountType.everyday) {
         for (final place in was.where(isIncluded)) {
           final day = dayOf(inTimeZone(place.at, timeZone));
-          if (!place.amount.isNegative || isInClosedPeriod(shown.feed, day)) {
-            continue;
-          }
+          if (isInClosedPeriod(shown.feed, day)) continue;
 
-          notes.add(
-            texts.effectEveryday(
-              moneyText(
-                context,
-                Money(-place.amount.minor, place.amount.currency),
-              ),
-            ),
-          );
+          everyday += place.amount.minor;
         }
       }
     }
@@ -147,7 +143,7 @@ class BalanceEffect extends StatelessWidget {
       lines.add(_line(context, label, was, became));
     }
 
-    if (lines.isEmpty && notes.isEmpty) return const SizedBox.shrink();
+    if (lines.isEmpty && effect.notes.isEmpty) return const SizedBox.shrink();
 
     return AppCard(
       child: Column(
@@ -156,10 +152,13 @@ class BalanceEffect extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(texts.transactionEffect, style: textTheme.titleMedium),
+            child: Text(
+              title ?? texts.transactionEffect,
+              style: textTheme.titleMedium,
+            ),
           ),
           ...lines,
-          for (final note in notes) Text(note),
+          for (final note in effect.notes) Text(note),
           if (included.isNotEmpty)
             Text(
               switch (included) {
@@ -181,6 +180,12 @@ class BalanceEffect extends StatelessWidget {
               },
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          if (everyday < 0)
+            Text(
+              texts.effectEveryday(
+                moneyText(context, Money(-everyday, was.first.amount.currency)),
               ),
             ),
         ],

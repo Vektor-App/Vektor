@@ -9,6 +9,7 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/contrast.dart';
 import '../entry/entry_support.dart';
+import 'history_support.dart';
 
 void main() {
   /// The history of the card with a hold of 40.00 made on [day].
@@ -122,6 +123,43 @@ void main() {
         find.textContaining('becomes unpaid again'),
         isPaid ? findsOneWidget : findsNothing,
       );
+    });
+  }
+
+  for (final isSaved in [false, true]) {
+    testApp('one side of a transfer goes alone, with savings not: $isSaved', (
+      tester,
+      app,
+    ) async {
+      final ids = await openPlan(app);
+      final (from, to) = addSaved(
+        app,
+        ids,
+        isSaved ? savedFor(ids) : const OwnTransfer(),
+        debit: {
+          'status': 'hold',
+          'occurred_on': '2026-12-09',
+          'occurred_at': '2026-12-09T10:00:00.000Z',
+        },
+      );
+      await app.tap(find.text('Card'));
+      await app.waitFor(find.byType(StaleHoldCard));
+      await app.settle();
+      expect(
+        find.textContaining('only this side goes, the other one stays'),
+        findsOneWidget,
+      );
+
+      await app.tap(find.text('Cancelled by the bank'));
+
+      if (isSaved) {
+        await app.waitFor(find.textContaining('a payout or savings. Open it'));
+        expect(app.server.transactions[from]!['status'], 'hold');
+      } else {
+        await app.waitFor(find.text('-100.00: cancelled by the bank'));
+        expect(app.server.transactions[from]!['status'], 'cancelled');
+        expect(app.server.transactions[to]!['transfer_id'], isNull);
+      }
     });
   }
 

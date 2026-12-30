@@ -12,6 +12,7 @@ import '../assign/assign_screen.dart';
 import '../assign/assign_subject.dart';
 import '../assign/taken_card.dart';
 import '../day_text.dart';
+import '../done_message.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
@@ -82,8 +83,8 @@ class TransactionScreen extends StatelessWidget {
     AccountTransaction transaction,
     AccountTransaction? otherSide,
   ) async {
-    final navigator = Navigator.of(context);
-    final isDeleted = await navigator.push(
+    final texts = AppLocalizations.of(context);
+    final isDeleted = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
         builder: (_) => DeleteTransactionScreen(
           data: data,
@@ -96,7 +97,9 @@ class TransactionScreen extends StatelessWidget {
     );
 
     // There is nothing to show here any more.
-    if (isDeleted == true && context.mounted) navigator.pop();
+    if (isDeleted == true && context.mounted) {
+      closeWith(context, texts.transactionDeleted);
+    }
   }
 
   void _handleReplace(BuildContext context) => Navigator.of(context).push(
@@ -175,6 +178,8 @@ class TransactionScreen extends StatelessWidget {
                   _ => null,
                 };
                 final isPayout = transaction.assignment is Payout;
+                final sidesAreHeld =
+                    transaction.isHold || (otherSide?.isHold ?? false);
                 final isOpenPayout =
                     payoutPeriod != null && payoutPeriod.end == null;
                 final lock = isClosed
@@ -194,8 +199,10 @@ class TransactionScreen extends StatelessWidget {
                     ? null
                     : (
                         texts.transferLocked,
-                        transaction.isHold || (otherSide?.isHold ?? false)
+                        transaction.isHold && otherSide == null
                             ? texts.correctLockedHold
+                            : sidesAreHeld
+                            ? texts.correctLockedHoldSide
                             : texts.correctLockedUnknown,
                       );
 
@@ -241,6 +248,7 @@ class TransactionScreen extends StatelessWidget {
                       timeZone: timeZone,
                     ),
                     _Facts(
+                      data: data,
                       transaction: transaction,
                       purpose: purpose,
                       otherSide: otherSide,
@@ -346,6 +354,7 @@ class TransactionScreen extends StatelessWidget {
                         transaction: transaction,
                         transfer: transfer,
                         currency: currency,
+                        timeZone: timeZone,
                         savings: shown.feed?.savings,
                         wasInReview: wasInReview,
                         isWaiting:
@@ -362,11 +371,7 @@ class TransactionScreen extends StatelessWidget {
                         isOffline: shown.offlineSince != null,
                       ),
                     if (lock case (final title, final text))
-                      WarningBlock(
-                        tone: isOpenPayout ? Tone.bad : Tone.info,
-                        title: title,
-                        text: text,
-                      ),
+                      WarningBlock(tone: Tone.info, title: title, text: text),
                     StreamBuilder(
                       stream: data.transactionChanges,
                       builder: (_, changes) => _History(
@@ -496,6 +501,7 @@ String _nameOf(AppLocalizations texts, List<Account> accounts, String id) =>
 
 class _Facts extends StatelessWidget {
   const _Facts({
+    required this.data,
     required this.transaction,
     required this.purpose,
     required this.otherSide,
@@ -504,6 +510,7 @@ class _Facts extends StatelessWidget {
     required this.now,
   });
 
+  final UserData data;
   final AccountTransaction transaction;
 
   /// Of its transfer.
@@ -521,7 +528,12 @@ class _Facts extends StatelessWidget {
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.planItems,
+    builder: (context, items) => _build(context, items.data ?? const []),
+  );
+
+  Widget _build(BuildContext context, List<PlanItem> items) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final kind = transaction.isWaiting
@@ -539,7 +551,23 @@ class _Facts extends StatelessWidget {
         spacing: AppSpace.betweenCards,
         children: [
           for (final (label, value) in [
-            (texts.entryKind, kind),
+            (
+              texts.entryKind,
+              switch (transaction.assignment) {
+                PaymentPaid(:final itemId) || EventSpend(:final itemId)
+                    when items.isNotEmpty =>
+                  '$kind: ${potName(texts, items, itemId)}',
+                _ => kind,
+              },
+            ),
+            if (purpose case ToSavings(:final splits))
+              for (final split in splits)
+                (
+                  texts.transactionSavedIn(
+                    targetName(texts, items, split.target),
+                  ),
+                  moneyText(context, split.amount),
+                ),
             (texts.transactionSource, sourcesText(texts, transaction.sources)),
             if (covered case CoveredExpense(:final byLine, :final byReserve)
                 when byLine.minor > 0 || byReserve.minor > 0)

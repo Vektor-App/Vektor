@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/account.dart';
 import 'package:vektor_app/src/local/account_transaction.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
+import 'package:vektor_app/src/ui/history/cancel_assignment_screen.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
@@ -30,7 +31,26 @@ void main() {
       final server = app.server;
       final (set, setCredit) = addSaved(app, ids, savedFor(ids, 60, 40));
       final (own, _) = addSaved(app, ids, savedFor(ids, 30), minor: 3000);
+      final (used, _) = addSaved(
+        app,
+        ids,
+        ToSavings([
+          Split(SavingsTarget.goal(ids.bike), euros(500)),
+        ], from: MoneyOrigin.own),
+        minor: 50000,
+      );
+      final spent = server.addTransaction(ids.savings, -45000);
+      server
+        ..addTransfer(spent, FromGoal(ids.bike))
+        ..take(spent, FromGoal(ids.bike));
       final (held, _) = addSaved(
+        app,
+        ids,
+        const OwnTransfer(),
+        minor: 2500,
+        debit: {'status': 'hold'},
+      );
+      final (heldSaved, _) = addSaved(
         app,
         ids,
         savedFor(ids, 20),
@@ -101,6 +121,15 @@ void main() {
         transaction: one(id),
         otherSide: one(id).otherSideIn(all),
       );
+      Widget cancel(String id) => CancelAssignmentScreen(
+        data: data,
+        currency: eur,
+        timeZone: _zone,
+        transaction: one(id),
+        assignment: Assignment.fromJson(
+          server.transfers[one(id).transferId]!['assignment'],
+        ),
+      );
       Widget page(String id) =>
           TransactionScreen(data: data, currency: eur, timeZone: _zone, id: id);
       Widget history(String id) => HistoryScreen(
@@ -120,6 +149,10 @@ void main() {
         ('deletion of a transfer', delete(set), null),
         ('deletion of a hold', delete(held), null),
         ('deletion of a merged one', delete(merged), null),
+        ('deletion of a hold with savings', delete(heldSaved), null),
+        ('deletion of what is spent', delete(used), null),
+        ('cancellation', cancel(set), null),
+        ('cancellation of what is spent', cancel(used), null),
         ('page of a payout', page(inflow), null),
         ('page of a hold', page(held), null),
         ('page of one for people', page(line), null),

@@ -740,11 +740,17 @@ class FakeServer {
       if (SavingsTarget.fromJson(event['target']) == target)
         event['amount']! as int,
     for (final transfer in transfers.values)
-      if (transfer['assignment'] case final json?)
+      if (transfer['assignment'] case final json? when !_isDeleted(transfer))
         if (Assignment.fromJson(json) case ToSavings(:final splits))
           for (final split in splits)
             if (split.target == target) split.amount.minor,
   ].fold(0, (sum, amount) => sum + amount);
+
+  /// Its row stays with the deleted sides.
+  bool _isDeleted(Map<String, Object?> transfer) => [
+    transactions[transfer['debit_tx']],
+    transactions[transfer['credit_tx']],
+  ].nonNulls.every((side) => side['deleted_at'] != null);
 
   /// The feed does not have them, but the plan versions are still there.
   final closedGoals = <String>{};
@@ -948,6 +954,15 @@ class FakeServer {
 
       if (_refusedField(payload) case final field?) {
         return _error(422, 'invalidPayload', {'field': 'payload.$field'});
+      }
+
+      final goesAlone =
+          body['type'] == 'deleteTransaction' ||
+          body['type'] == 'resolveHold' && payload['decision'] == 'cancelled';
+      if (goesAlone && _isHeldBySavings(payload['transactionId']! as String)) {
+        return _error(422, 'invalidPayload', {
+          'field': 'payload.transactionId',
+        });
       }
 
       if (_reviewed(body['type']! as String, payload)) {
@@ -1205,6 +1220,29 @@ class FakeServer {
     }
   }
 
+  /// Null: not of a transfer, or it is not here.
+  String? _otherSideOf(String id) {
+    final transferId = transactions[id]!['transfer_id'];
+    if (transferId == null) return null;
+
+    return transactions.entries
+        .where((e) => e.key != id && e.value['transfer_id'] == transferId)
+        .firstOrNull
+        ?.key;
+  }
+
+  /// One side of a transfer with a hold goes alone, but the user takes its
+  /// savings back first.
+  bool _isHeldBySavings(String id) {
+    final other = _otherSideOf(id);
+    final transfer = transfers[transactions[id]!['transfer_id']];
+
+    return other != null &&
+        [id, other].any((side) => transactions[side]!['status'] == 'hold') &&
+        transfer?['assignment'] != null &&
+        Assignment.fromJson(transfer!['assignment']) is! OwnTransfer;
+  }
+
   /// With its records. A transfer goes as a whole, but only when the bank has
   /// posted both sides.
   void _delete(String id, String? otherSideId) {
@@ -1241,14 +1279,32 @@ class FakeServer {
     final transferId = transactions[id]!['transfer_id'] as String?;
     if (transferId == null) return;
 
+    // Of a deleted one the row stays.
     if (isPart) {
-      transactions[otherSideId]!['transfer_id'] = null;
-      if (transactions[otherSideId]!['status'] != 'hold') {
-        addToReview(otherSideId);
-        review(otherSideId, null);
-      }
+      _leaveTransfer(id);
+    } else if (transactions[id]!['status'] == 'cancelled') {
+      _removeTransfer(transferId);
     }
-    if (transfers.remove(transferId) != null) _deletedTransfers.add(transferId);
+  }
+
+  void _removeTransfer(String id) {
+    if (transfers.remove(id) != null) _deletedTransfers.add(id);
+  }
+
+  /// The other side of [id] waits then, a hold only when it is large.
+  void _leaveTransfer(String id) {
+    final otherId = _otherSideOf(id)!;
+    final other = transactions[otherId]!;
+    final transferId = other['transfer_id']! as String;
+    other['transfer_id'] = null;
+
+    if (other['status'] != 'hold' ||
+        (other['amount']! as int).abs() >=
+            (settings['threshold_primary']! as int)) {
+      addToReview(otherId);
+      review(otherId, null);
+    }
+    _removeTransfer(transferId);
   }
 
   Object? _apply(String id, String type, Map<String, Object?> payload) {
@@ -1465,6 +1521,9 @@ class FakeServer {
         if (payload['decision'] == 'keep') {
           row['hold_kept_at'] = '2026-12-24T12:00:00.000Z';
         } else {
+          if (_otherSideOf(payload['transactionId']! as String) != null) {
+            _leaveTransfer(payload['transactionId']! as String);
+          }
           row['status'] = 'cancelled';
         }
         change();

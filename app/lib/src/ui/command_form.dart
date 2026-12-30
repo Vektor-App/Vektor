@@ -32,6 +32,7 @@ class CommandForm extends StatefulWidget {
     this.send,
     this.fieldErrors = const {},
     this.finalRefusal,
+    this.refusalNote,
     this.unconfirmedText,
     this.unconfirmedLeave,
     this.leave,
@@ -43,6 +44,7 @@ class CommandForm extends StatefulWidget {
     this.isLong = false,
     this.mainAction,
     this.others = const [],
+    this.destructiveOther,
     this.onOtherDone,
     this.isApplied,
     this.secondary,
@@ -95,6 +97,9 @@ class CommandForm extends StatefulWidget {
   /// The block of a refusal that another try does not change.
   final Widget? Function(DomainError error)? finalRefusal;
 
+  /// At the button that [finalRefusal] has disabled.
+  final String? Function(DomainError error)? refusalNote;
+
   /// For a command that must not be applied twice, such as a new account. After
   /// a lost answer the fields are locked, because only the same command may be
   /// sent again, and this text says why.
@@ -131,6 +136,9 @@ class CommandForm extends StatefulWidget {
   /// While the form is locked, only the main one works: it sends the last command
   /// again, also one of these.
   final List<OtherCommand> others;
+
+  /// The label of the one of [others] that deletes.
+  final String? destructiveOther;
 
   /// After one of the [others]. [onDone] by default.
   final VoidCallback? onOtherDone;
@@ -317,6 +325,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       // It was about what the fields held then.
       final isCorrected = refusal != null && _fields != _sentFields;
       final finalRefusal = isCorrected ? null : refusal;
+      final refusalNote = finalRefusal == null
+          ? null
+          : widget.refusalNote?.call(error!);
       final leave = isRunning || _isUnconfirmed
           ? widget.unconfirmedLeave
           : widget.leave;
@@ -369,6 +380,9 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         final other? when unconfirmedText?.contains(other) == false =>
           ButtonNote(texts.tryAgainOther(other)),
         _ when missing != null && _repeat == null => ButtonNote(missing),
+        _ when finalRefusal != null && refusalNote != null => ButtonNote(
+          refusalNote,
+        ),
         _ => switch (widget.note) {
           null => null,
           final note => ButtonNote(note),
@@ -380,6 +394,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           isFilled
               ? SecondaryButton(
                   label: label,
+                  isDestructive: label == widget.destructiveOther,
                   onPressed: isLocked
                       ? null
                       : () => _send(
@@ -426,7 +441,8 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
             ? main ?? button
             : null,
         keyboardNote: isHeld || widget.staysAboveKeyboard ? note : null,
-        heldActions: widget.isLong ? rest : const [],
+        // Else they would come to the place where the main one was.
+        heldActions: isHeld ? rest : const [],
         side: [if (widget.side.isNotEmpty) locked(widget.side)],
         children: [
           if (finalRefusal != null)

@@ -498,8 +498,8 @@ void main() {
       'a hold',
       {'status': 'hold'},
       'It cannot be edited',
-      'The bank has not posted it or its other side yet, so its amount and day '
-          'can still change. If the bank has cancelled it, delete it.',
+      'The bank has not posted it yet, so its amount and day can still change. '
+          'If the bank has cancelled it, delete it.',
       true,
     ),
     (

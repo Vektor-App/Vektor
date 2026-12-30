@@ -8,13 +8,13 @@ import '../../local/user_data.dart';
 import '../money_text.dart';
 import '../refusal_block.dart';
 import '../review/review_card.dart';
-import '../savings/savings_used.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'cancel_assignment_screen.dart';
 import 'transaction_text.dart';
 
 /// Undoes what the [transaction] was for, says what it is then, or that it waits
@@ -25,6 +25,7 @@ class BackToReview extends StatefulWidget {
     required this.transaction,
     required this.transfer,
     required this.currency,
+    required this.timeZone,
     required this.savings,
     required this.wasInReview,
     required this.isWaiting,
@@ -42,6 +43,9 @@ class BackToReview extends StatefulWidget {
 
   /// Of the account.
   final Currency currency;
+
+  /// Of the user.
+  final String timeZone;
 
   /// The goals and the cushion of the plan. Null when there is no feed.
   final List<SavingsView>? savings;
@@ -63,6 +67,9 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
   /// It is undone, and not by another device.
   var _isDone = false;
 
+  /// What the screen that asked before says that it has changed.
+  String? _changed;
+
   Assignment? get _purpose =>
       widget.transfer?.assignment ?? widget.transaction.assignment;
 
@@ -73,11 +80,36 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
 
     _undone = assignment;
     _isDone = false;
+    _changed = null;
     start(() async {
       final result = await data.submit(
         Unassign(id, transactionId: transaction.id, assignment: assignment),
       );
       _isDone = result != null;
+    });
+  }
+
+  /// Nothing asks about it again in the review, so it is asked before.
+  Future<void> _handleCancel() async {
+    final BackToReview(:data, :currency, :timeZone, :transaction) = widget;
+    final assignment = _purpose!;
+    final changed = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => CancelAssignmentScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: transaction,
+          assignment: assignment,
+        ),
+      ),
+    );
+    if (changed == null || !mounted) return;
+
+    setState(() {
+      _undone = assignment;
+      _isDone = true;
+      _changed = changed;
     });
   }
 
@@ -111,7 +143,7 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
                       ? null
                       : () {
                           Focus.of(context).requestFocus();
-                          _handlePressed();
+                          wasInReview ? _handlePressed() : _handleCancel();
                         },
                 ),
               ),
@@ -137,6 +169,7 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
         builder: (context, settings) => _block(
           title: texts.reviewWaits,
           text: [
+            if (_changed case final changed? when changed.isNotEmpty) changed,
             texts.reviewWaitsText,
             if (settings.data?.threshold case final threshold?
                 when isBelowThreshold(transaction, threshold))
@@ -150,11 +183,13 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
       return _block(
         tone: Tone.ok,
         title: texts.assignCancelled,
-        text: transaction.isTransfer
-            ? texts.byRuleNowTransfer
-            : transaction.minor < 0
-            ? texts.byRuleNowSpent
-            : texts.byRuleNowCame,
+        text: [
+          if (_changed case final changed? when changed.isNotEmpty) changed,
+          if (transaction.isTransfer)
+            texts.byRuleNowTransfer
+          else
+            transaction.minor < 0 ? texts.byRuleNowSpent : texts.byRuleNowCame,
+        ].join(' '),
       );
     }
 
@@ -170,20 +205,10 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
       );
     }
 
-    return switch (error) {
-      null => null,
-      DomainError(code: DomainErrorCode.savingsUsed) => SavingsUsedBlock(
-        data: data,
-        ids: error.params['list'],
-        savings: widget.savings,
-      ),
-      DomainError(code: DomainErrorCode.closedPeriodsNotRewritten) => _block(
-        tone: Tone.bad,
-        title: texts.assignClosed,
-        text: texts.assignClosedText,
-      ),
-      _ => RefusalBlock(code: error.code),
-    };
+    return error == null
+        ? null
+        : unassignRefusal(context, data, widget.savings, error) ??
+              RefusalBlock(code: error.code);
   }
 
   Widget _block({

@@ -1569,6 +1569,12 @@ abstract class AppLocalizations {
   /// **'Only its fact will change, the plan does not change.'**
   String get entryClosedText;
 
+  /// No description provided for @entryClosedReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan of the closed period does not change. The contingency reserve is corrected now.'**
+  String get entryClosedReserve;
+
   /// No description provided for @entrySaveClosed.
   ///
   /// In en, this message translates to:
@@ -2130,7 +2136,7 @@ abstract class AppLocalizations {
   /// No description provided for @staleHoldUsed.
   ///
   /// In en, this message translates to:
-  /// **'Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.'**
+  /// **'Something else is counted from it: a payout or savings. Open it and change that first, or keep the hold.'**
   String get staleHoldUsed;
 
   /// No description provided for @staleHoldClosed.
@@ -2184,7 +2190,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinedClosed.
   ///
   /// In en, this message translates to:
-  /// **'A closed period is counted with it, so it stays as it is.'**
+  /// **'A closed period is counted with it, so it cannot be taken apart.'**
   String get joinedClosed;
 
   /// No description provided for @joinedSources.
@@ -2258,6 +2264,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If the bank has cancelled it, the payment that it paid becomes unpaid again.'**
   String get staleHoldPaid;
+
+  /// No description provided for @staleHoldTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'It is one side of a transfer. If the bank has cancelled it, only this side goes, the other one stays in your transactions.'**
+  String get staleHoldTransfer;
 
   /// No description provided for @paymentAdd.
   ///
@@ -3547,8 +3559,14 @@ abstract class AppLocalizations {
   /// No description provided for @correctLockedHold.
   ///
   /// In en, this message translates to:
-  /// **'The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.'**
+  /// **'The bank has not posted it yet, so its amount and day can still change. If the bank has cancelled it, delete it.'**
   String get correctLockedHold;
+
+  /// No description provided for @correctLockedHoldSide.
+  ///
+  /// In en, this message translates to:
+  /// **'The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.'**
+  String get correctLockedHoldSide;
 
   /// No description provided for @correctLockedUnknown.
   ///
@@ -3559,13 +3577,13 @@ abstract class AppLocalizations {
   /// No description provided for @payoutLockedTitle.
   ///
   /// In en, this message translates to:
-  /// **'This transaction cannot be deleted'**
+  /// **'It cannot be deleted: it is a payout'**
   String get payoutLockedTitle;
 
   /// No description provided for @payoutLockedText.
   ///
   /// In en, this message translates to:
-  /// **'It is linked to a confirmed payout. First correct the payout or replace the inflow transaction.'**
+  /// **'The amount can be corrected, the transaction can be replaced.'**
   String get payoutLockedText;
 
   /// No description provided for @transactionCovered.
@@ -3573,6 +3591,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Covered'**
   String get transactionCovered;
+
+  /// No description provided for @transactionSavedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside in “{name}”'**
+  String transactionSavedIn(String name);
 
   /// No description provided for @correctBothSides.
   ///
@@ -3595,8 +3619,14 @@ abstract class AppLocalizations {
   /// No description provided for @correctSplitFixed.
   ///
   /// In en, this message translates to:
-  /// **'The amount is shared out between several goals. To correct it, cancel the assignment first.'**
+  /// **'The amount is shared out between several savings pots. To correct it, cancel the assignment first, then share it out again.'**
   String get correctSplitFixed;
+
+  /// No description provided for @correctCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The assignment is cancelled. Correct the amount, then share it out again.'**
+  String get correctCancelled;
 
   /// No description provided for @correctUnknownFixed.
   ///
@@ -3615,6 +3645,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The period of this payout is closed. The amount stays as it is.'**
   String get correctPayoutClosed;
+
+  /// No description provided for @correctPayoutClosedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The period of this payout is closed.'**
+  String get correctPayoutClosedNote;
 
   /// No description provided for @correctAllRecords.
   ///
@@ -3658,12 +3694,6 @@ abstract class AppLocalizations {
   /// **'{name}: the payment stays paid, its period is closed.'**
   String effectStaysPaid(String name);
 
-  /// No description provided for @effectReserveClosed.
-  ///
-  /// In en, this message translates to:
-  /// **'The closed period stays as it is. What was covered of this expense in it is corrected in the reserve now.'**
-  String get effectReserveClosed;
-
   /// No description provided for @effectEveryday.
   ///
   /// In en, this message translates to:
@@ -3685,14 +3715,32 @@ abstract class AppLocalizations {
   /// No description provided for @deletePostedSide.
   ///
   /// In en, this message translates to:
-  /// **'Only this side is deleted. The other one, which the bank has not posted yet, stays by itself.'**
+  /// **'Only this side is deleted. The other one, which the bank has not posted yet, stays. A large one waits in \"Review\".'**
   String get deletePostedSide;
 
-  /// No description provided for @deleteHoldSaved.
+  /// No description provided for @cancelFirst.
   ///
   /// In en, this message translates to:
-  /// **'If its money is set aside or spent from the savings, cancel the assignment first.'**
-  String get deleteHoldSaved;
+  /// **'First cancel the assignment.'**
+  String get cancelFirst;
+
+  /// No description provided for @giveBackFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First put the money back into the savings.'**
+  String get giveBackFirst;
+
+  /// No description provided for @deleteSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This transfer has changed your savings'**
+  String get deleteSavedTitle;
+
+  /// No description provided for @deleteThenOneSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Then only this side is deleted, the other one stays.'**
+  String get deleteThenOneSide;
 
   /// No description provided for @deleteUnknown.
   ///
@@ -3712,6 +3760,18 @@ abstract class AppLocalizations {
   /// **'If the merge was a mistake, take it apart: every transaction stays, and the same ones are not merged again. “Delete” deletes all the records.'**
   String get deleteJoinedText;
 
+  /// No description provided for @deleteIf.
+  ///
+  /// In en, this message translates to:
+  /// **'If you delete it'**
+  String get deleteIf;
+
+  /// No description provided for @deleteAllText.
+  ///
+  /// In en, this message translates to:
+  /// **'The records cannot be brought back.'**
+  String get deleteAllText;
+
   /// No description provided for @duplicateSeparateOf.
   ///
   /// In en, this message translates to:
@@ -3723,6 +3783,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The assignment is cancelled'**
   String get assignCancelled;
+
+  /// No description provided for @assignCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the assignment?'**
+  String get assignCancelTitle;
+
+  /// No description provided for @assignCancelStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction stays. It counts as everyday, or waits in “Review” if it is large or was decided there.'**
+  String get assignCancelStays;
+
+  /// No description provided for @assignCancelTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer between your accounts stays. If you decided about it in “Review”, it waits there again.'**
+  String get assignCancelTransfer;
+
+  /// No description provided for @assignCancelChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'It is something else now'**
+  String get assignCancelChanged;
+
+  /// No description provided for @assignCancelChangedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What it was for has been changed. Look at the page of the transaction.'**
+  String get assignCancelChangedText;
+
+  /// No description provided for @cancelledSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is taken out of “{name}”.'**
+  String cancelledSaved(String amount, String name);
+
+  /// No description provided for @cancelledPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is unpaid again.'**
+  String cancelledPayment(String name);
+
+  /// No description provided for @cancelledEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not count as spent for “{name}” any more.'**
+  String cancelledEvent(String name);
+
+  /// No description provided for @cancelledPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not use the line for people and the reserve any more.'**
+  String get cancelledPeople;
 
   /// No description provided for @historyTied.
   ///
@@ -3896,6 +4010,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{items}: not in the plan any more, so its money cannot be changed. This transaction stays as it is.'**
   String savingsUsedGone(String items);
+
+  /// No description provided for @savingsUsedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open “{name}”'**
+  String savingsUsedOpen(String name);
+
+  /// No description provided for @savingsUsedFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First cancel the spending of this money.'**
+  String get savingsUsedFirst;
 
   /// No description provided for @transferDeleteTitle.
   ///

@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/amount_field.dart';
 import 'package:vektor_app/src/ui/history/became_text.dart';
+import 'package:vektor_app/src/ui/history/cancel_assignment_screen.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/payout/replace_transaction_screen.dart';
+import 'package:vektor_app/src/ui/tone.dart';
+import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -18,56 +21,7 @@ import '../../support/savings.dart';
 import '../entry/entry_support.dart';
 import 'history_support.dart';
 
-/// The balances of the feed are of 10:00, the clock shows 13:00.
-const _before = '2026-12-24T08:00:00.000Z';
-
 void main() {
-  Map<String, Object?> payload(AppHarness app) =>
-      app.server.applied.last['payload']! as Map<String, Object?>;
-
-  Future<void> openPage(
-    AppHarness app,
-    String amount, {
-    String account = 'Card',
-  }) async {
-    app.server.change();
-    await app.tap(find.widgetWithText(AccountLink, account));
-    await app.waitFor(find.widgetWithText(TransactionLine, amount));
-    await app.tap(find.widgetWithText(TransactionLine, amount));
-    await app.waitFor(find.byType(TransactionScreen));
-    await app.waitFor(find.text('Recorded', skipOffstage: false));
-    await app.tester.pumpAndSettle();
-  }
-
-  Future<void> openEdit(
-    AppHarness app,
-    String amount, {
-    String account = 'Card',
-  }) async {
-    await openPage(app, amount, account: account);
-    await app.tap(find.text('Edit'));
-    await app.waitFor(find.byType(EditTransactionScreen));
-    await app.waitFor(find.text('Save'));
-    await app.tester.pumpAndSettle();
-  }
-
-  Future<void> openDelete(
-    AppHarness app,
-    String amount, {
-    String account = 'Card',
-  }) async {
-    await openPage(app, amount, account: account);
-    await app.tap(find.text('Delete'));
-    await app.waitFor(find.byType(DeleteTransactionScreen));
-    await app.waitFor(find.text('Keep'));
-    await app.tester.pumpAndSettle();
-  }
-
-  Future<void> enter(AppHarness app, String amount) async {
-    await app.tester.enterText(find.byType(TextField).first, amount);
-    await app.tester.pumpAndSettle();
-  }
-
   group('UC-25: an edit of a transfer', () {
     testApp('changes both sides and the pot, and says so before', (
       tester,
@@ -143,8 +97,8 @@ void main() {
 
       expect(
         find.text(
-          'The amount is shared out between several goals. To correct it, '
-          'cancel the assignment first.',
+          'The amount is shared out between several savings pots. To correct '
+          'it, cancel the assignment first, then share it out again.',
         ),
         findsOneWidget,
       );
@@ -154,6 +108,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('When'), findsOneWidget);
+
+      await app.tap(find.text('Cancel assignment'));
+      await app.waitFor(find.byType(CancelAssignmentScreen));
+      await app.submit();
+      await app.waitFor(find.byType(AmountField));
+      expect(
+        find.text(
+          'The assignment is cancelled. Correct the amount, then share it out '
+          'again.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.server.savedIn(SavingsTarget.goal(ids.trip)), 0);
     });
 
     testApp('is not sent when the pot does not have the money any more', (
@@ -338,11 +305,20 @@ void main() {
     testApp('cannot be deleted, and it says what to do', (tester, app) async {
       await openPayout(app);
 
-      expect(find.text('This transaction cannot be deleted'), findsOneWidget);
+      expect(
+        tester
+            .widget<WarningBlock>(
+              find.widgetWithText(
+                WarningBlock,
+                'It cannot be deleted: it is a payout',
+              ),
+            )
+            .tone,
+        Tone.info,
+      );
       expect(
         find.text(
-          'It is linked to a confirmed payout. First correct the payout or '
-          'replace the inflow transaction.',
+          'The amount can be corrected, the transaction can be replaced.',
         ),
         findsOneWidget,
       );
@@ -506,7 +482,7 @@ void main() {
       final id = app.server.addTransaction(
         ids.card,
         -24000,
-        at: _before,
+        at: beforeBalances,
         columns: {'assignment': const PeopleUnexpected().toJson()},
       );
       expect(id, people);
@@ -542,8 +518,8 @@ void main() {
 
       expect(
         find.text(
-          'The closed period stays as it is. What was covered of this expense '
-          'in it is corrected in the reserve now.',
+          'The plan of the closed period does not change. The contingency '
+          'reserve is corrected now.',
         ),
         findsOneWidget,
       );
@@ -574,7 +550,7 @@ void main() {
       app.server.addTransaction(
         card,
         -3000,
-        at: _before,
+        at: beforeBalances,
         columns: {'status': 'hold'},
       );
       app.server.editFeed = (feed) => regular(
@@ -637,7 +613,7 @@ void main() {
         'Pillow',
         '+100.00',
         'Only this side is deleted. The other one, which the bank has not '
-            'posted yet, stays by itself.',
+            'posted yet, stays. A large one waits in "Review".',
         '1,000.00',
       ),
     ]) {
@@ -671,23 +647,6 @@ void main() {
         expect(app.server.transactions[left]!['deleted_at'], isNull);
       });
     }
-
-    testApp('of a set aside transfer with a hold says to cancel it first', (
-      tester,
-      app,
-    ) async {
-      final ids = await openPlan(app);
-      addSaved(app, ids, savedFor(ids), debit: {'status': 'hold'});
-      await openDelete(app, '-100.00');
-
-      expect(
-        find.textContaining(
-          'If its money is set aside or spent from the savings, cancel the '
-          'assignment first.',
-        ),
-        findsOneWidget,
-      );
-    });
   });
 
   group('UC-25: a merged transaction', () {
@@ -772,7 +731,9 @@ void main() {
       app.server.commandRefusal = ('closedPeriodsNotRewritten', const {});
       await app.submit();
       await app.waitFor(
-        find.text('A closed period is counted with it, so it stays as it is.'),
+        find.text(
+          'A closed period is counted with it, so it cannot be taken apart.',
+        ),
       );
 
       app.server.commandRefusal = null;
@@ -813,18 +774,26 @@ void main() {
       await openPage(app, '-30.00');
     }
 
+    Future<void> openCancel(AppHarness app) async {
+      await app.tap(button);
+      await app.waitFor(find.byType(CancelAssignmentScreen));
+      await app.waitFor(find.text('Cancel the assignment?'));
+      await app.tester.pumpAndSettle();
+    }
+
     testApp('of what was never in the review says what it is then', (
       tester,
       app,
     ) async {
       await openWith(app, const PeopleUnexpected());
-      await app.tap(button);
+      await openCancel(app);
+      await app.submit();
       await app.waitFor(find.text('The assignment is cancelled'));
 
       expect(app.server.applied.single['type'], 'unassign');
       expect(payload(app)['assignment'], const PeopleUnexpected().toJson());
       expect(
-        find.text('It counts as an everyday expense now.'),
+        find.textContaining('It counts as an everyday expense now.'),
         findsOneWidget,
       );
       expect(button, findsNothing);
@@ -841,11 +810,18 @@ void main() {
       final ids = await openPlan(app);
       addSaved(app, ids, savedFor(ids, 60, 40));
       await openPage(app, '-100.00');
+      expect(find.text('Set aside in “Trip”'), findsOneWidget);
+      expect(find.text('60.00'), findsOneWidget);
 
-      await app.tap(button);
+      await openCancel(app);
+      expect(became('60.00', '0.00'), findsOneWidget);
+      expect(became('40.00', '0.00'), findsOneWidget);
+      expect(app.server.applied, isEmpty);
+      await app.submit();
       await app.waitFor(find.text('The assignment is cancelled'));
       expect(
         find.text(
+          '60.00 is taken out of “Trip”. 40.00 is taken out of “Bike”. '
           'It is just a transfer between your accounts now, nothing is spent.',
         ),
         findsOneWidget,
@@ -862,8 +838,11 @@ void main() {
         await openWith(app, const PeopleUnexpected());
         app.server.commandRefusal = (code, const {});
 
-        await app.tap(button);
+        await openCancel(app);
+        await app.submit();
         await app.waitFor(find.text(text));
+        await app.tap(find.text('Leave as it is'));
+        await app.waitFor(find.byType(TransactionScreen));
         expect(tester.widget<TextButton>(button).enabled, isTrue);
       });
     }

@@ -280,6 +280,7 @@ class SecondaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.semanticsLabel,
+    this.isDestructive = false,
     super.key,
   });
 
@@ -290,6 +291,7 @@ class SecondaryButton extends StatelessWidget {
 
   /// Null: disabled.
   final VoidCallback? onPressed;
+  final bool isDestructive;
 
   static const _sides = 18.0;
 
@@ -319,7 +321,7 @@ class SecondaryButton extends StatelessWidget {
       style:
           controlStyle(
             scheme,
-            content: scheme.onPrimaryContainer,
+            content: isDestructive ? scheme.error : scheme.onPrimaryContainer,
             fill: scheme.primaryContainer,
           ).merge(
             TextButton.styleFrom(

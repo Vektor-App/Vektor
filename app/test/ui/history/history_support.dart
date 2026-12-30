@@ -5,6 +5,7 @@ import 'package:vektor_app/src/ui/history/became_text.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
+import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/transfer_route.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -191,3 +192,53 @@ ToSavings savedFor(PlanIds ids, [num trip = 100, num bike = 0]) => ToSavings([
   Split(SavingsTarget.goal(ids.trip), euros(trip)),
   if (bike > 0) Split(SavingsTarget.goal(ids.bike), euros(bike)),
 ], from: MoneyOrigin.own);
+
+/// The balances of the feed are of 10:00, the clock shows 13:00.
+const beforeBalances = '2026-12-24T08:00:00.000Z';
+
+/// Of the last command.
+Map<String, Object?> payload(AppHarness app) =>
+    app.server.applied.last['payload']! as Map<String, Object?>;
+
+Future<void> openPage(
+  AppHarness app,
+  String amount, {
+  String account = 'Card',
+}) async {
+  app.server.change();
+  await app.tap(find.widgetWithText(AccountLink, account));
+  await app.waitFor(find.widgetWithText(TransactionLine, amount));
+  await app.tap(find.widgetWithText(TransactionLine, amount));
+  await app.waitFor(find.byType(TransactionScreen));
+  await app.waitFor(find.text('Recorded', skipOffstage: false));
+  await app.tester.pumpAndSettle();
+}
+
+Future<void> openEdit(
+  AppHarness app,
+  String amount, {
+  String account = 'Card',
+}) async {
+  await openPage(app, amount, account: account);
+  await app.tap(find.text('Edit'));
+  await app.waitFor(find.byType(EditTransactionScreen));
+  await app.waitFor(find.text('Save'));
+  await app.tester.pumpAndSettle();
+}
+
+Future<void> openDelete(
+  AppHarness app,
+  String amount, {
+  String account = 'Card',
+}) async {
+  await openPage(app, amount, account: account);
+  await app.tap(find.text('Delete'));
+  await app.waitFor(find.byType(DeleteTransactionScreen));
+  await app.waitFor(find.text('Keep'));
+  await app.tester.pumpAndSettle();
+}
+
+Future<void> enter(AppHarness app, String amount) async {
+  await app.tester.enterText(find.byType(TextField).first, amount);
+  await app.tester.pumpAndSettle();
+}

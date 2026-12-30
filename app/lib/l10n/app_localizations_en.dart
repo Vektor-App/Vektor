@@ -924,6 +924,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only its fact will change, the plan does not change.';
 
   @override
+  String get entryClosedReserve =>
+      'The plan of the closed period does not change. The contingency reserve is corrected now.';
+
+  @override
   String get entrySaveClosed => 'Save to the closed period';
 
   @override
@@ -1307,7 +1311,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get staleHoldUsed =>
-      'Something else is counted from it: a payout, a transfer or savings. Change that first, or keep the hold.';
+      'Something else is counted from it: a payout or savings. Open it and change that first, or keep the hold.';
 
   @override
   String get staleHoldClosed =>
@@ -1341,7 +1345,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinedClosed =>
-      'A closed period is counted with it, so it stays as it is.';
+      'A closed period is counted with it, so it cannot be taken apart.';
 
   @override
   String joinedSources(String first, String last) {
@@ -1391,6 +1395,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staleHoldPaid =>
       'If the bank has cancelled it, the payment that it paid becomes unpaid again.';
+
+  @override
+  String get staleHoldTransfer =>
+      'It is one side of a transfer. If the bank has cancelled it, only this side goes, the other one stays in your transactions.';
 
   @override
   String get paymentAdd => 'Add a payment';
@@ -2184,6 +2192,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get correctLockedHold =>
+      'The bank has not posted it yet, so its amount and day can still change. If the bank has cancelled it, delete it.';
+
+  @override
+  String get correctLockedHoldSide =>
       'The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.';
 
   @override
@@ -2191,14 +2203,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'It is the difference between a balance and what the app has counted: its amount and day are those of the balance.';
 
   @override
-  String get payoutLockedTitle => 'This transaction cannot be deleted';
+  String get payoutLockedTitle => 'It cannot be deleted: it is a payout';
 
   @override
   String get payoutLockedText =>
-      'It is linked to a confirmed payout. First correct the payout or replace the inflow transaction.';
+      'The amount can be corrected, the transaction can be replaced.';
 
   @override
   String get transactionCovered => 'Covered';
+
+  @override
+  String transactionSavedIn(String name) {
+    return 'Set aside in “$name”';
+  }
 
   @override
   String correctBothSides(String account) {
@@ -2216,7 +2233,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get correctSplitFixed =>
-      'The amount is shared out between several goals. To correct it, cancel the assignment first.';
+      'The amount is shared out between several savings pots. To correct it, cancel the assignment first, then share it out again.';
+
+  @override
+  String get correctCancelled =>
+      'The assignment is cancelled. Correct the amount, then share it out again.';
 
   @override
   String get correctUnknownFixed =>
@@ -2229,6 +2250,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get correctPayoutClosed =>
       'The period of this payout is closed. The amount stays as it is.';
+
+  @override
+  String get correctPayoutClosedNote => 'The period of this payout is closed.';
 
   @override
   String get correctAllRecords =>
@@ -2260,10 +2284,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get effectReserveClosed =>
-      'The closed period stays as it is. What was covered of this expense in it is corrected in the reserve now.';
-
-  @override
   String effectEveryday(String amount) {
     return '$amount will count as everyday spending.';
   }
@@ -2277,11 +2297,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deletePostedSide =>
-      'Only this side is deleted. The other one, which the bank has not posted yet, stays by itself.';
+      'Only this side is deleted. The other one, which the bank has not posted yet, stays. A large one waits in \"Review\".';
 
   @override
-  String get deleteHoldSaved =>
-      'If its money is set aside or spent from the savings, cancel the assignment first.';
+  String get cancelFirst => 'First cancel the assignment.';
+
+  @override
+  String get giveBackFirst => 'First put the money back into the savings.';
+
+  @override
+  String get deleteSavedTitle => 'This transfer has changed your savings';
+
+  @override
+  String get deleteThenOneSide =>
+      'Then only this side is deleted, the other one stays.';
 
   @override
   String get deleteUnknown =>
@@ -2297,12 +2326,55 @@ class AppLocalizationsEn extends AppLocalizations {
       'If the merge was a mistake, take it apart: every transaction stays, and the same ones are not merged again. “Delete” deletes all the records.';
 
   @override
+  String get deleteIf => 'If you delete it';
+
+  @override
+  String get deleteAllText => 'The records cannot be brought back.';
+
+  @override
   String duplicateSeparateOf(String record) {
     return 'Take apart: $record';
   }
 
   @override
   String get assignCancelled => 'The assignment is cancelled';
+
+  @override
+  String get assignCancelTitle => 'Cancel the assignment?';
+
+  @override
+  String get assignCancelStays =>
+      'The transaction stays. It counts as everyday, or waits in “Review” if it is large or was decided there.';
+
+  @override
+  String get assignCancelTransfer =>
+      'The transfer between your accounts stays. If you decided about it in “Review”, it waits there again.';
+
+  @override
+  String get assignCancelChanged => 'It is something else now';
+
+  @override
+  String get assignCancelChangedText =>
+      'What it was for has been changed. Look at the page of the transaction.';
+
+  @override
+  String cancelledSaved(String amount, String name) {
+    return '$amount is taken out of “$name”.';
+  }
+
+  @override
+  String cancelledPayment(String name) {
+    return '“$name” is unpaid again.';
+  }
+
+  @override
+  String cancelledEvent(String name) {
+    return 'It does not count as spent for “$name” any more.';
+  }
+
+  @override
+  String get cancelledPeople =>
+      'It does not use the line for people and the reserve any more.';
 
   @override
   String historyTied(String amount) {
@@ -2418,6 +2490,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String savingsUsedGone(String items) {
     return '$items: not in the plan any more, so its money cannot be changed. This transaction stays as it is.';
   }
+
+  @override
+  String savingsUsedOpen(String name) {
+    return 'Open “$name”';
+  }
+
+  @override
+  String get savingsUsedFirst => 'First cancel the spending of this money.';
 
   @override
   String get transferDeleteTitle => 'Delete the transfer?';

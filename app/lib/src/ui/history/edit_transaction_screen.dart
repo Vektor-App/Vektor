@@ -16,10 +16,12 @@ import '../entry/entry_builder.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
+import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../plan/date_field.dart';
 import '../plan/reason_field.dart';
+import '../savings/pot_screen.dart';
 import '../savings/savings_used.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
@@ -28,6 +30,7 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'balance_effect.dart';
+import 'cancel_assignment_screen.dart';
 import 'correction_effect.dart';
 import 'delete_transaction_screen.dart';
 import 'transaction_gone.dart';
@@ -113,6 +116,40 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     }
   }
 
+  Future<void> _handleCancel(
+    AccountTransaction current,
+    Assignment assignment,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = AppLocalizations.of(context).correctCancelled;
+    final EditTransactionScreen(:data, :currency, :timeZone) = widget;
+    final changed = await Navigator.of(context).push(
+      MaterialPageRoute<String>(
+        builder: (_) => CancelAssignmentScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: current,
+          assignment: assignment,
+        ),
+      ),
+    );
+
+    if (changed != null) messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// The text at the button. Null: another try can help.
+  String? _refusalNote(AppLocalizations texts, DomainError error) =>
+      switch (error.code) {
+        DomainErrorCode.notFound => texts.transactionNotSaved,
+        DomainErrorCode.savingsUsed => texts.savingsUsedFirst,
+        DomainErrorCode.splitMismatch => texts.cancelFirst,
+        DomainErrorCode.closedPeriodsNotRewritten =>
+          texts.correctPayoutClosedNote,
+        DomainErrorCode.payoutLinked => texts.payoutLockedTitle,
+        _ => null,
+      };
+
   /// Null: another try can help.
   Widget? _refusal(AppLocalizations texts, FeedData shown, DomainError error) {
     Widget block(String title, String text) => Semantics(
@@ -151,24 +188,30 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     final texts = AppLocalizations.of(context);
     final EditTransactionScreen(:data, :transaction) = widget;
 
-    return PayoutDataBuilder(
-      data: data,
-      timeZone: widget.timeZone,
-      builder: (context, records) {
-        final list = records?.transactions;
-        final current = list
-            ?.where((other) => other.id == transaction.id)
-            .firstOrNull;
+    return StreamBuilder(
+      stream: data.allAccounts,
+      builder: (_, accounts) => PayoutDataBuilder(
+        data: data,
+        timeZone: widget.timeZone,
+        builder: (context, records) {
+          final list = records?.transactions;
+          final current = list
+              ?.where((other) => other.id == transaction.id)
+              .firstOrNull;
 
-        return list != null && current == null
-            ? TransactionGone(title: texts.transactionEdit)
-            : _buildForm(
-                context,
-                records,
-                current ?? transaction,
-                current?.otherSideIn(list!) ?? widget.otherSide,
-              );
-      },
+          return list != null && current == null
+              ? TransactionGone(title: texts.transactionEdit)
+              : _buildForm(
+                  context,
+                  records,
+                  current ?? transaction,
+                  current == null
+                      ? widget.otherSide
+                      : current.otherSideIn(list!),
+                  accounts.data ?? const [],
+                );
+        },
+      ),
     );
   }
 
@@ -178,6 +221,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     PayoutData? records,
     AccountTransaction current,
     AccountTransaction? otherSide,
+    // Also those of the archive.
+    List<Account> all,
   ) {
     final texts = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
@@ -250,7 +295,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         }
 
         final effect = records == null || !isChanged
-            ? noEffect
+            ? const CorrectionEffect()
             : correctionEffect(
                 context,
                 records,
@@ -258,10 +303,15 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 transaction: current,
                 otherSide: otherSide,
                 purpose: purpose,
-                amount: amount,
-                day: day,
+                // The rest stays as it is now, also by another device.
+                to: (
+                  amount: amount == _was ? null : amount,
+                  day: isOtherDay ? day : null,
+                ),
               );
-        final accounts = _accountsFor(shown, current, otherSide, transfer);
+        final isUsed = effect.used.isNotEmpty;
+        final otherAccount = otherAccountName(current, sides, all);
+        final accounts = _accountsFor(shown, all, current, otherSide, transfer);
         final missing = !hasAmount
             ? texts.thresholdMissing
             : isGone
@@ -272,8 +322,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ? texts.planUnchanged
             : isPayout && reason.isEmpty
             ? texts.planReasonMissing
-            : effect.used.isNotEmpty
-            ? texts.savingsUsed
+            : isUsed
+            ? texts.savingsUsedFirst
             : null;
 
         return CommandForm(
@@ -296,7 +346,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             subtitle: transactionName(
               texts,
               current,
-              otherAccount: otherAccountName(current, sides, shown.accounts),
+              otherAccount: otherAccount,
               purpose: purpose,
             ),
             onBack: () => Navigator.of(context).maybePop(),
@@ -319,7 +369,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             'reason': texts.planReasonRefused,
           },
           finalRefusal: (error) => _refusal(texts, shown, error),
+          refusalNote: (error) => _refusalNote(texts, error),
           builder: (errorOf, _) => [
+            if (shown.offlineSince != null) OfflineMark(shown: shown),
             if (errorOf('otherSideId') != null ||
                 otherSide?.id != widget.otherSide?.id)
               SeenWhole(
@@ -336,13 +388,22 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               TransactionSummary(
                 transaction: current,
                 accountName: account.name,
-                otherAccount: otherAccountName(current, sides, shown.accounts),
+                otherAccount: otherAccount,
                 purpose: purpose,
                 currency: currency,
                 now: shown.now,
                 timeZone: timeZone,
               ),
               Text(texts.correctSplitFixed, style: note),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SecondaryButton(
+                  label: texts.byRuleUndo,
+                  onPressed: shown.offlineSince != null
+                      ? null
+                      : () => _handleCancel(current, purpose),
+                ),
+              ),
             ] else
               SunBlock(
                 child: AmountField(
@@ -433,13 +494,23 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   ],
                 ),
               ),
-            if (effect.used.isNotEmpty)
+            if (isUsed)
               SavingsUsedBlock(
                 data: data,
                 ids: effect.used,
                 savings: shown.feed?.savings,
+                onOpen: (itemId) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PotScreen(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      itemId: itemId,
+                    ),
+                  ),
+                ),
               ),
-            if (isChanged && !isFuture && !isGone)
+            if (isChanged && !isFuture && !isGone && !isUsed)
               BalanceEffect(
                 shown: shown,
                 timeZone: timeZone,
@@ -449,9 +520,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 becomes: [for (final side in sides) nextOf(side)],
                 effect: effect,
               ),
-            if (isInClosedPeriod(shown.feed, dayOf(_wasAt)) ||
-                isInClosedPeriod(shown.feed, day))
-              const ClosedPeriodNote(),
+            if (isInClosedPeriod(shown.feed, current.occurredOn) ||
+                isOtherDay && isInClosedPeriod(shown.feed, day))
+              ClosedPeriodNote(correctsReserve: effect.correctsReserve),
           ],
         );
       },
@@ -463,6 +534,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 /// stays there.
 List<Account>? _accountsFor(
   FeedData shown,
+  List<Account> all,
   AccountTransaction transaction,
   AccountTransaction? otherSide,
   Transfer? transfer,
@@ -482,7 +554,7 @@ List<Account>? _accountsFor(
     return null;
   }
 
-  final own = shown.accounts
+  final own = all
       .where((account) => account.id == transaction.accountId)
       .firstOrNull;
 

@@ -24,6 +24,7 @@ class StaleHoldCard extends StatefulWidget {
   const StaleHoldCard({
     required this.data,
     required this.hold,
+    required this.isOfTransfer,
     required this.currency,
     required this.today,
     required this.isOffline,
@@ -33,6 +34,9 @@ class StaleHoldCard extends StatefulWidget {
 
   final UserData data;
   final AccountTransaction hold;
+
+  /// With both sides.
+  final bool isOfTransfer;
 
   /// Of the account.
   final Currency currency;
@@ -128,6 +132,7 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
           ),
           Text(texts.staleHoldText),
           if (hold.assignment is PaymentPaid) Text(texts.staleHoldPaid),
+          if (widget.isOfTransfer) Text(texts.staleHoldTransfer),
           buildAction(
             ({required isRunning, required isEdited, required error}) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
+import '../../local/period.dart';
 import '../../local/savings_event.dart';
 import '../../local/time_zone.dart';
 import '../assign/assign_subject.dart';
@@ -16,19 +17,31 @@ import '../plan/plan_item_name.dart';
 import '../savings/savings_text.dart';
 
 /// What a correction or a deletion changes besides the balances.
-typedef CorrectionEffect = ({
-  List<({String label, Money was, Money became})> lines,
-  List<String> notes,
+class CorrectionEffect {
+  const CorrectionEffect({
+    this.lines = const [],
+    this.notes = const [],
+    this.used = const [],
+    this.correctsReserve = false,
+  });
+
+  final List<({String label, Money was, Money became})> lines;
+  final List<String> notes;
 
   /// The goals and the cushion that do not have the money any more: the server
   /// refuses.
-  List<String> used,
-});
+  final List<String> used;
 
-const CorrectionEffect noEffect = (lines: [], notes: [], used: []);
+  /// The closed period stays, what it has covered changes in the reserve now.
+  final bool correctsReserve;
+}
 
-/// As the server counts it. The [transaction] is for [purpose] and becomes
-/// [amount], of any sign, on [day]. Null: it is deleted.
+/// The fields that the command has. Null: this one stays as it is.
+typedef Correction = ({Money? amount, LocalDate? day});
+
+/// As the server counts it. The [transaction] is for [purpose] and gets the
+/// values of [to]. Null: it is not for [purpose] any more, also when it is
+/// deleted.
 CorrectionEffect correctionEffect(
   BuildContext context,
   PayoutData data, {
@@ -36,17 +49,17 @@ CorrectionEffect correctionEffect(
   required AccountTransaction transaction,
   required AccountTransaction? otherSide,
   required Assignment? purpose,
-  required Money? amount,
-  required LocalDate day,
+  required Correction? to,
 }) {
   final texts = AppLocalizations.of(context);
   final PayoutData(:shown, :items) = data;
   final feed = shown.feed;
   final currency = feed?.canSpend.untilPayout.currency;
-  if (feed == null || currency == null) return noEffect;
+  if (feed == null || currency == null) return const CorrectionEffect();
 
   Money of(int minor) => Money(minor, currency);
-  final next = amount?.minor.abs() ?? 0;
+  final next = to == null ? 0 : (to.amount?.minor ?? transaction.minor).abs();
+  final day = to?.day ?? transaction.occurredOn;
   SavingsView? viewOf(SavingsTarget target) =>
       feed.savings.where((view) => view.target == target).firstOrNull;
 
@@ -61,7 +74,7 @@ CorrectionEffect correctionEffect(
               became:
                   view.accumulated.minor -
                   part.minor +
-                  (amount == null
+                  (to == null
                       ? 0
                       : splits.length > 1
                       ? part.minor
@@ -69,7 +82,7 @@ CorrectionEffect correctionEffect(
             ),
       ];
 
-      return (
+      return CorrectionEffect(
         lines: [
           for (final (:view, :became) in parts)
             if (became >= 0)
@@ -79,7 +92,6 @@ CorrectionEffect correctionEffect(
                 became: of(became),
               ),
         ],
-        notes: const [],
         used: [
           for (final (:view, :became) in parts)
             if (became < 0) view.itemId,
@@ -92,7 +104,7 @@ CorrectionEffect correctionEffect(
         _ => SavingsTarget.cushion,
       };
       final view = viewOf(target);
-      if (view == null) return noEffect;
+      if (view == null) return const CorrectionEffect();
 
       final own = takenOf(data.savingsEvents, data.transfers)
           .where(
@@ -101,8 +113,13 @@ CorrectionEffect correctionEffect(
                 {transaction.id, otherSide?.id}.contains(event.transactionId),
           )
           .firstOrNull;
+      final sides = [transaction, ?otherSide];
+      final spent =
+          sides.where((side) => side.id == own?.transactionId).firstOrNull ??
+          sides.firstWhere((side) => side.minor < 0, orElse: () => transaction);
+      final day = to?.day ?? spent.occurredOn;
       final accumulated = view.accumulated.minor;
-      final available = amount == null
+      final available = to == null
           ? 0
           : availableFor(
               day,
@@ -118,7 +135,7 @@ CorrectionEffect correctionEffect(
       final became = accumulated - (own?.amount ?? 0) - taken;
       final rest = moneyText(context, of(next - taken));
 
-      return (
+      return CorrectionEffect(
         lines: [
           (
             label: targetName(texts, items, target),
@@ -138,29 +155,21 @@ CorrectionEffect correctionEffect(
                 ? texts.spendAboveCushion(rest)
                 : texts.spendAbove(rest),
         ],
-        used: const [],
       );
 
-    case PaymentPaid(:final itemId, :final occurrence) when amount == null:
-      final mark = data.marks
-          .where((mark) => mark.item == ItemRef(itemId, occurrence))
-          .firstOrNull;
-      final isClosed = data.periods.any(
-        (period) => period.id == mark?.periodId && period.end != null,
-      );
+    case PaymentPaid(:final itemId) when to == null:
+      final isClosed = hasPaidClosed(data, purpose);
       final name = potName(texts, items, itemId);
 
-      return (
-        lines: const [],
+      return CorrectionEffect(
         notes: [
           isClosed ? texts.effectStaysPaid(name) : texts.effectUnpaid(name),
         ],
-        used: const [],
       );
 
     case EventSpend(:final itemId):
       final event = eventOn(items, itemId, transaction.occurredOn);
-      if (event == null) return noEffect;
+      if (event == null) return const CorrectionEffect();
 
       final date = nearestEvent(event, transaction.occurredOn);
       final spent = [
@@ -170,7 +179,7 @@ CorrectionEffect correctionEffect(
             -one.minor,
       ].fold<int>(0, (sum, minor) => sum + minor);
 
-      return (
+      return CorrectionEffect(
         lines: [
           (
             label: texts.effectSpent(event.name),
@@ -182,38 +191,37 @@ CorrectionEffect correctionEffect(
             ),
           ),
         ],
-        notes: const [],
-        used: const [],
       );
 
     case PeopleUnexpected():
       if (isInClosedPeriod(feed, transaction.occurredOn) ||
           isInClosedPeriod(feed, day)) {
-        return (
-          lines: const [],
-          notes: [texts.effectReserveClosed],
-          used: const [],
+        String? periodOf(LocalDate day) =>
+            data.periods.where((period) => _isIn(period, day)).firstOrNull?.id;
+
+        return CorrectionEffect(
+          correctsReserve:
+              next != transaction.minor.abs() ||
+              periodOf(day) != periodOf(transaction.occurredOn),
         );
       }
 
       final reserve = feed.current.reserve;
 
       return reserve == null
-          ? noEffect
-          : (
+          ? const CorrectionEffect()
+          : CorrectionEffect(
               lines: _coveredLines(texts, data, reserve, transaction, of(next)),
-              notes: const [],
-              used: const [],
             );
 
-    case Payout(:final payoutId) when amount != null:
+    case Payout(:final payoutId) when to?.amount != null:
       final payout = data.payouts
           .where((payout) => payout.id == payoutId)
           .firstOrNull;
 
       return payout == null
-          ? noEffect
-          : (
+          ? const CorrectionEffect()
+          : CorrectionEffect(
               lines: [
                 (
                   label: texts.effectPayout,
@@ -221,13 +229,28 @@ CorrectionEffect correctionEffect(
                   became: of(next),
                 ),
               ],
-              notes: const [],
-              used: const [],
             );
 
     default:
-      return noEffect;
+      return const CorrectionEffect();
   }
+}
+
+bool _isIn(Period period, LocalDate day) =>
+    period.start.compareTo(day) <= 0 &&
+    (period.end == null || day.compareTo(period.end!) < 0);
+
+/// Whether the payment of [purpose] is one of a closed period: it stays paid.
+bool hasPaidClosed(PayoutData data, Assignment? purpose) {
+  if (purpose is! PaymentPaid) return false;
+
+  final mark = data.marks
+      .where((mark) => mark.item == ItemRef(purpose.itemId, purpose.occurrence))
+      .firstOrNull;
+
+  return data.periods.any(
+    (period) => period.id == mark?.periodId && period.end != null,
+  );
 }
 
 /// The line for people covers the expenses of the period first, then the

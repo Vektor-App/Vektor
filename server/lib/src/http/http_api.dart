@@ -15,6 +15,7 @@ import 'auth_routes.dart';
 import 'body_limit.dart';
 import 'client_address.dart';
 import 'command_routes.dart';
+import 'export_routes.dart';
 import 'json_response.dart';
 import 'request_log.dart';
 import 'security_headers.dart';
@@ -86,7 +87,9 @@ class HttpApi {
     ..post('/auth/logout', _authRoutes.logout)
     ..post('/commands', _commandRoutes.execute)
     ..post('/import/preview', _commandRoutes.previewImport)
-    ..get('/sync', SyncRoutes(_sync, _revs, _clock, _log).sync);
+    ..get('/sync', SyncRoutes(_sync, _revs, _clock, _log).sync)
+    ..get('/export', ExportRoutes(_sync, _clock).export)
+    ..delete('/me', _authRoutes.deleteMe);
 
   Future<Response> _health(Request request) async {
     final isUp = await _isDatabaseUp();

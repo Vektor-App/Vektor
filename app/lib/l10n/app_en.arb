@@ -157,7 +157,7 @@
       }
     }
   },
-  "signOutUnsentText": "They were made without a connection. Connect to the server to send them first.",
+  "signOutUnsentText": "They are not on the server yet. Open the feed: it shows what happens with them.",
   "signOutUnknown": "Unsent records will be lost",
   "signOutUnknownText": "The data on this device could not be opened, so it is not known how many there are.",
   "signOutAction": "Sign out and lose them",
@@ -4932,5 +4932,34 @@
   "potDeleteFinal": "It cannot be restored. The deletion can only be undone in the plan history until the next period begins, and the money does not come back. If you may need the savings pot again, archive it instead.",
   "potDeleteRules": "Transfer rules for it stop working.",
   "potDeleteClosed": "Closed periods still show this savings pot. Its transactions stay in the history of the account, but can no longer be cancelled, edited or deleted.",
-  "cushionStays": "The cushion cannot be deleted once money has come to it or gone out of it."
+  "cushionStays": "The cushion cannot be deleted once money has come to it or gone out of it.",
+  "dataTitle": "Data and account",
+  "dataYours": "Your data",
+  "dataExportText": "One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone. Records that were not sent to the server yet are not in it either.",
+  "dataExportRunning": "Collecting your data",
+  "dataExportRunningText": "The file will be saved on this device. Stay on this screen: if you leave it, there will be no file.",
+  "dataExportCancel": "Cancel",
+  "dataDelete": "Delete your Vektor account",
+  "dataDeleteTitle": "Delete your Vektor account?",
+  "dataDeleteForGood": "This cannot be undone",
+  "dataDeleteText": "Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.",
+  "dataDeleteExport": "Export the data first",
+  "dataDeleteWrong": "Wrong password. Your Vektor account was not deleted.",
+  "dataDeleteUnconfirmed": "Your Vektor account may already be deleted. Check the connection and try again: if it is, this device will be signed out.",
+  "dataDeleteDevices": "All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. If a device already shows the sign-in screen, its data stays on it. To delete it too, sign in there before you delete your Vektor account.",
+  "dataEntryText": "Save to a file, sign out, delete",
+  "dataExportBusy": "It is making another file. Try again in a minute.",
+  "dataExportInBrowser": "The file was given to the browser, check the downloads",
+  "dataExportUnsent": "{count, plural, =1{1 unsent record will not be in the file} other{{count} unsent records will not be in the file}}",
+  "@dataExportUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dataDeleted": "Your Vektor account is deleted",
+  "dataDeletedText": "Server backups keep a copy for up to 15 days.",
+  "serverTooOld": "The server cannot do this yet",
+  "serverTooOldText": "The server has to be updated first. Nothing was changed."
 }

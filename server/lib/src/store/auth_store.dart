@@ -8,6 +8,7 @@ import '../limits.dart';
 import 'change_log.dart';
 import 'db.dart';
 import 'rev_notifier.dart';
+import 'user_deletion.dart';
 import 'user_lock.dart' as user_lock;
 
 enum EndReason {
@@ -399,18 +400,75 @@ class AuthTx {
     ],
   );
 
-  /// The end of the lock, null if the login is not locked.
-  Future<DateTime?> lockedUntil(
+  /// The user cannot be deleted before this transaction ends. Returns false if
+  /// that has happened already: then nothing may be written about them. Comes
+  /// before every other lock, as in [deleteUser].
+  Future<bool> holdUser(UserId id) async {
+    final rows = await _tx.execute(
+      r'SELECT 1 FROM users WHERE id = $1::uuid FOR KEY SHARE',
+      parameters: [id.value],
+    );
+
+    return rows.isNotEmpty;
+  }
+
+  /// Deletes the user with all of their rows, under their lock. Returns false if
+  /// the password is no longer the one that was checked.
+  Future<bool> deleteUser(
+    UserId id, {
+    required String checkedHash,
+    required DateTime at,
+  }) async {
+    // The lock of the row: see [holdUser], which works without the one of the
+    // user.
+    final rows = await _tx.execute(
+      r'''
+      SELECT rev FROM users WHERE id = $1::uuid AND password_hash = $2
+      FOR UPDATE
+      ''',
+      parameters: [id.value, checkedHash],
+    );
+    if (rows.isEmpty) return false;
+
+    await deleteUserData(_tx, id);
+    await _tx.execute(
+      r'''
+      UPDATE sessions SET ended_at = $2, end_reason = 'user_deleted',
+        user_id = NULL, device_id = NULL, device_name = NULL,
+        temporary = false, created_at = $2, last_seen_at = $2, rev = 0
+      WHERE user_id = $1::uuid
+      ''',
+      parameters: [id.value, at],
+    );
+    await _tx.execute(
+      r'DELETE FROM users WHERE id = $1::uuid',
+      parameters: [id.value],
+    );
+    // Wakes the devices that wait for changes.
+    _revs[id] = (rows.single.single! as int) + 1;
+
+    return true;
+  }
+
+  /// The end of the lock and whether [markLockLogged] has marked it, null if the
+  /// login is not locked.
+  Future<({DateTime until, bool isLogged})?> lockOf(
     Uint8List loginHash, {
     required DateTime at,
   }) async {
     final rows = await _tx.execute(
-      r'SELECT locked_until FROM login_throttle WHERE login_hash = $1',
+      'SELECT locked_until, lock_logged FROM login_throttle '
+      r'WHERE login_hash = $1',
       parameters: [TypedValue(Type.byteArray, loginHash)],
     );
-    final until = rows.firstOrNull?.first as DateTime?;
 
-    return until != null && at.isBefore(until) ? until : null;
+    return switch (rows.firstOrNull) {
+      [final DateTime until, final bool isLogged] when at.isBefore(until) => (
+        until: until,
+        isLogged: isLogged,
+      ),
+      _ => null,
+    };
   }
 
   /// Returns true once for each lock.

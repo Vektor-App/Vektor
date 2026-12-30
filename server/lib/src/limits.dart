@@ -36,6 +36,14 @@ const maxConcurrentImports = 2;
 /// How long one waits for its place. The client gives a request 30 seconds.
 const importSlotWait = Duration(seconds: 10);
 
+/// Exports at once: each holds all data of a user in the memory.
+const maxConcurrentExports = 1;
+const exportSlotWait = Duration(seconds: 10);
+
+/// How long a user has no other export while one is being sent. The client gives
+/// an export as much.
+const exportSendLimit = Duration(minutes: 5);
+
 /// How many commands of a user wait for the one that runs.
 const maxWaitingCommands = 20;
 

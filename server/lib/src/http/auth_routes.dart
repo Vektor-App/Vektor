@@ -51,6 +51,13 @@ class AuthRoutes {
 
     return Response(204);
   }
+
+  Future<Response> deleteMe(Request request, AuthContext auth) async {
+    final body = await _readBody(request);
+    await _auth.deleteMe(auth, _string(body, 'password'));
+
+    return Response(204);
+  }
 }
 
 Future<Map<String, Object?>> _readBody(Request request) async =>

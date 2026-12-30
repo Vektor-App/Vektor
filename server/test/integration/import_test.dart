@@ -2950,8 +2950,11 @@ void main() {
             'thresholds': {'primary': _money(200 + i)},
           }),
       ];
-      final refused = await Future.any(sent);
-      expect(refused, isError(429, 'loginBusy'));
+      // Both: one that comes after the lock could find a place.
+      expect(
+        await Stream.fromFutures(sent).take(2).toList(),
+        everyElement(isError(429, 'loginBusy')),
+      );
     });
 
     final statuses = [for (final reply in await sent.wait) reply.status];

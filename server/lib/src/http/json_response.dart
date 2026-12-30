@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:shelf/shelf.dart';
 import 'package:vektor_core/vektor_core.dart';
 
-Response jsonResponse(int status, Object? body) => Response(
+Response jsonResponse(int status, Object? body) =>
+    encodedJsonResponse(status, jsonEncode(body));
+
+/// [json] is encoded already, as a text or as its bytes.
+Response encodedJsonResponse(int status, Object json) => Response(
   status,
-  body: jsonEncode(body),
+  body: json,
   headers: {'content-type': 'application/json', 'cache-control': 'no-store'},
 );
 

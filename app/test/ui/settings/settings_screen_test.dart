@@ -64,6 +64,8 @@ void main() {
     // After the sign-out the one of the device again.
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await app.tap(find.text('Data and account'));
+    await app.waitFor(find.text('Sign out'));
     await app.tap(find.text('Sign out'));
     await app.waitFor(find.text('Адрес сервера'));
   });

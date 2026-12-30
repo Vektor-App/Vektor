@@ -44,6 +44,7 @@ enum DomainErrorCode {
   // Only on the client.
   connectionNeeded,
   serverUnavailable,
+  serverTooOld,
   signatureInvalid,
   couldNotReadFile,
   fileTooLarge,

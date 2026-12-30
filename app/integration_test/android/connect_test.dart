@@ -69,6 +69,7 @@ void main() {
 
     // The next test finds nobody signed in.
     await tester.tap(find.byTooltip('Back'));
+    await tap('Data and account');
     await tap('Sign out');
     await waitFor(tester, find.text('Server address'));
     await ask('access false');

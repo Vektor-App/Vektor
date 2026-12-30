@@ -576,7 +576,7 @@ abstract class AppLocalizations {
   /// No description provided for @signOutUnsentText.
   ///
   /// In en, this message translates to:
-  /// **'They were made without a connection. Connect to the server to send them first.'**
+  /// **'They are not on the server yet. Open the feed: it shows what happens with them.'**
   String get signOutUnsentText;
 
   /// No description provided for @signOutUnknown.
@@ -11240,6 +11240,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The cushion cannot be deleted once money has come to it or gone out of it.'**
   String get cushionStays;
+
+  /// No description provided for @dataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data and account'**
+  String get dataTitle;
+
+  /// No description provided for @dataYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get dataYours;
+
+  /// No description provided for @dataExportText.
+  ///
+  /// In en, this message translates to:
+  /// **'One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone. Records that were not sent to the server yet are not in it either.'**
+  String get dataExportText;
+
+  /// No description provided for @dataExportRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Collecting your data'**
+  String get dataExportRunning;
+
+  /// No description provided for @dataExportRunningText.
+  ///
+  /// In en, this message translates to:
+  /// **'The file will be saved on this device. Stay on this screen: if you leave it, there will be no file.'**
+  String get dataExportRunningText;
+
+  /// No description provided for @dataExportCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dataExportCancel;
+
+  /// No description provided for @dataDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your Vektor account'**
+  String get dataDelete;
+
+  /// No description provided for @dataDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your Vektor account?'**
+  String get dataDeleteTitle;
+
+  /// No description provided for @dataDeleteForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone'**
+  String get dataDeleteForGood;
+
+  /// No description provided for @dataDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.'**
+  String get dataDeleteText;
+
+  /// No description provided for @dataDeleteExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export the data first'**
+  String get dataDeleteExport;
+
+  /// No description provided for @dataDeleteWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Your Vektor account was not deleted.'**
+  String get dataDeleteWrong;
+
+  /// No description provided for @dataDeleteUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Vektor account may already be deleted. Check the connection and try again: if it is, this device will be signed out.'**
+  String get dataDeleteUnconfirmed;
+
+  /// No description provided for @dataDeleteDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. If a device already shows the sign-in screen, its data stays on it. To delete it too, sign in there before you delete your Vektor account.'**
+  String get dataDeleteDevices;
+
+  /// No description provided for @dataEntryText.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to a file, sign out, delete'**
+  String get dataEntryText;
+
+  /// No description provided for @dataExportBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'It is making another file. Try again in a minute.'**
+  String get dataExportBusy;
+
+  /// No description provided for @dataExportInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'The file was given to the browser, check the downloads'**
+  String get dataExportInBrowser;
+
+  /// No description provided for @dataExportUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unsent record will not be in the file} other{{count} unsent records will not be in the file}}'**
+  String dataExportUnsent(int count);
+
+  /// No description provided for @dataDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Vektor account is deleted'**
+  String get dataDeleted;
+
+  /// No description provided for @dataDeletedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Server backups keep a copy for up to 15 days.'**
+  String get dataDeletedText;
+
+  /// No description provided for @serverTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot do this yet'**
+  String get serverTooOld;
+
+  /// No description provided for @serverTooOldText.
+  ///
+  /// In en, this message translates to:
+  /// **'The server has to be updated first. Nothing was changed.'**
+  String get serverTooOldText;
 }
 
 class _AppLocalizationsDelegate

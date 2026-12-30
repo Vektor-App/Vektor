@@ -9,6 +9,7 @@ import '../accounts/accounts_screen.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../auth/devices_screen.dart';
+import '../data/data_screen.dart';
 import '../entry.dart';
 import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
@@ -16,7 +17,6 @@ import '../section.dart';
 import '../settings/settings_screen.dart';
 import '../templates/templates_screen.dart';
 import '../theme.dart';
-import 'sign_out_screen.dart';
 
 class MoreSection extends StatelessWidget {
   const MoreSection({
@@ -210,9 +210,13 @@ class MoreSection extends StatelessWidget {
                   },
                 ),
                 Entry(
-                  title: texts.signOut,
-                  text: texts.signOutText,
-                  onTap: () => signOut(context),
+                  title: texts.dataTitle,
+                  text: texts.dataEntryText,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DataScreen(session: session),
+                    ),
+                  ),
                 ),
               ],
             ),

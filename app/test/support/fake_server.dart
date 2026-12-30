@@ -16,6 +16,9 @@ class FakeServer {
 
   final users = <String, _User>{};
 
+  /// By login. The others have [annaDevice].
+  final userIds = <String, String>{};
+
   /// Of the last sign-in.
   String? deviceId;
 
@@ -34,6 +37,9 @@ class FakeServer {
 
   /// False: no answer, and nothing is done.
   var isOnline = true;
+
+  /// Of a version without the export and the deletion of the user.
+  var isOld = false;
 
   /// The next answer to this request is lost, after everything is done.
   String? losesAnswerTo;
@@ -56,7 +62,8 @@ class FakeServer {
   /// Runs after each request is handled, before its answer is sent.
   Future<void> Function(String request)? beforeAnswer;
 
-  /// The answer to sign-in and to a change of the password instead of the usual.
+  /// The answer to sign-in, to a change of the password and to the deletion of
+  /// the user instead of the usual.
   (int, String, Map<String, Object?>)? refusal;
 
   /// The rows of the first sync.
@@ -892,7 +899,10 @@ class FakeServer {
     final body = request.body.isEmpty
         ? const <String, Object?>{}
         : jsonDecode(request.body) as Map<String, Object?>;
-    final isPassword = name.endsWith('/login') || name.endsWith('/password');
+    final isPassword =
+        name.endsWith('/login') ||
+        name.endsWith('/password') ||
+        name == 'DELETE /v1/me';
     if (refusal case (final status, final code, final params) when isPassword) {
       return _error(status, code, params);
     }
@@ -923,6 +933,29 @@ class FakeServer {
     }
 
     if (user.isTemporary) return _error(403, 'passwordChangeRequired');
+
+    if (isOld && (name == 'DELETE /v1/me' || name == 'GET /v1/export')) {
+      return http.Response('', 404);
+    }
+
+    if (name == 'DELETE /v1/me') {
+      if (body['password'] != user.password) {
+        return _error(422, 'wrongPassword');
+      }
+      users.remove(login);
+      sessions.removeWhere((_, owner) => owner == login);
+
+      return http.Response('', 204);
+    }
+
+    if (name == 'GET /v1/export') {
+      return busy == null
+          ? _json({
+              'formatVersion': 1,
+              'accounts': [...accounts.values],
+            })
+          : _error(429, busy!.$1, busy!.$2);
+    }
 
     if (name == 'POST /v1/import/preview') {
       if (busy case (final code, final params)?) {
@@ -1007,7 +1040,10 @@ class FakeServer {
     'rev': _rev,
     'changes': [
       if (since < _rev) ...[
-        _upsert('users', annaDevice, {'login': login, ...settings}),
+        _upsert('users', userIds[login] ?? annaDevice, {
+          'login': login,
+          ...settings,
+        }),
         for (final row in rows) _upsert('sessions', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in accounts.entries)
           _upsert('accounts', id, row),
@@ -1883,7 +1919,7 @@ class FakeServer {
 
     return _json({
       'token': token,
-      'user': {'id': annaDevice, 'login': login},
+      'user': {'id': userIds[login] ?? annaDevice, 'login': login},
       'mustChangePassword': user.isTemporary,
     });
   }

@@ -242,6 +242,95 @@ void main() {
     await expectLater(page.logout(), throwsA(isA<ServerUnavailable>()));
   });
 
+  test('deleteMe sends the password and needs the status 204', () async {
+    late http.Request sent;
+    var status = 204;
+    final api = _client((request) async {
+      sent = request;
+
+      return http.Response('', status);
+    });
+
+    await api.deleteMe(_password);
+
+    expect(sent.method, 'DELETE');
+    expect(sent.url, Uri.parse('https://vektor.example/v1/me'));
+    expect(sent.headers, containsPair('authorization', 'Bearer $_token'));
+    expect(jsonDecode(sent.body), {'password': _password});
+
+    status = 200;
+    await expectLater(
+      api.deleteMe(_password),
+      throwsA(isA<ServerUnavailable>()),
+    );
+  });
+
+  test('export gives the file as it came', () async {
+    late http.Request sent;
+    const file = '{"formatVersion": 1, "accounts": [{"name": "Карта"}]}';
+    final api = _client((request) async {
+      sent = request;
+
+      return http.Response.bytes(utf8.encode(file), 200);
+    });
+
+    expect(await utf8.decodeStream(api.export()), file);
+    expect(sent.method, 'GET');
+    expect(sent.url, Uri.parse('https://vektor.example/v1/export'));
+    expect(sent.headers, containsPair('authorization', 'Bearer $_token'));
+  });
+
+  test('a page of a proxy or half of the file is no export', () async {
+    for (final body in ['<html>', '{}', '[]', '{"formatVersion": 1, "acc']) {
+      await expectLater(
+        _answering(200, body).export().toList(),
+        throwsA(isA<ServerUnavailable>()),
+        reason: body,
+      );
+    }
+    await expectLater(
+      _answering(401, _error('sessionTerminated')).export().toList(),
+      throwsA(isA<SessionTerminated>()),
+    );
+  });
+
+  test('a server without a new route is too old, not unavailable', () async {
+    for (final body in ['', '<html>']) {
+      final api = _answering(404, body);
+
+      for (final send in [
+        () => api.export().toList(),
+        () => api.deleteMe(_password),
+      ]) {
+        await expectLater(send(), throwsA(isA<ServerTooOld>()));
+      }
+    }
+  });
+
+  test('an export has more time and can be cancelled', () {
+    fakeAsync((async) {
+      final api = _client((_) => Completer<http.Response>().future);
+      final cancel = Completer<void>();
+      final ended = <Duration>[];
+      void track(Stream<List<int>> export) => export.listen(
+        (_) => fail('answered'),
+        onError: (Object e) {
+          expect(e, isA<ServerUnavailable>());
+          ended.add(async.elapsed);
+        },
+      );
+
+      track(api.export(abort: cancel.future));
+      track(api.export());
+      async.elapse(const Duration(minutes: 1));
+      cancel.complete();
+      async.elapse(const Duration(minutes: 10));
+
+      expect(ended, const [Duration(minutes: 1), Duration(minutes: 5)]);
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
   test('no error has the password or the token in its text', () async {
     final api = _client(
       (request) async => throw http.ClientException(

@@ -1517,7 +1517,7 @@ The e2e `S-15` comes in phase 43.
 
 **Steps:**
 1. `Shares.split`: non-payer half-even, payer the rest; `sharesMismatch`, `pairBroken`.
-2. Handlers write only pair tables and the caller's own transaction; `transactionId` never replicated to the partner. Shared and settlement rows in the S-26f table; export includes the ledger data; account deletion keeps the partner's ledger.
+2. Handlers write only pair tables and the caller's own transaction; `transactionId` never replicated to the partner. Shared and settlement rows in the S-26f table; export includes the ledger data; account deletion keeps the partner's ledger, and the text of its screen says so (`dataDeleteText`, the sentence "Shared ledgers…" of the mock-up).
 3. Deleting a shared record or a settlement: the linked transaction loses the assignment; at or above the threshold it goes back to the review queue, else it is everyday.
 
 **Tests that must go green:**

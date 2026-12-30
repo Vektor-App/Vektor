@@ -316,7 +316,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get signOutUnsentText =>
-      'Они сделаны без соединения. Подключитесь к серверу, чтобы сначала отправить их.';
+      'Они ещё не на сервере. Откройте ленту: там видно, что с ними.';
 
   @override
   String get signOutUnknown => 'Неотправленные записи потеряются';
@@ -6996,4 +6996,87 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get cushionStays =>
       'Подушку нельзя удалить, если в неё уже приходили деньги или из неё брали.';
+
+  @override
+  String get dataTitle => 'Данные и учётная запись';
+
+  @override
+  String get dataYours => 'Ваши данные';
+
+  @override
+  String get dataExportText =>
+      'Один файл JSON, в котором всё: счета, операции, план и его история. Он открывается без приложения. Текстов уведомлений в нём нет: они только на телефоне. Записей, которые ещё не отправлены на сервер, в нём тоже нет.';
+
+  @override
+  String get dataExportRunning => 'Собираем данные';
+
+  @override
+  String get dataExportRunningText =>
+      'Файл сохранится на этом устройстве. Не уходите с этого экрана, иначе файла не будет.';
+
+  @override
+  String get dataExportCancel => 'Отменить';
+
+  @override
+  String get dataDelete => 'Удалить учётную запись';
+
+  @override
+  String get dataDeleteTitle => 'Удалить учётную запись?';
+
+  @override
+  String get dataDeleteForGood => 'Отменить это нельзя';
+
+  @override
+  String get dataDeleteText =>
+      'С сервера удалится всё: счета, операции, план, накопления и их история. Резервные копии сервера хранят данные ещё до 15 дней.';
+
+  @override
+  String get dataDeleteExport => 'Сначала сохранить данные';
+
+  @override
+  String get dataDeleteWrong => 'Неверный пароль. Учётная запись не удалена.';
+
+  @override
+  String get dataDeleteUnconfirmed =>
+      'Возможно, учётная запись уже удалена. Проверьте соединение и повторите: если это так, вы выйдете из приложения на этом устройстве.';
+
+  @override
+  String get dataDeleteDevices =>
+      'На всех ваших устройствах вы выйдете из приложения, и данные с них удалятся, как только появится связь. Записи, которые ещё не отправлены, пропадут. Если какое-то устройство уже показывает экран входа, данные на нём останутся. Чтобы удалить и их, войдите на нём до удаления учётной записи.';
+
+  @override
+  String get dataEntryText => 'Сохранить в файл, выйти, удалить';
+
+  @override
+  String get dataExportBusy =>
+      'Он готовит другой файл. Повторите через минуту.';
+
+  @override
+  String get dataExportInBrowser => 'Файл передан браузеру, проверьте загрузки';
+
+  @override
+  String dataExportUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'В файле не будет $count неотправленной записи',
+      many: 'В файле не будет $count неотправленных записей',
+      few: 'В файле не будет $count неотправленных записей',
+      one: 'В файле не будет $count неотправленной записи',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dataDeleted => 'Учётная запись удалена';
+
+  @override
+  String get dataDeletedText => 'Копии на сервере хранятся ещё до 15 дней.';
+
+  @override
+  String get serverTooOld => 'Сервер этого ещё не умеет';
+
+  @override
+  String get serverTooOldText =>
+      'Сначала нужно обновить сервер. Ничего не изменилось.';
 }

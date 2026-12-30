@@ -13,6 +13,7 @@ class Job<T> {
 
   late final Future<T> done;
   Completer<void> _wait = Completer();
+  var _isPaused = false;
 
   /// False from [stop] on, also while the last step is still running.
   bool get isActive => _isActive;
@@ -33,12 +34,16 @@ class Job<T> {
   Future<void> pause(Duration duration) async {
     final stopped = untilStop();
     final timer = Timer(duration, _endWait);
+    _isPaused = true;
     await stopped;
+    _isPaused = false;
     timer.cancel();
   }
 
   /// Ends the current [pause], if there is one.
-  void skipPause() => _endWait();
+  void skipPause() {
+    if (_isPaused) _endWait();
+  }
 
   void stop() {
     _isActive = false;

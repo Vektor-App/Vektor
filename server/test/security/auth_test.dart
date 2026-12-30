@@ -53,6 +53,8 @@ void main() {
       ('POST', '/v1/auth/logout'),
       ('POST', '/v1/commands'),
       ('GET', '/v1/sync?since=0&wait=0'),
+      ('GET', '/v1/export'),
+      ('DELETE', '/v1/me'),
     ]) {
       for (final token in [null, '', 'unknown']) {
         expect(
@@ -60,7 +62,11 @@ void main() {
             method,
             path,
             token: token,
-            body: {'current': _password, 'next': 'another horse'},
+            body: {
+              'current': _password,
+              'next': 'another horse',
+              'password': _password,
+            },
           ),
           isError(401, 'sessionTerminated'),
           reason: '$path $token',
@@ -343,6 +349,30 @@ void main() {
               final token = await server.token('anna', temporary);
               // Also longer than an idle session lives.
               server.clock.advance(day * 90);
+
+              return token;
+            },
+          ),
+          (
+            'user deleted',
+            'sessionTerminated',
+            (server) async {
+              final token = await replaced(server);
+              final other = await server.token('anna', _password);
+              await server.deleteMe(other, _password);
+
+              return token;
+            },
+          ),
+          (
+            'user deleted while the session was idle',
+            'sessionTerminated',
+            (server) async {
+              final token = await replaced(server);
+              server.clock.advance(day * 90);
+              await server.request('GET', '/v1/unknown', token: token);
+              final other = await server.token('anna', _password);
+              await server.deleteMe(other, _password);
 
               return token;
             },

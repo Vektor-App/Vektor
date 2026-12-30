@@ -8,6 +8,7 @@ import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/auth/end_device_screen.dart';
 import 'package:vektor_app/src/ui/feed/payout_road.dart';
+import 'package:vektor_app/src/ui/data/data_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
 import 'package:vektor_app/src/ui/theme.dart';
@@ -172,10 +173,17 @@ void main() {
     }
   });
 
+  Future<void> openData(AppHarness app) async {
+    await openMore(app);
+    expect(find.text('Save to a file, sign out, delete'), findsOneWidget);
+    await app.tap(find.text('Data and account'));
+    await app.waitFor(find.byType(DataScreen));
+  }
+
   testApp('a line of "More" has room around its text', (tester, app) async {
     await openMore(app);
 
-    for (final title in ['Accounts', 'Settings', 'Sign out']) {
+    for (final title in ['Accounts', 'Settings', 'Data and account']) {
       final line = tester.getRect(
         find.ancestor(of: find.text(title), matching: find.byType(InkWell)),
       );
@@ -336,7 +344,7 @@ void main() {
   });
 
   testApp('sign-out without unsent records asks nothing', (tester, app) async {
-    await openMore(app);
+    await openData(app);
 
     await app.tap(find.text('Sign out'));
     await app.waitFor(find.text('Server address'));
@@ -348,7 +356,7 @@ void main() {
   });
 
   testApp('sign-out with unsent records warns first', (tester, app) async {
-    await openMore(app);
+    await openData(app);
     app.server.isOnline = false;
     await tester.runAsync(() async {
       for (var i = 0; i < 3; i++) {
@@ -367,7 +375,7 @@ void main() {
     await app.tap(find.text('Stay signed in'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SignOutScreen), findsNothing);
-    expect(find.byType(MainScreen), findsOneWidget);
+    expect(find.byType(DataScreen), findsOneWidget);
     expect(await tester.runAsync(app.session.db.countUnsent), 3);
 
     await app.tap(find.text('Sign out'));
@@ -379,7 +387,7 @@ void main() {
 
   /// A sign-out that a new record has stopped.
   Future<void> stopSignOut(WidgetTester tester, AppHarness app) async {
-    await openMore(app);
+    await openData(app);
     final session = app.session;
     // In real time, like the database.
     await tester.runAsync(() async {
@@ -444,7 +452,7 @@ void main() {
   });
 
   testApp('a sign-out that takes long shows it', (tester, app) async {
-    await openMore(app);
+    await openData(app);
     final answer = Completer<void>();
     app.server.before = (request) async {
       if (request.endsWith('/logout')) await answer.future;

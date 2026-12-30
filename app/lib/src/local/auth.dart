@@ -42,6 +42,11 @@ class Session {
 
   DateTime now() => _clock.now().toLocal();
 
+  /// Throws [ConnectionNeeded] when it is known that nothing can be sent.
+  Future<void> checkOnline() async {
+    if (!await engine.checkOnline()) throw const ConnectionNeeded();
+  }
+
   /// Ends a session of this user, also one that has already ended.
   Future<void> endSession(String sessionId) async {
     try {
@@ -55,6 +60,12 @@ class Session {
 
   /// How the server has ended it, once that is known.
   _End? _end;
+
+  /// The user is being deleted from this device.
+  var _isDeleting = false;
+
+  /// The server has confirmed it.
+  var _isDeleted = false;
 }
 
 enum _End { expired, terminated }
@@ -80,14 +91,18 @@ class SignedOut extends AuthState {
     required this.serverUrl,
     required this.login,
     this.isTokenUnread = false,
+    this.isDeleted = false,
   });
 
-  /// Of the last sign-in.
+  /// Of the last sign-in. A login that was deleted from here is not kept.
   final ServerUrl? serverUrl;
   final String? login;
 
   /// Somebody can be signed in, but this engine cannot know it.
   final bool isTokenUnread;
+
+  /// The user was just deleted from this device.
+  final bool isDeleted;
 }
 
 /// The session was started with a temporary password.
@@ -122,14 +137,18 @@ class SignOutStopped extends AuthState {
 /// The session is being closed. Nothing uses its data any more. Only the call
 /// that has set this state leaves it.
 class SigningOut extends AuthState {
-  const SigningOut();
+  const SigningOut({this.isDeleting = false});
+
+  /// The user has deleted the account.
+  final bool isDeleting;
 }
 
 /// Some data is still on the device after a sign-out.
 class WipeFailed extends AuthState {
-  const WipeFailed(this._signOut);
+  const WipeFailed(this._signOut, [this._session]);
 
   final SignOut _signOut;
+  final Session? _session;
 }
 
 /// Who is signed in. Opens, syncs and closes the data of one user at a time.
@@ -247,6 +266,7 @@ class Auth {
       await prefs.saveSession(
         serverUrl: serverUrl,
         login: result.user.login,
+        userId: result.user.id,
         token: result.token,
         mustChangePassword: result.mustChangePassword,
       );
@@ -266,8 +286,43 @@ class Auth {
   Future<void> changePassword(String current, String next) async {
     final session = _openedSession!;
 
+    await _finishingEnded(
+      session,
+      () => session.api.changePassword(current, next),
+    );
+    await _passwordChanged(session);
+  }
+
+  /// Deletes the user on the server and then the data on this device. Throws the
+  /// [DomainError] of a refusal.
+  Future<void> deleteMe(String password) async {
+    final session = _openedSession!;
+
+    await session.checkOnline();
+    session._isDeleting = true;
+
     try {
-      await session.api.changePassword(current, next);
+      await _finishingEnded(session, () => session.api.deleteMe(password));
+    } on DomainError {
+      session._isDeleting = false;
+      rethrow;
+    }
+
+    session._isDeleted = true;
+    await _ended(session, _End.terminated);
+
+    // The sync has learned it before this answer came.
+    if (_state case SignedOut(isDeleted: false)) await _setDeleted();
+  }
+
+  /// Closes the [session] when the answer to the request [send] is that it has
+  /// ended.
+  Future<void> _finishingEnded(
+    Session session,
+    Future<void> Function() send,
+  ) async {
+    try {
+      await send();
     } on SessionTerminated {
       await _ended(session, _End.terminated);
       rethrow;
@@ -275,8 +330,6 @@ class Auth {
       await _ended(session, _End.expired);
       rethrow;
     }
-
-    await _passwordChanged(session);
   }
 
   Future<void> _passwordChanged(Session session) async {
@@ -323,8 +376,8 @@ class Auth {
     switch (state) {
       case SignedOut() || SigningOut():
         return;
-      case WipeFailed(:final _signOut):
-        await _wipe(_signOut);
+      case WipeFailed(:final _signOut, :final _session):
+        await _wipe(_signOut, _session);
       case SignedIn() || PasswordChangeNeeded() || SignOutStopped():
         final session = _openedSession!;
         await _signOut(
@@ -377,8 +430,23 @@ class Auth {
 
   Session? get _openedSession => _sessionOf(_state);
 
+  /// Without what a deleted user with the same login has left.
+  Future<LocalDb> _openDb(SessionPrefs prefs) async {
+    Future<LocalDb> open() =>
+        LocalDb.open(prefs.serverUrl!, prefs.login!, _clock);
+    final db = await open();
+    final userId = prefs.userId;
+    if (userId == null || await db.claim(userId)) return db;
+
+    await _wipeWith(db.wipe);
+    final empty = await open();
+    await empty.claim(userId);
+
+    return empty;
+  }
+
   Future<Session> _openSession(SessionPrefs prefs) async {
-    final db = await LocalDb.open(prefs.serverUrl!, prefs.login!, _clock);
+    final db = await _openDb(prefs);
     final api = _apiOf(prefs);
     late final Session session;
     final engine = SyncEngine(
@@ -474,7 +542,7 @@ class Auth {
   }
 
   Future<void> _finish(Session session, _End end) async {
-    if (end == _End.terminated) return _wipe(session.signOut);
+    if (end == _End.terminated) return _wipe(session.signOut, session);
 
     // It was idle for too long: its data waits for the next sign-in.
     final prefs = _prefs!;
@@ -486,18 +554,26 @@ class Auth {
     _set(_signedOut(prefs));
   }
 
-  Future<void> _wipe(SignOut signOut) async {
-    _set(const SigningOut());
+  /// [session] is null when its data cannot be opened.
+  Future<void> _wipe(SignOut signOut, Session? session) async {
+    _set(SigningOut(isDeleting: session?._isDeleting ?? false));
 
     try {
       await signOut.wipeAfterTermination();
     } on Object catch (error) {
       _log(error);
-      _set(WipeFailed(signOut));
+      _set(WipeFailed(signOut, session));
       return;
     }
 
+    if (session?._isDeleted ?? false) return _setDeleted();
+
     _set(_signedOut(_prefs!));
+  }
+
+  Future<void> _setDeleted() async {
+    await _tryTo(_prefs!.forgetLogin);
+    _set(_signedOut(_prefs!, isDeleted: true));
   }
 
   /// [session] is null when its data cannot be opened.
@@ -585,8 +661,11 @@ Session? _sessionOf(AuthState? state) => switch (state) {
 bool _hasSession(SessionPrefs? prefs) =>
     prefs?.token != null && prefs?.serverUrl != null && prefs?.login != null;
 
-SignedOut _signedOut(SessionPrefs prefs) =>
-    SignedOut(serverUrl: prefs.serverUrl, login: prefs.login);
+SignedOut _signedOut(SessionPrefs prefs, {bool isDeleted = false}) => SignedOut(
+  serverUrl: prefs.serverUrl,
+  login: prefs.login,
+  isDeleted: isDeleted,
+);
 
 /// Only the type: the text of a database error can hold data of the user.
 void _log(Object error, [StackTrace? _]) =>

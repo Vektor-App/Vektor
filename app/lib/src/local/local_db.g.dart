@@ -3134,6 +3134,192 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   }
 }
 
+class $DataOwnerTable extends DataOwner
+    with TableInfo<$DataOwnerTable, DataOwnerData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DataOwnerTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, userId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'data_owner';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DataOwnerData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DataOwnerData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DataOwnerData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+    );
+  }
+
+  @override
+  $DataOwnerTable createAlias(String alias) {
+    return $DataOwnerTable(attachedDatabase, alias);
+  }
+}
+
+class DataOwnerData extends DataClass implements Insertable<DataOwnerData> {
+  final int id;
+  final String userId;
+  const DataOwnerData({required this.id, required this.userId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['user_id'] = Variable<String>(userId);
+    return map;
+  }
+
+  DataOwnerCompanion toCompanion(bool nullToAbsent) {
+    return DataOwnerCompanion(id: Value(id), userId: Value(userId));
+  }
+
+  factory DataOwnerData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DataOwnerData(
+      id: serializer.fromJson<int>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'userId': serializer.toJson<String>(userId),
+    };
+  }
+
+  DataOwnerData copyWith({int? id, String? userId}) =>
+      DataOwnerData(id: id ?? this.id, userId: userId ?? this.userId);
+  DataOwnerData copyWithCompanion(DataOwnerCompanion data) {
+    return DataOwnerData(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DataOwnerData(')
+          ..write('id: $id, ')
+          ..write('userId: $userId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, userId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DataOwnerData &&
+          other.id == this.id &&
+          other.userId == this.userId);
+}
+
+class DataOwnerCompanion extends UpdateCompanion<DataOwnerData> {
+  final Value<int> id;
+  final Value<String> userId;
+  const DataOwnerCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+  });
+  DataOwnerCompanion.insert({
+    this.id = const Value.absent(),
+    required String userId,
+  }) : userId = Value(userId);
+  static Insertable<DataOwnerData> custom({
+    Expression<int>? id,
+    Expression<String>? userId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+    });
+  }
+
+  DataOwnerCompanion copyWith({Value<int>? id, Value<String>? userId}) {
+    return DataOwnerCompanion(id: id ?? this.id, userId: userId ?? this.userId);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DataOwnerCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4846,6 +5032,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $ImportsTable imports = $ImportsTable(this);
   late final $FeedCacheTable feedCache = $FeedCacheTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
+  late final $DataOwnerTable dataOwner = $DataOwnerTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $LastAccountTable lastAccount = $LastAccountTable(this);
   late final $TemplateSamplesTable templateSamples = $TemplateSamplesTable(
@@ -4881,6 +5068,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     imports,
     feedCache,
     syncState,
+    dataOwner,
     outbox,
     lastAccount,
     templateSamples,
@@ -7790,6 +7978,142 @@ typedef $$SyncStateTableProcessedTableManager =
       SyncStateRow,
       PrefetchHooks Function()
     >;
+typedef $$DataOwnerTableCreateCompanionBuilder = DataOwnerCompanion Function({
+  Value<int> id,
+  required String userId,
+});
+typedef $$DataOwnerTableUpdateCompanionBuilder = DataOwnerCompanion Function({
+  Value<int> id,
+  Value<String> userId,
+});
+
+class $$DataOwnerTableFilterComposer
+    extends Composer<_$LocalDb, $DataOwnerTable> {
+  $$DataOwnerTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DataOwnerTableOrderingComposer
+    extends Composer<_$LocalDb, $DataOwnerTable> {
+  $$DataOwnerTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DataOwnerTableAnnotationComposer
+    extends Composer<_$LocalDb, $DataOwnerTable> {
+  $$DataOwnerTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+}
+
+class $$DataOwnerTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $DataOwnerTable,
+          DataOwnerData,
+          $$DataOwnerTableFilterComposer,
+          $$DataOwnerTableOrderingComposer,
+          $$DataOwnerTableAnnotationComposer,
+          $$DataOwnerTableCreateCompanionBuilder,
+          $$DataOwnerTableUpdateCompanionBuilder,
+          (
+            DataOwnerData,
+            BaseReferences<_$LocalDb, $DataOwnerTable, DataOwnerData>,
+          ),
+          DataOwnerData,
+          PrefetchHooks Function()
+        > {
+  $$DataOwnerTableTableManager(_$LocalDb db, $DataOwnerTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DataOwnerTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DataOwnerTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DataOwnerTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> userId = const Value.absent(),
+          }) => DataOwnerCompanion(id: id, userId: userId),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String userId,
+          }) => DataOwnerCompanion.insert(id: id, userId: userId),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DataOwnerTable, DataOwnerData>(table),
+                  BaseReferences<_$LocalDb, $DataOwnerTable, DataOwnerData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DataOwnerTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $DataOwnerTable,
+      DataOwnerData,
+      $$DataOwnerTableFilterComposer,
+      $$DataOwnerTableOrderingComposer,
+      $$DataOwnerTableAnnotationComposer,
+      $$DataOwnerTableCreateCompanionBuilder,
+      $$DataOwnerTableUpdateCompanionBuilder,
+      (
+        DataOwnerData,
+        BaseReferences<_$LocalDb, $DataOwnerTable, DataOwnerData>,
+      ),
+      DataOwnerData,
+      PrefetchHooks Function()
+    >;
 typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   Value<int> seq,
   required String commandId,
@@ -8837,6 +9161,8 @@ class $LocalDbManager {
       $$FeedCacheTableTableManager(_db, _db.feedCache);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
+  $$DataOwnerTableTableManager get dataOwner =>
+      $$DataOwnerTableTableManager(_db, _db.dataOwner);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
   $$LastAccountTableTableManager get lastAccount =>

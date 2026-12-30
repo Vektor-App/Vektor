@@ -149,6 +149,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // The new password is the one that counts now.
+    await tap(tester, 'Data and account');
+    await tester.pumpAndSettle();
     await tap(tester, 'Sign out');
     await waitFor(tester, field('Server address'));
     expect(textOf(tester, 'Server address'), _server);

@@ -21,6 +21,7 @@ import '../support/fake_server.dart';
 import '../support/test_storage.dart';
 
 const _password = 'correct horse';
+const _otherAnna = '7d444840-9dc0-41d1-b245-5ffdce74fad2';
 const _logout = 'POST /v1/auth/logout';
 const _sync = 'GET /v1/sync';
 const _command = 'POST /v1/commands';
@@ -538,6 +539,105 @@ void main() {
     });
   });
 
+  group('the login of a deleted user that somebody else has now', () {
+    /// anna's session has expired, and she has deleted her account elsewhere.
+    Future<Auth> replaceAnna({
+      required Future<void> Function(Session session) before,
+    }) async {
+      final auth = await start();
+      final session = await signedIn(auth);
+      await before(session);
+      server.isOnline = false;
+      final record = _record();
+      await session.db.saveOriginal(_original, record);
+      server
+        ..isOnline = true
+        ..end('anna', 'sessionExpired');
+      auth.pause();
+      await session.engine.stop();
+      if (auth.state is SignedIn) auth.resume();
+      await become<SignedOut>(auth);
+      expect(storage.databases, isNotEmpty);
+      server.userIds['anna'] = _otherAnna;
+
+      return auth;
+    }
+
+    Future<void> expectNothingLeft(Auth auth) async {
+      // Before anything has come from the server.
+      server.losesSync = true;
+      await signIn(auth);
+      final SignedIn(:session) = auth.state as SignedIn;
+
+      expect(await session.db.countUnsent(), 0);
+      expect(await session.data.originals(), isEmpty);
+      expect(await session.db.select(session.db.users).get(), isEmpty);
+      expect((await session.db.watchFeed().first).feed, isNull);
+      expect(session.db.rev, 0);
+      await session.engine.flush();
+      expect(server.commands, isEmpty);
+    }
+
+    test('gets nothing of the old one', () async {
+      final auth = await replaceAnna(before: (_) => request(_sync));
+
+      await expectNothingLeft(auth);
+      expect(files.deletions, 1);
+    });
+
+    test('gets nothing when the first sync never came', () async {
+      server.losesSync = true;
+      final auth = await replaceAnna(before: (_) async {});
+      server.losesSync = false;
+
+      await expectNothingLeft(auth);
+    });
+
+    test('gets nothing from a version that did not save the owner', () async {
+      final auth = await replaceAnna(
+        before: (session) async {
+          await session.db
+              .watchRows(session.db.users, (row) => row)
+              .firstWhere((rows) => rows.isNotEmpty);
+          await session.db.customStatement('DELETE FROM data_owner');
+        },
+      );
+
+      await expectNothingLeft(auth);
+    });
+
+    test('is not signed in while the data cannot be deleted', () async {
+      final auth = await replaceAnna(before: (_) => request(_sync));
+      await storage.setWritable(isWritable: false);
+      addTearDown(() => storage.setWritable(isWritable: true));
+
+      await signIn(auth);
+      expect(auth.state, isA<StartFailed>());
+      expect((await start()).state, isA<StartFailed>());
+
+      await storage.setWritable(isWritable: true);
+      await auth.open();
+      final SignedIn(:session) = auth.state as SignedIn;
+      expect(await session.db.countUnsent(), 0);
+      expect(server.commands, isEmpty);
+    });
+  });
+
+  test('the records of an unknown owner are kept', () async {
+    final db = await LocalDb.open(_address, 'anna', const SystemClock());
+    final record = _record();
+    await db.enqueue(record);
+    await db.close();
+    final auth = await start();
+
+    final sent = request(_command);
+    await signIn(auth);
+    await sent;
+    await (auth.state as SignedIn).session.engine.stop();
+
+    expect(server.commands['anna'], [record.id.value]);
+  });
+
   test('a session ended elsewhere deletes everything', () async {
     final auth = await start();
     final session = await signedIn(auth);
@@ -797,6 +897,30 @@ void main() {
       expect(storage.keyring, isEmpty);
     });
 
+    test('of a deleted user says so also after a repeated wipe', () async {
+      final auth = await start();
+      await signedIn(auth);
+      await storage.setWritable(isWritable: false);
+      addTearDown(() => storage.setWritable(isWritable: true));
+
+      await auth.deleteMe(_password);
+      expect(auth.state, isA<WipeFailed>());
+
+      await storage.setWritable(isWritable: true);
+      // SQLite leaves it when a change is cut off, with rows in it.
+      final path = storage.databases.first.path.split('.sqlite').first;
+      File('$path.sqlite-journal').writeAsStringSync('Card');
+      await auth.signOut(confirmedUnsent: true);
+
+      expect(
+        auth.state,
+        isA<SignedOut>()
+            .having((state) => state.isDeleted, 'isDeleted', isTrue)
+            .having((state) => state.login, 'login', isNull),
+      );
+      expect(storage.databases, isEmpty);
+    });
+
     /// Lets nobody use the database until the returned function is called.
     Future<void Function()> hold(LocalDb db) async {
       final isHeld = Completer<void>();
@@ -1042,7 +1166,12 @@ void main() {
 
   test('SessionPrefs forgets the token of another address first', () async {
     final prefs = await SessionPrefs.open(_random);
-    await prefs.saveSession(serverUrl: _address, login: 'anna', token: 'token');
+    await prefs.saveSession(
+      serverUrl: _address,
+      userId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+      login: 'anna',
+      token: 'token',
+    );
 
     await prefs.saveSignIn(
       serverUrl: ServerUrl.parse('https://evil.example'),

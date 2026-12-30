@@ -130,6 +130,19 @@ class SyncEngine {
     }
   }
 
+  /// Whether the server answers. While [run] finds none, it tries once more at
+  /// once and does not wait for the end of its pause.
+  Future<bool> checkOnline() async {
+    final syncing = _syncing;
+    if (_status.online || syncing == null || !syncing.isActive) return true;
+
+    final next = _statuses.stream.first;
+    syncing.skipPause();
+    await Future.any([next, syncing.settled]);
+
+    return _status.online;
+  }
+
   /// Completes when the command is in the outbox. It is sent by [flush], which
   /// starts here, unless [stop] was called meanwhile.
   Future<void> record(Command command) async {

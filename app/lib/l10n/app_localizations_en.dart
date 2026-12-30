@@ -314,7 +314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutUnsentText =>
-      'They were made without a connection. Connect to the server to send them first.';
+      'They are not on the server yet. Open the feed: it shows what happens with them.';
 
   @override
   String get signOutUnknown => 'Unsent records will be lost';
@@ -6998,4 +6998,87 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cushionStays =>
       'The cushion cannot be deleted once money has come to it or gone out of it.';
+
+  @override
+  String get dataTitle => 'Data and account';
+
+  @override
+  String get dataYours => 'Your data';
+
+  @override
+  String get dataExportText =>
+      'One JSON file with everything: accounts, transactions, the plan and its history. It opens without the app. Notification texts are not in it: they are only on the phone. Records that were not sent to the server yet are not in it either.';
+
+  @override
+  String get dataExportRunning => 'Collecting your data';
+
+  @override
+  String get dataExportRunningText =>
+      'The file will be saved on this device. Stay on this screen: if you leave it, there will be no file.';
+
+  @override
+  String get dataExportCancel => 'Cancel';
+
+  @override
+  String get dataDelete => 'Delete your Vektor account';
+
+  @override
+  String get dataDeleteTitle => 'Delete your Vektor account?';
+
+  @override
+  String get dataDeleteForGood => 'This cannot be undone';
+
+  @override
+  String get dataDeleteText =>
+      'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.';
+
+  @override
+  String get dataDeleteExport => 'Export the data first';
+
+  @override
+  String get dataDeleteWrong =>
+      'Wrong password. Your Vektor account was not deleted.';
+
+  @override
+  String get dataDeleteUnconfirmed =>
+      'Your Vektor account may already be deleted. Check the connection and try again: if it is, this device will be signed out.';
+
+  @override
+  String get dataDeleteDevices =>
+      'All your devices are signed out and delete their data as soon as they are online. Unsent records on them are lost. If a device already shows the sign-in screen, its data stays on it. To delete it too, sign in there before you delete your Vektor account.';
+
+  @override
+  String get dataEntryText => 'Save to a file, sign out, delete';
+
+  @override
+  String get dataExportBusy =>
+      'It is making another file. Try again in a minute.';
+
+  @override
+  String get dataExportInBrowser =>
+      'The file was given to the browser, check the downloads';
+
+  @override
+  String dataExportUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unsent records will not be in the file',
+      one: '1 unsent record will not be in the file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dataDeleted => 'Your Vektor account is deleted';
+
+  @override
+  String get dataDeletedText => 'Server backups keep a copy for up to 15 days.';
+
+  @override
+  String get serverTooOld => 'The server cannot do this yet';
+
+  @override
+  String get serverTooOldText =>
+      'The server has to be updated first. Nothing was changed.';
 }

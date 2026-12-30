@@ -8,6 +8,7 @@ import 'server_url.dart';
 
 const _serverUrlKey = 'serverUrl';
 const _loginKey = 'login';
+const _userIdKey = 'userId';
 const _deviceIdKey = 'deviceId';
 const _sessionIdKey = 'sessionId';
 const _tokenKey = 'token';
@@ -32,6 +33,7 @@ class SessionPrefs {
     required this.deviceId,
     required this._serverUrl,
     required this._login,
+    required this._userId,
     required this._token,
     required this._mustChangePassword,
     required this.isTokenUnread,
@@ -55,6 +57,7 @@ class SessionPrefs {
       deviceId: deviceId,
       serverUrl: _readServerUrl(await file.getString(_serverUrlKey)),
       login: await file.getString(_loginKey),
+      userId: await file.getString(_userIdKey),
       token: token,
       mustChangePassword: await file.getBool(_mustChangePasswordKey) ?? false,
       isTokenUnread: sessionId != null && token == null,
@@ -69,12 +72,17 @@ class SessionPrefs {
 
   ServerUrl? _serverUrl;
   String? _login;
+  String? _userId;
   String? _token;
   bool _mustChangePassword;
 
   /// The server and the login of the last sign-in: the next one starts with them.
   ServerUrl? get serverUrl => _serverUrl;
   String? get login => _login;
+
+  /// Of the last session, null for one of an older version. Another user can have
+  /// the same [login] later.
+  String? get userId => _userId;
 
   /// Null when nobody is signed in.
   String? get token => _token;
@@ -89,16 +97,19 @@ class SessionPrefs {
   Future<void> saveSession({
     required ServerUrl serverUrl,
     required String login,
+    required String userId,
     required String token,
     bool mustChangePassword = false,
   }) async {
     _serverUrl = serverUrl;
     _login = login;
+    _userId = userId;
     _token = token;
 
     await _forgetSavedToken();
     await _file.setString(_serverUrlKey, '${serverUrl.uri}');
     await _file.setString(_loginKey, login);
+    await _file.setString(_userIdKey, userId);
     await _saveMustChangePassword(mustChangePassword);
 
     final sessionId = _random.uuid();
@@ -134,6 +145,14 @@ class SessionPrefs {
     _login = login;
     await _file.setString(_serverUrlKey, '${serverUrl.uri}');
     await _file.setString(_loginKey, login);
+  }
+
+  /// After the user was deleted: nobody signs in with the login again.
+  Future<void> forgetLogin() async {
+    _login = null;
+    _userId = null;
+    await _file.remove(_loginKey);
+    await _file.remove(_userIdKey);
   }
 
   Future<void> clearToken() async {

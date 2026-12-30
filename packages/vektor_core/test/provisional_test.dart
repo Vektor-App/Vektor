@@ -6,6 +6,7 @@ import 'full_feed.dart';
 const _card = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const _cash = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
 const _savings = '3f2504e0-4f89-41d3-9a0c-0305e82c3303';
+const _archived = '3f2504e0-4f89-41d3-9a0c-0305e82c33ff';
 const _payment = '3f2504e0-4f89-41d3-9a0c-0305e82c3304';
 final _currency = currencies['EUR']!;
 
@@ -55,6 +56,7 @@ FeedView _feed({
       kind: PeriodKind.regular,
       start: LocalDate(2026, 12, 15),
       balances: balances,
+      archivedBalances: [_balance(_archived, 120)],
       reviewCount: 2,
     ),
     canSpend: CanSpendView(
@@ -122,6 +124,15 @@ void _expectSums(FeedView feed) {
 }
 
 void main() {
+  test('S-26c: a record on an archived account changes no number', () {
+    final feed = _feed();
+    final shown = ProvisionalFeed.apply(feed, [_spent(30, on: _archived)]);
+
+    expect(shown.canSpend.untilPayout, _eur(900));
+    expect(shown.current.archivedBalances, feed.current.archivedBalances);
+    expect(shown.current.archivedBalances, hasLength(1));
+  });
+
   test('only the silence of an app that is heard here goes', () {
     final silences = [
       for (final (deviceId, package) in [

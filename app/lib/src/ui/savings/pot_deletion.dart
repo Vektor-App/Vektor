@@ -11,9 +11,9 @@ import '../screen_layout.dart';
 import '../theme.dart';
 import 'close_pot_screen.dart';
 
-/// Deletes a goal or the cushion that has no transfers and spends: its creation is
-/// undone, as in the plan history. Else an empty goal can be closed, for the
-/// others it says that this comes later.
+/// Archives or deletes a goal. When it has no transfers and spends, its creation
+/// is undone, as in the plan history: then nothing of it is left. The cushion can
+/// only go that way.
 class PotDeletion extends StatelessWidget {
   const PotDeletion({
     required this.data,
@@ -21,7 +21,6 @@ class PotDeletion extends StatelessWidget {
     required this.timeZone,
     required this.itemId,
     required this.target,
-    required this.isEmpty,
     required this.isOffline,
     super.key,
   });
@@ -36,8 +35,6 @@ class PotDeletion extends StatelessWidget {
   final String itemId;
   final SavingsTarget target;
 
-  /// There is no money in it.
-  final bool isEmpty;
   final bool isOffline;
 
   @override
@@ -104,52 +101,52 @@ class PotDeletion extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final isCushion = target.itemId == null;
 
-    Future<void> handleClose() async {
+    Future<void> handleClose({required bool isDeletion}) async {
       final navigator = Navigator.of(context);
       final isClosed = await navigator.push(
         MaterialPageRoute<bool>(
-          builder: (_) => ClosePotScreen(data: data, goalId: itemId),
+          builder: (_) => ClosePotScreen(
+            data: data,
+            timeZone: timeZone,
+            goalId: itemId,
+            isDeletion: isDeletion,
+          ),
         ),
       );
 
       if (isClosed == true && navigator.mounted) navigator.pop();
     }
 
-    final close = isCushion || !isEmpty
-        ? null
-        : TextButton(
-            onPressed: isOffline ? null : handleClose,
-            child: Text(texts.potClose, textAlign: TextAlign.center),
-          );
+    final archive = TextButton(
+      onPressed: isOffline ? null : () => handleClose(isDeletion: false),
+      child: Text(texts.potClose, textAlign: TextAlign.center),
+    );
 
-    if (creation == null) {
-      return close ??
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.inline,
-            children: [
-              ButtonNote(texts.potDeleteLater),
-              if (!isCushion) ButtonNote(texts.potCloseEmptyOnly),
-            ],
-          );
-    }
-
-    if (isChanged) {
+    if (creation == null || isChanged) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.inline,
         children: [
-          ButtonNote(texts.potDeleteChanged),
-          TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    PlanHistoryScreen(data: data, timeZone: timeZone),
-              ),
+          if (!isCushion) ...[
+            archive,
+            TextButton(
+              onPressed: isOffline ? null : () => handleClose(isDeletion: true),
+              child: Text(texts.potDelete, textAlign: TextAlign.center),
             ),
-            child: Text(texts.planHistory),
-          ),
-          ?close,
+          ] else if (creation == null)
+            ButtonNote(texts.cushionStays)
+          else ...[
+            ButtonNote(texts.potDeleteChanged),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      PlanHistoryScreen(data: data, timeZone: timeZone),
+                ),
+              ),
+              child: Text(texts.planHistory),
+            ),
+          ],
         ],
       );
     }
@@ -186,6 +183,7 @@ class PotDeletion extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.inline,
       children: [
+        if (!isCushion) archive,
         TextButton(
           onPressed: isOffline ? null : handleDelete,
           child: Text(

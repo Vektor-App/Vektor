@@ -47,8 +47,25 @@ PlanRow readPlanVersion(Map<String, Object?> json) => switch (json) {
   _ => throw const FormatException('Not a plan version'),
 };
 
-/// The items of the [rows], by their ids.
-List<PlanItem> planItemsOf(List<PlanRow> rows) {
+/// The id of an archived row of `plan_items` and when it was archived. Throws a
+/// [FormatException] for any other one.
+MapEntry<String, DateTime> readArchivedItem(Map<String, Object?> json) =>
+    switch (json) {
+      {
+        'id': final String id,
+        'status': 'archived',
+        'archived_at': final String at,
+      } =>
+        MapEntry(id, DateTime.parse(at)),
+      _ => throw const FormatException('Not an archived item'),
+    };
+
+/// The items of the [rows], by their ids. [archived]: the ids of those in the
+/// archive.
+List<PlanItem> planItemsOf(
+  List<PlanRow> rows, {
+  Iterable<String> archived = const [],
+}) {
   final sorted = [...rows]..sort(_bySeq);
   final ids = {for (final row in rows) row.itemId}.toList()..sort();
 
@@ -56,6 +73,7 @@ List<PlanItem> planItemsOf(List<PlanRow> rows) {
     for (final id in ids)
       PlanItem(
         id: id,
+        isArchived: archived.contains(id),
         versions: [
           for (final row in sorted)
             if (row.itemId == id) row.version,

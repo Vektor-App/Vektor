@@ -263,7 +263,6 @@ class PotScreen extends StatelessWidget {
             timeZone: timeZone,
             itemId: itemId,
             target: view.target,
-            isEmpty: !hasMoney,
             isOffline: isOffline,
           ),
       ],
@@ -291,6 +290,7 @@ class PotScreen extends StatelessWidget {
           timeZone: timeZone,
           target: view.target,
           shown: shown,
+          items: items,
         ),
       ],
     );

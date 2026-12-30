@@ -121,7 +121,19 @@ void main() {
     for (final json in [
       _account(),
       _account({'type': 'savings', 'currencyRole': 'second'}),
+      for (final isConfirmed in [true, false])
+        _command('archiveAccount', {
+          'accountId': _id,
+          'balanceConfirmed': isConfirmed,
+        }),
       _command('deleteAccount', {'accountId': _id}),
+      for (final kind in ['account', 'goal'])
+        _command('restoreArchived', {'kind': kind, 'id': _id}),
+      _command('restoreArchived', {
+        'kind': 'goal',
+        'id': _id,
+        'accountId': _id,
+      }),
       _command('terminateSession', {'sessionId': _id}),
       _command('editTransaction', {'transactionId': _id}),
       _command('editTransaction', {
@@ -706,6 +718,23 @@ void main() {
           'balance': {..._money(1), 'x': 1},
         }),
         'payload.balance.x',
+      ),
+      (
+        _command('archiveAccount', {'accountId': _id}),
+        'payload.balanceConfirmed',
+      ),
+      (
+        _command('restoreArchived', {'kind': 'cushion', 'id': _id}),
+        'payload.kind',
+      ),
+      (_command('restoreArchived', {'kind': 'goal'}), 'payload.id'),
+      (
+        _command('restoreArchived', {
+          'kind': 'account',
+          'id': _id,
+          'accountId': _id,
+        }),
+        'payload.accountId',
       ),
       (_command('deleteAccount', {}), 'payload.accountId'),
       (_command('deleteAccount', {'accountId': 'x'}), 'payload.accountId'),

@@ -149,7 +149,13 @@ class _UndoScreenState extends State<UndoScreen> {
                   text: texts.planUndoIncomeText,
                 ),
               if (deletion == null)
-                WarningBlock(tone: Tone.info, title: texts.planUndoText)
+                WarningBlock(
+                  tone: Tone.info,
+                  title: texts.planUndoText,
+                  text: now == null && row.was is Goal
+                      ? texts.potBackEmpty
+                      : null,
+                )
               else if (deletion.money case final money?)
                 WarningBlock(tone: Tone.info, title: money),
             ],

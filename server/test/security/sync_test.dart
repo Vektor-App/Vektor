@@ -225,7 +225,14 @@ void main() {
     final fixtures = <Type, Command Function(CommandId id)?>{
       UpdateSettings: null,
       CreateAccount: null,
+      ArchiveAccount: (id) =>
+          ArchiveAccount(id, accountId: _accountB, balanceConfirmed: true),
       DeleteAccount: (id) => DeleteAccount(id, accountId: _accountB),
+      RestoreArchived: (id) => RestoreArchived(
+        id,
+        kind: ArchivedKind.account,
+        archivedId: _accountB,
+      ),
       RecordTransaction: (id) => RecordTransaction(
         id,
         accountId: _accountB,

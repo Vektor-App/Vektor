@@ -28,7 +28,7 @@ import '../plan/plan_support.dart' show payloadOf, type;
 import '../savings/savings_support.dart';
 import 'assign_support.dart';
 
-const _close = 'Close the savings pot';
+const _close = 'Archive the savings pot';
 const _takeSaved = 'Take from savings';
 
 /// The savings events are read only after [held].
@@ -155,7 +155,7 @@ void main() {
     // It was a little dearer than what was saved.
     await type(app, {'Amount': '949'});
     await app.submit();
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
 
     expect(payloadOf(app), {
       'accountId': ids.card,
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PotScreen), findsOneWidget);
-    expect(find.text('Close the savings pot?'), findsNothing);
+    expect(find.text('Archive the savings pot?'), findsNothing);
     expect(find.text('The spending is saved'), findsNothing);
     expect(app.server.applied, hasLength(2));
   });
@@ -220,7 +220,7 @@ void main() {
 
     expect(find.byType(PotScreen), findsOneWidget);
     expect(find.textContaining('is not recorded'), findsNothing);
-    expect(find.text('Close the savings pot?'), findsNothing);
+    expect(find.text('Archive the savings pot?'), findsNothing);
   });
 
   testApp('to leave the purchase while it is sent does not call it lost', (
@@ -256,7 +256,7 @@ void main() {
     await app.tap(find.text('Review later'));
     await app.submit();
 
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
     await app.waitFor(find.text('Laptop is empty now.'));
   });
 
@@ -279,7 +279,7 @@ void main() {
     await app.submit();
     await app.waitFor(find.text('Skip, it is there already'));
     await app.submit();
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
 
     final moments = {
       for (final [_, payload] in sentOf(app))
@@ -338,7 +338,7 @@ void main() {
     app.server.change();
     await app.settle();
     await app.submit();
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
 
     expect(app.server.applied, hasLength(3));
   });
@@ -562,16 +562,16 @@ void main() {
     for (final consequence in [
       'Contributions stop and are not subtracted from “can spend” any more.',
       'Its transactions stay in the history of the account. While it is '
-          'closed, they cannot be cancelled, edited or deleted.',
-      'Opening it again will come in a later version.',
+          'in the archive, they cannot be cancelled, edited or deleted.',
+      'It can be restored later, from the archive in “Savings”.',
     ]) {
       expect(find.text(consequence), findsOneWidget);
     }
-    // It cannot be opened again yet, so that is not the main button.
+    // Nobody has asked for it, so that is not the main button.
     expect(find.widgetWithText(FilledButton, 'Keep saving'), findsOneWidget);
 
     await app.tap(find.text(_close));
-    await app.waitFor(find.text('The savings pot is closed'));
+    await app.waitFor(find.text('The savings pot is in the archive'));
     await tester.pumpAndSettle();
 
     expect(sentOf(app).last, [
@@ -615,8 +615,7 @@ void main() {
     await app.waitFor(find.text('Spent as intended, 880.00'));
     await app.settle();
 
-    expect(find.text('Close the savings pot?'), findsNothing);
-    expect(find.text(_close), findsNothing);
+    expect(find.text('Archive the savings pot?'), findsNothing);
     expect(find.text('Contributions go on for the same goal.'), findsOneWidget);
   });
 
@@ -638,32 +637,35 @@ void main() {
     await app.waitFor(
       find.text(
         'Contributions go on for the same goal. If you do not need it any '
-        'more, close the savings pot.',
+        'more, archive the savings pot.',
       ),
     );
     await app.tap(find.text(_close));
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
     expect(find.text('Laptop is empty now.'), findsNothing);
 
     // Another device was faster with a transfer.
     app.server.commandRefusal = ('moveToRequired', const {});
     await app.submit();
-    await app.waitFor(find.text('There is money in it again'));
+    await app.waitFor(find.text('Where does the money go?'));
     expect(app.canSubmit, isFalse);
+    expect(find.text('Choose where the money goes.'), findsOneWidget);
     app.server.commandRefusal = null;
     await app.tap(find.text('Keep saving'));
     await app.waitFor(find.text(_close));
     await app.tap(find.text(_close));
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
     await app.submit();
-    await app.waitFor(find.text('The savings pot is closed'));
+    await app.waitFor(find.text('The savings pot is in the archive'));
     await tester.pumpAndSettle();
     expect(find.byType(PotScreen), findsNothing);
 
     await app.tap(find.byIcon(Icons.notes_rounded));
     await openTransaction(app, 'Pillow', '-300.00');
     await app.waitFor(find.text('Taken from there'));
-    await app.waitFor(find.text('This savings pot is closed'));
+    await app.waitFor(
+      find.text('This savings pot is not in the plan any more'),
+    );
     expect(find.text('Delete'), findsNothing);
     expect(find.text('It cannot be edited'), findsNothing);
     expect(find.text('Put the money back'), findsNothing);
@@ -683,7 +685,9 @@ void main() {
     await openSavings(app);
     await app.tap(find.byIcon(Icons.notes_rounded));
     await openTransaction(app, 'Card', '-300.00');
-    await app.waitFor(find.text('This savings pot is closed'));
+    await app.waitFor(
+      find.text('This savings pot is not in the plan any more'),
+    );
 
     expect(find.text('Delete'), findsNothing);
     expect(find.text('It cannot be edited'), findsNothing);
@@ -702,16 +706,16 @@ void main() {
     await openSavings(app);
     await openPot(app, 'Laptop');
     await app.tap(find.text(_close));
-    await app.waitFor(find.text('Close the savings pot?'));
+    await app.waitFor(find.text('Archive the savings pot?'));
     app.server.commandRefusal = ('notFound', const {});
     await app.submit();
 
     await app.waitFor(
       find.text(
-        'This savings pot is closed already, or its deletion is planned',
+        'This savings pot is in the archive already, or it was deleted',
       ),
     );
-    expect(find.text('The savings pot is closed'), findsNothing);
+    expect(find.text('The savings pot is in the archive'), findsNothing);
     expect(app.canSubmit, isFalse);
   });
 
@@ -957,7 +961,9 @@ void main() {
       await check('the purchase');
       await app.tap(skip);
       await app.waitFor(
-        find.text(isRussian ? 'Закрыть копилку?' : 'Close the savings pot?'),
+        find.text(
+          isRussian ? 'Убрать копилку в архив?' : 'Archive the savings pot?',
+        ),
       );
       await check('the closing');
     });

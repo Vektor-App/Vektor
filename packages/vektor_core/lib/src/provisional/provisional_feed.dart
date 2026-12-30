@@ -85,6 +85,7 @@ abstract final class ProvisionalFeed {
         kind: current.kind,
         start: current.start,
         balances: [...balances.values],
+        archivedBalances: current.archivedBalances,
         reviewCount: current.reviewCount,
         everydaySpent: current.everydaySpent,
         everydayLeft: current.everydayLeft,

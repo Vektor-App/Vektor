@@ -169,6 +169,41 @@ Future<bool> accountHasTransactions(ScopedDb db, String id) async {
   return rows.isNotEmpty;
 }
 
+/// It is in no calculation until it is restored. The apps that were read for it
+/// are not bound any more.
+Future<void> archiveAccount(
+  ScopedDb db,
+  String id, {
+  required DateTime at,
+}) async {
+  await db.query(
+    r'''
+    UPDATE accounts SET status = 'archived', archived_at = $3
+    WHERE user_id = $1::uuid AND id = $2::uuid
+    ''',
+    [db.userId.value, id, at],
+  );
+  await db.record(Entity.accounts, id, ChangeOp.upsert);
+  await unbindSources(db, accountId: id);
+}
+
+/// False if the user has no such account in the archive.
+Future<bool> restoreAccount(ScopedDb db, String id) async {
+  final rows = await db.query(
+    r'''
+    UPDATE accounts SET status = 'active', archived_at = NULL
+    WHERE user_id = $1::uuid AND id = $2::uuid AND status = 'archived'
+    RETURNING 1
+    ''',
+    [db.userId.value, id],
+  );
+  if (rows.isEmpty) return false;
+
+  await db.record(Entity.accounts, id, ChangeOp.upsert);
+
+  return true;
+}
+
 /// Deletes the account with its balance snapshots. The apps that were read for
 /// it are not bound any more.
 Future<void> deleteAccount(ScopedDb db, String id) async {

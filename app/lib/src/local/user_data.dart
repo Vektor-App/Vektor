@@ -80,7 +80,16 @@ class UserData {
   );
 
   /// With all their versions, also the deleted ones.
-  late final Stream<List<PlanItem>> planItems = _planRows.map(planItemsOf);
+  late final Stream<List<PlanItem>> planItems = _both(
+    _planRows,
+    archivedItems,
+    (rows, archived) => planItemsOf(rows, archived: archived.keys),
+  );
+
+  /// When the goals in the archive were archived, by their ids.
+  late final Stream<Map<String, DateTime>> archivedItems = _db
+      .watchRows(_db.planItems, readArchivedItem)
+      .map(Map.fromEntries);
 
   /// Every change of the plan, the last one first.
   late final Stream<List<PlanRow>> planHistory = _planRows.map(planHistoryOf);
@@ -568,7 +577,9 @@ class UserData {
   /// Another device was faster.
   static bool _isDoneElsewhere(Command command, DomainErrorCode code) =>
       switch (command) {
+        ArchiveAccount() ||
         DeleteAccount() ||
+        RestoreArchived() ||
         DeleteTransaction() ||
         DeletePlanItem() ||
         DeleteTemplate() ||

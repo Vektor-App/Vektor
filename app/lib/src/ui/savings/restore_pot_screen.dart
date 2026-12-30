@@ -1,0 +1,117 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../local/account.dart';
+import '../../local/user_data.dart';
+import '../app_card.dart';
+import '../command_form.dart';
+import '../done_message.dart';
+import '../entry/entry_builder.dart';
+import '../feed/feed_builder.dart';
+import '../plan/plan_note.dart';
+import '../screen_layout.dart';
+import '../theme.dart';
+import 'savings_text.dart';
+
+/// Takes a goal out of the archive when its account is there too, or is deleted:
+/// asks for another one (UC-25).
+class RestorePotScreen extends StatefulWidget {
+  const RestorePotScreen({
+    required this.data,
+    required this.timeZone,
+    required this.goalId,
+    super.key,
+  });
+
+  final UserData data;
+
+  /// Of the user.
+  final String timeZone;
+  final String goalId;
+
+  @override
+  State<RestorePotScreen> createState() => _RestorePotScreenState();
+}
+
+class _RestorePotScreenState extends State<RestorePotScreen> {
+  String? _accountId;
+
+  /// The answer to the last try was lost.
+  var _isUnconfirmed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final RestorePotScreen(:data, :timeZone, :goalId) = widget;
+
+    return StreamBuilder(
+      stream: data.planItems,
+      builder: (_, items) => FeedDataBuilder(
+        data: data,
+        timeZone: timeZone,
+        builder: (context, shown) {
+          final texts = AppLocalizations.of(context);
+          final all = items.data ?? const <PlanItem>[];
+          final savings = [
+            for (final account in shown?.accounts ?? const <Account>[])
+              if (account.type == AccountType.savings) account,
+          ];
+          final account = savings
+              .where((account) => account.id == _accountId)
+              .firstOrNull;
+
+          if (_isUnconfirmed &&
+              all.any((item) => item.id == goalId && !item.isArchived)) {
+            return DoneScreen(
+              title: texts.potRestoreTitle,
+              text: texts.potRestored,
+            );
+          }
+
+          return CommandForm(
+            data: data,
+            command: account == null
+                ? null
+                : (id) => RestoreArchived(
+                    id,
+                    kind: ArchivedKind.goal,
+                    archivedId: goalId,
+                    accountId: account.id,
+                  ),
+            missing: account == null ? texts.sourceAccountMissing : null,
+            header: (_) => BackHeader(
+              title: texts.potRestoreTitle,
+              subtitle: potName(texts, all, goalId),
+            ),
+            label: texts.archiveRestore,
+            runningLabel: texts.saving,
+            fieldErrors: {'accountId': texts.entryAccountMissing},
+            onSubmit: () => setState(() => _isUnconfirmed = false),
+            onFailed: ({required isUnconfirmed}) =>
+                setState(() => _isUnconfirmed = isUnconfirmed),
+            onDone: () => closeWith(context, texts.potRestored),
+            builder: (errorOf, _) => [
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    Text(texts.potRestoreAccount),
+                    AccountField(
+                      accounts: savings,
+                      value: account,
+                      error: errorOf('accountId'),
+                      onChanged: (account) =>
+                          setState(() => _accountId = account.id),
+                    ),
+                    Text(texts.potBackEmpty),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

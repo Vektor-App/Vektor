@@ -428,6 +428,148 @@ class AccountsCompanion extends UpdateCompanion<ReplicaRow> {
   }
 }
 
+class $PlanItemsTable extends PlanItems
+    with TableInfo<$PlanItemsTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlanItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plan_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReplicaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $PlanItemsTable createAlias(String alias) {
+    return $PlanItemsTable(attachedDatabase, alias);
+  }
+}
+
+class PlanItemsCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> json;
+  final Value<int> rowid;
+  const PlanItemsCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlanItemsCompanion.insert({
+    required String id,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       json = Value(json);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlanItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return PlanItemsCompanion(
+      id: id ?? this.id,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PlanVersionsTable extends PlanVersions
     with TableInfo<$PlanVersionsTable, ReplicaRow> {
   @override
@@ -4684,6 +4826,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
   late final $UsersTable users = $UsersTable(this);
   late final $SessionsTable sessions = $SessionsTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
+  late final $PlanItemsTable planItems = $PlanItemsTable(this);
   late final $PlanVersionsTable planVersions = $PlanVersionsTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $TransactionHistoryTable transactionHistory =
@@ -4720,6 +4863,7 @@ abstract class _$LocalDb extends GeneratedDatabase {
     users,
     sessions,
     accounts,
+    planItems,
     planVersions,
     transactions,
     transactionHistory,
@@ -5141,6 +5285,140 @@ typedef $$AccountsTableProcessedTableManager =
       $$AccountsTableCreateCompanionBuilder,
       $$AccountsTableUpdateCompanionBuilder,
       (ReplicaRow, BaseReferences<_$LocalDb, $AccountsTable, ReplicaRow>),
+      ReplicaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PlanItemsTableCreateCompanionBuilder = PlanItemsCompanion Function({
+  required String id,
+  required String json,
+  Value<int> rowid,
+});
+typedef $$PlanItemsTableUpdateCompanionBuilder = PlanItemsCompanion Function({
+  Value<String> id,
+  Value<String> json,
+  Value<int> rowid,
+});
+
+class $$PlanItemsTableFilterComposer
+    extends Composer<_$LocalDb, $PlanItemsTable> {
+  $$PlanItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlanItemsTableOrderingComposer
+    extends Composer<_$LocalDb, $PlanItemsTable> {
+  $$PlanItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlanItemsTableAnnotationComposer
+    extends Composer<_$LocalDb, $PlanItemsTable> {
+  $$PlanItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$PlanItemsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDb,
+          $PlanItemsTable,
+          ReplicaRow,
+          $$PlanItemsTableFilterComposer,
+          $$PlanItemsTableOrderingComposer,
+          $$PlanItemsTableAnnotationComposer,
+          $$PlanItemsTableCreateCompanionBuilder,
+          $$PlanItemsTableUpdateCompanionBuilder,
+          (ReplicaRow, BaseReferences<_$LocalDb, $PlanItemsTable, ReplicaRow>),
+          ReplicaRow,
+          PrefetchHooks Function()
+        > {
+  $$PlanItemsTableTableManager(_$LocalDb db, $PlanItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlanItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlanItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlanItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> json = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => PlanItemsCompanion(id: id, json: json, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String json,
+            Value<int> rowid = const Value.absent(),
+          }) => PlanItemsCompanion.insert(id: id, json: json, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlanItemsTable, ReplicaRow>(table),
+                  BaseReferences<_$LocalDb, $PlanItemsTable, ReplicaRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlanItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDb,
+      $PlanItemsTable,
+      ReplicaRow,
+      $$PlanItemsTableFilterComposer,
+      $$PlanItemsTableOrderingComposer,
+      $$PlanItemsTableAnnotationComposer,
+      $$PlanItemsTableCreateCompanionBuilder,
+      $$PlanItemsTableUpdateCompanionBuilder,
+      (ReplicaRow, BaseReferences<_$LocalDb, $PlanItemsTable, ReplicaRow>),
       ReplicaRow,
       PrefetchHooks Function()
     >;
@@ -8523,6 +8801,8 @@ class $LocalDbManager {
       $$SessionsTableTableManager(_db, _db.sessions);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
+  $$PlanItemsTableTableManager get planItems =>
+      $$PlanItemsTableTableManager(_db, _db.planItems);
   $$PlanVersionsTableTableManager get planVersions =>
       $$PlanVersionsTableTableManager(_db, _db.planVersions);
   $$TransactionsTableTableManager get transactions =>

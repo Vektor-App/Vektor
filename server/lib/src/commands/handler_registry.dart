@@ -46,7 +46,10 @@ class HandlerRegistry {
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
     TerminateSession() => _sessions,
-    CreateAccount() || DeleteAccount() => _accounts,
+    CreateAccount() ||
+    ArchiveAccount() ||
+    DeleteAccount() ||
+    RestoreArchived() => _accounts,
     RecordTransaction() ||
     EditTransaction() ||
     DeleteTransaction() ||

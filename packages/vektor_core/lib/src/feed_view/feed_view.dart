@@ -95,6 +95,7 @@ class CurrentPeriodView {
     this.kind,
     this.start,
     this.balances = const [],
+    this.archivedBalances = const [],
     this.reviewCount = 0,
     this.everydaySpent,
     this.everydayLeft,
@@ -115,6 +116,9 @@ class CurrentPeriodView {
       balances:
           fields.optional('balances', readList(BalanceView.fromJson)) ??
           const [],
+      archivedBalances:
+          fields.optional('archivedBalances', readList(BalanceView.fromJson)) ??
+          const [],
       reviewCount: fields.optional('reviewCount', readInt) ?? 0,
       everydaySpent: fields.optional('everydaySpent', readTotal),
       everydayLeft: fields.optional('everydayLeft', readTotal),
@@ -132,6 +136,9 @@ class CurrentPeriodView {
 
   /// Of the active accounts in the primary currency.
   final List<BalanceView> balances;
+
+  /// Of the archived ones in the primary currency. They are in no sum.
+  final List<BalanceView> archivedBalances;
 
   /// The items that wait in the "review" queue.
   final int reviewCount;
@@ -159,6 +166,9 @@ class CurrentPeriodView {
     'kind': ?kind?.name,
     'start': ?start?.toString(),
     'balances': [for (final balance in balances) balance.toJson()],
+    'archivedBalances': [
+      for (final balance in archivedBalances) balance.toJson(),
+    ],
     'reviewCount': reviewCount,
     'everydaySpent': ?everydaySpent?.toJson(),
     'everydayLeft': ?everydayLeft?.toJson(),

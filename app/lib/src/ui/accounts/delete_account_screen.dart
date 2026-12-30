@@ -14,6 +14,7 @@ import '../savings/savings_text.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'archive_account_screen.dart';
 
 /// Asks before an account is deleted.
 class DeleteAccountScreen extends StatelessWidget {
@@ -103,6 +104,20 @@ class DeleteAccountScreen extends StatelessWidget {
         title: title,
         text: text,
         actions: [
+          if (error.code == DomainErrorCode.accountHasTransactions)
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) => ArchiveAccountScreen(
+                    data: data,
+                    currency: currency,
+                    timeZone: timeZone,
+                    account: account,
+                  ),
+                ),
+              ),
+              child: Text(texts.accountArchiveInstead),
+            ),
           if (ids is List && rules.any((rule) => ids.contains(rule.id)))
             TextButton(
               onPressed: () => Navigator.of(context).push(

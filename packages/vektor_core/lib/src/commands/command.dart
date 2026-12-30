@@ -91,10 +91,46 @@ class CreateAccount extends Command {
   final Money balance;
 }
 
+/// Takes the account out of every calculation, its history stays (UC-25).
+class ArchiveAccount extends Command {
+  const ArchiveAccount(
+    super.id, {
+    required this.accountId,
+    required this.balanceConfirmed,
+  });
+
+  final String accountId;
+
+  /// The user knows that its balance is not counted any more.
+  final bool balanceConfirmed;
+}
+
 class DeleteAccount extends Command {
   const DeleteAccount(super.id, {required this.accountId});
 
   final String accountId;
+}
+
+enum ArchivedKind { account, goal }
+
+/// Out of the archive: it counts again. A goal comes back without the money that
+/// was moved out of it (UC-25).
+class RestoreArchived extends Command {
+  const RestoreArchived(
+    super.id, {
+    required this.kind,
+    required this.archivedId,
+    this.accountId,
+  });
+
+  final ArchivedKind kind;
+
+  /// `id` in the payload.
+  final String archivedId;
+
+  /// Where the savings of a goal are from now on. It is needed when its account
+  /// was archived or deleted meanwhile.
+  final String? accountId;
 }
 
 /// What the user chose for a transaction entered by hand.

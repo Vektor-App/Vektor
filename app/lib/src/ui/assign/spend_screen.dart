@@ -577,7 +577,9 @@ Future<Assignment?> openSpend(
       ),
     ),
   );
-  if (saved != null) await offerClosing(navigator, data, saved.assignment);
+  if (saved != null) {
+    await offerClosing(navigator, data, saved.assignment, timeZone: timeZone);
+  }
 
   return saved?.assignment;
 }

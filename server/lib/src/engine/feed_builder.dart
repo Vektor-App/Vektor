@@ -74,19 +74,8 @@ class FeedBuilder {
       current: CurrentPeriodView(
         kind: period?.kind,
         start: period?.start,
-        balances: [
-          for (final account in state.activeAccounts)
-            if (BalanceCalculator.current(state, account.id)
-                case final balance?)
-              BalanceView(
-                accountId: account.id,
-                available: balance.available,
-                posted: balance.posted,
-                source: balance.source,
-                asOf: balance.asOf,
-                holds: balance.holds,
-              ),
-        ],
+        balances: _balances(state, isActive: true),
+        archivedBalances: _balances(state, isActive: false),
         reviewCount: state.reviewItems.length,
         everydaySpent: period == null
             ? null
@@ -138,6 +127,23 @@ class FeedBuilder {
       hints: Hints.compute(state, today),
     );
   }
+
+  static List<BalanceView> _balances(
+    UserState state, {
+    required bool isActive,
+  }) => [
+    for (final account in state.accounts)
+      if (account.isActive == isActive)
+        if (BalanceCalculator.current(state, account.id) case final balance?)
+          BalanceView(
+            accountId: account.id,
+            available: balance.available,
+            posted: balance.posted,
+            source: balance.source,
+            asOf: balance.asOf,
+            holds: balance.holds,
+          ),
+  ];
 
   static bool _isSilent(NotificationSource source, DateTime now) =>
       !source.isWarningHidden &&

@@ -272,7 +272,7 @@ void main() {
 
     await app.waitFor(find.text('This account has transactions'));
     expect(
-      find.text('It cannot be deleted: its history would be lost.'),
+      find.textContaining('It cannot be deleted: its history'),
       findsOneWidget,
     );
     expect(app.canSubmit, isFalse);

@@ -50,6 +50,13 @@ class ReviewHandler implements CommandHandler {
       throw DomainError.invalidPayload('payload.assignment');
     }
 
+    // A merge and its undoing move a record to another transaction whatever has
+    // become of the ledger, the user cannot.
+    if (!AssignmentService.isSame(await findAssignment(db, id), assignment)) {
+      await AssignmentService.checkModule(db, assignment);
+      await AssignmentService.checkPair(db, assignment);
+    }
+
     // An app without transfers offers only these for one that waits.
     final isOfOldApp =
         expectStatus == ExpectedStatus.waiting &&

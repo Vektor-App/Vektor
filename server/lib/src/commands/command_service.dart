@@ -2,7 +2,6 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_context.dart';
 import '../ids.dart';
-import '../ledger/shared_ledger.dart';
 import '../limits.dart';
 import '../slots.dart';
 import '../store/command_store.dart';
@@ -13,13 +12,11 @@ import 'handler_registry.dart';
 
 class CommandService {
   CommandService(this._store, this._clock, RandomSource random)
-    : _handlers = HandlerRegistry(_clock, random),
-      _ledger = SharedLedger(_clock, random);
+    : _handlers = HandlerRegistry(_clock, random);
 
   final CommandStore _store;
   final Clock _clock;
   final HandlerRegistry _handlers;
-  final SharedLedger _ledger;
 
   final _imports = Slots(maxConcurrentImports, wait: importSlotWait);
 
@@ -94,12 +91,10 @@ class CommandService {
   ];
 
   /// After a joint payer has deleted a record: the transaction of the user is
-  /// not for it any more, see [SharedLedger.settle].
+  /// not for it any more.
   Future<void> settleShared(UserId userId) => _store.transaction(
     userId,
-    (db) async {
-      await _ledger.settle(db);
-    },
+    _handlers.settleShared,
     isCommand: false,
     ip: null,
   );

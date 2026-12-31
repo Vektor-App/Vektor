@@ -159,8 +159,8 @@ class Member {
     'module': {'name': 'sharedExpenses', 'isOn': isOn},
   });
 
-  Future<SyncBatch> sync([int since = 0]) async {
-    final reply = await server.sync(token, since: since, feedFor: today);
+  Future<SyncBatch> sync([int since = 0, String on = today]) async {
+    final reply = await server.sync(token, since: since, feedFor: on);
     expect(reply.status, 200, reason: '${reply.json}');
     final batch = SyncBatch.fromJson(reply.json);
 
@@ -180,7 +180,7 @@ class Member {
   Future<Json> rowOf(String entity, Object? id) async =>
       (await rowsOf(entity)).singleWhere((row) => row['id'] == id);
 
-  Future<FeedView> feed() async => (await sync()).feed!;
+  Future<FeedView> feed({String on = today}) async => (await sync(0, on)).feed!;
 
   /// What the ledger [pair] says, above zero the other one owes. Null when it is
   /// not shown.

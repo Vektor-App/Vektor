@@ -155,8 +155,9 @@ class AssignmentService {
   }
 
   /// The record is there, and the money goes the same way as the transaction
-  /// [id]. It has no other transaction of the user. One that is not of the user
-  /// yet has to be of an active pair, and [id] not in the archive.
+  /// [id]: what the other one has bought is no money of the user. It has no other
+  /// transaction of the user. [id] is not in the archive when the record was not
+  /// of the user before.
   static Future<SharedEntry> _checkShared(
     ScopedDb db,
     String id,
@@ -172,17 +173,8 @@ class AssignmentService {
 
     final link = await findSharedLink(db, entry.id);
 
-    if (link == null) {
-      await _checkSharing(db);
-      final pair = await db.requireMember(entry.pairId);
-
-      if (pair.status != PairStatus.active) {
-        throw const DomainError(DomainErrorCode.pairBroken);
-      }
-
-      if (await _isInArchive(db, id)) {
-        throw DomainError.invalidPayload('payload.transactionId');
-      }
+    if (link == null && await _isInArchive(db, id)) {
+      throw DomainError.invalidPayload('payload.transactionId');
     }
 
     final linkedId = link?.transactionId;
@@ -192,7 +184,9 @@ class AssignmentService {
         isSame(await findAssignment(db, linkedId), assignment);
     final isGiven = (await findTransaction(db, id))!.amount < 0;
 
-    if (isOfAnother || isGiven != (entry.payer == Payer.me)) {
+    if (isOfAnother ||
+        isGiven != (entry.payer == Payer.me) ||
+        !isGiven && !entry.isSettlement) {
       throw DomainError.invalidPayload('payload.assignment');
     }
 

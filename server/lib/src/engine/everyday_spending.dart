@@ -1,3 +1,5 @@
+import 'dart:math' show max, min;
+
 import 'package:vektor_core/vektor_core.dart';
 
 import '../ledger/discrepancy_resolver.dart';
@@ -57,11 +59,20 @@ abstract final class EverydaySpending {
   }
 
   /// How much of [t], which has a label, was not everyday spending: of a shared
-  /// purchase that is the part of the other one.
-  static Money _partOf(UserState state, Transaction t) =>
-      t.assignment?.sharedRecordId == null
-      ? t.amount
-      : Money(-(state.sharedOf(t)?.claim.minor ?? 0), state.currency);
+  /// purchase that is the part of the other one. The record can have another
+  /// amount than [t], but no more than [t] is of it.
+  static Money _partOf(UserState state, Transaction t) {
+    if (t.assignment?.sharedRecordId == null) return t.amount;
+
+    final part = -(state.sharedOf(t)?.claim.minor ?? 0);
+
+    return Money(
+      t.amount.isNegative
+          ? max(part, t.amount.minor)
+          : min(part, t.amount.minor),
+      state.currency,
+    );
+  }
 
   static Money _ofAccount(
     UserState state,

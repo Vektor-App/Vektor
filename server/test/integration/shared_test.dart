@@ -460,38 +460,83 @@ void main() {
     });
 
     test('a closed period and its numbers stay as they are', () async {
-      final result = await anna.expense(pair, 6000, {
+      final small = await anna.expense(pair, 6000, {'accountId': anna.account});
+      final large = await anna.expense(pair, 20000, {
         'accountId': anna.account,
       });
-      server.clock.advance(const Duration(days: 25));
-      await anna.send('confirmPayout', {
-        'expectedDate': '2027-01-15',
-        'actualDate': '2027-01-15',
-        'amount': eur(200000),
-        'closingMarks': <Object?>[],
-      });
-      Future<Object> stored() async => [
-        await server.rows('SELECT to_jsonb(p) FROM periods p ORDER BY id'),
-        await server.rows('SELECT to_jsonb(p) FROM payouts p ORDER BY id'),
-        await server.rows(
-          'SELECT to_jsonb(r) FROM reserve_entries r ORDER BY id',
-        ),
-      ];
-      final before = await stored();
-      expect(await anna.spent(), 0);
+      for (final date in ['2027-01-15', '2027-02-15']) {
+        server.clock.advance(
+          DateTime.parse('${date}T12:00:00Z').difference(server.clock.now()),
+        );
+        await anna.send('confirmPayout', {
+          'expectedDate': date,
+          'actualDate': date,
+          'amount': eur(200000),
+          'closingMarks': <Object?>[],
+        });
+      }
+      server.clock.advance(const Duration(days: 3));
+      // What is stored of the periods, and the feed without what is told of the
+      // ledger, of the review and of the past.
+      Future<Object> stored() async {
+        final feed = (await anna.feed(on: '2027-02-18')).toJson()
+          ..remove('rev')
+          ..remove('shared');
+        final hints = feed.remove('hints')! as Json;
+        (feed['current']! as Json).remove('reviewCount');
 
+        return [
+          feed,
+          hints['line'],
+          for (final table in ['periods', 'payouts', 'reserve_entries'])
+            await server.rows('SELECT to_jsonb(t) FROM $table t ORDER BY id'),
+        ];
+      }
+
+      Future<int> hint() async =>
+          (await anna.feed(on: '2027-02-18')).hints.everyday.amount!.minor;
+      final before = await stored();
+      expect(await hint(), 0);
+
+      // Bought in the closed period, told now.
+      final late = (await boris.expense(pair, 8000, {
+        'date': '2027-01-20',
+      }))['expenseId'];
+      expect(await stored(), before);
+      // The average of the closed periods is that of the moment.
+      expect(await hint(), 4000);
       await boris.send('editSharedExpense', {
-        'expenseId': result['expenseId'],
+        'expenseId': late,
         'amount': eur(9000),
       });
       expect(await stored(), before);
-      await boris.send('deleteSharedExpense', {
-        'expenseId': result['expenseId'],
-      });
-      expect(await anna.assignmentOf(result['transactionId']! as String), null);
+      expect(await hint(), 4500);
 
+      // In the open one it counts, and moved back it does not.
+      for (final (date, spent) in [('2027-02-16', 4500), ('2027-02-14', 0)]) {
+        await boris.send('editSharedExpense', {
+          'expenseId': late,
+          'date': date,
+        });
+        final now = (await anna.feed(on: '2027-02-18')).current;
+        expect(now.everydaySpent!.minor, spent);
+      }
+      await boris.send('deleteSharedExpense', {'expenseId': late});
       expect(await stored(), before);
-      expect(await anna.spent(), 0);
+
+      // Those of the user.
+      for (final result in [small, large]) {
+        await boris.send('editSharedExpense', {
+          'expenseId': result['expenseId'],
+          'amount': eur(9000),
+        });
+        expect(await stored(), before);
+        await boris.send('deleteSharedExpense', {
+          'expenseId': result['expenseId'],
+        });
+        expect(await stored(), before);
+      }
+      expect(await anna.isWaiting(large['transactionId']! as String), isTrue);
     });
 
     test('on a savings account it is nothing of the everyday money', () async {
@@ -550,6 +595,43 @@ void main() {
         });
       }
     }
+
+    test('of an unknown expense leaves only what is unknown now', () async {
+      server.clock.advance(const Duration(minutes: 10));
+      await anna.send('recordBalance', {
+        'accountId': anna.account,
+        'amount': eur(70000),
+        'kind': 'available',
+        'at': server.clock.now().toIso8601String(),
+      });
+      final unknown =
+          (await anna.rowsOf('transactions')).single['id']! as String;
+      final result = await anna.expense(pair, 30000, {
+        'transactionId': unknown,
+      });
+      // Before the balance, but entered after it.
+      await anna.send('recordTransaction', {
+        'accountId': anna.account,
+        'amount': eur(-10000),
+        'occurredAt': server.clock
+            .now()
+            .subtract(const Duration(minutes: 5))
+            .toIso8601String(),
+        'intent': 'everyday',
+      });
+      // What was said about the ledger stays, so 100 came from somewhere.
+      expect((await anna.feed()).current.reviewCount, 1);
+      expect(await anna.spent(), 25000 - 10000);
+
+      await boris.send('deleteSharedExpense', {
+        'expenseId': result['expenseId'],
+      });
+
+      expect((await anna.rowOf('transactions', unknown))['remaining'], -20000);
+      expect(await anna.isWaiting(unknown), isTrue);
+      expect((await anna.feed()).current.reviewCount, 1);
+      expect(await anna.spent(), 30000);
+    });
 
     test('wakes the other one, who waits with a sync', () async {
       final result = await anna.expense(pair, 20000, {
@@ -771,6 +853,44 @@ void main() {
       await anna.assign(second, _settled(settlement));
     });
 
+    test('of the other one is not needed to refuse an own one', () async {
+      final record = (await anna.settlement(pair, 20000, {
+        'accountId': anna.account,
+      }))['settlementId'];
+      final cash = await boris.addAccount();
+      server.clock.advance(const Duration(seconds: 1));
+      final old = (await boris.send('recordTransaction', {
+        'accountId': cash,
+        'amount': eur(20000),
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'everyday',
+      }))['transactionId'];
+      await boris.send('archiveAccount', {
+        'accountId': cash,
+        'balanceConfirmed': true,
+      });
+      final inflow = await boris.transaction(20000);
+      Future<Reply> assign(Object? id) => boris.command('assign', {
+        'transactionId': id,
+        'assignment': _settled(record),
+      });
+
+      expect(
+        await assign(old),
+        isError(422, 'invalidPayload', {'field': 'payload.transactionId'}),
+      );
+
+      await boris.turn(isOn: false);
+      expect(
+        await assign(inflow),
+        isError(422, 'moduleDisabled', {'module': 'sharedExpenses'}),
+      );
+
+      await boris.turn(isOn: true);
+      await anna.send('breakPair', {'pairId': pair});
+      expect(await assign(inflow), isError(422, 'pairBroken', isEmpty));
+    });
+
     test('in the ledger of a broken pair stays there', () async {
       await buy();
       await boris.send('breakPair', {'pairId': pair});
@@ -803,6 +923,65 @@ void main() {
       expect(await isDeleted(), isFalse);
       expect(await balance(), 10000);
     });
+
+    test(
+      'that is gone leaves the ledger of a broken pair to no other',
+      () async {
+        await buy();
+        await boris.send('breakPair', {'pairId': pair});
+        await anna.send('deleteTransaction', {'transactionId': transaction});
+        final other = await anna.transaction(-7000);
+
+        expect(
+          await anna.command('assign', {
+            'transactionId': other,
+            'assignment': _shared(record),
+          }),
+          isError(422, 'pairBroken', isEmpty),
+        );
+        expect(await anna.spent(), 7000);
+      },
+    );
+
+    test('of a broken pair corrected to less than the part of the other '
+        'one, is not spent', () async {
+      await buy();
+      await boris.send('breakPair', {'pairId': pair});
+      await anna.send('editTransaction', {
+        'transactionId': transaction,
+        'amount': eur(-5000),
+      });
+
+      expect(await anna.spent(), 0);
+      expect(await balance(), 10000);
+    });
+
+    test(
+      'is not spent when the other one says that it was much more',
+      () async {
+        await buy(20000, {
+          'shares': {
+            'type': 'amounts',
+            'own': eur(5000),
+            'partner': eur(15000),
+          },
+        });
+        expect(await anna.spent(), 5000);
+
+        await boris.send('editSharedExpense', {
+          'expenseId': record,
+          'amount': eur(50000),
+          'shares': {
+            'type': 'amounts',
+            'own': eur(45000),
+            'partner': eur(5000),
+          },
+        });
+
+        expect(await anna.spent(), 0);
+        expect(await balance(), 45000);
+      },
+    );
 
     test('of a broken pair was deleted by the other one just before', () async {
       await buy();
@@ -911,6 +1090,55 @@ void main() {
       expect(await anna.spent(), 10000);
     });
 
+    for (final (how, change) in [
+      ('is broken', () => boris.send('breakPair', {'pairId': pair})),
+      ('is hidden', () => anna.turn(isOn: false)),
+    ]) {
+      test('is merged and taken apart also when the ledger $how', () async {
+        await enter();
+        await change();
+        final later = result['transactionId']! as String;
+
+        await resolve('merge');
+        expect(await anna.assignmentOf(first), _shared(result['expenseId']));
+        expect(await anna.spent(), 10000);
+
+        await anna.send('unmerge', {'transactionId': later});
+        expect(await anna.assignmentOf(first), isNull);
+        expect(await anna.assignmentOf(later), _shared(result['expenseId']));
+        expect(await anna.spent(), 30000);
+      });
+    }
+
+    test('is no settlement that is there', () async {
+      await enter();
+      final settlement = (await anna.settlement(pair, 20000))['settlementId'];
+      await anna.assign(first, _settled(settlement));
+      await resolve('merge');
+
+      expect(await anna.assignmentOf(first), _settled(settlement));
+      expect(
+        await expenseOf(boris, result['expenseId']),
+        containsPair('deleted', false),
+      );
+      expect(await balance(), 30000);
+    });
+
+    test('is in the ledger of each of two joint payers', () async {
+      final clara = Member(server, 'clara');
+      await clara.start();
+      final other = await link(anna, clara);
+      await enter();
+      final expense = (await anna.expense(other, 20000, {
+        'transactionId': first,
+      }))['expenseId'];
+      await resolve('merge');
+
+      expect(await anna.assignmentOf(first), _shared(expense));
+      expect(await balance(), 10000);
+      expect(await clara.balance(other), -10000);
+    });
+
     test('is not in the ledger twice when both say so', () async {
       await enter();
       await anna.expense(pair, 20000, {'transactionId': first});
@@ -957,6 +1185,7 @@ void main() {
   test('what cannot be in the ledger writes nothing', () async {
     final expense = (await anna.expense(pair, 10000))['expenseId'];
     final settlement = (await anna.settlement(pair, 1000))['settlementId'];
+    final bought = (await boris.expense(pair, 1000))['expenseId'];
     await anna.send('updateSettings', {
       'secondCurrency': 'CZK',
       'module': {'name': 'secondCurrency', 'isOn': true},
@@ -1061,6 +1290,11 @@ void main() {
         invalid('assignment'),
       ),
       (
+        'assign',
+        {'transactionId': inflow, 'assignment': _shared(bought)},
+        invalid('assignment'),
+      ),
+      (
         'recordTransaction',
         {
           'accountId': anna.account,
@@ -1150,16 +1384,42 @@ void main() {
       expect(record['what_for'], 'Dinner');
     });
 
-    for (final (type, payload) in [
-      ('deleteTransaction', const <String, Object?>{}),
-      ('assign', const {'assignment': _outside}),
-      ('unassign', {'assignment': _shared(_nobody)}),
-      ('resolveHold', const {'decision': 'cancelled'}),
-      ('unmerge', const <String, Object?>{}),
+    for (final (type, payload) in <(String, Json Function())>[
+      ('deleteTransaction', () => {'transactionId': own}),
+      ('assign', () => {'transactionId': own, 'assignment': _outside}),
+      ('unassign', () => {'transactionId': own, 'assignment': _outside}),
+      ('resolveHold', () => {'transactionId': own, 'decision': 'cancelled'}),
+      ('unmerge', () => {'transactionId': own}),
+      ('resolveDuplicate', () => {'reviewItemId': own, 'decision': 'merge'}),
+      (
+        'recordDebt',
+        () => {
+          'counterpartyId': _nobody,
+          'kind': 'lent',
+          'amount': eur(10000),
+          'date': Member.today,
+          'transactionId': own,
+        },
+      ),
+      (
+        'recordExchange',
+        () => {
+          'from': {
+            'accountId': anna.account,
+            'amount': eur(10000),
+            'transactionId': own,
+          },
+          'to': {
+            'accountId': _nobody,
+            'amount': {'minor': 1, 'currency': 'CZK'},
+          },
+          'date': Member.today,
+        },
+      ),
     ]) {
       test(type, () async {
         final reply = await server.overtake(
-          () => anna.command(type, {'transactionId': own, ...payload}),
+          () => anna.command(type, payload()),
           const [],
           hold: lock,
         );
@@ -1167,6 +1427,196 @@ void main() {
         // Also one that is refused then has waited.
         expect(reply.status, isIn([200, 422]));
       });
+    }
+  });
+
+  test('the commands that do not wait for the other one change nothing of the '
+      'ledger', () async {
+    // Every kind of a record: with a purchase, with a hold, with one that may be
+    // known already, with an unknown expense, and with an inflow.
+    final purchase = await anna.notified(-20000);
+    await anna.expense(pair, 20000, {'transactionId': purchase});
+    final hold = await anna.notified(-15000, isHold: true);
+    await anna.expense(pair, 15000, {'transactionId': hold});
+    await anna.notified(-12000);
+    await anna.expense(pair, 12000, {'accountId': anna.account});
+    final settlement = (await boris.settlement(pair, 18000))['settlementId'];
+    final inflow = await anna.transaction(18000);
+    await anna.assign(inflow, _settled(settlement));
+    server.clock.advance(const Duration(minutes: 10));
+    String now([int minutes = 0]) => server.clock
+        .now()
+        .subtract(Duration(minutes: minutes))
+        .toIso8601String();
+    Json balanceOf(int amount) => {
+      'accountId': anna.account,
+      'amount': eur(amount),
+      'kind': 'available',
+      'at': now(),
+    };
+    await anna.send('recordBalance', balanceOf(20000));
+    final unknown = (await anna.rowsOf('transactions'))
+        .singleWhere((row) => row['kind'] == 'discrepancy');
+    await anna.expense(pair, (unknown['amount']! as int).abs(), {
+      'transactionId': unknown['id'],
+    });
+    final items = await anna.rowsOf('review_items');
+    final box = await anna.addAccount(type: 'savings');
+    final empty = await anna.addAccount(balance: 0);
+    final template = server.random.uuid();
+    await server.rows("""
+      INSERT INTO templates (user_id, id, kind, body, version)
+      SELECT id, '$template', 'statement', '{}', 1 FROM users
+      WHERE login = 'anna'
+    """);
+    await anna.send('updateSettings', {
+      'module': {'name': 'debts', 'isOn': true},
+    });
+    final person = (await anna.send('saveCounterparty', {
+      'name': 'Robin',
+    }))['counterpartyId'];
+    final debt = (await anna.send('recordDebt', {
+      'counterpartyId': person,
+      'kind': 'lent',
+      'amount': eur(100),
+      'date': Member.today,
+    }))['recordId'];
+
+    final rent = (await anna.send('addPlanItem', {
+      'kind': 'mandatoryPayment',
+      'data': {
+        'type': 'mandatoryPayment',
+        'name': 'Rent',
+        'amount': eur(20000),
+        'frequency': {'type': 'everyPeriod', 'day': 28},
+        'accountId': anna.account,
+      },
+      'effectiveFrom': Member.today,
+    }))['itemId'];
+
+    Json recorded(String accountId, int amount) => {
+      'accountId': accountId,
+      'amount': eur(amount),
+      'occurredAt': now(5),
+      'intent': 'everyday',
+    };
+    Json line(int number, int amount) => {
+      'lineNo': number,
+      'amount': eur(amount),
+      'occurredOn': Member.today,
+      'externalId': 'bank-$number',
+      'statementLine': 'Shop $number',
+    };
+    Future<Object> ledger() async => [
+      for (final table in [
+        'shared_expenses',
+        'settlements',
+        'shared_history',
+        'shared_links',
+      ])
+        await server.rows('SELECT to_jsonb(t) FROM $table t ORDER BY 1'),
+    ];
+    final before = await ledger();
+    expect(
+      [for (final row in await boris.rowsOf('shared_expenses')) row['deleted']],
+      [false, false, false, false],
+    );
+
+    for (final (type, payload, status) in [
+      // The other sides of transfers, and one more late expense.
+      ('recordTransaction', recorded(box, 20000), 200),
+      ('recordTransaction', recorded(box, -18000), 200),
+      ('recordTransaction', recorded(anna.account, -11000), 200),
+      ('recordBalance', balanceOf(5000), 200),
+      (
+        'recordNotification',
+        {
+          'sourceRef': server.random.uuid(),
+          'notificationKey': 'a' * 64,
+          'package': 'com.example.bank',
+          'postedAt': now(),
+          'parsed': {
+            'amount': eur(-15000),
+            'isHold': false,
+            'balanceKind': 'available',
+          },
+        },
+        200,
+      ),
+      (
+        'importStatement',
+        {
+          'accountId': anna.account,
+          'fileName': 'statement.csv',
+          'fileHash': 'b' * 64,
+          'period': {'from': '2026-12-01', 'to': '2026-12-31'},
+          'lines': [
+            for (final (i, amount) in [
+              -20000,
+              -15500,
+              -12000,
+              18000,
+              -7,
+            ].indexed)
+              line(i + 1, amount),
+          ],
+          'balance': {'amount': eur(1000), 'date': Member.today},
+          'templateId': template,
+          'signatureInvalidAccepted': false,
+        },
+        200,
+      ),
+      // Only what is not in the ledger still waits.
+      for (final item in items)
+        (
+          'markEveryday',
+          {'reviewItemId': item['id']},
+          item['kind'] == 'large' && item['status'] == 'waiting' ? 200 : 422,
+        ),
+      ('cancelWithdrawal', {'transactionId': purchase}, 422),
+      (
+        'answerDelayedPayout',
+        {'transactionId': inflow, 'isPayout': false},
+        422,
+      ),
+      (
+        'markPayment',
+        {
+          'itemId': rent,
+          'occurrence': '2026-12-28',
+          'mark': 'paid',
+          'transactionId': purchase,
+        },
+        422,
+      ),
+      (
+        'confirmPayout',
+        {
+          'expectedDate': '2027-01-15',
+          'actualDate': Member.today,
+          'amount': eur(18000),
+          'transactionId': inflow,
+          'closingMarks': <Object?>[],
+        },
+        422,
+      ),
+      (
+        'editDebtRecord',
+        {
+          'recordId': debt,
+          'counterpartyId': person,
+          'kind': 'lent',
+          'amount': eur(200),
+          'date': Member.today,
+        },
+        200,
+      ),
+      ('deleteDebtRecord', {'recordId': debt}, 200),
+      ('deleteAccount', {'accountId': empty}, 200),
+    ]) {
+      final reply = await anna.command(type, payload);
+      expect(reply.status, status, reason: '$type ${reply.json}');
+      expect(await ledger(), before, reason: type);
     }
   });
 

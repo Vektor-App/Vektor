@@ -166,7 +166,7 @@ class DuplicateService {
       throw const DomainError(DomainErrorCode.payoutLinked);
     }
 
-    if (!hold.isCounted || !AssignmentService.canChange(assignment)) {
+    if (!hold.isCounted) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 

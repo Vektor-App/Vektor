@@ -51,12 +51,16 @@ class HandlerRegistry {
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
   final SharingHandler _sharing;
-  final CommandHandler _shared;
+  final _Resolving _shared;
   final TemplatesHandler _templates;
   final LedgerHandler _statements;
 
   Future<ImportPreview> previewImport(ScopedDb db, ImportRequest request) =>
       _statements.previewImport(db, request);
+
+  /// What follows from a record that a joint payer has deleted, or has turned
+  /// round: as after a command of the user.
+  Future<void> settleShared(ScopedDb db) => _shared.resolve(db);
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
@@ -135,6 +139,12 @@ class _Resolving implements CommandHandler {
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
     final result = await _handler.handle(db, command);
+    await resolve(db);
+
+    return result;
+  }
+
+  Future<void> resolve(ScopedDb db) async {
     await _sharedLedger.settle(db);
     await _assignments.leaveExchanges(db);
     await _ingestor.resolveUnknown(db);
@@ -142,7 +152,5 @@ class _Resolving implements CommandHandler {
     await followExchanges(db, at: _clock.now());
     await _sharedLedger.follow(db);
     await _reserve.correct(db);
-
-    return result;
   }
 }

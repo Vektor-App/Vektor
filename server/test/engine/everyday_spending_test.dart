@@ -148,7 +148,39 @@ void main() {
           ),
         ],
         _record(-80, '12-14', of: 'a'),
+        0,
+      ),
+      (
+        'one that was sent with a fee of 1',
+        [
+          tx(
+            -81,
+            '12-14 21:00',
+            id: 'a',
+            assignment: const Settlement('record'),
+          ),
+        ],
+        _record(80, '12-14', of: 'a'),
         1,
+      ),
+      (
+        'one that was sent with less than it says',
+        [
+          tx(
+            -30,
+            '12-14 21:00',
+            id: 'a',
+            assignment: const Settlement('record'),
+          ),
+        ],
+        _record(80, '12-14', of: 'a'),
+        0,
+      ),
+      (
+        'a purchase that was less than the part of the other one',
+        [tx(-30, '12-14 21:00', id: 'a', assignment: const Shared('record'))],
+        _record(50, '12-14', of: 'a'),
+        0,
       ),
       // The transaction is where the money is counted, not the record.
       (

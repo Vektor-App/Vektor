@@ -23,6 +23,7 @@ import 'reserve_entry.dart';
 import 'review_item.dart';
 import 'savings_event.dart';
 import 'settings.dart';
+import 'shared_record.dart';
 import 'template_row.dart';
 import 'time_zone.dart';
 import 'transfer.dart';
@@ -320,6 +321,30 @@ class UserData {
                 : byLogin != 0
                 ? byLogin
                 : a.id.compareTo(b.id);
+          }),
+      );
+
+  /// Of every ledger, also while the module is off, with the deleted ones: the
+  /// last one first.
+  late final Stream<List<SharedRecord>> sharedRecords = _both(
+    _both(
+      _db.watchRows(_db.sharedExpenses, readSharedExpense),
+      _db.watchRows(_db.settlements, readSettlement),
+      (expenses, settlements) => [...expenses, ...settlements],
+    ),
+    sharedChanges,
+    sharedRecordsOf,
+  );
+
+  /// Of every record, the last one first.
+  late final Stream<List<SharedChange>> sharedChanges = _db
+      .watchRows(_db.sharedHistory, readSharedChange)
+      .map(
+        (changes) => [...changes]
+          ..sort((a, b) {
+            final byMoment = b.at.compareTo(a.at);
+
+            return byMoment == 0 ? b.id.compareTo(a.id) : byMoment;
           }),
       );
 
@@ -691,6 +716,8 @@ class UserData {
     ArchiveCounterparty() ||
     DeleteCounterparty() ||
     DeleteDebtRecord() ||
+    DeleteSharedExpense() ||
+    DeleteSettlement() ||
     DeleteTransaction() ||
     DeletePlanItem() ||
     DeleteTemplate() ||
@@ -698,11 +725,18 @@ class UserData {
     // Not found can be what it was for.
     Assign(
       expectStatus: ExpectedStatus.waiting,
-      assignment: EventSpend() || PaymentPaid() || ToSavings(),
+      assignment: EventSpend() ||
+          PaymentPaid() ||
+          ToSavings() ||
+          Shared() ||
+          Settlement(),
     ) ||
     Assign(expectStatus: ExpectedStatus.waiting, otherAccountId: String()) ||
     // Not found can be the person.
     RecordDebt(expectStatus: ExpectedStatus.waiting) ||
+    // Not found can be the pair.
+    RecordSharedExpense(expectStatus: ExpectedStatus.waiting) ||
+    RecordSettlement(expectStatus: ExpectedStatus.waiting) ||
     DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
     // Not found: the one who has invited is gone.
     AnswerInvitation() ||

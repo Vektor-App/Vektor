@@ -10,6 +10,7 @@ import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../debts/debts_builder.dart';
 import '../feed/feed_builder.dart';
+import '../ledger/ledger_builder.dart';
 
 /// What the screens of a payout are drawn from.
 typedef PayoutData = ({
@@ -24,6 +25,7 @@ typedef PayoutData = ({
   List<ConfirmedPayout> payouts,
   List<Period> periods,
   DebtsData debts,
+  LedgerData ledger,
 });
 
 /// Gives them to [builder], null until all of them are read.
@@ -59,39 +61,46 @@ class PayoutDataBuilder extends StatelessWidget {
                 builder: (_, periods) => DebtsDataBuilder(
                   data: data,
                   timeZone: timeZone,
-                  builder: (context, debts) => builder(context, switch ((
-                    debts,
-                    items.data,
-                    transactions.data,
-                    transfers.data,
-                    savingsEvents.data,
-                    marks.data,
-                    payouts.data,
-                    periods.data,
-                  )) {
-                    (
-                      final debts?,
-                      final items?,
-                      final transactions?,
-                      final transfers?,
-                      final savingsEvents?,
-                      final marks?,
-                      final payouts?,
-                      final periods?,
-                    ) =>
+                  builder: (_, debts) => LedgerDataBuilder(
+                    data: data,
+                    timeZone: timeZone,
+                    builder: (context, ledger) => builder(context, switch ((
+                      debts,
+                      ledger,
+                      items.data,
+                      transactions.data,
+                      transfers.data,
+                      savingsEvents.data,
+                      marks.data,
+                      payouts.data,
+                      periods.data,
+                    )) {
                       (
-                        shown: debts.shown,
-                        items: items,
-                        transactions: transactions,
-                        transfers: transfers,
-                        savingsEvents: savingsEvents,
-                        marks: marks,
-                        payouts: payouts,
-                        periods: periods,
-                        debts: debts,
-                      ),
-                    _ => null,
-                  }),
+                        final debts?,
+                        final ledger?,
+                        final items?,
+                        final transactions?,
+                        final transfers?,
+                        final savingsEvents?,
+                        final marks?,
+                        final payouts?,
+                        final periods?,
+                      ) =>
+                        (
+                          shown: debts.shown,
+                          items: items,
+                          transactions: transactions,
+                          transfers: transfers,
+                          savingsEvents: savingsEvents,
+                          marks: marks,
+                          payouts: payouts,
+                          periods: periods,
+                          debts: debts,
+                          ledger: ledger,
+                        ),
+                      _ => null,
+                    }),
+                  ),
                 ),
               ),
             ),

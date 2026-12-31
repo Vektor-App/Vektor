@@ -21,6 +21,14 @@ void main() {
     expect(pair.partner, 'sam');
     expect(pair.invitedAt, DateTime.utc(2026, 12, 20, 9));
     expect(readPair({...row, 'partner': null}).partner, isNull);
+    expect(pair.defaultShares, isA<EqualShares>());
+    expect(
+      readPair({
+        ...row,
+        'default_shares': {'type': 'percent', 'own': 60},
+      }).defaultShares.toJson(),
+      {'type': 'percent', 'own': 60},
+    );
   });
 
   test('S-23e: a refusal is only shown to the one who has asked', () {
@@ -54,5 +62,10 @@ void main() {
     ]) {
       expect(() => readPair({...row, ...change}), throwsFormatException);
     }
+    // It is refused by the core.
+    expect(
+      () => readPair({...row, 'default_shares': null}),
+      throwsA(isA<Exception>()),
+    );
   });
 }

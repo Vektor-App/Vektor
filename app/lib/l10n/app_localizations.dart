@@ -3556,12 +3556,6 @@ abstract class AppLocalizations {
   /// **'It is the payout of a closed period: it cannot be corrected any more.'**
   String get transactionLockedPayoutClosed;
 
-  /// No description provided for @transactionLockedOther.
-  ///
-  /// In en, this message translates to:
-  /// **'This version of the app cannot correct it.'**
-  String get transactionLockedOther;
-
   /// No description provided for @correctLockedHold.
   ///
   /// In en, this message translates to:
@@ -12896,6 +12890,684 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} invitation} other{{count} invitations}} to shared expenses: turn the module on'**
   String pairsInvitationsOff(int count);
+
+  /// No description provided for @ledgerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared ledger'**
+  String get ledgerText;
+
+  /// No description provided for @ledgerNotInCanSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'Not part of “can spend”'**
+  String get ledgerNotInCanSpend;
+
+  /// No description provided for @ledgerBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get ledgerBalance;
+
+  /// No description provided for @ledgerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared expenses yet'**
+  String get ledgerEmpty;
+
+  /// No description provided for @ledgerEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the first one: both of you will see it.'**
+  String get ledgerEmptyText;
+
+  /// No description provided for @ledgerRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get ledgerRecords;
+
+  /// No description provided for @ledgerEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Show earlier records'**
+  String get ledgerEarlier;
+
+  /// No description provided for @ledgerRecordExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Record an expense'**
+  String get ledgerRecordExpense;
+
+  /// No description provided for @ledgerSettleUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle up'**
+  String get ledgerSettleUp;
+
+  /// No description provided for @ledgerSharesAndLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares and the link'**
+  String get ledgerSharesAndLink;
+
+  /// No description provided for @ledgerYouPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid'**
+  String get ledgerYouPaid;
+
+  /// No description provided for @ledgerTheyPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} paid'**
+  String ledgerTheyPaid(String name);
+
+  /// No description provided for @ledgerYouGave.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave {name}'**
+  String ledgerYouGave(String name);
+
+  /// No description provided for @ledgerTheyGave.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gave you'**
+  String ledgerTheyGave(String name);
+
+  /// No description provided for @ledgerDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{record}, deleted'**
+  String ledgerDeletedTitle(String record);
+
+  /// No description provided for @ledgerDeletedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by {name}, {when}'**
+  String ledgerDeletedBy(String name, String when);
+
+  /// No description provided for @ledgerDeletedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted it, {when}'**
+  String ledgerDeletedByYou(String when);
+
+  /// No description provided for @ledgerChangedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by {name}, {when}'**
+  String ledgerChangedBy(String name, String when);
+
+  /// No description provided for @ledgerChangedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You changed it, {when}'**
+  String ledgerChangedByYou(String when);
+
+  /// No description provided for @ledgerSharedEqually.
+  ///
+  /// In en, this message translates to:
+  /// **'shared equally'**
+  String get ledgerSharedEqually;
+
+  /// No description provided for @ledgerSharedOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'your share {share}'**
+  String ledgerSharedOwn(String share);
+
+  /// No description provided for @ledgerBalanceBecame.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance became {amount}'**
+  String ledgerBalanceBecame(String amount);
+
+  /// No description provided for @ledgerWith.
+  ///
+  /// In en, this message translates to:
+  /// **'With {name}'**
+  String ledgerWith(String name);
+
+  /// No description provided for @ledgerSharedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with {name}'**
+  String ledgerSharedWith(String name);
+
+  /// No description provided for @ledgerOfIt.
+  ///
+  /// In en, this message translates to:
+  /// **'{owes} of it'**
+  String ledgerOfIt(String owes);
+
+  /// No description provided for @ledgerYourShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Your share'**
+  String get ledgerYourShare;
+
+  /// No description provided for @ledgerShareOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s share'**
+  String ledgerShareOf(String name);
+
+  /// No description provided for @ledgerYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get ledgerYou;
+
+  /// No description provided for @ledgerExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared expense'**
+  String get ledgerExpense;
+
+  /// No description provided for @ledgerSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Settlement'**
+  String get ledgerSettlement;
+
+  /// No description provided for @ledgerWhatFor.
+  ///
+  /// In en, this message translates to:
+  /// **'What for, if you like'**
+  String get ledgerWhatFor;
+
+  /// No description provided for @ledgerWhatForLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This text is too long.'**
+  String get ledgerWhatForLong;
+
+  /// No description provided for @ledgerWhoPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Who paid'**
+  String get ledgerWhoPaid;
+
+  /// No description provided for @ledgerWhoGave.
+  ///
+  /// In en, this message translates to:
+  /// **'Who gave the money'**
+  String get ledgerWhoGave;
+
+  /// No description provided for @ledgerShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares'**
+  String get ledgerShares;
+
+  /// No description provided for @ledgerEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal'**
+  String get ledgerEqual;
+
+  /// No description provided for @ledgerPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Percent'**
+  String get ledgerPercent;
+
+  /// No description provided for @ledgerAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts'**
+  String get ledgerAmounts;
+
+  /// No description provided for @ledgerPercentOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, %'**
+  String ledgerPercentOf(String name);
+
+  /// No description provided for @ledgerPercentText.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {percent}%'**
+  String ledgerPercentText(String name, String percent);
+
+  /// No description provided for @ledgerMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The shares are {shares}, the expense is {amount}'**
+  String ledgerMismatch(String shares, String amount);
+
+  /// No description provided for @ledgerShareOutMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Share out {amount} more.'**
+  String ledgerShareOutMore(String amount);
+
+  /// No description provided for @ledgerShareOutLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the shares {amount} smaller.'**
+  String ledgerShareOutLess(String amount);
+
+  /// No description provided for @ledgerPercentMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole percent from 0 to 100.'**
+  String get ledgerPercentMissing;
+
+  /// No description provided for @ledgerSharesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both shares.'**
+  String get ledgerSharesMissing;
+
+  /// No description provided for @ledgerPartnerSees.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see the change'**
+  String ledgerPartnerSees(String name);
+
+  /// No description provided for @ledgerHistoryKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'The history keeps who changed what and when.'**
+  String get ledgerHistoryKeeps;
+
+  /// No description provided for @ledgerWas.
+  ///
+  /// In en, this message translates to:
+  /// **'was {amount}'**
+  String ledgerWas(String amount);
+
+  /// No description provided for @ledgerTransactionStays.
+  ///
+  /// In en, this message translates to:
+  /// **'Your transaction stays as it is: {amount}.'**
+  String ledgerTransactionStays(String amount);
+
+  /// No description provided for @ledgerPayerDetaches.
+  ///
+  /// In en, this message translates to:
+  /// **'Your transaction will not belong to this record any more.'**
+  String get ledgerPayerDetaches;
+
+  /// No description provided for @ledgerChangedMeanwhile.
+  ///
+  /// In en, this message translates to:
+  /// **'The record was changed while it was open here'**
+  String get ledgerChangedMeanwhile;
+
+  /// No description provided for @ledgerChangedMeanwhileText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only what you change here is saved, the rest stays as it is now.'**
+  String get ledgerChangedMeanwhileText;
+
+  /// No description provided for @ledgerRecordDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This record is deleted'**
+  String get ledgerRecordDeleted;
+
+  /// No description provided for @ledgerRecordDeletedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays in the history and is not counted.'**
+  String get ledgerRecordDeletedText;
+
+  /// No description provided for @ledgerRecordGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This record is not here any more'**
+  String get ledgerRecordGone;
+
+  /// No description provided for @ledgerGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This ledger is not here any more'**
+  String get ledgerGone;
+
+  /// No description provided for @ledgerUsualShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual shares'**
+  String get ledgerUsualShares;
+
+  /// No description provided for @ledgerUsualSharesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For new records. The old ones do not change.'**
+  String get ledgerUsualSharesNote;
+
+  /// No description provided for @ledgerUsualSharesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The usual shares are saved'**
+  String get ledgerUsualSharesSaved;
+
+  /// No description provided for @ledgerBreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Break the link'**
+  String get ledgerBreak;
+
+  /// No description provided for @ledgerBreakTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Break the link with {name}?'**
+  String ledgerBreakTitle(String name);
+
+  /// No description provided for @ledgerBreakText.
+  ///
+  /// In en, this message translates to:
+  /// **'New records will not be possible. The history and the final balance stay visible to both of you.'**
+  String get ledgerBreakText;
+
+  /// No description provided for @ledgerBreakFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone: a new invitation begins a new ledger.'**
+  String get ledgerBreakFinal;
+
+  /// No description provided for @ledgerBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is broken'**
+  String get ledgerBroken;
+
+  /// No description provided for @ledgerBrokenText.
+  ///
+  /// In en, this message translates to:
+  /// **'The history stays for both of you, new records are not possible.'**
+  String get ledgerBrokenText;
+
+  /// No description provided for @ledgerAccountDeletedText.
+  ///
+  /// In en, this message translates to:
+  /// **'This account was deleted. The history stays with you, new records are not possible.'**
+  String get ledgerAccountDeletedText;
+
+  /// No description provided for @ledgerReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only'**
+  String get ledgerReadOnly;
+
+  /// No description provided for @ledgerFinalBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'The final balance'**
+  String get ledgerFinalBalance;
+
+  /// No description provided for @ledgerSettlementNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not income and not an expense'**
+  String get ledgerSettlementNote;
+
+  /// No description provided for @ledgerSettlementNoteText.
+  ///
+  /// In en, this message translates to:
+  /// **'It only settles the shared balance.'**
+  String get ledgerSettlementNoteText;
+
+  /// No description provided for @ledgerRecordSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the settlement'**
+  String get ledgerRecordSettlement;
+
+  /// No description provided for @ledgerYourTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Your transaction'**
+  String get ledgerYourTransaction;
+
+  /// No description provided for @ledgerDeleteSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see in the history that you deleted it.'**
+  String ledgerDeleteSeen(String name);
+
+  /// No description provided for @ledgerDeleteNoTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your transactions belongs to it: your balances do not change.'**
+  String get ledgerDeleteNoTransaction;
+
+  /// No description provided for @ledgerRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The record could not be saved'**
+  String get ledgerRefused;
+
+  /// No description provided for @ledgerRefusedText.
+  ///
+  /// In en, this message translates to:
+  /// **'The record, the account or the transaction has changed since. Go back and look again.'**
+  String get ledgerRefusedText;
+
+  /// No description provided for @ledgerLeaveText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the shared ledger when there is a connection.'**
+  String get ledgerLeaveText;
+
+  /// No description provided for @ledgerExpenseOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid for both of you'**
+  String get ledgerExpenseOption;
+
+  /// No description provided for @ledgerSettlementOption.
+  ///
+  /// In en, this message translates to:
+  /// **'With a joint payer'**
+  String get ledgerSettlementOption;
+
+  /// No description provided for @ledgerWithWhom.
+  ///
+  /// In en, this message translates to:
+  /// **'With whom'**
+  String get ledgerWithWhom;
+
+  /// No description provided for @ledgerWhomMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a joint payer.'**
+  String get ledgerWhomMissing;
+
+  /// No description provided for @ledgerWhomGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The link with this joint payer is broken.'**
+  String get ledgerWhomGone;
+
+  /// No description provided for @ledgerThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the ledger'**
+  String get ledgerThere;
+
+  /// No description provided for @ledgerThereNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by {name}, {when}'**
+  String ledgerThereNote(String name, String when);
+
+  /// No description provided for @ledgerThereGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose again: the record you chose cannot be used any more.'**
+  String get ledgerThereGone;
+
+  /// No description provided for @ledgerDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The amounts differ: your transaction is {transaction}, the record is {record}'**
+  String ledgerDiffer(String transaction, String record);
+
+  /// No description provided for @ledgerDifferText.
+  ///
+  /// In en, this message translates to:
+  /// **'Both stay as they are.'**
+  String get ledgerDifferText;
+
+  /// No description provided for @ledgerLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to the record'**
+  String get ledgerLink;
+
+  /// No description provided for @ledgerEffectGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The record is deleted from the shared ledger too.'**
+  String get ledgerEffectGone;
+
+  /// No description provided for @ledgerEffectStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The record in the shared ledger stays as it is.'**
+  String get ledgerEffectStays;
+
+  /// No description provided for @ledgerEffectBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s share is {amount}: the shared expense cannot be smaller. Change the shares in the ledger first.'**
+  String ledgerEffectBelow(String name, String amount);
+
+  /// No description provided for @ledgerOffDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Its record in the module “Shared expenses” is deleted too.'**
+  String get ledgerOffDeleted;
+
+  /// No description provided for @ledgerOffFollows.
+  ///
+  /// In en, this message translates to:
+  /// **'Its record in the module “Shared expenses” changes too.'**
+  String get ledgerOffFollows;
+
+  /// No description provided for @ledgerModuleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The module “Shared expenses” is off: turn it on in the settings to change what this was'**
+  String get ledgerModuleOff;
+
+  /// No description provided for @ledgerBrokenPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'The link with {name} is broken: what this was cannot be changed'**
+  String ledgerBrokenPurpose(String name);
+
+  /// No description provided for @ledgerCancelledGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The record is deleted from the shared ledger.'**
+  String get ledgerCancelledGone;
+
+  /// No description provided for @ledgerCancelledStays.
+  ///
+  /// In en, this message translates to:
+  /// **'The record stays in the shared ledger, without this transaction.'**
+  String get ledgerCancelledStays;
+
+  /// No description provided for @ledgerUndoDeletes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared ledger with {name}. “Undo” deletes the record.'**
+  String ledgerUndoDeletes(String name);
+
+  /// No description provided for @ledgerUndoKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared ledger with {name}. “Undo” keeps the record.'**
+  String ledgerUndoKeeps(String name);
+
+  /// No description provided for @ledgerStaleHold.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, its record in the shared ledger is deleted too.'**
+  String get ledgerStaleHold;
+
+  /// No description provided for @ledgerStaleHoldStays.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, the record in the shared ledger stays as it is.'**
+  String get ledgerStaleHoldStays;
+
+  /// No description provided for @ledgerStaleHoldOff.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, its record in the module “Shared expenses” is deleted too.'**
+  String get ledgerStaleHoldOff;
+
+  /// No description provided for @ledgerStaysApart.
+  ///
+  /// In en, this message translates to:
+  /// **'The record of the second one stays in the shared ledger, without it.'**
+  String get ledgerStaysApart;
+
+  /// No description provided for @ledgerOneGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'Both are in one shared ledger: the record of the second one is deleted.'**
+  String get ledgerOneGoes;
+
+  /// No description provided for @ledgerOwesYou.
+  ///
+  /// In en, this message translates to:
+  /// **'owes you'**
+  String get ledgerOwesYou;
+
+  /// No description provided for @ledgerYouOwe.
+  ///
+  /// In en, this message translates to:
+  /// **'you owe'**
+  String get ledgerYouOwe;
+
+  /// No description provided for @ledgerSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'settled'**
+  String get ledgerSettled;
+
+  /// No description provided for @ledgerSharesChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares changed'**
+  String get ledgerSharesChanged;
+
+  /// No description provided for @ledgerPayerChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Who paid changed'**
+  String get ledgerPayerChanged;
+
+  /// No description provided for @ledgerDayChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Day changed'**
+  String get ledgerDayChanged;
+
+  /// No description provided for @ledgerWhatForChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'What for changed'**
+  String get ledgerWhatForChanged;
+
+  /// No description provided for @ledgerNothingSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'not said'**
+  String get ledgerNothingSaid;
+
+  /// No description provided for @ledgerMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get ledgerMade;
 }
 
 class _AppLocalizationsDelegate

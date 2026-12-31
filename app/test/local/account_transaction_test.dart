@@ -71,6 +71,8 @@ void main() {
       OtherIncome(),
       PeopleUnexpected(),
       EventSpend(goal),
+      Shared(goal),
+      Settlement(goal),
     ])
       (
         '${assignment.toJson()['type']}',

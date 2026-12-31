@@ -69,12 +69,8 @@ class AccountTransaction {
       };
 
   /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A
-  /// payout keeps its inflow. The server also deletes one of a shared ledger, but
-  /// there is no screen yet that says what becomes of its record.
-  bool canBeDeleted(Assignment? purpose) => switch (purpose ?? assignment) {
-    Payout() || Shared() || Settlement() => false,
-    _ => true,
-  };
+  /// payout keeps its inflow.
+  bool canBeDeleted(Assignment? purpose) => (purpose ?? assignment) is! Payout;
 
   /// What `EditTransaction` can change. The [otherSide] is that of a transfer or
   /// an exchange.
@@ -84,9 +80,7 @@ class AccountTransaction {
     final isPayout = assignment is Payout;
 
     // The bank says what a hold is.
-    if (!canBeDeleted(purpose) && !isPayout || sides.any((one) => one.isHold)) {
-      return Correctable.nothing;
-    }
+    if (sides.any((one) => one.isHold)) return Correctable.nothing;
 
     final unknown = sides.where(
       (one) => one.kind == TransactionKind.discrepancy,

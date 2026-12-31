@@ -9,6 +9,7 @@ class Pair {
     required this.status,
     required this.isInviter,
     required this.invitedAt,
+    required this.defaultShares,
   });
 
   final String id;
@@ -20,6 +21,9 @@ class Pair {
   /// This user has invited the other one.
   final bool isInviter;
   final DateTime invitedAt;
+
+  /// Of a new shared expense, as this user sees them. Never amounts.
+  final ShareSpec defaultShares;
 
   /// The invitation waits for the answer of this user.
   bool get isReceived => status == PairStatus.invited && !isInviter;
@@ -40,6 +44,7 @@ Pair readPair(Map<String, Object?> json) => switch (json) {
     'status': final String status,
     'is_inviter': final bool isInviter,
     'invited_at': final String invitedAt,
+    'default_shares': final defaultShares,
   } =>
     Pair(
       id: id,
@@ -51,6 +56,7 @@ Pair readPair(Map<String, Object?> json) => switch (json) {
       ),
       isInviter: isInviter,
       invitedAt: DateTime.parse(invitedAt),
+      defaultShares: ShareSpec.fromJson(defaultShares),
     ),
   _ => throw const FormatException('Not a pair'),
 };

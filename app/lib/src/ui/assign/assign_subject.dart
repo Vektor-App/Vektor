@@ -6,6 +6,7 @@ import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../debts/debts_builder.dart';
 import '../feed/feed_builder.dart';
+import '../ledger/ledger_builder.dart';
 import '../payout/inflow_choice.dart';
 import '../plan/plan_item_text.dart';
 
@@ -28,6 +29,7 @@ class AssignSubject {
     this.hasDebts = false,
     this.hasSecond = false,
     this.debt,
+    this.ledger,
     this.itemId,
   });
 
@@ -59,6 +61,9 @@ class AssignSubject {
   /// The record that another answer deletes.
   final LinkedDebt? debt;
 
+  /// The shared ledgers. Null: they are not asked about.
+  final LedgerData? ledger;
+
   /// Of the "review" queue while the [transaction] waits there. Null: what was
   /// said about it changes.
   final String? itemId;
@@ -87,7 +92,9 @@ class AssignSubject {
   bool get canChange =>
       !(transfer?.isByRule ?? false) &&
       switch (purpose) {
-        Payout() || Shared() || Settlement() => false,
+        Payout() => false,
+        // The ledger of a broken pair can only be read.
+        Shared() || Settlement() => linked?.pair.status == PairStatus.active,
         // It counts at once, so the account has to be there, and the person too
         // (UC-20).
         Debt() => account != null && !(debt?.person.isArchived ?? false),
@@ -108,6 +115,16 @@ class AssignSubject {
   /// It can have been a debt or a repayment. The debts are in the primary
   /// currency.
   bool get canBeDebt => hasDebts && !isWhole && (account?.isPrimary ?? false);
+
+  /// The record that another answer deletes, or takes the transaction from.
+  LinkedRecord? get linked => ledger?.linkedTo(purpose);
+
+  /// It can be of a ledger with a joint payer, in their common currency.
+  bool get canBeShared =>
+      (ledger?.isOn ?? false) &&
+      ledger!.active.isNotEmpty &&
+      !isWhole &&
+      (account?.isPrimary ?? false);
 
   /// It can be a side of an exchange, but not of one that is there already.
   bool get canBeExchange =>

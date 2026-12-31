@@ -2187,10 +2187,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это выплата закрытого периода: исправить её уже нельзя.';
 
   @override
-  String get transactionLockedOther =>
-      'Эта версия приложения не умеет её исправлять.';
-
-  @override
   String get correctLockedHold =>
       'Банк ещё не провёл её, поэтому сумма и дата могут измениться. Если банк её отменил, удалите её.';
 
@@ -8024,4 +8020,426 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0 в общие расходы: включите модуль';
   }
+
+  @override
+  String get ledgerText => 'Общий учёт';
+
+  @override
+  String get ledgerNotInCanSpend => 'Не входит в «можно потратить»';
+
+  @override
+  String get ledgerBalance => 'Баланс';
+
+  @override
+  String get ledgerEmpty => 'Общих расходов пока нет';
+
+  @override
+  String get ledgerEmptyText => 'Запишите первый: его увидите вы оба.';
+
+  @override
+  String get ledgerRecords => 'Записи';
+
+  @override
+  String get ledgerEarlier => 'Показать более ранние записи';
+
+  @override
+  String get ledgerRecordExpense => 'Записать расход';
+
+  @override
+  String get ledgerSettleUp => 'Рассчитаться';
+
+  @override
+  String get ledgerSharesAndLink => 'Доли и связь';
+
+  @override
+  String get ledgerYouPaid => 'Вы заплатили';
+
+  @override
+  String ledgerTheyPaid(String name) {
+    return '$name: оплата';
+  }
+
+  @override
+  String ledgerYouGave(String name) {
+    return '$name: ваш возврат';
+  }
+
+  @override
+  String ledgerTheyGave(String name) {
+    return '$name: возврат вам';
+  }
+
+  @override
+  String ledgerDeletedTitle(String record) {
+    return '$record, удалено';
+  }
+
+  @override
+  String ledgerDeletedBy(String name, String when) {
+    return '$name: удаление, $when';
+  }
+
+  @override
+  String ledgerDeletedByYou(String when) {
+    return 'Вы удалили, $when';
+  }
+
+  @override
+  String ledgerChangedBy(String name, String when) {
+    return '$name: изменение, $when';
+  }
+
+  @override
+  String ledgerChangedByYou(String when) {
+    return 'Вы изменили, $when';
+  }
+
+  @override
+  String get ledgerSharedEqually => 'поровну';
+
+  @override
+  String ledgerSharedOwn(String share) {
+    return 'ваша доля $share';
+  }
+
+  @override
+  String ledgerBalanceBecame(String amount) {
+    return 'Баланс стал $amount';
+  }
+
+  @override
+  String ledgerWith(String name) {
+    return 'Вместе с $name';
+  }
+
+  @override
+  String ledgerSharedWith(String name) {
+    return 'Общий расход с $name';
+  }
+
+  @override
+  String ledgerOfIt(String owes) {
+    return '$owes из этой суммы';
+  }
+
+  @override
+  String get ledgerYourShare => 'Ваша доля';
+
+  @override
+  String ledgerShareOf(String name) {
+    return '$name: доля';
+  }
+
+  @override
+  String get ledgerYou => 'Вы';
+
+  @override
+  String get ledgerExpense => 'Общий расход';
+
+  @override
+  String get ledgerSettlement => 'Взаиморасчёт';
+
+  @override
+  String get ledgerWhatFor => 'За что, если хотите';
+
+  @override
+  String get ledgerWhatForLong => 'Этот текст слишком длинный.';
+
+  @override
+  String get ledgerWhoPaid => 'Кто заплатил';
+
+  @override
+  String get ledgerWhoGave => 'Кто отдал деньги';
+
+  @override
+  String get ledgerShares => 'Доли';
+
+  @override
+  String get ledgerEqual => 'Поровну';
+
+  @override
+  String get ledgerPercent => 'Проценты';
+
+  @override
+  String get ledgerAmounts => 'Суммы';
+
+  @override
+  String ledgerPercentOf(String name) {
+    return '$name, %';
+  }
+
+  @override
+  String ledgerPercentText(String name, String percent) {
+    return '$name: $percent%';
+  }
+
+  @override
+  String ledgerMismatch(String shares, String amount) {
+    return 'Доли — $shares, расход — $amount';
+  }
+
+  @override
+  String ledgerShareOutMore(String amount) {
+    return 'Распределите ещё $amount.';
+  }
+
+  @override
+  String ledgerShareOutLess(String amount) {
+    return 'Уменьшите доли на $amount.';
+  }
+
+  @override
+  String get ledgerPercentMissing => 'Введите целый процент от 0 до 100.';
+
+  @override
+  String get ledgerSharesMissing => 'Введите обе доли.';
+
+  @override
+  String ledgerPartnerSees(String name) {
+    return '$name увидит изменение';
+  }
+
+  @override
+  String get ledgerHistoryKeeps =>
+      'В истории останется, кто, что и когда изменил.';
+
+  @override
+  String ledgerWas(String amount) {
+    return 'было $amount';
+  }
+
+  @override
+  String ledgerTransactionStays(String amount) {
+    return 'Ваша операция не изменится: $amount.';
+  }
+
+  @override
+  String get ledgerPayerDetaches =>
+      'Ваша операция больше не будет относиться к этой записи.';
+
+  @override
+  String get ledgerChangedMeanwhile =>
+      'Запись изменили, пока она была открыта здесь';
+
+  @override
+  String get ledgerChangedMeanwhileText =>
+      'Сохранится только то, что вы измените здесь, остальное останется как сейчас.';
+
+  @override
+  String get ledgerRecordDeleted => 'Эта запись удалена';
+
+  @override
+  String get ledgerRecordDeletedText =>
+      'Она остаётся в истории и не учитывается.';
+
+  @override
+  String get ledgerRecordGone => 'Этой записи здесь больше нет';
+
+  @override
+  String get ledgerGone => 'Этого учёта здесь больше нет';
+
+  @override
+  String get ledgerUsualShares => 'Обычные доли';
+
+  @override
+  String get ledgerUsualSharesNote =>
+      'Для новых записей. Прежние не изменятся.';
+
+  @override
+  String get ledgerUsualSharesSaved => 'Обычные доли сохранены';
+
+  @override
+  String get ledgerBreak => 'Разорвать связь';
+
+  @override
+  String ledgerBreakTitle(String name) {
+    return 'Разорвать связь с $name?';
+  }
+
+  @override
+  String get ledgerBreakText =>
+      'Новые записи станут невозможны. История и итоговый баланс останутся видны вам обоим.';
+
+  @override
+  String get ledgerBreakFinal =>
+      'Отменить это нельзя: новое приглашение начнёт новый учёт.';
+
+  @override
+  String get ledgerBroken => 'Связь разорвана';
+
+  @override
+  String get ledgerBrokenText =>
+      'История остаётся у вас обоих, новые записи невозможны.';
+
+  @override
+  String get ledgerAccountDeletedText =>
+      'Эту учётную запись удалили. История остаётся у вас, новые записи невозможны.';
+
+  @override
+  String get ledgerReadOnly => 'Только просмотр';
+
+  @override
+  String get ledgerFinalBalance => 'Итоговый баланс';
+
+  @override
+  String get ledgerSettlementNote => 'Не доход и не расход';
+
+  @override
+  String get ledgerSettlementNoteText => 'Меняется только общий баланс.';
+
+  @override
+  String get ledgerRecordSettlement => 'Записать взаиморасчёт';
+
+  @override
+  String get ledgerYourTransaction => 'Ваша операция';
+
+  @override
+  String ledgerDeleteSeen(String name) {
+    return '$name увидит в истории, что вы удалили запись.';
+  }
+
+  @override
+  String get ledgerDeleteNoTransaction =>
+      'Ваших операций по ней нет: ваши остатки не изменятся.';
+
+  @override
+  String get ledgerRefused => 'Не получилось сохранить запись';
+
+  @override
+  String get ledgerRefusedText =>
+      'Запись, счёт или операция с тех пор изменились. Вернитесь и посмотрите снова.';
+
+  @override
+  String get ledgerLeaveText => 'Проверьте общий учёт, когда появится связь.';
+
+  @override
+  String get ledgerExpenseOption => 'Оплачено за вас обоих';
+
+  @override
+  String get ledgerSettlementOption => 'С совместным плательщиком';
+
+  @override
+  String get ledgerWithWhom => 'С кем';
+
+  @override
+  String get ledgerWhomMissing => 'Выберите совместного плательщика.';
+
+  @override
+  String get ledgerWhomGone =>
+      'Связь с этим совместным плательщиком разорвана.';
+
+  @override
+  String get ledgerThere => 'Уже есть в учёте';
+
+  @override
+  String ledgerThereNote(String name, String when) {
+    return '$name: запись, $when';
+  }
+
+  @override
+  String get ledgerThereGone =>
+      'Выберите снова: выбранная запись больше не подходит.';
+
+  @override
+  String ledgerDiffer(String transaction, String record) {
+    return 'Суммы отличаются: ваша операция — $transaction, запись — $record';
+  }
+
+  @override
+  String get ledgerDifferText => 'Обе останутся как есть.';
+
+  @override
+  String get ledgerLink => 'Связать с записью';
+
+  @override
+  String get ledgerEffectGone => 'Запись в общем учёте тоже удалится.';
+
+  @override
+  String get ledgerEffectStays => 'Запись в общем учёте останется как есть.';
+
+  @override
+  String ledgerEffectBelow(String name, String amount) {
+    return '$name: доля $amount. Общий расход не может быть меньше: сначала измените доли в учёте.';
+  }
+
+  @override
+  String get ledgerOffDeleted =>
+      'Запись о ней в модуле «Общие расходы» тоже удалится.';
+
+  @override
+  String get ledgerOffFollows =>
+      'Запись о ней в модуле «Общие расходы» тоже изменится.';
+
+  @override
+  String get ledgerModuleOff =>
+      'Модуль «Общие расходы» выключен: чтобы изменить, что это было, включите его в настройках';
+
+  @override
+  String ledgerBrokenPurpose(String name) {
+    return 'Связь с $name разорвана: изменить, что это было, нельзя';
+  }
+
+  @override
+  String get ledgerCancelledGone => 'Запись в общем учёте удалена.';
+
+  @override
+  String get ledgerCancelledStays =>
+      'Запись осталась в общем учёте, без этой операции.';
+
+  @override
+  String ledgerUndoDeletes(String name) {
+    return 'Общий учёт с $name. «Отменить» удалит запись.';
+  }
+
+  @override
+  String ledgerUndoKeeps(String name) {
+    return 'Общий учёт с $name. «Отменить» оставит запись.';
+  }
+
+  @override
+  String get ledgerStaleHold =>
+      'Если банк её отменил, запись о ней в общем учёте тоже удалится.';
+
+  @override
+  String get ledgerStaleHoldStays =>
+      'Если банк её отменил, запись в общем учёте останется как есть.';
+
+  @override
+  String get ledgerStaleHoldOff =>
+      'Если банк её отменил, запись о ней в модуле «Общие расходы» тоже удалится.';
+
+  @override
+  String get ledgerStaysApart =>
+      'Запись о второй останется в общем учёте, но уже без неё.';
+
+  @override
+  String get ledgerOneGoes =>
+      'Обе есть в одном общем учёте: запись о второй удалится.';
+
+  @override
+  String get ledgerOwesYou => 'долг вам';
+
+  @override
+  String get ledgerYouOwe => 'ваш долг';
+
+  @override
+  String get ledgerSettled => 'долгов нет';
+
+  @override
+  String get ledgerSharesChanged => 'Доли изменены';
+
+  @override
+  String get ledgerPayerChanged => 'Изменено, кто заплатил';
+
+  @override
+  String get ledgerDayChanged => 'День изменён';
+
+  @override
+  String get ledgerWhatForChanged => 'Изменено, за что';
+
+  @override
+  String get ledgerNothingSaid => 'не указано';
+
+  @override
+  String get ledgerMade => 'Записано';
 }

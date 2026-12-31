@@ -269,6 +269,7 @@ class MoreSection extends StatelessWidget {
                     MaterialPageRoute<void>(
                       builder: (_) => PairsScreen(
                         data: session.data,
+                        currency: settings.primaryCurrency!,
                         timeZone: settings.timeZone!,
                       ),
                     ),

@@ -10,6 +10,7 @@ import '../../support/broken_words.dart';
 import '../../support/contrast.dart';
 import '../debts/debts_support.dart';
 import '../entry/entry_support.dart';
+import '../pairs/pairs_support.dart';
 import 'history_support.dart';
 
 void main() {
@@ -155,6 +156,36 @@ void main() {
     );
     expect(find.textContaining('Robin'), findsNothing);
   });
+
+  for (final (isOwn, text) in [
+    (
+      true,
+      'If the bank has cancelled it, its record in the shared ledger '
+          'is deleted too.',
+    ),
+    (
+      false,
+      'If the bank has cancelled it, the record in the shared ledger '
+          'stays as it is.',
+    ),
+  ]) {
+    testApp('says what "cancelled" does to a shared record, own: $isOwn', (
+      tester,
+      app,
+    ) async {
+      app.turnOnPairs();
+      final id = await openHold(app);
+      app.server
+        ..addShared(
+          app.server.addPair('sam', PairStatus.active),
+          4000,
+          transactionId: id,
+          isOwn: isOwn,
+        )
+        ..change();
+      await app.waitFor(find.text(text));
+    });
+  }
 
   for (final isSaved in [false, true]) {
     testApp('one side of a transfer goes alone, with savings not: $isSaved', (

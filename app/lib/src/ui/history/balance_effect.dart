@@ -10,6 +10,7 @@ import '../debts/debt_text.dart';
 import '../entry/closed_period.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../money_text.dart';
 import '../theme.dart';
 import 'became_text.dart';
@@ -158,7 +159,11 @@ class BalanceEffect extends StatelessWidget {
     }
 
     final debt = effect.debt;
-    if (lines.isEmpty && effect.notes.isEmpty && debt == null) {
+    final shared = effect.shared;
+    if (lines.isEmpty &&
+        effect.notes.isEmpty &&
+        debt == null &&
+        shared == null) {
       return const SizedBox.shrink();
     }
 
@@ -178,6 +183,8 @@ class BalanceEffect extends StatelessWidget {
           for (final note in effect.notes) Text(note),
           if (debt case (:final linked, :final amount))
             LinkedDebtChange(debt: linked, amount: amount),
+          if (shared case (:final linked, :final amount))
+            LinkedRecordChange(linked: linked, amount: amount),
           if (included.isNotEmpty)
             Text(
               switch (included) {

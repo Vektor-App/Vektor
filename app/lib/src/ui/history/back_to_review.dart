@@ -96,8 +96,8 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     });
   }
 
-  /// Nothing asks about it again in the review, or the record of a debt goes, or
-  /// an exchange is taken apart, so it is asked before.
+  /// Nothing asks about it again in the review, or the record of a debt or of a
+  /// shared ledger goes, or an exchange is taken apart, so it is asked before.
   Future<void> _handleCancel() async {
     final BackToReview(:data, :currency, :timeZone, :transaction) = widget;
     final assignment = _purpose!;
@@ -159,7 +159,8 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
                           Focus.of(context).requestFocus();
                           wasInReview &&
                                   _purpose is! Debt &&
-                                  _purpose is! Exchange
+                                  _purpose is! Exchange &&
+                                  _purpose?.sharedRecordId == null
                               ? _handlePressed()
                               : _handleCancel();
                         },

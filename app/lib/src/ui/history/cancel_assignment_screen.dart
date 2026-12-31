@@ -18,6 +18,7 @@ import '../exchange/exchange_text.dart';
 import '../feed/feed_notes.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
+import '../pairs/pair_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../savings/pot_screen.dart';
 import '../savings/savings_text.dart';
@@ -112,6 +113,10 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         PeopleUnexpected() => texts.cancelledPeople,
         Debt() => texts.cancelledDebt,
         Exchange() => texts.cancelledExchange,
+        Shared() || Settlement() =>
+          data.ledger.recordFor(assignment)?.follows ?? false
+              ? texts.ledgerCancelledGone
+              : texts.ledgerCancelledStays,
         _ => null,
       },
     ].join(' ');
@@ -209,7 +214,15 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final isDebtOff = assignment is Debt && !data.debts.isOn;
     final isExchange = assignment is Exchange;
     final isExchangeOff = isExchange && !settings.hasSecondCurrency;
-    final isOff = isDebtOff || isExchangeOff || isHidden;
+    final isShared = assignment.sharedRecordId != null;
+    final isSharedOff = isShared && !data.ledger.isOn;
+    final isOff = isDebtOff || isExchangeOff || isSharedOff || isHidden;
+    final brokenWith = !isShared || isOff
+        ? null
+        : switch (data.ledger.linkedTo(assignment)?.pair) {
+            final pair? when pair.status == PairStatus.active => null,
+            final pair => pair,
+          };
     // The module is on, and that side waits as a possible duplicate.
     final isSideHidden = isExchange && !isOff && otherSide == null;
     final summary = TransactionSummary(
@@ -225,7 +238,12 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
 
     return CommandForm(
       data: widget.data,
-      command: isUsed || isPaid || payer != null || isSideHidden
+      command:
+          isUsed ||
+              isPaid ||
+              payer != null ||
+              isSideHidden ||
+              brokenWith != null
           ? null
           : (id) => Unassign(
               id,
@@ -233,7 +251,13 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
               assignment: assignment,
             ),
       missing: isOff
-          ? texts.moduleOff(isDebtOff ? texts.debts : texts.secondCurrency)
+          ? texts.moduleOff(
+              isDebtOff
+                  ? texts.debts
+                  : isSharedOff
+                  ? texts.sharedExpenses
+                  : texts.secondCurrency,
+            )
           : isUsed
           ? texts.savingsUsedFirst
           : isPaid
@@ -242,6 +266,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           ? texts.paidArchived
           : isSideHidden
           ? texts.transferLocked
+          : brokenWith != null
+          ? texts.ledgerWhomGone
           : null,
       moduleOff: !isOff
           ? null
@@ -255,6 +281,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
                   data: widget.data,
                   title: isDebtOff
                       ? texts.debtModuleOff
+                      : isSharedOff
+                      ? texts.ledgerModuleOff
                       : texts.exchangeModuleOff,
                 ),
               ],
@@ -303,6 +331,12 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           )
         else if (isSideHidden)
           ExchangeSideHidden(data: widget.data)
+        else if (brokenWith != null)
+          WarningBlock(
+            tone: Tone.bad,
+            title: texts.ledgerBrokenPurpose(partnerText(texts, brokenWith)),
+            text: texts.pairBrokenText,
+          )
         else ...[
           BalanceEffect(
             shown: shown,

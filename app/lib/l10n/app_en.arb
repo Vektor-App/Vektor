@@ -1516,7 +1516,6 @@
   "historyNotLoadedText": "They appear as soon as there is a connection.",
   "transactionLockedPayout": "It is a payout: the plan is counted from it.",
   "transactionLockedPayoutClosed": "It is the payout of a closed period: it cannot be corrected any more.",
-  "transactionLockedOther": "This version of the app cannot correct it.",
   "correctLockedHold": "The bank has not posted it yet, so its amount and day can still change. If the bank has cancelled it, delete it.",
   "correctLockedHoldSide": "The bank has not posted it or its other side yet, so its amount and day can still change. If the bank has cancelled it, delete it.",
   "correctLockedUnknown": "It is the difference between a balance and what the app has counted: its amount and day are those of the balance.",
@@ -5597,5 +5596,349 @@
         "type": "int"
       }
     }
-  }
+  },
+  "ledgerText": "Shared ledger",
+  "ledgerNotInCanSpend": "Not part of “can spend”",
+  "ledgerBalance": "Balance",
+  "ledgerEmpty": "No shared expenses yet",
+  "ledgerEmptyText": "Record the first one: both of you will see it.",
+  "ledgerRecords": "Records",
+  "ledgerEarlier": "Show earlier records",
+  "ledgerRecordExpense": "Record an expense",
+  "ledgerSettleUp": "Settle up",
+  "ledgerSharesAndLink": "Shares and the link",
+  "ledgerYouPaid": "You paid",
+  "ledgerTheyPaid": "{name} paid",
+  "@ledgerTheyPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerYouGave": "You gave {name}",
+  "@ledgerYouGave": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerTheyGave": "{name} gave you",
+  "@ledgerTheyGave": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDeletedTitle": "{record}, deleted",
+  "@ledgerDeletedTitle": {
+    "placeholders": {
+      "record": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDeletedBy": "Deleted by {name}, {when}",
+  "@ledgerDeletedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDeletedByYou": "You deleted it, {when}",
+  "@ledgerDeletedByYou": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerChangedBy": "Changed by {name}, {when}",
+  "@ledgerChangedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerChangedByYou": "You changed it, {when}",
+  "@ledgerChangedByYou": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSharedEqually": "shared equally",
+  "ledgerSharedOwn": "your share {share}",
+  "@ledgerSharedOwn": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerBalanceBecame": "The balance became {amount}",
+  "@ledgerBalanceBecame": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerWith": "With {name}",
+  "@ledgerWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSharedWith": "Shared with {name}",
+  "@ledgerSharedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOfIt": "{owes} of it",
+  "@ledgerOfIt": {
+    "placeholders": {
+      "owes": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerYourShare": "Your share",
+  "ledgerShareOf": "{name}’s share",
+  "@ledgerShareOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerYou": "You",
+  "ledgerExpense": "Shared expense",
+  "ledgerSettlement": "Settlement",
+  "ledgerWhatFor": "What for, if you like",
+  "ledgerWhatForLong": "This text is too long.",
+  "ledgerWhoPaid": "Who paid",
+  "ledgerWhoGave": "Who gave the money",
+  "ledgerShares": "Shares",
+  "ledgerEqual": "Equal",
+  "ledgerPercent": "Percent",
+  "ledgerAmounts": "Amounts",
+  "ledgerPercentOf": "{name}, %",
+  "@ledgerPercentOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPercentText": "{name}: {percent}%",
+  "@ledgerPercentText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerMismatch": "The shares are {shares}, the expense is {amount}",
+  "@ledgerMismatch": {
+    "placeholders": {
+      "shares": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerShareOutMore": "Share out {amount} more.",
+  "@ledgerShareOutMore": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerShareOutLess": "Make the shares {amount} smaller.",
+  "@ledgerShareOutLess": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPercentMissing": "Enter a whole percent from 0 to 100.",
+  "ledgerSharesMissing": "Enter both shares.",
+  "ledgerPartnerSees": "{name} will see the change",
+  "@ledgerPartnerSees": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerHistoryKeeps": "The history keeps who changed what and when.",
+  "ledgerWas": "was {amount}",
+  "@ledgerWas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerTransactionStays": "Your transaction stays as it is: {amount}.",
+  "@ledgerTransactionStays": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPayerDetaches": "Your transaction will not belong to this record any more.",
+  "ledgerChangedMeanwhile": "The record was changed while it was open here",
+  "ledgerChangedMeanwhileText": "Only what you change here is saved, the rest stays as it is now.",
+  "ledgerRecordDeleted": "This record is deleted",
+  "ledgerRecordDeletedText": "It stays in the history and is not counted.",
+  "ledgerRecordGone": "This record is not here any more",
+  "ledgerGone": "This ledger is not here any more",
+  "ledgerUsualShares": "Usual shares",
+  "ledgerUsualSharesNote": "For new records. The old ones do not change.",
+  "ledgerUsualSharesSaved": "The usual shares are saved",
+  "ledgerBreak": "Break the link",
+  "ledgerBreakTitle": "Break the link with {name}?",
+  "@ledgerBreakTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerBreakText": "New records will not be possible. The history and the final balance stay visible to both of you.",
+  "ledgerBreakFinal": "This cannot be undone: a new invitation begins a new ledger.",
+  "ledgerBroken": "The link is broken",
+  "ledgerBrokenText": "The history stays for both of you, new records are not possible.",
+  "ledgerAccountDeletedText": "This account was deleted. The history stays with you, new records are not possible.",
+  "ledgerReadOnly": "Read-only",
+  "ledgerFinalBalance": "The final balance",
+  "ledgerSettlementNote": "Not income and not an expense",
+  "ledgerSettlementNoteText": "It only settles the shared balance.",
+  "ledgerRecordSettlement": "Record the settlement",
+  "ledgerYourTransaction": "Your transaction",
+  "ledgerDeleteSeen": "{name} will see in the history that you deleted it.",
+  "@ledgerDeleteSeen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDeleteNoTransaction": "None of your transactions belongs to it: your balances do not change.",
+  "ledgerRefused": "The record could not be saved",
+  "ledgerRefusedText": "The record, the account or the transaction has changed since. Go back and look again.",
+  "ledgerLeaveText": "Check the shared ledger when there is a connection.",
+  "ledgerExpenseOption": "Paid for both of you",
+  "ledgerSettlementOption": "With a joint payer",
+  "ledgerWithWhom": "With whom",
+  "ledgerWhomMissing": "Choose a joint payer.",
+  "ledgerWhomGone": "The link with this joint payer is broken.",
+  "ledgerThere": "Already in the ledger",
+  "ledgerThereNote": "Recorded by {name}, {when}",
+  "@ledgerThereNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerThereGone": "Choose again: the record you chose cannot be used any more.",
+  "ledgerDiffer": "The amounts differ: your transaction is {transaction}, the record is {record}",
+  "@ledgerDiffer": {
+    "placeholders": {
+      "transaction": {
+        "type": "String"
+      },
+      "record": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDifferText": "Both stay as they are.",
+  "ledgerLink": "Link to the record",
+  "ledgerEffectGone": "The record is deleted from the shared ledger too.",
+  "ledgerEffectStays": "The record in the shared ledger stays as it is.",
+  "ledgerEffectBelow": "{name}’s share is {amount}: the shared expense cannot be smaller. Change the shares in the ledger first.",
+  "@ledgerEffectBelow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOffDeleted": "Its record in the module “Shared expenses” is deleted too.",
+  "ledgerOffFollows": "Its record in the module “Shared expenses” changes too.",
+  "ledgerModuleOff": "The module “Shared expenses” is off: turn it on in the settings to change what this was",
+  "ledgerBrokenPurpose": "The link with {name} is broken: what this was cannot be changed",
+  "@ledgerBrokenPurpose": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerCancelledGone": "The record is deleted from the shared ledger.",
+  "ledgerCancelledStays": "The record stays in the shared ledger, without this transaction.",
+  "ledgerUndoDeletes": "Shared ledger with {name}. “Undo” deletes the record.",
+  "@ledgerUndoDeletes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerUndoKeeps": "Shared ledger with {name}. “Undo” keeps the record.",
+  "@ledgerUndoKeeps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerStaleHold": "If the bank has cancelled it, its record in the shared ledger is deleted too.",
+  "ledgerStaleHoldStays": "If the bank has cancelled it, the record in the shared ledger stays as it is.",
+  "ledgerStaleHoldOff": "If the bank has cancelled it, its record in the module “Shared expenses” is deleted too.",
+  "ledgerStaysApart": "The record of the second one stays in the shared ledger, without it.",
+  "ledgerOneGoes": "Both are in one shared ledger: the record of the second one is deleted.",
+  "ledgerOwesYou": "owes you",
+  "ledgerYouOwe": "you owe",
+  "ledgerSettled": "settled",
+  "ledgerSharesChanged": "Shares changed",
+  "ledgerPayerChanged": "Who paid changed",
+  "ledgerDayChanged": "Day changed",
+  "ledgerWhatForChanged": "What for changed",
+  "ledgerNothingSaid": "not said",
+  "ledgerMade": "Recorded"
 }

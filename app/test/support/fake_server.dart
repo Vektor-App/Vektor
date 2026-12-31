@@ -98,6 +98,12 @@ class FakeServer {
   /// The rows of the joint payers by id, see [addPair].
   final pairs = <String, Map<String, Object?>>{};
 
+  /// The rows of the ledgers of the pairs by id, see [addShared], and of what was
+  /// done with them.
+  final sharedExpenses = <String, Map<String, Object?>>{};
+  final settlements = <String, Map<String, Object?>>{};
+  final sharedHistory = <Map<String, Object?>>[];
+
   /// Every statement that has come, also only to be looked at.
   final statements = <ImportRequest>[];
 
@@ -373,6 +379,10 @@ class FakeServer {
         case {'type': 'exchange', 'exchangeId': final String old}
         when assignment is! Exchange || assignment.exchangeId != old) {
       _leaveExchange(old, transactionId);
+    }
+    if (_sharedOf(transactionId) case final old?
+        when assignment?.sharedRecordId != old) {
+      _follow(old, {'deleted': true});
     }
     transactions[transactionId]!['assignment'] = assignment?.toJson();
 
@@ -1159,6 +1169,12 @@ class FakeServer {
           _upsert('exchanges', id, row),
         for (final MapEntry(key: id, value: row) in pairs.entries)
           _upsert('pairs', id, row),
+        for (final MapEntry(key: id, value: row) in sharedExpenses.entries)
+          _upsert('shared_expenses', id, row),
+        for (final MapEntry(key: id, value: row) in settlements.entries)
+          _upsert('settlements', id, row),
+        for (final row in sharedHistory)
+          _upsert('shared_history', row['id']! as String, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
@@ -1206,6 +1222,10 @@ class FakeServer {
       ]),
       debts: (settings['modules']! as List).contains(Module.debts.name)
           ? _debts(currency)
+          : const [],
+      shared:
+          (settings['modules']! as List).contains(Module.sharedExpenses.name)
+          ? _shared(currency)
           : const [],
     );
 
@@ -1340,6 +1360,169 @@ class FakeServer {
   void setPairStatus(String id, PairStatus status) {
     pairs[id] = {...pairs[id]!, 'status': status.name};
     change();
+  }
+
+  /// Of the pairs with records.
+  List<SharedView> _shared(Currency currency) => [
+    for (final id in pairs.keys)
+      if ([
+            ...sharedExpenses.values,
+            ...settlements.values,
+          ].where((row) => row['pair_id'] == id)
+          case final rows when rows.isNotEmpty)
+        SharedView(
+          pairId: id,
+          balance: rows
+              .where((row) => row['deleted'] == false)
+              .map((row) => _claimOf(row, currency))
+              .fold(Money(0, currency), (sum, claim) => sum + claim),
+        ),
+  ];
+
+  static Money _claimOf(Map<String, Object?> row, Currency currency) {
+    final amount = Money(row['amount']! as int, currency);
+    final payer = Payer.values.byName(row['payer']! as String);
+    final claim = switch (row['shares']) {
+      null => amount,
+      final shares => Shares.split(
+        amount,
+        ShareSpec.fromJson(shares),
+        payer,
+      ).other,
+    };
+
+    return payer == Payer.me ? claim : Money(0 - claim.minor, currency);
+  }
+
+  /// Gives the id. In minor units. A settlement has no [shares].
+  String addShared(
+    String pairId,
+    int minor, {
+    Payer payer = Payer.me,
+    ShareSpec? shares = const EqualShares(),
+    String date = '2026-12-10',
+    String? whatFor,
+    String? transactionId,
+    // Who has recorded it. Null: the payer.
+    bool? isOwn,
+    String? at,
+  }) {
+    final rows = shares == null ? settlements : sharedExpenses;
+    final id =
+        '00000000-0000-4000-a0${shares == null ? 'd2' : 'd1'}-${'${rows.length}'.padLeft(12, '0')}';
+    rows[id] = {
+      'id': id,
+      'pair_id': pairId,
+      'amount': minor,
+      'date': date,
+      'payer': payer.name,
+      if (shares != null) ...{'shares': shares.toJson(), 'what_for': whatFor},
+      'deleted': false,
+    };
+    _addSharedHistory(
+      id,
+      isOwn: isOwn ?? payer == Payer.me,
+      at: at ?? '${date}T18:00:00.000Z',
+      was: null,
+      became: {
+        'amount': _primary(minor),
+        'date': date,
+        'payer': payer.name,
+        'shares': ?shares?.toJson(),
+        'whatFor': ?whatFor,
+      },
+    );
+    if (transactionId != null) {
+      review(transactionId, shares == null ? Settlement(id) : Shared(id));
+    }
+
+    return id;
+  }
+
+  /// This device has changed the record [id], or the partner did. The keys are
+  /// those of the history.
+  void changeShared(
+    String id,
+    Map<String, Object?> became, {
+    bool isOwn = true,
+    String at = '2026-12-24T11:30:00.000Z',
+  }) {
+    final row = _sharedRow(id);
+    String columnOf(String key) => key == 'whatFor' ? 'what_for' : key;
+    Object? stored(String key, Object? value) =>
+        key == 'amount' ? (value! as Map)['minor'] : value;
+    Object? shown(String key, Object? value) =>
+        key == 'amount' ? _primary(value! as int) : value;
+
+    _addSharedHistory(
+      id,
+      isOwn: isOwn,
+      at: at,
+      was: {for (final key in became.keys) key: shown(key, row[columnOf(key)])},
+      became: became,
+    );
+    for (final MapEntry(:key, :value) in became.entries) {
+      row[columnOf(key)] = stored(key, value);
+    }
+
+    // The money of a transaction is not that of the record any more.
+    if (became.containsKey('payer') || became['deleted'] == true) {
+      for (final transactionId in [...transactions.keys]) {
+        if (_sharedOf(transactionId) == id) {
+          transactions[transactionId]!['assignment'] = null;
+          for (final item in reviewItems.values) {
+            if (item['transaction_id'] == transactionId) {
+              item['status'] = 'waiting';
+            }
+          }
+        }
+      }
+    }
+  }
+
+  void _addSharedHistory(
+    String id, {
+    required bool isOwn,
+    required String at,
+    required Map<String, Object?>? was,
+    required Map<String, Object?> became,
+  }) => sharedHistory.add({
+    'id':
+        '00000000-0000-4000-a0d3-${'${sharedHistory.length}'.padLeft(12, '0')}',
+    'pair_id': _sharedRow(id)['pair_id'],
+    'record_id': id,
+    'is_own': isOwn,
+    'at': at,
+    'was': was,
+    'became': became,
+  });
+
+  Map<String, Object?> _primary(int minor) => {
+    'minor': minor,
+    'currency': settings['primary_currency'],
+  };
+
+  Map<String, Object?> _sharedRow(String id) =>
+      sharedExpenses[id] ?? settlements[id]!;
+
+  /// The record of a ledger that the transaction is of.
+  String? _sharedOf(String transactionId) =>
+      switch (transactions[transactionId]!['assignment']) {
+        null => null,
+        final json => Assignment.fromJson(json).sharedRecordId,
+      };
+
+  /// What the transaction does to the record [id], when it was made with it.
+  void _follow(String id, Map<String, Object?> became) {
+    final row = _sharedRow(id);
+    final isAuthor =
+        sharedHistory.firstWhere((one) => one['record_id'] == id)['is_own'] ==
+        true;
+    if (isAuthor &&
+        row['deleted'] == false &&
+        pairs[row['pair_id']]!['status'] == PairStatus.active.name) {
+      changeShared(id, became);
+    }
   }
 
   /// Gives the id. In minor units.
@@ -1507,7 +1690,7 @@ class FakeServer {
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
     'resolveDuplicate' || 'markEveryday' || 'dismissUnrecognized' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
-    'assign' || 'recordDebt' =>
+    'assign' || 'recordDebt' || 'recordSharedExpense' || 'recordSettlement' =>
       payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
     'unassign' =>
       !_isInReview(payload['transactionId']) &&
@@ -1610,6 +1793,13 @@ class FakeServer {
 
       final next = row['account_id']! as String;
       balances[next] = balances[next]! + (row['amount']! as int);
+    }
+
+    if (_sharedOf(id) case final shared?) {
+      _follow(shared, {
+        if (amount != null) 'amount': _primary((amount['minor']! as int).abs()),
+        'date': ?payload['date'],
+      });
     }
 
     if (exchangeId != null) {
@@ -1722,6 +1912,9 @@ class FakeServer {
         'recordId': final String record,
       }) {
         deleteDebt(record);
+      }
+      if (_sharedOf(side) case final shared?) {
+        _follow(shared, {'deleted': true});
       }
       if (row['assignment'] case {
         'type': 'exchange',
@@ -1925,6 +2118,68 @@ class FakeServer {
         return {'pairId': id};
       case 'answerInvitation':
         setPairStatus(payload['pairId']! as String, _answerOf(payload));
+
+        return null;
+      case 'recordSharedExpense' || 'recordSettlement':
+        final minor = (payload['amount']! as Map)['minor'] as int;
+        final payer = Payer.values.byName(payload['payer']! as String);
+        final signed = payer == Payer.me ? -minor : minor;
+        final accountId = payload['accountId'] as String?;
+        final transactionId = accountId == null
+            ? payload['transactionId'] as String?
+            : addTransaction(accountId, signed);
+        if (accountId != null) {
+          balances[accountId] = balances[accountId]! + signed;
+        }
+        final recordId = addShared(
+          payload['pairId']! as String,
+          minor,
+          payer: payer,
+          shares: switch (payload['shares']) {
+            null => null,
+            final shares => ShareSpec.fromJson(shares),
+          },
+          date: payload['date']! as String,
+          whatFor: payload['whatFor'] as String?,
+          transactionId: transactionId,
+          isOwn: true,
+          at: '2026-12-24T11:30:00.000Z',
+        );
+        change();
+
+        return {
+          type == 'recordSettlement' ? 'settlementId' : 'expenseId': recordId,
+          'transactionId': transactionId,
+        };
+      case 'editSharedExpense' || 'editSettlement':
+        changeShared(
+          (payload['expenseId'] ?? payload['settlementId'])! as String,
+          {
+            for (final key in ['amount', 'date', 'payer', 'shares'])
+              key: ?payload[key],
+            if (payload['whatFor'] case final String text)
+              'whatFor': text.isEmpty ? null : text,
+          },
+        );
+        change();
+
+        return null;
+      case 'deleteSharedExpense' || 'deleteSettlement':
+        changeShared(
+          (payload['expenseId'] ?? payload['settlementId'])! as String,
+          {'deleted': true},
+        );
+        change();
+
+        return null;
+      case 'setDefaultShares':
+        final id = payload['pairId']! as String;
+        pairs[id] = {...pairs[id]!, 'default_shares': payload['shares']};
+        change();
+
+        return null;
+      case 'breakPair':
+        setPairStatus(payload['pairId']! as String, PairStatus.broken);
 
         return null;
       case 'recordDebt':

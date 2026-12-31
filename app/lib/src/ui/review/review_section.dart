@@ -32,6 +32,7 @@ import '../history/delete_transaction_screen.dart';
 import '../history/edit_transaction_screen.dart';
 import '../history/history_screen.dart';
 import '../history/transaction_screen.dart';
+import '../ledger/ledger_builder.dart';
 import '../notifications/source_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
@@ -371,66 +372,72 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   builder: (_, templates) => DebtsDataBuilder(
                     data: widget.data,
                     timeZone: widget.timeZone,
-                    builder: (context, debts) {
-                      final shown = debts?.shown;
-                      // Without the sources a card would have the wrong app and
-                      // account, without the others wrong names and answers.
-                      if (review == null ||
-                          shown == null ||
-                          !settings.hasData ||
-                          !items.hasData ||
-                          !transfers.hasData ||
-                          !events.hasData ||
-                          !sources.hasData ||
-                          !templates.hasData) {
-                        return _layout(
-                          title: texts.review,
-                          child: AppCard(child: Text(texts.devicesLoading)),
-                        );
-                      }
+                    builder: (_, debts) => LedgerDataBuilder(
+                      data: widget.data,
+                      timeZone: widget.timeZone,
+                      builder: (context, ledger) {
+                        final shown = debts?.shown;
+                        // Without the sources a card would have the wrong app and
+                        // account, without the others wrong names and answers.
+                        if (review == null ||
+                            shown == null ||
+                            ledger == null ||
+                            !settings.hasData ||
+                            !items.hasData ||
+                            !transfers.hasData ||
+                            !events.hasData ||
+                            !sources.hasData ||
+                            !templates.hasData) {
+                          return _layout(
+                            title: texts.review,
+                            child: AppCard(child: Text(texts.devicesLoading)),
+                          );
+                        }
 
-                      final count = waitingCount(review);
-                      // The others are in no balance yet.
-                      final isAllCounted =
-                          count > 0 && count == review.waiting.length;
-                      final last = _last;
+                        final count = waitingCount(review);
+                        // The others are in no balance yet.
+                        final isAllCounted =
+                            count > 0 && count == review.waiting.length;
+                        final last = _last;
 
-                      return buildAction(
-                        ({
-                          required isRunning,
-                          required isEdited,
-                          required error,
-                        }) => _layout(
-                          title: count == 0
-                              ? texts.review
-                              : texts.feedReview(count),
-                          subtitle: shown.offlineSince != null
-                              ? dataAsOfText(texts, shown)
-                              : !isAllCounted
-                              ? null
-                              : texts.reviewNote,
-                          child: _Queue(
-                            done: last?.isUndo == isWaiting(review, last?.id)
-                                ? last
-                                : null,
-                            children: _content(
-                              context,
-                              review,
-                              shown,
-                              settings.requireData!,
-                              items.requireData,
-                              transfers.requireData,
-                              events.requireData,
-                              sources.requireData,
-                              templates.requireData,
-                              debts: debts!,
-                              isRunning: isRunning,
-                              error: error,
+                        return buildAction(
+                          ({
+                            required isRunning,
+                            required isEdited,
+                            required error,
+                          }) => _layout(
+                            title: count == 0
+                                ? texts.review
+                                : texts.feedReview(count),
+                            subtitle: shown.offlineSince != null
+                                ? dataAsOfText(texts, shown)
+                                : !isAllCounted
+                                ? null
+                                : texts.reviewNote,
+                            child: _Queue(
+                              done: last?.isUndo == isWaiting(review, last?.id)
+                                  ? last
+                                  : null,
+                              children: _content(
+                                context,
+                                review,
+                                shown,
+                                settings.requireData!,
+                                items.requireData,
+                                transfers.requireData,
+                                events.requireData,
+                                sources.requireData,
+                                templates.requireData,
+                                debts: debts!,
+                                ledger: ledger,
+                                isRunning: isRunning,
+                                error: error,
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -463,6 +470,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
     List<NotificationSource> sources,
     List<SavedTemplate> templates, {
     required DebtsData debts,
+    required LedgerData ledger,
     required bool isRunning,
     required DomainError? error,
   }) {
@@ -557,6 +565,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
             timeZone: widget.timeZone,
             isOffline: isOffline,
             debts: debts,
+            ledger: ledger,
             hasSecond: settings.hasSecondCurrency,
             isLaterWaiting: waiting.containsKey(pair.later.id),
             isLaterAwaited: pairs.any(
@@ -606,6 +615,10 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                   transfer: transfer,
                   debt: debts.linkedTo(transaction.id),
                   isDebtOff: transaction.assignment is Debt && !debts.isOn,
+                  linked: ledger.linkedTo(transaction.assignment),
+                  isSharedOff:
+                      transaction.assignment?.sharedRecordId != null &&
+                      !ledger.isOn,
                   isExchangeOff:
                       transaction.assignment is Exchange &&
                       !settings.hasSecondCurrency,
@@ -673,6 +686,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 shown: shown,
                 hasDebts: settings.hasDebts,
                 hasSecond: settings.hasSecondCurrency,
+                ledger: ledger,
                 itemId: waiting[transaction.id],
               );
 

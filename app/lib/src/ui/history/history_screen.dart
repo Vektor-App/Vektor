@@ -24,6 +24,8 @@ import '../feed/balance_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../ledger/ledger_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../money_text.dart';
 import '../read_whole.dart';
 import '../review/review_section.dart';
@@ -89,16 +91,21 @@ class HistoryScreen extends StatelessWidget {
               builder: (_, accounts) => DebtsDataBuilder(
                 data: data,
                 timeZone: timeZone,
-                builder: (context, debts) => _build(
-                  context,
-                  shown,
-                  all,
-                  transfers.data ?? const [],
-                  records.data ?? const [],
-                  duplicates.data,
-                  accounts.data ?? shown.accounts,
-                  debts,
-                  settings,
+                builder: (_, debts) => LedgerDataBuilder(
+                  data: data,
+                  timeZone: timeZone,
+                  builder: (context, ledger) => _build(
+                    context,
+                    shown,
+                    all,
+                    transfers.data ?? const [],
+                    records.data ?? const [],
+                    duplicates.data,
+                    accounts.data ?? shown.accounts,
+                    debts,
+                    ledger,
+                    settings,
+                  ),
                 ),
               ),
             ),
@@ -118,6 +125,7 @@ class HistoryScreen extends StatelessWidget {
     // Also those of the archive.
     List<Account> accounts,
     DebtsData? debts,
+    LedgerData? ledger,
     Settings? settings,
   ) {
     final texts = AppLocalizations.of(context);
@@ -316,6 +324,7 @@ class HistoryScreen extends StatelessWidget {
           hold: hold,
           isOfTransfer: hold.isTransfer && hold.otherSideIn(all) != null,
           debt: debts?.linkedTo(hold.id),
+          ledger: ledger,
           hasSecond: settings?.hasSecondCurrency ?? true,
           currency: own,
           today: dayOf(shown.now),
@@ -349,9 +358,13 @@ class HistoryScreen extends StatelessWidget {
                 otherAccountName(transaction, all, accounts),
             purposeOf: (transaction) =>
                 transferOf(transfers, transaction)?.assignment,
-            debtOf: (transaction) => switch (debts?.linkedTo(transaction.id)) {
-              null => null,
-              final debt => linkedDebtText(texts, debt),
+            debtOf: (transaction) => switch ((
+              debts?.linkedTo(transaction.id),
+              ledger?.linkedTo(transaction.assignment),
+            )) {
+              (final debt?, _) => linkedDebtText(texts, debt),
+              (_, final linked?) => linkedRecordText(texts, linked),
+              _ => null,
             },
             currency: own,
             timeZone: timeZone,

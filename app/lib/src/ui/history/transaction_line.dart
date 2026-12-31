@@ -33,7 +33,7 @@ class TransactionLine extends StatelessWidget {
   /// Of its transfer.
   final Assignment? purpose;
 
-  /// `You lent: Robin`, when it is for that.
+  /// `You lent: Robin` or `Shared expense: Sam`, when it is for that.
   final String? debt;
 
   /// Of the account.

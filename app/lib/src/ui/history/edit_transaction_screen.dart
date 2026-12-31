@@ -354,6 +354,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ? texts.planReasonMissing
             : isUsed
             ? texts.savingsUsedFirst
+            : effect.isBelowShare
+            ? texts.sharesMismatch
             : null;
 
         return CommandForm(

@@ -12,6 +12,7 @@ import '../debts/debt_text.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
 import '../exchange/exchange_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
@@ -69,6 +70,10 @@ class _AssignScreenState extends State<AssignScreen> {
       // Another device can turn it off meanwhile (UC-24).
       hasDebts: settings.data?.hasDebts ?? widget.subject.hasDebts,
       hasSecond: settings.data?.hasSecondCurrency ?? widget.subject.hasSecond,
+      hasShared:
+          settings.data?.hasSharedExpenses ??
+          widget.subject.ledger?.isOn ??
+          false,
       isHidden: settings.data?.hides(widget.subject.currency) ?? false,
     ),
   );
@@ -77,6 +82,7 @@ class _AssignScreenState extends State<AssignScreen> {
     BuildContext context, {
     required bool hasDebts,
     required bool hasSecond,
+    required bool hasShared,
     required bool isHidden,
   }) {
     final texts = AppLocalizations.of(context);
@@ -92,7 +98,9 @@ class _AssignScreenState extends State<AssignScreen> {
     );
     final isDebtOff = subject.purpose is Debt && !hasDebts;
     final isExchange = subject.purpose is Exchange;
-    final isOff = isDebtOff || isExchange && !hasSecond || isHidden;
+    final isSharedOff = subject.purpose?.sharedRecordId != null && !hasShared;
+    final isOff =
+        isDebtOff || isSharedOff || isExchange && !hasSecond || isHidden;
     final missing = chosen == null
         ? _isStepNow
               ? texts.planUnchanged
@@ -105,7 +113,13 @@ class _AssignScreenState extends State<AssignScreen> {
       data: subject.data,
       command: missing == null ? (id) => subject.command(id, chosen!) : null,
       missing: isOff
-          ? texts.moduleOff(isDebtOff ? texts.debts : texts.secondCurrency)
+          ? texts.moduleOff(
+              isDebtOff
+                  ? texts.debts
+                  : isSharedOff
+                  ? texts.sharedExpenses
+                  : texts.secondCurrency,
+            )
           : missing,
       moduleOff: !isOff
           ? null
@@ -117,6 +131,8 @@ class _AssignScreenState extends State<AssignScreen> {
                 data: subject.data,
                 title: isDebtOff
                     ? texts.debtModuleOff
+                    : isSharedOff
+                    ? texts.ledgerModuleOff
                     : texts.exchangeModuleOff,
               ),
             ],
@@ -150,7 +166,8 @@ class _AssignScreenState extends State<AssignScreen> {
             text: texts.exchangeOtherAnswerText,
           ),
         // Also for the answers that ask for the rest on their own screens.
-        if (subject.debt case final debt?)
+        if ((subject.debt, subject.linked) case (final debt, final linked)
+            when debt != null || linked != null)
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,10 +180,16 @@ class _AssignScreenState extends State<AssignScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                LinkedDebtChange(
-                  debt: debt,
-                  amount: Money(0, subject.currency),
-                ),
+                if (debt != null)
+                  LinkedDebtChange(
+                    debt: debt,
+                    amount: Money(0, subject.currency),
+                  ),
+                if (linked != null)
+                  LinkedRecordChange(
+                    linked: linked,
+                    amount: Money(0, subject.currency),
+                  ),
               ],
             ),
           ),
@@ -242,6 +265,21 @@ class _AssignScreenState extends State<AssignScreen> {
                   openDebt,
                   isNow: subject.purpose is Debt,
                 ),
+              if (subject.canBeShared && hasShared) ...[
+                if (isExpense)
+                  _step(
+                    texts.ledgerExpense,
+                    texts.ledgerExpenseOption,
+                    openShared,
+                    isNow: subject.purpose is Shared,
+                  ),
+                _step(
+                  texts.ledgerSettlement,
+                  texts.ledgerSettlementOption,
+                  openSettlement,
+                  isNow: subject.purpose is Settlement,
+                ),
+              ],
               if (subject.canBeExchange && hasSecond)
                 _step(
                   texts.exchange,
@@ -332,7 +370,12 @@ class _AssignScreenState extends State<AssignScreen> {
 
   /// What was said before has its own screen.
   bool get _isStepNow => switch (widget.subject.purpose) {
-    EventSpend() || PaymentPaid() || ToSavings() || Debt() => true,
+    EventSpend() ||
+    PaymentPaid() ||
+    ToSavings() ||
+    Debt() ||
+    Shared() ||
+    Settlement() => true,
     OwnTransfer() => !widget.subject.isWhole,
     final purpose => isTaken(purpose),
   };

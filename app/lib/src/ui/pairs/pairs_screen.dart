@@ -14,6 +14,7 @@ import '../feed/feed_notes.dart';
 import '../pill.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -121,7 +122,7 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
     final received = pairs.where((pair) => pair.isReceived);
     final linked = pairs.where((pair) => pair.isLinked);
     final sent = pairs.where((pair) => pair.isSent);
-    final isEmpty = linked.isEmpty && sent.isEmpty;
+    final isEmpty = received.isEmpty && linked.isEmpty && sent.isEmpty;
     final onInvite = isOffline ? null : _handleInvite;
 
     return buildAction(({
@@ -130,21 +131,36 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
       required error,
     }) {
       final canTap = !isOffline && !isRunning;
+      final tapped = error == null ? null : _tapped;
+      final refusal = tapped == null
+          ? null
+          : _Refusal(error: error!, pair: tapped);
+
+      // Not when the data shows that the tap has done its work, or that another
+      // device did.
+      Widget? refusalOf(Pair pair) =>
+          pair.id == tapped?.id && pair.status == tapped?.status
+          ? refusal
+          : null;
 
       return ScreenLayout(
         header: header,
         actions: [
-          if (!isEmpty)
+          // The answer is what matters then.
+          if (received.isNotEmpty)
+            SecondaryButton(label: texts.pairsInvite, onPressed: onInvite)
+          else if (!isEmpty)
             MainButton(label: texts.pairsInvite, onPressed: onInvite),
           if (isOffline) ButtonNote(texts.connectionNeeded),
         ],
         children: [
           if (isOffline) OfflineMark(shown: shown),
-          if (error != null && !_isDone(pairs))
-            _refusal(context, error, _tapped!),
+          if (refusal != null && pairs.every((pair) => pair.id != tapped?.id))
+            refusal,
           for (final pair in received)
             _ReceivedCard(
               login: partnerText(texts, pair),
+              refusal: refusalOf(pair),
               onAnswer: canTap
                   ? (accept) => _handleAnswer(pair, accept: accept)
                   : null,
@@ -180,37 +196,60 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
                 dayOf(inTimeZone(pair.invitedAt, widget.timeZone)),
                 today: dayOf(shown.now),
               ),
+              refusal: refusalOf(pair),
               onAgain: canTap ? () => _handleAgain(pair) : null,
             ),
         ],
       );
     });
   }
+}
 
-  /// The data shows that the last tap has done its work, or that another device
-  /// did.
-  bool _isDone(List<Pair> pairs) => pairs.any(
-    (pair) => pair.id == _tapped?.id && pair.status != _tapped?.status,
-  );
+/// Why nothing came of the tap on the [pair].
+class _Refusal extends StatelessWidget {
+  const _Refusal({required this.error, required this.pair});
 
-  static Widget _refusal(BuildContext context, DomainError error, Pair pair) {
+  final DomainError error;
+  final Pair pair;
+
+  @override
+  Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final title = pairRefusalText(texts, error, partnerText(texts, pair));
+    final title = pairRefusalText(
+      texts,
+      error,
+      partnerText(texts, pair),
+      isInList: true,
+    );
+    if (title == null) {
+      return RefusalBlock(code: error.code, params: error.params);
+    }
 
-    return title == null
-        ? RefusalBlock(code: error.code, params: error.params)
-        : Semantics(
-            liveRegion: true,
-            child: WarningBlock(tone: Tone.bad, title: title),
-          );
+    return SeenWhole(
+      child: Semantics(
+        liveRegion: true,
+        child: WarningBlock(
+          tone: Tone.bad,
+          title: title,
+          text: pair.isReceived ? texts.pairsOtherCurrencyText : null,
+        ),
+      ),
+    );
   }
 }
 
 /// An invitation that waits for the answer of this user.
 class _ReceivedCard extends StatelessWidget {
-  const _ReceivedCard({required this.login, required this.onAnswer});
+  const _ReceivedCard({
+    required this.login,
+    required this.refusal,
+    required this.onAnswer,
+  });
 
   final String login;
+
+  /// Of the last answer.
+  final Widget? refusal;
 
   /// Null: disabled.
   final ValueChanged<bool>? onAnswer;
@@ -243,13 +282,26 @@ class _ReceivedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.inline,
         children: [
-          WholeWords(texts.pairsReceived(login), style: textTheme.titleMedium!),
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WholeWords(
+                  login,
+                  style: textTheme.titleMedium!,
+                  smallest: textTheme.bodyMedium!.fontSize,
+                ),
+                WholeWords(texts.pairsReceived, style: textTheme.titleMedium!),
+              ],
+            ),
+          ),
           Text(
-            texts.pairsReceivedText(login),
+            texts.pairsReceivedText,
             style: textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
+          ?refusal,
 
           // In a column when half of the card is not enough for a label. The
           // first one is not longer than the second.
@@ -281,11 +333,15 @@ class _SentCard extends StatelessWidget {
   const _SentCard({
     required this.pair,
     required this.sentOn,
+    required this.refusal,
     required this.onAgain,
   });
 
   final Pair pair;
   final String sentOn;
+
+  /// Of the last tap on "Invite again".
+  final Widget? refusal;
 
   /// Null: disabled.
   final VoidCallback? onAgain;
@@ -314,7 +370,9 @@ class _SentCard extends StatelessWidget {
                   children: [
                     WholeWords(login, style: textTheme.bodyLarge!),
                     Text(
-                      texts.pairsSentOn(sentOn),
+                      isDeclined
+                          ? texts.pairsSentOn(sentOn)
+                          : texts.pairsSentWaiting(sentOn),
                       style: textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -332,6 +390,7 @@ class _SentCard extends StatelessWidget {
               ],
             ),
           ),
+          ?refusal,
           if (isDeclined)
             SecondaryButton(
               label: texts.pairsInviteAgain,

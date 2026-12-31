@@ -298,17 +298,28 @@ class UserData {
           }),
       );
 
-  /// Also while their module is off, by the login of the other one.
+  /// Also while their module is off. Those of a broken link come after the
+  /// others, then those of a deleted account, each by the login of the other one.
   late final Stream<List<Pair>> pairs = _db
       .watchRows(_db.pairs, readPair)
       .map(
         (pairs) => [...pairs]
           ..sort((a, b) {
+            int rank(Pair pair) => pair.partner == null
+                ? 2
+                : pair.status == PairStatus.broken
+                ? 1
+                : 0;
+            final byRank = rank(a).compareTo(rank(b));
             final byLogin = (a.partner ?? '').toLowerCase().compareTo(
               (b.partner ?? '').toLowerCase(),
             );
 
-            return byLogin == 0 ? a.id.compareTo(b.id) : byLogin;
+            return byRank != 0
+                ? byRank
+                : byLogin != 0
+                ? byLogin
+                : a.id.compareTo(b.id);
           }),
       );
 

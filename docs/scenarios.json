@@ -3795,6 +3795,16 @@
      "level": "integration",
      "ac": [],
      "expect": "A sees \"declined\""
+    },
+    {
+     "id": "S-23f",
+     "after": 9,
+     "if": "B has the module off",
+     "level": "integration",
+     "ac": [
+      "AC-201"
+     ],
+     "expect": "the invitation reaches B and is shown, an answer is moduleDisabled; after turning on B accepts"
     }
    ]
   },

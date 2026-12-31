@@ -7577,7 +7577,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on. Your joint payers keep the shared ledger.';
+      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.';
 
   @override
   String moduleOff(String module) {
@@ -7875,7 +7875,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairsInviteHint =>
-      'On the same server, with the same main currency. The other person sees the invitation when “Shared expenses” is on in their settings.';
+      'On the same server, with the same main currency. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.';
 
   @override
   String get pairsInviteSend => 'Send the invitation';
@@ -7896,22 +7896,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pairsAlreadyInvited(String login) {
-    return '$login has invited you already: go back and accept it';
+    return '$login has already invited you: go back and answer the invitation';
   }
 
   @override
   String get pairsOtherCurrency =>
-      'Only accounts with the same primary currency can be linked';
+      'You can only link with a person whose main currency is the same as yours';
 
   @override
-  String pairsReceived(String login) {
-    return '$login invites you to keep shared expenses';
-  }
+  String get pairsReceived => 'invites you to keep shared expenses';
 
   @override
-  String pairsReceivedText(String login) {
-    return '$login will see only the shared ledger, nothing else.';
-  }
+  String get pairsReceivedText =>
+      'The other person will see only the shared ledger, nothing else.';
 
   @override
   String get pairsAccept => 'Accept';
@@ -7925,7 +7922,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pairsDeclined => 'The invitation is declined';
+  String get pairsDeclined =>
+      'The invitation is declined. If you change your mind, invite this person yourself.';
 
   @override
   String get pairsAnswered =>
@@ -7972,4 +7970,32 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String pairsAlreadyInvitedHere(String login) {
+    return '$login has already invited you: answer the invitation in this list';
+  }
+
+  @override
+  String get pairsOtherCurrencyText =>
+      'Decline the invitation, or change your main currency in the settings. It can be changed while you have no accounts and no joint payers.';
+
+  @override
+  String pairsSentWaiting(String day) {
+    return 'waiting for an answer, sent on $day';
+  }
+
+  @override
+  String get modulesOffShared => 'Your joint payers keep the shared ledger.';
+
+  @override
+  String pairsInvitesYou(String login) {
+    return '$login invites you';
+  }
+
+  @override
+  String get pairsTurnOn => 'Turn it on to answer';
+
+  @override
+  String get pairsAnswerInMore => 'Answer in “More”, “Shared expenses”';
 }

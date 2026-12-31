@@ -22,6 +22,23 @@ String _lockOf(String login) =>
     'SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) '
     "FROM users WHERE login = '$login'";
 
+/// Completes when somebody waits for the lock of [login].
+Future<void> _waitForLockOf(AuthHarness server, String login) async {
+  final waited = Stopwatch()..start();
+
+  while ((await server.rows(
+    "SELECT 1 FROM pg_locks JOIN users ON login = '$login' "
+    "WHERE locktype = 'advisory' AND NOT granted AND database = "
+    '(SELECT oid FROM pg_database WHERE datname = current_database()) '
+    'AND (classid::bigint << 32 | objid::bigint) = '
+    'hashtextextended(id::text, 0)',
+  )).isEmpty) {
+    if (waited.elapsed > const Duration(seconds: 10)) {
+      fail('Nobody waits for $login');
+    }
+  }
+}
+
 /// A user with the module on.
 class _Member {
   _Member(this.server, this.login);
@@ -465,10 +482,20 @@ void main() {
     );
   });
 
-  test('an invitation waits for one whose module is off', () async {
+  test('S-23f: an invitation waits for one whose module is off', () async {
     await boris.turn(isOn: false);
     final pair = await anna.invited('boris');
 
+    // It is shown to him already.
+    expect(
+      (await boris.pairs()).single,
+      allOf(
+        containsPair('id', pair),
+        containsPair('partner', 'anna'),
+        containsPair('status', 'invited'),
+        containsPair('is_inviter', false),
+      ),
+    );
     expect(
       await boris.answer(pair, accept: true),
       isError(422, 'moduleDisabled'),
@@ -585,6 +612,35 @@ void main() {
       );
 
       expect(reply.status, 204);
+    });
+
+    test('waits also for one whose invitation comes at that moment', () async {
+      late Future<Reply> reply;
+
+      await server.db.transaction((ofAnna) async {
+        await ofAnna.execute(_lockOf('anna'));
+
+        // She invites him, he has read already that he has no pair.
+        await server.db.transaction((invitation) async {
+          await invitation.execute(_lockOf('boris'));
+          reply = server.deleteMe(boris.token, _password);
+          await waitForLock(server.db);
+          await invitation.execute(
+            "INSERT INTO pairs (id, user_a, user_b, status, invited_by, "
+            "invited_at) SELECT '$_nobody', a.id, b.id, 'invited', a.id, now() "
+            "FROM users a, users b WHERE a.login = 'anna' "
+            "AND b.login = 'boris'",
+          );
+        });
+        await _waitForLockOf(server, 'anna');
+      });
+
+      expect((await reply).status, 204);
+      expect(await server.rows('SELECT 1 FROM pairs'), isEmpty);
+      expect(
+        (await anna.sync()).changes.map((change) => change.op),
+        contains(ChangeOp.delete),
+      );
     });
 
     test('of both at once', () async {

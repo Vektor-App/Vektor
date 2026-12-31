@@ -5342,7 +5342,7 @@
   },
   "modules": "Modules",
   "modulesDebtsText": "Who owes whom, with people outside the app",
-  "modulesOffText": "A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on. Your joint payers keep the shared ledger.",
+  "modulesOffText": "A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.",
   "moduleOff": "The module “{module}” is off",
   "@moduleOff": {
     "placeholders": {
@@ -5492,7 +5492,7 @@
   "pairsEmptyText": "Both of you use the app on the same server. Only the shared ledger is visible to the other.",
   "pairsInvite": "Invite",
   "pairsInviteLogin": "Login of the other person",
-  "pairsInviteHint": "On the same server, with the same main currency. The other person sees the invitation when “Shared expenses” is on in their settings.",
+  "pairsInviteHint": "On the same server, with the same main currency. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.",
   "pairsInviteSend": "Send the invitation",
   "pairsInviteSent": "The invitation is sent",
   "pairsUserNotFound": "User not found",
@@ -5505,7 +5505,7 @@
       }
     }
   },
-  "pairsAlreadyInvited": "{login} has invited you already: go back and accept it",
+  "pairsAlreadyInvited": "{login} has already invited you: go back and answer the invitation",
   "@pairsAlreadyInvited": {
     "placeholders": {
       "login": {
@@ -5513,23 +5513,9 @@
       }
     }
   },
-  "pairsOtherCurrency": "Only accounts with the same primary currency can be linked",
-  "pairsReceived": "{login} invites you to keep shared expenses",
-  "@pairsReceived": {
-    "placeholders": {
-      "login": {
-        "type": "String"
-      }
-    }
-  },
-  "pairsReceivedText": "{login} will see only the shared ledger, nothing else.",
-  "@pairsReceivedText": {
-    "placeholders": {
-      "login": {
-        "type": "String"
-      }
-    }
-  },
+  "pairsOtherCurrency": "You can only link with a person whose main currency is the same as yours",
+  "pairsReceived": "invites you to keep shared expenses",
+  "pairsReceivedText": "The other person will see only the shared ledger, nothing else.",
   "pairsAccept": "Accept",
   "pairsDecline": "Decline",
   "pairsAccepted": "You keep shared expenses with {login} now",
@@ -5540,7 +5526,7 @@
       }
     }
   },
-  "pairsDeclined": "The invitation is declined",
+  "pairsDeclined": "The invitation is declined. If you change your mind, invite this person yourself.",
   "pairsAnswered": "This invitation does not wait for an answer any more",
   "pairsActive": "you are linked",
   "pairsBroken": "the link is broken",
@@ -5570,5 +5556,33 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pairsAlreadyInvitedHere": "{login} has already invited you: answer the invitation in this list",
+  "@pairsAlreadyInvitedHere": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsOtherCurrencyText": "Decline the invitation, or change your main currency in the settings. It can be changed while you have no accounts and no joint payers.",
+  "pairsSentWaiting": "waiting for an answer, sent on {day}",
+  "@pairsSentWaiting": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "modulesOffShared": "Your joint payers keep the shared ledger.",
+  "pairsInvitesYou": "{login} invites you",
+  "@pairsInvitesYou": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsTurnOn": "Turn it on to answer",
+  "pairsAnswerInMore": "Answer in “More”, “Shared expenses”"
 }

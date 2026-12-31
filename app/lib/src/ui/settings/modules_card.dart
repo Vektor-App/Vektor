@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/pair.dart';
 import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../module_switch.dart';
+import '../pairs/pair_text.dart';
 import '../refusal_block.dart';
 import '../single_action.dart';
 import '../theme.dart';
@@ -53,8 +55,27 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
     }
   }
 
+  /// What the shared expenses are for, or who waits for an answer there.
+  String _sharedText(AppLocalizations texts, List<Pair> pairs) {
+    final received = pairs.where((pair) => pair.isReceived);
+    if (received.isEmpty) return texts.modulesSharedText;
+
+    final who = received.length == 1
+        ? texts.pairsInvitesYou(partnerText(texts, received.first))
+        : texts.pairsWaiting(received.length);
+
+    return widget.settings.hasSharedExpenses
+        ? '$who. ${texts.pairsAnswerInMore}'
+        : '$who. ${texts.pairsTurnOn}';
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: widget.data.pairs,
+    builder: (context, pairs) => _build(context, pairs.data ?? const []),
+  );
+
+  Widget _build(BuildContext context, List<Pair> pairs) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
     final settings = widget.settings;
@@ -115,7 +136,7 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                 ),
                 ModuleSwitch(
                   title: texts.sharedExpenses,
-                  text: texts.modulesSharedText,
+                  text: _sharedText(texts, pairs),
                   value: settings.hasSharedExpenses,
                   onChanged: isRunning
                       ? null
@@ -127,7 +148,11 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                     horizontal: AppCard.rowPadding,
                   ),
                   child: Text(
-                    texts.modulesOffText,
+                    [
+                      texts.modulesOffText,
+                      if (pairs.any((pair) => pair.status == PairStatus.active))
+                        texts.modulesOffShared,
+                    ].join(' '),
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

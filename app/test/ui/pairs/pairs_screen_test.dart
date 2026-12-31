@@ -1,11 +1,17 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/app_card.dart';
+import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/pairs/invite_screen.dart';
 import 'package:vektor_app/src/ui/pairs/pairs_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
+import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 import '../debts/debts_support.dart';
 import 'pairs_support.dart';
 
@@ -24,6 +30,12 @@ void main() {
     expect(find.text('No joint payers yet'), findsOneWidget);
 
     await openForm(app);
+    expect(
+      find.textContaining(
+        'Capital and small letters in the login are different',
+      ),
+      findsOneWidget,
+    );
     expect(app.canSubmit, isFalse);
     expect(find.text('Enter the login.'), findsOneWidget);
     await tester.enterText(app.field('Login of the other person'), ' sam ');
@@ -35,7 +47,7 @@ void main() {
     expect(app.lastPayload, {'login': 'sam'});
     expect(find.text('The invitation is sent'), findsOneWidget);
     await app.waitFor(find.text('sam'));
-    expect(find.text('invitation sent on Dec 24'), findsOneWidget);
+    expect(find.text('waiting for an answer, sent on Dec 24'), findsOneWidget);
     expect(find.text('declined'), findsNothing);
     expect(find.text('Invite again'), findsNothing);
     expect(find.text('No joint payers yet'), findsNothing);
@@ -59,13 +71,13 @@ void main() {
       'S-23b',
       'invitationRejected',
       const {'reason': 'received'},
-      'sam has invited you already: go back and accept it',
+      'sam has already invited you: go back and answer the invitation',
     ),
     (
       'S-23b',
       'invitationRejected',
       const {'reason': 'currency'},
-      'Only accounts with the same primary currency can be linked',
+      'You can only link with a person whose main currency is the same as yours',
     ),
   ]) {
     testApp('$id: the field says "$text"', (tester, app) async {
@@ -123,7 +135,7 @@ void main() {
     await app.submit();
     await app.waitFor(find.text('Server unavailable'));
     await app.submit();
-    await app.waitFor(find.text('invitation sent on Dec 24'));
+    await app.waitFor(find.text('waiting for an answer, sent on Dec 24'));
 
     expect(find.byType(InviteScreen), findsNothing);
     expect(app.server.applied, hasLength(1));
@@ -142,11 +154,13 @@ void main() {
       );
       await app.openPairs();
       expect(
-        find.text('sam invites you to keep shared expenses'),
+        find.bySemanticsLabel('sam\ninvites you to keep shared expenses'),
         findsOneWidget,
       );
       expect(
-        find.text('sam will see only the shared ledger, nothing else.'),
+        find.text(
+          'The other person will see only the shared ledger, nothing else.',
+        ),
         findsOneWidget,
       );
 
@@ -160,7 +174,8 @@ void main() {
         find.text(
           accept
               ? 'You keep shared expenses with sam now'
-              : 'The invitation is declined',
+              : 'The invitation is declined. '
+                    'If you change your mind, invite this person yourself.',
         ),
         findsOneWidget,
       );
@@ -181,10 +196,8 @@ void main() {
     await app.waitFor(find.text('you are linked'));
 
     expect(app.lastPayload, {'pairId': sam, 'accept': true});
-    expect(
-      find.text('kim invites you to keep shared expenses'),
-      findsOneWidget,
-    );
+    expect(find.text('kim'), findsOneWidget);
+    expect(find.text('Accept'), findsOneWidget);
   });
 
   testApp('S-23b: the currencies are compared again at the answer', (
@@ -200,9 +213,153 @@ void main() {
     await app.tap(find.text('Accept'));
 
     await app.waitFor(
-      find.text('Only accounts with the same primary currency can be linked'),
+      find.text(
+        'You can only link with a person whose main currency is the same as yours',
+      ),
+    );
+    expect(
+      find.text(
+        'Decline the invitation, or change your main currency in the settings. '
+        'It can be changed while you have no accounts and no joint payers.',
+      ),
+      findsOneWidget,
     );
     expect(find.text('Accept'), findsOneWidget);
+  });
+
+  for (final (button, code, reason, text) in [
+    (
+      'Accept: sam',
+      'invitationRejected',
+      'currency',
+      'You can only link with a person whose main currency is the same as yours',
+    ),
+    ('Decline: sam', 'busy', null, 'The server has refused the request'),
+    (
+      'Invite again: max',
+      'invitationRejected',
+      'received',
+      'max has already invited you: answer the invitation in this list',
+    ),
+    ('Invite again: max', 'busy', null, 'The server has refused the request'),
+  ]) {
+    testApp('a refusal of "$button" ($code) is seen in its card, also on a '
+        'small phone with a large font', (tester, app) async {
+      app.server
+        ..addPair('kim', PairStatus.invited, isInviter: false)
+        ..addPair('sam', PairStatus.invited, isInviter: false)
+        ..addPair('max', PairStatus.declined)
+        ..addPair('noa', PairStatus.declined);
+      await loadNunito(tester);
+      await app.openPairs(size: const Size(320, 568), textScale: 2);
+      app.server.commandRefusal = (code, {'reason': ?reason});
+
+      // At the lower edge of the screen: what comes above it moves it out.
+      await Scrollable.ensureVisible(
+        tester.element(find.bySemanticsLabel(button)),
+        alignment: 1,
+      );
+      await tester.pump();
+      await app.act(() => tester.tap(find.bySemanticsLabel(button)));
+      await app.waitFor(find.text(text));
+      await app.settle();
+      await tester.pumpAndSettle();
+
+      final card = find.ancestor(
+        of: find.text(text),
+        matching: find.byType(AppCard),
+      );
+      expect(
+        find.descendant(of: card, matching: find.bySemanticsLabel(button)),
+        findsOneWidget,
+      );
+      final Rect(:top, :bottom) = tester.getRect(find.text(text));
+      expect(top, greaterThanOrEqualTo(0));
+      expect(bottom, lessThanOrEqualTo(568));
+    });
+  }
+
+  testApp('a refusal about somebody who is gone is said above the cards', (
+    tester,
+    app,
+  ) async {
+    final id = app.server.addPair('max', PairStatus.declined);
+    await app.openPairs();
+    app.server.commandRefusal = ('userNotFound', const {});
+    await app.tap(find.text('Invite again'));
+    await app.waitFor(find.text('User not found'));
+
+    app.server.deletePair(id);
+    await app.waitUntil(() => find.text('max').evaluate().isEmpty);
+    expect(find.text('User not found'), findsOneWidget);
+  });
+
+  testApp('AC-173: an invitation comes first, to invite is the second button', (
+    tester,
+    app,
+  ) async {
+    final sam = app.server.addPair('sam', PairStatus.invited, isInviter: false);
+    await app.openPairs();
+    expect(find.text('No joint payers yet'), findsNothing);
+    expect(find.byType(MainButton), findsNothing);
+
+    await app.tap(find.widgetWithText(SecondaryButton, 'Invite'));
+    await app.waitFor(find.byType(InviteScreen));
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    app.server.setPairStatus(sam, PairStatus.declined);
+    await app.waitFor(find.text('No joint payers yet'));
+    expect(find.widgetWithText(MainButton, 'Invite'), findsOneWidget);
+  });
+
+  testApp('the links come before the broken ones and those of the deleted', (
+    tester,
+    app,
+  ) async {
+    app.server
+      ..addPair(null, PairStatus.broken)
+      ..addPair('ash', PairStatus.broken)
+      ..addPair('sam', PairStatus.active)
+      ..addPair('Kim', PairStatus.active);
+    await app.openPairs();
+
+    expect(
+      [
+        for (final entry in tester.widgetList<Entry>(find.byType(Entry)))
+          entry.title,
+      ],
+      ['Kim', 'sam', 'ash', 'Deleted account'],
+    );
+  });
+
+  testApp('a long login is one word in an invitation, and the title is not '
+      'smaller than the text', (tester, app) async {
+    const login = 'bartholomew.longlogin@example';
+    app.server.addPair(login, PairStatus.invited, isInviter: false);
+    await loadNunito(tester);
+    await app.openPairs(
+      locale: const Locale('ru'),
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    await tester.pumpAndSettle();
+    RenderParagraph drawn(String text) => tester.renderObject(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    );
+    double sizeOf(String text) =>
+        drawn(text).textScaler.scale(drawn(text).text.style!.fontSize!);
+
+    expect(brokenWords(tester), isEmpty);
+    expect(drawn(login).textSize.height, lessThan(2 * sizeOf(login)));
+    expect(
+      sizeOf('приглашает вас вести общие расходы'),
+      greaterThanOrEqualTo(
+        sizeOf(
+          'Другому человеку будет виден только общий учёт, больше ничего.',
+        ),
+      ),
+    );
   });
 
   testApp('an answer that got lost is there when the data comes', (
@@ -218,6 +375,21 @@ void main() {
 
     expect(find.text('Server unavailable'), findsNothing);
     expect(app.server.applied, hasLength(1));
+  });
+
+  testApp('a refusal goes away when another device has invited again', (
+    tester,
+    app,
+  ) async {
+    final id = app.server.addPair('max', PairStatus.declined);
+    await app.openPairs();
+    app.server.commandRefusal = ('userNotFound', const {});
+    await app.tap(find.text('Invite again'));
+    await app.waitFor(find.text('User not found'));
+
+    app.server.setPairStatus(id, PairStatus.invited);
+    await app.waitFor(find.textContaining('waiting for an answer'));
+    expect(find.text('User not found'), findsNothing);
   });
 
   testApp('another answer from another device is not an error', (
@@ -251,7 +423,7 @@ void main() {
     expect(find.text('declined'), findsOneWidget);
 
     await app.tap(find.text('Invite again'));
-    await app.waitFor(find.text('invitation sent on Dec 24'));
+    await app.waitFor(find.text('waiting for an answer, sent on Dec 24'));
 
     await app.waitFor(find.text('The invitation is sent'));
     expect(app.lastPayload, {'login': 'max'});
@@ -302,6 +474,84 @@ void main() {
 
     app.server.setPairStatus(sam, PairStatus.active);
     await app.waitFor(find.text('2 joint payers'));
+  });
+
+  testApp('AC-201: an invitation is seen while the module is off, and leads to '
+      'the answer', (tester, app) async {
+    app.server.addPair('sam', PairStatus.invited, isInviter: false);
+    await app.openMore();
+    final tab = find.descendant(
+      of: find.byType(BottomBar),
+      matching: find.bySemanticsLabel(
+        'More, 1 invitation waits for your answer',
+      ),
+    );
+    expect(tab, findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      findsOneWidget,
+    );
+    expect(find.text('Shared expenses'), findsNothing);
+    final settings = find.widgetWithText(Entry, 'Settings');
+    expect(
+      find.descendant(
+        of: settings,
+        matching: find.text('1 invitation waits for your answer'),
+      ),
+      findsOneWidget,
+    );
+
+    await app.tap(find.text('Settings'));
+    await app.waitFor(find.byType(SettingsScreen));
+    await app.waitFor(find.text('sam invites you. Turn it on to answer'));
+    app.server.addPair('kim', PairStatus.invited, isInviter: false);
+    app.server.change();
+    await app.waitFor(
+      find.text('2 invitations wait for your answer. Turn it on to answer'),
+    );
+    await app.tap(find.text('Shared expenses'));
+    await app.waitFor(
+      find.text(
+        '2 invitations wait for your answer. '
+        'Answer in “More”, “Shared expenses”',
+      ),
+    );
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: settings, matching: find.textContaining('wait')),
+      findsNothing,
+    );
+
+    await app.tap(find.text('Shared expenses'));
+    await app.waitFor(find.byType(PairsScreen));
+    await app.tap(find.bySemanticsLabel('Accept: sam'));
+    await app.waitFor(find.text('you are linked'));
+    await app.settle();
+    await app.tap(find.bySemanticsLabel('Decline: kim'));
+    await app.waitUntil(() => find.text('kim').evaluate().isEmpty);
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('0')),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel('More'), findsWidgets);
+  });
+
+  testApp('the joint payers are named beside the modules only with a link', (
+    tester,
+    app,
+  ) async {
+    const text = 'Your joint payers keep the shared ledger.';
+    final sam = app.server.addPair('sam', PairStatus.broken);
+    await app.openMore();
+    await app.tap(find.text('Settings'));
+    await app.waitFor(find.textContaining('A module that is off hides'));
+    expect(find.textContaining(text), findsNothing);
+
+    app.server.setPairStatus(sam, PairStatus.active);
+    await app.waitFor(find.textContaining(text));
   });
 
   group('AC-46: the module is turned off on another device,', () {

@@ -1487,7 +1487,7 @@ The e2e `S-15` comes in phase 43.
 ## Phase 65 — UC-22: joint payers
 
 **Goal:** two users link and see only the shared ledger.
-**Covers:** S-23, S-23a, S-23b, S-23e; AC-104, AC-119; screen 34; T-E2.
+**Covers:** S-23, S-23a, S-23b, S-23e, S-23f; AC-104, AC-119, AC-201; screen 34; T-E2.
 **Depends on:** 63.
 
 **Files / modules:** `server/migrations/` (`pairs`), `handlers/sharing.dart` (`InvitePartner`, `AnswerInvitation`, `BreakPair`, `SetDefaultShares`), `handlers/settings.dart` (`UpdateSettings`), `ScopedDb.requireMember`, `ui/pairs/`
@@ -1500,10 +1500,10 @@ The e2e `S-15` comes in phase 43.
 **Tests that must go green:**
 - Integration: account deletion nulls `pairs.user_*`; the export contains the pair (`S-27c` is complete in phase 66, with the ledger)
 - E2E: `S-23` — `app/integration_test/desktop/pairs_test.dart` (second user through `vektor_sync` or a second sign-in; asserts the active pair only, the empty ledger screen is checked in phase 67)
-- Integration: `S-23a`, `S-23b`, `S-23e`; the primary currency cannot be changed with an active or broken pair, can be with an invitation, and accepting then is rejected
+- Integration: `S-23a`, `S-23b`, `S-23e`, `S-23f`; the primary currency cannot be changed with an active or broken pair, can be with an invitation, and accepting then is rejected
 - Security: `test_inviter_cannot_accept_own_invitation`
 
-**Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/pairs_test.dart -d macos)`; `scenarios.py tests app server packages --only S-23,S-23a,S-23b,S-23e`.
+**Verify:** `(cd server && dart test -j 1 test/integration test/security)`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/pairs_test.dart -d macos)`; `scenarios.py tests app server packages --only S-23,S-23a,S-23b,S-23e,S-23f`.
 
 **Not in this phase:** shared expenses (66, 67).
 
@@ -1816,6 +1816,7 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-23c | AC-42 | 66 | integration | int/ |
 | S-23d | AC-65 | 66 | security | sec/ |
 | S-23e | — | 65 | integration | int/ |
+| S-23f | AC-201 | 65 | integration | int/ |
 | S-24 | AC-41 | 67 | e2e | desk/ledger |
 | S-24a | AC-66 | 66 | integration | int/ |
 | S-24b | AC-159 | 66 | unit | core/ |

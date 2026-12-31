@@ -173,6 +173,7 @@ class FakeServer {
   final _deletedPeople = <String>{};
   final _deletedDebts = <String>{};
   final _deletedExchanges = <String>{};
+  final _deletedPairs = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -1168,6 +1169,7 @@ class FakeServer {
           ('counterparties', _deletedPeople),
           ('debt_records', _deletedDebts),
           ('exchanges', _deletedExchanges),
+          ('pairs', _deletedPairs),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1325,6 +1327,13 @@ class FakeServer {
     };
 
     return id;
+  }
+
+  /// The other user has deleted the account.
+  void deletePair(String id) {
+    pairs.remove(id);
+    _deletedPairs.add(id);
+    change();
   }
 
   /// This device or another one has done it, or the other user.

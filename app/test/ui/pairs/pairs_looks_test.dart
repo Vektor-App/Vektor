@@ -9,6 +9,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/contrast.dart';
+import '../debts/debts_support.dart';
 import 'pairs_support.dart';
 
 /// Walks through every screen of the joint payers and calls [check] on each.
@@ -85,6 +86,42 @@ void main() {
       );
 
       expect(broken, isEmpty);
+    });
+  }
+
+  for (final language in ['en', 'ru']) {
+    testApp('the invitation in "More" and beside the modules in $language', (
+      tester,
+      app,
+    ) async {
+      final texts = lookupAppLocalizations(Locale(language));
+      app.server
+        ..addPair('sam', PairStatus.invited, isInviter: false)
+        ..addPair('kim', PairStatus.active);
+      await loadNunito(tester);
+
+      Future<void> check(String state) async {
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: state);
+        expect(brokenWords(tester), isEmpty, reason: state);
+        await expectTextsReadable(tester, reason: state);
+      }
+
+      await app.openMore(
+        locale: Locale(language),
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await check('More');
+      await app.tap(find.text(texts.settings));
+      await app.waitFor(find.textContaining(texts.pairsTurnOn));
+      await app.settle();
+      await tester.ensureVisible(find.textContaining(texts.pairsTurnOn));
+      await check('off');
+      await app.tap(find.text(texts.sharedExpenses));
+      await app.waitFor(find.textContaining(texts.pairsAnswerInMore));
+      await app.settle();
+      await check('on');
     });
   }
 

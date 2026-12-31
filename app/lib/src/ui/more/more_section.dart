@@ -153,16 +153,19 @@ class MoreSection extends StatelessWidget {
     return sums.isEmpty ? null : sums.join(', ');
   }
 
+  /// Null: none waits for an answer.
+  static String? _invitationsText(AppLocalizations texts, List<Pair> pairs) {
+    final received = pairs.where((pair) => pair.isReceived).length;
+
+    return received == 0 ? null : texts.pairsWaiting(received);
+  }
+
   /// An invitation first: it waits for an answer.
   static String? _pairsText(AppLocalizations texts, List<Pair> pairs) {
-    final received = pairs.where((pair) => pair.isReceived).length;
     final active = pairs.where((pair) => pair.status == PairStatus.active);
 
-    return received > 0
-        ? texts.pairsWaiting(received)
-        : active.isEmpty
-        ? null
-        : texts.pairsCount(active.length);
+    return _invitationsText(texts, pairs) ??
+        (active.isEmpty ? null : texts.pairsCount(active.length));
   }
 
   @override
@@ -298,11 +301,18 @@ class MoreSection extends StatelessWidget {
                   text: texts.templatesText,
                   onTap: () => _handleTemplates(context),
                 ),
-                Entry(
-                  title: texts.settings,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SettingsScreen(data: session.data),
+                StreamBuilder(
+                  stream: session.data.pairs,
+                  builder: (context, pairs) => Entry(
+                    title: texts.settings,
+                    // The module is turned on there, then it is answered.
+                    text: settings.hasSharedExpenses
+                        ? null
+                        : _invitationsText(texts, pairs.data ?? const []),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SettingsScreen(data: session.data),
+                      ),
                     ),
                   ),
                 ),

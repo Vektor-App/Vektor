@@ -516,8 +516,7 @@ void main() {
       find.text(
         'A module that is off hides its data and does not delete it. '
         'Debts are not in “can spend” and the forecast then. '
-        'The second currency is never in them, even when it is on. '
-        'Your joint payers keep the shared ledger.',
+        'The second currency is never in them, even when it is on.',
       ),
       findsOneWidget,
     );

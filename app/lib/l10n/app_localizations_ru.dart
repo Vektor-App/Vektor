@@ -7571,7 +7571,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'Выключенный модуль скрывает свои данные, но не удаляет их. Долги при этом не входят в «можно потратить» и прогноз. Вторая валюта в них не входит, даже когда включена. У совместных плательщиков общий учёт остаётся.';
+      'Выключенный модуль скрывает свои данные, но не удаляет их. Долги при этом не входят в «можно потратить» и прогноз. Вторая валюта в них не входит, даже когда включена.';
 
   @override
   String moduleOff(String module) {
@@ -7868,7 +7868,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairsInviteHint =>
-      'На том же сервере, с той же основной валютой. Другой человек увидит приглашение, когда включит «Общие расходы» в своих настройках.';
+      'На том же сервере, с той же основной валютой. Большие и маленькие буквы в логине различаются. Чтобы ответить, другой человек включит «Общие расходы» в своих настройках.';
 
   @override
   String get pairsInviteSend => 'Отправить приглашение';
@@ -7889,22 +7889,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String pairsAlreadyInvited(String login) {
-    return '$login уже приглашает вас: вернитесь и примите приглашение';
+    return '$login уже приглашает вас: вернитесь и ответьте на приглашение';
   }
 
   @override
   String get pairsOtherCurrency =>
-      'Связать можно только учётные записи с одинаковой основной валютой';
+      'Вести общие расходы можно только с человеком, у которого та же основная валюта';
 
   @override
-  String pairsReceived(String login) {
-    return '$login приглашает вас вести общие расходы';
-  }
+  String get pairsReceived => 'приглашает вас вести общие расходы';
 
   @override
-  String pairsReceivedText(String login) {
-    return '$login увидит только общий учёт, больше ничего.';
-  }
+  String get pairsReceivedText =>
+      'Другому человеку будет виден только общий учёт, больше ничего.';
 
   @override
   String get pairsAccept => 'Принять';
@@ -7918,7 +7915,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get pairsDeclined => 'Приглашение отклонено';
+  String get pairsDeclined =>
+      'Приглашение отклонено. Если передумаете, пригласите этого человека сами.';
 
   @override
   String get pairsAnswered => 'Это приглашение больше не ждёт ответа';
@@ -7968,4 +7966,33 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String pairsAlreadyInvitedHere(String login) {
+    return '$login уже приглашает вас: ответьте на приглашение в этом списке';
+  }
+
+  @override
+  String get pairsOtherCurrencyText =>
+      'Отклоните приглашение или смените свою основную валюту в настройках. Это можно, пока нет ни счетов, ни совместных плательщиков.';
+
+  @override
+  String pairsSentWaiting(String day) {
+    return 'ждёт ответа, отправлено $day';
+  }
+
+  @override
+  String get modulesOffShared =>
+      'У совместных плательщиков общий учёт остаётся.';
+
+  @override
+  String pairsInvitesYou(String login) {
+    return '$login приглашает вас';
+  }
+
+  @override
+  String get pairsTurnOn => 'Включите, чтобы ответить';
+
+  @override
+  String get pairsAnswerInMore => 'Ответьте в «Ещё», «Общие расходы»';
 }

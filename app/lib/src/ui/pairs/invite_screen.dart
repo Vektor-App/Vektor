@@ -43,6 +43,7 @@ class _InviteScreenState extends State<InviteScreen> {
         texts,
         error,
         (command as InvitePartner).login,
+        isInList: false,
       );
       if (refusal == null || !mounted) rethrow;
 

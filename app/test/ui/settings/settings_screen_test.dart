@@ -194,7 +194,7 @@ void main() {
 
     await app.waitFor(
       find.text(
-        'There is already an account or a joint payer, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
     );
     expect(find.text('30000'), findsOneWidget);

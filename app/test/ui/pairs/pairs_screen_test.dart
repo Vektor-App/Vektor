@@ -219,8 +219,8 @@ void main() {
     );
     expect(
       find.text(
-        'Decline the invitation, or change your main currency in the settings. '
-        'It can be changed while you have no accounts and no joint payers.',
+        'Decline the invitation. The main currency can be changed only while '
+        'there is nothing in the app yet.',
       ),
       findsOneWidget,
     );
@@ -333,33 +333,73 @@ void main() {
     );
   });
 
-  testApp('a long login is one word in an invitation, and the title is not '
-      'smaller than the text', (tester, app) async {
+  testApp('a long login is not smaller than the other words and goes on in the '
+      'next line after a dot or an @', (tester, app) async {
     const login = 'bartholomew.longlogin@example';
     app.server.addPair(login, PairStatus.invited, isInviter: false);
     await loadNunito(tester);
-    await app.openPairs(
+    await app.openMore(
       locale: const Locale('ru'),
       size: const Size(320, 568),
       textScale: 2,
     );
-    await tester.pumpAndSettle();
-    RenderParagraph drawn(String text) => tester.renderObject(
-      find.descendant(of: find.text(text), matching: find.byType(RichText)),
-    );
-    double sizeOf(String text) =>
-        drawn(text).textScaler.scale(drawn(text).text.style!.fontSize!);
 
-    expect(brokenWords(tester), isEmpty);
-    expect(drawn(login).textSize.height, lessThan(2 * sizeOf(login)));
-    expect(
-      sizeOf('приглашает вас вести общие расходы'),
-      greaterThanOrEqualTo(
-        sizeOf(
-          'Другому человеку будет виден только общий учёт, больше ничего.',
+    /// The lines of the login where it stands with [style].
+    Future<List<String>> linesOf(TextStyle Function(TextTheme) style) async {
+      await app.settle();
+      await tester.pumpAndSettle();
+      expect(brokenWords(tester), isEmpty);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                widget.data!.replaceAll('\u200B', '').startsWith(login),
+          ),
+          matching: find.byType(RichText),
         ),
-      ),
-    );
+      );
+      final text = paragraph.text.toPlainText();
+      final size = style(
+        Theme.of(tester.element(find.byType(Scaffold).last)).textTheme,
+      ).fontSize!;
+      expect(
+        paragraph.textScaler.scale(paragraph.text.style!.fontSize!),
+        2 * size,
+      );
+
+      final tops = <double, String>{};
+      for (var index = 0; index < text.indexOf('example') + 7; index++) {
+        if (text[index] == '\u200B') continue;
+
+        final top = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1),
+            )
+            .single
+            .top;
+        tops[top] = (tops[top] ?? '') + text[index];
+      }
+
+      return tops.values.toList();
+    }
+
+    await app.tap(find.text('Настройки'));
+    await app.waitFor(find.textContaining('Включите, чтобы ответить'));
+    expect(await linesOf((theme) => theme.bodySmall!), [
+      'bartholomew.',
+      'longlogin@',
+      'example',
+    ]);
+
+    await app.tap(find.text('Общие расходы'));
+    await app.tap(find.text('Ответить'));
+    await app.waitFor(find.byType(PairsScreen));
+    expect(await linesOf((theme) => theme.titleMedium!), [
+      'bartholomew.',
+      'longlogin@',
+      'example',
+    ]);
   });
 
   testApp('an answer that got lost is there when the data comes', (
@@ -496,7 +536,9 @@ void main() {
     expect(
       find.descendant(
         of: settings,
-        matching: find.text('1 invitation waits for your answer'),
+        matching: find.text(
+          'Invitation to shared expenses: turn the module on',
+        ),
       ),
       findsOneWidget,
     );
@@ -509,17 +551,28 @@ void main() {
     await app.waitFor(
       find.text('2 invitations wait for your answer. Turn it on to answer'),
     );
-    await app.tap(find.text('Shared expenses'));
-    await app.waitFor(
-      find.text(
-        '2 invitations wait for your answer. '
-        'Answer in “More”, “Shared expenses”',
-      ),
-    );
+    expect(find.text('Answer'), findsNothing);
     await app.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: settings, matching: find.textContaining('wait')),
+      find.descendant(
+        of: settings,
+        matching: find.text(
+          '2 invitations to shared expenses: turn the module on',
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    app
+      ..turnOnPairs()
+      ..server.change();
+    await app.waitFor(find.text('Shared expenses'));
+    expect(
+      find.descendant(
+        of: settings,
+        matching: find.textContaining('turn the module on'),
+      ),
       findsNothing,
     );
 
@@ -537,6 +590,31 @@ void main() {
       findsNothing,
     );
     expect(find.bySemanticsLabel('More'), findsWidgets);
+  });
+
+  testApp('an invitation is answered from the settings', (tester, app) async {
+    final kim = app.server.addPair('kim', PairStatus.invited, isInviter: false);
+    app.server.addPair('sam', PairStatus.invited, isInviter: false);
+    app.turnOnPairs();
+    await app.openMore();
+    await app.tap(find.text('Settings'));
+    await app.waitFor(find.text('2 invitations wait for your answer'));
+    app.server.setPairStatus(kim, PairStatus.broken);
+    await app.waitFor(find.text('sam invites you'));
+
+    await app.tap(find.text('Answer'));
+    await app.waitFor(find.byType(PairsScreen));
+    await app.settle();
+    // The switch is as it was.
+    expect(app.server.applied, isEmpty);
+    await app.tap(find.text('Accept'));
+    await app.waitFor(find.text('you are linked'));
+
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('Answer'), findsNothing);
+    expect(tester.widgetList<Switch>(find.byType(Switch)).last.value, isTrue);
   });
 
   testApp('the joint payers are named beside the modules only with a link', (

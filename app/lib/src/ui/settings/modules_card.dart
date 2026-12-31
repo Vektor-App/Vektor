@@ -8,7 +8,9 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../module_switch.dart';
 import '../pairs/pair_text.dart';
+import '../pairs/pairs_screen.dart';
 import '../refusal_block.dart';
+import '../screen_layout.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import 'currency_screen.dart';
@@ -55,17 +57,26 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
     }
   }
 
+  void _handleAnswer() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          PairsScreen(data: widget.data, timeZone: widget.settings.timeZone!),
+    ),
+  );
+
   /// What the shared expenses are for, or who waits for an answer there.
   String _sharedText(AppLocalizations texts, List<Pair> pairs) {
     final received = pairs.where((pair) => pair.isReceived);
     if (received.isEmpty) return texts.modulesSharedText;
 
     final who = received.length == 1
-        ? texts.pairsInvitesYou(partnerText(texts, received.first))
+        ? texts.pairsInvitesYou(
+            breakableLogin(partnerText(texts, received.first)),
+          )
         : texts.pairsWaiting(received.length);
 
     return widget.settings.hasSharedExpenses
-        ? '$who. ${texts.pairsAnswerInMore}'
+        ? who
         : '$who. ${texts.pairsTurnOn}';
   }
 
@@ -143,6 +154,17 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                       : (isOn) =>
                             _handleChanged(Module.sharedExpenses, isOn: isOn),
                 ),
+                if (settings.hasSharedExpenses &&
+                    pairs.any((pair) => pair.isReceived))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppCard.rowPadding,
+                    ),
+                    child: SecondaryButton(
+                      label: texts.pairsAnswer,
+                      onPressed: _handleAnswer,
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,

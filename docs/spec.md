@@ -586,7 +586,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   - No links yet — "no joint payers yet" with the action "invite". A received invitation is shown above it.
   - Login not found — "user not found".
   - An invitation to oneself or to someone with whom there is already a link — rejected with a message, the invitation is not created.
-  - The accounts' primary currencies differ — the invitation is rejected with the message "you can only link with a person whose main currency is the same as yours". One who tries to accept such an invitation is told what can still be done: decline it, or change the own main currency while that is possible.
+  - The accounts' primary currencies differ — the invitation is rejected with the message "you can only link with a person whose main currency is the same as yours". One who tries to accept such an invitation is told to decline it, and that the main currency can be changed only while there is nothing in the app yet.
   - The other one has already sent an invitation to the user — the user is told to answer it, nothing is accepted by itself.
   - The invitation declined — the sender sees "declined" and can invite again.
   - The joint payer has the module off — the invitation waits. They see who invites them and that the module has to be on to answer (UC-24); the answer itself is given after turning it on. The form of the invitation says so.
@@ -625,7 +625,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   - Turning off a module that has data — the data is not deleted but hidden from this user's interface and calculations. Turning it on returns everything as it was.
   - Turning off "Debts" when transactions were a debt or a repayment — they stay in the history as they were said: they are neither spending nor income and do not wait in the review. They can be corrected and deleted, with their debt; what they were for can be changed after the module is on again.
   - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on.
-  - An invitation comes while "Shared expenses" is off — it is not hidden: "More" has a counter and says that it waits, and the settings say beside the switch who invites and that the module has to be turned on to answer.
+  - An invitation comes while "Shared expenses" is off — it is not hidden: "More" has a counter and says to turn the module on, and the settings say beside the switch who invites and that the module has to be turned on to answer. When it is on, the settings have "Answer", which opens the joint payers.
   - Turning off "Second currency" — second-currency accounts are hidden, their notifications continue to be recorded.
 - **Result:** the interface contains only what this user needs.
 
@@ -1095,7 +1095,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-199 (UC-25): before confirmation the account deletion screen says that the deletion cannot be undone and that server backups keep a copy for up to 15 days, in the user's language.
 - AC-198 (UC-23): A records a shared expense of 100 with "what for" = "Groceries": both see the text. B changes it to "Dinner": both see "Dinner" and a history line "B, <time>, Groceries → Dinner", the balance does not change. A record without "what for" is saved too.
 - AC-200 (rule "Contribution deposited", UC-6, UC-9, UC-14): the contribution of a regular period to a savings pot is 300 and nothing is set aside yet. A single credit of 500 to its savings account is assigned to the pot. Without an answer to "where is the money from" it is not saved. With "money from outside" the accumulated amount grows by 500, the undeposited contribution stays 300, "can spend" and "not allocated" do not change. With "a transfer from my own account" the contribution is deposited. Changing the answer and changing it back gives the first numbers again; in a closed period it does not change its snapshot. A debit of 500 that arrives after "money from outside" waits in the "review" queue and changes nothing in the pot; named a transfer to that account there, it becomes one transfer with the credit, from an own account. When money from outside fills the pot, its undeposited contribution is 0.
-- AC-201 (UC-22, UC-24): A invites B, who has "Shared expenses" off. B sees a counter 1 at "More", and beside the switch in the settings that A invites them and that it has to be turned on to answer. With two invitations their number is there instead of the login. B cannot answer while the module is off. After turning it on B accepts the invitation on the joint payers screen, and the counter is gone.
+- AC-201 (UC-22, UC-24): A invites B, who has "Shared expenses" off. B sees a counter 1 at "More", and beside the switch in the settings that A invites them and that it has to be turned on to answer. With two invitations their number is there instead of the login. B cannot answer while the module is off. After turning it on "Answer" under the switch opens the joint payers screen and leaves the switch as it is. B accepts the invitation there, and the counter is gone.
 
 ## 9. Out of scope
 

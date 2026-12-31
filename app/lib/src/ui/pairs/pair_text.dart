@@ -7,6 +7,11 @@ import '../../local/pair.dart';
 String partnerText(AppLocalizations texts, Pair pair) =>
     pair.partner ?? texts.pairsDeletedAccount;
 
+/// A long [login] goes on in the next line after a dot or an @, not in the
+/// middle of a word.
+String breakableLogin(String login) =>
+    login.replaceAllMapped(RegExp('[.@]'), (sign) => '${sign[0]}\u200B');
+
 /// Why there is no pair with [login]. Null: the [error] is about something else.
 /// [isInList]: said where the invitation of the other one can be answered.
 String? pairRefusalText(

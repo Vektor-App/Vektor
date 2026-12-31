@@ -308,7 +308,7 @@ void main() {
     for (final (field, text) in [
       (
         'primaryCurrency',
-        'There is already an account or a joint payer, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
       (
         'timeZone',
@@ -961,7 +961,7 @@ void main() {
     await app.submit();
     await app.waitFor(
       find.text(
-        'There is already an account or a joint payer, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
     );
     app.server.change();

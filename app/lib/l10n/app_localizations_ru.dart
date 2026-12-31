@@ -413,14 +413,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mainCurrencyHint =>
-      'В ней считаются план и прогноз. После первого счёта её не изменить.';
+      'В ней считаются план и прогноз. Сменить её можно, только пока в приложении ещё ничего нет.';
 
   @override
   String get mainCurrencyFixed => 'уже есть счёт';
 
   @override
   String get mainCurrencyRefused =>
-      'Уже есть счёт или совместный плательщик, поэтому основная валюта остаётся прежней.';
+      'Основную валюту можно сменить, только пока в приложении ещё ничего нет, поэтому она остаётся прежней.';
 
   @override
   String get mainCurrencyLocked => 'Её не изменить: уже есть счёт.';
@@ -7974,7 +7974,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pairsOtherCurrencyText =>
-      'Отклоните приглашение или смените свою основную валюту в настройках. Это можно, пока нет ни счетов, ни совместных плательщиков.';
+      'Отклоните приглашение. Основную валюту можно сменить, только пока в приложении ещё ничего нет.';
 
   @override
   String pairsSentWaiting(String day) {
@@ -7994,5 +7994,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairsTurnOn => 'Включите, чтобы ответить';
 
   @override
-  String get pairsAnswerInMore => 'Ответьте в «Ещё», «Общие расходы»';
+  String get pairsAnswer => 'Ответить';
+
+  @override
+  String get pairsInvitationOff =>
+      'Приглашение в общие расходы: включите модуль';
+
+  @override
+  String pairsInvitationsOff(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count приглашения',
+      many: '$count приглашений',
+      few: '$count приглашения',
+      one: '$count приглашение',
+    );
+    return '$_temp0 в общие расходы: включите модуль';
+  }
 }

@@ -204,9 +204,9 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "mainCurrency": "Main currency",
-  "mainCurrencyHint": "The plan and the forecast are counted in it. It cannot be changed after the first account.",
+  "mainCurrencyHint": "The plan and the forecast are counted in it. It can be changed only while there is nothing in the app yet.",
   "mainCurrencyFixed": "there is already an account",
-  "mainCurrencyRefused": "There is already an account or a joint payer, so the main currency stays as it was.",
+  "mainCurrencyRefused": "The main currency can be changed only while there is nothing in the app yet, so it stays as it was.",
   "mainCurrencyLocked": "It cannot be changed: there is already an account.",
   "mainCurrencyMissing": "Choose the main currency.",
   "timeZone": "Time zone",
@@ -5565,7 +5565,7 @@
       }
     }
   },
-  "pairsOtherCurrencyText": "Decline the invitation, or change your main currency in the settings. It can be changed while you have no accounts and no joint payers.",
+  "pairsOtherCurrencyText": "Decline the invitation. The main currency can be changed only while there is nothing in the app yet.",
   "pairsSentWaiting": "waiting for an answer, sent on {day}",
   "@pairsSentWaiting": {
     "placeholders": {
@@ -5584,5 +5584,14 @@
     }
   },
   "pairsTurnOn": "Turn it on to answer",
-  "pairsAnswerInMore": "Answer in “More”, “Shared expenses”"
+  "pairsAnswer": "Answer",
+  "pairsInvitationOff": "Invitation to shared expenses: turn the module on",
+  "pairsInvitationsOff": "{count, plural, one{{count} invitation} other{{count} invitations}} to shared expenses: turn the module on",
+  "@pairsInvitationsOff": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

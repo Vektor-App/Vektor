@@ -411,14 +411,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mainCurrencyHint =>
-      'The plan and the forecast are counted in it. It cannot be changed after the first account.';
+      'The plan and the forecast are counted in it. It can be changed only while there is nothing in the app yet.';
 
   @override
   String get mainCurrencyFixed => 'there is already an account';
 
   @override
   String get mainCurrencyRefused =>
-      'There is already an account or a joint payer, so the main currency stays as it was.';
+      'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.';
 
   @override
   String get mainCurrencyLocked =>
@@ -7978,7 +7978,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairsOtherCurrencyText =>
-      'Decline the invitation, or change your main currency in the settings. It can be changed while you have no accounts and no joint payers.';
+      'Decline the invitation. The main currency can be changed only while there is nothing in the app yet.';
 
   @override
   String pairsSentWaiting(String day) {
@@ -7997,5 +7997,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairsTurnOn => 'Turn it on to answer';
 
   @override
-  String get pairsAnswerInMore => 'Answer in “More”, “Shared expenses”';
+  String get pairsAnswer => 'Answer';
+
+  @override
+  String get pairsInvitationOff =>
+      'Invitation to shared expenses: turn the module on';
+
+  @override
+  String pairsInvitationsOff(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invitations',
+      one: '$count invitation',
+    );
+    return '$_temp0 to shared expenses: turn the module on';
+  }
 }

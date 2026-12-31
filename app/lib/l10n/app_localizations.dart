@@ -756,7 +756,7 @@ abstract class AppLocalizations {
   /// No description provided for @mainCurrencyHint.
   ///
   /// In en, this message translates to:
-  /// **'The plan and the forecast are counted in it. It cannot be changed after the first account.'**
+  /// **'The plan and the forecast are counted in it. It can be changed only while there is nothing in the app yet.'**
   String get mainCurrencyHint;
 
   /// No description provided for @mainCurrencyFixed.
@@ -768,7 +768,7 @@ abstract class AppLocalizations {
   /// No description provided for @mainCurrencyRefused.
   ///
   /// In en, this message translates to:
-  /// **'There is already an account or a joint payer, so the main currency stays as it was.'**
+  /// **'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.'**
   String get mainCurrencyRefused;
 
   /// No description provided for @mainCurrencyLocked.
@@ -12828,7 +12828,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairsOtherCurrencyText.
   ///
   /// In en, this message translates to:
-  /// **'Decline the invitation, or change your main currency in the settings. It can be changed while you have no accounts and no joint payers.'**
+  /// **'Decline the invitation. The main currency can be changed only while there is nothing in the app yet.'**
   String get pairsOtherCurrencyText;
 
   /// No description provided for @pairsSentWaiting.
@@ -12855,11 +12855,23 @@ abstract class AppLocalizations {
   /// **'Turn it on to answer'**
   String get pairsTurnOn;
 
-  /// No description provided for @pairsAnswerInMore.
+  /// No description provided for @pairsAnswer.
   ///
   /// In en, this message translates to:
-  /// **'Answer in “More”, “Shared expenses”'**
-  String get pairsAnswerInMore;
+  /// **'Answer'**
+  String get pairsAnswer;
+
+  /// No description provided for @pairsInvitationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation to shared expenses: turn the module on'**
+  String get pairsInvitationOff;
+
+  /// No description provided for @pairsInvitationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} invitation} other{{count} invitations}} to shared expenses: turn the module on'**
+  String pairsInvitationsOff(int count);
 }
 
 class _AppLocalizationsDelegate

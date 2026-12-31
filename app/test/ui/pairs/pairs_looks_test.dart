@@ -119,7 +119,7 @@ void main() {
       await tester.ensureVisible(find.textContaining(texts.pairsTurnOn));
       await check('off');
       await app.tap(find.text(texts.sharedExpenses));
-      await app.waitFor(find.textContaining(texts.pairsAnswerInMore));
+      await app.waitFor(find.textContaining(texts.pairsAnswer));
       await app.settle();
       await check('on');
     });
@@ -151,6 +151,11 @@ void main() {
       '1 приглашение ждёт ответа',
       '2 приглашения ждут ответа',
       '5 приглашений ждут ответа',
+    ]);
+    expect([2, 5, 21].map(ru.pairsInvitationsOff), [
+      '2 приглашения в общие расходы: включите модуль',
+      '5 приглашений в общие расходы: включите модуль',
+      '21 приглашение в общие расходы: включите модуль',
     ]);
   });
 }

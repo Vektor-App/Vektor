@@ -286,10 +286,10 @@ class _ReceivedCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                WholeWords(
-                  login,
-                  style: textTheme.titleMedium!,
-                  smallest: textTheme.bodyMedium!.fontSize,
+                Text(
+                  breakableLogin(login),
+                  semanticsLabel: login,
+                  style: textTheme.titleMedium,
                 ),
                 WholeWords(texts.pairsReceived, style: textTheme.titleMedium!),
               ],

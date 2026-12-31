@@ -20,8 +20,9 @@ Set<String> brokenWords(WidgetTester tester) {
   )) {
     final text = paragraph.text.toPlainText();
 
-    // A name such as Europe/Berlin may go on in the next line.
-    for (final word in RegExp(r'[^ \n/]+').allMatches(text)) {
+    // A name such as Europe/Berlin may go on in the next line, and so may one
+    // with a zero-width space.
+    for (final word in RegExp('[^ \\n/\u200B]+').allMatches(text)) {
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: word.start, extentOffset: word.end),
       );

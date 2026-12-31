@@ -60,7 +60,10 @@ void main() {
     await waitFor(tester, find.text('You can spend'));
     await tap(find.text('More'));
     expect(find.text('Shared expenses'), findsNothing);
-    await waitFor(tester, find.text('1 invitation waits for your answer'));
+    await waitFor(
+      tester,
+      find.text('Invitation to shared expenses: turn the module on'),
+    );
     await tap(find.text('Settings'));
     await waitFor(tester, find.text('$kim invites you. Turn it on to answer'));
     await tap(find.text('Shared expenses'));
@@ -68,9 +71,7 @@ void main() {
       tester,
       find.byWidgetPredicate((widget) => widget is Switch && widget.value),
     );
-    await tap(find.byTooltip('Back'));
-
-    await tap(find.text('Shared expenses'));
+    await tap(find.text('Answer'));
     await waitFor(tester, find.text(kim));
     await tap(find.text('Accept'));
     await waitFor(tester, find.text('you are linked'));
@@ -112,6 +113,7 @@ void main() {
     expect(await rowsOf('accounts'), hasLength(1));
     expect((await rowsOf('users')).single['login'], sam);
 
+    await tap(find.byTooltip('Back'));
     await tap(find.byTooltip('Back'));
     expect(find.text('2 joint payers'), findsOneWidget);
     await closeApp(tester);

@@ -16,6 +16,9 @@ void main() {
       await phone.setAccess(isGranted: false);
       await ask('clear');
       await ask('keepInbox');
+      // Else the first app makes Android ask for it, and its question stays on
+      // the screen for the next test, which can be lost then.
+      await ask('letPost');
 
       await check(phone);
     });

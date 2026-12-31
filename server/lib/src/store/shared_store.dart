@@ -303,7 +303,7 @@ Future<void> setSharedLink(
   SharedEntry entry,
   String transactionId, {
   bool? isAuthor,
-}) async {
+}) => _changeLink(db, entry.id, () async {
   await db.query(
     r'''
     INSERT INTO shared_links
@@ -324,26 +324,45 @@ Future<void> setSharedLink(
       TypedValue(Type.boolean, isAuthor),
     ],
   );
-}
+});
 
 /// The record stays without a transaction for now, and is known as the one of
 /// the user.
-Future<void> clearSharedLink(ScopedDb db, String recordId) async {
-  await db.query(
-    r'''
+Future<void> clearSharedLink(ScopedDb db, String recordId) =>
+    _changeLink(db, recordId, () async {
+      await db.query(
+        r'''
     UPDATE shared_links SET transaction_id = NULL
     WHERE user_id = $1::uuid AND record_id = $2::uuid
     ''',
-    [db.userId.value, recordId],
-  );
-}
+        [db.userId.value, recordId],
+      );
+    });
 
-Future<void> deleteSharedLink(ScopedDb db, String recordId) async {
-  await db.query(
-    'DELETE FROM shared_links '
-    r'WHERE user_id = $1::uuid AND record_id = $2::uuid',
-    [db.userId.value, recordId],
-  );
+Future<void> deleteSharedLink(ScopedDb db, String recordId) =>
+    _changeLink(db, recordId, () async {
+      await db.query(
+        'DELETE FROM shared_links '
+        r'WHERE user_id = $1::uuid AND record_id = $2::uuid',
+        [db.userId.value, recordId],
+      );
+    });
+
+/// `is_record_author` of a transaction is read from its link, so the
+/// transaction is another row after a [change] of that.
+Future<void> _changeLink(
+  ScopedDb db,
+  String recordId,
+  Future<void> Function() change,
+) async {
+  final was = await findSharedLink(db, recordId);
+  await change();
+  final became = await findSharedLink(db, recordId);
+  if (was == became) return;
+
+  for (final id in {?was?.transactionId, ?became?.transactionId}) {
+    await db.record(Entity.transactions, id, ChangeOp.upsert);
+  }
 }
 
 /// A transaction of a record that is deleted, or that the other one says was

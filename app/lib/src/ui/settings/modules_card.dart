@@ -59,8 +59,11 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
 
   void _handleAnswer() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          PairsScreen(data: widget.data, timeZone: widget.settings.timeZone!),
+      builder: (_) => PairsScreen(
+        data: widget.data,
+        currency: widget.settings.primaryCurrency!,
+        timeZone: widget.settings.timeZone!,
+      ),
     ),
   );
 

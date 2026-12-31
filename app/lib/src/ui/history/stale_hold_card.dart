@@ -8,6 +8,7 @@ import '../app_card.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
+import '../ledger/ledger_builder.dart';
 import '../money_text.dart';
 import '../pill.dart';
 import '../refusal_block.dart';
@@ -28,6 +29,7 @@ class StaleHoldCard extends StatefulWidget {
     required this.hold,
     required this.isOfTransfer,
     required this.debt,
+    required this.ledger,
     required this.hasSecond,
     required this.currency,
     required this.today,
@@ -44,6 +46,9 @@ class StaleHoldCard extends StatefulWidget {
 
   /// Of the hold. Null: it has none, or it is not shown.
   final LinkedDebt? debt;
+
+  /// Null until it is read.
+  final LedgerData? ledger;
 
   /// The module of the second currency is on. While it is off, no exchange is
   /// taken apart.
@@ -152,6 +157,13 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
                 debtKindText(texts, record.kind).toLowerCase(),
                 person.name,
               ),
+            }),
+          if (hold.assignment?.sharedRecordId != null)
+            Text(switch (widget.ledger?.recordFor(hold.assignment)?.follows) {
+              true when widget.ledger!.isOn => texts.ledgerStaleHold,
+              true => texts.ledgerStaleHoldOff,
+              false => texts.ledgerStaleHoldStays,
+              null => texts.ledgerMayFollow,
             }),
           if (isExchange)
             Text(

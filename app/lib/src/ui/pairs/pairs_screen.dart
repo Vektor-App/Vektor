@@ -7,10 +7,12 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
 import '../empty_state.dart';
 import '../entry.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
+import '../ledger/ledger_screen.dart';
 import '../pill.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
@@ -27,9 +29,17 @@ import 'pairs_off_block.dart';
 /// The other users with whom shared expenses are kept, and the invitations
 /// (UC-22).
 class PairsScreen extends StatefulWidget {
-  const PairsScreen({required this.data, required this.timeZone, super.key});
+  const PairsScreen({
+    required this.data,
+    required this.currency,
+    required this.timeZone,
+    super.key,
+  });
 
   final UserData data;
+
+  /// The primary one.
+  final Currency currency;
 
   /// Of the user.
   final String timeZone;
@@ -44,6 +54,17 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
 
   void _handleInvite() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => InviteScreen(data: widget.data)),
+  );
+
+  void _handleLedger(Pair pair) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => LedgerScreen(
+        data: widget.data,
+        currency: widget.currency,
+        timeZone: widget.timeZone,
+        pairId: pair.id,
+      ),
+    ),
   );
 
   void _handleAnswer(Pair pair, {required bool accept}) {
@@ -178,12 +199,13 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
                 spacing: AppSpace.inline,
                 children: [
                   for (final pair in linked)
-                    Entry(
-                      title: partnerText(texts, pair),
-                      text: pair.status == PairStatus.active
-                          ? texts.pairsActive
-                          : texts.pairsBroken,
-                      onTap: null,
+                    _LinkedEntry(
+                      pair: pair,
+                      balance: shown.feed?.shared
+                          .where((view) => view.pairId == pair.id)
+                          .firstOrNull
+                          ?.balance,
+                      onTap: () => _handleLedger(pair),
                     ),
                 ],
               ),
@@ -202,6 +224,45 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
         ],
       );
     });
+  }
+}
+
+/// Opens the ledger with a joint payer.
+class _LinkedEntry extends StatelessWidget {
+  const _LinkedEntry({
+    required this.pair,
+    required this.balance,
+    required this.onTap,
+  });
+
+  final Pair pair;
+
+  /// Null: nothing was recorded yet, or there are no numbers.
+  final Money? balance;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final balance = this.balance;
+    final isBroken = pair.status == PairStatus.broken;
+
+    return Entry(
+      title: partnerText(texts, pair),
+      text: [
+        if (balance != null)
+          balance.minor == 0
+              ? texts.ledgerSettled
+              : balance.isNegative
+              ? texts.ledgerYouOwe
+              : texts.ledgerOwesYou
+        else if (!isBroken)
+          texts.pairsActive,
+        if (isBroken) texts.pairsBroken,
+      ].join(', '),
+      value: balance == null ? null : debtMoneyText(context, balance),
+      onTap: onTap,
+    );
   }
 }
 

@@ -7,6 +7,7 @@ import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../debts/debt_form_screen.dart';
 import '../exchange/assign_exchange_screen.dart';
+import '../ledger/record_form_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../payout/payout_card.dart';
@@ -217,6 +218,42 @@ Future<Assignment?> openDebt(
   );
 
   return isSaved == true ? _savedOr(subject, const Debt('')) : null;
+}
+
+/// A purchase for both joint payers (UC-23).
+Future<Assignment?> openShared(BuildContext context, AssignSubject subject) =>
+    _openRecord(context, subject, const Shared(''));
+
+/// Money that one of two joint payers gave the other (UC-23).
+Future<Assignment?> openSettlement(
+  BuildContext context,
+  AssignSubject subject,
+) => _openRecord(context, subject, const Settlement(''));
+
+Future<Assignment?> _openRecord<T extends Assignment>(
+  BuildContext context,
+  AssignSubject subject,
+  T chosen,
+) async {
+  final AssignSubject(:data, :currency, :timeZone, :purpose, :linked) = subject;
+  // Its own record is corrected, to that of the other one it is only linked.
+  final record = purpose is T && (linked?.follows ?? false)
+      ? linked!.record
+      : null;
+  final isSaved = await Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => RecordFormScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        isSettlement: chosen is Settlement,
+        record: record,
+        subject: record == null ? subject : null,
+      ),
+    ),
+  );
+
+  return isSaved == true ? _savedOr(subject, chosen) : null;
 }
 
 /// What the other side of an exchange was (UC-21).

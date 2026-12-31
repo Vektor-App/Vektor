@@ -78,6 +78,7 @@ abstract final class ReplicaCodec {
       'own_status',
       'recorded_rev',
       'import_id',
+      'is_record_author',
     ],
     Entity.transactionHistory => const [
       'id',

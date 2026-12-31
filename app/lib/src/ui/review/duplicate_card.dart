@@ -11,6 +11,7 @@ import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../history/record_summary.dart';
 import '../history/transaction_text.dart';
+import '../ledger/ledger_builder.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
@@ -40,6 +41,7 @@ class DuplicateCard extends StatefulWidget {
     required this.onAnswer,
     required this.onOpen,
     this.debts,
+    this.ledger,
     this.hasSecond = false,
     super.key,
   });
@@ -79,6 +81,9 @@ class DuplicateCard extends StatefulWidget {
 
   /// Null until they are read.
   final DebtsData? debts;
+
+  /// Null until it is read.
+  final LedgerData? ledger;
 
   /// The module of the second currency is on.
   final bool hasSecond;
@@ -165,7 +170,10 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
     final firstRecord = widget.debts?.recordOf(first.id);
     final laterRecord = widget.debts?.recordOf(later.id);
     // The record can be deleted while they wait.
-    final laterPurpose = item.purpose is Debt && laterRecord == null
+    final laterShared = widget.ledger?.recordFor(item.purpose);
+    final laterPurpose =
+        item.purpose is Debt && laterRecord == null ||
+            (laterShared?.record.isDeleted ?? false)
         ? null
         : item.purpose;
     final purpose = firstPurpose ?? laterPurpose;
@@ -177,6 +185,13 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
         firstPurpose != null &&
         !(firstRecord?.counterpartyId == laterRecord.counterpartyId &&
             firstRecord?.kind == laterRecord.kind);
+
+    final firstShared = widget.ledger?.recordFor(firstPurpose);
+    // The same rule: one purchase or settlement is in one ledger once.
+    final isSharedTwice =
+        laterShared != null &&
+        firstShared?.pair.id == laterShared.pair.id &&
+        firstShared?.record.isSettlement == laterShared.record.isSettlement;
 
     return AppCard(
       child: Column(
@@ -256,6 +271,17 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
                       laterDebt.person.name,
                     ),
             ),
+          if (laterShared != null &&
+              laterPurpose != null &&
+              firstPurpose != null)
+            Text(switch (isSharedTwice &&
+                    laterShared.pair.status == PairStatus.active
+                ? later.transaction.isRecordAuthor
+                : false) {
+              true => texts.ledgerOneGoes,
+              false => texts.ledgerStaysApart,
+              null => texts.ledgerMayFollow,
+            }),
           if (item.purpose is Exchange && firstPurpose != null)
             Text(
               widget.hasSecond

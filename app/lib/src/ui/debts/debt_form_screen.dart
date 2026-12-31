@@ -14,14 +14,12 @@ import '../assign/assign_parts.dart';
 import '../assign/assign_subject.dart';
 import '../chip.dart';
 import '../chip_field.dart';
-import '../choice_screen.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../done_message.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../history/transaction_screen.dart';
-import '../labeled_field.dart';
 import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
@@ -30,6 +28,7 @@ import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'account_choice.dart';
 import 'debt_text.dart';
 import 'debts_builder.dart';
 import 'debts_off_block.dart';
@@ -447,7 +446,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
                   onChanged: (day) => setState(() => _day = day),
                 ),
               if (!_isLinked && record == null)
-                _AccountChoice(
+                AccountChoice(
                   label: kind.isGiven
                       ? texts.debtFromAccount
                       : texts.debtToAccount,
@@ -607,63 +606,6 @@ class _Amount extends StatelessWidget {
       },
     ),
   );
-}
-
-/// An account whose balance changes, or none.
-class _AccountChoice extends StatelessWidget {
-  const _AccountChoice({
-    required this.label,
-    required this.accounts,
-    required this.value,
-    required this.error,
-    required this.onChanged,
-  });
-
-  static const _none = '';
-
-  final String label;
-  final List<Account> accounts;
-
-  /// Null: none.
-  final Account? value;
-  final String? error;
-  final ValueChanged<Account?> onChanged;
-
-  Future<void> _handleTap(BuildContext context) async {
-    final texts = AppLocalizations.of(context);
-    final byId = {for (final account in accounts) account.id: account};
-    final chosen = await Navigator.of(context).push(
-      MaterialPageRoute<String>(
-        builder: (_) => ChoiceScreen(
-          title: label,
-          values: [...byId.keys, _none],
-          selected: value?.id ?? _none,
-          hasSearch: false,
-          labelOf: (id) => byId[id]?.name ?? texts.debtNoAccount,
-          noteOf: (_, id) => switch (byId[id]?.type) {
-            AccountType.everyday => texts.accountEverydayNote,
-            AccountType.savings => texts.accountSavingsNote,
-            null => texts.debtNoAccountNote,
-          },
-        ),
-      ),
-    );
-
-    if (chosen != null && context.mounted) onChanged(byId[chosen]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = AppLocalizations.of(context);
-
-    return LabeledField.choice(
-      label: label,
-      value: value?.name ?? texts.debtNoAccount,
-      hint: value == null ? texts.debtNoAccountNote : null,
-      error: error,
-      onTap: () => _handleTap(context),
-    );
-  }
 }
 
 /// When the money is expected back, if that is known.

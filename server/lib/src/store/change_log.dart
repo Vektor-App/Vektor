@@ -252,10 +252,14 @@ abstract final class ChangeLog {
         r'WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
-      Entity.transactions => db.query(
-        r'SELECT * FROM transactions WHERE user_id = $1::uuid AND id = ANY($2)',
-        params,
-      ),
+      // Only the user has them, so nobody else learns of the link.
+      Entity.transactions => db.query(r'''
+        SELECT t.*, (
+          SELECT bool_and(l.is_author) FROM shared_links l
+          WHERE l.user_id = t.user_id AND l.transaction_id = t.id
+        ) AS is_record_author
+        FROM transactions t WHERE t.user_id = $1::uuid AND t.id = ANY($2)
+        ''', params),
       Entity.transactionHistory => db.query(
         'SELECT * FROM transaction_history '
         r'WHERE user_id = $1::uuid AND id = ANY($2)',

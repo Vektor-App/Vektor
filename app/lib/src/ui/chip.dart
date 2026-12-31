@@ -11,6 +11,7 @@ class Chip extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.isName = false,
     super.key,
   });
 
@@ -19,6 +20,10 @@ class Chip extends StatelessWidget {
 
   /// Null: disabled.
   final VoidCallback? onTap;
+
+  /// Somebody has thought it up, so it can be one long word: that is broken,
+  /// its letters do not get smaller.
+  final bool isName;
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +48,12 @@ class Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       style: style,
       textStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      child: Builder(
-        builder: (context) =>
-            WholeWords(label, style: DefaultTextStyle.of(context).style),
-      ),
+      child: isName
+          ? Text(label)
+          : Builder(
+              builder: (context) =>
+                  WholeWords(label, style: DefaultTextStyle.of(context).style),
+            ),
     );
   }
 }

@@ -38,8 +38,29 @@ void main() {
         {'isOwn': row['is_own'], 'was': row['was'], 'became': row['became']},
   ];
 
+  /// What a device of [anna] knows, which reads only what is new.
+  var known = <Object?, Object?>{};
+  var knownRev = 0;
+
+  /// Whether the record of the transaction [id] was made of it.
+  Future<Object?> isAuthor(Object? id) async {
+    final batch = await anna.sync(knownRev);
+    knownRev = batch.rev;
+    for (final change in batch.changes) {
+      if (change.entity == 'transactions') {
+        known[change.id] = change.row!['is_record_author'];
+      }
+    }
+    final row = await anna.rowOf('transactions', id);
+    expect(row, contains('is_record_author'));
+    expect(known[id], row['is_record_author'], reason: 'no change says it');
+
+    return known[id];
+  }
+
   setUp(() async {
     final (started, [a, b]) = await startMembers(['anna', 'boris']);
+    (known, knownRev) = ({}, 0);
     (server, anna, boris) = (started, a, b);
     pair = await link(anna, boris);
   });
@@ -853,6 +874,33 @@ void main() {
       await anna.assign(second, _settled(settlement));
     });
 
+    test('of the user, linked again after the other one took it, only leaves '
+        'it', () async {
+      await buy();
+      expect(await isAuthor(transaction), isTrue);
+
+      for (final payer in ['me', 'partner']) {
+        await boris.send('editSharedExpense', {
+          'expenseId': record,
+          'payer': payer,
+        });
+        expect(await isAuthor(transaction), isNull);
+      }
+      await anna.assign(transaction, _shared(record));
+      expect(await isAuthor(transaction), isFalse);
+
+      await anna.send('editTransaction', {
+        'transactionId': transaction,
+        'amount': eur(-9000),
+      });
+      expect((await expenseOf(boris, record))['amount'], 20000);
+      expect(await isAuthor(transaction), isFalse);
+      await anna.assign(transaction, _outside);
+      expect(await isAuthor(transaction), isNull);
+      expect(await isDeleted(), isFalse);
+      expect(await balance(), 10000);
+    });
+
     test('of the other one is not needed to refuse an own one', () async {
       final record = (await anna.settlement(pair, 20000, {
         'accountId': anna.account,
@@ -1064,6 +1112,39 @@ void main() {
       expect(await balance(), 10000);
       expect(await anna.spent(), 30000);
     });
+
+    for (final isSaid in [false, true]) {
+      test('says of which one its record was made, the first one is for '
+          '${isSaid ? 'something' : 'nothing'}', () async {
+        await enter();
+        final later = result['transactionId'];
+        if (isSaid) await anna.assign(first, _outside);
+        expect(await isAuthor(later), isTrue);
+        expect(await isAuthor(first), isNull);
+
+        await resolve('merge');
+        expect(await isAuthor(later), isNull);
+        expect(await isAuthor(first), isSaid ? isNull : isTrue);
+
+        await anna.send('unmerge', {'transactionId': later});
+        expect(await isAuthor(later), isTrue);
+        expect(await isAuthor(first), isNull);
+      });
+    }
+
+    test(
+      'has no record when the other one deletes it while it waits',
+      () async {
+        await enter();
+        final later = result['transactionId'];
+        expect(await isAuthor(later), isTrue);
+
+        await boris.send('deleteSharedExpense', {
+          'expenseId': result['expenseId'],
+        });
+        expect(await isAuthor(later), isNull);
+      },
+    );
 
     test('is another one', () async {
       await enter();

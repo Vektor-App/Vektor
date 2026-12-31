@@ -13,6 +13,8 @@ import '../assign/assign_subject.dart';
 import '../day_text.dart';
 import '../debts/debts_builder.dart';
 import '../entry/closed_period.dart';
+import '../ledger/ledger_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../plan/plan_item_name.dart';
@@ -26,6 +28,7 @@ class CorrectionEffect {
     this.used = const [],
     this.correctsReserve = false,
     this.debt,
+    this.shared,
   });
 
   final List<({String label, Money was, Money became})> lines;
@@ -41,6 +44,23 @@ class CorrectionEffect {
   /// The one that changes, and the next amount of its record without the sign.
   /// Zero: it is deleted.
   final ({LinkedDebt linked, Money amount})? debt;
+
+  /// The same with a record of a shared ledger. Null: it keeps its amount, or its
+  /// day.
+  final ({
+    LinkedRecord linked,
+    Currency currency,
+    Money? amount,
+    LocalDate? day,
+  })?
+  shared;
+
+  /// The part of the other one does not fit any more: the server refuses.
+  bool get isBelowShare => switch (shared) {
+    null => false,
+    (:final linked, currency: _, :final amount, day: _) =>
+      LinkedRecordChange.above(linked, amount) != null,
+  };
 }
 
 /// The fields that the command has. Null: this one stays as it is.
@@ -81,6 +101,33 @@ CorrectionEffect correctionEffect(
           texts.debtOffDeleted
         else if (next != record.minor)
           texts.debtOffFollows,
+      ],
+    );
+  }
+
+  if (data.ledger.recordFor(purpose) case final linked?) {
+    final isOtherAmount = next != transaction.minor.abs();
+    final day = to?.day == transaction.occurredOn ? null : to?.day;
+    if (!isOtherAmount && day == null) return const CorrectionEffect();
+
+    if (data.ledger.isOn) {
+      return CorrectionEffect(
+        shared: (
+          linked: linked,
+          currency: currency,
+          amount: isOtherAmount ? Money(next, currency) : null,
+          day: day,
+        ),
+      );
+    }
+
+    return CorrectionEffect(
+      notes: [
+        ...switch (linked.follows) {
+          true => [next == 0 ? texts.ledgerOffDeleted : texts.ledgerOffFollows],
+          false => const [],
+          null => [texts.ledgerMayFollow],
+        },
       ],
     );
   }

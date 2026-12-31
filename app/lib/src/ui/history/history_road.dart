@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
+import '../feed/can_spend.dart';
 import '../theme.dart';
 import '../whole_words.dart';
 import 'became_text.dart';
@@ -15,6 +16,7 @@ class RoadEvent {
     this.change,
     this.dates,
     this.value,
+    this.end,
     this.text,
     this.action,
     this.isMuted = false,
@@ -29,6 +31,9 @@ class RoadEvent {
 
   /// Instead of a [change]: what was added or deleted, or an amount.
   final String? value;
+
+  /// At the end of the line of the [title].
+  final String? end;
   final String? text;
 
   /// A button, or why there is none.
@@ -59,6 +64,7 @@ class HistoryRoad extends StatelessWidget {
                 :change,
                 :dates,
                 :value,
+                :end,
                 :text,
                 :action,
                 :isMuted,
@@ -105,7 +111,20 @@ class HistoryRoad extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            WholeWords(title, style: textTheme.titleMedium!),
+                            if (end == null)
+                              WholeWords(title, style: textTheme.titleMedium!)
+                            else
+                              EndLine(
+                                label: title,
+                                style: textTheme.titleMedium!,
+                                end: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    end,
+                                    style: textTheme.titleMedium,
+                                  ),
+                                ),
+                              ),
                             Text(
                               time,
                               style: textTheme.bodySmall?.copyWith(

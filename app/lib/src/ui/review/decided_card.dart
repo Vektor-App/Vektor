@@ -8,7 +8,10 @@ import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../history/transaction_text.dart';
+import '../ledger/ledger_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../money_text.dart';
+import '../pairs/pair_text.dart';
 import '../seen_whole.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -34,6 +37,8 @@ class DecidedCard extends StatelessWidget {
     this.debt,
     this.isDebtOff = false,
     this.isExchangeOff = false,
+    this.linked,
+    this.isSharedOff = false,
     this.refusal,
     super.key,
   });
@@ -85,6 +90,13 @@ class DecidedCard extends StatelessWidget {
 
   /// The same with an exchange and the module of the second currency.
   final bool isExchangeOff;
+
+  /// The record of a shared ledger that it is for. Null: it is for something
+  /// else.
+  final LinkedRecord? linked;
+
+  /// It is for one, and the module of the shared expenses is off.
+  final bool isSharedOff;
 
   /// Why the last "Undo" was refused.
   final Widget? refusal;
@@ -157,11 +169,15 @@ class DecidedCard extends StatelessWidget {
                       _ when debt != null => texts.debtUndoDeletes(
                         debt!.person.name,
                       ),
+                      _ when isSharedOff => texts.ledgerModuleOff,
+                      _ when linked != null => _undoShared(texts, linked!),
                       _ => null,
                     },
               actions: [
                 if (!isDebtOff &&
                     !isExchangeOff &&
+                    !isSharedOff &&
+                    linked?.pair.status != PairStatus.broken &&
                     (canUndoReview(transaction, transfer) || isTaken(purpose)))
                   TextButton(
                     onPressed: onUndo,
@@ -185,6 +201,18 @@ class DecidedCard extends StatelessWidget {
       ],
     );
   }
+
+  static String _undoShared(AppLocalizations texts, LinkedRecord linked) {
+    final name = partnerText(texts, linked.pair);
+
+    return linked.pair.status == PairStatus.broken
+        ? brokenPurposeText(texts, linked.pair)
+        : switch (linked.follows) {
+            true => texts.ledgerUndoDeletes(name),
+            false => texts.ledgerUndoKeeps(name),
+            null => texts.ledgerMayFollow,
+          };
+  }
 }
 
 /// The rule of `Unassign` for what was in the queue. What was taken from the
@@ -201,6 +229,8 @@ bool canUndoReview(AccountTransaction transaction, Transfer? transfer) =>
       ToSavings() ||
       OtherIncome() ||
       Debt() ||
+      Shared() ||
+      Settlement() ||
       Exchange() => true,
       _ => false,
     };

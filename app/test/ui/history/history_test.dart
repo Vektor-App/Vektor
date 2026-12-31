@@ -136,7 +136,7 @@ void main() {
     expect(find.byType(TransactionLine), findsNWidgets(3));
   });
 
-  testApp('what is of a shared ledger says so, and is not changed here', (
+  testApp('what is of a shared ledger says so, also while the module is off', (
     tester,
     app,
   ) async {
@@ -162,8 +162,18 @@ void main() {
     await app.waitFor(find.byType(TransactionScreen));
 
     expect(find.textContaining('shared expense'), findsOneWidget);
-    expect(find.text('Edit'), findsNothing);
-    expect(find.text('Delete'), findsNothing);
+    // The transaction is of the user, whose module is off.
+    await app.waitFor(find.text('Edit'));
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Change what it was'), findsNothing);
+    expect(find.text('Cancel assignment'), findsNothing);
+    expect(
+      find.text(
+        'The module “Shared expenses” is off: '
+        'turn it on in the settings to change what this was',
+      ),
+      findsOneWidget,
+    );
   });
 
   testApp('an account without transactions offers the first one', (

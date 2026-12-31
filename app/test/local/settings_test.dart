@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vektor_app/src/local/account.dart';
 import 'package:vektor_app/src/local/settings.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -10,14 +11,16 @@ void main() {
     String step = 'done',
     Object? language = 'ru',
     List<String> modules = const [],
+    String? second,
+    int? secondThreshold,
   }) => Settings.fromJson({
     'login': 'alex',
     'language': language,
     'primary_currency': currency,
-    'second_currency': null,
+    'second_currency': second,
     'time_zone': timeZone,
     'threshold_primary': threshold,
-    'threshold_second': null,
+    'threshold_second': secondThreshold,
     'modules': modules,
     'setup_step': step,
   });
@@ -36,6 +39,34 @@ void main() {
 
     expect(settings.modules, {Module.debts, Module.scenarios});
     expect(settings.hasDebts, isTrue);
+  });
+
+  test('AC-133: the second currency stays while its module is off', () {
+    const crowns = Account(
+      id: 'crowns',
+      name: 'Crowns',
+      type: AccountType.everyday,
+      isPrimary: false,
+      isArchived: false,
+    );
+    final off = read(second: 'CZK', secondThreshold: 500000);
+    expect(off.hasSecondCurrency, isFalse);
+    expect(off.second, isNull);
+    expect(off.currencyOf(crowns), currencies['CZK']);
+
+    final on = read(
+      second: 'CZK',
+      secondThreshold: 500000,
+      modules: ['secondCurrency'],
+    );
+    expect(on.hasSecondCurrency, isTrue);
+    expect(on.second?.threshold, Money(500000, currencies['CZK']!));
+    expect(on.currencyOf(null), currencies['EUR']);
+    expect(on.thresholdIn(currencies['CZK']!)?.minor, 500000);
+    expect(on.thresholdIn(currencies['EUR']!)?.minor, 20000);
+
+    // The module is nothing without the currency.
+    expect(read(modules: ['secondCurrency']).hasSecondCurrency, isFalse);
   });
 
   test('a value of a newer server makes the row unreadable', () {

@@ -25,7 +25,7 @@ class DebtsHandler implements CommandHandler {
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
     if (!(await loadSettings(db)).hasDebts) {
-      throw const DomainError(DomainErrorCode.moduleDisabled);
+      throw DomainError.moduleDisabled(Module.debts);
     }
 
     return switch (command) {

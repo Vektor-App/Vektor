@@ -25,6 +25,7 @@ class DecidedCard extends StatelessWidget {
     required this.isRunning,
     required this.onUndo,
     required this.today,
+    this.showsCode = false,
     this.transfer,
     this.what,
     this.byReserve,
@@ -32,6 +33,7 @@ class DecidedCard extends StatelessWidget {
     this.onTakeSaved,
     this.debt,
     this.isDebtOff = false,
+    this.isExchangeOff = false,
     this.refusal,
     super.key,
   });
@@ -40,6 +42,9 @@ class DecidedCard extends StatelessWidget {
 
   /// Of the account.
   final Currency currency;
+
+  /// Of the [currency], see `Settings.showsCode`.
+  final bool showsCode;
 
   /// Of the user. What the transaction is can be another decision, made before.
   final Assignment choice;
@@ -78,13 +83,20 @@ class DecidedCard extends StatelessWidget {
   /// It is for a debt, and the module of debts is off: it stays so.
   final bool isDebtOff;
 
+  /// The same with an exchange and the module of the second currency.
+  final bool isExchangeOff;
+
   /// Why the last "Undo" was refused.
   final Widget? refusal;
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final amount = signedText(context, Money(transaction.minor, currency));
+    final amount = signedText(
+      context,
+      Money(transaction.minor, currency),
+      showsCode: showsCode,
+    );
     final purpose = transfer?.assignment;
     final now =
         purpose ??
@@ -140,6 +152,8 @@ class DecidedCard extends StatelessWidget {
                         _ => null,
                       },
                       _ when isDebtOff => texts.debtModuleOff,
+                      _ when isExchangeOff => texts.exchangeModuleOff,
+                      _ when now is Exchange => texts.exchangeUndoSplits,
                       _ when debt != null => texts.debtUndoDeletes(
                         debt!.person.name,
                       ),
@@ -147,6 +161,7 @@ class DecidedCard extends StatelessWidget {
                     },
               actions: [
                 if (!isDebtOff &&
+                    !isExchangeOff &&
                     (canUndoReview(transaction, transfer) || isTaken(purpose)))
                   TextButton(
                     onPressed: onUndo,
@@ -185,6 +200,7 @@ bool canUndoReview(AccountTransaction transaction, Transfer? transfer) =>
       OwnTransfer() ||
       ToSavings() ||
       OtherIncome() ||
-      Debt() => true,
+      Debt() ||
+      Exchange() => true,
       _ => false,
     };

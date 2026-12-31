@@ -391,6 +391,7 @@ void main() {
     app.server.addAccount('Card', minor: 80000);
     final dollars = addUsed(app, 'Dollars', 12000);
     app.server.accounts[dollars]!['currency_role'] = 'second';
+    app.server.turnOnSecond(currency: 'USD');
     await openArchiving(app, 'Dollars');
 
     expect(find.text('“Can spend” does not change.'), findsOneWidget);

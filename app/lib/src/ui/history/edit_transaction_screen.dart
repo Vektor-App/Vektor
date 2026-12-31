@@ -14,6 +14,7 @@ import '../done_message.dart';
 import '../entry/closed_period.dart';
 import '../entry/entry_builder.dart';
 import '../entry/moment_field.dart';
+import '../exchange/exchange_builder.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
@@ -189,40 +190,50 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     final EditTransactionScreen(:data, :transaction) = widget;
 
     return StreamBuilder(
-      stream: data.allAccounts,
-      builder: (_, accounts) => StreamBuilder(
-        stream: data.transactionChanges,
-        builder: (_, changes) => PayoutDataBuilder(
-          data: data,
-          timeZone: widget.timeZone,
-          builder: (context, records) {
-            // What the correction changes is not known without all of them.
-            if ((records, accounts.data, changes.data) case (
-              final records?,
-              final all?,
-              final changes?,
-            )) {
-              final current = records.transactions
-                  .where((other) => other.id == transaction.id)
-                  .firstOrNull;
+      stream: data.settings,
+      builder: (_, settings) => StreamBuilder(
+        stream: data.allAccounts,
+        builder: (_, accounts) => StreamBuilder(
+          stream: data.transactionChanges,
+          builder: (_, changes) => PayoutDataBuilder(
+            data: data,
+            timeZone: widget.timeZone,
+            builder: (context, records) {
+              // What the correction changes is not known without all of them.
+              if ((records, accounts.data, changes.data, settings.data) case (
+                final records?,
+                final all?,
+                final changes?,
+                final settings?,
+              )) {
+                final isHidden = settings.hides(widget.currency);
+                final current = isHidden
+                    ? transaction
+                    : records.transactions
+                          .where((other) => other.id == transaction.id)
+                          .firstOrNull;
 
-              return current == null
-                  ? TransactionGone(title: texts.transactionEdit)
-                  : _buildForm(
-                      context,
-                      records,
-                      current,
-                      current.otherSideIn(records.transactions),
-                      all,
-                      changes,
-                    );
-            }
+                return current == null
+                    ? TransactionGone(title: texts.transactionEdit)
+                    : _buildForm(
+                        context,
+                        records,
+                        current,
+                        isHidden
+                            ? widget.otherSide
+                            : current.otherSideIn(records.transactions),
+                        all,
+                        changes,
+                        isHidden: isHidden,
+                      );
+              }
 
-            return ScreenLayout(
-              header: BackHeader(title: texts.transactionEdit),
-              children: [AppCard(child: Text(texts.devicesLoading))],
-            );
-          },
+              return ScreenLayout(
+                header: BackHeader(title: texts.transactionEdit),
+                children: [AppCard(child: Text(texts.devicesLoading))],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -236,8 +247,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     AccountTransaction? otherSide,
     // Also those of the archive.
     List<Account> all,
-    List<TransactionChange> changes,
-  ) {
+    List<TransactionChange> changes, {
+    // The module of its currency is off (UC-24).
+    required bool isHidden,
+  }) {
     final texts = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final note = Theme.of(context).textTheme.bodySmall
@@ -357,22 +370,25 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   accountId: isOtherAccount ? account.id : null,
                   reason: isPayout ? reason : null,
                 ),
-          missing: missing,
+          missing: isHidden ? texts.moduleOff(texts.secondCurrency) : missing,
+          moduleOff: isHidden ? [SecondCurrencyOff(data: data)] : null,
           header: (_) => BackHeader(
             title: texts.transactionEdit,
-            subtitle: transactionName(
-              texts,
-              current,
-              otherAccount: otherAccount,
-              purpose: purpose,
-            ),
+            subtitle: isHidden
+                ? null
+                : transactionName(
+                    texts,
+                    current,
+                    otherAccount: otherAccount,
+                    purpose: purpose,
+                  ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
           label: texts.save,
           runningLabel: texts.saving,
           staysAboveKeyboard: true,
           unconfirmedText: texts.transactionUnconfirmed,
-          secondary: !widget.canDelete
+          secondary: !widget.canDelete || isHidden
               ? null
               : ({required mayBeApplied}) => TextButton(
                   onPressed: mayBeApplied
@@ -424,7 +440,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ] else
               SunBlock(
                 child: AmountField(
-                  label: texts.entryAmount,
+                  label: account.isPrimary
+                      ? texts.entryAmount
+                      : currencyLabel(texts.entryAmount, currency),
                   controller: _amount,
                   currency: currency,
                   isLarge: true,

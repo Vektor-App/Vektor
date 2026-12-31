@@ -29,9 +29,20 @@ String subjectName(AppLocalizations texts, AssignSubject subject) =>
 
 /// The transaction that is asked about.
 class SubjectBlock extends StatelessWidget {
-  const SubjectBlock({required this.subject, super.key});
+  const SubjectBlock({
+    required this.subject,
+    this.namesOther = true,
+    this.showsCode = false,
+    super.key,
+  });
 
   final AssignSubject subject;
+
+  /// False: the account of the other side is hidden now.
+  final bool namesOther;
+
+  /// Also of the primary currency: next to an amount in the other one.
+  final bool showsCode;
 
   @override
   Widget build(BuildContext context) => SunBlock(
@@ -41,11 +52,16 @@ class SubjectBlock extends StatelessWidget {
         final textTheme = Theme.of(context).textTheme;
         final AssignSubject(:transaction, :currency, :shown, :timeZone) =
             subject;
-        final account = accountName(
+        final name = accountName(
           texts,
           shown.allAccounts,
           transaction.accountId,
         );
+        final account =
+            showsCode ||
+                subject.hasSecond && !(subject.account?.isPrimary ?? true)
+            ? currencyLabel(name, currency)
+            : name;
         final moment = transactionMomentText(
           context,
           transaction,
@@ -57,7 +73,16 @@ class SubjectBlock extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(subjectName(texts, subject), style: textTheme.titleMedium),
+              Text(
+                namesOther
+                    ? subjectName(texts, subject)
+                    : transactionName(
+                        texts,
+                        transaction,
+                        purpose: subject.purpose,
+                      ),
+                style: textTheme.titleMedium,
+              ),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,

@@ -291,7 +291,7 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                         data: data,
                         itemId: item.id,
                         schedule: content,
-                        accounts: shown.accounts,
+                        accounts: shown.planAccounts,
                         today: today,
                         nextPayout: shown.feed?.canSpend.nextExpectedPayout,
                       ),
@@ -305,7 +305,7 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
                       PaymentFormScreen(
                         data: data,
                         currency: currency,
-                        accounts: shown.accounts,
+                        accounts: shown.planAccounts,
                         today: today,
                         feed: shown.feed,
                         from: from,

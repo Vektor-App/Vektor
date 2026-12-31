@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/review_item.dart';
+import '../../local/settings.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
@@ -367,13 +368,13 @@ class _EntryScreenState extends State<EntryScreen> {
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: widget.data.settings,
-    builder: (context, settings) =>
-        _buildEntry(context, hasDebts: settings.data?.hasDebts ?? false),
+    builder: (context, settings) => _buildEntry(context, settings.data),
   );
 
-  Widget _buildEntry(BuildContext context, {required bool hasDebts}) {
+  Widget _buildEntry(BuildContext context, Settings? settings) {
     final texts = AppLocalizations.of(context);
-    final EntryScreen(:data, :currency, :timeZone, :spend, :purchase) = widget;
+    final EntryScreen(:data, :timeZone, :spend, :purchase) = widget;
+    final hasDebts = settings?.hasDebts ?? false;
     final title = purchase == null ? texts.entryTitle : texts.potPurchase;
 
     return EntryBuilder(
@@ -382,6 +383,9 @@ class _EntryScreenState extends State<EntryScreen> {
       title: title,
       chosen: _account,
       builder: (context, shown, account, {required isGone}) {
+        final currency = settings?.currencyOf(account) ?? widget.currency;
+        final showsCode = settings?.showsCode(currency, null) ?? false;
+        final goneText = accountGoneText(texts, settings, currency);
         final now = shown.now;
         final moment = _moment ?? now;
         final isFuture = moment.isAfter(now);
@@ -398,7 +402,11 @@ class _EntryScreenState extends State<EntryScreen> {
                 dayText(context, before, today: dayOf(now)),
               );
         final isOffline = shown.offlineSince != null;
-        final to = isTransfer ? _to ?? firstTo(shown.accounts, account) : null;
+        // Between two currencies it is an exchange.
+        final chosenTo = _to?.isPrimary == account.isPrimary ? _to : null;
+        final to = isTransfer
+            ? chosenTo ?? firstTo(shown.accounts, account)
+            : null;
         final isToGone =
             to != null && shown.accounts.every((other) => other.id != to.id);
         final savings = shown.feed?.savings ?? const <SavingsView>[];
@@ -600,7 +608,9 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             SunBlock(
               child: AmountField(
-                label: texts.entryAmount,
+                label: showsCode
+                    ? currencyLabel(texts.entryAmount, currency)
+                    : texts.entryAmount,
                 controller: _amount,
                 currency: currency,
                 isLarge: true,
@@ -622,16 +632,19 @@ class _EntryScreenState extends State<EntryScreen> {
                     label: isTransfer ? texts.entryFrom : null,
                     accounts: shown.accounts,
                     value: account,
-                    error: isGone ? texts.entryAccountGone : null,
+                    error: isGone ? goneText : null,
                     onChanged: (account) => setState(() => _account = account),
                   ),
                   if (to != null)
                     AccountField(
                       label: texts.entryTo,
-                      accounts: shown.accounts,
+                      accounts: [
+                        for (final other in shown.accounts)
+                          if (other.isPrimary == account.isPrimary) other,
+                      ],
                       value: to,
                       error: isToGone
-                          ? texts.entryAccountGone
+                          ? goneText
                           : to.id == account.id
                           ? texts.entrySameAccount
                           : null,
@@ -708,7 +721,16 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             if (isClosed) const ClosedPeriodNote(),
             if (isTransfer && !isOffline && spend?.to == null)
-              WarningBlock(tone: Tone.info, title: texts.entryTransferNote)
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.entryTransferNote,
+                text:
+                    shown.accounts.any(
+                      (other) => other.isPrimary != account.isPrimary,
+                    )
+                    ? texts.entryBetweenCurrencies
+                    : null,
+              )
             else if (!isTransfer && isOffline)
               OfflineNote(text: texts.entryTransferOnline),
           ],
@@ -790,9 +812,11 @@ List<SavingsView> _potsOn(Account? account, List<SavingsView> savings) => [
 ];
 
 /// Where a transfer from [from] goes without a choice: to the savings, from them
-/// to an everyday account. Null when there is no other account.
+/// to an everyday account. Null when there is no other account in its currency.
 Account? firstTo(List<Account> accounts, Account from) {
-  final others = accounts.where((account) => account.id != from.id);
+  final others = accounts.where(
+    (account) => account.id != from.id && account.isPrimary == from.isPrimary,
+  );
 
   return others.where((account) => account.type != from.type).firstOrNull ??
       others.firstOrNull;
@@ -817,12 +841,15 @@ Future<void> openTransfer(
   // A second quick tap: the screen is open already.
   if (ModalRoute.isCurrentOf(context) == false) return;
 
-  final from = last.type == AccountType.everyday
+  final from = last.isPrimary && last.type == AccountType.everyday
       ? last
       : accounts
-                .where((account) => account.type == AccountType.everyday)
+                .where(
+                  (account) =>
+                      account.isPrimary && account.type == AccountType.everyday,
+                )
                 .firstOrNull ??
-            last;
+            (last.isPrimary ? last : to);
 
   await Navigator.of(context).push(
     MaterialPageRoute<void>(

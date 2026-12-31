@@ -229,6 +229,17 @@ abstract final class ReplicaCodec {
       'expected_date',
       'transaction_id',
     ],
+    Entity.exchanges => const [
+      'id',
+      'from_account',
+      'from_amount',
+      'to_account',
+      'to_amount',
+      'date',
+      'from_tx',
+      'to_tx',
+      'history',
+    ],
   };
 
   static const _dates = {

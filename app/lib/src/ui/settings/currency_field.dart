@@ -10,22 +10,33 @@ import '../amount_field.dart';
 import '../choice_screen.dart';
 import '../in_language.dart';
 import '../labeled_field.dart';
+import '../money_text.dart';
 import '../theme.dart';
 
-/// What a [MainCurrencyField] holds. Its owner disposes it.
-class MainCurrencyChoice {
-  MainCurrencyChoice(this._saved) : _currency = _saved.primaryCurrency;
+/// What a [CurrencyField] holds. Its owner disposes it.
+class CurrencyChoice {
+  CurrencyChoice(this._saved, {this.isSecond = false, this.asksForAll = false})
+    : _currency = isSecond ? _saved.secondCurrency : _saved.primaryCurrency;
 
   final Settings _saved;
 
+  /// Else the main one.
+  final bool isSecond;
+
+  /// Also for the first threshold: no step of the setup asks for it.
+  final bool asksForAll;
+
   Currency? get currency => _currency;
   Currency? _currency;
+  Currency? get _savedCurrency =>
+      isSecond ? _saved.secondCurrency : _saved.primaryCurrency;
+  Money? get _savedThreshold =>
+      isSecond ? _saved.secondThreshold : _saved.threshold;
 
   /// The saved threshold means something else in another currency.
   bool get needsThreshold =>
-      _saved.threshold != null &&
       _currency != null &&
-      _currency != _saved.primaryCurrency;
+      (_savedThreshold == null ? asksForAll : _currency != _savedCurrency);
 
   /// The new one, null when none is needed or it is not filled in.
   Thresholds? get thresholds {
@@ -35,12 +46,16 @@ class MainCurrencyChoice {
 
     return amount == null || amount.minor == 0
         ? null
+        : isSecond
+        ? Thresholds(primary: _saved.threshold!, second: amount)
         : Thresholds(primary: amount);
   }
 
   /// What to fill in, null when nothing.
   String? missing(AppLocalizations texts) => _currency == null
-      ? texts.mainCurrencyMissing
+      ? isSecond
+            ? texts.secondCurrencyMissing
+            : texts.mainCurrencyMissing
       : needsThreshold && thresholds == null
       ? texts.thresholdMissing
       : null;
@@ -50,9 +65,9 @@ class MainCurrencyChoice {
   void dispose() => _threshold.dispose();
 }
 
-/// The main currency, and the threshold when another one needs it.
-class MainCurrencyField extends StatelessWidget {
-  const MainCurrencyField({
+/// One of the two currencies, and the threshold when another one needs it.
+class CurrencyField extends StatelessWidget {
+  const CurrencyField({
     required this.data,
     required this.choice,
     required this.onChanged,
@@ -64,11 +79,12 @@ class MainCurrencyField extends StatelessWidget {
   /// By the field of `UpdateSettings`.
   static Map<String, String> errors(AppLocalizations texts) => {
     'primaryCurrency': texts.mainCurrencyRefused,
+    'secondCurrency': texts.secondCurrencyRefused,
     'thresholds': texts.amountRefused,
   };
 
   final UserData data;
-  final MainCurrencyChoice choice;
+  final CurrencyChoice choice;
 
   /// [choice] has changed.
   final VoidCallback onChanged;
@@ -76,11 +92,18 @@ class MainCurrencyField extends StatelessWidget {
   final VoidCallback onSubmitted;
 
   Future<void> _handleTap(BuildContext context) async {
+    final other = choice.isSecond
+        ? choice._saved.primaryCurrency
+        : choice._saved.secondCurrency;
     final code = await openInLanguage<String>(
       context,
       ChoiceScreen(
-        title: AppLocalizations.of(context).mainCurrency,
-        values: _currencyCodes(context),
+        title: _label(AppLocalizations.of(context)),
+        // The two differ.
+        values: [
+          for (final code in _currencyCodes(context))
+            if (code != other?.code) code,
+        ],
         selected: choice.currency?.code,
         labelOf: currencyName,
         noteOf: _titleOf,
@@ -102,39 +125,49 @@ class MainCurrencyField extends StatelessWidget {
     onChanged();
   }
 
+  String _label(AppLocalizations texts) =>
+      choice.isSecond ? texts.secondCurrency : texts.mainCurrency;
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final currency = choice.currency;
+    final CurrencyChoice(:currency, :isSecond) = choice;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.betweenCards,
       children: [
         StreamBuilder(
-          stream: data.hasAccounts,
+          stream: isSecond ? data.hasSecondAccounts : data.hasAccounts,
           builder: (context, snapshot) {
             // Another one, chosen before the account came, can be changed back.
             final isLocked =
-                snapshot.data == true &&
-                currency == choice._saved.primaryCurrency;
+                snapshot.data == true && currency == choice._savedCurrency;
 
             return LabeledField.choice(
-              label: texts.mainCurrency,
+              label: _label(texts),
               value: currency == null
                   ? texts.choose
                   : currencyName(currency.code),
               hint: isLocked
-                  ? texts.mainCurrencyLocked
+                  ? isSecond
+                        ? texts.secondCurrencyLocked
+                        : texts.mainCurrencyLocked
+                  : isSecond
+                  ? texts.secondCurrencyHint
                   : texts.mainCurrencyHint,
-              error: isLocked ? null : errorOf('primaryCurrency'),
+              error: isLocked
+                  ? null
+                  : errorOf(isSecond ? 'secondCurrency' : 'primaryCurrency'),
               onTap: isLocked ? null : () => _handleTap(context),
             );
           },
         ),
         if (choice.needsThreshold)
           AmountField(
-            label: texts.threshold,
+            label: isSecond
+                ? currencyLabel(texts.secondThreshold, currency!)
+                : texts.threshold,
             controller: choice._threshold,
             currency: currency!,
             error: errorOf('thresholds'),

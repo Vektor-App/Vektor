@@ -131,9 +131,11 @@ class FeedBuilder {
     );
   }
 
+  /// The accounts of the second currency too, after the others: they are in no
+  /// sum, so nothing depends on them [besides].
   static List<BalanceView> _balances(
     UserState state,
-    CanSpendView canSpend,
+    CanSpendView? canSpend,
     DateTime now, {
     required bool isActive,
   }) => [
@@ -147,8 +149,12 @@ class FeedBuilder {
             source: balance.source,
             asOf: balance.asOf,
             holds: balance.holds,
-            besides: _besides(state, account, balance.available, canSpend, now),
+            besides: canSpend == null
+                ? null
+                : _besides(state, account, balance.available, canSpend, now),
           ),
+    if (state.second case final second?)
+      ..._balances(second, null, now, isActive: isActive),
   ];
 
   /// How much more than by the [balance] of [account] "can spend" changes when

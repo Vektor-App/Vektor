@@ -13,6 +13,7 @@ import '../chip_field.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
+import '../feed/feed_builder.dart';
 import '../labeled_field.dart';
 import '../money_text.dart';
 import '../plan/date_field.dart';
@@ -280,7 +281,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       },
                     ),
                   SavingsAccountField(
-                    accounts: shown.accounts,
+                    accounts: shown.planAccounts,
                     value: account,
                     onChanged: (account) => setState(() => _account = account),
                   ),

@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../debts/debt_form_screen.dart';
+import '../exchange/assign_exchange_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../payout/payout_card.dart';
@@ -215,7 +216,21 @@ Future<Assignment?> openDebt(
     ),
   );
 
-  return isSaved == true ? _savedPurpose(subject) : null;
+  return isSaved == true ? _savedOr(subject, const Debt('')) : null;
+}
+
+/// What the other side of an exchange was (UC-21).
+Future<Assignment?> openExchange(
+  BuildContext context,
+  AssignSubject subject,
+) async {
+  final isSaved = await Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AssignExchangeScreen(subject: subject),
+    ),
+  );
+
+  return isSaved == true ? _savedOr(subject, const Exchange('')) : null;
 }
 
 /// The dialog of the payout, with this inflow.
@@ -246,6 +261,17 @@ Future<Assignment?> _savedPurpose(AssignSubject subject) async =>
         .where((other) => other.id == subject.transaction.id)
         .firstOrNull
         ?.assignment;
+
+/// The [chosen] one when another device was first with the queue, which then says
+/// that the transaction was reviewed before.
+Future<Assignment?> _savedOr<T extends Assignment>(
+  AssignSubject subject,
+  T chosen,
+) async {
+  final saved = await _savedPurpose(subject);
+
+  return subject.itemId != null && saved is! T ? chosen : saved;
+}
 
 /// The other side is not known, but its account [other] is.
 Future<Assignment?> openAloneSplit(

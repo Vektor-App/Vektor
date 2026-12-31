@@ -64,7 +64,7 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
           }
 
           final savings = [
-            for (final account in shown.accounts)
+            for (final account in shown.planAccounts)
               if (account.type == AccountType.savings) account,
           ];
           final account = savings

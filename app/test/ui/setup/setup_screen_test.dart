@@ -65,7 +65,7 @@ void main() {
       choose(tester, app, 'Main currency', 'eur', 'EUR €');
 
   bool isOn(WidgetTester tester) =>
-      tester.widget<Switch>(find.byType(Switch)).value;
+      tester.widget<Switch>(find.byType(Switch).first).value;
 
   /// The step without any module.
   Future<void> passModules(AppHarness app, [String language = 'en']) async {

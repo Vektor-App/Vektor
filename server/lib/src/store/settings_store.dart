@@ -1,4 +1,5 @@
 import 'package:postgres/postgres.dart';
+import 'package:vektor_core/vektor_core.dart' show Module;
 
 import 'change_log.dart';
 import 'scoped_db.dart';
@@ -28,6 +29,7 @@ typedef Settings = ({
   int? thresholdSecond,
   bool hasSecondCurrency,
   bool hasDebts,
+  Set<Module> modules,
   String setupStep,
 });
 
@@ -36,7 +38,7 @@ Future<Settings> loadSettings(ScopedDb db) async {
     r'''
     SELECT primary_currency, second_currency, threshold_primary,
       threshold_second, 'secondCurrency' = ANY(modules), setup_step,
-      'debts' = ANY(modules)
+      'debts' = ANY(modules), modules
     FROM users WHERE id = $1::uuid
     ''',
     [db.userId.value],
@@ -51,6 +53,10 @@ Future<Settings> loadSettings(ScopedDb db) async {
     hasSecondCurrency: row[4]! as bool,
     setupStep: row[5]! as String,
     hasDebts: row[6]! as bool,
+    modules: {
+      for (final name in row[7]! as List<Object?>)
+        Module.values.byName(name! as String),
+    },
   );
 }
 

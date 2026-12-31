@@ -9,6 +9,7 @@ import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../day_text.dart';
 import '../entry/moment_field.dart';
+import '../money_text.dart';
 
 /// Where it was, else what it is. [otherAccount] is of the other side of a
 /// transfer, [purpose] of the transfer that the [transaction] is a side of.
@@ -35,11 +36,17 @@ String transactionName(
         final name when transaction.minor < 0 => texts.transferTo(name),
         final name => texts.transferFrom(name),
       },
+      AccountTransaction(assignment: Exchange()) => switch (otherAccount) {
+        null => texts.exchange,
+        final name when transaction.minor < 0 => texts.exchangeTo(name),
+        final name => texts.exchangeFromAccount(name),
+      },
       AccountTransaction(minor: < 0) => texts.entryExpense,
       _ => texts.entryIncome,
     };
 
-/// The account of the other side of a transfer. Null when it is not known.
+/// The account of the other side of a transfer or an exchange. Null when it is
+/// not known.
 String? otherAccountName(
   AccountTransaction transaction,
   List<AccountTransaction> all,
@@ -49,6 +56,18 @@ String? otherAccountName(
 
   return accounts.where((account) => account.id == id).firstOrNull?.name;
 }
+
+/// The name of [account] with an amount in its [currency], and the code of that
+/// when it is the second one (UC-21).
+String accountNameIn(
+  AppLocalizations texts,
+  Account? account,
+  Currency currency,
+) => switch (account) {
+  null => texts.transactionNoAccount,
+  Account(isPrimary: true, :final name) => name,
+  Account(:final name) => currencyLabel(name, currency),
+};
 
 /// The names of the accounts of a transfer with both sides.
 ({String from, String to}) routeOf(
@@ -85,6 +104,7 @@ String? transactionKindText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
+  Exchange() => texts.transactionExchange,
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
@@ -117,6 +137,7 @@ String purposeText(
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
+  Exchange() => texts.transactionExchange,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
   ToSavings(:final from) => switch (from) {

@@ -1,5 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import 'account.dart';
+
 /// The row of `users` in the replica.
 class Settings {
   const Settings({
@@ -9,6 +11,7 @@ class Settings {
     required this.threshold,
     required this.setupStep,
     this.secondCurrency,
+    this.secondThreshold,
     this.modules = const {},
   });
 
@@ -18,6 +21,7 @@ class Settings {
       null => null,
       final code => currencies[code] ?? (throw _notSettings),
     };
+    final secondCurrency = currencies[json['second_currency']];
 
     return Settings(
       language: switch (json['language']) {
@@ -34,7 +38,14 @@ class Settings {
         _ => null,
       },
       setupStep: _byName(SetupStep.values, json['setup_step']),
-      secondCurrency: currencies[json['second_currency']],
+      secondCurrency: secondCurrency,
+      secondThreshold: switch (json['threshold_second']) {
+        final int minor when secondCurrency != null => Money(
+          minor,
+          secondCurrency,
+        ),
+        _ => null,
+      },
       modules: switch (json['modules']) {
         final List<Object?> names => {
           for (final module in Module.values)
@@ -49,19 +60,49 @@ class Settings {
   final Language? language;
   final Currency? primaryCurrency;
 
-  /// Null while the module is off.
+  /// Null until it is chosen. It stays while its module is off, see
+  /// [hasSecondCurrency].
   final Currency? secondCurrency;
+
+  /// The [threshold] in it. Null: nothing in it is large.
+  final Money? secondThreshold;
 
   /// The optional parts of the app that are on (UC-24).
   final Set<Module> modules;
   final String? timeZone;
 
-  /// From this amount a transaction is large.
+  /// From this amount a transaction in the primary currency is large.
   final Money? threshold;
   final SetupStep setupStep;
 
   /// With people outside the app (UC-20).
   bool get hasDebts => modules.contains(Module.debts);
+
+  /// Its accounts and the exchanges (UC-21).
+  bool get hasSecondCurrency =>
+      modules.contains(Module.secondCurrency) && secondCurrency != null;
+
+  /// Null while its module is off.
+  ({Currency currency, Money? threshold})? get second => hasSecondCurrency
+      ? (currency: secondCurrency!, threshold: secondThreshold)
+      : null;
+
+  /// Of the money on [account]. Of an unknown one it is the primary one.
+  Currency? currencyOf(Account? account) =>
+      account?.isPrimary ?? true ? primaryCurrency : secondCurrency;
+
+  /// What is in [currency] is not shown while its module is off (UC-24).
+  bool hides(Currency currency) =>
+      !hasSecondCurrency && currency == secondCurrency;
+
+  /// Whether a transaction in [currency] says which one that is: the primary one
+  /// does so only next to the other one, in an exchange.
+  bool showsCode(Currency currency, Assignment? purpose) =>
+      hasSecondCurrency && (currency == secondCurrency || purpose is Exchange);
+
+  /// The [threshold] for the transactions in [currency].
+  Money? thresholdIn(Currency currency) =>
+      currency == secondCurrency ? secondThreshold : threshold;
 
   /// The step that the setup goes on with. It cannot end without the currency,
   /// the time zone and the threshold.

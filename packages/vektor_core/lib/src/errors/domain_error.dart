@@ -1,3 +1,5 @@
+import '../commands/command.dart';
+
 /// The name of a value is its code on the wire.
 enum DomainErrorCode {
   wrongCredentials,
@@ -57,6 +59,9 @@ class DomainError implements Exception {
   /// [field] is the path of the wrong value, for example `payload.name`.
   DomainError.invalidPayload(String field)
     : this(DomainErrorCode.invalidPayload, {'field': field});
+
+  DomainError.moduleDisabled(Module module)
+    : this(DomainErrorCode.moduleDisabled, {'module': module.name});
 
   final DomainErrorCode code;
   final Map<String, Object?> params;

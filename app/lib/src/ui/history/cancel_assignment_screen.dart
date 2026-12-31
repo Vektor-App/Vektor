@@ -7,11 +7,14 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
+import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../accounts/restore_first.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
+import '../exchange/exchange_builder.dart';
+import '../exchange/exchange_text.dart';
 import '../feed/feed_notes.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
@@ -108,6 +111,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         ),
         PeopleUnexpected() => texts.cancelledPeople,
         Debt() => texts.cancelledDebt,
+        Exchange() => texts.cancelledExchange,
         _ => null,
       },
     ].join(' ');
@@ -115,19 +119,28 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: widget.data.allAccounts,
-    builder: (_, accounts) => PayoutDataBuilder(
-      data: widget.data,
-      timeZone: widget.timeZone,
-      builder: (context, live) => _build(context, _sent ?? live, accounts.data),
+    stream: widget.data.settings,
+    builder: (_, settings) => StreamBuilder(
+      stream: widget.data.allAccounts,
+      builder: (_, accounts) => PayoutDataBuilder(
+        data: widget.data,
+        timeZone: widget.timeZone,
+        builder: (context, live) =>
+            _build(context, settings.data, _sent ?? live, accounts.data),
+      ),
     ),
   );
 
-  Widget _build(BuildContext context, PayoutData? data, List<Account>? all) {
+  Widget _build(
+    BuildContext context,
+    Settings? settings,
+    PayoutData? data,
+    List<Account>? all,
+  ) {
     final texts = AppLocalizations.of(context);
     final CancelAssignmentScreen(:currency, :timeZone, :assignment) = widget;
 
-    if (data == null) {
+    if (settings == null || data == null) {
       return ScreenLayout(
         header: BackHeader(title: texts.assignCancelTitle),
         children: [AppCard(child: Text(texts.devicesLoading))],
@@ -135,9 +148,13 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     }
 
     final PayoutData(:shown, :transactions, :transfers) = data;
-    final transaction = transactions
-        .where((other) => other.id == widget.transaction.id)
-        .firstOrNull;
+    // Its account is in the second currency, and the module is off.
+    final isHidden = settings.hides(currency);
+    final transaction = isHidden
+        ? widget.transaction
+        : transactions
+              .where((other) => other.id == widget.transaction.id)
+              .firstOrNull;
     if (transaction == null) {
       return TransactionGone(title: texts.assignCancelTitle);
     }
@@ -145,7 +162,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final now =
         transferOf(transfers, transaction)?.assignment ??
         transaction.assignment;
-    if (jsonEncode(now?.toJson()) != jsonEncode(assignment.toJson())) {
+    if (!isHidden &&
+        jsonEncode(now?.toJson()) != jsonEncode(assignment.toJson())) {
       final isCancelled = _wasSent && (now == null || now is OwnTransfer);
       final changed = _whatChanged(context, data);
 
@@ -189,41 +207,58 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final isPaid = hasPaidClosed(data, assignment);
     final payer = archivedPayer(transaction, shown.feed, accounts);
     final isDebtOff = assignment is Debt && !data.debts.isOn;
+    final isExchange = assignment is Exchange;
+    final isExchangeOff = isExchange && !settings.hasSecondCurrency;
+    final isOff = isDebtOff || isExchangeOff || isHidden;
+    // The module is on, and that side waits as a possible duplicate.
+    final isSideHidden = isExchange && !isOff && otherSide == null;
     final summary = TransactionSummary(
       transaction: transaction,
       accountName: accountName(texts, accounts, transaction.accountId),
       otherAccount: otherAccountName(transaction, sides, accounts),
       purpose: assignment,
       currency: currency,
+      showsCode: settings.showsCode(currency, assignment),
       now: shown.now,
       timeZone: timeZone,
     );
 
     return CommandForm(
       data: widget.data,
-      command: isUsed || isPaid || payer != null
+      command: isUsed || isPaid || payer != null || isSideHidden
           ? null
           : (id) => Unassign(
               id,
               transactionId: transaction.id,
               assignment: assignment,
             ),
-      missing: isDebtOff
-          ? texts.moduleOff(texts.debts)
+      missing: isOff
+          ? texts.moduleOff(isDebtOff ? texts.debts : texts.secondCurrency)
           : isUsed
           ? texts.savingsUsedFirst
           : isPaid
           ? texts.assignClosed
           : payer != null
           ? texts.paidArchived
+          : isSideHidden
+          ? texts.transferLocked
           : null,
-      moduleOff: isDebtOff
-          ? [
+      moduleOff: !isOff
+          ? null
+          : [
               if (shown.offlineSince != null) OfflineMark(shown: shown),
-              summary,
-              ModuleOffBlock(data: widget.data, title: texts.debtModuleOff),
-            ]
-          : null,
+              if (isHidden)
+                SecondCurrencyOff(data: widget.data)
+              else ...[
+                summary,
+                ModuleOffBlock(
+                  data: widget.data,
+                  title: isDebtOff
+                      ? texts.debtModuleOff
+                      : texts.exchangeModuleOff,
+                ),
+              ],
+            ],
       send: (command) => _send(command, data),
       header: (_) => BackHeader(title: texts.assignCancelTitle),
       label: texts.byRuleUndo,
@@ -266,6 +301,8 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             account: payer,
             isOffline: shown.offlineSince != null,
           )
+        else if (isSideHidden)
+          ExchangeSideHidden(data: widget.data)
         else ...[
           BalanceEffect(
             shown: shown,
@@ -279,7 +316,9 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           if (effect.correctsReserve)
             const ClosedPeriodNote(correctsReserve: true),
           Text(
-            otherSide == null
+            isExchange
+                ? texts.exchangeUndoText
+                : otherSide == null
                 ? texts.assignCancelStays
                 : texts.assignCancelTransfer,
           ),

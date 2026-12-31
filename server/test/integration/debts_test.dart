@@ -570,7 +570,9 @@ void main() {
       ('deleteDebtRecord', {'recordId': record}),
       ('restoreArchived', {'kind': 'counterparty', 'id': anna.robin}),
     ]) {
-      await refused(() => anna.command(type, payload), 'moduleDisabled');
+      await refused(() => anna.command(type, payload), 'moduleDisabled', {
+        'module': 'debts',
+      });
     }
 
     // Back as it was (AC-46 has the rest).
@@ -670,6 +672,7 @@ void main() {
             'assignment': assignment,
           }),
           'moduleDisabled',
+          {'module': 'debts'},
         );
       }
       // Any other one is as always.
@@ -712,6 +715,7 @@ void main() {
       await refused(
         () => anna.command('recordDebt', payload),
         'moduleDisabled',
+        {'module': 'debts'},
       );
 
       server.clock.advance(const Duration(minutes: 5));
@@ -729,7 +733,7 @@ void main() {
         () => anna.command('recordDebt', payload),
         ["UPDATE users SET modules = '{}'"],
       );
-      expect(late, isError(422, 'moduleDisabled'));
+      expect(late, isError(422, 'moduleDisabled', {'module': 'debts'}));
     });
 
     test('a closed period and the reserve stay as they are', () async {

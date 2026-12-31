@@ -69,14 +69,14 @@ class AccountTransaction {
       };
 
   /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A
-  /// shared expense and an exchange have records of their own, a payout keeps
-  /// its inflow.
+  /// shared expense has a record of its own, a payout keeps its inflow.
   bool canBeDeleted(Assignment? purpose) => switch (purpose ?? assignment) {
-    Payout() || Shared() || Exchange() || Settlement() => false,
+    Payout() || Shared() || Settlement() => false,
     _ => true,
   };
 
-  /// What `EditTransaction` can change. The [otherSide] is that of a transfer.
+  /// What `EditTransaction` can change. The [otherSide] is that of a transfer or
+  /// an exchange.
   Correctable correctable(AccountTransaction? otherSide, Assignment? purpose) {
     final sides = [this, ?otherSide];
     final assignment = purpose ?? this.assignment;
@@ -107,12 +107,19 @@ class AccountTransaction {
         : Correctable.amount;
   }
 
-  /// Null also when it is no transfer.
-  AccountTransaction? otherSideIn(List<AccountTransaction> all) => !isTransfer
-      ? null
-      : all
-            .where((other) => other.transferId == transferId && other.id != id)
-            .firstOrNull;
+  /// Of a transfer or of an exchange. Null also when it is neither.
+  AccountTransaction? otherSideIn(List<AccountTransaction> all) {
+    final assignment = this.assignment;
+    bool isOther(AccountTransaction other) =>
+        switch ((assignment, other.assignment)) {
+          _ when isTransfer => other.transferId == transferId,
+          (Exchange(:final exchangeId), Exchange(exchangeId: final of)) =>
+            of == exchangeId,
+          _ => false,
+        };
+
+    return all.where((other) => other.id != id && isOther(other)).firstOrNull;
+  }
 }
 
 /// A row that is in no list, but says something about another one.

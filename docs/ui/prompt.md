@@ -58,7 +58,7 @@ All rows of the Screens table in `docs/ui.md`, one artboard per "screen — stat
 
 ## Content
 
-- Invented data only, the same person throughout: payouts on the 15th, usual 2,800 and cautious 2,400; today March 3; accounts Everyday card, Cash, Savings account; goals Summer trip (1,200 by Jul 1) and Laptop (900, as early as possible); cushion 3,000. No currency sign, no real banks or shops.
+- Invented data only, the same person throughout: payouts on the 15th, usual 2,800 and cautious 2,400; today March 3; accounts Everyday card, Cash, Savings account; goals Summer trip (1,200 by Jul 1) and Laptop (900, as early as possible); cushion 3,000. No currency sign; with the second currency on, its code stands in the labels ("Amount, CZK"), see `docs/ui.md`. No real banks or shops.
 - Numbers follow the formulas of `docs/spec.md` (UC-7, UC-8) and agree between screens.
 - Error and empty-state texts are taken word for word from `docs/spec.md`.
 - Interface language of the mock-ups: English. Leave room for Russian, which runs about 20–30% longer: labels may wrap to two lines, buttons must not clip.

@@ -2,21 +2,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../module_switch.dart';
 import '../refusal_block.dart';
 import '../single_action.dart';
 import '../theme.dart';
+import 'currency_screen.dart';
 
 /// The optional parts of the app. A tap turns one on or off at once (UC-24).
 class ModulesCard extends StatefulWidget {
-  const ModulesCard({required this.data, required this.modules, super.key});
+  const ModulesCard({required this.data, required this.settings, super.key});
 
   final UserData data;
 
-  /// Those that are on.
-  final Set<Module> modules;
+  final Settings settings;
 
   @override
   State<ModulesCard> createState() => _ModulesCardState();
@@ -24,35 +25,50 @@ class ModulesCard extends StatefulWidget {
 
 class _ModulesCardState extends State<ModulesCard> with SingleAction {
   /// What the last tap was for.
-  bool? _wanted;
+  ({Module module, bool isOn})? _wanted;
 
   void _handleChanged(Module module, {required bool isOn}) {
-    final ModulesCard(:data, :modules) = widget;
-    final command = UpdateSettings(
-      data.newCommandId(),
-      modules: {
-        for (final other in modules)
-          if (other != module) other,
-        if (isOn) module,
-      },
-    );
+    final data = widget.data;
+    final wanted = (module: module, isOn: isOn);
+    // Only this one: another device can have changed the others.
+    final command = UpdateSettings(data.newCommandId(), module: wanted);
 
-    _wanted = isOn;
+    _wanted = wanted;
     start(() => data.submit(command));
+  }
+
+  void _handleSecondCurrency(bool isOn) {
+    final ModulesCard(:data, :settings) = widget;
+
+    // The module is nothing without the currency.
+    if (isOn && settings.secondCurrency == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              CurrencyScreen(data: data, settings: settings, isSecond: true),
+        ),
+      );
+    } else {
+      _handleChanged(Module.secondCurrency, isOn: isOn);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
-    final isOn = widget.modules.contains(Module.debts);
+    final settings = widget.settings;
+    final isDone = switch (_wanted) {
+      null => false,
+      (:final module, :final isOn) => settings.modules.contains(module) == isOn,
+    };
 
     return buildAction(
       ({required isRunning, required isEdited, required error}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.betweenCards,
         children: [
-          if (error != null && isOn != _wanted) RefusalBlock(code: error.code),
+          if (error != null && !isDone) RefusalBlock(code: error.code),
           AppCard(
             hasRows: true,
             child: Column(
@@ -86,10 +102,16 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                 ModuleSwitch(
                   title: texts.debts,
                   text: texts.modulesDebtsText,
-                  value: isOn,
+                  value: settings.hasDebts,
                   onChanged: isRunning
                       ? null
                       : (isOn) => _handleChanged(Module.debts, isOn: isOn),
+                ),
+                ModuleSwitch(
+                  title: texts.secondCurrency,
+                  text: texts.modulesSecondCurrencyText,
+                  value: settings.hasSecondCurrency,
+                  onChanged: isRunning ? null : _handleSecondCurrency,
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(

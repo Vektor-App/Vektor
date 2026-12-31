@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/ui/import/statement_screen.dart';
 import 'package:vektor_app/src/ui/notifications/connect_screen.dart';
+import 'package:vektor_app/src/ui/notifications/source_screen.dart';
 import 'package:vektor_app/src/ui/notifications/sources_screen.dart';
 import 'package:vektor_app/src/ui/templates/rerun_screen.dart';
 import 'package:vektor_app/testing.dart';
@@ -93,6 +94,35 @@ void main() {
     // It is read on another phone.
     expect(find.text('Far bank'), findsNothing);
     expect(find.text('Each phone has its own list of apps.'), findsOneWidget);
+  });
+
+  testApp('S-25b: AC-133: the account that is hidden is not named', (
+    tester,
+    app,
+  ) async {
+    app.notifications = granted();
+    app.server
+      ..turnOnSecond()
+      ..addAccount('Card')
+      ..turnOffSecond()
+      ..addSource(
+        _bank,
+        deviceId: app.storage.deviceId,
+        appLabel: 'My bank',
+        accountId: app.server.addAccount('Crowns', isSecond: true),
+      );
+    await openSources(app);
+    await app.waitFor(find.text('Second currency, no template yet'));
+    const recorded = 'Its notifications are still recorded.';
+    expect(find.textContaining(recorded), findsOneWidget);
+    expect(find.textContaining('Crowns'), findsNothing);
+    expect(find.textContaining('Not bound'), findsNothing);
+
+    await app.tap(find.text('My bank'));
+    await app.waitFor(find.byType(SourceScreen));
+    await app.settle();
+    expect(find.textContaining(recorded), findsOneWidget);
+    expect(find.textContaining('Crowns'), findsNothing);
   });
 
   testApp('the last notification and what was not kept are shown', (

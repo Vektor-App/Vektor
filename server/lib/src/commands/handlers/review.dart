@@ -4,7 +4,6 @@ import '../../ledger/assignment_service.dart';
 import '../../ledger/duplicate_service.dart';
 import '../../store/ledger_store.dart';
 import '../../store/scoped_db.dart';
-import '../../store/settings_store.dart';
 import '../command_handler.dart';
 
 class ReviewHandler implements CommandHandler {
@@ -46,12 +45,10 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    // Only `RecordDebt` makes one.
-    if (assignment is Debt) {
+    // Only `RecordDebt` and `RecordExchange` make one.
+    if (assignment is Debt || assignment is Exchange) {
       throw DomainError.invalidPayload('payload.assignment');
     }
-
-    await _checkModule(db, await findAssignment(db, id));
 
     // An app without transfers offers only these for one that waits.
     final isOfOldApp =
@@ -91,24 +88,17 @@ class ReviewHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    await _checkModule(db, old);
+    await AssignmentService.checkModule(db, old);
 
     if (!AssignmentService.canChange(old) ||
-        await AssignmentService.isDebtInArchive(db, id, old)) {
+        await AssignmentService.isDebtInArchive(db, id, old) ||
+        await AssignmentService.isExchangeInArchive(db, old)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 
     await _assignments.unassign(db, id);
 
     return null;
-  }
-
-  /// The record of a debt would be deleted, and nobody sees it while the module
-  /// is off (UC-24).
-  static Future<void> _checkModule(ScopedDb db, Assignment? was) async {
-    if (was is Debt && !(await loadSettings(db)).hasDebts) {
-      throw const DomainError(DomainErrorCode.moduleDisabled);
-    }
   }
 
   Future<Object?> _cancelWithdrawal(

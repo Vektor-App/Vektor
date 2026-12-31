@@ -562,7 +562,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Main flow:**
   1. Creates accounts in the second currency, with balances, transactions, notifications and import — like regular accounts. The large-transaction threshold in the second currency applies to them (UC-2).
   2. These accounts are not part of the feed, forecast or "can spend" of the primary currency and are not converted by rate. They are shown in a separate block.
-  3. An exchange is one event of two sides: X (the real amount) is debited from account A, Y (the real amount) is credited to account B. The rate Y/X is remembered at the moment of the exchange as the exact pair of amounts X and Y and does not change afterwards; it is rounded only on display.
+  3. An exchange is one event of two sides: X (the real amount) is debited from account A, Y (the real amount) is credited to account B. The rate Y/X is remembered at the moment of the exchange as the exact pair of amounts X and Y and does not change afterwards; it is rounded only on display, where it is always how much of the smaller currency one unit of the larger one is (never below 1), in both directions.
      - An exchange is created manually or during review (UC-14): the debit and the credit are merged into one event.
      - If only one side is visible, the user enters the second amount and account.
   4. For the primary currency:

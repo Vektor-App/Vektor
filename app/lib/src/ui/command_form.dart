@@ -482,7 +482,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           if (finalRefusal != null)
             SeenWhole(child: finalRefusal)
           else if (code != null && !isCorrected && _refusedField(error) == null)
-            RefusalBlock(code: code, unavailableText: unconfirmedText)
+            RefusalBlock(
+              code: code,
+              params: error!.params,
+              unavailableText: unconfirmedText,
+            )
           // Why the fields are still locked.
           else if (isReconnected && unconfirmedText != null)
             WarningBlock(tone: Tone.warn, title: unconfirmedText),

@@ -124,7 +124,7 @@ void main() {
     // The server knows it before this device.
     app.server.commandRefusal = ('moduleDisabled', const {});
     await app.submit();
-    await app.waitFor(find.text('The module “Debts” is off'));
+    await app.waitFor(find.text('This module is off'));
     expect(
       find.text(
         'It was turned off on another device. '

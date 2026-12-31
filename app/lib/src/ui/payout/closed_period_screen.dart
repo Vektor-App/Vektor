@@ -10,6 +10,8 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../exchange/exchange_builder.dart';
+import '../exchange/exchange_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
@@ -165,7 +167,19 @@ class ClosedPeriodScreen extends StatelessWidget {
             ],
           ),
         ),
-        ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
+        ExchangesDataBuilder(
+          data: data,
+          timeZone: timeZone,
+          builder: (_, exchanges) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.betweenCards,
+            children: [
+              if (exchanges != null && exchanges.hasAny(fact.isIn))
+                ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
+              ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -296,21 +310,21 @@ class _Fact {
   final Period _period;
   final Currency currency;
 
-  bool _isIn(LocalDate day) =>
+  bool isIn(LocalDate day) =>
       day.compareTo(_period.start) >= 0 && day.compareTo(_period.end!) < 0;
 
   late final Money _zero = Money(0, currency);
 
   late final List<AccountTransaction> _transactions = [
     for (final transaction in _shown.transactions)
-      if (_isIn(transaction.occurredOn)) transaction,
+      if (isIn(transaction.occurredOn)) transaction,
   ];
 
   late final Map<SavingsTarget, Money> _deposits = depositsOf(
     _shown.transfers,
     {for (final side in _shown.transactions) side.id: side},
     _zero,
-    _isIn,
+    isIn,
   );
 
   late final Money everyday = everydayOf(

@@ -233,6 +233,58 @@ void main() {
     expect(await stored(), ['EUR', 'USD', 7, 8]);
   });
 
+  test('one module is turned without the others', () async {
+    Future<Object?> modules() async =>
+        (await server.rows('SELECT modules FROM users')).single.single;
+    Map<String, Object?> turn(String name, {required bool isOn}) => {
+      'module': {'name': name, 'isOn': isOn},
+    };
+    await save({
+      'modules': ['debts'],
+    });
+
+    await save(turn('secondCurrency', isOn: true));
+    // Twice is the same as once.
+    await save(turn('secondCurrency', isOn: true));
+    expect(await modules(), unorderedEquals(['debts', 'secondCurrency']));
+
+    // Together with the currency, which needs the module.
+    await save(turn('secondCurrency', isOn: false));
+    await save({
+      ...turn('secondCurrency', isOn: true),
+      'primaryCurrency': 'EUR',
+      'secondCurrency': 'USD',
+    });
+    await save(turn('debts', isOn: false));
+    await save(turn('debts', isOn: false));
+    expect(await modules(), ['secondCurrency']);
+
+    await refuses({
+      ...turn('debts', isOn: true),
+      'modules': <String>[],
+    }, 'module');
+  });
+
+  test('two devices turn different modules at once, both stay', () async {
+    await save({
+      'modules': ['debts'],
+    });
+
+    for (final isOn in [true, false]) {
+      await Future.wait([
+        save({
+          'module': {'name': 'secondCurrency', 'isOn': isOn},
+        }),
+        save({
+          'module': {'name': 'debts', 'isOn': !isOn},
+        }),
+      ]);
+      expect((await server.rows('SELECT modules FROM users')).single.single, [
+        isOn ? 'secondCurrency' : 'debts',
+      ]);
+    }
+  });
+
   test('the step of the setup never goes back', () async {
     Future<Object?> step() async =>
         (await server.rows('SELECT setup_step, language FROM users')).single;

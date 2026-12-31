@@ -30,6 +30,7 @@ class UserState {
     required this.currency,
     required this.timeZone,
     this.accounts = const [],
+    this.second,
     this.snapshots = const [],
     this.transactions = const [],
     this.transfers = const [],
@@ -57,6 +58,10 @@ class UserState {
   /// Those in [currency], with their snapshots and transactions: the second
   /// currency is not in the feed (UC-21).
   final List<Account> accounts;
+
+  /// The accounts of the second currency on their own, only for their balances.
+  /// Null while its module is off.
+  final UserState? second;
 
   /// In the order in which they were recorded.
   final List<BalanceSnapshot> snapshots;
@@ -550,6 +555,7 @@ class UserState {
     currency: currency,
     timeZone: timeZone,
     accounts: accounts ?? this.accounts,
+    second: second,
     snapshots: snapshots,
     transactions: transactions ?? this.transactions,
     transfers: transfers,

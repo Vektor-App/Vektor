@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/debt.dart';
+import '../../local/exchange.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
@@ -21,6 +22,9 @@ import '../debts/debts_builder.dart';
 import '../done_message.dart';
 import '../entry.dart';
 import '../entry/moment_field.dart';
+import '../exchange/exchange_builder.dart';
+import '../exchange/exchange_form_screen.dart';
+import '../exchange/exchange_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
 import '../module_off_block.dart';
@@ -59,7 +63,7 @@ class TransactionScreen extends StatelessWidget {
 
   final UserData data;
 
-  /// Of the account.
+  /// The primary one.
   final Currency currency;
 
   /// Of the user.
@@ -74,15 +78,24 @@ class TransactionScreen extends StatelessWidget {
     BuildContext context,
     AccountTransaction transaction,
     AccountTransaction? otherSide,
+    Currency currency,
   ) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => EditTransactionScreen(
-        data: data,
-        currency: currency,
-        timeZone: timeZone,
-        transaction: transaction,
-        otherSide: otherSide,
-      ),
+      builder: (_) => switch (transaction.assignment) {
+        // Both amounts are needed (UC-21).
+        Exchange(:final exchangeId) => ExchangeFormScreen(
+          data: data,
+          timeZone: timeZone,
+          exchangeId: exchangeId,
+        ),
+        _ => EditTransactionScreen(
+          data: data,
+          currency: currency,
+          timeZone: timeZone,
+          transaction: transaction,
+          otherSide: otherSide,
+        ),
+      },
     ),
   );
 
@@ -90,6 +103,7 @@ class TransactionScreen extends StatelessWidget {
     BuildContext context,
     AccountTransaction transaction,
     AccountTransaction? otherSide,
+    Currency currency,
   ) async {
     final texts = AppLocalizations.of(context);
     final isDeleted = await Navigator.of(context).push(
@@ -121,7 +135,10 @@ class TransactionScreen extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ExchangesDataBuilder(data: data, timeZone: timeZone, builder: _build);
+
+  Widget _build(BuildContext context, ExchangesData? exchanges) {
     final texts = AppLocalizations.of(context);
 
     return StreamBuilder(
@@ -146,16 +163,33 @@ class TransactionScreen extends StatelessWidget {
                       .firstOrNull;
 
                   if (transaction == null) {
-                    return TransactionGone(title: texts.entryTransaction);
+                    return StreamBuilder(
+                      stream: data.hiddenTransactions,
+                      builder: (_, hidden) => hidden.data?.contains(id) ?? true
+                          ? ScreenLayout(
+                              header: BackHeader(title: texts.entryTransaction),
+                              children: [
+                                if (hidden.hasData)
+                                  SecondCurrencyOff(data: data)
+                                else
+                                  AppCard(child: Text(texts.devicesLoading)),
+                              ],
+                            )
+                          : TransactionGone(title: texts.entryTransaction),
+                    );
                   }
 
-                  if (transaction.assignment is Debt && debts == null) {
+                  if (exchanges == null ||
+                      transaction.assignment is Debt && debts == null) {
                     return ScreenLayout(
                       header: BackHeader(title: texts.entryTransaction),
                       children: [AppCard(child: Text(texts.devicesLoading))],
                     );
                   }
 
+                  final currency = exchanges.settings.currencyOf(
+                    exchanges.account(transaction.accountId),
+                  )!;
                   final debt = debts?.linkedTo(id);
 
                   final otherSide = transaction.otherSideIn(all);
@@ -218,6 +252,21 @@ class TransactionScreen extends StatelessWidget {
                       isDebt && debt != null && debt.person.isArchived
                       ? debt.person
                       : null;
+                  final exchange = switch (transaction.assignment) {
+                    Exchange(:final exchangeId) => exchanges.record(exchangeId),
+                    _ => null,
+                  };
+                  final isExchange = transaction.assignment is Exchange;
+                  // Nothing is changed before both sides are there.
+                  final isSideHidden = isExchange && otherSide == null;
+                  final isExchangeInArchive =
+                      isExchange &&
+                      [transaction, ?otherSide].any(
+                        (side) => shown.accounts.every(
+                          (account) => account.id != side.accountId,
+                        ),
+                      );
+                  final isOff = isDebtOff || isSideHidden;
                   final sidesAreHeld =
                       transaction.isHold || (otherSide?.isHold ?? false);
                   final isOpenPayout =
@@ -251,23 +300,32 @@ class TransactionScreen extends StatelessWidget {
                     actions: [
                       if (correctable != Correctable.nothing &&
                           !isClosed &&
+                          !isSideHidden &&
                           (!isPayout || isOpenPayout))
                         MainButton(
                           label: isPayout
                               ? texts.payoutCorrect
                               : texts.transactionEdit,
-                          onPressed: () =>
-                              _handleEdit(context, transaction, otherSide),
+                          onPressed: () => _handleEdit(
+                            context,
+                            transaction,
+                            otherSide,
+                            currency,
+                          ),
                         ),
                       if (isOpenPayout)
                         SecondaryButton(
                           label: texts.payoutReplace,
                           onPressed: () => _handleReplace(context),
                         ),
-                      if (canBeDeleted && !isClosed)
+                      if (canBeDeleted && !isClosed && !isSideHidden)
                         TextButton(
-                          onPressed: () =>
-                              _handleDelete(context, transaction, otherSide),
+                          onPressed: () => _handleDelete(
+                            context,
+                            transaction,
+                            otherSide,
+                            currency,
+                          ),
                           style: controlStyle(scheme, content: scheme.error),
                           child: Text(texts.deleteAction),
                         ),
@@ -284,6 +342,10 @@ class TransactionScreen extends StatelessWidget {
                         otherAccount: otherAccount,
                         purpose: purpose,
                         currency: currency,
+                        showsCode: exchanges.settings.showsCode(
+                          currency,
+                          purpose ?? transaction.assignment,
+                        ),
                         now: shown.now,
                         timeZone: timeZone,
                       ),
@@ -324,8 +386,11 @@ class TransactionScreen extends StatelessWidget {
                         accounts: accounts,
                         now: shown.now,
                       ),
+                      if (exchange != null && !isSideHidden)
+                        _ExchangeCard(amounts: exchanges.amountsOf(exchange)),
                       if (isDebtOff)
                         ModuleOffBlock(data: data, title: texts.debtModuleOff),
+                      if (isSideHidden) ExchangeSideHidden(data: data),
                       JoinedRecords(
                         key: const ValueKey('joined'),
                         data: data,
@@ -370,7 +435,7 @@ class TransactionScreen extends StatelessWidget {
                                   toId: transaction.accountId,
                                 ),
                         ),
-                      if (debit != null && !isDebtOff)
+                      if (debit != null && !isOff)
                         TakenCard(
                           data: data,
                           currency: currency,
@@ -385,7 +450,7 @@ class TransactionScreen extends StatelessWidget {
                           shown: shown,
                           all: all,
                         ),
-                      if (!isDebtOff)
+                      if (!isOff)
                         _ByRule(
                           data: data,
                           transaction: transaction,
@@ -409,11 +474,15 @@ class TransactionScreen extends StatelessWidget {
                       if (transfers.hasData &&
                           !isClosed &&
                           payer == null &&
-                          !isDebtOff)
+                          !isOff)
                         _ChangePurpose(
                           data: data,
-                          subject: (items, {required hasDebts}) =>
-                              AssignSubject(
+                          subject:
+                              (
+                                items, {
+                                required hasDebts,
+                                required hasSecond,
+                              }) => AssignSubject(
                                 data: data,
                                 currency: currency,
                                 timeZone: timeZone,
@@ -423,12 +492,13 @@ class TransactionScreen extends StatelessWidget {
                                 items: items,
                                 shown: shown,
                                 hasDebts: hasDebts,
+                                hasSecond: hasSecond,
                                 debt: debt,
                                 itemId: waitingItem?.id,
                               ),
                           isOffline: shown.offlineSince != null,
                         ),
-                      if (transfers.hasData && !isDebtOff)
+                      if (transfers.hasData && !isOff)
                         BackToReview(
                           key: const ValueKey('review'),
                           data: data,
@@ -445,6 +515,7 @@ class TransactionScreen extends StatelessWidget {
                               !isClosed &&
                               payer == null &&
                               !isDebtInArchive &&
+                              !isExchangeInArchive &&
                               archivedPerson == null &&
                               canUndoReview(transaction, transfer) &&
                               (wasInReview ||
@@ -459,6 +530,11 @@ class TransactionScreen extends StatelessWidget {
                         WarningBlock(
                           tone: Tone.info,
                           title: texts.debtInArchive,
+                        ),
+                      if (isExchangeInArchive && !isSideHidden)
+                        WarningBlock(
+                          tone: Tone.info,
+                          title: texts.exchangeInArchive,
                         ),
                       if (archivedPerson case Counterparty(
                         :final id,
@@ -480,13 +556,17 @@ class TransactionScreen extends StatelessWidget {
                         if (shown.offlineSince != null)
                           ButtonNote(texts.connectionNeeded),
                       ],
-                      if (lock case (final title, final text))
+                      if (lock case (final title, final text)
+                          when !isSideHidden)
                         WarningBlock(tone: Tone.info, title: title, text: text),
                       StreamBuilder(
                         stream: data.transactionChanges,
                         builder: (_, changes) => _History(
                           transaction: transaction,
                           changes: changesOf(changes.data ?? const [], id),
+                          rates: isSideHidden
+                              ? const []
+                              : exchange?.changes ?? const [],
                           accounts: accounts,
                           now: shown.now,
                           timeZone: timeZone,
@@ -515,7 +595,11 @@ class _ChangePurpose extends StatelessWidget {
   final UserData data;
 
   /// With the items of the plan.
-  final AssignSubject Function(List<PlanItem> items, {required bool hasDebts})
+  final AssignSubject Function(
+    List<PlanItem> items, {
+    required bool hasDebts,
+    required bool hasSecond,
+  })
   subject;
   final bool isOffline;
 
@@ -529,6 +613,7 @@ class _ChangePurpose extends StatelessWidget {
         final subject = this.subject(
           items.data ?? const [],
           hasDebts: settings.data?.hasDebts ?? false,
+          hasSecond: settings.data?.hasSecondCurrency ?? false,
         );
 
         return !subject.canChange
@@ -725,6 +810,39 @@ class _Facts extends StatelessWidget {
   }
 }
 
+/// Both real amounts and the rate that they make.
+class _ExchangeCard extends StatelessWidget {
+  const _ExchangeCard({required this.amounts});
+
+  final ExchangeAmounts amounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final style = Theme.of(context).textTheme.bodyLarge!;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.betweenCards,
+        children: [
+          for (final (label, amount) in [
+            (texts.exchangeGave, amounts.from),
+            (texts.exchangeReceived, amounts.to),
+          ])
+            AmountLine(
+              label: currencyLabel(label, amount.currency),
+              amount: amount,
+              style: style,
+              amountStyle: style.copyWith(fontWeight: FontWeight.w700),
+            ),
+          RateLine(amounts: amounts),
+        ],
+      ),
+    );
+  }
+}
+
 /// Where the money of a credit to the savings is from.
 class _Origin extends StatelessWidget {
   const _Origin({
@@ -784,6 +902,7 @@ class _History extends StatelessWidget {
   const _History({
     required this.transaction,
     required this.changes,
+    required this.rates,
     required this.accounts,
     required this.now,
     required this.timeZone,
@@ -793,6 +912,9 @@ class _History extends StatelessWidget {
 
   /// The last one first.
   final List<TransactionChange> changes;
+
+  /// Of its exchange, the last one first.
+  final List<ExchangeChange> rates;
   final List<Account> accounts;
 
   /// On the clocks of [timeZone].
@@ -804,6 +926,15 @@ class _History extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     String moment(DateTime at) =>
         dayAndTimeText(texts, inTimeZone(at, timeZone), now);
+
+    RoadEvent rateEvent(
+      DateTime at,
+      ({String was, String became, String? unit}) change,
+    ) => RoadEvent(
+      title: [texts.exchangeRateChanged, ?change.unit].join(', '),
+      time: moment(at),
+      change: (was: change.was, became: change.became),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -821,6 +952,9 @@ class _History extends StatelessWidget {
         ),
         HistoryRoad(
           events: [
+            // Each comes with a change of an amount, here or on the other side.
+            for (final (:at, :was, :became) in rates)
+              rateEvent(at, rateChange(context, was, became)),
             for (final event in changes)
               switch (event) {
                 AmountChange(:final at, :final was, :final became) => RoadEvent(

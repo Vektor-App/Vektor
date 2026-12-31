@@ -7577,7 +7577,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.';
+      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.';
 
   @override
   String moduleOff(String module) {
@@ -7593,4 +7593,261 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupModulesText => 'You can also turn it on later in settings.';
+
+  @override
+  String get secondCurrency => 'Second currency';
+
+  @override
+  String get secondCurrencyMissing => 'Choose the second currency.';
+
+  @override
+  String get secondCurrencyRefused =>
+      'There is already an account in the second currency, so it stays as it was.';
+
+  @override
+  String get secondCurrencyLocked =>
+      'It cannot be changed: there is already an account in it.';
+
+  @override
+  String get secondCurrencyHint =>
+      'Its accounts are kept apart and never converted. It cannot be changed after the first account in it.';
+
+  @override
+  String get secondCurrencyFixed => 'there is already an account in it';
+
+  @override
+  String get secondThreshold => 'Large in the second currency';
+
+  @override
+  String get modulesSecondCurrencyText => 'Separate accounts and exchange';
+
+  @override
+  String get moduleOffRefusal => 'This module is off';
+
+  @override
+  String get exchange => 'Exchange';
+
+  @override
+  String get exchangeEdit => 'Edit the exchange';
+
+  @override
+  String get exchangeGave => 'I gave';
+
+  @override
+  String get exchangeReceived => 'I received';
+
+  @override
+  String get exchangeIsInto => 'Into the second currency';
+
+  @override
+  String get exchangeIsFrom => 'From the second currency';
+
+  @override
+  String get exchangeReceivedOn => 'Received on';
+
+  @override
+  String get exchangeAmountReceived => 'Amount received';
+
+  @override
+  String get exchangeGivenFrom => 'Given from';
+
+  @override
+  String get exchangeAmountGiven => 'Amount given';
+
+  @override
+  String get exchangeNotRecorded => 'Not recorded yet';
+
+  @override
+  String get exchangeRate => 'Rate';
+
+  @override
+  String get exchangeInto => 'Exchange into the second currency';
+
+  @override
+  String get exchangeFrom => 'Exchange from the second currency';
+
+  @override
+  String get exchangeNeither => 'Neither spending nor income.';
+
+  @override
+  String exchangeLineInto(String amount) {
+    return 'Exchange into the second currency: $amount';
+  }
+
+  @override
+  String exchangeLineFrom(String amount) {
+    return 'Exchange from the second currency: $amount';
+  }
+
+  @override
+  String get exchangeLineIntoText =>
+      'A separate line of the period, not everyday spending.';
+
+  @override
+  String get exchangeLineFromText =>
+      'A separate line of the period, not income.';
+
+  @override
+  String get exchangeBothAmounts => 'Both real amounts are needed.';
+
+  @override
+  String get exchangeCheck =>
+      'Check both amounts: the rate is counted from them again.';
+
+  @override
+  String get exchangeSave => 'Save the exchange';
+
+  @override
+  String get exchangeSaveBoth => 'Both amounts are right, save';
+
+  @override
+  String get exchangeSaved => 'The exchange is saved';
+
+  @override
+  String get exchangeNoAccount =>
+      'An exchange needs an account in each currency';
+
+  @override
+  String get exchangeNoSecondAccount => 'Add one in the second currency first.';
+
+  @override
+  String get exchangeNoMainAccount => 'Add one in the main currency first.';
+
+  @override
+  String get exchangeGone => 'This exchange is no longer there';
+
+  @override
+  String get exchangeGoneText =>
+      'It was deleted, or one of its transactions is something else now.';
+
+  @override
+  String get exchangeRefused => 'The exchange could not be saved';
+
+  @override
+  String get exchangeRefusedText =>
+      'An account or a transaction has changed since. Go back and look again.';
+
+  @override
+  String get exchangeLeaveWarning => 'The exchange may have been saved already';
+
+  @override
+  String get exchangeSideWaits => 'One side may be recorded twice';
+
+  @override
+  String get exchangeSideWaitsText => 'Decide about it in “Review” first.';
+
+  @override
+  String get accountCurrency => 'Currency';
+
+  @override
+  String accountCurrencyMain(String code) {
+    return 'Main: $code';
+  }
+
+  @override
+  String accountCurrencySecond(String code) {
+    return 'Second: $code';
+  }
+
+  @override
+  String get transactionExchange => 'exchange';
+
+  @override
+  String exchangeTo(String account) {
+    return 'Exchange to $account';
+  }
+
+  @override
+  String exchangeFromAccount(String account) {
+    return 'Exchange from $account';
+  }
+
+  @override
+  String get exchangeModuleOff =>
+      'The module “Second currency” is off: turn it on in the settings to change this exchange';
+
+  @override
+  String get exchangeInArchive =>
+      'One of its accounts is in the archive: restore it to make this something else';
+
+  @override
+  String get exchangeDeleteTitle => 'Delete the exchange?';
+
+  @override
+  String get exchangeUndoText =>
+      'The exchange is taken apart, both transactions stay. The other one waits in “Review”, and so does this one if it is large or was decided there.';
+
+  @override
+  String get cancelledExchange =>
+      'The exchange is taken apart, its other transaction waits in “Review”.';
+
+  @override
+  String get exchangeRateChanged => 'Rate changed';
+
+  @override
+  String get exchangeOtherAnswerText =>
+      'The exchange is then taken apart, and its other transaction waits in “Review”.';
+
+  @override
+  String get feedSecondNote =>
+      'The balances of these accounts are not part of the forecast or “can spend”: they are in another currency, and nothing is converted.';
+
+  @override
+  String exchangeLastOn(String day) {
+    return 'last on $day';
+  }
+
+  @override
+  String get accountSecondNote => 'in the second currency';
+
+  @override
+  String get entryBetweenCurrencies =>
+      'Between two currencies it is an exchange: open “More”, then “Exchange”.';
+
+  @override
+  String get sourceAccountHidden =>
+      'The account of this app is in the second currency, and that module is off. Its notifications are still recorded.';
+
+  @override
+  String get duplicateExchangeApart =>
+      'The exchange of the second record is then taken apart, and its other transaction waits in “Review”.';
+
+  @override
+  String rateUnit(String many, String one) {
+    return '$many per 1 $one';
+  }
+
+  @override
+  String get staleHoldExchange =>
+      'It is one side of an exchange. If the bank has cancelled it, the exchange is taken apart, and the other transaction waits in “Review”.';
+
+  @override
+  String get staleHoldExchangeOff =>
+      'It is one side of an exchange. If the bank has cancelled it, turn the module “Second currency” on in the settings first.';
+
+  @override
+  String get feedNoMainAccount => 'Add an account in the main currency';
+
+  @override
+  String get feedNoMainAccountText =>
+      '“Can spend” and the forecast are counted in the main currency only.';
+
+  @override
+  String get exchangeUndoSplits =>
+      '“Undo” takes the exchange apart: both transactions stay and wait in “Review”.';
+
+  @override
+  String get exchangeSideTaken => 'The other side already has another purpose';
+
+  @override
+  String get exchangeSideTakenText =>
+      'Another device was first. Choose another transaction or “Not recorded yet”.';
+
+  @override
+  String get exchangeSideTakenAlone =>
+      'Another device was first. If the right one is not here yet, choose “Not recorded yet”.';
+
+  @override
+  String get exchangeSideMissing =>
+      'Choose the other side or “Not recorded yet”.';
 }

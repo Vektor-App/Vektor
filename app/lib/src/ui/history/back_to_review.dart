@@ -96,8 +96,8 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     });
   }
 
-  /// Nothing asks about it again in the review, or the record of a debt goes, so
-  /// it is asked before.
+  /// Nothing asks about it again in the review, or the record of a debt goes, or
+  /// an exchange is taken apart, so it is asked before.
   Future<void> _handleCancel() async {
     final BackToReview(:data, :currency, :timeZone, :transaction) = widget;
     final assignment = _purpose!;
@@ -157,7 +157,9 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
                       ? null
                       : () {
                           Focus.of(context).requestFocus();
-                          wasInReview && _purpose is! Debt
+                          wasInReview &&
+                                  _purpose is! Debt &&
+                                  _purpose is! Exchange
                               ? _handlePressed()
                               : _handleCancel();
                         },
@@ -187,7 +189,7 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
           text: [
             if (_changed case final changed? when changed.isNotEmpty) changed,
             texts.reviewWaitsText,
-            if (settings.data?.threshold case final threshold?
+            if (settings.data?.thresholdIn(currency) case final threshold?
                 when isBelowThreshold(transaction, threshold))
               texts.reviewBelowThreshold(moneyText(context, threshold)),
           ].join(' '),
@@ -213,18 +215,25 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     if (!isRunning &&
         undone != null &&
         undone.runtimeType != _purpose.runtimeType) {
-      return _block(
-        title: texts.reviewDoneBefore(
-          signedText(context, Money(transaction.minor, currency)),
+      return StreamBuilder(
+        stream: data.settings,
+        builder: (context, settings) => _block(
+          title: texts.reviewDoneBefore(
+            signedText(
+              context,
+              Money(transaction.minor, currency),
+              showsCode: settings.data?.showsCode(currency, null) ?? false,
+            ),
+          ),
+          text: transactionKindText(texts, transaction, purpose: _purpose),
         ),
-        text: transactionKindText(texts, transaction, purpose: _purpose),
       );
     }
 
     return error == null
         ? null
         : unassignRefusal(context, data, widget.savings, error) ??
-              RefusalBlock(code: error.code);
+              RefusalBlock(code: error.code, params: error.params);
   }
 
   Widget _block({

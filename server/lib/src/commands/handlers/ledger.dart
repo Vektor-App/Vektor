@@ -7,6 +7,7 @@ import '../../ledger/ingestor.dart';
 import '../../limits.dart';
 import '../../store/account_store.dart';
 import '../../store/duplicate_store.dart';
+import '../../store/exchange_store.dart';
 import '../../store/import_store.dart';
 import '../../store/ledger_store.dart';
 import '../../store/notification_source_store.dart';
@@ -48,8 +49,8 @@ class LedgerHandler implements CommandHandler {
   ) async {
     final role = await _checkAccount(db, command.accountId, command.amount);
 
-    // Only `RecordDebt` makes one.
-    if (command.assignment is Debt) {
+    // Only `RecordDebt` and `RecordExchange` make one.
+    if (command.assignment is Debt || command.assignment is Exchange) {
       throw DomainError.invalidPayload('payload.assignment');
     }
 
@@ -102,14 +103,33 @@ class LedgerHandler implements CommandHandler {
 
   Future<Object?> _editTransaction(ScopedDb db, EditTransaction command) async {
     final EditTransaction(transactionId: id) = command;
+    final assignment = await findAssignment(db, id);
+
+    if (assignment is Exchange) {
+      if (!(await loadSettings(db)).hasSecondCurrency) {
+        throw DomainError.moduleDisabled(Module.secondCurrency);
+      }
+
+      if (command.amount == null || command.otherAmount == null) {
+        throw const DomainError(DomainErrorCode.exchangeNeedsBothAmounts);
+      }
+    }
+
     final sides = await _findSides(db, id, command.otherSideId);
     final old = sides[id]!;
-    final assignment = await findAssignment(db, id);
     final accountId = command.accountId ?? old.accountId;
     final isMoved = accountId != old.accountId;
     final was = await _amountOf(db, old);
     final amount = command.amount ?? was;
     await _checkAccount(db, accountId, amount, mayBeArchived: !isMoved);
+    final other = assignment is Exchange
+        ? await _otherOfExchange(db, command, sides[command.otherSideId]!)
+        : null;
+
+    if (other == null &&
+        (command.otherAmount != null || command.otherAccountId != null)) {
+      throw DomainError.invalidPayload('payload.otherAmount');
+    }
 
     if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
 
@@ -125,9 +145,18 @@ class LedgerHandler implements CommandHandler {
 
     final zone = TimeZone((await loadFeedUser(db)).timeZone!);
     final isOtherAmount = amount != was;
-    final isOtherTime =
-        _whenOf(command, old, zone) != (at: old.occurredAt, on: old.occurredOn);
-    if (!isMoved && !isOtherAmount && !isOtherTime) return null;
+    // The sides can be of different days.
+    final isOtherTime = sides.values.any(
+      (side) =>
+          _whenOf(command, side, zone) !=
+          (at: side.occurredAt, on: side.occurredOn),
+    );
+    if (!isMoved &&
+        !isOtherAmount &&
+        !isOtherTime &&
+        !(other?.isChanged ?? false)) {
+      return null;
+    }
 
     // The bank says what a hold is. An unknown one is what its balance says, only
     // a purpose can be of another part of it.
@@ -154,14 +183,23 @@ class LedgerHandler implements CommandHandler {
     }
 
     for (final MapEntry(key: side, value: transaction) in sides.entries) {
-      final minor = side == id ? amount.minor : -amount.minor;
+      final next = side == id
+          ? (accountId: accountId, amount: isOtherAmount ? amount : null)
+          : (
+              accountId: other?.accountId ?? transaction.accountId,
+              amount: other != null
+                  ? other.amount
+                  : isOtherAmount
+                  ? Money(-amount.minor, amount.currency)
+                  : null,
+            );
 
       for (final record in [side, ...await findMerged(db, side)]) {
         await _rewrite(
           db,
           record,
-          accountId: side == id ? accountId : transaction.accountId,
-          amount: isOtherAmount ? Money(minor, amount.currency) : null,
+          accountId: next.accountId,
+          amount: next.amount,
           whenOf: isOtherTime ? (was) => _whenOf(command, was, zone) : null,
         );
       }
@@ -176,6 +214,46 @@ class LedgerHandler implements CommandHandler {
     await _ingestor.compareAgain(db, id);
 
     return null;
+  }
+
+  /// What the other side [old] of an exchange becomes, whose amounts are both
+  /// said again. The new amount is null when that is the old one.
+  Future<({String accountId, Money? amount, bool isChanged})> _otherOfExchange(
+    ScopedDb db,
+    EditTransaction command,
+    StoredTransaction old,
+  ) async {
+    final amount = command.otherAmount!;
+    final accountId = command.otherAccountId ?? old.accountId;
+    final isMoved = accountId != old.accountId;
+    final role = await _checkAccount(
+      db,
+      accountId,
+      amount,
+      field: 'payload.otherAmount',
+      mayBeArchived: !isMoved,
+    );
+    final was = await _amountOf(db, old);
+
+    if (amount.minor == 0) throw const DomainError(DomainErrorCode.zeroAmount);
+
+    if (amount.isNegative != was.isNegative) {
+      throw DomainError.invalidPayload('payload.otherAmount');
+    }
+
+    if (role.name != (await findAccount(db, old.accountId))!.currencyRole) {
+      throw DomainError.invalidPayload('payload.otherAccountId');
+    }
+
+    if (isMoved && old.kind == 'discrepancy') {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    return (
+      accountId: accountId,
+      amount: amount == was ? null : amount,
+      isChanged: isMoved || amount != was,
+    );
   }
 
   /// The amount of the payout that opened the period is the one of its inflow
@@ -263,7 +341,12 @@ class LedgerHandler implements CommandHandler {
     }
 
     if (sides.length == 2 && sides.values.any((side) => side.isHold)) {
-      await _assignments.leaveTransfer(db, id);
+      if (sides[id]!.isInTransfer) {
+        await _assignments.leaveTransfer(db, id);
+      } else {
+        await _assignments.remove(db, id, isHold: sides[id]!.isHold);
+      }
+
       sides.removeWhere((side, _) => side != id);
     } else {
       await _assignments.remove(db, id, isHold: sides[id]!.isHold);
@@ -291,18 +374,24 @@ class LedgerHandler implements CommandHandler {
     return null;
   }
 
-  /// The transaction [id] and the other side of its transfer, which can be
-  /// corrected and deleted. Shared expenses, settlements and exchanges have
-  /// records of their own.
+  /// The transaction [id] and the other side of its transfer or exchange, which
+  /// can be corrected and deleted. Shared expenses and settlements have records
+  /// of their own.
   Future<Map<String, StoredTransaction>> _findSides(
     ScopedDb db,
     String id,
     String? otherSideId,
   ) async {
     final transfer = await findTransferOf(db, id);
+    final assignment = await findAssignment(db, id);
+    final exchange = assignment is Exchange
+        ? await findExchange(db, assignment.exchangeId)
+        : null;
     final sides = <String, StoredTransaction>{};
 
-    for (final side in transfer?.sides ?? [id]) {
+    for (final side
+        in transfer?.sides ??
+            (exchange == null ? [id] : [?exchange.fromId, ?exchange.toId])) {
       final transaction = await findTransaction(db, side);
 
       if (transaction == null || !transaction.isPosted && !transaction.isHold) {
@@ -311,8 +400,6 @@ class LedgerHandler implements CommandHandler {
 
       sides[side] = transaction;
     }
-
-    final assignment = await findAssignment(db, id);
 
     if (await findMergedInto(db, id) != null ||
         assignment is! Payout && !AssignmentService.canChange(assignment)) {
@@ -630,7 +717,12 @@ class LedgerHandler implements CommandHandler {
     CurrencyRole role,
     ParsedNotification parsed,
   ) async {
-    final currency = accountCurrency(await loadSettings(db), role);
+    final settings = await loadSettings(db);
+    // Also while the module of the second one is off: nothing is lost (UC-24).
+    final currency = switch (role) {
+      CurrencyRole.primary => settings.primaryCurrency,
+      CurrencyRole.second => settings.secondCurrency,
+    };
 
     return parsed.amount.minor != 0 &&
         [
@@ -645,6 +737,7 @@ class LedgerHandler implements CommandHandler {
     ScopedDb db,
     String accountId,
     Money amount, {
+    String field = 'payload.amount',
     bool mayBeArchived = false,
   }) async {
     final role = await _checkActive(
@@ -655,7 +748,7 @@ class LedgerHandler implements CommandHandler {
     final currency = accountCurrency(await loadSettings(db), role);
 
     if (amount.currency.code != currency) {
-      throw DomainError.invalidPayload('payload.amount');
+      throw DomainError.invalidPayload(field);
     }
 
     return role;

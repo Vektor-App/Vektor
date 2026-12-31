@@ -28,7 +28,12 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     }
 
     final current = await loadSettings(db);
-    await _checkCurrencies(db, command, current);
+    final modules = switch (command.module) {
+      null => command.modules,
+      (:final module, isOn: true) => {...current.modules, module},
+      (:final module, isOn: false) => {...current.modules}..remove(module),
+    };
+    await _checkCurrencies(db, command, current, modules ?? current.modules);
 
     await updateSettings(
       db,
@@ -38,7 +43,7 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
       secondCurrency: command.secondCurrency?.code,
       thresholdPrimary: command.thresholds?.primary.minor,
       thresholdSecond: command.thresholds?.second?.minor,
-      modules: command.modules?.map((module) => module.name).toList(),
+      modules: modules?.map((module) => module.name).toList(),
       setupStep: _laterStep(command, current)?.name,
     );
 
@@ -74,20 +79,19 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     );
   }
 
-  /// The currencies and thresholds as they will be after the command.
+  /// The currencies and thresholds as they will be after the command, with
+  /// these [modules].
   Future<void> _checkCurrencies(
     ScopedDb db,
     UpdateSettings command,
     Settings current,
+    Set<Module> modules,
   ) async {
     final thresholds = command.thresholds;
     final primary = command.primaryCurrency?.code ?? current.primaryCurrency;
     final second = command.secondCurrency?.code ?? current.secondCurrency;
     final isPrimaryChanged = primary != current.primaryCurrency;
     final isSecondChanged = second != current.secondCurrency;
-    final hasSecondCurrency =
-        command.modules?.contains(Module.secondCurrency) ??
-        current.hasSecondCurrency;
 
     // It is null when only the second one was set so far.
     if (isPrimaryChanged &&
@@ -99,7 +103,7 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     }
 
     if (isSecondChanged) {
-      if (!hasSecondCurrency) {
+      if (!modules.contains(Module.secondCurrency)) {
         throw const DomainError(DomainErrorCode.secondCurrencyModuleOff);
       }
 

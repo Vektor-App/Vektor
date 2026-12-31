@@ -28,6 +28,7 @@ class StaleHoldCard extends StatefulWidget {
     required this.hold,
     required this.isOfTransfer,
     required this.debt,
+    required this.hasSecond,
     required this.currency,
     required this.today,
     required this.isOffline,
@@ -43,6 +44,10 @@ class StaleHoldCard extends StatefulWidget {
 
   /// Of the hold. Null: it has none, or it is not shown.
   final LinkedDebt? debt;
+
+  /// The module of the second currency is on. While it is off, no exchange is
+  /// taken apart.
+  final bool hasSecond;
 
   /// Of the account.
   final Currency currency;
@@ -87,6 +92,8 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final StaleHoldCard(:hold, :isOffline) = widget;
     final amount = moneyText(context, Money(hold.minor, widget.currency));
+    final isExchange = hold.assignment is Exchange;
+    final canCancel = widget.hasSecond || !isExchange;
 
     return AppCard(
       child: Column(
@@ -146,13 +153,19 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
                 person.name,
               ),
             }),
+          if (isExchange)
+            Text(
+              widget.hasSecond
+                  ? texts.staleHoldExchange
+                  : texts.staleHoldExchangeOff,
+            ),
           if (widget.isOfTransfer) Text(texts.staleHoldTransfer),
           buildAction(
             ({required isRunning, required isEdited, required error}) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.betweenCards,
               children: [
-                if (error != null) _refusal(texts, error.code),
+                if (error != null) _refusal(texts, error),
                 Wrap(
                   spacing: AppSpace.inline,
                   runSpacing: AppSpace.inline,
@@ -174,7 +187,10 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
                             ? texts.saving
                             : label,
                         semanticsLabel: '$label, $amount',
-                        onPressed: isRunning || isOffline
+                        onPressed:
+                            isRunning ||
+                                isOffline ||
+                                choice == HoldDecision.cancelled && !canCancel
                             ? null
                             : () => _handleAnswer(choice, done),
                       ),
@@ -196,8 +212,8 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
     );
   }
 
-  Widget _refusal(AppLocalizations texts, DomainErrorCode code) =>
-      switch (code) {
+  Widget _refusal(AppLocalizations texts, DomainError error) =>
+      switch (error.code) {
         DomainErrorCode.closedPeriodsNotRewritten => SeenWhole(
           child: Semantics(
             liveRegion: true,
@@ -211,9 +227,9 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
         DomainErrorCode.payoutLinked ||
         DomainErrorCode.invalidPayload ||
         DomainErrorCode.savingsUsed => RefusalBlock(
-          code: code,
+          code: error.code,
           unavailableText: texts.staleHoldUsed,
         ),
-        _ => RefusalBlock(code: code),
+        _ => RefusalBlock(code: error.code, params: error.params),
       };
 }

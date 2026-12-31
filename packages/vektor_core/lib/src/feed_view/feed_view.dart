@@ -141,10 +141,11 @@ class CurrentPeriodView {
   final PeriodKind? kind;
   final LocalDate? start;
 
-  /// Of the active accounts in the primary currency.
+  /// Of the active accounts. Those in the second currency are last and in no sum
+  /// (UC-21), and not here while their module is off.
   final List<BalanceView> balances;
 
-  /// Of the archived ones in the primary currency. They are in no sum.
+  /// Of the archived ones, in the same way. They are in no sum.
   final List<BalanceView> archivedBalances;
 
   /// The items that wait in the "review" queue.

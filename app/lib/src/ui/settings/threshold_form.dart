@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
+import '../app_card.dart';
 import '../command_form.dart';
 import '../money_text.dart';
 import '../sun_block.dart';
@@ -17,6 +18,7 @@ class ThresholdForm extends StatefulWidget {
     required this.threshold,
     required this.header,
     required this.label,
+    this.second,
     this.nextStep,
     this.onDone,
     this.above,
@@ -27,6 +29,9 @@ class ThresholdForm extends StatefulWidget {
   final UserData data;
   final Currency currency;
   final Money? threshold;
+
+  /// The second currency and what is large in it. Null while its module is off.
+  final ({Currency currency, Money? threshold})? second;
   final Widget Function(bool isRunning) header;
 
   /// Of the button.
@@ -45,16 +50,17 @@ class ThresholdForm extends StatefulWidget {
 }
 
 class _ThresholdFormState extends State<ThresholdForm> {
-  late final _amount = TextEditingController(
-    text: switch (widget.threshold) {
-      null => '',
-      final threshold => moneyInputText(context, threshold),
-    },
+  late final _amount = _controller(widget.threshold);
+  late final _second = _controller(widget.second?.threshold);
+
+  TextEditingController _controller(Money? threshold) => TextEditingController(
+    text: threshold == null ? '' : moneyInputText(context, threshold),
   );
 
   @override
   void dispose() {
     _amount.dispose();
+    _second.dispose();
     super.dispose();
   }
 
@@ -62,7 +68,17 @@ class _ThresholdFormState extends State<ThresholdForm> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final amount = AmountField.parse(_amount.text, widget.currency);
-    final isMissing = amount == null || amount.minor == 0;
+    final second = switch (widget.second) {
+      null => null,
+      (:final currency, threshold: _) => AmountField.parse(
+        _second.text,
+        currency,
+      ),
+    };
+    final isMissing =
+        amount == null ||
+        amount.minor == 0 ||
+        widget.second != null && (second == null || second.minor == 0);
 
     return CommandForm(
       data: widget.data,
@@ -70,7 +86,7 @@ class _ThresholdFormState extends State<ThresholdForm> {
           ? null
           : (id) => UpdateSettings(
               id,
-              thresholds: Thresholds(primary: amount),
+              thresholds: Thresholds(primary: amount, second: second),
               setupStep: widget.nextStep,
             ),
       missing: isMissing ? texts.thresholdMissing : null,
@@ -93,6 +109,17 @@ class _ThresholdFormState extends State<ThresholdForm> {
             onSubmitted: submit,
           ),
         ),
+        if (widget.second case (:final currency, threshold: _))
+          AppCard(
+            child: AmountField(
+              label: currencyLabel(texts.secondThreshold, currency),
+              controller: _second,
+              currency: currency,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: submit,
+            ),
+          ),
         ?widget.below,
       ],
     );

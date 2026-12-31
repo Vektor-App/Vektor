@@ -11,6 +11,7 @@ import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
+import '../exchange/exchange_builder.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
@@ -67,10 +68,17 @@ class _AssignScreenState extends State<AssignScreen> {
       context,
       // Another device can turn it off meanwhile (UC-24).
       hasDebts: settings.data?.hasDebts ?? widget.subject.hasDebts,
+      hasSecond: settings.data?.hasSecondCurrency ?? widget.subject.hasSecond,
+      isHidden: settings.data?.hides(widget.subject.currency) ?? false,
     ),
   );
 
-  Widget _build(BuildContext context, {required bool hasDebts}) {
+  Widget _build(
+    BuildContext context, {
+    required bool hasDebts,
+    required bool hasSecond,
+    required bool isHidden,
+  }) {
     final texts = AppLocalizations.of(context);
     final subject = widget.subject;
     final AssignSubject(:isExpense, :isWhole, :isInPlan, :itemId, :shown) =
@@ -83,6 +91,8 @@ class _AssignScreenState extends State<AssignScreen> {
       subject.transaction.occurredOn,
     );
     final isDebtOff = subject.purpose is Debt && !hasDebts;
+    final isExchange = subject.purpose is Exchange;
+    final isOff = isDebtOff || isExchange && !hasSecond || isHidden;
     final missing = chosen == null
         ? _isStepNow
               ? texts.planUnchanged
@@ -94,13 +104,22 @@ class _AssignScreenState extends State<AssignScreen> {
     return CommandForm(
       data: subject.data,
       command: missing == null ? (id) => subject.command(id, chosen!) : null,
-      missing: isDebtOff ? texts.moduleOff(texts.debts) : missing,
-      moduleOff: isDebtOff
-          ? [
-              SubjectBlock(subject: subject),
-              ModuleOffBlock(data: subject.data, title: texts.debtModuleOff),
-            ]
-          : null,
+      missing: isOff
+          ? texts.moduleOff(isDebtOff ? texts.debts : texts.secondCurrency)
+          : missing,
+      moduleOff: !isOff
+          ? null
+          : isHidden
+          ? [SecondCurrencyOff(data: subject.data)]
+          : [
+              SubjectBlock(subject: subject, namesOther: hasSecond),
+              ModuleOffBlock(
+                data: subject.data,
+                title: isDebtOff
+                    ? texts.debtModuleOff
+                    : texts.exchangeModuleOff,
+              ),
+            ],
       header: (_) => BackHeader(
         title: texts.assignTitle,
         subtitle: isWhole
@@ -114,7 +133,7 @@ class _AssignScreenState extends State<AssignScreen> {
       finalRefusal: (error) => assignRefusal(texts, error, subject),
       onDone: () => _finish(chosen!),
       others: [
-        if (itemId != null && !isWhole && !isDebtOff)
+        if (itemId != null && !isWhole && !isOff)
           (
             label: texts.reviewEveryday,
             command: (id) => subject.command(id, const Everyday()),
@@ -124,6 +143,12 @@ class _AssignScreenState extends State<AssignScreen> {
       onOtherDone: () => _finish(const Everyday()),
       builder: (_, _) => [
         SubjectBlock(subject: subject),
+        if (isExchange)
+          WarningBlock(
+            tone: Tone.info,
+            title: texts.debtOtherAnswer,
+            text: texts.exchangeOtherAnswerText,
+          ),
         // Also for the answers that ask for the rest on their own screens.
         if (subject.debt case final debt?)
           AppCard(
@@ -195,7 +220,7 @@ class _AssignScreenState extends State<AssignScreen> {
                 _answer(
                   const OtherIncome(),
                   texts.reviewKeepIncome,
-                  texts.assignIncomeNote,
+                  subject.isInPlan ? texts.assignIncomeNote : null,
                 ),
               if (isWhole)
                 _answer(const OwnTransfer(), texts.reviewKeepTransfer),
@@ -216,6 +241,14 @@ class _AssignScreenState extends State<AssignScreen> {
                   texts.debtOfTransactionNote,
                   openDebt,
                   isNow: subject.purpose is Debt,
+                ),
+              if (subject.canBeExchange && hasSecond)
+                _step(
+                  texts.exchange,
+                  isExpense == (subject.account?.isPrimary ?? true)
+                      ? texts.exchangeIsInto
+                      : texts.exchangeIsFrom,
+                  openExchange,
                 ),
               if (isWhole || subject.canBeSaved)
                 if (subject.potsOn(subject.creditAccountId) case final pots

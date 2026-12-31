@@ -21,6 +21,11 @@ typedef Sides = (String, String?);
 
 Json _money(num euros) => {'minor': (euros * 100).round(), 'currency': 'EUR'};
 
+Json _koruna(num amount) => {
+  'minor': (amount * 100).round(),
+  'currency': 'CZK',
+};
+
 num _eur(Money amount) => amount.minor / 100;
 
 const _people = {'type': 'peopleUnexpected'};
@@ -63,6 +68,9 @@ class _Household {
   late final String line;
   late final String payout;
   late final String inflow;
+
+  /// Of the second currency, see [traded].
+  String? purse;
 
   /// Of the closed period, for people.
   late final String gift;
@@ -330,6 +338,34 @@ class _Household {
     return ((result! as Json)['transactionId']! as String, null);
   }
 
+  /// An exchange of [euros] from the card for [koruna] in a purse.
+  Future<Sides> traded(num euros, num koruna) async {
+    await send('updateSettings', {
+      'secondCurrency': 'CZK',
+      'modules': ['debts', 'secondCurrency'],
+      'thresholds': {'primary': _money(200), 'second': _koruna(3000)},
+    });
+    final result = await send('createAccount', {
+      'name': 'Purse',
+      'type': 'everyday',
+      'currencyRole': 'second',
+      'balance': _koruna(0),
+    });
+    purse = (result! as Json)['accountId']! as String;
+    // The balance is of before it.
+    server.clock.advance(const Duration(minutes: 1));
+    await send('recordExchange', {
+      'from': {'accountId': card, 'amount': _money(euros)},
+      'to': {'accountId': purse, 'amount': _koruna(koruna)},
+      'date': '2027-02-20',
+    });
+    final [[from, to]] = await server.rows(
+      'SELECT from_tx::text, to_tx::text FROM exchanges',
+    );
+
+    return (from! as String, to! as String);
+  }
+
   Future<Sides> paid(num euros) async {
     final id = await record(-euros);
     await send('markPayment', {
@@ -381,6 +417,7 @@ class _Household {
       'card': on(card),
       'cash': on(cash),
       'box': on(box),
+      if (purse case final purse?) 'purse': on(purse),
       'canSpend': _eur(canSpend.untilPayout),
       'trip': _eur(of(trip).accumulated),
       'bike': _eur(of(bike).accumulated),
@@ -727,6 +764,18 @@ void main() {
             () => home.paidBack(200),
             null,
             {'card': -200, 'canSpend': -200, 'debts': 200},
+          ),
+          (
+            'AC-183: an exchange of 400 for 9000 → 390 for 8800',
+            () => home.traded(400, 9000),
+            {...to(-390), 'otherAmount': _koruna(8800)},
+            {'card': 10, 'canSpend': 10, 'purse': -200},
+          ),
+          (
+            'an exchange, deleted',
+            () => home.traded(400, 9000),
+            null,
+            {'card': 400, 'canSpend': 400, 'purse': -9000},
           ),
           (
             'AC-183: a hold for people, deleted',

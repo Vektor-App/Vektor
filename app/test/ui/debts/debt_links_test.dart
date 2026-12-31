@@ -112,6 +112,30 @@ void main() {
     );
   });
 
+  testApp('another device was first with a transaction of the queue', (
+    tester,
+    app,
+  ) async {
+    card = app.server.addAccount('Card', minor: 80000);
+    robin = app.server.addPerson('Robin');
+    final id = addExpense(app, card, -24000);
+    await openReview(app);
+    await app.tap(find.text('Something else'));
+    await app.waitFor(find.byType(AssignScreen));
+    await app.tap(find.text('Debt or loan'));
+    await app.waitFor(find.byType(DebtFormScreen));
+    await app.tap(find.text('Robin'));
+
+    // It is not here yet.
+    app.server
+      ..review(id, const LargeOther())
+      ..commandRefusal = ('alreadyReviewed', const {});
+    await app.submit();
+    await app.waitUntil(() => find.byType(AssignScreen).evaluate().isEmpty);
+    app.server.change();
+    await app.waitFor(find.text('-240.00: already reviewed'));
+  });
+
   testApp('the debt of a large income closes what was lent', (
     tester,
     app,

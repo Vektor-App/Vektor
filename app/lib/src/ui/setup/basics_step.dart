@@ -10,7 +10,7 @@ import '../command_form.dart';
 import '../in_language.dart';
 import '../more/sign_out_screen.dart';
 import '../settings/language_field.dart';
-import '../settings/main_currency_field.dart';
+import '../settings/currency_field.dart';
 import '../settings/time_zone_field.dart';
 import '../theme.dart';
 
@@ -44,7 +44,7 @@ class _BasicsStepState extends State<BasicsStep> {
   late var _language =
       widget.settings.language ??
       Language.values.byName(Localizations.localeOf(context).languageCode);
-  late final _currency = MainCurrencyChoice(widget.settings);
+  late final _currency = CurrencyChoice(widget.settings);
   late var _timeZone =
       widget.settings.timeZone ?? AppScope.of(context).deviceTimeZone;
 
@@ -87,7 +87,7 @@ class _BasicsStepState extends State<BasicsStep> {
         child: Text(texts.signOut),
       ),
       fieldErrors: {
-        ...MainCurrencyField.errors(texts),
+        ...CurrencyField.errors(texts),
         'timeZone': texts.timeZoneRefused,
       },
       builder: (errorOf, submit) => [
@@ -100,7 +100,7 @@ class _BasicsStepState extends State<BasicsStep> {
                 value: language,
                 onChanged: (language) => setState(() => _language = language),
               ),
-              MainCurrencyField(
+              CurrencyField(
                 data: widget.data,
                 choice: _currency,
                 onChanged: () => setState(() {}),

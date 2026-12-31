@@ -11,6 +11,8 @@ import '../entry/entry_builder.dart';
 import '../labeled_field.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
+import '../tone.dart';
+import '../warning_block.dart';
 
 const _silenceDays = [1, 2, 3, 5, 7, 14, 30];
 
@@ -132,6 +134,9 @@ class SourceFields extends StatelessWidget {
             onChanged: (account) => onAccount(account.id),
           ),
 
+        if (accountId != null && account == null)
+          _HiddenAccount(data: data, accountId: accountId!),
+
         LabeledField.choice(
           label: texts.sourceTemplate,
           value: _labelOf(texts, templateId),
@@ -148,4 +153,35 @@ class SourceFields extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The account is in the second currency, and that module is off: it is not among
+/// the others, but the app is still read for it (UC-21).
+class _HiddenAccount extends StatelessWidget {
+  const _HiddenAccount({required this.data, required this.accountId});
+
+  final UserData data;
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.everyAccount,
+    builder: (context, accounts) {
+      final isHidden =
+          accounts.data?.any(
+            (account) =>
+                account.id == accountId &&
+                !account.isPrimary &&
+                !account.isArchived,
+          ) ??
+          false;
+
+      return !isHidden
+          ? const SizedBox.shrink()
+          : WarningBlock(
+              tone: Tone.info,
+              title: AppLocalizations.of(context).sourceAccountHidden,
+            );
+    },
+  );
 }

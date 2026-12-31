@@ -5,15 +5,18 @@ import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
 import '../../local/settings.dart';
 import '../../local/template_row.dart';
+import '../../local/time_zone.dart';
 import '../accounts/accounts_screen.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../auth/devices_screen.dart';
 import '../data/data_screen.dart';
+import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../debts/debts_screen.dart';
 import '../entry.dart';
+import '../exchange/exchange_form_screen.dart';
 import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
 import '../section.dart';
@@ -193,6 +196,36 @@ class MoreSection extends StatelessWidget {
                       builder: (_) => DebtsScreen(
                         data: session.data,
                         currency: settings.primaryCurrency!,
+                        timeZone: settings.timeZone!,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (settings.hasSecondCurrency)
+            AppCard(
+              hasRows: true,
+              child: StreamBuilder(
+                stream: session.data.exchanges,
+                builder: (context, exchanges) => Entry(
+                  title: texts.exchange,
+                  text: switch (exchanges.data?.firstOrNull) {
+                    null => null,
+                    final last => texts.exchangeLastOn(
+                      dayText(
+                        context,
+                        last.date,
+                        today: dayOf(
+                          inTimeZone(session.data.now(), settings.timeZone!),
+                        ),
+                      ),
+                    ),
+                  },
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ExchangeFormScreen(
+                        data: session.data,
                         timeZone: settings.timeZone!,
                       ),
                     ),

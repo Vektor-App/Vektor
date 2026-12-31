@@ -18,9 +18,19 @@ import '../whole_words.dart';
 /// Something that the user can say about a transaction, or do with it.
 typedef ReviewAction = ({String label, VoidCallback onPressed, bool isRunning});
 
-/// `−240.00`, an inflow with a plus.
-String signedText(BuildContext context, Money amount) =>
-    '${amount.minor > 0 ? '+' : ''}${moneyText(context, amount)}';
+/// `−240.00`, an inflow with a plus. With [showsCode] the code of the currency is
+/// after it.
+String signedText(
+  BuildContext context,
+  Money amount, {
+  bool showsCode = false,
+}) {
+  final text = showsCode
+      ? moneyCodeText(context, amount)
+      : moneyText(context, amount);
+
+  return '${amount.minor > 0 ? '+' : ''}$text';
+}
 
 /// It waits all the same: the user has corrected its amount or the threshold, or
 /// has left it for later. A difference has no threshold to wait for.
@@ -83,6 +93,7 @@ class ReviewCard extends StatelessWidget {
     final amount = signedText(
       context,
       Money(summary.transaction.minor, summary.currency),
+      showsCode: !(summary.account?.isPrimary ?? true),
     );
 
     return AppCard(
@@ -216,8 +227,9 @@ class ReviewCard extends StatelessWidget {
         texts.reviewTransfer
       else if (account?.type == AccountType.savings)
         texts.reviewSavingsAccount
-      // One in the archive is not in the everyday spending.
-      else if (account != null)
+      // One in the archive is not in the everyday spending, and the second
+      // currency never is.
+      else if (account != null && account.isPrimary)
         isExpense ? texts.reviewExpenseNow : texts.reviewIncomeNow,
       if (isSavedFor) texts.reviewSavedFor,
       if (isDifference && account != null && sorted == null)
@@ -259,6 +271,7 @@ class ReviewSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final account = this.account;
     final moment = transactionMomentText(context, transaction, now, timeZone);
 
     return MergeSemantics(
@@ -286,9 +299,10 @@ class ReviewSummary extends StatelessWidget {
                     ),
                   Text(
                     otherSide == null
-                        ? '${account?.name ?? texts.transactionNoAccount} · '
-                              '$moment'
-                        : moment,
+                        ? '${accountNameIn(texts, account, currency)} · $moment'
+                        : account?.isPrimary ?? true
+                        ? moment
+                        : currencyLabel(moment, currency),
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

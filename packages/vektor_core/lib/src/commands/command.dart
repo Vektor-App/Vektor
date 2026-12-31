@@ -56,6 +56,7 @@ class UpdateSettings extends Command {
     this.secondCurrency,
     this.thresholds,
     this.modules,
+    this.module,
     this.setupStep,
   });
 
@@ -69,6 +70,10 @@ class UpdateSettings extends Command {
 
   /// All modules that are on.
   final Set<Module>? modules;
+
+  /// Turns one of them on or off, the others stay as they are now: another
+  /// device can have changed them. Not together with [modules].
+  final ({Module module, bool isOn})? module;
   final SetupStep? setupStep;
 }
 
@@ -182,13 +187,15 @@ class EditTransaction extends Command {
     this.date,
     this.time,
     this.accountId,
+    this.otherAmount,
+    this.otherAccountId,
     this.reason,
   });
 
   final String transactionId;
 
-  /// The other side of the transfer that the user has seen: the amount and the
-  /// day of it change too.
+  /// The other side of the transfer or the exchange that the user has seen: the
+  /// amount and the day of it change too.
   final String? otherSideId;
 
   /// Negative for an expense.
@@ -196,6 +203,13 @@ class EditTransaction extends Command {
   final LocalDate? date;
   final ClockTime? time;
   final String? accountId;
+
+  /// Of the other side of an exchange, in its currency and with its sign: both
+  /// amounts are needed, also when they stay.
+  final Money? otherAmount;
+
+  /// Only of an exchange, like [otherAmount].
+  final String? otherAccountId;
 
   /// Needed for another amount of a payout.
   final String? reason;
@@ -210,7 +224,8 @@ class DeleteTransaction extends Command {
 
   final String transactionId;
 
-  /// The other side of the transfer that the user has seen: it is deleted too.
+  /// The other side of the transfer or the exchange that the user has seen: it
+  /// is deleted too.
   final String? otherSideId;
 }
 
@@ -689,6 +704,44 @@ class DeleteDebtRecord extends Command {
   const DeleteDebtRecord(super.id, {required this.recordId});
 
   final String recordId;
+}
+
+/// One side of an exchange. Without [transactionId] a new transaction is
+/// recorded.
+class ExchangeSide {
+  const ExchangeSide({
+    required this.accountId,
+    this.amount,
+    this.transactionId,
+  });
+
+  final String accountId;
+
+  /// Always positive. That of [transactionId]. Both sides need theirs, the server
+  /// says so.
+  final Money? amount;
+  final String? transactionId;
+}
+
+/// Money of one of the two currencies for money of the other one (UC-21). The
+/// rate is the pair of the amounts.
+class RecordExchange extends Command {
+  const RecordExchange(
+    super.id, {
+    required this.from,
+    required this.to,
+    required this.date,
+    this.expectStatus,
+  });
+
+  final ExchangeSide from;
+  final ExchangeSide to;
+
+  /// That of the transaction, of two the one in the primary currency.
+  final LocalDate date;
+
+  /// As in [Assign], of the only transaction or of any of the two.
+  final ExpectedStatus? expectStatus;
 }
 
 /// A new parsing template, or another content of the one [templateId].

@@ -183,6 +183,12 @@ Future<List<(Entity, String)>> _addRows(
     VALUES (${key(Entity.debtRecords)}, '${ids[Entity.counterparties]}', 'lent',
       1, '2026-12-22', '2027-03-20', '${ids[Entity.transactions]}')
     ''',
+    '''
+    INSERT INTO exchanges (user_id, id, from_account, from_amount, to_account,
+      to_amount, date, from_tx)
+    VALUES (${key(Entity.exchanges)}, '$account', 1, '$account', 1,
+      '2026-12-21', '${ids[Entity.transactions]}')
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -210,7 +216,7 @@ void main() {
     await server.command(anna, 'updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
-      'modules': ['debts'],
+      'modules': ['debts', 'secondCurrency'],
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
     final payout = foreign.singleWhere((row) => row.$1 == Entity.payouts).$2;
@@ -389,6 +395,18 @@ void main() {
         kind: DebtKind.lent,
       ),
       DeleteDebtRecord: (id) => DeleteDebtRecord(id, recordId: debt),
+      RecordExchange: (id) => RecordExchange(
+        id,
+        from: ExchangeSide(
+          accountId: _accountB,
+          amount: Money(1, currencies['EUR']!),
+        ),
+        to: ExchangeSide(
+          accountId: _accountB,
+          amount: Money(1, currencies['CZK']!),
+        ),
+        date: from,
+      ),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,
@@ -692,7 +710,7 @@ void main() {
       WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(38));
+    expect(references, hasLength(42));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

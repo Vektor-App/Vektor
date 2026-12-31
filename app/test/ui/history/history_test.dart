@@ -699,6 +699,7 @@ void main() {
       (
         'of another currency',
         (AppHarness app, String debit, String credit) {
+          app.server.turnOnSecond();
           for (final id in [debit, credit]) {
             app.server.accounts[app
                     .server

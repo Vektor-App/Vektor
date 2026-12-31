@@ -14,6 +14,8 @@ import '../control.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
 import '../entry/entry_screen.dart';
+import '../exchange/exchange_builder.dart';
+import '../exchange/exchange_text.dart';
 import '../history/joined_notes.dart';
 import '../history/history_screen.dart';
 import '../money_text.dart';
@@ -184,24 +186,24 @@ class FeedSection extends StatelessWidget {
               Semantics(liveRegion: true, child: buildRecord(entry)),
         ];
 
+        final addFirst = EmptyState(
+          title: accounts.isEmpty
+              ? texts.feedNoAccounts
+              : texts.feedNoMainAccount,
+          text: accounts.isEmpty
+              ? texts.feedNoAccountsText
+              : texts.feedNoMainAccountText,
+          action: (
+            label: texts.addAccount,
+            onPressed: () =>
+                open(AccountFormScreen(data: data, currency: currency)),
+          ),
+        );
+
         if (accounts.isEmpty) {
           return Section(
             title: texts.feedEmpty,
-            child: _Blocks([
-              ?offline,
-              ?refused,
-              ?sent,
-              ...reviewed,
-              EmptyState(
-                title: texts.feedNoAccounts,
-                text: texts.feedNoAccountsText,
-                action: (
-                  label: texts.addAccount,
-                  onPressed: () =>
-                      open(AccountFormScreen(data: data, currency: currency)),
-                ),
-              ),
-            ]),
+            child: _Blocks([?offline, ?refused, ?sent, ...reviewed, addFirst]),
           );
         }
 
@@ -392,56 +394,115 @@ class FeedSection extends StatelessWidget {
                       )
                     : null,
               );
-        final balances = _Balances(
-          accounts: accounts,
-          aboveBalance: {
-            for (final warning in feed.warnings)
-              if (warning case SetAsideMoreThanBalance(
-                :final accountId,
-                :final amount,
-              ))
-                accountId: amount,
-          },
-          undeposited: [
-            for (final warning in feed.warnings)
-              if (warning case Undeposited(:final target, :final amount))
-                if (savings[target] case SavingsView(:final accountId))
-                  _Undeposited(
-                    name: targetName(texts, items, target),
-                    amount: amount,
-                    onTap: () => openTransfer(
-                      context,
-                      data: data,
-                      currency: currency,
-                      timeZone: timeZone,
-                      toId: accountId,
-                      target: target,
-                      amount: amount,
-                    ),
-                  ),
-          ],
-          balances: {
-            for (final balance in current.balances) balance.accountId: balance,
-          },
-          now: now,
-          timeZone: timeZone,
-          onOpen: (account) => open(
-            HistoryScreen(
-              data: data,
-              currency: currency,
-              timeZone: timeZone,
-              account: account,
-            ),
-          ),
-          onEnter: (account) => open(
-            BalanceScreen(
-              data: data,
-              currency: currency,
-              timeZone: timeZone,
-              account: account,
-            ),
+        final balancesOf = {
+          for (final balance in current.balances) balance.accountId: balance,
+        };
+        void handleHistory(Account account) => open(
+          HistoryScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            account: account,
           ),
         );
+        void handleBalance(Account account) => open(
+          BalanceScreen(
+            data: data,
+            currency: currency,
+            timeZone: timeZone,
+            account: account,
+          ),
+        );
+        final second = accounts.where((account) => !account.isPrimary).toList();
+        bool isInPeriod(LocalDate day) => switch (current.start) {
+          null => true,
+          final start => day.compareTo(start) >= 0,
+        };
+        final planBalances = shown.planAccounts.isEmpty
+            ? addFirst
+            : _Balances(
+                accounts: shown.planAccounts,
+                aboveBalance: {
+                  for (final warning in feed.warnings)
+                    if (warning case SetAsideMoreThanBalance(
+                      :final accountId,
+                      :final amount,
+                    ))
+                      accountId: amount,
+                },
+                others: [
+                  for (final warning in feed.warnings)
+                    if (warning case Undeposited(:final target, :final amount))
+                      if (savings[target] case SavingsView(:final accountId))
+                        _Undeposited(
+                          name: targetName(texts, items, target),
+                          amount: amount,
+                          onTap: () => openTransfer(
+                            context,
+                            data: data,
+                            currency: currency,
+                            timeZone: timeZone,
+                            toId: accountId,
+                            target: target,
+                            amount: amount,
+                          ),
+                        ),
+                ],
+                balances: balancesOf,
+                now: now,
+                timeZone: timeZone,
+                onOpen: handleHistory,
+                onEnter: handleBalance,
+              );
+        // The exchanges of the period stay when their accounts are archived.
+        final balances = second.isNotEmpty
+            ? planBalances
+            : ExchangesDataBuilder(
+                data: data,
+                timeZone: timeZone,
+                builder: (_, exchanges) => _Blocks([
+                  planBalances,
+                  if (exchanges != null && exchanges.hasAny(isInPeriod))
+                    ExchangesCard(exchanges: exchanges, isIn: isInPeriod),
+                ]),
+              );
+        final secondBalances = second.isEmpty
+            ? null
+            : ExchangesDataBuilder(
+                data: data,
+                timeZone: timeZone,
+                builder: (context, exchanges) => _Balances(
+                  title: switch (exchanges?.settings.secondCurrency) {
+                    null => texts.secondCurrency,
+                    final second => currencyLabel(texts.secondCurrency, second),
+                  },
+                  accounts: second,
+                  aboveBalance: const {},
+                  others: [
+                    for (final line in [
+                      Text(
+                        texts.feedSecondNote,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (exchanges != null)
+                        ...exchangeLines(context, exchanges, isInPeriod),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppCard.rowPadding,
+                        ),
+                        child: line,
+                      ),
+                  ],
+                  balances: balancesOf,
+                  now: now,
+                  timeZone: timeZone,
+                  onOpen: handleHistory,
+                  onEnter: handleBalance,
+                ),
+              );
         final road = payouts.isEmpty
             ? null
             : PayoutRoad(
@@ -471,7 +532,14 @@ class FeedSection extends StatelessWidget {
           builder: (context, constraints) =>
               constraints.maxWidth < _twoColumnsFrom
               ? Section(
-                  child: _Blocks([...top, forecast, balances, ?road, links]),
+                  child: _Blocks([
+                    ...top,
+                    forecast,
+                    balances,
+                    ?secondBalances,
+                    ?road,
+                    links,
+                  ]),
                 )
               : Section(
                   maxWidth: 3 * Section.width,
@@ -481,7 +549,9 @@ class FeedSection extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: Section.width,
-                        child: ReadWhole(child: _Blocks([...top, balances])),
+                        child: ReadWhole(
+                          child: _Blocks([...top, balances, ?secondBalances]),
+                        ),
                       ),
                       Expanded(
                         child: ReadWhole(
@@ -710,21 +780,23 @@ class _Balances extends StatelessWidget {
     required this.accounts,
     required this.balances,
     required this.aboveBalance,
-    required this.undeposited,
+    required this.others,
     required this.now,
     required this.timeZone,
     required this.onOpen,
     required this.onEnter,
+    this.title,
   });
 
+  final String? title;
   final List<Account> accounts;
   final Map<String, BalanceView> balances;
 
   /// What is set aside on an account beyond its balance, by its id.
   final Map<String, Money> aboveBalance;
 
-  /// The contributions that are not set aside yet.
-  final List<Widget> undeposited;
+  /// Under the accounts.
+  final List<Widget> others;
   final DateTime now;
   final String timeZone;
 
@@ -741,11 +813,24 @@ class _Balances extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.betweenCards,
       children: [
+        if (title case final title?)
+          Semantics(
+            header: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCard.rowPadding,
+              ),
+              child: WholeWords(
+                title,
+                style: Theme.of(context).textTheme.titleMedium!,
+              ),
+            ),
+          ),
         for (final type in AccountType.values)
           for (final account in accounts)
             if (account.type == type)
               _row(context, account, balances[account.id]),
-        ...undeposited,
+        ...others,
       ],
     ),
   );

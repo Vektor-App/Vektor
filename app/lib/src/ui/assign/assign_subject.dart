@@ -26,6 +26,7 @@ class AssignSubject {
     required this.items,
     required this.shown,
     this.hasDebts = false,
+    this.hasSecond = false,
     this.debt,
     this.itemId,
   });
@@ -52,6 +53,9 @@ class AssignSubject {
   /// The module of debts is on.
   final bool hasDebts;
 
+  /// The module of the second currency is on.
+  final bool hasSecond;
+
   /// The record that another answer deletes.
   final LinkedDebt? debt;
 
@@ -68,8 +72,10 @@ class AssignSubject {
 
   AccountTransaction? get otherSide => transaction.otherSideIn(all);
 
-  /// A transfer with both sides stays one.
-  bool get isWhole => otherSide != null || transaction.isTransfer && !_isAlone;
+  /// A transfer with both sides stays one. An exchange can be taken apart.
+  bool get isWhole =>
+      purpose is! Exchange &&
+      (otherSide != null || transaction.isTransfer && !_isAlone);
 
   /// Only one side of it is known.
   bool get _isAlone =>
@@ -81,10 +87,12 @@ class AssignSubject {
   bool get canChange =>
       !(transfer?.isByRule ?? false) &&
       switch (purpose) {
-        Payout() || Shared() || Exchange() || Settlement() => false,
+        Payout() || Shared() || Settlement() => false,
         // It counts at once, so the account has to be there, and the person too
         // (UC-20).
         Debt() => account != null && !(debt?.person.isArchived ?? false),
+        // The other transaction is left alone then.
+        Exchange() => account != null && _named(otherSide?.accountId) != null,
         _ => true,
       };
 
@@ -100,6 +108,10 @@ class AssignSubject {
   /// It can have been a debt or a repayment. The debts are in the primary
   /// currency.
   bool get canBeDebt => hasDebts && !isWhole && (account?.isPrimary ?? false);
+
+  /// It can be a side of an exchange, but not of one that is there already.
+  bool get canBeExchange =>
+      hasSecond && !isWhole && account != null && purpose is! Exchange;
 
   /// Those that can be the other side of an own transfer.
   List<Account> get others => [

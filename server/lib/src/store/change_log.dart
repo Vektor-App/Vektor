@@ -92,6 +92,10 @@ enum Entity {
   debtRecords('debt_records', r'''
     UPDATE debt_records SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
+  exchanges('exchanges', r'''
+    UPDATE exchanges SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
     ''');
 
   const Entity(this.table, this._setRev);
@@ -315,6 +319,10 @@ abstract final class ChangeLog {
       ),
       Entity.debtRecords => db.query(
         r'SELECT * FROM debt_records WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.exchanges => db.query(
+        r'SELECT * FROM exchanges WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
     };

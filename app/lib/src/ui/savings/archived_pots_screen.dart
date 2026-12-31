@@ -104,7 +104,7 @@ class ArchivedPotsScreen extends StatelessWidget {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final isOffline = shown.offlineSince != null;
     final savings = {
-      for (final account in shown.accounts)
+      for (final account in shown.planAccounts)
         if (account.type == AccountType.savings) account.id,
     };
     // As the server checks it: also what is planned for later.

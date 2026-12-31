@@ -84,7 +84,20 @@ class _JoinedNote extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: data.settings,
+    builder: (context, settings) => _build(
+      context,
+      settings.data?.currencyOf(
+            accounts
+                .where((account) => account.id == transaction.accountId)
+                .firstOrNull,
+          ) ??
+          currency,
+    ),
+  );
+
+  Widget _build(BuildContext context, Currency own) {
     final texts = AppLocalizations.of(context);
     final (:from, :to) = routeOf(texts, accounts, transaction, otherSide);
 
@@ -93,7 +106,7 @@ class _JoinedNote extends StatelessWidget {
       child: WarningBlock(
         tone: Tone.info,
         title: texts.transferJoined(
-          moneyText(context, Money(transaction.minor.abs(), currency)),
+          moneyText(context, Money(transaction.minor.abs(), own)),
         ),
         text: texts.transferJoinedText(from, to),
         actions: [

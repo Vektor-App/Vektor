@@ -7,21 +7,34 @@ import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
 import '../screen_layout.dart';
-import 'main_currency_field.dart';
+import 'currency_field.dart';
 
-/// Only while there is no account.
+/// Only while there is no account in this currency, or no account at all when it
+/// is the main one.
 class CurrencyScreen extends StatefulWidget {
-  const CurrencyScreen({required this.data, required this.settings, super.key});
+  const CurrencyScreen({
+    required this.data,
+    required this.settings,
+    this.isSecond = false,
+    super.key,
+  });
 
   final UserData data;
   final Settings settings;
+
+  /// Else the main one. Its module is turned on with it (UC-24).
+  final bool isSecond;
 
   @override
   State<CurrencyScreen> createState() => _CurrencyScreenState();
 }
 
 class _CurrencyScreenState extends State<CurrencyScreen> {
-  late final _choice = MainCurrencyChoice(widget.settings);
+  late final _choice = CurrencyChoice(
+    widget.settings,
+    isSecond: widget.isSecond,
+    asksForAll: widget.isSecond,
+  );
 
   @override
   void dispose() {
@@ -37,20 +50,29 @@ class _CurrencyScreenState extends State<CurrencyScreen> {
     return CommandForm(
       data: widget.data,
       command: missing == null
-          ? (id) => UpdateSettings(
-              id,
-              primaryCurrency: _choice.currency,
-              thresholds: _choice.thresholds,
-            )
+          ? (id) => widget.isSecond
+                ? UpdateSettings(
+                    id,
+                    module: (module: Module.secondCurrency, isOn: true),
+                    secondCurrency: _choice.currency,
+                    thresholds: _choice.thresholds,
+                  )
+                : UpdateSettings(
+                    id,
+                    primaryCurrency: _choice.currency,
+                    thresholds: _choice.thresholds,
+                  )
           : null,
       missing: missing,
-      header: (_) => BackHeader(title: texts.mainCurrency),
+      header: (_) => BackHeader(
+        title: widget.isSecond ? texts.secondCurrency : texts.mainCurrency,
+      ),
       label: texts.save,
       runningLabel: texts.saving,
-      fieldErrors: MainCurrencyField.errors(texts),
+      fieldErrors: CurrencyField.errors(texts),
       builder: (errorOf, submit) => [
         AppCard(
-          child: MainCurrencyField(
+          child: CurrencyField(
             data: widget.data,
             choice: _choice,
             onChanged: () => setState(() {}),

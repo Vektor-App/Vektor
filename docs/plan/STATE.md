@@ -407,6 +407,7 @@
 | 2026-12-30 | One export of a user at once, the second gets `loginBusy` immediately | orchestrator, to be confirmed by the user | design.md §8 |
 | 2026-12-30 | In English the account of the user is "your Vektor account" | orchestrator, to be confirmed by the user | ui.md |
 | 2026-12-30 | "Sign out" moved from "More" to "Data and account", as on the mock-ups | orchestrator, to be confirmed by the user | ui.md |
+| 2026-12-30 | The logo is "The road up" on plum; inside the app it takes the colours of the theme, the app icon stays the same, Android has it in one colour too | user | ui.md, `docs/ui/logo.svg` |
 | 2026-12-30 | A debt record says the direction itself: lent, borrowed, given back to me, given back by me | orchestrator, to be confirmed by the user | spec.md, design.md §4.3 |
 | 2026-12-30 | One balance per person. What closes a debt takes from the open record with the nearest date first, those without a date last, whatever the order of entering | orchestrator, to be confirmed by the user | design.md §4.5 |
 | 2026-12-30 | "Can spend" subtracts my debts that are due before the next payout, without a schedule within a month, and those due today or earlier also while the payout is late. A debt without a date is in neither "can spend" nor the forecast, and its person says so | orchestrator, to be confirmed by the user | design.md §4.5, ui.md |

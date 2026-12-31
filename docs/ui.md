@@ -10,6 +10,13 @@ All 42 screens are drawn in every state listed below: light theme for all states
 
 `docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
 
+## Logo
+
+"The road up", chosen by the user on 2026-12-30: the V is the line of the forecast, down and then up to the sun of the next payout. Source: `docs/ui/logo.svg`, a square of 100 without rounding; every platform cuts its own shape.
+
+- App icon: always these colours. Android also has the version in one colour for the themed icons of the system.
+- Inside the app (`Logo`): the colours of the theme. The background is `accent` and the road `onAccent`; in dark `accentSoft` and `accent`. The payout is `sun`.
+
 ## Screens
 
 Frames: phone 390 × 844 (Android, iOS), desktop 1440 × 900 (macOS, Linux, web). Every screen exists on every platform unless the States column says otherwise. "Desktop" in the Frames column marks the screens whose layout changes on a wide window and which get their own desktop artboard; the rest are shown there as a dialog or a centred column of phone width.
@@ -148,6 +155,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 
 ## Where the code differs from the PNG on purpose
 
+- `UC-1_Sign_in_*` and the side bar on desktop: the logo stands before the name of the app.
 - Every disabled main button has a line above it that says what is missing ("Choose the main currency.", "Enter an amount above zero.", "Enter what is on it, 0 is fine.", "Enter a name.", "Enter the server address.", "Enter the login.").
 - `UC-1_New_password_forced` and the other forced states: no arrow, "Sign out" under the main button.
 - `UC-2_Setup_accounts`: a button to delete each account.

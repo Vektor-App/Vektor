@@ -9,6 +9,7 @@ import '../command_form.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
+import 'debts_off_block.dart';
 
 /// Asks before a person without records is deleted. Closes with true.
 class DeletePersonScreen extends StatelessWidget {
@@ -23,12 +24,22 @@ class DeletePersonScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: data.engine.status,
-    builder: (context, status) =>
-        _build(context, isOffline: !(status.data?.online ?? true)),
+    stream: data.settings,
+    builder: (_, settings) => StreamBuilder(
+      stream: data.engine.status,
+      builder: (context, status) => _build(
+        context,
+        isOffline: !(status.data?.online ?? true),
+        isOff: settings.data?.hasDebts == false,
+      ),
+    ),
   );
 
-  Widget _build(BuildContext context, {required bool isOffline}) {
+  Widget _build(
+    BuildContext context, {
+    required bool isOffline,
+    required bool isOff,
+  }) {
     final texts = AppLocalizations.of(context);
 
     return CommandForm(
@@ -36,9 +47,16 @@ class DeletePersonScreen extends StatelessWidget {
       command: isOffline
           ? null
           : (id) => DeleteCounterparty(id, counterpartyId: person.id),
-      missing: isOffline ? texts.connectionNeeded : null,
-      header: (_) =>
-          BackHeader(title: texts.personDeleteTitle, subtitle: person.name),
+      missing: isOff
+          ? texts.moduleOff(texts.debts)
+          : isOffline
+          ? texts.connectionNeeded
+          : null,
+      moduleOff: isOff ? [DebtsOffBlock(data: data)] : null,
+      header: (_) => BackHeader(
+        title: texts.personDeleteTitle,
+        subtitle: isOff ? null : person.name,
+      ),
       label: texts.deleteAction,
       runningLabel: texts.deleteRunning,
       isDestructive: true,

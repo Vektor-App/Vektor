@@ -6,6 +6,8 @@ import '../../local/account_transaction.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
 import '../money_text.dart';
 import '../pill.dart';
 import '../refusal_block.dart';
@@ -25,6 +27,7 @@ class StaleHoldCard extends StatefulWidget {
     required this.data,
     required this.hold,
     required this.isOfTransfer,
+    required this.debt,
     required this.currency,
     required this.today,
     required this.isOffline,
@@ -37,6 +40,9 @@ class StaleHoldCard extends StatefulWidget {
 
   /// With both sides.
   final bool isOfTransfer;
+
+  /// Of the hold. Null: it has none, or it is not shown.
+  final LinkedDebt? debt;
 
   /// Of the account.
   final Currency currency;
@@ -132,6 +138,14 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
           ),
           Text(texts.staleHoldText),
           if (hold.assignment is PaymentPaid) Text(texts.staleHoldPaid),
+          if (hold.assignment is Debt)
+            Text(switch (widget.debt) {
+              null => texts.staleHoldDebtOff,
+              (:final person, :final record, balance: _) => texts.staleHoldDebt(
+                debtKindText(texts, record.kind).toLowerCase(),
+                person.name,
+              ),
+            }),
           if (widget.isOfTransfer) Text(texts.staleHoldTransfer),
           buildAction(
             ({required isRunning, required isEdited, required error}) => Column(

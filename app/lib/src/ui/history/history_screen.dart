@@ -78,7 +78,7 @@ class HistoryScreen extends StatelessWidget {
             stream: data.duplicates,
             builder: (_, duplicates) => StreamBuilder(
               stream: data.allAccounts,
-              builder: (_, accounts) => DebtsBuilder(
+              builder: (_, accounts) => DebtsDataBuilder(
                 data: data,
                 timeZone: timeZone,
                 builder: (context, debts) => _build(
@@ -292,6 +292,7 @@ class HistoryScreen extends StatelessWidget {
           data: data,
           hold: hold,
           isOfTransfer: hold.otherSideIn(all) != null,
+          debt: debts?.linkedTo(hold.id),
           currency: currency,
           today: dayOf(shown.now),
           isOffline: shown.offlineSince != null,

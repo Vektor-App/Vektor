@@ -1139,7 +1139,9 @@ class FakeServer {
           ],
         ),
       ]),
-      debts: _debts(currency),
+      debts: (settings['modules']! as List).contains(Module.debts.name)
+          ? _debts(currency)
+          : const [],
     );
 
     return editFeed?.call(feed) ?? feed;

@@ -332,7 +332,7 @@ void main() {
       findsNothing,
     );
 
-    app.server.commandRefusal = ('moduleDisabled', const {});
+    app.server.commandRefusal = ('notFound', const {});
     await app.submit();
     await app.waitFor(find.text('The server has refused the request'));
   });
@@ -590,7 +590,7 @@ void main() {
       }
       final answer = Completer<void>();
       app.server
-        ..commandRefusal = ('moduleDisabled', const {})
+        ..commandRefusal = ('notFound', const {})
         ..before = (request) async {
           if (request == _command) await answer.future;
         };
@@ -1054,7 +1054,7 @@ void main() {
 
     final answer = Completer<void>();
     app.server
-      ..commandRefusal = ('moduleDisabled', const {})
+      ..commandRefusal = ('notFound', const {})
       ..before = (request) async {
         if (request == _command) await answer.future;
       };

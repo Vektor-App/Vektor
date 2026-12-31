@@ -157,8 +157,10 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
     final stays = signedText(context, amountAfter);
     final firstDebt = widget.debts?.linkedTo(first.id);
     final laterDebt = widget.debts?.linkedTo(later.id);
+    final firstRecord = widget.debts?.recordOf(first.id);
+    final laterRecord = widget.debts?.recordOf(later.id);
     // The record can be deleted while they wait.
-    final laterPurpose = item.purpose is Debt && laterDebt == null
+    final laterPurpose = item.purpose is Debt && laterRecord == null
         ? null
         : item.purpose;
     final purpose = firstPurpose ?? laterPurpose;
@@ -166,10 +168,10 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
         debtKindText(texts, debt.record.kind).toLowerCase();
     // The rule of `ResolveDuplicate`: the same debt is there once.
     final staysApart =
-        laterDebt != null &&
+        laterRecord != null &&
         firstPurpose != null &&
-        !(firstDebt?.person.id == laterDebt.person.id &&
-            firstDebt?.record.kind == laterDebt.record.kind);
+        !(firstRecord?.counterpartyId == laterRecord.counterpartyId &&
+            firstRecord?.kind == laterRecord.kind);
 
     return AppCard(
       child: Column(
@@ -242,7 +244,12 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
             }),
           if (staysApart)
             Text(
-              texts.debtStaysApart(kindOf(laterDebt), laterDebt.person.name),
+              laterDebt == null
+                  ? texts.debtOffStaysApart
+                  : texts.debtStaysApart(
+                      kindOf(laterDebt),
+                      laterDebt.person.name,
+                    ),
             ),
           Text(texts.duplicateDifferentText),
           ?refusal,

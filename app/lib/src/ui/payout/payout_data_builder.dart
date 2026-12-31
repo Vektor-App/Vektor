@@ -56,7 +56,7 @@ class PayoutDataBuilder extends StatelessWidget {
               stream: data.payouts,
               builder: (_, payouts) => StreamBuilder(
                 stream: data.periods,
-                builder: (_, periods) => DebtsBuilder(
+                builder: (_, periods) => DebtsDataBuilder(
                   data: data,
                   timeZone: timeZone,
                   builder: (context, debts) => builder(context, switch ((

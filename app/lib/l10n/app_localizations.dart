@@ -1749,6 +1749,12 @@ abstract class AppLocalizations {
   /// **'The next payout and money that others owe you.'**
   String get breakdownNotCountedText;
 
+  /// No description provided for @breakdownNotCountedPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'The next payout.'**
+  String get breakdownNotCountedPayout;
+
   /// No description provided for @breakdownNotCountedNoIncome.
   ///
   /// In en, this message translates to:
@@ -2264,6 +2270,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If the bank has cancelled it, the payment that it paid becomes unpaid again.'**
   String get staleHoldPaid;
+
+  /// No description provided for @staleHoldDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, the record “{kind}” ({name}) is deleted too.'**
+  String staleHoldDebt(String kind, String name);
+
+  /// No description provided for @staleHoldDebtOff.
+  ///
+  /// In en, this message translates to:
+  /// **'If the bank has cancelled it, its debt in the module “Debts” is deleted too.'**
+  String get staleHoldDebtOff;
 
   /// No description provided for @staleHoldTransfer.
   ///
@@ -11799,6 +11817,30 @@ abstract class AppLocalizations {
   /// **'The account of this transaction is in the archive: restore it to delete the record or to make it something else'**
   String get debtInArchive;
 
+  /// No description provided for @debtModuleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The module “Debts” is off: turn it on in the settings to change what this was'**
+  String get debtModuleOff;
+
+  /// No description provided for @debtOffDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Its debt in the module “Debts” is deleted too.'**
+  String get debtOffDeleted;
+
+  /// No description provided for @debtOffFollows.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount of the debt in the module “Debts” changes too.'**
+  String get debtOffFollows;
+
+  /// No description provided for @debtOffStaysApart.
+  ///
+  /// In en, this message translates to:
+  /// **'The debt of the second one stays in the module “Debts”, but without it.'**
+  String get debtOffStaysApart;
+
   /// No description provided for @debtRefused.
   ///
   /// In en, this message translates to:
@@ -12135,11 +12177,23 @@ abstract class AppLocalizations {
   /// **'Who owes whom, with people outside the app'**
   String get modulesDebtsText;
 
-  /// No description provided for @modulesStayOn.
+  /// No description provided for @modulesOffText.
   ///
   /// In en, this message translates to:
-  /// **'A module that is on cannot be turned off yet.'**
-  String get modulesStayOn;
+  /// **'A module that is off hides its data and does not delete it. Its amounts are not in “can spend” and the forecast.'**
+  String get modulesOffText;
+
+  /// No description provided for @moduleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The module “{module}” is off'**
+  String moduleOff(String module);
+
+  /// No description provided for @moduleOffText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was turned off on another device. Nothing is deleted: turn it on in the settings to go on.'**
+  String get moduleOffText;
 
   /// No description provided for @setupModules.
   ///

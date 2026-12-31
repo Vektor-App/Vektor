@@ -9,6 +9,7 @@ import '../command_form.dart';
 import '../labeled_field.dart';
 import '../leave_form_screen.dart';
 import '../screen_layout.dart';
+import 'debts_off_block.dart';
 
 /// A new person outside the app, or another name of the [person]. Closes with
 /// the [Counterparty] that is saved (UC-20).
@@ -42,12 +43,22 @@ class _PersonFormScreenState extends State<PersonFormScreen> {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: widget.data.engine.status,
-    builder: (context, status) =>
-        _build(context, isOffline: !(status.data?.online ?? true)),
+    stream: widget.data.settings,
+    builder: (_, settings) => StreamBuilder(
+      stream: widget.data.engine.status,
+      builder: (context, status) => _build(
+        context,
+        isOffline: !(status.data?.online ?? true),
+        isOff: settings.data?.hasDebts == false,
+      ),
+    ),
   );
 
-  Widget _build(BuildContext context, {required bool isOffline}) {
+  Widget _build(
+    BuildContext context, {
+    required bool isOffline,
+    required bool isOff,
+  }) {
     final texts = AppLocalizations.of(context);
     final PersonFormScreen(:data, :person) = widget;
     final name = _name.text.trim();
@@ -64,11 +75,12 @@ class _PersonFormScreenState extends State<PersonFormScreen> {
       command: missing == null
           ? (id) => SaveCounterparty(id, counterpartyId: person?.id, name: name)
           : null,
-      missing: missing,
+      missing: isOff ? texts.moduleOff(texts.debts) : missing,
+      moduleOff: isOff ? [DebtsOffBlock(data: data)] : null,
       send: _send,
       header: (_) => BackHeader(
         title: person == null ? texts.personAddTitle : texts.personRename,
-        subtitle: person?.name,
+        subtitle: isOff ? null : person?.name,
         onBack: () => Navigator.of(context).maybePop(),
       ),
       label: person == null ? texts.personAdd : texts.save,

@@ -6,11 +6,12 @@ import '../../local/debt.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../command_form.dart';
-import '../feed/feed_builder.dart';
 import '../screen_layout.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'debt_text.dart';
+import 'debts_builder.dart';
+import 'debts_off_block.dart';
 
 /// Asks before a person goes to the archive, with what that changes. Closes with
 /// true.
@@ -33,14 +34,21 @@ class ArchivePersonScreen extends StatelessWidget {
   final Money balance;
 
   @override
-  Widget build(BuildContext context) => FeedDataBuilder(
+  Widget build(BuildContext context) => DebtsDataBuilder(
     data: data,
     timeZone: timeZone,
-    builder: (context, shown) =>
-        _build(context, isOffline: shown?.offlineSince != null),
+    builder: (context, debts) => _build(
+      context,
+      isOffline: debts?.shown.offlineSince != null,
+      isOff: debts?.isOn == false,
+    ),
   );
 
-  Widget _build(BuildContext context, {required bool isOffline}) {
+  Widget _build(
+    BuildContext context, {
+    required bool isOffline,
+    required bool isOff,
+  }) {
     final texts = AppLocalizations.of(context);
 
     return CommandForm(
@@ -48,9 +56,16 @@ class ArchivePersonScreen extends StatelessWidget {
       command: isOffline
           ? null
           : (id) => ArchiveCounterparty(id, counterpartyId: person.id),
-      missing: isOffline ? texts.connectionNeeded : null,
-      header: (_) =>
-          BackHeader(title: texts.personArchiveTitle, subtitle: person.name),
+      missing: isOff
+          ? texts.moduleOff(texts.debts)
+          : isOffline
+          ? texts.connectionNeeded
+          : null,
+      moduleOff: isOff ? [DebtsOffBlock(data: data)] : null,
+      header: (_) => BackHeader(
+        title: texts.personArchiveTitle,
+        subtitle: isOff ? null : person.name,
+      ),
       label: texts.archiveAction,
       runningLabel: texts.saving,
       onDone: () => Navigator.of(context).pop(true),

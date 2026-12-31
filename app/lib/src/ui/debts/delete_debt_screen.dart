@@ -15,6 +15,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'debt_text.dart';
 import 'debts_builder.dart';
+import 'debts_off_block.dart';
 
 /// Asks before a [record] of a debt is deleted, with what becomes of the debt
 /// and of its transaction. Closes with true.
@@ -54,7 +55,7 @@ class _DeleteDebtScreenState extends State<DeleteDebtScreen> {
         stream: widget.data.transactions,
         builder: (_, transactions) => StreamBuilder(
           stream: widget.data.duplicates,
-          builder: (_, duplicates) => DebtsBuilder(
+          builder: (_, duplicates) => DebtsDataBuilder(
             data: widget.data,
             timeZone: widget.timeZone,
             builder: (context, debts) => switch ((
@@ -120,6 +121,7 @@ class _DeleteDebtScreenState extends State<DeleteDebtScreen> {
         debts.shown.accounts.every((one) => one.id != transaction.accountId);
     final archivedPerson = person != null && person.isArchived ? person : null;
     final isOffline = debts.shown.offlineSince != null;
+    final isOff = !debts.isOn;
     final missing = isOffline
         ? texts.connectionNeeded
         : isInArchive
@@ -139,9 +141,12 @@ class _DeleteDebtScreenState extends State<DeleteDebtScreen> {
       command: missing != null
           ? null
           : (id) => DeleteDebtRecord(id, recordId: record.id),
-      missing: missing,
-      header: (_) =>
-          BackHeader(title: texts.debtDeleteTitle, subtitle: person?.name),
+      missing: isOff ? texts.moduleOff(texts.debts) : missing,
+      moduleOff: isOff ? [DebtsOffBlock(data: data)] : null,
+      header: (_) => BackHeader(
+        title: texts.debtDeleteTitle,
+        subtitle: isOff ? null : person?.name,
+      ),
       label: texts.deleteAction,
       runningLabel: texts.deleteRunning,
       isDestructive: true,

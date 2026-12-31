@@ -1058,6 +1058,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Следующая выплата и деньги, которые вам должны.';
 
   @override
+  String get breakdownNotCountedPayout => 'Деньги следующей выплаты.';
+
+  @override
   String get breakdownNotCountedNoIncome => 'Деньги, которые вам должны.';
 
   @override
@@ -1392,6 +1395,15 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get staleHoldPaid =>
       'Если банк её отменил, платёж, который ею оплачен, снова станет неоплаченным.';
+
+  @override
+  String staleHoldDebt(String kind, String name) {
+    return 'Если банк её отменил, запись «$kind» ($name) тоже удалится.';
+  }
+
+  @override
+  String get staleHoldDebtOff =>
+      'Если банк её отменил, долг по ней в модуле «Долги» тоже удалится.';
 
   @override
   String get staleHoldTransfer =>
@@ -7339,6 +7351,20 @@ class AppLocalizationsRu extends AppLocalizations {
       'Счёт этой операции в архиве: чтобы удалить запись или изменить назначение, восстановите счёт';
 
   @override
+  String get debtModuleOff =>
+      'Модуль «Долги» выключен: чтобы изменить, что это было, включите его в настройках';
+
+  @override
+  String get debtOffDeleted => 'Долг по ней в модуле «Долги» тоже удалится.';
+
+  @override
+  String get debtOffFollows => 'Сумма долга в модуле «Долги» тоже изменится.';
+
+  @override
+  String get debtOffStaysApart =>
+      'Долг по второй операции останется в модуле «Долги», но уже без неё.';
+
+  @override
   String get debtRefused => 'Не получилось сохранить долг';
 
   @override
@@ -7544,7 +7570,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modulesDebtsText => 'Кто кому должен, с людьми вне приложения';
 
   @override
-  String get modulesStayOn => 'Включённый модуль пока нельзя выключить.';
+  String get modulesOffText =>
+      'Выключенный модуль скрывает свои данные, но не удаляет их. Его суммы не входят в «можно потратить» и прогноз.';
+
+  @override
+  String moduleOff(String module) {
+    return 'Модуль «$module» выключен';
+  }
+
+  @override
+  String get moduleOffText =>
+      'Его выключили на другом устройстве. Данные не удалены: чтобы продолжить, включите его в настройках.';
 
   @override
   String get setupModules => 'Добавьте то, что нужно';

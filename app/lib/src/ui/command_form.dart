@@ -26,6 +26,7 @@ class CommandForm extends StatefulWidget {
     required this.runningLabel,
     required this.builder,
     this.missing,
+    this.moduleOff,
     this.note,
     this.side = const [],
     this.confirm,
@@ -50,7 +51,9 @@ class CommandForm extends StatefulWidget {
     this.secondary,
     super.key,
   }) : assert(
-         (command == null) == (missing != null),
+         moduleOff == null
+             ? (command == null) == (missing != null)
+             : missing != null,
          'A button that cannot be pressed says why',
        );
 
@@ -61,6 +64,11 @@ class CommandForm extends StatefulWidget {
 
   /// What to fill in before there is a [command], shown at the button.
   final String? missing;
+
+  /// Takes the place of the content while its module is off, and is never locked.
+  /// Then only the last command can be sent again, to get its lost answer
+  /// (UC-24).
+  final List<Widget>? moduleOff;
 
   /// At the button while nothing is [missing].
   final String? note;
@@ -195,7 +203,10 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   void didUpdateWidget(CommandForm oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if ((widget.command == null) != (oldWidget.command == null)) edited();
+    if ((widget.command == null) != (oldWidget.command == null) ||
+        (widget.moduleOff == null) != (oldWidget.moduleOff == null)) {
+      edited();
+    }
   }
 
   /// The fields still hold what was sent last.
@@ -220,10 +231,11 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
   Command Function(CommandId id)? get _repeat =>
       _isUnconfirmed && widget.unconfirmedText != null ? (_) => _last! : null;
 
-  Future<void> _handleSubmit() async {
-    final isRepeat = _repeat != null || _isUnconfirmed && _isSame;
+  /// The main button only asks for the lost answer to [_last].
+  bool get _isRepeat => _repeat != null || _isUnconfirmed && _isSame;
 
-    if (widget.confirm case final confirm? when !isRepeat) {
+  Future<void> _handleSubmit() async {
+    if (widget.confirm case final confirm? when !_isRepeat) {
       if (_isConfirming) return;
 
       _isConfirming = true;
@@ -311,7 +323,8 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
 
   Widget _buildForm(BuildContext context, {required bool isOnline}) {
     final texts = AppLocalizations.of(context);
-    final CommandForm(:label, :missing, :mainAction, :others) = widget;
+    final CommandForm(:label, :missing, :moduleOff, :mainAction, :others) =
+        widget;
 
     return buildAction(({
       required isRunning,
@@ -322,12 +335,21 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         error = null;
       }
 
-      // The screen knows of the archive by now, or the account is back.
-      if (isEdited && error?.code == DomainErrorCode.accountArchived) {
+      // The screen knows of it by now, or it is back.
+      if (isEdited &&
+          (error?.code == DomainErrorCode.accountArchived ||
+              error?.code == DomainErrorCode.moduleDisabled)) {
         error = null;
       }
 
-      final unconfirmedText = _isUnconfirmed ? widget.unconfirmedText : null;
+      // It can name what is hidden now.
+      if (moduleOff != null && !_isRepeat) error = null;
+
+      final unconfirmedText = _isUnconfirmed
+          ? widget.unconfirmedText ??
+                // What the button does is not on the screen any more.
+                (moduleOff != null && _isRepeat ? texts.splitUnconfirmed : null)
+          : null;
       final isLocked = isRunning || unconfirmedText != null;
       final isReconnected =
           isOnline && error?.code == DomainErrorCode.connectionNeeded;
@@ -367,7 +389,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
       final onSubmit =
           isRunning ||
               finalRefusal != null ||
-              (_repeat ?? widget.command) == null
+              !_isRepeat && (widget.command == null || moduleOff != null)
           ? null
           : _handleSubmit;
 
@@ -391,7 +413,7 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         // Unless the text above names it.
         final other? when unconfirmedText?.contains(other) == false =>
           ButtonNote(texts.tryAgainOther(other)),
-        _ when missing != null && _repeat == null => ButtonNote(missing),
+        _ when missing != null && !_isRepeat => ButtonNote(missing),
         _ when finalRefusal != null && refusalNote != null => ButtonNote(
           refusalNote,
         ),
@@ -464,12 +486,15 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
           // Why the fields are still locked.
           else if (isReconnected && unconfirmedText != null)
             WarningBlock(tone: Tone.warn, title: unconfirmedText),
-          locked(
-            widget.builder(
-              (name) => name == field ? widget.fieldErrors[name] : null,
-              _handleSubmit,
-            ),
-          ),
+          ...moduleOff ??
+              [
+                locked(
+                  widget.builder(
+                    (name) => name == field ? widget.fieldErrors[name] : null,
+                    _handleSubmit,
+                  ),
+                ),
+              ],
         ],
       );
 

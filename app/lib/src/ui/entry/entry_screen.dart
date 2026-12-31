@@ -17,6 +17,7 @@ import '../day_text.dart';
 import '../debts/debt_form_screen.dart';
 import '../done_message.dart';
 import '../leave_form_screen.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../payout/payout_plan.dart';
 import '../savings/close_pot_screen.dart';
@@ -413,7 +414,12 @@ class _EntryScreenState extends State<EntryScreen> {
             widget.instead == null &&
             account.isPrimary;
         final isDebt = canBeDebt && _isDebt;
-        final missing = isTransfer && isOffline
+        // Another device has turned the module off since (UC-24): it is not
+        // everyday by itself.
+        final isDebtOff = _isDebt && !hasDebts && !isTransfer;
+        final missing = isDebtOff
+            ? texts.assignMissing
+            : isTransfer && isOffline
             ? texts.entryTransferOnline
             : (isLarge || isDebt) && isOffline
             ? texts.connectionNeeded
@@ -654,6 +660,7 @@ class _EntryScreenState extends State<EntryScreen> {
                                 !isPurchase &&
                                 !isLarge &&
                                 !isDebt &&
+                                !isDebtOff &&
                                 intent == _intent,
                             onTap: () => setState(() {
                               _intent = intent;
@@ -691,6 +698,8 @@ class _EntryScreenState extends State<EntryScreen> {
                 ],
               ),
             ),
+            if (isDebtOff)
+              ModuleOffBlock(data: data, title: texts.moduleOff(texts.debts)),
             if (isPurchase && spend == null)
               WarningBlock(
                 tone: Tone.info,

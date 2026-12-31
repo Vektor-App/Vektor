@@ -31,6 +31,7 @@ class DecidedCard extends StatelessWidget {
     this.recoveryDate,
     this.onTakeSaved,
     this.debt,
+    this.isDebtOff = false,
     this.refusal,
     super.key,
   });
@@ -73,6 +74,9 @@ class DecidedCard extends StatelessWidget {
 
   /// The one that it is for. Null: it is for something else.
   final LinkedDebt? debt;
+
+  /// It is for a debt, and the module of debts is off: it stays so.
+  final bool isDebtOff;
 
   /// Why the last "Undo" was refused.
   final Widget? refusal;
@@ -135,13 +139,15 @@ class DecidedCard extends StatelessWidget {
                           texts.originOutside,
                         _ => null,
                       },
+                      _ when isDebtOff => texts.debtModuleOff,
                       _ when debt != null => texts.debtUndoDeletes(
                         debt!.person.name,
                       ),
                       _ => null,
                     },
               actions: [
-                if (canUndoReview(transaction, transfer) || isTaken(purpose))
+                if (!isDebtOff &&
+                    (canUndoReview(transaction, transfer) || isTaken(purpose)))
                   TextButton(
                     onPressed: onUndo,
                     child: Text(

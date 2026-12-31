@@ -8,6 +8,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/contrast.dart';
+import '../debts/debts_support.dart';
 import '../entry/entry_support.dart';
 import 'history_support.dart';
 
@@ -125,6 +126,35 @@ void main() {
       );
     });
   }
+
+  testApp('says that "cancelled" deletes the debt', (tester, app) async {
+    app.turnOnDebts();
+    final id = await openHold(app);
+    app.server
+      ..addDebt(
+        app.server.addPerson('Robin'),
+        DebtKind.lent,
+        4000,
+        transactionId: id,
+      )
+      ..change();
+    await app.waitFor(
+      find.text(
+        'If the bank has cancelled it, the record “you lent” (Robin) '
+        'is deleted too.',
+      ),
+    );
+
+    // The name is not said, but the record goes all the same (UC-24).
+    app.turnOffDebts();
+    await app.waitFor(
+      find.text(
+        'If the bank has cancelled it, its debt in the module “Debts” '
+        'is deleted too.',
+      ),
+    );
+    expect(find.textContaining('Robin'), findsNothing);
+  });
 
   for (final isSaved in [false, true]) {
     testApp('one side of a transfer goes alone, with savings not: $isSaved', (

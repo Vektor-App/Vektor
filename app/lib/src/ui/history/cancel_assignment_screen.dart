@@ -13,6 +13,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
 import '../feed/feed_notes.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../savings/pot_screen.dart';
@@ -187,6 +188,16 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
     final isUsed = effect.used.isNotEmpty;
     final isPaid = hasPaidClosed(data, assignment);
     final payer = archivedPayer(transaction, shown.feed, accounts);
+    final isDebtOff = assignment is Debt && !data.debts.isOn;
+    final summary = TransactionSummary(
+      transaction: transaction,
+      accountName: accountName(texts, accounts, transaction.accountId),
+      otherAccount: otherAccountName(transaction, sides, accounts),
+      purpose: assignment,
+      currency: currency,
+      now: shown.now,
+      timeZone: timeZone,
+    );
 
     return CommandForm(
       data: widget.data,
@@ -197,12 +208,21 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
               transactionId: transaction.id,
               assignment: assignment,
             ),
-      missing: isUsed
+      missing: isDebtOff
+          ? texts.moduleOff(texts.debts)
+          : isUsed
           ? texts.savingsUsedFirst
           : isPaid
           ? texts.assignClosed
           : payer != null
           ? texts.paidArchived
+          : null,
+      moduleOff: isDebtOff
+          ? [
+              if (shown.offlineSince != null) OfflineMark(shown: shown),
+              summary,
+              ModuleOffBlock(data: widget.data, title: texts.debtModuleOff),
+            ]
           : null,
       send: (command) => _send(command, data),
       header: (_) => BackHeader(title: texts.assignCancelTitle),
@@ -217,15 +237,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
       ),
       builder: (_, _) => [
         if (shown.offlineSince != null) OfflineMark(shown: shown),
-        TransactionSummary(
-          transaction: transaction,
-          accountName: accountName(texts, accounts, transaction.accountId),
-          otherAccount: otherAccountName(transaction, sides, accounts),
-          purpose: assignment,
-          currency: currency,
-          now: shown.now,
-          timeZone: timeZone,
-        ),
+        summary,
         if (isUsed)
           SavingsUsedBlock(
             data: widget.data,

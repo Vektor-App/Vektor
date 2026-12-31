@@ -11,6 +11,7 @@ import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
+import '../module_off_block.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
 import '../savings/savings_text.dart';
@@ -60,7 +61,16 @@ class _AssignScreenState extends State<AssignScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: widget.subject.data.settings,
+    builder: (context, settings) => _build(
+      context,
+      // Another device can turn it off meanwhile (UC-24).
+      hasDebts: settings.data?.hasDebts ?? widget.subject.hasDebts,
+    ),
+  );
+
+  Widget _build(BuildContext context, {required bool hasDebts}) {
     final texts = AppLocalizations.of(context);
     final subject = widget.subject;
     final AssignSubject(:isExpense, :isWhole, :isInPlan, :itemId, :shown) =
@@ -72,6 +82,7 @@ class _AssignScreenState extends State<AssignScreen> {
       shown.feed,
       subject.transaction.occurredOn,
     );
+    final isDebtOff = subject.purpose is Debt && !hasDebts;
     final missing = chosen == null
         ? _isStepNow
               ? texts.planUnchanged
@@ -83,7 +94,13 @@ class _AssignScreenState extends State<AssignScreen> {
     return CommandForm(
       data: subject.data,
       command: missing == null ? (id) => subject.command(id, chosen!) : null,
-      missing: missing,
+      missing: isDebtOff ? texts.moduleOff(texts.debts) : missing,
+      moduleOff: isDebtOff
+          ? [
+              SubjectBlock(subject: subject),
+              ModuleOffBlock(data: subject.data, title: texts.debtModuleOff),
+            ]
+          : null,
       header: (_) => BackHeader(
         title: texts.assignTitle,
         subtitle: isWhole
@@ -97,7 +114,7 @@ class _AssignScreenState extends State<AssignScreen> {
       finalRefusal: (error) => assignRefusal(texts, error, subject),
       onDone: () => _finish(chosen!),
       others: [
-        if (itemId != null && !isWhole)
+        if (itemId != null && !isWhole && !isDebtOff)
           (
             label: texts.reviewEveryday,
             command: (id) => subject.command(id, const Everyday()),
@@ -193,7 +210,7 @@ class _AssignScreenState extends State<AssignScreen> {
                     _ => isTaken(subject.purpose) && !isExpense,
                   },
                 ),
-              if (subject.canBeDebt)
+              if (subject.canBeDebt && hasDebts)
                 _step(
                   texts.debtOfTransaction,
                   texts.debtOfTransactionNote,

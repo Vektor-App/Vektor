@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -247,6 +248,28 @@ void main() {
     ];
 
     // That of this year is over, the next one is in a year.
+    expect(tops, [...tops]..sort());
+  });
+
+  testApp('the events of one day are in the order of the alphabet', (
+    tester,
+    app,
+  ) async {
+    const names = ['Весілля', 'Іменини', 'Ялинка'];
+    await openPlan(
+      app,
+      plan: (_) {
+        for (final name in names.reversed) {
+          app.server.addPlanVersion(
+            _event(name, 1, date: LocalDate(2027, 1, 9)),
+          );
+        }
+      },
+    );
+    final tops = [
+      for (final name in names) tester.getTopLeft(find.text(name)).dy,
+    ];
+
     expect(tops, [...tops]..sort());
   });
 
@@ -885,6 +908,7 @@ void main() {
 
   for (final (language, size, textScale) in [
     ('ru', const Size(320, 568), 2.0),
+    ('uk', const Size(320, 568), 2.0),
     ('en', const Size(320, 568), 2.0),
     ('ru', const Size(390, 844), 1.0),
     ('ru', const Size(1280, 720), 1.0),
@@ -893,6 +917,7 @@ void main() {
         '${size.width.round()}, x$textScale', (tester, app) async {
       await loadNunito(tester);
       final isRussian = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       await openPlan(
         app,
         locale: Locale(language),
@@ -921,22 +946,20 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await app.tap(find.text(isRussian ? 'Задать сумму' : 'Set the amount'));
+      await app.tap(find.text(texts.lineSetAmount));
       await tester.pumpAndSettle();
       check();
       await back();
-      await app.tap(find.text(isRussian ? 'Добавить событие' : 'Add an event'));
+      await app.tap(find.text(texts.eventAdd));
       await tester.pumpAndSettle();
-      await app.tap(find.text(isRussian ? 'Месяц' : 'A month'));
+      await app.tap(find.text(texts.eventInMonth));
       await tester.pump();
       check();
       await back();
       await app.tap(find.text(isRussian ? 'Автострахование' : 'Car insurance'));
       await tester.pumpAndSettle();
       check();
-      await app.tap(
-        find.text(isRussian ? 'Удалить из плана' : 'Delete from the plan'),
-      );
+      await app.tap(find.text(texts.planDelete));
       await tester.pumpAndSettle();
       check();
     });

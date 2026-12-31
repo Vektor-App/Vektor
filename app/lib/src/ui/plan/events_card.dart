@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/name_key.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
@@ -195,7 +196,10 @@ class EventsCard extends StatelessWidget {
     }
 
     found.sort((a, b) {
-      if (a.$3 == b.$3) return a.$2.name.compareTo(b.$2.name);
+      if (a.$3 == b.$3) {
+        return nameKey(a.$2.name).compareTo(nameKey(b.$2.name));
+      }
+
       if (a.$3 == null) return 1;
 
       return b.$3 == null ? -1 : a.$3!.compareTo(b.$3!);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="silence_channel">Сповіщення банків</string>
+    <plurals name="silence_title">
+        <item quantity="one">Від «%1$s» немає сповіщень %2$d день</item>
+        <item quantity="few">Від «%1$s» немає сповіщень %2$d дні</item>
+        <item quantity="many">Від «%1$s» немає сповіщень %2$d днів</item>
+        <item quantity="other">Від «%1$s» немає сповіщень %2$d дня</item>
+    </plurals>
+    <string name="silence_text">Перевірте доступ або введіть залишок.</string>
+</resources>

@@ -49,11 +49,13 @@ void main() {
     expect(check(), (exitCode: 0, output: ''));
   });
 
-  test('S-3f: a text missing in one language fails the check', () {
-    replace('app_ru.arb', RegExp(r',\s*"appTitle": "[^"]*"'), '');
+  for (final language in ['ru', 'uk']) {
+    test('S-3f: a text missing in one language fails the check: $language', () {
+      replace('app_$language.arb', RegExp(r',\s*"appTitle": "[^"]*"'), '');
 
-    expectRefused('No ru text for: appTitle');
-  });
+      expectRefused('No $language text for: appTitle');
+    });
+  }
 
   test('S-3f: a text that only the Russian file has fails the check', () {
     replace('app_ru.arb', '"appTitle"', '"extra": "", "appTitle"');
@@ -62,14 +64,19 @@ void main() {
   });
 
   test('S-3f: an empty text fails the check', () {
-    for (final text in ['', ' ', r'\u00a0\n']) {
+    for (final (language, text) in [
+      ('ru', ''),
+      ('ru', ' '),
+      ('ru', r'\u00a0\n'),
+      ('uk', ''),
+    ]) {
       replace(
-        'app_ru.arb',
+        'app_$language.arb',
         RegExp('"appTitle": "[^"]*"'),
         '"appTitle": "$text"',
       );
 
-      expectRefused('No ru text for: appTitle');
+      expectRefused('No $language text for: appTitle');
     }
   });
 

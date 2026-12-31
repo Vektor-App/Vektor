@@ -80,11 +80,14 @@ class RecordSummary extends StatelessWidget {
                   spacing: AppSpace.inline,
                   children: [
                     if (isCounted case final isCounted?)
-                      Pill(
-                        label: isCounted
-                            ? texts.duplicateCounted
-                            : texts.duplicateNotCounted,
-                        tone: isCounted ? Tone.ok : Tone.info,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Pill(
+                          label: isCounted
+                              ? texts.duplicateCounted
+                              : texts.duplicateNotCounted,
+                          tone: isCounted ? Tone.ok : Tone.info,
+                        ),
                       ),
                     if (isHold)
                       Pill(label: texts.transactionHold, tone: Tone.warn),

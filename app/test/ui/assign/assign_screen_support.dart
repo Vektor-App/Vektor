@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/assign/assign_screen.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
@@ -187,65 +188,63 @@ Future<void> openTransactionOf(
 /// Every screen of the question, with an expense of 240 on the card.
 Future<void> walkAssign(
   AppHarness app, {
-  required bool isRussian,
+  required String language,
   required Future<void> Function(String state) check,
   Size size = const Size(320, 640),
   double textScale = 2,
   Brightness brightness = Brightness.light,
 }) async {
-  String text(String en, String ru) => isRussian ? ru : en;
-  Future<void> tap(String en, String ru) async {
-    await app.tap(find.text(text(en, ru)));
+  final texts = lookupAppLocalizations(Locale(language));
+  Future<void> tap(String text) async {
+    await app.tap(find.text(text));
     await app.settle();
     await app.tester.pumpAndSettle();
   }
 
   Future<void> back() async {
-    await app.tap(find.byTooltip(text('Back', 'Назад')));
+    await app.tap(find.byTooltip(texts.back));
     await app.tester.pumpAndSettle();
   }
 
   final ids = addPlan(app);
-  app.server.addAccount(text('Cash', 'Наличные'));
+  app.server.addAccount('Cash');
   addExpense(app, ids.card, -24000);
   await openSavings(
     app,
     isFeed: true,
-    locale: Locale(isRussian ? 'ru' : 'en'),
+    locale: Locale(language),
     size: size,
     textScale: textScale,
     brightness: brightness,
   );
   await app.tap(find.byIcon(Icons.inbox_outlined).last);
-  await app.waitFor(find.text(text('Something else', 'Что-то другое')));
+  await app.waitFor(find.text(texts.assignElse));
   await app.settle();
   await check('the card');
 
-  await tap('Something else', 'Что-то другое');
+  await tap(texts.assignElse);
   await app.waitFor(find.byType(AssignScreen));
   await check('the question');
-  await tap('People / unexpected', 'Люди и непредвиденное');
+  await tap(texts.assignPeople);
   await check('for people');
 
-  await tap('Yearly event', 'Событие года');
-  await tap('Birthday gift', 'Birthday gift');
+  await tap(texts.eventKind);
+  await tap('Birthday gift');
   await check('the event');
   await back();
 
-  await tap('Mandatory payment', 'Обязательный платёж');
-  await tap('Boiler', 'Boiler');
+  await tap(texts.paymentKind);
+  await tap('Boiler');
   await check('the payment');
   await back();
 
-  await tap('Between own accounts', 'Между своими счетами');
+  await tap(texts.assignOwn);
   await check('the other side');
   await back();
 
   app.server.commandRefusal = ('invalidPayload', const {});
   await app.submit();
-  await app.waitFor(
-    find.text(text('It could not be saved', 'Не получилось сохранить')),
-  );
+  await app.waitFor(find.text(texts.assignRefused));
   await check('refused');
 
   app.server.commandRefusal = null;

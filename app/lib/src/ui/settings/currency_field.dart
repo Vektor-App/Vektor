@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/currency_names.dart';
+import '../../local/name_key.dart';
 import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
@@ -108,9 +109,16 @@ class CurrencyField extends StatelessWidget {
         labelOf: currencyName,
         noteOf: _titleOf,
         searchOf: (code) {
-          final (:en, :ru) = currencyNames[code]!;
+          final (:en, :ru, :uk) = currencyNames[code]!;
 
-          return '${currencyName(code)} $en $ru';
+          return [
+            currencyName(code),
+            en,
+            ru,
+            // Of CLDR and of the keyboards.
+            for (final apostrophe in const ['ʼ', "'", '’'])
+              uk.replaceAll('ʼ', apostrophe),
+          ].join(' ');
         },
       ),
     );
@@ -191,7 +199,7 @@ List<String> _currencyCodes(BuildContext context) {
   final ofRegion = region == null
       ? null
       : currencies.keys.where((code) => code.startsWith(region)).lastOrNull;
-  String nameOf(String code) => _titleOf(context, code).toLowerCase();
+  String nameOf(String code) => nameKey(_titleOf(context, code));
 
   return {
     ?ofRegion,
@@ -202,9 +210,13 @@ List<String> _currencyCodes(BuildContext context) {
 }
 
 String _titleOf(BuildContext context, String code) {
-  final (:en, :ru) = currencyNames[code]!;
+  final (:en, :ru, :uk) = currencyNames[code]!;
 
-  return Localizations.localeOf(context).languageCode == 'ru' ? ru : en;
+  return switch (Localizations.localeOf(context).languageCode) {
+    'ru' => ru,
+    'uk' => uk,
+    _ => en,
+  };
 }
 
 /// `EUR €`, or only the code of a currency without a sign.

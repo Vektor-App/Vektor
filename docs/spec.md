@@ -126,7 +126,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Trigger:** first sign-in to an account with no data.
 - **Main flow:**
   1. Sets the interface language, the primary currency and the time zone.
-     - Language: Russian or English. By default — the device language if it is one of the two, otherwise English. The language is stored in the account and is the same on all devices.
+     - Language: English, Russian or Ukrainian. By default — the device language if it is one of the three, otherwise English. The language is stored in the account and is the same on all devices.
      - The default time zone is the device's time zone.
   2. Chooses modules: debts, second currency, shared expenses, what-if scenarios (UC-24). All are off by default.
   3. Creates accounts: name, type (everyday or savings), currency (primary; secondary — only if the UC-21 module is enabled in step 2). For each, enters the current balance, the entry time is remembered.
@@ -729,7 +729,7 @@ Business entities in the user's terms. Everything belongs to one account unless 
 
 | Entity | Fields (business) | Relations | Source | How many | Sensitivity |
 |---|---|---|---|---|---|
-| Account | login, password (temporary or permanent), language (Russian / English), primary currency, time zone, large-transaction threshold (primary currency; second — if the module is enabled), enabled modules, last sign-in date | — | administrator console, UC-2 | 1–10 per server | login and password — secret |
+| Account | login, password (temporary or permanent), language (English / Russian / Ukrainian), primary currency, time zone, large-transaction threshold (primary currency; second — if the module is enabled), enabled modules, last sign-in date | — | administrator console, UC-2 | 1–10 per server | login and password — secret |
 | Device session | device (a stable identifier created when the app is installed; the device name is only for display — names can repeat and change), time of last request | account | UC-1 | 1–5 | — |
 | Account (bank) | name, type (everyday / savings), currency (primary / second), status (active / archived) | account | UC-2 | 2–10 | financial |
 | Balance snapshot | value, kind (available / posted), source (notification / statement / manual), moment | account, transaction (if it arrived in the same notification) | UC-12, UC-15, UC-16 | tens per month | financial |
@@ -810,7 +810,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - the server keeps a sign-in log with IP addresses for 90 days only;
   - the administrator manages only accounts from the console and does not see financial data;
   - the public repository contains no user data and no real examples of notifications and statements — only made-up ones.
-- **Interface languages:** Russian and English. The language is chosen per account and is the same on all of the user's devices; changed in settings.
+- **Interface languages:** English, Russian and Ukrainian. The language is chosen per account and is the same on all of the user's devices; changed in settings.
 - **Theme:** as in the system (by default), light or dark. The theme is chosen per device in settings, works without a connection and stays after a sign-out.
 - **Budget for external APIs:** 0.
 - **Money precision:** amounts are stored and calculated without rounding loss (to the cent). Rounding only on display and where a formula states it. Check: AC-146, AC-159, AC-160, AC-192, AC-193.
@@ -1079,7 +1079,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-173 (UC-20, UC-22, UC-23): with the modules on and no data, the debts screen shows "no debts yet" with "add a counterparty", the links screen shows "no joint payers yet" with "invite" (a received invitation above it), and a new pair's ledger shows "no shared expenses yet" with balance 0.
 - AC-174 (UC-12): after app X is removed from the chosen apps, a new notification from X creates no transaction, no queue item and no saved original; transactions recorded from X earlier remain, and its saved originals are still available for re-run until the 90-day deletion.
 - AC-175 (UC-12): a notification text caught 90 days ago is still on the phone (in the template preview and for re-run); one caught 91 days ago is gone, and the transaction created from it remains.
-- AC-176 (UC-2, NFR): every interface text exists in Russian and in English: a build with a text missing in either language fails.
+- AC-176 (UC-2, NFR): every interface text exists in English, Russian and Ukrainian: a build with a text missing in any of them fails.
 - AC-177 (UC-12): on a device that did not catch the notification, an unrecognized item is shown without text, with the mark "text on device <name>", where the name is the catching device's name at the time of the item.
 - AC-178 (UC-12, UC-18): a notification about a hold of 45.00 followed by one with the same app, identifier, amount 45.00 and a posting mark — the merge "hold → posting" is offered, and until it is decided the balance changes by 45.00 once. A statement line of 45.00 on the same account 2 days after a hold of 45.00 is offered the same way.
 - AC-179 (UC-27, UC-1): the server has no sign-up route and no administrator route: a request to create a user or act as an administrator through the app's server interface is rejected, and the app has no such screens.

@@ -28,7 +28,13 @@ typedef _Refusal = (int, String, Map<String, Object?>)?;
 /// After a refusal its message is seen whole, also with the keyboard of a small
 /// phone.
 void main() {
-  final texts = lookupAppLocalizations(const Locale('ru'));
+  for (final language in ['ru', 'uk']) {
+    group(language, () => _tests(Locale(language)));
+  }
+}
+
+void _tests(Locale locale) {
+  final texts = lookupAppLocalizations(locale);
   // A finder remembers what it has found, so each test has its own.
   Finder fields() => find.byType(TextField);
   final until = DateTime(2026, 12, 24, 15, 5).toUtc().toIso8601String();
@@ -53,11 +59,7 @@ void main() {
     double scale,
   ) async {
     await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: Size(320, height),
-      textScale: scale,
-    );
+    await app.show(locale: locale, size: Size(320, height), textScale: scale);
   }
 
   Future<void> fill(WidgetTester tester, List<String> values) async {
@@ -344,6 +346,10 @@ void main() {
     await show(tester, app, 640, 2);
     await app.signIn();
     await app.tap(find.widgetWithText(AccountLink, 'Card'));
+    // The list is built as it comes into view, and it begins below the screen.
+    await app.waitFor(find.text(texts.feedEnterBalance));
+    await tester.drag(find.text(texts.feedEnterBalance), const Offset(0, -300));
+    await tester.pump();
     await app.tap(find.byType(TransactionLine));
     await app.waitFor(find.byType(TransactionScreen));
     await app.tap(find.text(texts.deleteAction));
@@ -525,11 +531,7 @@ void main() {
           '${code.name}, ${unconfirmedText != null}',
           (tester, app) async {
             await loadNunito(tester);
-            await app.show(
-              locale: const Locale('ru'),
-              size: size,
-              textScale: scale,
-            );
+            await app.show(locale: locale, size: size, textScale: scale);
             app.server.addAccount('Cash');
             await app.signIn();
             Command record(CommandId id) => RecordTransaction(

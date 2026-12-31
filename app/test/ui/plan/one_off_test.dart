@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart' hide Skip;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/plan/date_field.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -834,11 +835,9 @@ void main() {
     expect(find.text('Guests'), findsOneWidget);
   });
 
-  for (final (language, title) in [
-    ('en', 'Only for this period'),
-    ('ru', 'Только этот период'),
-  ]) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('$language: a large font breaks no word', (tester, app) async {
+      final texts = lookupAppLocalizations(Locale(language));
       await openOneOffs(
         app,
         locale: Locale(language),
@@ -853,10 +852,10 @@ void main() {
           reason: 'Bonus',
         ),
       );
-      await app.tap(find.text(language == 'en' ? 'Savings' : 'Копилки'));
+      await app.tap(find.text(texts.savings));
       await app.tap(find.text('Laptop'));
-      await app.tap(find.text(language == 'en' ? 'Edit' : 'Изменить'));
-      await app.tap(find.text(title));
+      await app.tap(find.text(texts.potEdit));
+      await app.tap(find.text(texts.oneOffPeriodOnly));
       await app.waitFor(find.byType(TextField));
       await loadNunito(tester);
       await tester.pumpAndSettle();

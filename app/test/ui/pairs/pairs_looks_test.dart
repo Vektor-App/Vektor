@@ -69,7 +69,7 @@ Future<void> _walk(
 }
 
 void main() {
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('the joint payers in $language with a large font on a narrow '
         'phone', (tester, app) async {
       await loadNunito(tester);
@@ -89,7 +89,7 @@ void main() {
     });
   }
 
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('the invitation in "More" and beside the modules in $language', (
       tester,
       app,
@@ -136,8 +136,8 @@ void main() {
   );
 
   test('payers and invitations are counted by the rules of the language', () {
-    final [en, ru] = [
-      for (final language in ['en', 'ru'])
+    final [en, ru, uk] = [
+      for (final language in ['en', 'ru', 'uk'])
         lookupAppLocalizations(Locale(language)),
     ];
 
@@ -156,6 +156,35 @@ void main() {
       '2 приглашения в общие расходы: включите модуль',
       '5 приглашений в общие расходы: включите модуль',
       '21 приглашение в общие расходы: включите модуль',
+    ]);
+
+    const counts = [1, 2, 5, 11, 21, 22, 25];
+    expect(counts.map(uk.pairsCount), [
+      '1 співплатник',
+      '2 співплатники',
+      '5 співплатників',
+      '11 співплатників',
+      '21 співплатник',
+      '22 співплатники',
+      '25 співплатників',
+    ]);
+    expect(counts.map(uk.pairsWaiting), [
+      '1 запрошення чекає на відповідь',
+      '2 запрошення чекають на відповідь',
+      '5 запрошень чекають на відповідь',
+      '11 запрошень чекають на відповідь',
+      '21 запрошення чекає на відповідь',
+      '22 запрошення чекають на відповідь',
+      '25 запрошень чекають на відповідь',
+    ]);
+    expect(counts.map(uk.pairsInvitationsOff), [
+      '1 запрошення до спільних витрат: увімкніть модуль',
+      '2 запрошення до спільних витрат: увімкніть модуль',
+      '5 запрошень до спільних витрат: увімкніть модуль',
+      '11 запрошень до спільних витрат: увімкніть модуль',
+      '21 запрошення до спільних витрат: увімкніть модуль',
+      '22 запрошення до спільних витрат: увімкніть модуль',
+      '25 запрошень до спільних витрат: увімкніть модуль',
     ]);
   });
 }

@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/forecast.dart';
 import '../../support/savings.dart';
 import '../plan/plan_support.dart' show payloadOf;
@@ -199,6 +201,7 @@ void main() {
   for (final (locale, brightness) in [
     (const Locale('en'), Brightness.light),
     (const Locale('ru'), Brightness.dark),
+    (const Locale('uk'), Brightness.dark),
   ]) {
     testApp('it fits a small phone with large letters: $locale', (
       tester,
@@ -212,25 +215,19 @@ void main() {
         textScale: 2,
         brightness: brightness,
       );
-      final undo = find.text(
-        locale.languageCode == 'ru'
-            ? 'Отменить назначение'
-            : 'Cancel assignment',
-      );
+      final undo = find.text(lookupAppLocalizations(locale).byRuleUndo);
       await app.waitFor(undo);
       await app.tap(undo);
       await app.waitFor(
         find.textContaining(
-          locale.languageCode == 'ru'
-              ? 'больше не отложено'
-              : 'is not set aside any more',
+          around(lookupAppLocalizations(locale).byRuleUndone),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(brokenWords(tester), isEmpty);
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectContrast(tester, locale.languageCode);
     });
   }
 }

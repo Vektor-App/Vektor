@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
@@ -216,7 +217,7 @@ void main() {
 
   for (final (name, language, size, textScale, brightness) in historyLooks) {
     testApp('a transfer on $name', (tester, app) async {
-      final isRu = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       await enterOtherSide(app);
       await app.show(
         locale: Locale(language),
@@ -231,10 +232,10 @@ void main() {
 
       await app.waitFor(find.textContaining('30'));
       await isWhole();
-      await app.tap(find.text(isRu ? 'Открыть' : 'Open'));
+      await app.tap(find.text(texts.transferOpen));
       await app.waitFor(find.byType(TransactionScreen));
       await isWhole();
-      await app.tap(find.text(isRu ? 'Удалить' : 'Delete'));
+      await app.tap(find.text(texts.deleteAction));
       await app.waitFor(find.byType(DeleteTransactionScreen));
       await isWhole();
     });

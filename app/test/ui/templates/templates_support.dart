@@ -42,7 +42,7 @@ Future<void> openTemplates(
   double textScale = 1,
   Brightness brightness = Brightness.light,
 }) async {
-  final isRu = locale.languageCode == 'ru';
+  final texts = lookupAppLocalizations(locale);
   await app.show(
     locale: locale,
     size: size,
@@ -51,9 +51,9 @@ Future<void> openTemplates(
   );
   app.server.settings['language'] = locale.languageCode;
   await app.signIn();
-  await app.waitFor(find.text(isRu ? 'Ещё' : 'More'));
-  await app.tap(find.text(isRu ? 'Ещё' : 'More'));
-  await app.tap(find.text(isRu ? 'Шаблоны' : 'Templates'));
+  await app.waitFor(find.text(texts.more));
+  await app.tap(find.text(texts.more));
+  await app.tap(find.text(texts.templates));
   await app.waitFor(find.byType(FilledButton));
 }
 

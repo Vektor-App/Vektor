@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -167,7 +168,7 @@ void main() {
     );
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the section fits a small phone with large letters: $locale', (
       tester,
       app,
@@ -202,9 +203,7 @@ void main() {
 
       app.server.addAccount('Pillow', type: 'savings');
       app.server.change();
-      final add = find.text(
-        locale.languageCode == 'ru' ? 'Добавить копилку' : 'Add a savings pot',
-      );
+      final add = find.text(lookupAppLocalizations(locale).savingsAdd);
       await app.waitFor(add);
       final label = tester.getRect(add);
       final button = tester.getRect(find.byType(FilledButton));

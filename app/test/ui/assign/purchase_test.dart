@@ -5,6 +5,7 @@ import 'package:drift/drift.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/main.dart';
 import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/local/time_zone.dart';
@@ -915,13 +916,14 @@ void main() {
   for (final (locale, brightness) in [
     (const Locale('en'), Brightness.light),
     (const Locale('ru'), Brightness.dark),
+    (const Locale('uk'), Brightness.dark),
   ]) {
     testApp('the steps fit a small phone with large letters: $locale', (
       tester,
       app,
     ) async {
       await loadNunito(tester);
-      final isRussian = locale.languageCode == 'ru';
+      final texts = lookupAppLocalizations(locale);
       addFilled(app, laptop: 90000);
       Future<void> check(String state) async {
         await tester.pumpAndSettle();
@@ -938,35 +940,21 @@ void main() {
         brightness: brightness,
       );
       await app.tap(find.text('Laptop'));
-      await app.tap(
-        find.text(isRussian ? 'Записать покупку' : 'Record the purchase'),
-      );
-      await app.waitFor(
-        find.textContaining(isRussian ? 'С другого' : 'With another'),
-      );
+      await app.tap(find.text(texts.potPurchase));
+      await app.waitFor(find.textContaining(texts.paidWithOther('Card')));
       await check('the question');
-      await app.tap(
-        find.textContaining(isRussian ? 'С другого' : 'With another'),
-      );
-      final next = find.text(isRussian ? 'Продолжить' : 'Continue');
+      await app.tap(find.textContaining(texts.paidWithOther('Card')));
+      final next = find.text(texts.continueAction);
       await app.waitFor(next);
       await check('the transfer');
       await app.tap(next);
       await app.waitFor(find.byType(ChoiceOption));
       await app.submit();
-      final skip = find.text(
-        isRussian
-            ? 'Пропустить, она уже записана'
-            : 'Skip, it is there already',
-      );
+      final skip = find.text(texts.purchaseSkip);
       await app.waitFor(skip);
       await check('the purchase');
       await app.tap(skip);
-      await app.waitFor(
-        find.text(
-          isRussian ? 'Убрать копилку в архив?' : 'Archive the savings pot?',
-        ),
-      );
+      await app.waitFor(find.text(texts.potCloseTitle));
       await check('the closing');
     });
   }

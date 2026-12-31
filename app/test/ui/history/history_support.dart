@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/history/became_text.dart';
 import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
@@ -32,6 +33,7 @@ Finder route(String from, String to, [String? day]) => find.byWidgetPredicate(
 const historyLooks = [
   ('a small phone', 'ru', Size(320, 568), 1.0, Brightness.light),
   ('a large font', 'ru', Size(320, 640), 2.0, Brightness.dark),
+  ('Ukrainian', 'uk', Size(320, 640), 2.0, Brightness.dark),
   ('English, dark', 'en', Size(390, 844), 1.0, Brightness.dark),
   ('a wide window', 'ru', Size(1440, 900), 1.0, Brightness.light),
 ];
@@ -46,7 +48,7 @@ Future<void> walkHistory(
   required Future<void> Function(Type screen) check,
 }) async {
   final tester = app.tester;
-  final isRu = language == 'ru';
+  final texts = lookupAppLocalizations(Locale(language));
   final (:card, :cash, savings: _) = await openFeed(app);
   final id = app.server.addTransaction(
     card,
@@ -89,7 +91,7 @@ Future<void> walkHistory(
   await app.waitFor(find.text('Wohnungsgenossenschaft', skipOffstage: false));
   await isShown(HistoryScreen);
   // Below the edge of a small phone it is not built yet.
-  final line = find.text(isRu ? 'Расход' : 'Expense');
+  final line = find.text(texts.entryExpense);
   await tester.scrollUntilVisible(
     line,
     100,
@@ -97,21 +99,21 @@ Future<void> walkHistory(
   );
   await app.tap(line);
   // Read after the rest: it moves the buttons down.
-  await app.waitFor(find.text(isRu ? 'Сумма исправлена' : 'Amount corrected'));
-  await app.waitFor(find.text(isRu ? 'Вернуть в разбор' : 'Back to review'));
+  await app.waitFor(find.text(texts.transactionAmountChanged));
+  await app.waitFor(find.text(texts.backToReview));
   await isShown(TransactionScreen);
-  await app.tap(find.text(isRu ? 'Вернуть в разбор' : 'Back to review'));
-  await app.waitFor(find.text(isRu ? 'Ждёт разбора' : 'Waits for review'));
+  await app.tap(find.text(texts.backToReview));
+  await app.waitFor(find.text(texts.reviewWaits));
   await isShown(TransactionScreen);
 
-  await app.tap(find.text(isRu ? 'Изменить' : 'Edit'));
+  await app.tap(find.text(texts.transactionEdit));
   await app.waitFor(find.byType(TextField));
   await tester.enterText(find.byType(TextField), '7');
   await isShown(EditTransactionScreen);
 
-  await app.tap(find.byTooltip(isRu ? 'Назад' : 'Back'));
+  await app.tap(find.byTooltip(texts.back));
   await app.waitFor(find.byType(TransactionScreen));
-  await app.tap(find.text(isRu ? 'Удалить' : 'Delete'));
+  await app.tap(find.text(texts.deleteAction));
   await isShown(DeleteTransactionScreen);
 }
 

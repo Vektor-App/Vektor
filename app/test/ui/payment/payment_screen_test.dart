@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -980,6 +981,7 @@ void main() {
 
   for (final (language, size, textScale) in [
     ('ru', const Size(320, 568), 2.0),
+    ('uk', const Size(320, 568), 2.0),
     ('en', const Size(320, 568), 2.0),
     ('ru', const Size(390, 844), 1.0),
   ]) {
@@ -987,6 +989,7 @@ void main() {
         'x$textScale', (tester, app) async {
       await loadNunito(tester);
       final isRussian = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       final name = isRussian ? 'Электричество' : 'Electricity';
       await open(
         app,
@@ -1004,9 +1007,7 @@ void main() {
           columns: {'merchant': 'Elektrizitätswerke'},
         )
         ..change();
-      final openIt = find.text(
-        isRussian ? 'Открыть платёж' : 'Open the payment',
-      );
+      final openIt = find.text(texts.paymentOpen);
       await app.waitFor(openIt);
       expect(brokenWords(tester), isEmpty);
 
@@ -1016,20 +1017,16 @@ void main() {
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
 
-      await app.tap(
-        find.text(
-          isRussian ? 'Выбрать другую операцию' : 'Choose another transaction',
-        ),
-      );
+      await app.tap(find.text(texts.paymentChooseOther));
       await tester.pumpAndSettle();
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
       for (var i = 0; i < 2; i++) {
-        await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back').last);
+        await app.tap(find.byTooltip(texts.back).last);
         await tester.pumpAndSettle();
       }
-      await app.tap(find.text(isRussian ? 'Да, оплачен' : 'Yes, paid'));
-      await app.waitFor(find.text(isRussian ? 'Отменить' : 'Undo'));
+      await app.tap(find.text(texts.paymentYes));
+      await app.waitFor(find.text(texts.undo));
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
     });

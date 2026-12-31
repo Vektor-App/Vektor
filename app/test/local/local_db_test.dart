@@ -1250,7 +1250,7 @@ void main() {
       ),
     );
 
-    await db.applyBatch(users(1, {_anna: 'ru', _boris: 'uk'}));
+    await db.applyBatch(users(1, {_anna: 'ru', _boris: 'pl'}));
     // The type of a newer server.
     await db.applyBatch(
       const SyncBatch(
@@ -1278,7 +1278,7 @@ void main() {
     final items = db.watchRows(db.sessions, PlanItemData.fromJson);
 
     expect(await languages.first, [Language.ru]);
-    expect(await readRow(db, 'users', _boris), containsPair('language', 'uk'));
+    expect(await readRow(db, 'users', _boris), containsPair('language', 'pl'));
     expect(await items.first, [isA<PeopleLine>()]);
     expect(await readRow(db, 'sessions', _anna), {'type': 'rocket', 'fuel': 1});
   });

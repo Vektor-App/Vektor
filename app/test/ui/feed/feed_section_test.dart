@@ -15,6 +15,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/fake_server.dart';
 
 final _eur = currencies['EUR']!;
@@ -753,6 +754,13 @@ void main() {
       Brightness.light,
     ),
     (
+      'a small phone, Ukrainian',
+      'uk',
+      const Size(320, 2400),
+      2.0,
+      Brightness.light,
+    ),
+    (
       'a small phone, English',
       'en',
       const Size(320, 2400),
@@ -783,6 +791,9 @@ void main() {
       });
     });
 
+    // With the real letters below, see [expectContrast].
+    if (language == 'uk') continue;
+
     testApp('the texts have contrast: $name', (tester, app) async {
       await app.show(
         locale: Locale(language),
@@ -801,26 +812,29 @@ void main() {
     });
   }
 
-  testApp('no word is broken on a small phone with a large font', (
-    tester,
-    app,
-  ) async {
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 2400),
-      textScale: 2,
-    );
+  for (final language in ['ru', 'uk']) {
+    testApp('no word is broken on a small phone with a large font, $language', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 2400),
+        textScale: 2,
+      );
 
-    final broken = <String>{};
-    await walk(tester, app, (screen) async {
-      for (final word in brokenWords(tester)) {
-        broken.add('$screen: $word');
-      }
+      final broken = <String>{};
+      await walk(tester, app, (screen) async {
+        for (final word in brokenWords(tester)) {
+          broken.add('$screen: $word');
+        }
+        await expectTextsReadable(tester, reason: screen);
+      });
+
+      expect(broken, isEmpty);
     });
-
-    expect(broken, isEmpty);
-  });
+  }
 
   testApp('every control has a name and a size to touch', (tester, app) async {
     final semantics = tester.ensureSemantics();

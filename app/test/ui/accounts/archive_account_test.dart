@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/accounts/archive_account_screen.dart';
 import 'package:vektor_app/src/ui/accounts/archived_accounts_screen.dart';
@@ -25,11 +26,11 @@ void main() {
     Size size = const Size(390, 844),
     double textScale = 1,
   }) async {
-    final isRussian = locale.languageCode == 'ru';
+    final texts = lookupAppLocalizations(locale);
     await app.show(locale: locale, size: size, textScale: textScale);
     await app.signIn();
     await app.tap(find.byIcon(Icons.more_horiz_rounded));
-    final accounts = find.text(isRussian ? 'Счета' : 'Accounts');
+    final accounts = find.text(texts.accounts);
     await app.waitFor(accounts);
     await app.tap(accounts);
     await app.waitFor(find.byType(AccountsScreen));
@@ -583,11 +584,11 @@ void main() {
     expect(find.text('The archive is empty'), findsOneWidget);
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the archive of accounts fits a small phone with large letters: '
         '$locale', (tester, app) async {
       await loadNunito(tester);
-      final isRussian = locale.languageCode == 'ru';
+      final texts = lookupAppLocalizations(locale);
       Future<void> check(String place) async {
         await app.settle();
         expect(tester.takeException(), isNull, reason: place);
@@ -612,11 +613,11 @@ void main() {
       app.server
         ..addPlanVersion(ReserveAccount(card), itemId: reserve)
         ..change();
-      await app.waitFor(find.textContaining(isRussian ? '567,00' : '567.00'));
+      await app.waitFor(find.textContaining(RegExp('567[.,]00')));
       await check('the question');
-      await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back'));
+      await app.tap(find.byTooltip(texts.back));
       await tester.pumpAndSettle();
-      await app.tap(find.text(isRussian ? 'Архив' : 'Archived'));
+      await app.tap(find.text(texts.archive));
       await app.waitFor(find.byType(ArchivedAccountsScreen));
       await check('the archive');
       await app.tap(find.text('Old card'));

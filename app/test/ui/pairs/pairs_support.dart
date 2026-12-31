@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/pairs/pairs_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -23,11 +24,7 @@ extension PairsHarness on AppHarness {
   }) async {
     turnOnPairs();
     await openMore(locale: locale, size: size, textScale: textScale);
-    await tap(
-      find.text(
-        locale.languageCode == 'ru' ? 'Общие расходы' : 'Shared expenses',
-      ),
-    );
+    await tap(find.text(lookupAppLocalizations(locale).sharedExpenses));
     await waitFor(find.byType(PairsScreen));
     await settle();
   }

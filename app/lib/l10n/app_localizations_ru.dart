@@ -1825,7 +1825,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String payoutDayOf(String day) {
-    return '$day-е число';
+    return '$day число';
   }
 
   @override
@@ -1939,7 +1939,7 @@ class AppLocalizationsRu extends AppLocalizations {
     String cautiousFrom,
     String cautiousTo,
   ) {
-    return 'График. При обычном доходе от $usualFrom $from до $usualTo $to. При осторожном доходе от $cautiousFrom до $cautiousTo.';
+    return 'График. При обычном доходе на $from — $usualFrom, на $to — $usualTo. При осторожном доходе от $cautiousFrom до $cautiousTo.';
   }
 
   @override
@@ -2471,7 +2471,7 @@ class AppLocalizationsRu extends AppLocalizations {
     String second,
     String secondMoment,
   ) {
-    return 'Остаток счёта «$first» указан на $firstMoment, счёта «$second» на $secondMoment. Операции до этого времени в них уже учтены и их не меняют.';
+    return 'На $firstMoment указан остаток счёта «$first», на $secondMoment — счёта «$second». Операции до этого времени в них уже учтены и их не меняют.';
   }
 
   @override
@@ -2529,7 +2529,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String transactionIncluded(String account, String moment) {
-    return 'Остаток счёта «$account» указан на $moment. Операции до этого времени в нём уже учтены и его не меняют.';
+    return 'На $moment указан остаток счёта «$account». Операции до этого времени в нём уже учтены и его не меняют.';
   }
 
   @override
@@ -2775,7 +2775,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get eventMonthHint =>
-      'Оно попадёт в период, где есть 1-е число этого месяца.';
+      'Оно попадёт в период, где есть первое число этого месяца.';
 
   @override
   String get eventThisPeriod =>
@@ -3766,7 +3766,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String payoutTransferHint(String date) {
-    return 'Перевод запишется днём до $date.';
+    return 'Дата перевода — накануне $date';
   }
 
   @override
@@ -4732,7 +4732,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String cushionFullAgain(String date) {
-    return 'Подушка снова будет полной: $date.';
+    return 'Подушка снова будет полной: $date';
   }
 
   @override
@@ -5158,7 +5158,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: '$count примеров не распознаются',
       few: '$count примера не распознаются',
-      one: 'Этот пример не распознаётся',
+      one: '$count пример не распознаётся',
     );
     return '$_temp0';
   }

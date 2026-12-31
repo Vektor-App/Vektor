@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -210,10 +211,7 @@ void main() {
     });
   });
 
-  for (final (language, title, amount) in [
-    ('ru', 'Резерв на непредвиденное', 'В резерве'),
-    ('en', 'Contingency reserve', 'In the reserve'),
-  ]) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('no word is broken in the reserve: $language, 320, x2', (
       tester,
       app,
@@ -226,7 +224,12 @@ void main() {
         textScale: 2,
         amount: 9999999999.99,
       );
-      await openReserve(app, title: title, amount: amount);
+      final texts = lookupAppLocalizations(Locale(language));
+      await openReserve(
+        app,
+        title: texts.breakdownReserve,
+        amount: texts.reserveIn,
+      );
 
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);

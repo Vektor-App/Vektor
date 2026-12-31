@@ -195,7 +195,7 @@ void main() {
     await app.waitFor(find.textContaining('there is money in it already'));
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the feed fits a small phone with large letters: $locale', (
       tester,
       app,

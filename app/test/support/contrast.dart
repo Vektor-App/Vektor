@@ -107,6 +107,22 @@ Future<void> expectTextsReadable(WidgetTester tester, {String? reason}) async {
   }
 }
 
+/// [textContrastGuideline], and for Ukrainian [expectTextsReadable]: a tab that
+/// is scaled down for its long name has blurred edges, which the guideline takes
+/// as the colour of the letters. For the real letters: those of the test font
+/// fill their place, so that nothing of the background is left in it.
+Future<void> expectContrast(
+  WidgetTester tester,
+  String language, {
+  String? reason,
+}) async => language == 'uk'
+    ? expectTextsReadable(tester, reason: reason)
+    : expectLater(
+        tester,
+        meetsGuideline(textContrastGuideline),
+        reason: reason,
+      );
+
 bool _isDisabled(RenderObject render) {
   RenderObject? object = render;
 

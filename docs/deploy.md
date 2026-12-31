@@ -166,6 +166,8 @@ The project holds `.gitlab-ci.yml`, the deploy script and the real addresses. Th
 
 If the job itself is killed after the destroy, the next run takes `last_good` from the description, or from the optional input `previous_digest` with the value printed in the log. The first deploy has no `last_good`: on failure the container stays for inspection. A manual rollback is the same job with the digest of the previous release.
 
+The server is deployed before the apps of the same release are installed: an older one refuses the new values of their commands with 422. With the language `uk`, for example, a new app on a phone in Ukrainian does not pass the first step of the setup until another language is chosen.
+
 Old tars are removed by the maintainer: the existing CI role may not delete them, and that right would cover the images of other applications too.
 
 ## 7. Secrets and identities

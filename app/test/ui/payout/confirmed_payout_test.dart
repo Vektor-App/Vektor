@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -378,7 +380,7 @@ void main() {
     expect(find.text('Is this the delayed payout?'), findsNothing);
   });
 
-  for (final locale in [const Locale('en'), const Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('S-10 the page of the payout fits a small phone, $locale', (
       tester,
       app,
@@ -389,13 +391,11 @@ void main() {
       await loadNunito(tester);
       await app.show(locale: locale, size: const Size(320, 690), textScale: 2);
       await app.signIn();
-      final isRussian = locale.languageCode == 'ru';
-      await app.tap(
-        find.text(isRussian ? 'Выплата 24 нояб.' : 'Payout on Nov 24'),
-      );
-      await app.waitFor(
-        find.text(isRussian ? 'Исправить сумму' : 'Correct the amount'),
-      );
+      final texts = lookupAppLocalizations(locale);
+      final day = DateFormat.MMMd(locale.languageCode)
+          .format(DateTime(2026, 11, 24));
+      await app.tap(find.text(texts.payoutOn(day)));
+      await app.waitFor(find.text(texts.payoutCorrect));
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
     });

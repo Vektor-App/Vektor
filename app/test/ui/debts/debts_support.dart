@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/debts/counterparty_screen.dart';
 import 'package:vektor_app/src/ui/debts/debts_screen.dart';
 import 'package:vektor_app/src/ui/history/became_text.dart';
@@ -27,9 +28,7 @@ extension DebtsHarness on AppHarness {
     await show(locale: locale, size: size, textScale: textScale);
     await signIn();
     await tap(find.byIcon(Icons.more_horiz_rounded));
-    await waitFor(
-      find.text(locale.languageCode == 'ru' ? 'Счета' : 'Accounts'),
-    );
+    await waitFor(find.text(lookupAppLocalizations(locale).accounts));
     await settle();
   }
 
@@ -40,7 +39,7 @@ extension DebtsHarness on AppHarness {
   }) async {
     turnOnDebts();
     await openMore(locale: locale, size: size, textScale: textScale);
-    await tap(find.text(locale.languageCode == 'ru' ? 'Долги' : 'Debts'));
+    await tap(find.text(lookupAppLocalizations(locale).debts));
     await waitFor(find.byType(DebtsScreen));
     await settle();
   }

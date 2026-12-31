@@ -425,7 +425,7 @@ void main() {
     semantics.dispose();
   });
 
-  for (final language in ['ru', 'en']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('"delayed" is whole on a small phone in a large font: $language', (
       tester,
       app,
@@ -474,6 +474,13 @@ void main() {
       Brightness.dark,
     ),
     (
+      'a small phone, a large font, Ukrainian',
+      'uk',
+      const Size(320, 568),
+      2.0,
+      Brightness.dark,
+    ),
+    (
       'a large font, English',
       'en',
       const Size(390, 844),
@@ -512,9 +519,7 @@ void main() {
         expect(text.didExceedMaxLines, isFalse);
       }
 
-      final details = language == 'ru'
-          ? 'Из чего складывается'
-          : 'What it is made of';
+      final details = lookupAppLocalizations(Locale(language)).feedMadeOf;
       await app.tap(find.text(details).last);
       await app.waitFor(find.byType(PayoutScreen));
       await check();
@@ -543,7 +548,7 @@ void main() {
     expect(brokenWords(tester), isEmpty);
   });
 
-  for (final language in ['ru', 'en']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('hundreds of millions stand in one line: $language', (
       tester,
       app,

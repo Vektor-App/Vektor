@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/data/data_screen.dart';
 import 'package:vektor_app/src/ui/data/delete_me_screen.dart';
@@ -245,6 +246,7 @@ void main() {
     expect(canPress(tester, 'Keep'), isTrue);
   });
 
+  final ukrainian = lookupAppLocalizations(const Locale('uk'));
   for (final (locale, title, texts) in [
     (
       const Locale('en'),
@@ -266,6 +268,11 @@ void main() {
         'ваше имя в нём сменится на «удалённая учётная запись»',
         '15 дней',
       ],
+    ),
+    (
+      const Locale('uk'),
+      ukrainian.dataDeleteTitle,
+      [ukrainian.dataDeleteForGood, ukrainian.dataDeleteText, '15'],
     ),
   ]) {
     testApp('S-27d: deletion screen, ${locale.languageCode}', (

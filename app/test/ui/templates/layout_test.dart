@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 
 import '../../support/app_harness.dart';
@@ -11,6 +12,7 @@ void main() {
   Future<void> walk(
     AppHarness app,
     Future<void> Function(String screen) check, {
+    String language = 'ru',
     Size size = const Size(390, 844),
     double textScale = 1,
     Brightness brightness = Brightness.light,
@@ -21,46 +23,47 @@ void main() {
       await app.tester.pumpAndSettle();
     }
 
+    final texts = lookupAppLocalizations(Locale(language));
     app.server.addAccount('Повседневная карта с длинным названием');
     await openTemplates(
       app,
-      locale: const Locale('ru'),
+      locale: Locale(language),
       size: size,
       textScale: textScale,
       brightness: brightness,
     );
     await check('no templates');
-    await open(find.text('Новый шаблон'));
+    await open(find.text(texts.templateNew));
     await check('kind');
     await open(find.byType(FilledButton));
     await check('sample');
-    await typeIn(app, 'Текст уведомления', 'Bizum 40,00 EUR\ngrocery store');
-    await open(find.text('Взять этот текст'));
+    await typeIn(app, texts.sampleField, 'Bizum 40,00 EUR\ngrocery store');
+    await open(find.text(texts.sampleUse));
     await app.waitFor(find.widgetWithText(Chip, 'Bizum'));
     await check('not recognized');
     await open(find.widgetWithText(Chip, 'Bizum'));
     await check('word');
-    await open(find.text('Деньги потрачены'));
-    final mark = find.text('«grocery store» — название магазина');
+    await open(find.text(texts.wordExpense));
+    final mark = find.text(texts.unreadShop('grocery store'));
     await app.waitFor(mark);
     await open(mark);
-    await app.waitFor(find.text('Читать как магазин'));
+    await app.waitFor(find.text(texts.shopMarkUse));
     await check('shop');
-    await open(find.text('Читать как магазин'));
+    await open(find.text(texts.shopMarkUse));
     await app.waitFor(find.text('grocery store'));
-    await typeIn(app, 'Приложение', 'com.example.bank');
+    await typeIn(app, texts.templateApp, 'com.example.bank');
     await check('recognized');
-    await open(find.widgetWithText(Chip, 'Текст'));
+    await open(find.widgetWithText(Chip, texts.templateText));
     await check('text');
-    await open(find.text('Сохранить в файл'));
+    await open(find.text(texts.templateExport));
     app.files.error = const FormatException();
-    await open(find.text('Сохранить файл'));
-    await app.waitFor(find.text('Файл не сохранён'));
+    await open(find.text(texts.templateExportSave));
+    await app.waitFor(find.text(texts.templateNotExported));
     await check('export');
     app.files.error = null;
-    await open(find.byTooltip('Назад'));
-    await open(find.text('Сохранить шаблон'));
-    await app.waitFor(find.text('Шаблон сохранён'));
+    await open(find.byTooltip(texts.back));
+    await open(find.text(texts.templateSave));
+    await app.waitFor(find.text(texts.templateSaved));
     // The message is over the last button for a while.
     await app.tester.pump(const Duration(seconds: 5));
     await app.tester.pumpAndSettle();
@@ -70,46 +73,48 @@ void main() {
       name: 'bank.json',
       bytes: portableOf(purchase),
     );
-    await open(find.text('Загрузить из файла'));
-    await app.waitFor(find.text('Добавить шаблон'));
+    await open(find.text(texts.templateImport));
+    await app.waitFor(find.text(texts.templateImportAdd));
     await check('import');
-    await open(find.byTooltip('Назад'));
+    await open(find.byTooltip(texts.back));
     app.files.next = (name: portable.name, bytes: const [1]);
-    await open(find.text('Загрузить из файла'));
-    await app.waitFor(find.text('Выбрать другой файл'));
+    await open(find.text(texts.templateImport));
+    await app.waitFor(find.text(texts.templateImportAgain));
     await check('not read');
-    await open(find.byTooltip('Назад'));
+    await open(find.byTooltip(texts.back));
     await open(find.text('com.example.bank'));
-    await open(find.text('Удалить шаблон'));
-    await app.waitFor(find.text('Удалить шаблон?'));
+    await open(find.text(texts.templateDelete));
+    await app.waitFor(find.text(texts.templateDeleteTitle));
     await check('delete');
-    await open(find.byTooltip('Назад'));
-    await open(find.byTooltip('Назад'));
+    await open(find.byTooltip(texts.back));
+    await open(find.byTooltip(texts.back));
 
     await newTemplate(app);
     await typeIn(
       app,
-      'Текст уведомления',
+      texts.sampleField,
       'Списание 23,60 EUR Карта *1234 Пятёрочка Баланс 100,00 EUR',
     );
-    await open(find.text('Взять этот текст'));
+    await open(find.text(texts.sampleUse));
     await app.waitFor(find.widgetWithText(Chip, 'Пятёрочка'));
     await open(find.widgetWithText(Chip, 'Пятёрочка'));
-    await open(find.text('Название магазина или имя'));
+    await open(find.text(texts.wordName));
     await check('name');
-    await open(find.byTooltip('Назад'));
-    await open(find.text('Деньги пришли'));
-    await app.waitFor(find.textContaining('вы отметили как поступление'));
+    await open(find.byTooltip(texts.back));
+    await open(find.text(texts.wordIncome));
+    await app.waitFor(
+      find.text(texts.unreadConflictIncome('Списание', 'Пятёрочка')),
+    );
     await check('contradiction');
-    await typeIn(app, 'Приложение', 'bank');
+    await typeIn(app, texts.templateApp, 'bank');
     await check('wrong app');
-    await typeIn(app, 'Приложение', 'com.example.bank');
-    await open(find.text('Сохранить шаблон'));
-    await app.waitFor(find.text('Этот пример не распознаётся'));
+    await typeIn(app, texts.templateApp, 'com.example.bank');
+    await open(find.text(texts.templateSave));
+    await app.waitFor(find.text(texts.templateUnread(1)));
     await check('question');
-    await open(find.text('Исправить шаблон'));
-    await open(find.byTooltip('Назад'));
-    await app.waitFor(find.text('Шаблон не сохранён'));
+    await open(find.text(texts.templateCorrect));
+    await open(find.byTooltip(texts.back));
+    await app.waitFor(find.text(texts.templateNotSaved));
     await check('leave');
   }
 
@@ -135,30 +140,33 @@ void main() {
     });
   }
 
-  testApp('no word is broken on a small phone with a large font', (
-    tester,
-    app,
-  ) async {
-    await loadNunito(tester);
-    final broken = <String>{};
-
-    await walk(
+  for (final language in ['ru', 'uk']) {
+    testApp('no word is broken on a small phone with a large font, $language', (
+      tester,
       app,
-      (screen) async {
-        // A rule has no words, and nobody can shorten the name of a package.
-        for (final word in brokenWords(tester)) {
-          if (word.contains(RegExp('[А-я]')) &&
-              !word.contains(RegExp(r'[|\\]'))) {
-            broken.add('$screen: $word');
-          }
-        }
-      },
-      size: const Size(320, 568),
-      textScale: 2,
-    );
+    ) async {
+      await loadNunito(tester);
+      final broken = <String>{};
 
-    expect(broken, isEmpty);
-  });
+      await walk(
+        app,
+        (screen) async {
+          // A rule has no words, and nobody can shorten the name of a package.
+          for (final word in brokenWords(tester)) {
+            if (word.contains(RegExp('[\u0400-\u04FF]')) &&
+                !word.contains(RegExp(r'[|\\]'))) {
+              broken.add('$screen: $word');
+            }
+          }
+        },
+        language: language,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+
+      expect(broken, isEmpty);
+    });
+  }
 
   testApp('every control has a name and a size to touch', (tester, app) async {
     final semantics = tester.ensureSemantics();
@@ -172,5 +180,26 @@ void main() {
       }
     });
     semantics.dispose();
+  });
+
+  test('samples are counted by the rules of the language', () {
+    final [ru, uk] = [
+      for (final language in ['ru', 'uk'])
+        lookupAppLocalizations(Locale(language)).templateUnread,
+    ];
+
+    expect([1, 21].map(ru), [
+      '1 пример не распознаётся',
+      '21 пример не распознаётся',
+    ]);
+    expect([1, 2, 5, 11, 21, 22, 25].map(uk), [
+      '1 приклад не розпізнається',
+      '2 приклади не розпізнаються',
+      '5 прикладів не розпізнаються',
+      '11 прикладів не розпізнаються',
+      '21 приклад не розпізнається',
+      '22 приклади не розпізнаються',
+      '25 прикладів не розпізнаються',
+    ]);
   });
 }

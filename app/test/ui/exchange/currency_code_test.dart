@@ -265,7 +265,7 @@ void main() {
     expect(note.top - card.bottom, AppSpace.betweenCards);
   });
 
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('they fit in $language with a large font on a narrow phone', (
       tester,
       app,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart' hide Skip;
 import 'package:material_ui/material_ui.dart' hide Chip;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -297,12 +298,12 @@ void main() {
     expect(find.text('Not subtracted in this period'), findsNothing);
   });
 
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('$language: the question fits a small phone in a large font', (
       tester,
       app,
     ) async {
-      final isRu = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       await openOneOffs(
         app,
         locale: Locale(language),
@@ -316,7 +317,7 @@ void main() {
       );
       await app.tap(find.byIcon(Icons.article_outlined));
       await app.tap(find.text('Birthday gift'));
-      await app.waitFor(find.text(isRu ? 'Что изменить?' : 'What to change?'));
+      await app.waitFor(find.text(texts.scopeWhat));
       await loadNunito(tester);
       await tester.pumpAndSettle();
       expect(brokenWords(tester), isEmpty);

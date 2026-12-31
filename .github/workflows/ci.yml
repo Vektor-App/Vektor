@@ -104,7 +104,7 @@ jobs:
       - name: The signing key is only in the job that signs
         run: dart run tool/check_release_key.dart
 
-      - name: Texts in both languages
+      - name: Texts in every language
         run: tool/check_l10n.sh
 
       # The generated code is in the repository, so every job builds without it.

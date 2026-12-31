@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/name_key.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
@@ -179,5 +180,5 @@ class PaymentsCard extends StatelessWidget {
     for (final item in items)
       if (item.contentFrom(today).firstOrNull case final MandatoryPayment data)
         (item, data),
-  ]..sort((a, b) => a.$2.name.toLowerCase().compareTo(b.$2.name.toLowerCase()));
+  ]..sort((a, b) => nameKey(a.$2.name).compareTo(nameKey(b.$2.name)));
 }

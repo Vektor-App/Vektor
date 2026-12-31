@@ -6,7 +6,12 @@ import '../../support/broken_words.dart';
 import 'review_support.dart';
 
 void main() {
-  for (final (language, scale) in [('ru', 1.0), ('ru', 2.0), ('en', 2.0)]) {
+  for (final (language, scale) in [
+    ('ru', 1.0),
+    ('ru', 2.0),
+    ('uk', 2.0),
+    ('en', 2.0),
+  ]) {
     testApp('no word of the queue is broken: $language, $scale', (
       tester,
       app,

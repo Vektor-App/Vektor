@@ -67,6 +67,16 @@ void main() {
     expect(change['row'], containsPair('language', 'ru'));
   });
 
+  test('S-3d: Ukrainian is stored and sent', () async {
+    await save({'language': 'uk'});
+
+    final batch = (await server.sync(token)).json!;
+    final user = (batch['changes']! as List<Object?>)
+        .cast<Map<String, Object?>>()
+        .singleWhere((change) => change['entity'] == 'users');
+    expect(user['row'], containsPair('language', 'uk'));
+  });
+
   test('the primary currency is fixed once there is an account', () async {
     await save({'primaryCurrency': 'EUR'});
     await save({'primaryCurrency': 'JPY'});

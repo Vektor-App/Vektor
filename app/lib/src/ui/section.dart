@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
+import 'whole_words.dart';
 
 /// One of the main sections: its title, if any, with a [subtitle], and content, in a column
 /// of phone width by default.
@@ -40,9 +41,9 @@ class Section extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: WholeWords(
                         title,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        style: Theme.of(context).textTheme.headlineMedium!,
                       ),
                     ),
                     if (subtitle case final subtitle?)

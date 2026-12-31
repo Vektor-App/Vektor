@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/review/review_section.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -80,6 +81,7 @@ Future<void> walkReview(
 }) async {
   final server = app.server;
   final isRussian = language == 'ru';
+  final texts = lookupAppLocalizations(Locale(language));
   final card = server.addAccount(
     isRussian ? 'Карта' : 'Everyday card',
     minor: 100000,
@@ -93,25 +95,17 @@ Future<void> walkReview(
   );
   await app.signIn();
   await openReviewTab(app);
-  final everyday = find.text(
-    isRussian ? 'Отметить повседневной' : 'Mark as everyday',
-  );
+  final everyday = find.text(texts.reviewEveryday);
   await app.waitFor(everyday);
   await check('the cards');
 
   await app.tap(everyday.first);
-  await app.waitFor(
-    find.textContaining(
-      isRussian ? 'теперь повседневная' : 'marked as everyday',
-    ),
-  );
+  await app.waitFor(find.textContaining(around(texts.reviewDoneEveryday)));
   await app.settle();
   await check('decided');
 
-  await app.tap(find.text(isRussian ? 'Отменить' : 'Undo'));
-  await app.waitFor(
-    find.text(isRussian ? 'Снова ждёт разбора.' : 'It waits for review again.'),
-  );
+  await app.tap(find.text(texts.undo));
+  await app.waitFor(find.text(texts.reviewAgain));
   await app.settle();
   await check('undone');
 
@@ -124,11 +118,7 @@ Future<void> walkReview(
   await check('refused');
 
   await app.goOffline();
-  await app.waitFor(
-    find.text(
-      isRussian ? 'Нужно соединение с сервером' : 'Server connection needed',
-    ),
-  );
+  await app.waitFor(find.text(texts.connectionNeeded));
   await check('offline');
 
   server.commandRefusal = null;
@@ -138,8 +128,6 @@ Future<void> walkReview(
     ..review(waiting.expense, const LargeOther())
     ..review(waiting.missing, const Everyday())
     ..change();
-  await app.waitFor(
-    find.text(isRussian ? 'Разбирать нечего' : 'Nothing to review'),
-  );
+  await app.waitFor(find.text(texts.reviewEmpty));
   await check('empty');
 }

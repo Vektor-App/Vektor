@@ -117,7 +117,7 @@ Future<void> _walk(
 }
 
 void main() {
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('the shared ledger in $language with a large font on a narrow '
         'phone', (tester, app) async {
       await loadNunito(tester);

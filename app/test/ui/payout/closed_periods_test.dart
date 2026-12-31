@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -176,25 +177,28 @@ void main() {
     expect(find.text('Closed periods'), findsNothing);
   });
 
-  testApp('S-10 a closed period fits a small phone in a large font', (
-    tester,
-    app,
-  ) async {
-    addClosed(app);
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 690),
-      textScale: 2,
-    );
-    await app.signIn();
-    await app.tap(find.text('Закрытые периоды'));
-    await app.waitFor(find.textContaining('Прогноз'));
-    expect(brokenWords(tester), isEmpty);
-    await app.tap(find.textContaining('Прогноз: '));
-    await app.waitFor(find.text('Как прошло'));
+  for (final language in ['ru', 'uk']) {
+    testApp(
+      'S-10 a closed period fits a small phone in a large font, $language',
+      (tester, app) async {
+        final texts = lookupAppLocalizations(Locale(language));
+        addClosed(app);
+        await loadNunito(tester);
+        await app.show(
+          locale: Locale(language),
+          size: const Size(320, 690),
+          textScale: 2,
+        );
+        await app.signIn();
+        await app.tap(find.text(texts.closedPeriods));
+        await app.waitFor(find.textContaining(around(texts.closedForecast)));
+        expect(brokenWords(tester), isEmpty);
+        await app.tap(find.textContaining(around(texts.closedForecast)));
+        await app.waitFor(find.text(texts.closedHow));
 
-    expect(brokenWords(tester), isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+        expect(brokenWords(tester), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

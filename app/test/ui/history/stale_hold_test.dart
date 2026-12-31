@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/history/stale_hold_card.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
@@ -291,12 +292,17 @@ void main() {
     expect(find.text('-40.00: the hold stays'), findsNothing);
   });
 
-  for (final brightness in Brightness.values) {
-    testApp('it can be read and touched: ${brightness.name}', (
+  for (final (language, brightness) in [
+    ('ru', Brightness.light),
+    ('ru', Brightness.dark),
+    ('uk', Brightness.light),
+  ]) {
+    testApp('it can be read and touched: $language, ${brightness.name}', (
       tester,
       app,
     ) async {
       final semantics = tester.ensureSemantics();
+      final texts = lookupAppLocalizations(Locale(language));
       final card = app.server.addAccount('Карта', minor: 100000);
       app.server.addTransaction(
         card,
@@ -315,15 +321,15 @@ void main() {
         ..editFeed = regular;
       await loadNunito(tester);
       await app.show(
-        locale: const Locale('ru'),
+        locale: Locale(language),
         size: const Size(320, 2400),
         textScale: 2,
         brightness: brightness,
       );
       await app.signIn();
       await app.tap(find.text('Карта'));
-      await app.waitFor(find.text('Банк отменил'));
-      await app.waitFor(find.text('Похожи на повтор: 1'));
+      await app.waitFor(find.text(texts.staleHoldCancel));
+      await app.waitFor(find.text(texts.duplicatesWaiting(1)));
       await app.settle();
 
       expect(brokenWords(tester), isEmpty);

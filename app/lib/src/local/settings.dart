@@ -24,10 +24,7 @@ class Settings {
     final secondCurrency = currencies[json['second_currency']];
 
     return Settings(
-      language: switch (json['language']) {
-        null => null,
-        final name => _byName(Language.values, name),
-      },
+      language: Language.values.asNameMap()[json['language']],
       primaryCurrency: currency,
       timeZone: switch (json['time_zone']) {
         final String? name => name,
@@ -56,7 +53,8 @@ class Settings {
     );
   }
 
-  /// Null until the first step of the setup is saved.
+  /// Null until the first step of the setup is saved, and for a language that
+  /// this version does not know: then it is the one of the device.
   final Language? language;
   final Currency? primaryCurrency;
 

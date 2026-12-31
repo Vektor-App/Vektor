@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/settings/currency_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
@@ -15,6 +16,7 @@ import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 import 'package:vektor_app/src/ui/settings/time_zone_screen.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/broken_words.dart';
 
 const _command = 'POST /v1/commands';
 
@@ -53,6 +55,33 @@ void main() {
     await app.waitUntil(() => app.server.settings['language'] == 'en');
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('1,200.50'));
+  });
+
+  testApp('a language of a newer version: the one of the device', (
+    tester,
+    app,
+  ) async {
+    final texts = lookupAppLocalizations(const Locale('uk'));
+    app.server.settings['language'] = 'pl';
+    await app.show(locale: const Locale('uk'));
+    await app.signIn();
+    await app.tap(find.byIcon(Icons.more_horiz_rounded));
+    await app.tap(find.text(texts.settings));
+
+    await app.waitFor(find.text('Українська'));
+    expect(find.text(texts.language), findsOneWidget);
+  });
+
+  testApp('Ukrainian is chosen and saved', (tester, app) async {
+    await openSettings(app);
+    await app.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    await app.tap(find.text('Українська'));
+
+    await app.waitUntil(() => app.server.settings['language'] == 'uk');
+    final texts = lookupAppLocalizations(const Locale('uk'));
+    await app.tap(find.byTooltip(texts.back));
+    await app.waitFor(find.text('1\u00A0200,50'));
   });
 
   testApp('the language of the account counts, not the one of the device', (
@@ -563,4 +592,31 @@ void main() {
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('Debts'));
   });
+
+  // The last ones: the real letters stay for the whole file.
+  for (final language in ['ru', 'uk']) {
+    testApp('no word of a currency is broken, $language', (tester, app) async {
+      await loadNunito(tester);
+      final texts = lookupAppLocalizations(Locale(language));
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await app.signIn();
+      await app.tap(find.byIcon(Icons.more_horiz_rounded));
+      await app.tap(find.text(texts.settings));
+      await app.tap(find.text(texts.mainCurrency));
+      await tester.pumpAndSettle();
+      await app.tap(find.text('EUR €'));
+      await app.waitFor(find.byType(ChoiceScreen));
+
+      for (final code in ['AZN', 'BAM', 'TMT']) {
+        await tester.enterText(app.field(texts.search), code);
+        await tester.pumpAndSettle();
+        expect(find.byType(ChoiceOption), findsOneWidget);
+        expect(brokenWords(tester), isEmpty);
+      }
+    });
+  }
 }

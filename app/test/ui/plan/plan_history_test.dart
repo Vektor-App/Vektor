@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/ui/history/history_road.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -361,10 +362,7 @@ void main() {
     semantics.dispose();
   });
 
-  for (final (language, title) in [
-    ('ru', 'История плана'),
-    ('en', 'Plan history'),
-  ]) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('no word is broken in the history: $language, 320, x2', (
       tester,
       app,
@@ -377,11 +375,12 @@ void main() {
         textScale: 2,
         plan: (_) => change(app),
       );
-      await openHistory(app, title: title);
+      final texts = lookupAppLocalizations(Locale(language));
+      await openHistory(app, title: texts.planHistory);
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
 
-      await app.tap(find.text(language == 'ru' ? 'Отменить' : 'Undo').first);
+      await app.tap(find.text(texts.undo).first);
       await tester.pumpAndSettle();
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that every text is in both languages (S-3f, AC-176) and that the
+# Checks that every text is in every language (S-3f, AC-176) and that the
 # generated Dart files match the .arb files. Works on a copy, so a check in
 # parallel never sees half-written files.
 # Example: tool/check_l10n.sh [path to the repository]
@@ -38,7 +38,7 @@ def texts_in(language):
 
 
 # gen-l10n does not report an empty text and one that only the template lacks.
-languages = {language: texts_in(language) for language in ("en", "ru")}
+languages = {language: texts_in(language) for language in ("en", "ru", "uk")}
 every_key = {key for texts in languages.values() for key in texts}
 for language, texts in languages.items():
     if keys := sorted(key for key in every_key if not texts.get(key, "").strip()):

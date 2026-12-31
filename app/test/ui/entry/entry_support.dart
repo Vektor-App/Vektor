@@ -77,10 +77,11 @@ Future<void> archive(AppHarness app, String id) async {
   await app.settle();
 }
 
-/// Looks for broken words in every state of a [walk], in Russian, 320 wide, with
-/// the largest and bold letters. Not in the calendar, which is of Material.
+/// Looks for broken words in every state of a [walk], in [language], 320 wide,
+/// with the largest and bold letters. Not in the calendar, which is of Material.
 Future<void> expectWholeWords(
   AppHarness app,
+  String language,
   Future<void> Function(Future<void> Function(String state) check) walk,
 ) async {
   final tester = app.tester;
@@ -88,7 +89,7 @@ Future<void> expectWholeWords(
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       const FakeAccessibilityFeatures(boldText: true);
   await app.show(
-    locale: const Locale('ru'),
+    locale: Locale(language),
     size: const Size(320, 2400),
     textScale: 2,
   );
@@ -101,7 +102,7 @@ Future<void> expectWholeWords(
         in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
       final text = paragraph.text.toPlainText();
 
-      for (final word in RegExp('[А-яЁё]+').allMatches(text)) {
+      for (final word in RegExp('[\u0400-\u04FFʼ’]+').allMatches(text)) {
         final boxes = paragraph.getBoxesForSelection(
           TextSelection(baseOffset: word.start, extentOffset: word.end),
         );

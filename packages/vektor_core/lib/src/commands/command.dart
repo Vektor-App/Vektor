@@ -24,7 +24,7 @@ sealed class Command {
   bool get offlineCapable => false;
 }
 
-enum Language { ru, en }
+enum Language { ru, en, uk }
 
 enum Module { debts, secondCurrency, sharedExpenses, scenarios }
 

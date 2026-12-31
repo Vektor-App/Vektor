@@ -41,6 +41,8 @@ void main() {
   testApp('S-7 the feed says what is not set aside yet', (tester, app) async {
     add(app);
     await openSavings(app, isFeed: true);
+    // The feed can be drawn before the names of the pots are read.
+    await app.waitFor(find.text('Laptop: not set aside yet'));
 
     expect(find.text('Emergency cushion: not set aside yet'), findsOneWidget);
     expect(find.text('Laptop: not set aside yet'), findsOneWidget);
@@ -57,7 +59,7 @@ void main() {
     add(app);
     await openSavings(app, isFeed: true);
 
-    expect(find.text('Summer trip: not on track'), findsOneWidget);
+    await app.waitFor(find.text('Summer trip: not on track'));
     await app.tap(find.text('Open the savings pot'));
     await app.waitFor(find.text('Not on track for Jul 1, 2027'));
   });
@@ -103,7 +105,7 @@ void main() {
     add(app);
     await openSavings(app, isFeed: true);
     // In the list of the payouts too.
-    expect(find.text('Laptop: reached'), findsOneWidget);
+    await app.waitFor(find.text('Laptop: reached'));
     expect(find.text('Cushion full'), findsOneWidget);
     await app.tap(find.text('What it is made of').last);
     await app.waitFor(find.text('Free after'));

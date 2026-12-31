@@ -419,6 +419,8 @@ void main() {
       );
     await openSavings(app, isFeed: true);
     await app.waitFor(find.text('Set aside by rule'));
+    // The feed can be drawn before the names of the pots are read.
+    await app.waitFor(find.text('Summer trip: not on track'));
 
     for (final text in [
       'Summer trip: not on track',

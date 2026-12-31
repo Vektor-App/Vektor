@@ -1,8 +1,8 @@
 import '../ids.dart';
 import 'db.dart';
 
-/// Every table with rows of a user, except `sessions` and `users`, and `pairs`:
-/// see `leavePairs`. A row goes before the ones it refers to.
+/// Every table with rows of a user, except `sessions` and `users`, and `pairs`
+/// with their ledgers: see `leavePairs`. A row goes before the ones it refers to.
 const _deletions = [
   // These two refer to transactions, and transactions to them.
   r'''
@@ -10,6 +10,7 @@ const _deletions = [
   WHERE user_id = $1::uuid
     AND (transfer_id IS NOT NULL OR discrepancy_of_snapshot IS NOT NULL)
   ''',
+  r'DELETE FROM shared_links WHERE user_id = $1::uuid',
   r'DELETE FROM debt_records WHERE user_id = $1::uuid',
   r'DELETE FROM exchanges WHERE user_id = $1::uuid',
   r'DELETE FROM counterparties WHERE user_id = $1::uuid',

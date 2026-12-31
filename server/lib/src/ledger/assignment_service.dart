@@ -15,6 +15,7 @@ import '../store/period_store.dart';
 import '../store/savings_store.dart';
 import '../store/scoped_db.dart';
 import '../store/settings_store.dart';
+import '../store/shared_store.dart';
 import 'payment_marker.dart';
 import 'threshold.dart';
 import 'transfer_matcher.dart';
@@ -50,6 +51,8 @@ class AssignmentService {
     await checkModule(db, was);
     final assignment = withAnswerOf(was, chosen);
 
+    if (!isSame(was, assignment)) await checkPair(db, was);
+
     if (!transaction.isCounted ||
         !canChange(was) ||
         await isDebtInArchive(db, id, was) ||
@@ -83,7 +86,9 @@ class AssignmentService {
       // The plan is in the primary currency.
       PeopleUnexpected() || EventSpend() || PaymentPaid() =>
         transaction.amount < 0 && await _isPrimary(db, transaction.accountId),
-      Debt() => await _isPrimary(db, transaction.accountId),
+      Debt() ||
+      Shared() ||
+      Settlement() => await _isPrimary(db, transaction.accountId),
       Exchange() => true,
       _ => false,
     };
@@ -103,8 +108,13 @@ class AssignmentService {
     if (assignment is EventSpend) await _checkEvent(db, assignment.itemId);
     if (assignment is Debt) await _checkDebt(db, id, assignment);
     if (assignment is Exchange) await _checkExchange(db, id, assignment);
+    final entry = assignment.sharedRecordId == null
+        ? null
+        : await _checkShared(db, id, assignment);
 
     await _replace(db, id, assignment);
+
+    if (entry != null) await setSharedLink(db, entry, id);
 
     if (assignment case Debt(:final recordId)) {
       await setDebtTransaction(db, recordId, id);
@@ -115,12 +125,78 @@ class AssignmentService {
     }
   }
 
-  /// The record of a debt would be deleted with another answer than [was], and
-  /// nobody sees it while the module is off (UC-24).
+  /// The record of a debt or of a shared expense would be deleted with another
+  /// answer than [was], and nobody sees it while the module is off (UC-24).
   static Future<void> checkModule(ScopedDb db, Assignment? was) async {
     if (was is Debt && !(await loadSettings(db)).hasDebts) {
       throw DomainError.moduleDisabled(Module.debts);
     }
+
+    if (was?.sharedRecordId != null) await _checkSharing(db);
+  }
+
+  static Future<void> _checkSharing(ScopedDb db) async {
+    if (!(await loadSettings(db)).modules.contains(Module.sharedExpenses)) {
+      throw DomainError.moduleDisabled(Module.sharedExpenses);
+    }
+  }
+
+  /// The ledger of a broken pair can only be read: what a transaction was for
+  /// in it stays.
+  static Future<void> checkPair(ScopedDb db, Assignment? was) async {
+    final id = was?.sharedRecordId;
+    final entry = id == null ? null : await findSharedEntry(db, id);
+
+    if (entry != null &&
+        !entry.isDeleted &&
+        (await db.requireMember(entry.pairId)).status != PairStatus.active) {
+      throw const DomainError(DomainErrorCode.pairBroken);
+    }
+  }
+
+  /// The record is there, and the money goes the same way as the transaction
+  /// [id]. It has no other transaction of the user. One that is not of the user
+  /// yet has to be of an active pair, and [id] not in the archive.
+  static Future<SharedEntry> _checkShared(
+    ScopedDb db,
+    String id,
+    Assignment assignment,
+  ) async {
+    final entry = await findSharedEntry(db, assignment.sharedRecordId!);
+
+    if (entry == null ||
+        entry.isDeleted ||
+        entry.isSettlement != assignment is Settlement) {
+      throw const DomainError(DomainErrorCode.notFound);
+    }
+
+    final link = await findSharedLink(db, entry.id);
+
+    if (link == null) {
+      await _checkSharing(db);
+      final pair = await db.requireMember(entry.pairId);
+
+      if (pair.status != PairStatus.active) {
+        throw const DomainError(DomainErrorCode.pairBroken);
+      }
+
+      if (await _isInArchive(db, id)) {
+        throw DomainError.invalidPayload('payload.transactionId');
+      }
+    }
+
+    final linkedId = link?.transactionId;
+    final isOfAnother =
+        linkedId != null &&
+        ((await findTransaction(db, linkedId))?.isCounted ?? false) &&
+        isSame(await findAssignment(db, linkedId), assignment);
+    final isGiven = (await findTransaction(db, id))!.amount < 0;
+
+    if (isOfAnother || isGiven != (entry.payer == Payer.me)) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+
+    return entry;
   }
 
   /// The exchange is there and has this side, in the currency of the
@@ -530,7 +606,9 @@ class AssignmentService {
     OtherIncome() ||
     PaymentPaid() ||
     Debt() ||
-    Exchange() => true,
+    Exchange() ||
+    Shared() ||
+    Settlement() => true,
     _ => _isOfTransfer(assignment),
   };
 

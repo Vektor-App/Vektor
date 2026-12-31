@@ -338,6 +338,43 @@ class _Household {
     return ((result! as Json)['transactionId']! as String, null);
   }
 
+  /// A purchase of 100 with a joint payer, half of it each, from the card. Or
+  /// in cash, and [settled] euros of that are given back to the card.
+  Future<Sides> shared({num? settled}) async {
+    await send('updateSettings', {
+      'modules': ['debts', 'sharedExpenses'],
+    });
+    await server.createUser('sam', _password);
+    final sam = await server.token('sam', _password);
+    await server.command(sam, 'updateSettings', {
+      'primaryCurrency': 'EUR',
+      'modules': ['sharedExpenses'],
+    });
+    final pair = await send('invitePartner', {'login': 'sam'}) as Json?;
+    final pairId = pair!['pairId'];
+    final answer = {'pairId': pairId, 'accept': true};
+    expect((await server.command(sam, 'answerInvitation', answer)).status, 200);
+    final purchase = await send('recordSharedExpense', {
+      'pairId': pairId,
+      'amount': _money(100),
+      'date': '2027-02-20',
+      'payer': 'me',
+      'shares': {'type': 'equal'},
+      if (settled == null) 'accountId': card,
+    });
+    final result = settled == null
+        ? purchase
+        : await send('recordSettlement', {
+            'pairId': pairId,
+            'amount': _money(settled),
+            'date': '2027-02-20',
+            'payer': 'partner',
+            'accountId': card,
+          });
+
+    return ((result! as Json)['transactionId']! as String, null);
+  }
+
   /// An exchange of [euros] from the card for [koruna] in a purse.
   Future<Sides> traded(num euros, num koruna) async {
     await send('updateSettings', {
@@ -398,6 +435,7 @@ class _Household {
       :savings,
       :payouts,
       :debts,
+      :shared,
     ) = SyncBatch.fromJson(reply.json)
         .feed!;
     // Null: it is in the archive.
@@ -434,6 +472,7 @@ class _Household {
       'free': _eur(current.allocation!.free),
       'review': current.reviewCount,
       'debts': debts.fold<num>(0, (sum, debt) => sum + _eur(debt.balance)),
+      'shared': shared.fold<num>(0, (sum, view) => sum + _eur(view.balance)),
     };
   }
 
@@ -764,6 +803,30 @@ void main() {
             () => home.paidBack(200),
             null,
             {'card': -200, 'canSpend': -200, 'debts': 200},
+          ),
+          (
+            'AC-182: a shared expense, 100 → 80',
+            () => home.shared(),
+            to(-80),
+            {'card': 20, 'canSpend': 20, 'everyday': -10, 'shared': -10},
+          ),
+          (
+            'a shared expense, deleted',
+            () => home.shared(),
+            null,
+            {'card': 100, 'canSpend': 100, 'everyday': -50, 'shared': -50},
+          ),
+          (
+            'a settlement by a joint payer, 50 → 40',
+            () => home.shared(settled: 50),
+            to(40),
+            {'card': -10, 'canSpend': -10, 'shared': 10},
+          ),
+          (
+            'AC-182: a settlement by a joint payer, deleted',
+            () => home.shared(settled: 50),
+            null,
+            {'card': -50, 'canSpend': -50, 'shared': 50},
           ),
           (
             'AC-183: an exchange of 400 for 9000 → 390 for 8800',

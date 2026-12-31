@@ -8,7 +8,8 @@ abstract final class EverydaySpending {
   /// What went from the everyday accounts in [period] without a label
   /// (UC-4.6): balance at the start + labelled inflows − labelled outflows −
   /// balance at the end. What waits in the "review" queue counts until the user
-  /// says what it was, but not in a hint: [withWaiting] is false there.
+  /// says what it was, but not in a hint: [withWaiting] is false there. Of what
+  /// is shared with a joint payer only the own part is spending (UC-23).
   static Money actual(
     UserState state,
     PeriodRef period, {
@@ -28,8 +29,39 @@ abstract final class EverydaySpending {
     return state.accounts
         .where((account) => account.type == AccountType.everyday)
         .map((account) => _ofAccount(state, account.id, start, end, waiting))
-        .fold(Money(0, state.currency), (sum, spent) => sum + spent);
+        .fold(_ofLedgers(state, period), (sum, spent) => sum + spent);
   }
+
+  /// The own part of the purchases of the joint payers, and what cash has
+  /// settled. A record with a transaction counts where that is, see [_partOf];
+  /// one whose transaction waits as a possible duplicate, or is for something
+  /// else, is without one here.
+  static Money _ofLedgers(UserState state, PeriodRef period) {
+    bool isAlone(SharedRecord record) => switch (record.transactionId) {
+      null => true,
+      final id => switch (state.byId[id]) {
+        final t? =>
+          !t.isDeleted && !t.isCancelled && state.sharedOf(t)?.id != record.id,
+        null => false,
+      },
+    };
+
+    return state.shared
+        .where(
+          (record) =>
+              record.date.compareTo(period.start) >= 0 &&
+              (period.end == null || record.date.compareTo(period.end!) < 0) &&
+              isAlone(record),
+        )
+        .fold(Money(0, state.currency), (sum, record) => sum - record.claim);
+  }
+
+  /// How much of [t], which has a label, was not everyday spending: of a shared
+  /// purchase that is the part of the other one.
+  static Money _partOf(UserState state, Transaction t) =>
+      t.assignment?.sharedRecordId == null
+      ? t.amount
+      : Money(-(state.sharedOf(t)?.claim.minor ?? 0), state.currency);
 
   static Money _ofAccount(
     UserState state,
@@ -73,7 +105,11 @@ abstract final class EverydaySpending {
               !isAtStart(t) &&
               (end == null || BalanceCalculator.isBefore(state, t, end)),
         )
-        .fold(zero, (sum, t) => sum + t.amount);
+        .fold(
+          zero,
+          (sum, t) =>
+              sum + (waiting.contains(t.id) ? t.amount : _partOf(state, t)),
+        );
 
     return startBalance + labelled - endBalance;
   }

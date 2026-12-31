@@ -30,9 +30,9 @@ const _lists = {
   'debtRecords': Entity.debtRecords,
   'exchanges': Entity.exchanges,
   'pairs': Entity.pairs,
-  'sharedExpenses': null,
-  'settlements': null,
-  'sharedHistory': null,
+  'sharedExpenses': Entity.sharedExpenses,
+  'settlements': Entity.settlements,
+  'sharedHistory': Entity.sharedHistory,
   'scenarios': null,
 };
 

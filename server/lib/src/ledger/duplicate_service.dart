@@ -8,6 +8,7 @@ import '../store/debt_store.dart';
 import '../store/duplicate_store.dart';
 import '../store/ledger_store.dart';
 import '../store/scoped_db.dart';
+import '../store/shared_store.dart';
 import 'assignment_service.dart';
 import 'duplicate_matcher.dart';
 import 'ingestor.dart';
@@ -68,6 +69,12 @@ class DuplicateService {
       await setDebtTransaction(db, recordId, null);
     }
 
+    // The same with a ledger: the purchase was shared anyway.
+    if (purpose?.assignment.sharedRecordId case final recordId?
+        when !isGiven && !await _isSameEntry(db, recordId, said)) {
+      await clearSharedLink(db, recordId);
+    }
+
     // The user has already said that it is everyday.
     if (purpose == null &&
         await isInReview(db, firstId) &&
@@ -77,6 +84,20 @@ class DuplicateService {
     }
 
     await _offerAgain(db, firstId);
+  }
+
+  /// Whether both are a purchase, or both a settlement, with one joint payer.
+  static Future<bool> _isSameEntry(
+    ScopedDb db,
+    String id,
+    Assignment? said,
+  ) async {
+    final otherId = said?.sharedRecordId;
+    final entry = await findSharedEntry(db, id);
+    final other = otherId == null ? null : await findSharedEntry(db, otherId);
+
+    return entry?.pairId == other?.pairId &&
+        entry?.isSettlement == other?.isSettlement;
   }
 
   /// Each one is for what it was before the merge. When that cannot be put back,

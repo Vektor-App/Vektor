@@ -9,6 +9,7 @@ import 'payment_view.dart';
 import 'payout_view.dart';
 import 'reserve_view.dart';
 import 'savings_view.dart';
+import 'shared_view.dart';
 import 'suggestion.dart';
 import 'warning.dart';
 
@@ -25,6 +26,7 @@ class FeedView {
     this.payouts = const [],
     this.savings = const [],
     this.debts = const [],
+    this.shared = const [],
     this.warnings = const [],
     this.suggestions = const [],
     this.hints = const HintsView(),
@@ -48,6 +50,8 @@ class FeedView {
           fields.optional('savings', readKnown(SavingsView.fromJson)) ??
           const [],
       debts: fields.optional('debts', readList(DebtView.fromJson)) ?? const [],
+      shared:
+          fields.optional('shared', readList(SharedView.fromJson)) ?? const [],
       warnings:
           fields.optional('warnings', readKnown(Warning.fromJson)) ?? const [],
       suggestions:
@@ -73,6 +77,9 @@ class FeedView {
 
   /// Of the people with debt records, whether something is open or not.
   final List<DebtView> debts;
+
+  /// Of the joint payers with records in the ledger.
+  final List<SharedView> shared;
   final List<Warning> warnings;
   final List<Suggestion> suggestions;
   final HintsView hints;
@@ -88,6 +95,7 @@ class FeedView {
     'payouts': [for (final payout in payouts) payout.toJson()],
     'savings': [for (final view in savings) view.toJson()],
     'debts': [for (final debt in debts) debt.toJson()],
+    'shared': [for (final view in shared) view.toJson()],
     'warnings': [for (final warning in warnings) warning.toJson()],
     'suggestions': [for (final suggestion in suggestions) suggestion.toJson()],
     'hints': hints.toJson(),

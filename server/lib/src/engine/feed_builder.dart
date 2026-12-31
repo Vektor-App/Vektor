@@ -91,6 +91,7 @@ class FeedBuilder {
       payouts: payouts,
       savings: savings,
       debts: DebtLedger.views(state),
+      shared: _shared(state),
       warnings: [
         for (final source in state.sources)
           if (_isSilent(source, now))
@@ -180,6 +181,21 @@ class FeedBuilder {
         : change - balance;
 
     return besides.minor == 0 ? null : besides;
+  }
+
+  static List<SharedView> _shared(UserState state) {
+    final balances = <String, Money>{};
+
+    if (state.hasLedgers) {
+      for (final SharedRecord(:pairId, :claim) in state.shared) {
+        balances.update(pairId, (sum) => sum + claim, ifAbsent: () => claim);
+      }
+    }
+
+    return [
+      for (final MapEntry(key: pairId, value: balance) in balances.entries)
+        SharedView(pairId: pairId, balance: balance),
+    ];
   }
 
   static bool _isSilent(NotificationSource source, DateTime now) =>

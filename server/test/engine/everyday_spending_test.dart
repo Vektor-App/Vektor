@@ -24,6 +24,7 @@ final _regular = PeriodRef(
 UserState _month({
   List<Transaction> more = const [],
   List<Transfer> transfers = const [],
+  List<SharedRecord> shared = const [],
 }) => state(
   accounts: _accounts,
   snapshots: [
@@ -44,6 +45,16 @@ UserState _month({
     const Transfer(id: 'pot', assignment: _pot),
     ...transfers,
   ],
+  shared: shared,
+);
+
+/// A record of a ledger: the joint payer owes the user [claim] more.
+SharedRecord _record(num claim, String date, {String? of}) => SharedRecord(
+  id: 'record',
+  pairId: 'pair',
+  claim: eur(claim),
+  date: day(date),
+  transactionId: of,
 );
 
 void main() {
@@ -88,6 +99,105 @@ void main() {
     );
 
     expect(EverydaySpending.actual(state, _regular), eur(880));
+  });
+
+  group('AC-66: with a joint payer', () {
+    // (what, transactions, record, how much more is spent)
+    for (final (name, more, record, spent) in [
+      (
+        'a purchase of 100, a half of it each',
+        [tx(-100, '12-14 21:00', id: 'a', assignment: const Shared('record'))],
+        _record(50, '12-14', of: 'a'),
+        50,
+      ),
+      (
+        'one from a savings account',
+        [
+          tx(
+            -100,
+            '12-14 21:00',
+            id: 'a',
+            account: savings,
+            assignment: const Shared('record'),
+          ),
+        ],
+        _record(50, '12-14', of: 'a'),
+        0,
+      ),
+      (
+        'a settlement that was sent',
+        [
+          tx(
+            -80,
+            '12-14 21:00',
+            id: 'a',
+            assignment: const Settlement('record'),
+          ),
+        ],
+        _record(80, '12-14', of: 'a'),
+        0,
+      ),
+      (
+        'one that came less a fee of 1',
+        [
+          tx(
+            79,
+            '12-14 21:00',
+            id: 'a',
+            assignment: const Settlement('record'),
+          ),
+        ],
+        _record(-80, '12-14', of: 'a'),
+        1,
+      ),
+      // The transaction is where the money is counted, not the record.
+      (
+        'a record of another day than its transaction',
+        [tx(-100, '12-14 21:00', id: 'a', assignment: const Shared('record'))],
+        _record(50, '12-20', of: 'a'),
+        50,
+      ),
+      (
+        'what the other one has paid',
+        <Transaction>[],
+        _record(-30, '11-15'),
+        30,
+      ),
+      ('that before the period', <Transaction>[], _record(-30, '11-14'), 0),
+      ('that after the period', <Transaction>[], _record(-30, '12-15'), 0),
+      // The other one has deleted it, or says it was paid the other way round.
+      (
+        'a purchase without its record',
+        [tx(-100, '12-14 21:00', id: 'a', assignment: const Shared('gone'))],
+        _record(-30, '12-14'),
+        130,
+      ),
+      (
+        'a purchase that the other one says to have paid',
+        [tx(-100, '12-14 21:00', id: 'a', assignment: const Shared('record'))],
+        _record(-50, '12-14', of: 'a'),
+        150,
+      ),
+      // It is there as another record of the bank, which counts.
+      (
+        'a purchase that may be known already',
+        [tx(-100, '12-14 21:00', id: 'a')],
+        _record(50, '12-14', of: 'a'),
+        50,
+      ),
+      (
+        'one whose transaction is not known here',
+        <Transaction>[],
+        _record(50, '12-14', of: 'a'),
+        0,
+      ),
+    ]) {
+      test(name, () {
+        final state = _month(more: more, shared: [record]);
+
+        expect(EverydaySpending.actual(state, _regular), eur(800 + spent));
+      });
+    }
   });
 
   test('what is outside the period does not count', () {

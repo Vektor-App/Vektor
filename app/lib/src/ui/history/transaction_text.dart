@@ -105,6 +105,8 @@ String? transactionKindText(
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
   Exchange() => texts.transactionExchange,
+  Shared() => texts.transactionShared,
+  Settlement() => texts.transactionSettlement,
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
@@ -138,6 +140,8 @@ String purposeText(
   OtherIncome() => texts.transactionOtherIncome,
   Debt() => texts.transactionDebt,
   Exchange() => texts.transactionExchange,
+  Shared() => texts.transactionShared,
+  Settlement() => texts.transactionSettlement,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
   ToSavings(:final from) => switch (from) {
@@ -150,7 +154,6 @@ String purposeText(
   null when transaction.kind == TransactionKind.everyday =>
     texts.transactionEveryday,
   null => texts.transactionToReview,
-  _ => texts.transactionOtherPurpose,
 };
 
 String sourceText(AppLocalizations texts, BalanceSource source) =>

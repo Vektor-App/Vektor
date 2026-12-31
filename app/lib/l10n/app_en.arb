@@ -1488,7 +1488,6 @@
       }
     }
   },
-  "transactionOtherPurpose": "another purpose",
   "transactionPurposeChanged": "Purpose changed",
   "transactionToReview": "to review",
   "transactionHold": "hold",
@@ -4955,7 +4954,7 @@
   "dataDelete": "Delete your Vektor account",
   "dataDeleteTitle": "Delete your Vektor account?",
   "dataDeleteForGood": "This cannot be undone",
-  "dataDeleteText": "Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.",
+  "dataDeleteText": "Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Shared ledgers stay with the joint payers, your name there becomes “deleted account”. Server backups keep a copy for up to 15 days.",
   "dataDeleteExport": "Export the data first",
   "dataDeleteWrong": "Wrong password. Your Vektor account was not deleted.",
   "dataDeleteUnconfirmed": "Your Vektor account may already be deleted. Check the connection and try again: if it is, this device will be signed out.",
@@ -5429,6 +5428,11 @@
     }
   },
   "transactionExchange": "exchange",
+  "transactionShared": "shared expense",
+  "transactionSettlement": "settlement",
+  "sharesMismatch": "The shares are not the whole amount",
+  "pairBroken": "The link with this joint payer is broken",
+  "pairBrokenText": "The shared ledger can only be read.",
   "exchangeTo": "Exchange to {account}",
   "@exchangeTo": {
     "placeholders": {

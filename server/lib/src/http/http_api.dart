@@ -87,7 +87,10 @@ class HttpApi {
     ..post('/auth/logout', _authRoutes.logout)
     ..post('/commands', _commandRoutes.execute)
     ..post('/import/preview', _commandRoutes.previewImport)
-    ..get('/sync', SyncRoutes(_sync, _revs, _clock, _log).sync)
+    ..get(
+      '/sync',
+      SyncRoutes(_sync, _commands.settleShared, _revs, _clock, _log).sync,
+    )
     ..get('/export', ExportRoutes(_sync, _clock).export)
     ..delete('/me', _authRoutes.deleteMe);
 

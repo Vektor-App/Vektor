@@ -39,6 +39,13 @@ sealed class Assignment {
     },
   );
 
+  /// Of the record in the ledger with a joint payer (UC-23). Null for the rest.
+  String? get sharedRecordId => switch (this) {
+    Shared(:final expenseId) => expenseId,
+    Settlement(:final settlementId) => settlementId,
+    _ => null,
+  };
+
   Map<String, Object?> toJson() => switch (this) {
     Everyday() => {'type': 'everyday'},
     PeopleUnexpected() => {'type': 'peopleUnexpected'},

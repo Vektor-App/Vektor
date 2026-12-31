@@ -89,6 +89,7 @@ class ReviewHandler implements CommandHandler {
     }
 
     await AssignmentService.checkModule(db, old);
+    await AssignmentService.checkPair(db, old);
 
     if (!AssignmentService.canChange(old) ||
         await AssignmentService.isDebtInArchive(db, id, old) ||

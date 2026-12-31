@@ -116,7 +116,7 @@ Future<void> walkReview(
   await check('undone');
 
   server.losesAnswerTo = 'POST /v1/commands';
-  server.commandRefusal = ('sharesMismatch', const {});
+  server.commandRefusal = ('splitMismatch', const {});
   await app.tap(everyday.first);
   await app.settle();
   await app.waitUntil(() => server.losesAnswerTo == null);

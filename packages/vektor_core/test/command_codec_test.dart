@@ -150,6 +150,32 @@ Map<String, Object?> _exchange([Map<String, Object?> changes = const {}]) =>
 Map<String, Object?> _shares(Object? shares) =>
     _command('setDefaultShares', {'pairId': _id, 'shares': shares});
 
+Map<String, Object?> _sharedExpense([
+  Map<String, Object?> changes = const {},
+]) => _command('recordSharedExpense', {
+  'pairId': _id,
+  'amount': _money(10001),
+  'date': '2026-12-24',
+  'payer': 'me',
+  'shares': {'type': 'equal'},
+  ...changes,
+});
+
+Map<String, Object?> _settlement([Map<String, Object?> changes = const {}]) =>
+    _command('recordSettlement', {
+      'pairId': _id,
+      'amount': _money(32000),
+      'date': '2026-12-24',
+      'payer': 'partner',
+      ...changes,
+    });
+
+final _amounts = {
+  'type': 'amounts',
+  'own': _money(7000),
+  'partner': _money(3001),
+};
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -178,6 +204,31 @@ void main() {
       _command('breakPair', {'pairId': _id}),
       _shares({'type': 'equal'}),
       for (final own in [0, 60, 100]) _shares({'type': 'percent', 'own': own}),
+      _sharedExpense(),
+      _sharedExpense({'payer': 'partner', 'shares': _amounts}),
+      _sharedExpense({'whatFor': 'Dinner', 'accountId': _id}),
+      _sharedExpense({'transactionId': _id, 'expectStatus': 'waiting'}),
+      _command('editSharedExpense', {'expenseId': _id}),
+      _command('editSharedExpense', {
+        'expenseId': _id,
+        'amount': _money(1),
+        'date': '2026-12-24',
+        'payer': 'partner',
+        'shares': _amounts,
+        'whatFor': '',
+      }),
+      _command('deleteSharedExpense', {'expenseId': _id}),
+      _settlement(),
+      _settlement({'accountId': _id}),
+      _settlement({'transactionId': _id, 'expectStatus': 'waiting'}),
+      _command('editSettlement', {'settlementId': _id}),
+      _command('editSettlement', {
+        'settlementId': _id,
+        'amount': _money(1),
+        'date': '2026-12-24',
+        'payer': 'me',
+      }),
+      _command('deleteSettlement', {'settlementId': _id}),
       _debt(),
       for (final kind in ['borrowed', 'returnedToMe', 'returnedByMe'])
         _debt({'kind': kind, 'expectedDate': '2027-03-20'}),
@@ -820,6 +871,37 @@ void main() {
       (_shares({'type': 'equal', 'own': 50}), 'payload.shares.own'),
       for (final own in [-1, 101, 33.3, null])
         (_shares({'type': 'percent', 'own': own}), 'payload.shares.own'),
+      // Those are of one amount.
+      (_shares(_amounts), 'payload.shares.type'),
+      (_sharedExpense({'amount': _money(0)}), 'payload.amount'),
+      (_sharedExpense({'date': '9999-01-01'}), 'payload.date'),
+      (_sharedExpense({'payer': 'both'}), 'payload.payer'),
+      (_sharedExpense({'shares': null}), 'payload.shares'),
+      (
+        _sharedExpense({
+          'shares': {..._amounts, 'own': _money(-1)},
+        }),
+        'payload.shares.own',
+      ),
+      (_sharedExpense({'whatFor': 'a' * 201}), 'payload.whatFor'),
+      (
+        _sharedExpense({'transactionId': _id, 'accountId': _id}),
+        'payload.accountId',
+      ),
+      (_sharedExpense({'expectStatus': 'waiting'}), 'payload.expectStatus'),
+      // The user has not paid it.
+      for (final name in ['transactionId', 'accountId'])
+        (_sharedExpense({'payer': 'partner', name: _id}), 'payload.$name'),
+      (
+        _command('editSharedExpense', {'expenseId': _id, 'transactionId': _id}),
+        'payload.transactionId',
+      ),
+      (_settlement({'payer': null}), 'payload.payer'),
+      (
+        _settlement({'transactionId': _id, 'accountId': _id}),
+        'payload.accountId',
+      ),
+      (_settlement({'expectStatus': 'waiting'}), 'payload.expectStatus'),
       (_debt({'amount': _money(0)}), 'payload.amount'),
       (_debt({'amount': _money(-1)}), 'payload.amount'),
       (_debt({'kind': 'repayment'}), 'payload.kind'),

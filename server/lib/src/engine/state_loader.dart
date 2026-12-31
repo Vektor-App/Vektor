@@ -2,6 +2,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../store/scoped_db.dart';
 import '../store/settings_store.dart';
+import '../store/shared_store.dart';
 import '../store/state_store.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
@@ -69,6 +70,7 @@ abstract final class StateLoader {
           row['instead_id'] as String?;
     }
 
+    final hasLedgers = settings.modules.contains(Module.sharedExpenses);
     final versions = <Object?, List<PlanVersion>>{};
 
     for (final row in rows.planVersions) {
@@ -217,6 +219,14 @@ abstract final class StateLoader {
               transactionId: row['transaction_id'] as String?,
             ),
       ],
+      // The ledgers too. While their module is off nobody sees them, but what
+      // the user has said of an own transaction stays.
+      shared: [
+        if (role == CurrencyRole.primary)
+          for (final row in rows.shared)
+            if (hasLedgers || row['transaction_id'] != null) _shared(row),
+      ],
+      hasLedgers: hasLedgers,
       purposesBefore: {
         for (final row in rows.changesInArchive)
           if (row['is_renamed']! as bool)
@@ -313,6 +323,23 @@ abstract final class StateLoader {
     recordedRev: row['recorded_rev']! as int,
     difference: Money(row['difference']! as int, currency),
   );
+
+  static SharedRecord _shared(Row row) {
+    final entry = sharedEntryOf(row);
+    final SharedEntry(:id, :pairId, :amount, :payer, :date, :shares) = entry;
+    // Of a settlement the whole of it changes the balance.
+    final owed = shares == null
+        ? amount
+        : Shares.split(amount, shares, payer).other;
+
+    return SharedRecord(
+      id: id,
+      pairId: pairId,
+      claim: payer == Payer.me ? owed : Money(-owed.minor, owed.currency),
+      date: date,
+      transactionId: row['transaction_id'] as String?,
+    );
+  }
 
   static PlanVersion _version(Row row) => PlanVersion(
     id: row['id']! as String,

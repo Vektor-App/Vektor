@@ -249,12 +249,23 @@ void main() {
     (
       const Locale('en'),
       'Delete your Vektor account?',
-      ['This cannot be undone', 'accounts, transactions, the plan', '15 days'],
+      [
+        'This cannot be undone',
+        'accounts, transactions, the plan',
+        'Shared ledgers stay with the joint payers, your name there becomes '
+            '“deleted account”.',
+        '15 days',
+      ],
     ),
     (
       const Locale('ru'),
       'Удалить учётную запись?',
-      ['Отменить это нельзя', 'счета, операции, план', '15 дней'],
+      [
+        'Отменить это нельзя',
+        'счета, операции, план',
+        'ваше имя в нём сменится на «удалённая учётная запись»',
+        '15 дней',
+      ],
     ),
   ]) {
     testApp('S-27d: deletion screen, ${locale.languageCode}', (

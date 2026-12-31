@@ -3448,12 +3448,6 @@ abstract class AppLocalizations {
   /// **'{amount}: a transfer between your accounts'**
   String reviewDoneTransfer(String amount);
 
-  /// No description provided for @transactionOtherPurpose.
-  ///
-  /// In en, this message translates to:
-  /// **'another purpose'**
-  String get transactionOtherPurpose;
-
   /// No description provided for @transactionPurposeChanged.
   ///
   /// In en, this message translates to:
@@ -11316,7 +11310,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataDeleteText.
   ///
   /// In en, this message translates to:
-  /// **'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.'**
+  /// **'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Shared ledgers stay with the joint payers, your name there becomes “deleted account”. Server backups keep a copy for up to 15 days.'**
   String get dataDeleteText;
 
   /// No description provided for @dataDeleteExport.
@@ -12488,6 +12482,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'exchange'**
   String get transactionExchange;
+
+  /// No description provided for @transactionShared.
+  ///
+  /// In en, this message translates to:
+  /// **'shared expense'**
+  String get transactionShared;
+
+  /// No description provided for @transactionSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'settlement'**
+  String get transactionSettlement;
+
+  /// No description provided for @sharesMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The shares are not the whole amount'**
+  String get sharesMismatch;
+
+  /// No description provided for @pairBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The link with this joint payer is broken'**
+  String get pairBroken;
+
+  /// No description provided for @pairBrokenText.
+  ///
+  /// In en, this message translates to:
+  /// **'The shared ledger can only be read.'**
+  String get pairBrokenText;
 
   /// No description provided for @exchangeTo.
   ///

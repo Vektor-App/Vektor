@@ -397,7 +397,7 @@ void main() {
     }
   });
 
-  test('a purpose with records of its own stays', () async {
+  test('a purpose of a ledger stays while its module is off', () async {
     final large = await record(-250);
 
     for (final purpose in [
@@ -414,7 +414,11 @@ void main() {
         () => assign(large, _largeOther, isReview: false),
         () => unassign(large, purpose),
       ]) {
-        await refuses(send, 'invalidPayload', 'payload.transactionId');
+        expect(
+          await send(),
+          isError(422, 'moduleDisabled', {'module': 'sharedExpenses'}),
+        );
+        expect(await assignmentOf(large), purpose);
       }
     }
   });
@@ -959,14 +963,14 @@ void main() {
       );
 
       final large = await record(-250);
-      const shared = {'type': 'shared', 'expenseId': _otherId};
+      const payout = {'type': 'payout', 'payoutId': _otherId};
       await server.rows(
-        "UPDATE transactions SET assignment = '${jsonEncode(shared)}' "
+        "UPDATE transactions SET assignment = '${jsonEncode(payout)}' "
         "WHERE id = '$large'",
       );
       await server.rows("UPDATE review_items SET status = 'reviewed'");
       await refuses(
-        () => unassign(large, shared),
+        () => unassign(large, payout),
         'invalidPayload',
         'payload.transactionId',
       );

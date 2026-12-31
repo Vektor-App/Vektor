@@ -236,6 +236,28 @@ void main() {
     await app.waitFor(find.text('Dismissed, nothing is recorded'));
   });
 
+  for (final (code, texts) in [
+    (
+      'pairBroken',
+      [
+        'The link with this joint payer is broken',
+        'The shared ledger can only be read.',
+      ],
+    ),
+    ('sharesMismatch', ['The shares are not the whole amount']),
+  ]) {
+    testApp('$code of a joint payer is said in words', (tester, app) async {
+      await open(app, device: _elsewhere);
+      app.server.commandRefusal = (code, const {});
+      await dismiss(app);
+      await app.waitFor(find.byType(RefusalBlock));
+
+      for (final text in texts) {
+        expect(find.textContaining(text), findsOneWidget);
+      }
+    });
+  }
+
   testApp('a dismissal whose answer was lost is one', (tester, app) async {
     await open(app, device: _elsewhere);
     app.server.losesAnswerTo = 'POST /v1/commands';

@@ -468,29 +468,21 @@ void main() {
       }, 'notFound');
     });
 
-    test('a transaction that has another way to be corrected', () async {
+    test('a transaction that is merged into another one', () async {
       final id = await spend(5000);
       final other = await spend(100);
 
-      for (final change in [
-        "merged_into = '$other'",
-        '''assignment = '{"type": "shared", "expenseId": "$other"}' ''',
-      ]) {
-        await server.rows("UPDATE transactions SET $change WHERE id = '$id'");
+      await server.rows(
+        "UPDATE transactions SET merged_into = '$other' WHERE id = '$id'",
+      );
 
-        for (final type in ['editTransaction', 'deleteTransaction']) {
-          await expectRefused(
-            type,
-            {'transactionId': id},
-            'invalidPayload',
-            params: {'field': 'payload.transactionId'},
-          );
-        }
-
-        await server.rows('''
-          UPDATE transactions SET merged_into = NULL, assignment = NULL
-          WHERE id = '$id'
-        ''');
+      for (final type in ['editTransaction', 'deleteTransaction']) {
+        await expectRefused(
+          type,
+          {'transactionId': id},
+          'invalidPayload',
+          params: {'field': 'payload.transactionId'},
+        );
       }
     });
   });

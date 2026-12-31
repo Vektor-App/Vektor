@@ -2134,9 +2134,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get transactionOtherPurpose => 'another purpose';
-
-  @override
   String get transactionPurposeChanged => 'Purpose changed';
 
   @override
@@ -7042,7 +7039,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataDeleteText =>
-      'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Server backups keep a copy for up to 15 days.';
+      'Everything is deleted from the server: accounts, transactions, the plan, savings and their history. Shared ledgers stay with the joint payers, your name there becomes “deleted account”. Server backups keep a copy for up to 15 days.';
 
   @override
   String get dataDeleteExport => 'Export the data first';
@@ -7751,6 +7748,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionExchange => 'exchange';
+
+  @override
+  String get transactionShared => 'shared expense';
+
+  @override
+  String get transactionSettlement => 'settlement';
+
+  @override
+  String get sharesMismatch => 'The shares are not the whole amount';
+
+  @override
+  String get pairBroken => 'The link with this joint payer is broken';
+
+  @override
+  String get pairBrokenText => 'The shared ledger can only be read.';
 
   @override
   String exchangeTo(String account) {

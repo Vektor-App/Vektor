@@ -21,6 +21,7 @@ typedef StateRows = ({
   List<Row> reserveEntries,
   List<Row> savingsEvents,
   List<Row> debts,
+  List<Row> shared,
   List<Row> changesInArchive,
 });
 
@@ -186,6 +187,24 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       FROM debt_records r JOIN counterparties c
         ON c.user_id = r.user_id AND c.id = r.counterparty_id
       WHERE r.user_id = $1::uuid ORDER BY r.counterparty_id
+      ''', user),
+    ),
+    shared: _rows(
+      await db.query(r'''
+      SELECT e.*, p.currency, l.transaction_id::text,
+        CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
+      FROM pairs p
+      JOIN (
+        SELECT id::text, pair_id, amount, date, payer, shares, NULL AS what_for,
+          deleted FROM shared_expenses
+        UNION ALL
+        SELECT id::text, pair_id, amount, date, payer, NULL, NULL, deleted
+        FROM settlements
+      ) e ON e.pair_id = p.id
+      LEFT JOIN shared_links l
+        ON l.user_id = $1::uuid AND l.record_id = e.id::uuid
+      WHERE $1::uuid IN (p.user_a, p.user_b) AND NOT e.deleted
+      ORDER BY p.id
       ''', user),
     ),
     // An account that is archived does not change before it is back.

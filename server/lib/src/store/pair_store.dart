@@ -136,6 +136,8 @@ Future<void> updateDefaultShares(
       TypedValue(Type.integer, switch (shares) {
         EqualShares() => null,
         PercentShares(:final own) => own,
+        // The codec lets none in: those are of one amount.
+        AmountShares() => throw ArgumentError.value(shares, 'shares'),
       }),
     ],
   );

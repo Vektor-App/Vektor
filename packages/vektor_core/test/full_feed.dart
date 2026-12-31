@@ -266,6 +266,9 @@ Map<String, Object?> fullFeed() => {
     },
     {'counterpartyId': _id, 'balance': _eur(0), 'parts': <Object?>[]},
   ],
+  'shared': [
+    {'pairId': _id, 'balance': _eur(-6400)},
+  ],
   'warnings': [
     {
       'type': 'silence',

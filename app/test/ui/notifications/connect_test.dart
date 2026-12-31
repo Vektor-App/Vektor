@@ -389,7 +389,7 @@ void main() {
         ..notifications = phone(isGranted: true)
         ..server.addAccount('Card');
       await openSetup(app, 'income');
-      await app.waitFor(find.text('Step 4 of 5'));
+      await app.waitFor(find.text('Step 5 of 6'));
       await app.tap(find.text('Later'));
       await app.waitFor(find.text('Let the balance update itself'));
       expect(app.server.settings['setup_step'], 'notifications');
@@ -481,12 +481,12 @@ void main() {
     testApp('can be skipped, or left for the step before', (tester, app) async {
       app.notifications = phone();
       await openSetup(app, 'notifications');
-      await app.waitFor(find.text('Step 5 of 5'));
+      await app.waitFor(find.text('Step 6 of 6'));
       expect(find.textContaining('“More”, “Bank'), findsOneWidget);
       await app.tap(find.byTooltip('Back'));
-      await app.waitFor(find.text('Step 4 of 5'));
+      await app.waitFor(find.text('Step 5 of 6'));
       await app.tap(find.text('Later'));
-      await app.waitFor(find.text('Step 5 of 5'));
+      await app.waitFor(find.text('Step 6 of 6'));
 
       await app.tap(find.text('Skip'));
       await app.waitFor(find.byType(MainScreen));
@@ -495,7 +495,7 @@ void main() {
 
     testApp('is not there on another device', (tester, app) async {
       await openSetup(app, 'notifications');
-      await app.waitFor(find.text('Step 4 of 4'));
+      await app.waitFor(find.text('Step 5 of 5'));
       await app.tap(find.text('Later'));
 
       await app.waitFor(find.byType(MainScreen));

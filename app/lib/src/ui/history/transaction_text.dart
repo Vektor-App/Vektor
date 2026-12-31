@@ -84,6 +84,7 @@ String? transactionKindText(
   Payout() => texts.transactionPayout,
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
+  Debt() => texts.transactionDebt,
   Everyday() => texts.transactionEveryday,
   FromGoal() => texts.transactionFromPot,
   FromCushion() => texts.transactionFromCushion,
@@ -115,6 +116,7 @@ String purposeText(
   Payout() => texts.transactionPayout,
   LargeOther() => texts.transactionOther,
   OtherIncome() => texts.transactionOtherIncome,
+  Debt() => texts.transactionDebt,
   PaymentPaid() => texts.paymentKind.toLowerCase(),
   OwnTransfer() => texts.transactionTransfer,
   ToSavings(:final from) => switch (from) {

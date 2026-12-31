@@ -474,7 +474,7 @@ void main() {
 
       for (final change in [
         "merged_into = '$other'",
-        '''assignment = '{"type": "debt", "recordId": "$other"}' ''',
+        '''assignment = '{"type": "shared", "expenseId": "$other"}' ''',
       ]) {
         await server.rows("UPDATE transactions SET $change WHERE id = '$id'");
 

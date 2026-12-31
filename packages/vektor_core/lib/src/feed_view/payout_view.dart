@@ -74,7 +74,17 @@ class Corridor {
   };
 }
 
-enum PayoutDeductionKind { payments, everyday, events, line, contributions }
+enum PayoutDeductionKind {
+  payments,
+  everyday,
+  events,
+  line,
+  contributions,
+
+  /// The debts with an expected date in the period of the payout. What comes
+  /// back to the user is above zero.
+  debts,
+}
 
 /// One group of the deductions.
 class PayoutDeduction {
@@ -99,7 +109,8 @@ class PayoutDeduction {
 
   final PayoutDeductionKind kind;
 
-  /// The sum of [items]: negative, as in "can spend".
+  /// The sum of [items]: negative, as in "can spend". Only that of the debts can
+  /// be above zero.
   final Money amount;
   final List<CanSpendItem> items;
 

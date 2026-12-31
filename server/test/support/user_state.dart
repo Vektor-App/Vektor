@@ -38,6 +38,7 @@ UserState state({
   List<(String, String)> dismissedPairs = const [],
   List<Money> reserveEntries = const [],
   List<SavingsEvent> savingsEvents = const [],
+  List<DebtRecord> debts = const [],
 }) => UserState(
   rev: 1,
   currency: currencies['EUR']!,
@@ -56,6 +57,7 @@ UserState state({
   dismissedPairs: dismissedPairs,
   reserveEntries: reserveEntries,
   savingsEvents: savingsEvents,
+  debts: debts,
 );
 
 /// An available balance of a notification or a manual entry.
@@ -124,6 +126,26 @@ Transaction tx(
   statementKey: statementKey,
   importId: importId,
   deviceId: deviceId,
+);
+
+DebtRecord debt(
+  DebtKind kind,
+  num amount,
+  String date, {
+  String id = 'debt',
+  String person = 'robin',
+  bool isActive = true,
+  String? expected,
+  String? transactionId,
+}) => DebtRecord(
+  id: id,
+  counterpartyId: person,
+  isActive: isActive,
+  kind: kind,
+  amount: eur(amount),
+  date: day(date),
+  expectedDate: expected == null ? null : day(expected),
+  transactionId: transactionId,
 );
 
 PeriodRef initialPeriod(String start, {String? next}) => PeriodRef(

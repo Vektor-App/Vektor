@@ -4,6 +4,7 @@ import '../../engine/period_calendar.dart';
 import '../../engine/state_loader.dart';
 import '../../engine/time_zone.dart';
 import '../../store/account_store.dart';
+import '../../store/debt_store.dart';
 import '../../store/period_store.dart';
 import '../../store/plan_store.dart';
 import '../../store/scoped_db.dart';
@@ -91,7 +92,9 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
     // It is null when only the second one was set so far.
     if (isPrimaryChanged &&
         current.primaryCurrency != null &&
-        (await hasAccounts(db) || await hasPlanItems(db))) {
+        (await hasAccounts(db) ||
+            await hasPlanItems(db) ||
+            await hasDebtRecords(db))) {
       throw DomainError.invalidPayload('payload.primaryCurrency');
     }
 

@@ -1960,9 +1960,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Прогноз без резерва на непредвиденное, скорее всего завышен';
 
   @override
-  String get roadOverstatedText => 'Долги пока не вычитаются.';
-
-  @override
   String get roadUnsent => 'В прогнозе нет записей, которые ещё не отправлены.';
 
   @override
@@ -6802,6 +6799,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Здесь учтены и блокировки на счёте, и ваши ответы, пока он был в архиве.';
 
   @override
+  String get accountRestoreFirst => 'Сначала восстановите счёт';
+
+  @override
   String get accountRestore => 'Восстановить счёт';
 
   @override
@@ -7079,4 +7079,476 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get serverTooOldText =>
       'Сначала нужно обновить сервер. Ничего не изменилось.';
+
+  @override
+  String get debts => 'Долги';
+
+  @override
+  String get debtsText => 'С людьми вне приложения';
+
+  @override
+  String get debtsEmpty => 'Долгов пока нет';
+
+  @override
+  String get debtsEmptyText =>
+      'Добавьте человека, потом запишите, кто кому дал в долг.';
+
+  @override
+  String get debtsAddPerson => 'Добавить человека';
+
+  @override
+  String get debtsToMe => 'Вам должны';
+
+  @override
+  String get debtsByMe => 'Вы должны';
+
+  @override
+  String debtsToMeSum(String amount) {
+    return 'вам должны $amount';
+  }
+
+  @override
+  String debtsByMeSum(String amount) {
+    return 'вы должны $amount';
+  }
+
+  @override
+  String get debtsClosed => 'Закрытые';
+
+  @override
+  String get debtsClosedText => 'Здесь никто никому не должен.';
+
+  @override
+  String debtsPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count человека',
+      many: '$count человек',
+      few: '$count человека',
+      one: '$count человек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get debtsNoRecords => 'Записей пока нет';
+
+  @override
+  String get debtsRecord => 'Записать долг';
+
+  @override
+  String debtExpectedBy(String day) {
+    return 'вернут до $day';
+  }
+
+  @override
+  String debtGiveBackBy(String day) {
+    return 'вернуть до $day';
+  }
+
+  @override
+  String debtOverdueSince(String day) {
+    return 'просрочено с $day';
+  }
+
+  @override
+  String get debtNoDate => 'без срока';
+
+  @override
+  String debtPartOf(String amount, String when) {
+    return '$amount $when';
+  }
+
+  @override
+  String get debtOwesMe => 'Долг вам';
+
+  @override
+  String get debtIOwe => 'Ваш долг';
+
+  @override
+  String get debtSettled => 'Долгов нет';
+
+  @override
+  String debtClosedOn(String day) {
+    return 'Закрыто $day';
+  }
+
+  @override
+  String get debtInForecast => 'Учтено в прогнозе, но не в «можно потратить».';
+
+  @override
+  String get debtOutOfForecast =>
+      'Возврата нет в прогнозе, пока вы не зададите новый срок.';
+
+  @override
+  String get debtInCanSpend => 'Вычтено из «можно потратить».';
+
+  @override
+  String get debtNotYetInCanSpend =>
+      'Учтено в прогнозе, но в «можно потратить» ещё нет.';
+
+  @override
+  String get debtNotInForecast => 'В прогнозе этого нет, пока не задан срок.';
+
+  @override
+  String get debtSetNewDate => 'Задать новый срок';
+
+  @override
+  String get debtSetDate => 'Задать срок';
+
+  @override
+  String get debtChangeDate => 'Изменить срок';
+
+  @override
+  String get debtLent => 'Вы дали в долг';
+
+  @override
+  String get debtBorrowed => 'Вы взяли в долг';
+
+  @override
+  String get debtReturnedToMe => 'Вам вернули';
+
+  @override
+  String get debtReturnedByMe => 'Вы вернули';
+
+  @override
+  String get debtRecordRepayment => 'Записать возврат';
+
+  @override
+  String get debtRecordMore => 'Новый долг';
+
+  @override
+  String get debtRecordAgain => 'Новый долг';
+
+  @override
+  String get debtNew => 'Новая запись';
+
+  @override
+  String get debtRepayment => 'Возврат';
+
+  @override
+  String get debtEdit => 'Изменить запись';
+
+  @override
+  String debtEditNamed(String record) {
+    return 'Изменить, $record';
+  }
+
+  @override
+  String get debtWhat => 'Что произошло';
+
+  @override
+  String get debtWho => 'С кем';
+
+  @override
+  String get debtWhoMissing => 'Выберите, с кем.';
+
+  @override
+  String get debtSomeoneNew => 'Новый человек';
+
+  @override
+  String get debtBackToMe => 'Когда вернут, если известно';
+
+  @override
+  String get debtBackByMe => 'Когда вернуть, если известно';
+
+  @override
+  String get debtRemoveDate => 'Убрать срок';
+
+  @override
+  String get debtToAccount => 'На счёт';
+
+  @override
+  String get debtFromAccount => 'Со счёта';
+
+  @override
+  String get debtNoAccount => 'Без счёта';
+
+  @override
+  String get debtNoAccountNote =>
+      'Наличные или до приложения: остатки не меняются';
+
+  @override
+  String get debtRecordAction => 'Записать';
+
+  @override
+  String debtRecordAmount(String amount) {
+    return 'Записать $amount';
+  }
+
+  @override
+  String get debtFuture => 'Этот день ещё не наступил.';
+
+  @override
+  String get debtFutureMissing => 'Выберите сегодня или день раньше.';
+
+  @override
+  String debtOpposite(String amount) {
+    return 'Разница $amount станет долгом в обратную сторону';
+  }
+
+  @override
+  String debtOppositeByMe(String name, String amount) {
+    return 'После этого ваш долг ($name) составит $amount.';
+  }
+
+  @override
+  String debtOppositeToMe(String name, String amount) {
+    return 'После этого долг вам ($name) составит $amount.';
+  }
+
+  @override
+  String debtNamedToMe(String name) {
+    return '$name: долг вам';
+  }
+
+  @override
+  String debtNamedByMe(String name) {
+    return '$name: ваш долг';
+  }
+
+  @override
+  String debtOwesAmount(String who, String amount) {
+    return '$who: $amount';
+  }
+
+  @override
+  String get debtSaved => 'Записано';
+
+  @override
+  String get debtLeaveWarning => 'Возможно, запись уже сохранена';
+
+  @override
+  String get debtLeaveWarningText => 'Проверьте долги, когда появится связь.';
+
+  @override
+  String get debtPersonGone => 'Этот человек удалён или в архиве.';
+
+  @override
+  String get debtOfTransaction => 'Долг или возврат';
+
+  @override
+  String get debtOfTransactionNote => 'Дано, взято в долг или возвращено';
+
+  @override
+  String get debtCorrect => 'Исправить сумму, дату или счёт';
+
+  @override
+  String get debtInArchive =>
+      'Счёт этой операции в архиве: чтобы удалить запись или изменить назначение, восстановите счёт';
+
+  @override
+  String get debtRefused => 'Не получилось сохранить долг';
+
+  @override
+  String get debtRefusedText =>
+      'Человек, счёт или операция с тех пор изменились. Вернитесь и посмотрите снова.';
+
+  @override
+  String get debtDelete => 'Удалить запись';
+
+  @override
+  String get debtDeleteTitle => 'Удалить запись?';
+
+  @override
+  String get debtDeleteReview => 'Операция останется и будет ждать в разборе.';
+
+  @override
+  String get debtDeleteEveryday => 'Операция останется как повседневная трата.';
+
+  @override
+  String get debtDeleteIncome => 'Операция останется как обычное поступление.';
+
+  @override
+  String get debtDeleteCash =>
+      'Она не связана с операцией: остатки не меняются.';
+
+  @override
+  String get debtDeleted => 'Запись удалена';
+
+  @override
+  String get personAddTitle => 'Кто это?';
+
+  @override
+  String get personName => 'Имя или прозвище';
+
+  @override
+  String get personNameHint => 'Видите только вы.';
+
+  @override
+  String get personNameMissing => 'Введите имя.';
+
+  @override
+  String get personAdd => 'Добавить';
+
+  @override
+  String get personUnconfirmed =>
+      'Возможно, человек уже добавлен. Повторите, чтобы узнать: дважды он не добавится.';
+
+  @override
+  String get personLeaveWarning => 'Возможно, человек уже добавлен';
+
+  @override
+  String get personRename => 'Изменить имя';
+
+  @override
+  String get personArchiveTitle => 'Убрать человека в архив?';
+
+  @override
+  String personArchiveBalance(String amount) {
+    return 'Долг $amount больше не будет учитываться';
+  }
+
+  @override
+  String get personArchiveToMe => 'Его не будет в списке, суммах и прогнозе.';
+
+  @override
+  String get personArchiveByMe =>
+      'Его не будет в списке, суммах, «можно потратить» и прогнозе.';
+
+  @override
+  String get personArchiveText =>
+      'Записи останутся. Человека можно восстановить позже.';
+
+  @override
+  String get personArchived => 'Человек в архиве';
+
+  @override
+  String get personArchivedText =>
+      'Долг не входит в расчёты. Восстановите человека, чтобы что-то записать или изменить.';
+
+  @override
+  String get personRestored => 'Человек восстановлен';
+
+  @override
+  String get personOnlyArchive =>
+      'Человека с записями можно только убрать в архив: история сохранится.';
+
+  @override
+  String get personDeleteTitle => 'Удалить человека?';
+
+  @override
+  String get personDeleteText => 'Записей о долгах с этим человеком нет.';
+
+  @override
+  String get personHasRecords => 'Есть записи о долгах';
+
+  @override
+  String get personHasRecordsText =>
+      'История пропала бы. Уберите человека в архив.';
+
+  @override
+  String get personDeleted => 'Человек удалён';
+
+  @override
+  String get personGone => 'Этого человека здесь больше нет';
+
+  @override
+  String get peopleArchived => 'Люди в архиве';
+
+  @override
+  String get peopleArchivedText =>
+      'Их долги не входят в расчёты. Долги восстановленного человека снова учитываются.';
+
+  @override
+  String get transactionDebt => 'долг или возврат';
+
+  @override
+  String get cancelledDebt => 'Запись о долге удалена.';
+
+  @override
+  String debtLinked(String kind, String name) {
+    return '$kind: $name';
+  }
+
+  @override
+  String debtLinkedAmount(String debt, String amount) {
+    return '$debt, $amount';
+  }
+
+  @override
+  String debtPersonInArchive(String name) {
+    return '$name в архиве: чтобы изменить этот долг, восстановите человека';
+  }
+
+  @override
+  String debtPersonArchived(String name) {
+    return '$name теперь в архиве';
+  }
+
+  @override
+  String get debtPersonArchivedText =>
+      'Пока человек в архиве, записать ничего нельзя.';
+
+  @override
+  String debtPersonDeleted(String name) {
+    return '$name: этого человека здесь больше нет';
+  }
+
+  @override
+  String get debtPersonDeletedText =>
+      'Человека удалили. Записать здесь ничего нельзя.';
+
+  @override
+  String get debtOtherAnswer => 'Если это было другое';
+
+  @override
+  String debtNamedAmount(String named, String amount) {
+    return '$named $amount';
+  }
+
+  @override
+  String debtUndoDeletes(String name) {
+    return 'Долг: $name. «Отменить» удалит запись.';
+  }
+
+  @override
+  String debtStays(String kind, String name) {
+    return 'Запись «$kind» ($name) останется.';
+  }
+
+  @override
+  String debtStaysApart(String kind, String name) {
+    return 'Запись «$kind» ($name) останется, без операции.';
+  }
+
+  @override
+  String get personRestoreFirst => 'Сначала восстановите человека';
+
+  @override
+  String debtEitherInArchive(String name) {
+    return 'В архиве теперь счёт этой операции или $name';
+  }
+
+  @override
+  String get effectDebtGone => 'Запись о долге удалится.';
+
+  @override
+  String get breakdownDebts => 'Ваши долги';
+
+  @override
+  String payoutDebtToMe(String name, String day) {
+    return '$name: возврат вам, $day';
+  }
+
+  @override
+  String payoutDebtByMe(String name, String day) {
+    return '$name: ваш возврат, $day';
+  }
+
+  @override
+  String get modules => 'Модули';
+
+  @override
+  String get modulesDebtsText => 'Кто кому должен, с людьми вне приложения';
+
+  @override
+  String get modulesStayOn => 'Включённый модуль пока нельзя выключить.';
+
+  @override
+  String get setupModules => 'Добавьте то, что нужно';
+
+  @override
+  String get setupModulesText => 'Включить можно и позже, в настройках.';
 }

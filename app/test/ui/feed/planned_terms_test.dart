@@ -180,13 +180,9 @@ void main() {
     await openFeed(app, warnings: const [LineNotSet()]);
     const overstated =
         'Forecast without a contingency reserve, most likely overstated';
-    const rest = 'Debts are not subtracted yet.';
     expect(find.text(overstated), findsOneWidget);
     expect(
-      find.text(
-        'Set an amount for people and the unexpected.\n'
-        '$rest',
-      ),
+      find.text('Set an amount for people and the unexpected.'),
       findsOneWidget,
     );
 
@@ -205,8 +201,7 @@ void main() {
         );
       })
       ..change();
-    await app.waitFor(find.text(rest));
-    expect(find.text(overstated), findsNothing);
+    await app.waitUntil(() => find.text(overstated).evaluate().isEmpty);
   });
 
   testApp('S-6c the line is set from the feed', (tester, app) async {

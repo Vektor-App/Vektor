@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/debt.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
@@ -43,81 +44,89 @@ class PayoutScreen extends StatelessWidget {
 
     return StreamBuilder(
       stream: data.planItems,
-      builder: (_, planItems) => FeedDataBuilder(
-        data: data,
-        timeZone: timeZone,
-        builder: (context, shown) {
-          if (shown == null) {
-            return ScreenLayout(
-              header: BackHeader(title: texts.payouts),
-              children: [AppCard(child: Text(texts.devicesLoading))],
+      builder: (_, planItems) => StreamBuilder(
+        stream: data.counterparties,
+        builder: (_, people) => FeedDataBuilder(
+          data: data,
+          timeZone: timeZone,
+          builder: (context, shown) {
+            if (shown == null) {
+              return ScreenLayout(
+                header: BackHeader(title: texts.payouts),
+                children: [AppCard(child: Text(texts.devicesLoading))],
+              );
+            }
+
+            final today = dayOf(shown.now);
+            final feed = shown.feed;
+            final payouts = feed?.payouts ?? const [];
+            final index = payouts.indexWhere(
+              (payout) => payout.expectedDate == date,
             );
-          }
+            final next = index < 0 ? null : payouts.elementAtOrNull(index + 1);
+            String text(LocalDate day) =>
+                payoutDayText(context, day, today: today);
 
-          final today = dayOf(shown.now);
-          final feed = shown.feed;
-          final payouts = feed?.payouts ?? const [];
-          final index = payouts.indexWhere(
-            (payout) => payout.expectedDate == date,
-          );
-          final next = index < 0 ? null : payouts.elementAtOrNull(index + 1);
-          String text(LocalDate day) =>
-              payoutDayText(context, day, today: today);
+            final day = feed == null
+                ? PayoutDay.none
+                : PayoutDay.of(feed.canSpend, today);
+            final canConfirm =
+                index == 0 &&
+                (day == PayoutDay.today || day == PayoutDay.delayed);
 
-          final day = feed == null
-              ? PayoutDay.none
-              : PayoutDay.of(feed.canSpend, today);
-          final canConfirm =
-              index == 0 &&
-              (day == PayoutDay.today || day == PayoutDay.delayed);
-
-          return ScreenLayout(
-            actions: [
-              if (canConfirm)
-                MainButton(
-                  label: texts.payoutConfirm,
-                  onPressed: () => openConfirmPayout(
-                    context,
+            return ScreenLayout(
+              actions: [
+                if (canConfirm)
+                  MainButton(
+                    label: texts.payoutConfirm,
+                    onPressed: () => openConfirmPayout(
+                      context,
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      expected: date,
+                      today: today,
+                    ),
+                  ),
+              ],
+              header: BackHeader(
+                title: texts.payoutOn(text(date)),
+                subtitle: next == null
+                    ? null
+                    : texts.payoutUntil(text(_dayBefore(next.expectedDate))),
+              ),
+              children: [
+                if (shown.offlineSince != null) OfflineMark(shown: shown),
+                if (feed == null)
+                  NoFeedBlock(
+                    isUnreadable: shown.isUnreadable,
                     data: data,
                     currency: currency,
                     timeZone: timeZone,
-                    expected: date,
-                    today: today,
+                  )
+                else if (index < 0)
+                  WarningBlock(tone: Tone.info, title: texts.payoutGone)
+                else
+                  OneOffBuilder(
+                    data: data,
+                    builder: (_, oneOffs) => PayoutDetails(
+                      feed: feed,
+                      index: index,
+                      today: today,
+                      isDelayed: index == 0 && day == PayoutDay.delayed,
+                      plan: planItems.data ?? const [],
+                      people: {
+                        for (final Counterparty(:id, :name)
+                            in people.data ?? const <Counterparty>[])
+                          id: name,
+                      },
+                      oneOffs: oneOffs,
+                    ),
                   ),
-                ),
-            ],
-            header: BackHeader(
-              title: texts.payoutOn(text(date)),
-              subtitle: next == null
-                  ? null
-                  : texts.payoutUntil(text(_dayBefore(next.expectedDate))),
-            ),
-            children: [
-              if (shown.offlineSince != null) OfflineMark(shown: shown),
-              if (feed == null)
-                NoFeedBlock(
-                  isUnreadable: shown.isUnreadable,
-                  data: data,
-                  currency: currency,
-                  timeZone: timeZone,
-                )
-              else if (index < 0)
-                WarningBlock(tone: Tone.info, title: texts.payoutGone)
-              else
-                OneOffBuilder(
-                  data: data,
-                  builder: (_, oneOffs) => PayoutDetails(
-                    feed: feed,
-                    index: index,
-                    today: today,
-                    isDelayed: index == 0 && day == PayoutDay.delayed,
-                    plan: planItems.data ?? const [],
-                    oneOffs: oneOffs,
-                  ),
-                ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

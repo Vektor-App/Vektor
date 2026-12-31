@@ -70,6 +70,9 @@ enum CanSpendTermKind {
   payments,
   events,
   line,
+
+  /// Those of the user that are due before the next payout or overdue.
+  debts,
 }
 
 /// A line of the breakdown. What reduces the number is negative.
@@ -130,12 +133,12 @@ class CanSpendItem {
     ),
   );
 
-  /// The account of a balance or of the reserve, else the plan item. The name is
-  /// in the replica.
+  /// The account of a balance or of the reserve, the person of a debt, else the
+  /// plan item. The name is in the replica.
   final String id;
   final Money amount;
 
-  /// The date of a payment or an event.
+  /// The date of a payment or an event, the expected one of a debt.
   final LocalDate? occurrence;
 
   /// Of an event, of the line and of a contribution in the current period.

@@ -1,6 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
 import 'balance_calculator.dart';
+import 'debt_ledger.dart';
 import 'period_calendar.dart';
 import 'plan_resolver.dart';
 import 'savings_ledger.dart';
@@ -38,6 +39,9 @@ abstract final class CanSpendCalculator {
         _term(CanSpendTermKind.events, state, items),
       if (_line(state, reserve, today) case final item?)
         _term(CanSpendTermKind.line, state, [item]),
+      if (DebtLedger.untilPayout(state, to, today) case final items
+          when items.isNotEmpty)
+        _term(CanSpendTermKind.debts, state, items),
     ];
 
     return CanSpendView(

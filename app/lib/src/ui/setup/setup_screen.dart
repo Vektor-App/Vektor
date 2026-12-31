@@ -21,6 +21,7 @@ import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'basics_step.dart';
+import 'modules_step.dart';
 import 'notifications_step.dart';
 
 /// Shows the step that the account is at. A saved step comes back through the
@@ -48,6 +49,7 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   List<SetupStep> get _steps => [
     SetupStep.language,
+    SetupStep.modules,
     SetupStep.accounts,
     SetupStep.threshold,
     SetupStep.income,
@@ -111,6 +113,15 @@ class _SetupScreenState extends State<SetupScreen> {
         : null;
 
     return switch (step) {
+      SetupStep.modules => ModulesStep(
+        key: ValueKey(step),
+        data: data,
+        modules: settings.modules,
+        header: header(texts.setupModules, texts.setupModulesText),
+        nextStep: nextStep,
+        onDone: handleDone,
+        above: resumed,
+      ),
       SetupStep.accounts => _AccountsStep(
         key: ValueKey(step),
         data: data,

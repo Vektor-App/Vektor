@@ -48,6 +48,11 @@ class LedgerHandler implements CommandHandler {
   ) async {
     final role = await _checkAccount(db, command.accountId, command.amount);
 
+    // Only `RecordDebt` makes one.
+    if (command.assignment is Debt) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+
     if (command.amount.minor == 0) {
       throw const DomainError(DomainErrorCode.zeroAmount);
     }
@@ -287,8 +292,8 @@ class LedgerHandler implements CommandHandler {
   }
 
   /// The transaction [id] and the other side of its transfer, which can be
-  /// corrected and deleted. Debts, shared expenses, settlements and exchanges
-  /// have records of their own.
+  /// corrected and deleted. Shared expenses, settlements and exchanges have
+  /// records of their own.
   Future<Map<String, StoredTransaction>> _findSides(
     ScopedDb db,
     String id,

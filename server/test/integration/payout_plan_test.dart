@@ -155,6 +155,7 @@ void main() {
     await send('updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
+      'modules': ['debts'],
     });
   });
 
@@ -238,6 +239,12 @@ void main() {
         );
       }
 
+      final people = [
+        for (final name in ['Robin', 'Kim'])
+          (await send('saveCounterparty', {'name': name}))['counterpartyId']!
+              as String,
+      ];
+
       await send('updateSettings', {'setupStep': 'done'});
 
       final taken = <String>[];
@@ -274,6 +281,18 @@ void main() {
             -(1 + random.nextInt(250)),
             as: const PeopleUnexpected(),
           );
+        }
+
+        if (chance(40)) {
+          await send('recordDebt', {
+            'counterpartyId': pick(people),
+            'kind': pick(DebtKind.values).name,
+            'amount': euros(1 + random.nextInt(300)).toJson(),
+            'date': '${today()}',
+            if (chance(80))
+              'expectedDate': '${later(today(), random.nextInt(60))}',
+            if (chance(50)) 'accountId': card,
+          });
         }
 
         for (var i = 0; i < 2; i++) {
@@ -633,6 +652,17 @@ void _expectSum(FeedView feed) {
     if (current.reserve case ReserveView(line: _?, :final lineLeft))
       -lineLeft.minor,
   ]);
+  final owed = itemsOf(CanSpendTermKind.debts);
+
+  for (final DebtView(:counterpartyId, :parts) in feed.debts) {
+    final open = {
+      for (final DebtPart(:expectedDate, :amount) in parts)
+        '$counterpartyId $expectedDate': amount.minor,
+    };
+    owed.removeWhere((ref, amount) => open[ref] == amount && amount < 0);
+  }
+
+  expect(owed, isEmpty);
   final unpaid = {
     for (final PaymentView(:itemId, :occurrence, :amount, :mark)
         in current.payments)

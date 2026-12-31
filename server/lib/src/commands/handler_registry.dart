@@ -2,9 +2,11 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../ledger/ingestor.dart';
 import '../ledger/reserve_corrector.dart';
+import '../store/debt_store.dart';
 import '../store/scoped_db.dart';
 import 'command_handler.dart';
 import 'handlers/accounts.dart';
+import 'handlers/debts.dart';
 import 'handlers/ledger.dart';
 import 'handlers/payout.dart';
 import 'handlers/plan.dart';
@@ -20,6 +22,7 @@ class HandlerRegistry {
 
   HandlerRegistry._(Clock clock, RandomSource random, this._statements)
     : _accounts = _Resolving(AccountsHandler(clock, random), clock, random),
+      _debts = _Resolving(DebtsHandler(clock, random), clock, random),
       _ledger = _Resolving(_statements, clock, random),
       _payout = _Resolving(PayoutHandler(clock, random), clock, random),
       _plan = PlanHandler(clock, random),
@@ -30,6 +33,7 @@ class HandlerRegistry {
       _templates = TemplatesHandler(clock, random);
 
   final CommandHandler _accounts;
+  final CommandHandler _debts;
   final CommandHandler _ledger;
   final CommandHandler _payout;
   final PlanHandler _plan;
@@ -46,6 +50,13 @@ class HandlerRegistry {
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
     TerminateSession() => _sessions,
+    SaveCounterparty() ||
+    ArchiveCounterparty() ||
+    DeleteCounterparty() ||
+    RestoreArchived(kind: ArchivedKind.counterparty) ||
+    RecordDebt() ||
+    EditDebtRecord() ||
+    DeleteDebtRecord() => _debts,
     CreateAccount() ||
     ArchiveAccount() ||
     DeleteAccount() ||
@@ -82,8 +93,8 @@ class HandlerRegistry {
   };
 }
 
-/// What these commands change can change what is unknown of a balance, and what
-/// closed periods have taken from the reserve.
+/// What these commands change can change what is unknown of a balance, what
+/// closed periods have taken from the reserve, and the debts.
 class _Resolving implements CommandHandler {
   _Resolving(this._handler, Clock clock, RandomSource random)
     : _ingestor = Ingestor(clock, random),
@@ -97,6 +108,7 @@ class _Resolving implements CommandHandler {
   Future<Object?> handle(ScopedDb db, Command command) async {
     final result = await _handler.handle(db, command);
     await _ingestor.resolveUnknown(db);
+    await followTransactions(db);
     await _reserve.correct(db);
 
     return result;

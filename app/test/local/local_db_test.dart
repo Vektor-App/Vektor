@@ -914,6 +914,21 @@ void main() {
       await db.close();
     }
 
+    test('from the version without the debts', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE counterparties')
+        ..execute('DROP TABLE debt_records')
+        ..execute('PRAGMA user_version = 18')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      expect(await db.select(db.counterparties).get(), isEmpty);
+      expect(await db.select(db.debtRecords).get(), isEmpty);
+    });
+
     test('from the version without the imports', () async {
       await fill();
       await catchText();

@@ -88,6 +88,10 @@ class FakeServer {
   /// The rows of accounts by id.
   final accounts = <String, Map<String, Object?>>{};
 
+  /// The rows of the people outside the app by id.
+  final counterparties = <String, Map<String, Object?>>{};
+  final debtRecords = <String, Map<String, Object?>>{};
+
   /// Every statement that has come, also only to be looked at.
   final statements = <ImportRequest>[];
 
@@ -160,6 +164,8 @@ class FakeServer {
   final _deletedTransfers = <String>{};
   final _deletedTemplates = <String>{};
   final _deletedSources = <String>{};
+  final _deletedPeople = <String>{};
+  final _deletedDebts = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -322,6 +328,11 @@ class FakeServer {
 
   /// This device or another one has decided what the transaction was.
   void review(String transactionId, Assignment? assignment) {
+    if (transactions[transactionId]!['assignment']
+        case {'type': 'debt', 'recordId': final String old}
+        when assignment is! Debt || assignment.recordId != old) {
+      deleteDebt(old);
+    }
     transactions[transactionId]!['assignment'] = assignment?.toJson();
 
     for (final row in reviewItems.values) {
@@ -1083,6 +1094,10 @@ class FakeServer {
           _upsert('notification_sources', row['id']! as String, row),
         for (final row in importRows)
           _upsert('imports', row['id']! as String, row),
+        for (final MapEntry(key: id, value: row) in counterparties.entries)
+          _upsert('counterparties', id, row),
+        for (final MapEntry(key: id, value: row) in debtRecords.entries)
+          _upsert('debt_records', id, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
@@ -1090,6 +1105,8 @@ class FakeServer {
           ('templates', _deletedTemplates),
           ('notification_sources', _deletedSources),
           ('deviations', _deletedDeviations),
+          ('counterparties', _deletedPeople),
+          ('debt_records', _deletedDebts),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1122,6 +1139,7 @@ class FakeServer {
           ],
         ),
       ]),
+      debts: _debts(currency),
     );
 
     return editFeed?.call(feed) ?? feed;
@@ -1147,6 +1165,116 @@ class FakeServer {
           },
         ),
   ];
+
+  /// What closes a debt takes from the part that is due first.
+  List<DebtView> _debts(Currency currency) => [
+    for (final id in counterparties.keys)
+      if (debtRecords.values.where((row) => row['counterparty_id'] == id)
+          case final rows when rows.isNotEmpty)
+        () {
+          final signed = [
+            for (final row in rows)
+              (
+                row: row,
+                minor: DebtKind.values.byName(row['kind']! as String).isGiven
+                    ? row['amount']! as int
+                    : -(row['amount']! as int),
+              ),
+          ];
+          final balance = signed.fold(0, (sum, one) => sum + one.minor);
+          var left = balance.abs();
+          final parts = <DebtPart>[];
+
+          for (final (:row, :minor)
+              in signed.where((one) => one.minor.sign == balance.sign).toList()
+                ..sort(
+                  (a, b) => (b.row['expected_date'] as String? ?? '9')
+                      .compareTo(a.row['expected_date'] as String? ?? '9'),
+                )) {
+            final size = minor.abs() < left ? minor.abs() : left;
+            left -= size;
+            if (size == 0) continue;
+
+            parts.insert(
+              0,
+              DebtPart(
+                recordId: row['id']! as String,
+                amount: Money(size * balance.sign, currency),
+                expectedDate: switch (row['expected_date']) {
+                  final String date => LocalDate.parse(date),
+                  _ => null,
+                },
+              ),
+            );
+          }
+
+          return DebtView(
+            counterpartyId: id,
+            balance: Money(balance, currency),
+            parts: parts,
+          );
+        }(),
+  ];
+
+  /// Gives the id.
+  String addPerson(String name, {bool isArchived = false}) {
+    final id =
+        '00000000-0000-4000-a0c1-${'${counterparties.length}'.padLeft(12, '0')}';
+    counterparties[id] = {
+      'id': id,
+      'name': name,
+      'status': isArchived ? 'archived' : 'active',
+      'archived_at': isArchived ? '2026-12-24T09:00:00.000Z' : null,
+    };
+
+    return id;
+  }
+
+  /// Gives the id. In minor units.
+  String addDebt(
+    String personId,
+    DebtKind kind,
+    int minor, {
+    String date = '2026-12-10',
+    String? expected,
+    String? transactionId,
+  }) {
+    final id =
+        '00000000-0000-4000-a0c2-${'${debtRecords.length}'.padLeft(12, '0')}';
+    debtRecords[id] = {
+      'id': id,
+      'counterparty_id': personId,
+      'kind': kind.name,
+      'amount': minor,
+      'date': date,
+      'expected_date': expected,
+      'transaction_id': transactionId,
+    };
+    if (transactionId != null) review(transactionId, Debt(id));
+
+    return id;
+  }
+
+  /// This device or another one has archived the person [id].
+  void archivePerson(String id) {
+    counterparties[id] = {
+      ...counterparties[id]!,
+      'status': 'archived',
+      'archived_at': '2026-12-24T12:00:00.000Z',
+    };
+    change();
+  }
+
+  void deletePerson(String id) {
+    counterparties.remove(id);
+    _deletedPeople.add(id);
+    change();
+  }
+
+  void deleteDebt(String id) {
+    debtRecords.remove(id);
+    _deletedDebts.add(id);
+  }
 
   /// See `BalanceView.besides`, by the accounts.
   final Map<String, int> besides = {};
@@ -1188,7 +1316,7 @@ class FakeServer {
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
     'resolveDuplicate' || 'markEveryday' || 'dismissUnrecognized' =>
       reviewItems[payload['reviewItemId']]!['status'] != 'waiting',
-    'assign' =>
+    'assign' || 'recordDebt' =>
       payload['expectStatus'] != null && !_isInReview(payload['transactionId']),
     'unassign' =>
       !_isInReview(payload['transactionId']) &&
@@ -1354,6 +1482,12 @@ class FakeServer {
       }) {
         itemMarks.removeWhere((mark) => mark['item_id'] == item);
       }
+      if (row['assignment'] case {
+        'type': 'debt',
+        'recordId': final String record,
+      }) {
+        deleteDebt(record);
+      }
       reviewItems.removeWhere((_, item) => item['transaction_id'] == side);
     }
 
@@ -1414,6 +1548,7 @@ class FakeServer {
         if (payload['thresholds'] case {'primary': {'minor': final minor}}) {
           settings['threshold_primary'] = minor;
         }
+        settings['modules'] = payload['modules'] ?? settings['modules'];
         change();
 
         return null;
@@ -1478,8 +1613,84 @@ class FakeServer {
         if (accounts[id] case final account?) {
           accounts[id] = {...account, 'status': 'active', 'archived_at': null};
         }
+        if (counterparties[id] case final person?) {
+          counterparties[id] = {
+            ...person,
+            'status': 'active',
+            'archived_at': null,
+          };
+        }
         closedGoals.remove(id);
         archivedGoals.remove(id);
+        change();
+
+        return null;
+      case 'saveCounterparty':
+        final name = payload['name']! as String;
+        final id = switch (payload['counterpartyId']) {
+          final String id => id,
+          _ => addPerson(name),
+        };
+        counterparties[id] = {...counterparties[id]!, 'name': name};
+        change();
+
+        return {'counterpartyId': id};
+      case 'archiveCounterparty':
+        final id = payload['counterpartyId']! as String;
+        counterparties[id] = {
+          ...counterparties[id]!,
+          'status': 'archived',
+          'archived_at': '2026-12-24T12:00:00.000Z',
+        };
+        change();
+
+        return null;
+      case 'deleteCounterparty':
+        deletePerson(payload['counterpartyId']! as String);
+
+        return null;
+      case 'recordDebt':
+        final kind = DebtKind.values.byName(payload['kind']! as String);
+        final minor = (payload['amount']! as Map)['minor'] as int;
+        final accountId = payload['accountId'] as String?;
+        final transactionId = accountId == null
+            ? payload['transactionId'] as String?
+            : addTransaction(accountId, kind.isGiven ? -minor : minor);
+        if (accountId != null) {
+          balances[accountId] =
+              balances[accountId]! + (kind.isGiven ? -minor : minor);
+        }
+        final recordId = addDebt(
+          payload['counterpartyId']! as String,
+          kind,
+          minor,
+          date: payload['date']! as String,
+          expected: payload['expectedDate'] as String?,
+          transactionId: transactionId,
+        );
+        change();
+
+        return {'recordId': recordId, 'transactionId': transactionId};
+      case 'editDebtRecord':
+        final row = debtRecords[payload['recordId']]!;
+        debtRecords[payload['recordId']! as String] = {
+          ...row,
+          'counterparty_id': payload['counterpartyId'],
+          'kind': payload['kind'],
+          'amount': (payload['amount'] as Map?)?['minor'] ?? row['amount'],
+          'date': payload['date'] ?? row['date'],
+          'expected_date': payload['expectedDate'],
+        };
+        change();
+
+        return null;
+      case 'deleteDebtRecord':
+        final id = payload['recordId']! as String;
+        if (debtRecords[id]!['transaction_id'] case final String linked) {
+          review(linked, null);
+        } else {
+          deleteDebt(id);
+        }
         change();
 
         return null;

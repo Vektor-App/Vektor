@@ -230,6 +230,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
         : correctionEffect(
             context,
             data,
+            currency: currency,
             timeZone: timeZone,
             transaction: transaction,
             otherSide: otherSide,

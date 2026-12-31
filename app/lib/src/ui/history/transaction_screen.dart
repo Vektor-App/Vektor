@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/debt.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
@@ -11,9 +12,14 @@ import '../accounts/restore_first.dart';
 import '../app_card.dart';
 import '../assign/assign_screen.dart';
 import '../assign/assign_subject.dart';
+import '../accounts/restore_button.dart';
 import '../assign/taken_card.dart';
 import '../day_text.dart';
+import '../debts/counterparty_screen.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
 import '../done_message.dart';
+import '../entry.dart';
 import '../entry/moment_field.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
@@ -123,277 +129,364 @@ class TransactionScreen extends StatelessWidget {
         data: data,
         timeZone: timeZone,
         title: texts.entryTransaction,
-        builder: (_, shown, all) => StreamBuilder(
-          stream: data.transfers,
-          builder: (_, transfers) => StreamBuilder(
-            stream: data.allAccounts,
-            builder: (_, allAccounts) => StreamBuilder(
-              stream: data.periods,
-              builder: (context, periods) {
-                final scheme = Theme.of(context).colorScheme;
-                final transaction = all
-                    .where((transaction) => transaction.id == id)
-                    .firstOrNull;
+        builder: (_, shown, all) => DebtsBuilder(
+          data: data,
+          timeZone: timeZone,
+          builder: (_, debts) => StreamBuilder(
+            stream: data.transfers,
+            builder: (_, transfers) => StreamBuilder(
+              stream: data.allAccounts,
+              builder: (_, allAccounts) => StreamBuilder(
+                stream: data.periods,
+                builder: (context, periods) {
+                  final scheme = Theme.of(context).colorScheme;
+                  final transaction = all
+                      .where((transaction) => transaction.id == id)
+                      .firstOrNull;
 
-                if (transaction == null) {
-                  return TransactionGone(title: texts.entryTransaction);
-                }
+                  if (transaction == null) {
+                    return TransactionGone(title: texts.entryTransaction);
+                  }
 
-                final otherSide = transaction.otherSideIn(all);
-                // Also those of the archive: a transaction keeps its account.
-                final accounts = allAccounts.data ?? shown.accounts;
-                final transfer = transferOf(
-                  transfers.data ?? const [],
-                  transaction,
-                );
-                final purpose = transfer?.assignment;
-                final otherAccount = otherAccountName(
-                  transaction,
-                  all,
-                  accounts,
-                );
-                final debit = transaction.minor < 0 ? transaction : otherSide;
-                // The item of a transfer can be that of its other side.
-                final reviewItems = (items.data ?? const []).where(
-                  (item) =>
-                      item.transactionId == id ||
-                      otherSide != null && item.transactionId == otherSide.id,
-                );
-                final wasInReview = reviewItems.isNotEmpty;
-                final waitingItem = reviewItems
-                    .where((item) => item.isWaiting)
-                    .firstOrNull;
+                  if (transaction.assignment is Debt && debts == null) {
+                    return ScreenLayout(
+                      header: BackHeader(title: texts.entryTransaction),
+                      children: [AppCard(child: Text(texts.devicesLoading))],
+                    );
+                  }
 
-                final isClosed = isOfClosedGoal(
-                  purpose ?? debit?.assignment,
-                  shown.feed,
-                );
-                final correctable = transaction.correctable(otherSide, purpose);
-                final canBeDeleted = transaction.canBeDeleted(purpose);
-                // Null: it is no payout, or its period is not known.
-                final payoutPeriod = switch (transaction.assignment) {
-                  Payout(:final payoutId) =>
-                    periods.data
-                        ?.where((period) => period.payoutId == payoutId)
-                        .firstOrNull,
-                  _ => null,
-                };
-                final isPayout = transaction.assignment is Payout;
-                final payer = archivedPayer(transaction, shown.feed, accounts);
-                final sidesAreHeld =
-                    transaction.isHold || (otherSide?.isHold ?? false);
-                final isOpenPayout =
-                    payoutPeriod != null && payoutPeriod.end == null;
-                final lock = isClosed
-                    ? (texts.spentClosed, texts.spentClosedText)
-                    : isPayout
-                    ? isOpenPayout
-                          ? (texts.payoutLockedTitle, texts.payoutLockedText)
-                          : (
-                              texts.transactionLocked,
-                              payoutPeriod == null
-                                  ? texts.transactionLockedPayout
-                                  : texts.transactionLockedPayoutClosed,
-                            )
-                    : !canBeDeleted
-                    ? (texts.transactionLocked, texts.transactionLockedOther)
-                    : correctable != Correctable.nothing
-                    ? null
-                    : (
-                        texts.transferLocked,
-                        transaction.isHold && otherSide == null
-                            ? texts.correctLockedHold
-                            : sidesAreHeld
-                            ? texts.correctLockedHoldSide
-                            : texts.correctLockedUnknown,
-                      );
+                  final debt = debts?.linkedTo(id);
 
-                return ScreenLayout(
-                  header: BackHeader(title: texts.entryTransaction),
-                  actions: [
-                    if (correctable != Correctable.nothing &&
-                        !isClosed &&
-                        (!isPayout || isOpenPayout))
-                      MainButton(
-                        label: isPayout
-                            ? texts.payoutCorrect
-                            : texts.transactionEdit,
-                        onPressed: () =>
-                            _handleEdit(context, transaction, otherSide),
-                      ),
-                    if (isOpenPayout)
-                      SecondaryButton(
-                        label: texts.payoutReplace,
-                        onPressed: () => _handleReplace(context),
-                      ),
-                    if (canBeDeleted && !isClosed)
-                      TextButton(
-                        onPressed: () =>
-                            _handleDelete(context, transaction, otherSide),
-                        style: controlStyle(scheme, content: scheme.error),
-                        child: Text(texts.deleteAction),
-                      ),
-                  ],
-                  children: [
-                    if (shown.offlineSince != null) OfflineMark(shown: shown),
-                    TransactionSummary(
-                      transaction: transaction,
-                      accountName: _nameOf(
-                        texts,
-                        accounts,
-                        transaction.accountId,
-                      ),
-                      otherAccount: otherAccount,
-                      purpose: purpose,
-                      currency: currency,
-                      now: shown.now,
-                      timeZone: timeZone,
-                    ),
-                    _Facts(
-                      data: data,
-                      transaction: transaction,
-                      purpose: purpose,
-                      otherSide: otherSide,
-                      covered: shown.feed?.current.reserve?.expenses
-                          .where((expense) => expense.transactionId == id)
+                  final otherSide = transaction.otherSideIn(all);
+                  // Also those of the archive: a transaction keeps its account.
+                  final accounts = allAccounts.data ?? shown.accounts;
+                  final transfer = transferOf(
+                    transfers.data ?? const [],
+                    transaction,
+                  );
+                  final purpose = transfer?.assignment;
+                  final otherAccount = otherAccountName(
+                    transaction,
+                    all,
+                    accounts,
+                  );
+                  final debit = transaction.minor < 0 ? transaction : otherSide;
+                  // The item of a transfer can be that of its other side.
+                  final reviewItems = (items.data ?? const []).where(
+                    (item) =>
+                        item.transactionId == id ||
+                        otherSide != null && item.transactionId == otherSide.id,
+                  );
+                  final wasInReview = reviewItems.isNotEmpty;
+                  final waitingItem = reviewItems
+                      .where((item) => item.isWaiting)
+                      .firstOrNull;
+
+                  final isClosed = isOfClosedGoal(
+                    purpose ?? debit?.assignment,
+                    shown.feed,
+                  );
+                  final correctable = transaction.correctable(
+                    otherSide,
+                    purpose,
+                  );
+                  final canBeDeleted = transaction.canBeDeleted(purpose);
+                  // Null: it is no payout, or its period is not known.
+                  final payoutPeriod = switch (transaction.assignment) {
+                    Payout(:final payoutId) =>
+                      periods.data
+                          ?.where((period) => period.payoutId == payoutId)
                           .firstOrNull,
-                      accounts: accounts,
-                      now: shown.now,
-                    ),
-                    JoinedRecords(
-                      key: const ValueKey('joined'),
-                      data: data,
-                      transaction: transaction,
-                      accounts: accounts,
-                      currency: currency,
-                      now: shown.now,
-                      timeZone: timeZone,
-                      isOffline: shown.offlineSince != null,
-                      isWaiting: (id) => (items.data ?? const []).any(
-                        (item) => item.isWaiting && item.transactionId == id,
-                      ),
-                      onOpen: (id) => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TransactionScreen(
-                            data: data,
-                            currency: currency,
-                            timeZone: timeZone,
-                            id: id,
-                          ),
+                    _ => null,
+                  };
+                  final isPayout = transaction.assignment is Payout;
+                  final payer = archivedPayer(
+                    transaction,
+                    shown.feed,
+                    accounts,
+                  );
+                  final isDebt = transaction.assignment is Debt;
+                  // It would count at once, and the account does not.
+                  final isDebtInArchive =
+                      isDebt &&
+                      shown.accounts.every(
+                        (account) => account.id != transaction.accountId,
+                      );
+                  final archivedPerson =
+                      isDebt && debt != null && debt.person.isArchived
+                      ? debt.person
+                      : null;
+                  final sidesAreHeld =
+                      transaction.isHold || (otherSide?.isHold ?? false);
+                  final isOpenPayout =
+                      payoutPeriod != null && payoutPeriod.end == null;
+                  final lock = isClosed
+                      ? (texts.spentClosed, texts.spentClosedText)
+                      : isPayout
+                      ? isOpenPayout
+                            ? (texts.payoutLockedTitle, texts.payoutLockedText)
+                            : (
+                                texts.transactionLocked,
+                                payoutPeriod == null
+                                    ? texts.transactionLockedPayout
+                                    : texts.transactionLockedPayoutClosed,
+                              )
+                      : !canBeDeleted
+                      ? (texts.transactionLocked, texts.transactionLockedOther)
+                      : correctable != Correctable.nothing
+                      ? null
+                      : (
+                          texts.transferLocked,
+                          transaction.isHold && otherSide == null
+                              ? texts.correctLockedHold
+                              : sidesAreHeld
+                              ? texts.correctLockedHoldSide
+                              : texts.correctLockedUnknown,
+                        );
+
+                  return ScreenLayout(
+                    header: BackHeader(title: texts.entryTransaction),
+                    actions: [
+                      if (correctable != Correctable.nothing &&
+                          !isClosed &&
+                          (!isPayout || isOpenPayout))
+                        MainButton(
+                          label: isPayout
+                              ? texts.payoutCorrect
+                              : texts.transactionEdit,
+                          onPressed: () =>
+                              _handleEdit(context, transaction, otherSide),
                         ),
-                      ),
-                    ),
-                    if (transfer != null &&
-                        purpose is ToSavings &&
-                        isAlone(transfer))
-                      _Origin(
-                        origin: originOf(transfer),
-                        canChange: !isClosed && !isOverSplit,
-                        onChange:
-                            shown.offlineSince != null || shown.feed == null
-                            ? null
-                            : () => openSplit(
-                                context,
-                                data: data,
-                                timeZone: timeZone,
-                                shown: shown,
-                                transfer: transfer,
-                                assignment: purpose,
-                                side: transaction,
-                                fromId: transfer.otherAccountId,
-                                toId: transaction.accountId,
-                              ),
-                      ),
-                    if (debit != null)
-                      TakenCard(
-                        data: data,
-                        currency: currency,
-                        timeZone: timeZone,
-                        debit: debit,
-                        name: transactionName(
+                      if (isOpenPayout)
+                        SecondaryButton(
+                          label: texts.payoutReplace,
+                          onPressed: () => _handleReplace(context),
+                        ),
+                      if (canBeDeleted && !isClosed)
+                        TextButton(
+                          onPressed: () =>
+                              _handleDelete(context, transaction, otherSide),
+                          style: controlStyle(scheme, content: scheme.error),
+                          child: Text(texts.deleteAction),
+                        ),
+                    ],
+                    children: [
+                      if (shown.offlineSince != null) OfflineMark(shown: shown),
+                      TransactionSummary(
+                        transaction: transaction,
+                        accountName: _nameOf(
                           texts,
-                          transaction,
-                          otherAccount: otherAccount,
-                          purpose: purpose,
+                          accounts,
+                          transaction.accountId,
                         ),
-                        shown: shown,
-                        all: all,
-                      ),
-                    _ByRule(
-                      data: data,
-                      transaction: transaction,
-                      currency: currency,
-                      origin: byRuleOrigin(
-                        context,
-                        transaction,
-                        shown.accounts,
-                        shown.now,
-                        timeZone,
-                      ),
-                      savings: shown.feed?.savings,
-                      isOffline: shown.offlineSince != null,
-                    ),
-                    if (payer != null)
-                      RestoreFirst(
-                        data: data,
-                        account: payer,
-                        isOffline: shown.offlineSince != null,
-                      ),
-                    if (transfers.hasData && !isClosed && payer == null)
-                      _ChangePurpose(
-                        data: data,
-                        subject: (items) => AssignSubject(
-                          data: data,
-                          currency: currency,
-                          timeZone: timeZone,
-                          transaction: transaction,
-                          transfer: transfer,
-                          all: all,
-                          items: items,
-                          shown: shown,
-                          itemId: waitingItem?.id,
-                        ),
-                        isOffline: shown.offlineSince != null,
-                      ),
-                    if (transfers.hasData)
-                      BackToReview(
-                        key: const ValueKey('review'),
-                        data: data,
-                        transaction: transaction,
-                        transfer: transfer,
+                        otherAccount: otherAccount,
+                        purpose: purpose,
                         currency: currency,
-                        timeZone: timeZone,
-                        savings: shown.feed?.savings,
-                        wasInReview: wasInReview,
-                        isWaiting:
-                            wasInReview && transaction.isWaiting ||
-                            transaction.isTransfer && waitingItem != null,
-                        canUndo:
-                            !isClosed &&
-                            payer == null &&
-                            canUndoReview(transaction, transfer) &&
-                            (wasInReview ||
-                                canCancel(
-                                  purpose ?? transaction.assignment,
-                                  isWhole: otherSide != null,
-                                )),
-                        isOffline: shown.offlineSince != null,
-                      ),
-                    if (lock case (final title, final text))
-                      WarningBlock(tone: Tone.info, title: title, text: text),
-                    StreamBuilder(
-                      stream: data.transactionChanges,
-                      builder: (_, changes) => _History(
-                        transaction: transaction,
-                        changes: changesOf(changes.data ?? const [], id),
-                        accounts: accounts,
                         now: shown.now,
                         timeZone: timeZone,
                       ),
-                    ),
-                  ],
-                );
-              },
+                      if (debt != null)
+                        AppCard(
+                          hasRows: true,
+                          child: Entry(
+                            title: linkedDebtText(texts, debt),
+                            text: switch (debt.balance) {
+                              null => null,
+                              Money(minor: 0) => texts.debtSettled,
+                              final balance => debtNamedText(
+                                context,
+                                debt.person.name,
+                                balance,
+                              ),
+                            },
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => CounterpartyScreen(
+                                  data: data,
+                                  currency: currency,
+                                  timeZone: timeZone,
+                                  id: debt.person.id,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      _Facts(
+                        data: data,
+                        transaction: transaction,
+                        purpose: purpose,
+                        otherSide: otherSide,
+                        covered: shown.feed?.current.reserve?.expenses
+                            .where((expense) => expense.transactionId == id)
+                            .firstOrNull,
+                        accounts: accounts,
+                        now: shown.now,
+                      ),
+                      JoinedRecords(
+                        key: const ValueKey('joined'),
+                        data: data,
+                        transaction: transaction,
+                        accounts: accounts,
+                        currency: currency,
+                        now: shown.now,
+                        timeZone: timeZone,
+                        isOffline: shown.offlineSince != null,
+                        isWaiting: (id) => (items.data ?? const []).any(
+                          (item) => item.isWaiting && item.transactionId == id,
+                        ),
+                        onOpen: (id) => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => TransactionScreen(
+                              data: data,
+                              currency: currency,
+                              timeZone: timeZone,
+                              id: id,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (transfer != null &&
+                          purpose is ToSavings &&
+                          isAlone(transfer))
+                        _Origin(
+                          origin: originOf(transfer),
+                          canChange: !isClosed && !isOverSplit,
+                          onChange:
+                              shown.offlineSince != null || shown.feed == null
+                              ? null
+                              : () => openSplit(
+                                  context,
+                                  data: data,
+                                  timeZone: timeZone,
+                                  shown: shown,
+                                  transfer: transfer,
+                                  assignment: purpose,
+                                  side: transaction,
+                                  fromId: transfer.otherAccountId,
+                                  toId: transaction.accountId,
+                                ),
+                        ),
+                      if (debit != null)
+                        TakenCard(
+                          data: data,
+                          currency: currency,
+                          timeZone: timeZone,
+                          debit: debit,
+                          name: transactionName(
+                            texts,
+                            transaction,
+                            otherAccount: otherAccount,
+                            purpose: purpose,
+                          ),
+                          shown: shown,
+                          all: all,
+                        ),
+                      _ByRule(
+                        data: data,
+                        transaction: transaction,
+                        currency: currency,
+                        origin: byRuleOrigin(
+                          context,
+                          transaction,
+                          shown.accounts,
+                          shown.now,
+                          timeZone,
+                        ),
+                        savings: shown.feed?.savings,
+                        isOffline: shown.offlineSince != null,
+                      ),
+                      if (payer != null)
+                        RestoreFirst(
+                          data: data,
+                          account: payer,
+                          isOffline: shown.offlineSince != null,
+                        ),
+                      if (transfers.hasData && !isClosed && payer == null)
+                        _ChangePurpose(
+                          data: data,
+                          subject: (items, {required hasDebts}) =>
+                              AssignSubject(
+                                data: data,
+                                currency: currency,
+                                timeZone: timeZone,
+                                transaction: transaction,
+                                transfer: transfer,
+                                all: all,
+                                items: items,
+                                shown: shown,
+                                hasDebts: hasDebts,
+                                debt: debt,
+                                itemId: waitingItem?.id,
+                              ),
+                          isOffline: shown.offlineSince != null,
+                        ),
+                      if (transfers.hasData)
+                        BackToReview(
+                          key: const ValueKey('review'),
+                          data: data,
+                          transaction: transaction,
+                          transfer: transfer,
+                          currency: currency,
+                          timeZone: timeZone,
+                          savings: shown.feed?.savings,
+                          wasInReview: wasInReview,
+                          isWaiting:
+                              wasInReview && transaction.isWaiting ||
+                              transaction.isTransfer && waitingItem != null,
+                          canUndo:
+                              !isClosed &&
+                              payer == null &&
+                              !isDebtInArchive &&
+                              archivedPerson == null &&
+                              canUndoReview(transaction, transfer) &&
+                              (wasInReview ||
+                                  canCancel(
+                                    purpose ?? transaction.assignment,
+                                    isWhole: otherSide != null,
+                                  )),
+                          isOffline: shown.offlineSince != null,
+                        ),
+                      if (isDebtInArchive)
+                        WarningBlock(
+                          tone: Tone.info,
+                          title: texts.debtInArchive,
+                        ),
+                      if (archivedPerson case Counterparty(
+                        :final id,
+                        :final name,
+                      )) ...[
+                        WarningBlock(
+                          tone: Tone.info,
+                          title: texts.debtPersonInArchive(name),
+                        ),
+                        RestoreButton(
+                          data: data,
+                          kind: ArchivedKind.counterparty,
+                          id: id,
+                          name: name,
+                          label: texts.archiveRestore,
+                          done: texts.personRestored,
+                          isOffline: shown.offlineSince != null,
+                        ),
+                        if (shown.offlineSince != null)
+                          ButtonNote(texts.connectionNeeded),
+                      ],
+                      if (lock case (final title, final text))
+                        WarningBlock(tone: Tone.info, title: title, text: text),
+                      StreamBuilder(
+                        stream: data.transactionChanges,
+                        builder: (_, changes) => _History(
+                          transaction: transaction,
+                          changes: changesOf(changes.data ?? const [], id),
+                          accounts: accounts,
+                          now: shown.now,
+                          timeZone: timeZone,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -413,35 +506,42 @@ class _ChangePurpose extends StatelessWidget {
   final UserData data;
 
   /// With the items of the plan.
-  final AssignSubject Function(List<PlanItem> items) subject;
+  final AssignSubject Function(List<PlanItem> items, {required bool hasDebts})
+  subject;
   final bool isOffline;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
-    stream: data.planItems,
-    builder: (context, items) {
-      final texts = AppLocalizations.of(context);
-      final subject = this.subject(items.data ?? const []);
+    stream: data.settings,
+    builder: (_, settings) => StreamBuilder(
+      stream: data.planItems,
+      builder: (context, items) {
+        final texts = AppLocalizations.of(context);
+        final subject = this.subject(
+          items.data ?? const [],
+          hasDebts: settings.data?.hasDebts ?? false,
+        );
 
-      return !subject.canChange
-          ? const SizedBox.shrink()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpace.inline,
-              children: [
-                SecondaryButton(
-                  label: subject.itemId == null
-                      ? texts.assignChange
-                      : texts.assignSay,
-                  // Else the buttons under it would move.
-                  onPressed: isOffline || !items.hasData
-                      ? null
-                      : () => openAssign(context, subject),
-                ),
-                if (isOffline) ButtonNote(texts.connectionNeeded),
-              ],
-            );
-    },
+        return !subject.canChange
+            ? const SizedBox.shrink()
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpace.inline,
+                children: [
+                  SecondaryButton(
+                    label: subject.itemId == null
+                        ? texts.assignChange
+                        : texts.assignSay,
+                    // Else the buttons under it would move.
+                    onPressed: isOffline || !items.hasData || !settings.hasData
+                        ? null
+                        : () => openAssign(context, subject),
+                  ),
+                  if (isOffline) ButtonNote(texts.connectionNeeded),
+                ],
+              );
+      },
+    ),
   );
 }
 

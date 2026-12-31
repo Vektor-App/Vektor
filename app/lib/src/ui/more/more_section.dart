@@ -10,6 +10,9 @@ import '../app_card.dart';
 import '../app_scope.dart';
 import '../auth/devices_screen.dart';
 import '../data/data_screen.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
+import '../debts/debts_screen.dart';
 import '../entry.dart';
 import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
@@ -122,6 +125,28 @@ class MoreSection extends StatelessWidget {
         : texts.sourcesCount(count);
   }
 
+  /// Who owes how much in all. Null: nobody does.
+  String? _debtsText(BuildContext context, DebtsData? debts) {
+    final texts = AppLocalizations.of(context);
+    final sums = [
+      for (final (toMe, text) in [
+        (true, texts.debtsToMeSum),
+        (false, texts.debtsByMeSum),
+      ])
+        if (debts?.owing(toMe: toMe) case final owing? when owing.isNotEmpty)
+          text(
+            debtMoneyText(
+              context,
+              owing
+                  .map((one) => one.debt.balance)
+                  .reduce((sum, balance) => sum + balance),
+            ),
+          ),
+    ];
+
+    return sums.isEmpty ? null : sums.join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -154,6 +179,27 @@ class MoreSection extends StatelessWidget {
               },
             ),
           ),
+          if (settings.hasDebts)
+            AppCard(
+              hasRows: true,
+              child: DebtsBuilder(
+                data: session.data,
+                timeZone: settings.timeZone!,
+                builder: (context, debts) => Entry(
+                  title: texts.debts,
+                  text: _debtsText(context, debts),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DebtsScreen(
+                        data: session.data,
+                        currency: settings.primaryCurrency!,
+                        timeZone: settings.timeZone!,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           AppCard(
             hasRows: true,
             child: Column(

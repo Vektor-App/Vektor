@@ -8,6 +8,7 @@ import '../engine/savings_ledger.dart';
 import '../engine/state_loader.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
+import '../store/debt_store.dart';
 import '../store/ledger_store.dart';
 import '../store/period_store.dart';
 import '../store/savings_store.dart';
@@ -48,6 +49,7 @@ class AssignmentService {
 
     if (!transaction.isCounted ||
         !canChange(was) ||
+        await isDebtInArchive(db, id, was) ||
         transfer != null && transfer.isWhole && !_isOfTransfer(assignment)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
@@ -77,6 +79,7 @@ class AssignmentService {
       // The plan is in the primary currency.
       PeopleUnexpected() || EventSpend() || PaymentPaid() =>
         transaction.amount < 0 && await _isPrimary(db, transaction.accountId),
+      Debt() => await _isPrimary(db, transaction.accountId),
       _ => false,
     };
     if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
@@ -93,8 +96,47 @@ class AssignmentService {
     }
 
     if (assignment is EventSpend) await _checkEvent(db, assignment.itemId);
+    if (assignment is Debt) await _checkDebt(db, id, assignment);
 
     await _replace(db, id, assignment);
+
+    if (assignment case Debt(:final recordId)) {
+      await setDebtTransaction(db, recordId, id);
+    }
+  }
+
+  /// The record is there and is of this transaction. Of an archived account it is
+  /// only one that was there before.
+  static Future<void> _checkDebt(ScopedDb db, String id, Debt debt) async {
+    final record = await findDebtRecord(db, debt.recordId);
+    if (record == null) throw const DomainError(DomainErrorCode.notFound);
+
+    if (record.transactionId == null && await _isInArchive(db, id)) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
+    if (record.kind.isGiven != (await findTransaction(db, id))!.amount < 0) {
+      throw DomainError.invalidPayload('payload.assignment');
+    }
+  }
+
+  /// Whether [assignment] is a debt of an archived account or person. The debt
+  /// would be gone at once: with the account the transaction would still be for
+  /// it until that is back (UC-25.1), the person would lose it without being
+  /// shown (AC-132).
+  static Future<bool> isDebtInArchive(
+    ScopedDb db,
+    String transactionId,
+    Assignment? assignment,
+  ) async =>
+      assignment is Debt &&
+      (await _isInArchive(db, transactionId) ||
+          await isOfArchivedPerson(db, assignment.recordId));
+
+  static Future<bool> _isInArchive(ScopedDb db, String transactionId) async {
+    final transaction = (await findTransaction(db, transactionId))!;
+
+    return !(await findAccount(db, transaction.accountId))!.isActive;
   }
 
   static Future<bool> _isPrimary(ScopedDb db, String accountId) async =>
@@ -383,7 +425,8 @@ class AssignmentService {
     LargeOther() ||
     EventSpend() ||
     OtherIncome() ||
-    PaymentPaid() => true,
+    PaymentPaid() ||
+    Debt() => true,
     _ => _isOfTransfer(assignment),
   };
 

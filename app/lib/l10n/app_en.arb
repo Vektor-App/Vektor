@@ -1357,7 +1357,6 @@
     }
   },
   "roadOverstated": "Forecast without a contingency reserve, most likely overstated",
-  "roadOverstatedText": "Debts are not subtracted yet.",
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
   "payoutsFree": "Free after the payout",
@@ -4771,6 +4770,7 @@
     }
   },
   "accountRestoreBesides": "This also counts its holds and your answers since it was archived.",
+  "accountRestoreFirst": "Restore the account first",
   "accountRestore": "Restore the account",
   "accountRestored": "The account is back. Check its balance",
   "paidArchived": "Restore the account first",
@@ -4961,5 +4961,371 @@
   "dataDeleted": "Your Vektor account is deleted",
   "dataDeletedText": "Server backups keep a copy for up to 15 days.",
   "serverTooOld": "The server cannot do this yet",
-  "serverTooOldText": "The server has to be updated first. Nothing was changed."
+  "serverTooOldText": "The server has to be updated first. Nothing was changed.",
+  "debts": "Debts",
+  "debtsText": "With people outside the app",
+  "debtsEmpty": "No debts yet",
+  "debtsEmptyText": "Add a person, then record who has lent to whom.",
+  "debtsAddPerson": "Add a counterparty",
+  "debtsToMe": "Owed to you",
+  "debtsByMe": "You owe",
+  "debtsToMeSum": "owed to you {amount}",
+  "@debtsToMeSum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtsByMeSum": "you owe {amount}",
+  "@debtsByMeSum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtsClosed": "Closed",
+  "debtsClosedText": "Nobody owes anything here.",
+  "debtsPeople": "{count, plural, =1{1 person} other{{count} people}}",
+  "@debtsPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "debtsNoRecords": "No records yet",
+  "debtsRecord": "Record a debt",
+  "debtExpectedBy": "expected by {day}",
+  "@debtExpectedBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "debtGiveBackBy": "to give back by {day}",
+  "@debtGiveBackBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "debtOverdueSince": "overdue since {day}",
+  "@debtOverdueSince": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "debtNoDate": "without a date",
+  "debtPartOf": "{amount} {when}",
+  "@debtPartOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "debtOwesMe": "Owes you",
+  "debtIOwe": "You owe",
+  "debtSettled": "Settled",
+  "debtClosedOn": "Closed on {day}",
+  "@debtClosedOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "debtInForecast": "It is in the forecast, not in “can spend”.",
+  "debtOutOfForecast": "The repayment is out of the forecast until you set a new date.",
+  "debtInCanSpend": "It is subtracted from “can spend”.",
+  "debtNotYetInCanSpend": "It is in the forecast, not in “can spend” yet.",
+  "debtNotInForecast": "It is not in the forecast until it has a date.",
+  "debtSetNewDate": "Set a new date",
+  "debtSetDate": "Set a date",
+  "debtChangeDate": "Change the date",
+  "debtLent": "You lent",
+  "debtBorrowed": "You borrowed",
+  "debtReturnedToMe": "Gave back to you",
+  "debtReturnedByMe": "You gave back",
+  "debtRecordRepayment": "Record a repayment",
+  "debtRecordMore": "Lend or borrow more",
+  "debtRecordAgain": "Lend or borrow again",
+  "debtNew": "New record",
+  "debtRepayment": "Repayment",
+  "debtEdit": "Edit the record",
+  "debtEditNamed": "Edit, {record}",
+  "@debtEditNamed": {
+    "placeholders": {
+      "record": {
+        "type": "String"
+      }
+    }
+  },
+  "debtWhat": "What happened",
+  "debtWho": "Who",
+  "debtWhoMissing": "Choose who.",
+  "debtSomeoneNew": "Someone new",
+  "debtBackToMe": "Expected back by, if you like",
+  "debtBackByMe": "To give back by, if you like",
+  "debtRemoveDate": "Remove the date",
+  "debtToAccount": "To the account",
+  "debtFromAccount": "From the account",
+  "debtNoAccount": "No account",
+  "debtNoAccountNote": "Cash, or before the app: no balance changes",
+  "debtRecordAction": "Record",
+  "debtRecordAmount": "Record {amount}",
+  "@debtRecordAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtFuture": "This day has not come yet.",
+  "debtFutureMissing": "Choose today or an earlier day.",
+  "debtOpposite": "The difference of {amount} will become a debt in the opposite direction",
+  "@debtOpposite": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtOppositeByMe": "After this you owe {name} {amount}.",
+  "@debtOppositeByMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtOppositeToMe": "After this {name} owes you {amount}.",
+  "@debtOppositeToMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtNamedToMe": "{name} owes you",
+  "@debtNamedToMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtNamedByMe": "You owe {name}",
+  "@debtNamedByMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtOwesAmount": "{who}: {amount}",
+  "@debtOwesAmount": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtSaved": "Recorded",
+  "debtLeaveWarning": "The record may have been saved already",
+  "debtLeaveWarningText": "Check the debts when there is a connection.",
+  "debtPersonGone": "This person was deleted or archived.",
+  "debtOfTransaction": "Debt or loan",
+  "debtOfTransactionNote": "Lent, borrowed or given back",
+  "debtCorrect": "Correct the amount, date or account",
+  "debtInArchive": "The account of this transaction is in the archive: restore it to delete the record or to make it something else",
+  "debtRefused": "The debt could not be saved",
+  "debtRefusedText": "The person, the account or the transaction has changed since. Go back and look again.",
+  "debtDelete": "Delete the record",
+  "debtDeleteTitle": "Delete the record?",
+  "debtDeleteReview": "The transaction stays and waits in “Review” again.",
+  "debtDeleteEveryday": "The transaction stays, as everyday spending.",
+  "debtDeleteIncome": "The transaction stays, as everyday income.",
+  "debtDeleteCash": "It is linked to no transaction: no balance changes.",
+  "debtDeleted": "The record is deleted",
+  "personAddTitle": "Who is it?",
+  "personName": "Name or nickname",
+  "personNameHint": "Only you see it.",
+  "personNameMissing": "Enter a name.",
+  "personAdd": "Add",
+  "personUnconfirmed": "The person may have been added already. Try again to find out: nobody is added twice.",
+  "personLeaveWarning": "The person may have been added already",
+  "personRename": "Change the name",
+  "personArchiveTitle": "Archive this person?",
+  "personArchiveBalance": "The debt of {amount} will no longer be counted",
+  "@personArchiveBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "personArchiveToMe": "It leaves the list, the sums and the forecast.",
+  "personArchiveByMe": "It leaves the list, the sums, “can spend” and the forecast.",
+  "personArchiveText": "The records stay. You can restore the person later.",
+  "personArchived": "The person is in the archive",
+  "personArchivedText": "The debt is in no calculation. Restore the person to record or change something.",
+  "personRestored": "The person is back",
+  "personOnlyArchive": "A person with records can only be archived: the history stays.",
+  "personDeleteTitle": "Delete this person?",
+  "personDeleteText": "There are no records of debts with this person.",
+  "personHasRecords": "There are records of debts",
+  "personHasRecordsText": "The history would be lost. Archive the person instead.",
+  "personDeleted": "The person is deleted",
+  "personGone": "This person is not here any more",
+  "peopleArchived": "Archived people",
+  "peopleArchivedText": "Their debts are not part of any calculation. The debts of a restored person count again.",
+  "transactionDebt": "debt or loan",
+  "cancelledDebt": "The record of the debt is deleted.",
+  "debtLinked": "{kind}: {name}",
+  "@debtLinked": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtLinkedAmount": "{debt}, {amount}",
+  "@debtLinkedAmount": {
+    "placeholders": {
+      "debt": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPersonInArchive": "{name} is in the archive: restore the person to change this debt",
+  "@debtPersonInArchive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPersonArchived": "{name} is in the archive now",
+  "@debtPersonArchived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPersonArchivedText": "Nothing can be recorded until the person is restored.",
+  "debtPersonDeleted": "{name} is not here any more",
+  "@debtPersonDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPersonDeletedText": "The person was deleted. Nothing can be recorded here.",
+  "debtOtherAnswer": "If it was something else",
+  "debtNamedAmount": "{named} {amount}",
+  "@debtNamedAmount": {
+    "placeholders": {
+      "named": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "debtUndoDeletes": "Debt with {name}. “Undo” deletes the record.",
+  "@debtUndoDeletes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtStays": "The record “{kind}” ({name}) stays.",
+  "@debtStays": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "debtStaysApart": "The record “{kind}” ({name}) stays, without a transaction.",
+  "@debtStaysApart": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personRestoreFirst": "Restore the person first",
+  "debtEitherInArchive": "The account of this transaction or {name} is in the archive now",
+  "@debtEitherInArchive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "effectDebtGone": "The record of the debt is deleted.",
+  "breakdownDebts": "Your debts",
+  "payoutDebtToMe": "{name} gives back, {day}",
+  "@payoutDebtToMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDebtByMe": "You give back to {name}, {day}",
+  "@payoutDebtByMe": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "modules": "Modules",
+  "modulesDebtsText": "Who owes whom, with people outside the app",
+  "modulesStayOn": "A module that is on cannot be turned off yet.",
+  "setupModules": "Add what you need",
+  "setupModulesText": "You can also turn it on later in settings."
 }

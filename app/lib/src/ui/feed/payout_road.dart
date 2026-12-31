@@ -7,6 +7,7 @@ import '../money_text.dart';
 import '../payout/corridor_line.dart';
 import '../payout/payout_text.dart';
 import '../pill.dart';
+import '../review/review_card.dart' show signedText;
 import '../savings/savings_text.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -355,11 +356,14 @@ class _Groups extends StatelessWidget {
             for (final PayoutDeduction(:kind, :amount) in deductions)
               Padding(
                 padding: row,
-                child: AmountLine(
+                child: EndLine(
                   label: deductionText(texts, kind),
-                  amount: amount,
                   style: muted,
-                  amountStyle: bold,
+                  end: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    // What others give back is above zero.
+                    child: Text(signedText(context, amount), style: bold),
+                  ),
                 ),
               ),
             Align(

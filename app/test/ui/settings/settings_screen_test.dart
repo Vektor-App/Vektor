@@ -9,6 +9,8 @@ import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
+import 'package:vektor_app/src/ui/module_switch.dart';
+import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/settings/language_screen.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 import 'package:vektor_app/src/ui/settings/time_zone_screen.dart';
@@ -487,5 +489,47 @@ void main() {
     await escape();
     await escape();
     expect(find.byType(MainScreen), findsOneWidget);
+  });
+
+  testApp('a module is turned on with one press, and says that it stays on', (
+    tester,
+    app,
+  ) async {
+    app.server.settings['modules'] = ['scenarios'];
+    await openSettings(app);
+    bool isOn() => tester.widget<Switch>(find.byType(Switch)).value;
+    expect(isOn(), isFalse);
+    // It is said before it is pressed.
+    expect(
+      find.text('A module that is on cannot be turned off yet.'),
+      findsOneWidget,
+    );
+
+    app.server.commandRefusal = ('busy', const {});
+    await app.tap(find.text('Debts'));
+    await app.waitFor(find.byType(RefusalBlock));
+    expect(isOn(), isFalse);
+
+    app.server.commandRefusal = null;
+    await app.tap(find.text('Debts'));
+    await app.waitUntil(isOn);
+    // Together with those that are on already.
+    expect(app.server.applied.single['payload'], {
+      'modules': unorderedEquals(['scenarios', 'debts']),
+    });
+    expect(
+      find.text('A module that is on cannot be turned off yet.'),
+      findsOneWidget,
+    );
+    expect(find.byType(RefusalBlock), findsNothing);
+
+    await app.settle();
+    expect(
+      tester.widget<ModuleSwitch>(find.byType(ModuleSwitch)).onChanged,
+      isNull,
+    );
+
+    await app.tap(find.byTooltip('Back'));
+    await app.waitFor(find.text('Debts'));
   });
 }

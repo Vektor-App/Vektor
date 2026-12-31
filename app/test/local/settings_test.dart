@@ -9,6 +9,7 @@ void main() {
     int? threshold = 20000,
     String step = 'done',
     Object? language = 'ru',
+    List<String> modules = const [],
   }) => Settings.fromJson({
     'login': 'alex',
     'language': language,
@@ -17,7 +18,7 @@ void main() {
     'time_zone': timeZone,
     'threshold_primary': threshold,
     'threshold_second': null,
-    'modules': const <String>[],
+    'modules': modules,
     'setup_step': step,
   });
 
@@ -29,6 +30,14 @@ void main() {
     expect(settings.timeZone, 'Europe/Berlin');
   });
 
+  test('a module that this version does not know is not on', () {
+    expect(read().hasDebts, isFalse);
+    final settings = read(modules: ['debts', 'pets', 'scenarios']);
+
+    expect(settings.modules, {Module.debts, Module.scenarios});
+    expect(settings.hasDebts, isTrue);
+  });
+
   test('a value of a newer server makes the row unreadable', () {
     expect(() => read(language: 'uk'), throwsFormatException);
     expect(() => read(step: 'pets'), throwsFormatException);
@@ -38,7 +47,7 @@ void main() {
   test('the setup goes on with the first step that is not done', () {
     for (final (settings, step) in [
       (read(currency: null, timeZone: null, step: 'language'), 'language'),
-      (read(step: 'modules'), 'accounts'),
+      (read(step: 'modules'), 'modules'),
       (read(step: 'accounts', threshold: null), 'accounts'),
       (read(step: 'threshold', threshold: null), 'threshold'),
       (read(step: 'income'), 'income'),

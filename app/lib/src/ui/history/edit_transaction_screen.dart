@@ -315,6 +315,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             : correctionEffect(
                 context,
                 records,
+                currency: currency,
                 timeZone: timeZone,
                 transaction: current,
                 otherSide: otherSide,

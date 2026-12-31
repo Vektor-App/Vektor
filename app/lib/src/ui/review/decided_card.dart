@@ -5,6 +5,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/transfer.dart';
 import '../day_text.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
 import '../history/transaction_text.dart';
 import '../money_text.dart';
 import '../seen_whole.dart';
@@ -28,6 +30,7 @@ class DecidedCard extends StatelessWidget {
     this.byReserve,
     this.recoveryDate,
     this.onTakeSaved,
+    this.debt,
     this.refusal,
     super.key,
   });
@@ -68,6 +71,9 @@ class DecidedCard extends StatelessWidget {
   /// Takes the money for it out of the savings. Null: there is none.
   final VoidCallback? onTakeSaved;
 
+  /// The one that it is for. Null: it is for something else.
+  final LinkedDebt? debt;
+
   /// Why the last "Undo" was refused.
   final Widget? refusal;
 
@@ -93,6 +99,10 @@ class DecidedCard extends StatelessWidget {
               what!,
             ),
             EventSpend() || PaymentPaid() => texts.reviewDoneAs(amount, what!),
+            Debt() when debt != null => texts.reviewDoneAs(
+              amount,
+              debtKindText(texts, debt!.record.kind).toLowerCase(),
+            ),
             _ => texts.reviewDoneAs(
               amount,
               purposeText(texts, transaction, now),
@@ -125,6 +135,9 @@ class DecidedCard extends StatelessWidget {
                           texts.originOutside,
                         _ => null,
                       },
+                      _ when debt != null => texts.debtUndoDeletes(
+                        debt!.person.name,
+                      ),
                       _ => null,
                     },
               actions: [
@@ -165,6 +178,7 @@ bool canUndoReview(AccountTransaction transaction, Transfer? transfer) =>
       PaymentPaid() ||
       OwnTransfer() ||
       ToSavings() ||
-      OtherIncome() => true,
+      OtherIncome() ||
+      Debt() => true,
       _ => false,
     };

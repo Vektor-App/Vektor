@@ -96,7 +96,8 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     });
   }
 
-  /// Nothing asks about it again in the review, so it is asked before.
+  /// Nothing asks about it again in the review, or the record of a debt goes, so
+  /// it is asked before.
   Future<void> _handleCancel() async {
     final BackToReview(:data, :currency, :timeZone, :transaction) = widget;
     final assignment = _purpose!;
@@ -156,7 +157,9 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
                       ? null
                       : () {
                           Focus.of(context).requestFocus();
-                          wasInReview ? _handlePressed() : _handleCancel();
+                          wasInReview && _purpose is! Debt
+                              ? _handlePressed()
+                              : _handleCancel();
                         },
                 ),
               ),

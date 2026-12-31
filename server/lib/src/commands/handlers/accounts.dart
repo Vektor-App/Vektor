@@ -102,6 +102,8 @@ class AccountsHandler implements CommandHandler {
         }
       case ArchivedKind.goal:
         await _restoreGoal(db, id, accountId);
+      case ArchivedKind.counterparty:
+        throw ArgumentError.value(command, 'command');
     }
 
     return null;

@@ -744,7 +744,7 @@ Business entities in the user's terms. Everything belongs to one account unless 
 | One-off deviation | period, item, what was changed, reason (optional) | period | UC-9, UC-10 | units per period | — |
 | Scenario | name, changes relative to the plan with dates, on / off | — | UC-19 | 1–5 | — |
 | Counterparty | name or nickname, balance, status | debt records | UC-20 | 1–10 | third parties' personal data (name) |
-| Debt record | kind (lent / borrowed / repayment), amount, date, expected repayment date | counterparty, transaction | UC-20 | units per month | financial |
+| Debt record | kind (lent / borrowed / given back to me / given back by me), amount, date, expected repayment date | counterparty, transaction | UC-20 | units per month | financial |
 | Exchange | debit account and amount, credit account and amount, rate at the moment of the exchange, date, transactions of both sides | two accounts | UC-21 | units per month | financial |
 | Account link (pair) | two accounts, shared primary currency, status (invitation / active / broken), default shares | — | UC-22 | 0–5 per user | shared by two accounts |
 | Shared expense | amount, date, who paid, "what for" (optional), shares at the moment of the expense, edit history (who, when, was → became) | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair |

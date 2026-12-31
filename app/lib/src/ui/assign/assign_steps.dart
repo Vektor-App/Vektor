@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
+import '../debts/debt_form_screen.dart';
 import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../payout/payout_card.dart';
@@ -190,6 +191,33 @@ Future<Assignment?> openOwnTransfer(
   ),
 );
 
+/// Whom the money was lent to or came back from (UC-20).
+Future<Assignment?> openDebt(
+  BuildContext context,
+  AssignSubject subject,
+) async {
+  final AssignSubject(:data, :currency, :timeZone, :purpose) = subject;
+  final navigator = Navigator.of(context);
+  final record = purpose is! Debt
+      ? null
+      : (await data.debtRecords.first)
+            .where((record) => record.id == purpose.recordId)
+            .firstOrNull;
+  final isSaved = await navigator.push(
+    MaterialPageRoute<bool>(
+      builder: (_) => DebtFormScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        subject: subject,
+        record: record,
+      ),
+    ),
+  );
+
+  return isSaved == true ? _savedPurpose(subject) : null;
+}
+
 /// The dialog of the payout, with this inflow.
 Future<Assignment?> openPayout(
   BuildContext context,
@@ -207,13 +235,17 @@ Future<Assignment?> openPayout(
     inflow: transaction,
   );
 
-  final assignment = (await data.transactions.first)
-      .where((other) => other.id == transaction.id)
-      .firstOrNull
-      ?.assignment;
+  final assignment = await _savedPurpose(subject);
 
   return assignment is Payout ? assignment : null;
 }
+
+/// As the server has recorded it.
+Future<Assignment?> _savedPurpose(AssignSubject subject) async =>
+    (await subject.data.transactions.first)
+        .where((other) => other.id == subject.transaction.id)
+        .firstOrNull
+        ?.assignment;
 
 /// The other side is not known, but its account [other] is.
 Future<Assignment?> openAloneSplit(

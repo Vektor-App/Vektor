@@ -64,6 +64,19 @@ void main() {
   Future<void> chooseCurrency(WidgetTester tester, AppHarness app) =>
       choose(tester, app, 'Main currency', 'eur', 'EUR €');
 
+  bool isOn(WidgetTester tester) =>
+      tester.widget<Switch>(find.byType(Switch)).value;
+
+  /// The step without any module.
+  Future<void> passModules(AppHarness app, [String language = 'en']) async {
+    await app.waitFor(
+      find.text(
+        language == 'ru' ? 'Добавьте то, что нужно' : 'Add what you need',
+      ),
+    );
+    await app.submit();
+  }
+
   Future<void> later(AppHarness app) async {
     await app.waitFor(find.text('Later'));
     await app.tap(find.text('Later'));
@@ -78,7 +91,7 @@ void main() {
     app,
   ) async {
     await openSetup(app);
-    expect(find.text('Step 1 of 4'), findsOneWidget);
+    expect(find.text('Step 1 of 5'), findsOneWidget);
     expect(find.text('Europe/Berlin'), findsOneWidget);
     expect(find.text('Same as on this device'), findsOneWidget);
     // The currency has no default.
@@ -88,14 +101,29 @@ void main() {
     expect(find.text('Choose the main currency.'), findsNothing);
     await app.submit();
 
-    await app.waitFor(find.text('Your accounts'));
+    await app.waitFor(find.text('Add what you need'));
     expect(payload(app), {
       'language': 'en',
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
+      'setupStep': 'modules',
+    });
+    expect(find.text('Step 2 of 5'), findsOneWidget);
+    // Nothing is on by itself, and it can be off again.
+    expect(isOn(tester), isFalse);
+    await app.tap(find.text('Debts'));
+    expect(isOn(tester), isTrue);
+    await app.tap(find.text('Debts'));
+    expect(isOn(tester), isFalse);
+    await app.tap(find.text('Debts'));
+    await app.submit();
+
+    await app.waitFor(find.text('Your accounts'));
+    expect(payload(app), {
+      'modules': ['debts'],
       'setupStep': 'accounts',
     });
-    expect(find.text('Step 2 of 4'), findsOneWidget);
+    expect(find.text('Step 3 of 5'), findsOneWidget);
     // It was not left in between.
     expect(find.text('You stopped here last time'), findsNothing);
     await app.tap(find.text('Add an account'));
@@ -137,8 +165,7 @@ void main() {
 
     await app.waitFor(find.byType(MainScreen));
     expect(payload(app), {'setupStep': 'done'});
-    expect(app.server.applied, hasLength(5));
-    expect(find.byType(Switch), findsNothing);
+    expect(app.server.applied, hasLength(6));
   });
 
   testApp('without a time zone of the device it is chosen by hand', (
@@ -154,7 +181,7 @@ void main() {
     expect(find.text('Same as on this device'), findsNothing);
     await app.submit();
 
-    await app.waitFor(find.text('Your accounts'));
+    await app.waitFor(find.text('Add what you need'));
     expect(payload(app)['timeZone'], 'America/New_York');
   });
 
@@ -175,7 +202,7 @@ void main() {
     await app.tap(find.text('English'));
     await app.submit();
 
-    await app.waitFor(find.text('Your accounts'));
+    await app.waitFor(find.text('Add what you need'));
     expect(payload(app)['language'], 'en');
   });
 
@@ -188,7 +215,7 @@ void main() {
     // Another device has gone on.
     app.server.settings['setup_step'] = 'threshold';
     app.server.change();
-    await app.waitFor(find.text('Step 3 of 4'));
+    await app.waitFor(find.text('Step 4 of 5'));
     expect(find.text('You stopped here last time'), findsNothing);
 
     // Started again.
@@ -197,7 +224,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     app.restart();
     await app.show();
-    await app.waitFor(find.text('Step 3 of 4'));
+    await app.waitFor(find.text('Step 4 of 5'));
     expect(find.text('You stopped here last time'), findsOneWidget);
     expect(app.server.applied, isEmpty);
     expect(app.server.accounts, hasLength(1));
@@ -217,7 +244,7 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     await app.submit();
 
-    await app.waitFor(find.text('Step 4 of 4'));
+    await app.waitFor(find.text('Step 5 of 5'));
     expect(ids, hasLength(2));
     expect(ids.toSet(), hasLength(1));
     expect(app.server.applied, hasLength(1));
@@ -241,7 +268,7 @@ void main() {
     await app.goOnline();
     await app.submit();
 
-    await app.waitFor(find.text('Ваши счета'));
+    await app.waitFor(find.text('Добавьте то, что нужно'));
     expect(ids.toSet(), hasLength(2));
     expect(payload(app)['language'], 'ru');
   });
@@ -266,7 +293,7 @@ void main() {
     expect(app.canSubmit, isFalse);
     answer.complete();
 
-    await app.waitFor(find.text('Step 4 of 4'));
+    await app.waitFor(find.text('Step 5 of 5'));
     expect(ids, hasLength(1));
   });
 
@@ -376,12 +403,14 @@ void main() {
     await openSetup(app, step: 'income');
 
     await goBack(app);
-    expect(find.text('Step 3 of 4'), findsOneWidget);
+    expect(find.text('Step 4 of 5'), findsOneWidget);
     expect(find.text('200.00'), findsOneWidget);
     await goBack(app);
-    expect(find.text('Step 2 of 4'), findsOneWidget);
+    expect(find.text('Step 3 of 5'), findsOneWidget);
     await goBack(app);
-    expect(find.text('Step 1 of 4'), findsOneWidget);
+    expect(find.text('Step 2 of 5'), findsOneWidget);
+    await goBack(app);
+    expect(find.text('Step 1 of 5'), findsOneWidget);
     expect(find.text('EUR €'), findsOneWidget);
     expect(find.byTooltip('Back'), findsNothing);
     expect(find.text('You stopped here last time'), findsNothing);
@@ -390,21 +419,24 @@ void main() {
     // Forward again: the saved step does not go back.
     await app.tap(find.text('Русский'));
     await app.submit();
-    await app.waitFor(find.text('Шаг 2 из 4'));
+    await app.waitFor(find.text('Шаг 2 из 5'));
     expect(payload(app), {
       'language': 'ru',
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
     });
+    await passModules(app, 'ru');
+    await app.waitFor(find.text('Шаг 3 из 5'));
+    expect(payload(app), {'modules': <String>[]});
     await app.waitFor(find.text('Добавить позже'));
     await app.tap(find.text('Добавить позже'));
-    await app.waitFor(find.text('Шаг 3 из 4'));
+    await app.waitFor(find.text('Шаг 4 из 5'));
     // The accounts step has nothing to save.
-    expect(app.server.applied, hasLength(1));
+    expect(app.server.applied, hasLength(2));
     await tester.enterText(app.field('От этой суммы'), '300');
     await tester.pump();
     await app.submit();
-    await app.waitFor(find.text('Шаг 4 из 4'));
+    await app.waitFor(find.text('Шаг 5 из 5'));
     expect(payload(app), {
       'thresholds': {
         'primary': {'minor': 30000, 'currency': 'EUR'},
@@ -424,7 +456,7 @@ void main() {
     await goBack(app);
     await goBack(app);
     await app.submit();
-    await app.waitFor(find.text('Step 2 of 4'));
+    await app.waitFor(find.text('Step 3 of 5'));
 
     await tester.runAsync(app.session.engine.stop);
     await tester.runAsync(app.session.db.close);
@@ -432,7 +464,7 @@ void main() {
     app.restart();
     await app.show();
 
-    await app.waitFor(find.text('Step 3 of 4'));
+    await app.waitFor(find.text('Step 4 of 5'));
     expect(find.text('You stopped here last time'), findsOneWidget);
   });
 
@@ -444,13 +476,13 @@ void main() {
     await goBack(app);
     await app.waitFor(find.text('Add later'));
     await app.tap(find.text('Add later'));
-    await app.waitFor(find.text('Step 3 of 4'));
+    await app.waitFor(find.text('Step 4 of 5'));
     expect(find.text('You stopped here last time'), findsNothing);
     await tester.enterText(app.field('From this amount'), '200');
     await tester.pump();
     await app.submit();
 
-    await app.waitFor(find.text('Step 4 of 4'));
+    await app.waitFor(find.text('Step 5 of 5'));
     expect(payload(app)['setupStep'], 'income');
   });
 
@@ -462,6 +494,7 @@ void main() {
     await goBack(app);
     await goBack(app);
     await goBack(app);
+    await goBack(app);
     expect(find.text('Large expense from'), findsNothing);
 
     await choose(tester, app, 'Main currency', 'jpy', 'JPY ¥');
@@ -470,7 +503,7 @@ void main() {
     await tester.enterText(app.field('Large expense from'), '30000');
     await tester.pump();
     await app.submit();
-    await app.waitFor(find.text('Step 2 of 4'));
+    await app.waitFor(find.text('Step 2 of 5'));
     expect(payload(app), {
       'language': 'en',
       'primaryCurrency': 'JPY',
@@ -480,11 +513,14 @@ void main() {
       },
     });
 
+    await passModules(app);
+
     // With an account it is too late.
     app.server
       ..addAccount('Cash')
       ..change();
     await app.waitFor(find.text('Cash'));
+    await goBack(app);
     await goBack(app);
     await app.waitFor(
       find.text('It cannot be changed: there is already an account.'),
@@ -500,7 +536,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsNothing);
     await app.submit();
-    await app.waitFor(find.text('Step 2 of 4'));
+    await app.waitFor(find.text('Step 2 of 5'));
     expect(app.server.settings['primary_currency'], 'JPY');
   });
 
@@ -512,14 +548,14 @@ void main() {
 
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pump();
-    expect(find.text('Step 3 of 4'), findsOneWidget);
+    expect(find.text('Step 4 of 5'), findsOneWidget);
 
     // Also from a field.
     await tester.tap(app.field('From this amount'));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.text('Step 2 of 4'), findsOneWidget);
+    expect(find.text('Step 3 of 5'), findsOneWidget);
 
     // Not two steps from a screen above.
     await app.waitFor(find.text('Add an account'));
@@ -527,14 +563,17 @@ void main() {
     await app.waitFor(find.byType(AccountFormScreen));
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 4'), findsOneWidget);
+    expect(find.text('Step 3 of 5'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.text('Step 1 of 4'), findsOneWidget);
+    expect(find.text('Step 2 of 5'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.text('Step 1 of 4'), findsOneWidget);
+    expect(find.text('Step 1 of 5'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Step 1 of 5'), findsOneWidget);
     // Nothing before it: the system puts the app away.
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
@@ -547,6 +586,7 @@ void main() {
         await goBack(app);
         await goBack(app);
         await goBack(app);
+        await goBack(app);
       }
       final answer = Completer<void>();
       app.server
@@ -554,7 +594,7 @@ void main() {
         ..before = (request) async {
           if (request == _command) await answer.future;
         };
-      final title = step == 'income' ? 'Step 4 of 4' : 'Step 1 of 4';
+      final title = step == 'income' ? 'Step 5 of 5' : 'Step 1 of 5';
 
       step == 'income' ? await later(app) : await app.submit();
       expect(find.text('Saving'), findsOneWidget);
@@ -585,6 +625,7 @@ void main() {
     await openSetup(app, step: 'accounts');
     expect(find.text('Sign out'), findsNothing);
     await goBack(app);
+    await goBack(app);
 
     // A record that is not sent yet is asked about.
     app.server.isOnline = false;
@@ -597,7 +638,7 @@ void main() {
     await app.waitFor(find.text('1 unsent record will be lost'));
     await app.tap(find.text('Stay signed in'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 4'), findsOneWidget);
+    expect(find.text('Step 1 of 5'), findsOneWidget);
 
     await app.tap(find.text('Sign out'));
     await app.waitFor(find.byType(SignOutScreen));
@@ -613,7 +654,8 @@ void main() {
     await openSetup(app, step: 'accounts');
     app.server.settings['language'] = 'ru';
     app.server.change();
-    await app.waitFor(find.text('Шаг 2 из 4'));
+    await app.waitFor(find.text('Шаг 3 из 5'));
+    await app.tap(find.byTooltip('Назад'));
     await app.tap(find.byTooltip('Назад'));
     final session = app.session;
     await tester.runAsync(() async {
@@ -634,7 +676,7 @@ void main() {
 
     // The setup is where it was saved, not where the sign-out was.
     await app.tap(find.text('Остаться в системе'));
-    await app.waitFor(find.text('Шаг 2 из 4'));
+    await app.waitFor(find.text('Шаг 3 из 5'));
   });
 
   testApp('a temporary password in the middle of the setup', (
@@ -644,7 +686,7 @@ void main() {
     await openSetup(app, step: 'threshold');
     app.server.settings['language'] = 'ru';
     app.server.change();
-    await app.waitFor(find.text('Шаг 3 из 4'));
+    await app.waitFor(find.text('Шаг 4 из 5'));
 
     // The admin has reset it.
     app.server.users['alex'] = (password: 'temporary', isTemporary: true);
@@ -655,7 +697,7 @@ void main() {
     await tester.runAsync(
       () => app.auth.changePassword('temporary', 'another horse'),
     );
-    await app.waitFor(find.text('Шаг 3 из 4'));
+    await app.waitFor(find.text('Шаг 4 из 5'));
   });
 
   testApp('saved, but the data does not come: says so and lets go back', (
@@ -672,7 +714,7 @@ void main() {
     expect(app.server.applied, hasLength(1));
     expect(find.text('Saving'), findsNothing);
     await goBack(app);
-    expect(find.text('Step 3 of 4'), findsOneWidget);
+    expect(find.text('Step 4 of 5'), findsOneWidget);
 
     app.server.losesSync = false;
     await app.waitFor(find.byType(MainScreen));
@@ -685,7 +727,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 
-    expect(find.text('Step 3 of 4'), findsOneWidget);
+    expect(find.text('Step 4 of 5'), findsOneWidget);
   });
 
   testApp('the threshold of another currency is typed anew, above zero', (
@@ -693,6 +735,7 @@ void main() {
     app,
   ) async {
     await openSetup(app, step: 'income');
+    await goBack(app);
     await goBack(app);
     await goBack(app);
     await goBack(app);
@@ -748,6 +791,7 @@ void main() {
     await goBack(app);
     await goBack(app);
     await goBack(app);
+    await goBack(app);
     await choose(tester, app, 'Main currency', 'usd', r'USD $');
     expect(find.text('0.00'), findsOneWidget);
     final state = tester.state(find.byType(BasicsStep));
@@ -755,7 +799,7 @@ void main() {
     await app.tap(find.text('Русский'));
     for (final text in [
       'Начнём с основного',
-      'Шаг 1 из 4',
+      'Шаг 1 из 5',
       'Продолжить',
       'Выйти',
       'Основная валюта',
@@ -821,7 +865,7 @@ void main() {
     expect(find.text('Выйти?'), findsOneWidget);
     await app.tap(find.text('Остаться в системе'));
     await tester.pumpAndSettle();
-    expect(find.text('Шаг 1 из 4'), findsOneWidget);
+    expect(find.text('Шаг 1 из 5'), findsOneWidget);
 
     await app.tap(find.text('Выйти'));
     await app.waitFor(find.byType(SignOutScreen));
@@ -852,7 +896,7 @@ void main() {
     await app.waitFor(find.text('Sign out?'));
     await app.tap(find.text('Stay signed in'));
 
-    await app.waitFor(find.text('Step 1 of 4'));
+    await app.waitFor(find.text('Step 1 of 5'));
   });
 
   testApp('a chosen language stays when it could not be saved', (
@@ -870,7 +914,7 @@ void main() {
 
     await app.goOnline();
     await app.submit();
-    await app.waitFor(find.text('Ваши счета'));
+    await app.waitFor(find.text('Добавьте то, что нужно'));
     await app.tap(find.byTooltip('Назад'));
     expect(find.text('Начнём с основного'), findsOneWidget);
   });
@@ -904,6 +948,7 @@ void main() {
     app,
   ) async {
     await openSetup(app, step: 'income');
+    await goBack(app);
     await goBack(app);
     await goBack(app);
     await goBack(app);
@@ -964,7 +1009,7 @@ void main() {
     expect(find.text('Try again'), findsNothing);
     await app.goOnline();
     await app.tap(find.text('Add later'));
-    await app.waitFor(find.text('Step 3 of 4'));
+    await app.waitFor(find.text('Step 4 of 5'));
     expect(payload(app), {'setupStep': 'threshold'});
   });
 

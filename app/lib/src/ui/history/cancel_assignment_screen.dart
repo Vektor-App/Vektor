@@ -106,6 +106,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
           potName(texts, items, itemId),
         ),
         PeopleUnexpected() => texts.cancelledPeople,
+        Debt() => texts.cancelledDebt,
         _ => null,
       },
     ].join(' ');
@@ -176,6 +177,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         : correctionEffect(
             context,
             data,
+            currency: currency,
             timeZone: timeZone,
             transaction: transaction,
             otherSide: otherSide,

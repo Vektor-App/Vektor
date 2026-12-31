@@ -8,6 +8,7 @@ import '../feed/can_spend.dart';
 import '../money_text.dart';
 import '../plan/one_offs.dart';
 import '../plan/plan_item_name.dart';
+import '../review/review_card.dart' show signedText;
 import '../savings/savings_text.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -23,6 +24,7 @@ class PayoutDetails extends StatelessWidget {
     required this.today,
     required this.isDelayed,
     required this.plan,
+    this.people = const {},
     this.oneOffs,
     super.key,
   });
@@ -39,6 +41,9 @@ class PayoutDetails extends StatelessWidget {
   final bool isDelayed;
 
   final List<PlanItem> plan;
+
+  /// The names of the people outside the app by their ids.
+  final Map<String, String> people;
 
   /// Null until they are read.
   final OneOffs? oneOffs;
@@ -128,12 +133,20 @@ class PayoutDetails extends StatelessWidget {
             ),
             AppCard(
               child: _Deductions(
-                deductions: deductions,
+                deductions: [
+                  for (final deduction in deductions)
+                    if (deduction.kind != PayoutDeductionKind.debts) deduction,
+                ],
                 plan: plan,
                 oneOffs: oneOffs,
                 today: today,
               ),
             ),
+            for (final PayoutDeduction(:kind, :items) in deductions)
+              if (kind == PayoutDeductionKind.debts)
+                AppCard(
+                  child: _Debts(items: items, people: people),
+                ),
             AppCard(
               child: MergeSemantics(
                 child: CorridorLine(
@@ -177,6 +190,46 @@ class PayoutDetails extends StatelessWidget {
             if (left.minor > 0) (texts.payoutEverydayLeft, both(zero - left)),
           ]
         : [(texts.payoutFreeBefore, both(before))];
+  }
+}
+
+/// Both ways, so with a sign and in words.
+class _Debts extends StatelessWidget {
+  const _Debts({required this.items, required this.people});
+
+  final List<CanSpendItem> items;
+  final Map<String, String> people;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final TextTheme(:titleMedium, :bodyLarge) = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.betweenCards,
+      children: [
+        Semantics(header: true, child: Text(texts.debts, style: titleMedium)),
+        for (final CanSpendItem(:id, :amount, :occurrence) in items)
+          EndLine(
+            label:
+                (amount.isNegative
+                ? texts.payoutDebtByMe
+                : texts.payoutDebtToMe)(
+                  people[id] ?? '',
+                  dayText(context, occurrence!, today: occurrence),
+                ),
+            style: bodyLarge!,
+            end: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                signedText(context, amount),
+                style: bodyLarge.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

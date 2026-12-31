@@ -3,6 +3,7 @@ import '../money/money.dart';
 import '../time/local_date.dart';
 import 'allocation_view.dart';
 import 'can_spend_view.dart';
+import 'debt_view.dart';
 import 'hints_view.dart';
 import 'payment_view.dart';
 import 'payout_view.dart';
@@ -23,6 +24,7 @@ class FeedView {
     required this.canSpend,
     this.payouts = const [],
     this.savings = const [],
+    this.debts = const [],
     this.warnings = const [],
     this.suggestions = const [],
     this.hints = const HintsView(),
@@ -45,6 +47,7 @@ class FeedView {
       savings:
           fields.optional('savings', readKnown(SavingsView.fromJson)) ??
           const [],
+      debts: fields.optional('debts', readList(DebtView.fromJson)) ?? const [],
       warnings:
           fields.optional('warnings', readKnown(Warning.fromJson)) ?? const [],
       suggestions:
@@ -67,6 +70,9 @@ class FeedView {
 
   /// The goals and the cushion of the plan, also those that start later.
   final List<SavingsView> savings;
+
+  /// Of the people with debt records, whether something is open or not.
+  final List<DebtView> debts;
   final List<Warning> warnings;
   final List<Suggestion> suggestions;
   final HintsView hints;
@@ -81,6 +87,7 @@ class FeedView {
     'canSpend': canSpend.toJson(),
     'payouts': [for (final payout in payouts) payout.toJson()],
     'savings': [for (final view in savings) view.toJson()],
+    'debts': [for (final debt in debts) debt.toJson()],
     'warnings': [for (final warning in warnings) warning.toJson()],
     'suggestions': [for (final suggestion in suggestions) suggestion.toJson()],
     'hints': hints.toJson(),

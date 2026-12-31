@@ -19,6 +19,7 @@ String deductionText(AppLocalizations texts, PayoutDeductionKind kind) =>
       PayoutDeductionKind.events => texts.payoutEvents,
       PayoutDeductionKind.line => texts.payoutLine,
       PayoutDeductionKind.contributions => texts.payoutContributions,
+      PayoutDeductionKind.debts => texts.debts,
     };
 
 /// How much is missing in a [freeBalance] below zero.

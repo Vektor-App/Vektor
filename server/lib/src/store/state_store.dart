@@ -20,6 +20,7 @@ typedef StateRows = ({
   List<Row> deviations,
   List<Row> reserveEntries,
   List<Row> savingsEvents,
+  List<Row> debts,
   List<Row> changesInArchive,
 });
 
@@ -175,6 +176,16 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       await db.query(r'''
       SELECT kind, target, amount, at, transaction_id::text FROM savings_events
       WHERE user_id = $1::uuid
+      ''', user),
+    ),
+    debts: _rows(
+      await db.query(r'''
+      SELECT r.id::text, r.counterparty_id::text, r.kind, r.amount, r.date,
+        r.expected_date, r.transaction_id::text,
+        c.status = 'active' AS is_active
+      FROM debt_records r JOIN counterparties c
+        ON c.user_id = r.user_id AND c.id = r.counterparty_id
+      WHERE r.user_id = $1::uuid ORDER BY r.counterparty_id
       ''', user),
     ),
     // An account that is archived does not change before it is back.

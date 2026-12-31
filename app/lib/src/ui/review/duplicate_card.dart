@@ -7,6 +7,8 @@ import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../debts/debt_text.dart';
+import '../debts/debts_builder.dart';
 import '../history/record_summary.dart';
 import '../history/transaction_text.dart';
 import '../refusal_block.dart';
@@ -37,6 +39,7 @@ class DuplicateCard extends StatefulWidget {
     required this.isLast,
     required this.onAnswer,
     required this.onOpen,
+    this.debts,
     super.key,
   });
 
@@ -72,6 +75,9 @@ class DuplicateCard extends StatefulWidget {
 
   /// Opens the page of the transaction with this id.
   final ValueChanged<String> onOpen;
+
+  /// Null until they are read.
+  final DebtsData? debts;
 
   @override
   State<DuplicateCard> createState() => _DuplicateCardState();
@@ -149,7 +155,21 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
     final reason = reasonOf(pair);
     final amount = _amountOf(context, later.transaction);
     final stays = signedText(context, amountAfter);
-    final purpose = firstPurpose ?? item.purpose;
+    final firstDebt = widget.debts?.linkedTo(first.id);
+    final laterDebt = widget.debts?.linkedTo(later.id);
+    // The record can be deleted while they wait.
+    final laterPurpose = item.purpose is Debt && laterDebt == null
+        ? null
+        : item.purpose;
+    final purpose = firstPurpose ?? laterPurpose;
+    String kindOf(LinkedDebt debt) =>
+        debtKindText(texts, debt.record.kind).toLowerCase();
+    // The rule of `ResolveDuplicate`: the same debt is there once.
+    final staysApart =
+        laterDebt != null &&
+        firstPurpose != null &&
+        !(firstDebt?.person.id == laterDebt.person.id &&
+            firstDebt?.record.kind == laterDebt.record.kind);
 
     return AppCard(
       child: Column(
@@ -179,18 +199,21 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
           ),
           _record(
             first.transaction,
-            what:
-                transactionKindText(
-                  texts,
-                  first.transaction,
-                  purpose: firstPurpose,
-                ) ??
-                texts.transactionToReview,
+            what: firstDebt != null
+                ? texts.debtLinked(kindOf(firstDebt), firstDebt.person.name)
+                : transactionKindText(
+                        texts,
+                        first.transaction,
+                        purpose: firstPurpose,
+                      ) ??
+                      texts.transactionToReview,
             isCounted: true,
           ),
           _record(
             later.transaction,
-            what: laterPurposeText(texts, later.transaction, item.purpose),
+            what: laterDebt != null
+                ? texts.debtLinked(kindOf(laterDebt), laterDebt.person.name)
+                : laterPurposeText(texts, later.transaction, laterPurpose),
             isCounted: false,
           ),
           Text(
@@ -210,10 +233,16 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
               later.transaction.kind == TransactionKind.everyday)
             Text(texts.duplicateMergeAnswers),
           if (purpose != null && purpose is! Everyday)
-            Text(
-              texts.duplicatePurposeStays(
+            Text(switch (firstDebt ??
+                (firstPurpose == null ? laterDebt : null)) {
+              null => texts.duplicatePurposeStays(
                 purposeText(texts, first.transaction, purpose),
               ),
+              final debt => texts.debtStays(kindOf(debt), debt.person.name),
+            }),
+          if (staysApart)
+            Text(
+              texts.debtStaysApart(kindOf(laterDebt), laterDebt.person.name),
             ),
           Text(texts.duplicateDifferentText),
           ?refusal,

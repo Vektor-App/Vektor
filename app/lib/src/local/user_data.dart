@@ -8,6 +8,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 import 'account.dart';
 import 'account_transaction.dart';
 import 'confirmed_payout.dart';
+import 'debt.dart';
 import 'deviation.dart';
 import 'duplicate.dart';
 import 'imported_file.dart';
@@ -217,6 +218,23 @@ class UserData {
     _db.transactionHistory,
     readTransactionChange,
   );
+
+  /// The people outside the app, with the archived ones, by name.
+  late final Stream<List<Counterparty>> counterparties = _db
+      .watchRows(_db.counterparties, readCounterparty)
+      .map(
+        (people) => [...people]
+          ..sort((a, b) {
+            final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+
+            return byName == 0 ? a.id.compareTo(b.id) : byName;
+          }),
+      );
+
+  /// With everybody, the last one first.
+  late final Stream<List<DebtRecord>> debtRecords = _db
+      .watchRows(_db.debtRecords, readDebtRecord)
+      .map(debtRecordsOf);
 
   /// What the user decides or has decided about, in no order.
   late final Stream<List<ReviewItem>> reviewItems = _db.watchRows(
@@ -575,37 +593,41 @@ class UserData {
   }
 
   /// Another device was faster.
-  static bool _isDoneElsewhere(Command command, DomainErrorCode code) =>
-      switch (command) {
-        ArchiveAccount() ||
-        DeleteAccount() ||
-        // A goal can be on another account than was asked for.
-        RestoreArchived(kind: ArchivedKind.account) ||
-        DeleteTransaction() ||
-        DeletePlanItem() ||
-        DeleteTemplate() ||
-        DeleteTransferRule() => code == DomainErrorCode.notFound,
-        // Not found can be what it was for.
-        Assign(
-          expectStatus: ExpectedStatus.waiting,
-          assignment: EventSpend() || PaymentPaid() || ToSavings(),
-        ) ||
-        Assign(
-          expectStatus: ExpectedStatus.waiting,
-          otherAccountId: String(),
-        ) ||
-        DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
-        ResolveDuplicate() ||
-        Unmerge() ||
-        ResolveHold() ||
-        MarkEveryday() ||
-        Assign(expectStatus: ExpectedStatus.waiting) ||
-        Unassign() ||
-        CancelWithdrawal() =>
-          code == DomainErrorCode.alreadyReviewed ||
-              code == DomainErrorCode.notFound,
-        _ => false,
-      };
+  static bool _isDoneElsewhere(
+    Command command,
+    DomainErrorCode code,
+  ) => switch (command) {
+    ArchiveAccount() ||
+    DeleteAccount() ||
+    // A goal can be on another account than was asked for.
+    RestoreArchived(kind: ArchivedKind.account || ArchivedKind.counterparty) ||
+    ArchiveCounterparty() ||
+    DeleteCounterparty() ||
+    DeleteDebtRecord() ||
+    DeleteTransaction() ||
+    DeletePlanItem() ||
+    DeleteTemplate() ||
+    DeleteTransferRule() => code == DomainErrorCode.notFound,
+    // Not found can be what it was for.
+    Assign(
+      expectStatus: ExpectedStatus.waiting,
+      assignment: EventSpend() || PaymentPaid() || ToSavings(),
+    ) ||
+    Assign(expectStatus: ExpectedStatus.waiting, otherAccountId: String()) ||
+    // Not found can be the person.
+    RecordDebt(expectStatus: ExpectedStatus.waiting) ||
+    DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
+    ResolveDuplicate() ||
+    Unmerge() ||
+    ResolveHold() ||
+    MarkEveryday() ||
+    Assign(expectStatus: ExpectedStatus.waiting) ||
+    Unassign() ||
+    CancelWithdrawal() =>
+      code == DomainErrorCode.alreadyReviewed ||
+          code == DomainErrorCode.notFound,
+    _ => false,
+  };
 
   /// Of the [confirmedPayment].
   bool _isUndo(Command command) =>

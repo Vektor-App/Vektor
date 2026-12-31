@@ -51,6 +51,7 @@ class ReviewCard extends StatelessWidget {
     this.onOpenLate,
     this.threshold,
     this.isAgain = false,
+    this.undone,
     this.refusal,
     super.key,
   });
@@ -62,6 +63,9 @@ class ReviewCard extends StatelessWidget {
 
   /// The user has just undone a decision about it.
   final bool isAgain;
+
+  /// Why it is here again, when another person has done that.
+  final String? undone;
 
   /// An action of any card is on its way.
   final bool isBusy;
@@ -216,6 +220,7 @@ class ReviewCard extends StatelessWidget {
     final isDifference = transaction.kind == TransactionKind.discrepancy;
 
     return [
+      ?undone,
       if (isDifference) ...[
         if (sorted == null)
           isExpense ? texts.reviewBalanceLower : texts.reviewBalanceHigher,

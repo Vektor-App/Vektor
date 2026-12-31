@@ -829,6 +829,53 @@ void main() {
       });
     }
 
+    test('from v0.9.0, whose transactions do not say whose record it is, all '
+        'of them are read again', () async {
+      await fill();
+      final old = sqlite3.open(file.path)
+        ..execute("INSERT INTO transactions VALUES ('$_boris', '{}')");
+      for (final table in [
+        'counterparties',
+        'debt_records',
+        'exchanges',
+        'pairs',
+        'shared_expenses',
+        'settlements',
+        'shared_history',
+        'data_owner',
+      ]) {
+        old.execute('DROP TABLE $table');
+      }
+      old
+        ..execute('PRAGMA user_version = 16')
+        ..close();
+
+      final upgraded = await openFile();
+
+      await expectUpgraded(upgraded);
+      await upgraded.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'transactions',
+              id: _boris,
+              op: ChangeOp.upsert,
+              row: {'id': _boris, 'is_record_author': true},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      final [row] = await upgraded.select(upgraded.transactions).get();
+      expect(jsonDecode(row.json), containsPair('is_record_author', true));
+      for (final table in upgraded.allTables) {
+        await upgraded
+            .customSelect('SELECT * FROM ${table.actualTableName}')
+            .get();
+      }
+    });
+
     test('from the version without the exchanges', () async {
       await fill();
       sqlite3.open(file.path)

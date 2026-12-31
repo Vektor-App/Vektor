@@ -160,9 +160,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
             WarningBlock(
               tone: Tone.info,
               title: texts.ledgerBroken,
-              text: pair.partner == null
-                  ? texts.ledgerAccountDeletedText
-                  : texts.ledgerBrokenText,
+              text: brokenText(texts, pair),
             ),
           if (records.isEmpty)
             AppCard(

@@ -9,6 +9,7 @@ import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../history/transaction_text.dart';
 import '../ledger/ledger_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../money_text.dart';
 import '../pairs/pair_text.dart';
 import '../seen_whole.dart';
@@ -205,10 +206,12 @@ class DecidedCard extends StatelessWidget {
     final name = partnerText(texts, linked.pair);
 
     return linked.pair.status == PairStatus.broken
-        ? texts.ledgerBrokenPurpose(name)
-        : linked.follows
-        ? texts.ledgerUndoDeletes(name)
-        : texts.ledgerUndoKeeps(name);
+        ? brokenPurposeText(texts, linked.pair)
+        : switch (linked.follows) {
+            true => texts.ledgerUndoDeletes(name),
+            false => texts.ledgerUndoKeeps(name),
+            null => texts.ledgerMayFollow,
+          };
   }
 }
 

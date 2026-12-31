@@ -208,6 +208,8 @@ void main() {
     await app.openLedger('sam');
     await app.open(find.text('Open'), RecordScreen);
     expect(find.text('Your transaction'), findsNothing);
+    // It is no money of the user.
+    expect(find.text('No transaction of yours is here'), findsNothing);
     await app.open(find.text('Delete'), DeleteRecordScreen);
     expect(
       find.text(
@@ -249,6 +251,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining(text), findsOneWidget);
+      expect(find.text('It cannot be brought back.'), findsOneWidget);
       await app.submit();
       await app.waitFor(find.text('The record is deleted'));
       expect(app.lastSent, [
@@ -335,6 +338,54 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(FilledButton), findsNothing);
+    await app.open(find.text('Open'), RecordScreen);
+    expect(find.text('Deleted account, Dec 10'), findsOneWidget);
+    expect(find.textContaining('This account was deleted.'), findsOneWidget);
+    expect(find.textContaining('both of you'), findsNothing);
+  });
+
+  for (final (shares, payer, option) in [
+    (const EqualShares(), Payer.me, 'Shared expense'),
+    (null, Payer.partner, 'Settlement'),
+  ]) {
+    testApp('a record without a transaction says how to link one: $option', (
+      tester,
+      app,
+    ) async {
+      sam = app.server.addPair('sam', PairStatus.active);
+      final id = app.server.addShared(
+        sam,
+        10000,
+        shares: shares,
+        payer: payer,
+        isOwn: false,
+      );
+      await app.openLedger('sam');
+      await app.open(find.text('Open'), RecordScreen);
+      expect(find.text('No transaction of yours is here'), findsOneWidget);
+      expect(
+        find.text(
+          'If you have one of this money, open it in the review or in the '
+          'history, choose “$option”, then this record.',
+        ),
+        findsOneWidget,
+      );
+      app.server
+        ..changeShared(id, {'deleted': true}, isOwn: false)
+        ..change();
+      await app.waitFor(find.text('This record is deleted'));
+      expect(find.text('No transaction of yours is here'), findsNothing);
+    });
+  }
+
+  testApp('in Russian words say who gave the money', (tester, app) async {
+    sam = app.server.addPair('sam', PairStatus.active);
+    app.server
+      ..addShared(sam, 4500, shares: null)
+      ..addShared(sam, 1500, shares: null, payer: Payer.partner);
+    await app.openLedger('sam', locale: const Locale('ru'));
+    expect(find.text('Вы отдали sam 45,00'), findsOneWidget);
+    expect(find.text('Вы получили от sam 15,00'), findsOneWidget);
   });
 
   testApp('without a connection everything is read, nothing is recorded', (

@@ -8,6 +8,7 @@ import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
+import 'package:vektor_app/src/ui/ledger/ledger_text.dart';
 import 'package:vektor_app/src/ui/ledger/record_form_screen.dart';
 import 'package:vektor_app/src/ui/ledger/record_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -116,7 +117,11 @@ void main() {
     await app.waitFor(find.text('-240.00: settlement'));
     expect(
       app.lastPayload,
-      allOf([containsPair('pairId', kim), containsPair('payer', 'me')]),
+      allOf([
+        containsPair('pairId', kim),
+        containsPair('payer', 'me'),
+        containsPair('expectStatus', 'waiting'),
+      ]),
     );
   });
 
@@ -135,22 +140,40 @@ void main() {
           isOwn: false,
         ),
     ];
-    // Not of the same direction, and of the user.
+    // Not of the same direction, and of another transaction.
     app.server
       ..addShared(sam, 24150, shares: null, isOwn: false)
-      ..addShared(sam, 24150, payer: Payer.partner, shares: null, isOwn: true);
+      ..addShared(
+        sam,
+        24150,
+        payer: Payer.partner,
+        shares: null,
+        isOwn: true,
+        transactionId: app.server.addTransaction(card, 24150),
+      );
     await openAssign(app);
     // Money that came in is no expense.
     expect(find.text('Shared expense'), findsNothing);
     await app.open(find.text('Settlement'), RecordFormScreen);
     expect(find.text('Already in the ledger'), findsOneWidget);
     expect(find.text('Settlement, 240.00'), findsOneWidget);
-    expect(find.text('Settlement, 900.00'), findsOneWidget);
+    expect(find.text('Settlement, 900.00'), findsNothing);
     expect(find.text('Settlement, 241.50'), findsNothing);
-    expect(find.text('Recorded by sam, Dec 22'), findsNWidgets(2));
-    expect(find.text('Record the settlement'), findsOneWidget);
+    expect(find.text('Recorded by sam, Dec 22'), findsOneWidget);
+    // Not to have it twice, nothing is chosen for the user.
+    expect(app.canSubmit, isFalse);
+    expect(find.text('Choose a record or “New record”.'), findsOneWidget);
+    expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNWidgets(2));
+    // The others are not in the way, and they are there.
+    await app.tap(find.text('Show more'));
+    await tester.pump();
+    expect(find.text('Settlement, 900.00'), findsOneWidget);
+    expect(find.text('Show more'), findsNothing);
+    expect(app.canSubmit, isFalse);
+    expect(find.text('With whom'), findsNothing);
     await app.tap(find.text('Settlement, 240.00'));
     await tester.pump();
+    expect(find.byIcon(Icons.radio_button_checked_rounded), findsOneWidget);
     expect(
       find.text(
         'The amounts differ: your transaction is 241.50, the record is 240.00',
@@ -198,6 +221,136 @@ void main() {
     expect(find.text('Record'), findsOneWidget);
   });
 
+  for (final (day, isChosen) in [('2026-12-21', true), ('2026-12-20', false)]) {
+    testApp('the same amount on $day is chosen: $isChosen', (
+      tester,
+      app,
+    ) async {
+      prepare(app);
+      addExpense(app, card, -24000);
+      app.server.addShared(sam, 24000, date: day, isOwn: false);
+      await openAssign(app);
+      await app.open(find.text('Shared expense'), RecordFormScreen);
+      expect(app.canSubmit, isTrue);
+      expect(
+        find.text('Link to the record'),
+        isChosen ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
+  for (final (minor, day, isNear) in [
+    (25263, '2026-12-22', true),
+    (25264, '2026-12-22', false),
+    (23000, '2026-12-21', true),
+    (23000, '2026-12-20', false),
+  ]) {
+    testApp('$minor on $day may be the same money as 240.00: $isNear', (
+      tester,
+      app,
+    ) async {
+      prepare(app);
+      addExpense(app, card, -24000);
+      app.server.addShared(
+        sam,
+        minor,
+        whatFor: 'Fridge',
+        date: day,
+        isOwn: false,
+      );
+      await openAssign(app);
+      await app.open(find.text('Shared expense'), RecordFormScreen);
+      expect(
+        find.textContaining('Fridge, '),
+        isNear ? findsOneWidget : findsNothing,
+      );
+      // Else a new record needs no other step.
+      expect(app.canSubmit, !isNear);
+      expect(
+        find.text('Choose a record of the ledger'),
+        isNear ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  testApp('records that are far are shown in parts, and one can be chosen', (
+    tester,
+    app,
+  ) async {
+    prepare(app);
+    addExpense(app, card, -24000);
+    for (var i = 1; i <= 23; i++) {
+      app.server.addShared(sam, 1000 * i, date: '2026-08-12');
+    }
+    await openAssign(app);
+    await app.open(find.text('Shared expense'), RecordFormScreen);
+    await app.type('What for, if you like', 'Fridge');
+    await app.tap(find.text('Choose a record of the ledger'));
+    await tester.pump();
+    final records = find.textContaining('Shared expense, ');
+    expect(records, findsNWidgets(20));
+    // "New record" is chosen until the user says something else.
+    expect(app.canSubmit, isTrue);
+    await app.tap(find.text('Show more'));
+    await tester.pump();
+    expect(records, findsNWidgets(23));
+    await app.tap(find.text('Shared expense, 10.00'));
+    await tester.pump();
+    expect(find.text('Link to the record'), findsOneWidget);
+    expect(app.canSubmit, isTrue);
+  });
+
+  testApp('the bank says it after the user has recorded it: the transaction is '
+      'linked, and the record does not follow it', (tester, app) async {
+    prepare(app);
+    final id = addExpense(app, card, -24000);
+    final record = app.server.addShared(
+      sam,
+      24000,
+      whatFor: 'Fridge',
+      date: '2026-12-24',
+    );
+    await openAssign(app);
+    await app.open(find.text('Shared expense'), RecordFormScreen);
+    expect(find.text('Fridge, 240.00'), findsOneWidget);
+    expect(find.text('Recorded by you, with sam, Dec 24'), findsOneWidget);
+    await app.tap(find.text('Link to the record'));
+    await app.waitFor(find.text('-240.00: shared expense'));
+    expect(app.lastSent, [
+      'assign',
+      {
+        'transactionId': id,
+        'assignment': {'type': 'shared', 'expenseId': record},
+        'expectStatus': 'waiting',
+      },
+    ]);
+    expect(app.server.sharedExpenses, hasLength(1));
+    expect(
+      find.text('Shared ledger with sam. “Undo” keeps the record.'),
+      findsOneWidget,
+    );
+    await app.tap(find.text('Undo'));
+    await app.waitUntil(
+      () => app.server.transactions[id]!['assignment'] == null,
+    );
+    expect(app.server.sharedExpenses[record]!['deleted'], isFalse);
+  });
+
+  testApp('a record whose transaction waits as a possible duplicate is not '
+      'offered', (tester, app) async {
+    prepare(app);
+    addExpense(app, card, -24000);
+    final [first, later] = [
+      for (final _ in [0, 1]) app.server.addTransaction(card, -9000),
+    ];
+    final record = app.server.addShared(sam, 9000, whatFor: 'Taxi');
+    app.server.addDuplicate(later, first, purpose: Shared(record));
+    await openAssign(app);
+    await app.open(find.text('Shared expense'), RecordFormScreen);
+    expect(find.text('Already in the ledger'), findsNothing);
+    expect(app.canSubmit, isTrue);
+  });
+
   testApp('a record that comes later is offered, and nothing is chosen for the '
       'user', (tester, app) async {
     prepare(app);
@@ -220,10 +373,16 @@ void main() {
   ) async {
     prepare(app);
     addExpense(app, card, -24000);
-    final id = app.server.addShared(sam, 9000, whatFor: 'Fridge', isOwn: false);
+    final id = app.server.addShared(
+      sam,
+      23900,
+      whatFor: 'Fridge',
+      date: '2026-12-24',
+      isOwn: false,
+    );
     await openAssign(app);
     await app.open(find.text('Shared expense'), RecordFormScreen);
-    await app.tap(find.text('Fridge, 90.00'));
+    await app.tap(find.text('Fridge, 239.00'));
     await tester.pump();
     app.server
       ..changeShared(id, {'deleted': true}, isOwn: false)
@@ -278,6 +437,13 @@ void main() {
     await app.type('Amount', '250');
     expect(find.text('Shared expense: sam, 240.00'), findsOneWidget);
     expect(became('120.00', '125.00'), findsOneWidget);
+    expect(
+      find.text(
+        'The record in the shared ledger becomes 250.00, '
+        'sam will see the change.',
+      ),
+      findsOneWidget,
+    );
     await app.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     if (find.byType(EditTransactionScreen).evaluate().isNotEmpty) {
@@ -296,6 +462,162 @@ void main() {
       () => app.server.sharedExpenses.values.single['deleted'] == true,
     );
   });
+
+  /// Another day of the month in the form of a transaction.
+  Future<void> chooseDay(AppHarness app, String day) async {
+    await app.tap(find.textContaining('Today'));
+    await app.tester.pumpAndSettle();
+    await app.tap(find.text(day).hitTestable());
+    await app.tester.pumpAndSettle();
+    await app.tap(find.text('OK'));
+    await app.tester.pumpAndSettle();
+    // The time stays.
+    await app.tap(find.text('OK'));
+    await app.tester.pumpAndSettle();
+  }
+
+  for (final follows in [true, false]) {
+    testApp('another day of a transaction, the record follows: $follows', (
+      tester,
+      app,
+    ) async {
+      prepare(app);
+      final id = addLarge(app);
+      final record = app.server.addShared(
+        sam,
+        24000,
+        date: '2026-12-24',
+        transactionId: follows ? id : null,
+      );
+      // Linked later: only the first one is made of the transaction.
+      if (!follows) app.server.review(id, Shared(record));
+      await openTransaction(app);
+      await app.open(find.text('Edit'), EditTransactionScreen);
+      await chooseDay(app, '22');
+      const sees = 'sam will see the change.';
+      expect(
+        find.text(
+          'The day of the record in the shared ledger becomes Dec 22, $sees',
+        ),
+        follows ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('The record in the shared ledger stays as it is.'),
+        follows ? findsNothing : findsOneWidget,
+      );
+      await app.type('Amount', '250');
+      expect(
+        find.text(
+          'The record in the shared ledger becomes 250.00, Dec 22: $sees',
+        ),
+        follows ? findsOneWidget : findsNothing,
+      );
+      expect(find.textContaining(sees), findsNWidgets(follows ? 1 : 0));
+    });
+  }
+
+  const deleted =
+      'sam deleted the record of this transaction in the shared ledger.';
+  const corrected =
+      'sam corrected who paid in the shared record of this transaction.';
+
+  for (final (became, text) in [
+    ({'deleted': true}, deleted),
+    ({'payer': 'partner'}, corrected),
+  ]) {
+    testApp('the other one has taken the transaction off its record '
+        '(${became.keys.single}): the review and its page say it', (
+      tester,
+      app,
+    ) async {
+      prepare(app);
+      final id = addLarge(app);
+      app.server.addToReview(id);
+      final record = app.server.addShared(sam, 24000, transactionId: id);
+      app.server.changeShared(record, became, isOwn: false);
+      await openTransaction(app);
+      expect(find.text(text), findsOneWidget);
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await app.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await app.tap(find.byIcon(Icons.inbox_outlined).last);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+      app.turnOffPairs();
+      await app.waitUntil(() => find.text(text).evaluate().isEmpty);
+    });
+  }
+
+  for (final (title, act) in <(String, void Function(AppHarness, String))>[
+    (
+      'the user has deleted the record',
+      (app, record) => app.server.changeShared(record, {'deleted': true}),
+    ),
+    (
+      'the user took it off after the payer was put back',
+      (app, record) {
+        final server = app.server;
+        final id = server.transactions.keys.single;
+        for (final (i, payer) in ['partner', 'me'].indexed) {
+          server.changeShared(
+            record,
+            {'payer': payer},
+            isOwn: false,
+            at: '2026-12-24T09:0$i:00.000Z',
+          );
+        }
+        // It was not taken off meanwhile: that has not reached the user.
+        server
+          ..transactionHistory.removeLast()
+          ..transactions[id]!['assignment'] = Shared(record).toJson()
+          ..review(id, null, at: '2026-12-24T09:30:00.000Z');
+      },
+    ),
+    (
+      'the user took the transaction off before',
+      (app, record) => app.server
+        ..review(
+          app.server.transactions.keys.single,
+          null,
+          at: '2026-12-24T11:20:00.000Z',
+        )
+        ..changeShared(record, {'deleted': true}, isOwn: false),
+    ),
+    (
+      'the user took it off what they had corrected before it was linked',
+      (app, record) {
+        final id = app.server.transactions.keys.single;
+        app.server
+          ..review(id, null, at: '2026-12-24T09:00:00.000Z')
+          ..changeShared(
+            record,
+            {'payer': 'me'},
+            isOwn: false,
+            at: '2026-12-24T09:10:00.000Z',
+          )
+          ..review(id, Shared(record), at: '2026-12-24T09:20:00.000Z')
+          ..review(id, null, at: '2026-12-24T09:30:00.000Z');
+      },
+    ),
+  ]) {
+    testApp('nothing is said of the other one when $title', (
+      tester,
+      app,
+    ) async {
+      prepare(app);
+      final id = addLarge(app);
+      app.server.addToReview(id);
+      act(
+        app,
+        app.server.addShared(sam, 24000, isOwn: false, transactionId: id),
+      );
+      await openTransaction(app);
+      expect(find.text(deleted), findsNothing);
+      expect(find.text(corrected), findsNothing);
+      expect(find.text('Say what it was'), findsOneWidget);
+    });
+  }
 
   testApp('an amount below the part of the other one is not sent', (
     tester,
@@ -324,6 +646,107 @@ void main() {
     expect(app.canSubmit, isFalse);
     await app.type('Amount', '140');
     expect(app.canSubmit, isTrue);
+  });
+
+  testApp('a record that was linked again does not follow the transaction', (
+    tester,
+    app,
+  ) async {
+    prepare(app);
+    final id = addLarge(app);
+    final record = app.server.addShared(sam, 24000, transactionId: id);
+    for (final payer in ['partner', 'me']) {
+      app.server.changeShared(record, {'payer': payer}, isOwn: false);
+    }
+    app.server.review(id, Shared(record), at: '2026-12-24T11:40:00.000Z');
+    await openTransaction(app);
+    await app.open(find.text('Edit'), EditTransactionScreen);
+    await app.type('Amount', '90');
+    expect(
+      find.text('The record in the shared ledger stays as it is.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('sam will see'), findsNothing);
+    await app.submit();
+    await app.waitUntil(() => app.server.transactions[id]!['amount'] == -9000);
+    expect(app.server.sharedExpenses[record]!['amount'], 24000);
+  });
+
+  const mayFollow =
+      'The record in the shared ledger changes with this transaction only if '
+      'it was made from it.';
+
+  testApp('a server that does not say what follows: nothing is promised', (
+    tester,
+    app,
+  ) async {
+    prepare(app);
+    final id = addLarge(app);
+    app.server
+      ..saysAuthor = false
+      ..addShared(sam, 24000, transactionId: id);
+    await openTransaction(app);
+    await app.open(find.text('Edit'), EditTransactionScreen);
+    await app.type('Amount', '90');
+    expect(find.text(mayFollow), findsOneWidget);
+    expect(find.textContaining('becomes'), findsNothing);
+    await app.type('Amount', '240');
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await app.open(find.text('Delete'), DeleteTransactionScreen);
+    expect(find.text(mayFollow), findsOneWidget);
+    expect(find.textContaining('is deleted from'), findsNothing);
+    await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await app.open(find.text('Cancel assignment'), CancelAssignmentScreen);
+    expect(find.text(mayFollow), findsOneWidget);
+    await app.submit();
+    await app.waitUntil(
+      () => find.byType(CancelAssignmentScreen).evaluate().isEmpty,
+    );
+    expect(find.textContaining(mayFollow), findsOneWidget);
+    expect(find.textContaining('without this transaction'), findsNothing);
+  });
+
+  testApp('nor what the balance is without the record from before', (
+    tester,
+    app,
+  ) async {
+    prepare(app);
+    app.server
+      ..saysAuthor = false
+      ..addShared(sam, 24000, transactionId: addLarge(app));
+    await openTransaction(app);
+    await app.open(find.text('Change what it was'), AssignScreen);
+    await app.open(find.text('Settlement'), RecordFormScreen);
+    expect(app.canSubmit, isTrue);
+    expect(find.byType(LedgerChange), findsNothing);
+  });
+
+  testApp('nor for what was said in the review', (tester, app) async {
+    prepare(app);
+    addExpense(app, card, -24000);
+    app.server.saysAuthor = false;
+    await openAssign(app);
+    await app.open(find.text('Shared expense'), RecordFormScreen);
+    await app.submit();
+    await app.waitFor(find.text(mayFollow));
+    expect(find.textContaining('“Undo”'), findsNothing);
+  });
+
+  testApp('nor with the module off', (tester, app) async {
+    prepare(app);
+    final id = addLarge(app);
+    app.server
+      ..saysAuthor = false
+      ..addShared(sam, 24000, transactionId: id);
+    await openTransaction(app);
+    app.turnOffPairs();
+    await app.waitUntil(() => find.textContaining('sam').evaluate().isEmpty);
+    await app.open(find.text('Edit'), EditTransactionScreen);
+    await app.type('Amount', '90');
+    expect(find.text(mayFollow), findsOneWidget);
+    expect(find.textContaining('changes too'), findsNothing);
   });
 
   testApp('what the other one has recorded stays without the transaction', (
@@ -494,24 +917,51 @@ void main() {
     expect(find.textContaining('sam'), findsNothing);
   });
 
-  testApp('two transactions of one shared expense: whose record goes', (
+  testApp('what it was of a deleted account cannot be changed', (
     tester,
     app,
   ) async {
     prepare(app);
-    final [first, later] = [
-      for (final _ in [0, 1]) app.server.addTransaction(card, -24000),
-    ];
-    app.server.addShared(sam, 24000, transactionId: first);
-    final second = app.server.addShared(sam, 24000, transactionId: later);
-    app.server.addDuplicate(later, first, purpose: Shared(second));
-    await openApp(app);
-    await app.tap(find.byIcon(Icons.inbox_outlined).last);
-    await app.waitFor(
+    app.server.addShared(
+      app.server.addPair(null, PairStatus.broken),
+      24000,
+      transactionId: addLarge(app),
+    );
+    await openTransaction(app);
+    expect(
       find.text(
-        'Both are in one shared ledger: '
-        'the record of the second one is deleted.',
+        'The account of the joint payer is deleted: '
+        'what this was cannot be changed',
       ),
+      findsOneWidget,
     );
   });
+
+  for (final (saysAuthor, text) in [
+    (
+      true,
+      'Both are in one shared ledger: '
+          'the record of the second one is deleted.',
+    ),
+    (false, mayFollow),
+  ]) {
+    testApp('two transactions of one shared expense: whose record goes, the '
+        'server says it: $saysAuthor', (tester, app) async {
+      prepare(app);
+      final [first, later] = [
+        for (final _ in [0, 1]) app.server.addTransaction(card, -24000),
+      ];
+      app.server
+        ..saysAuthor = saysAuthor
+        ..addShared(sam, 24000, transactionId: first)
+        ..addDuplicate(
+          later,
+          first,
+          purpose: Shared(app.server.addShared(sam, 24000)),
+        );
+      await openApp(app);
+      await app.tap(find.byIcon(Icons.inbox_outlined).last);
+      await app.waitFor(find.text(text));
+    });
+  }
 }

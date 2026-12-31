@@ -215,6 +215,20 @@ void main() {
     expect(transaction.isWaiting, isTrue);
   });
 
+  test('a server that is older does not say whose record it is', () {
+    final all = _read([
+      _row('old'),
+      for (final (id, isAuthor) in [('own', true), ('linked', false)])
+        _row(id, {'is_record_author': isAuthor}),
+      _row('merged', {'merged_into': 'own'}),
+    ]);
+
+    expect(
+      {for (final one in all) one.id: one.isRecordAuthor},
+      {'old': null, 'own': true, 'linked': false},
+    );
+  });
+
   test('a row of a newer version throws', () {
     for (final columns in [
       {'kind': 'other'},

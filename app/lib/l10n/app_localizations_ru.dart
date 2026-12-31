@@ -8061,12 +8061,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String ledgerYouGave(String name) {
-    return '$name: ваш возврат';
+    return 'Вы отдали $name';
   }
 
   @override
   String ledgerTheyGave(String name) {
-    return '$name: возврат вам';
+    return 'Вы получили от $name';
   }
 
   @override
@@ -8223,7 +8223,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ledgerChangedMeanwhileText =>
-      'Сохранится только то, что вы измените здесь, остальное останется как сейчас.';
+      'Сохранится только то, что вы измените здесь. Остальное останется таким, как в учёте, а не как на этом экране.';
 
   @override
   String get ledgerRecordDeleted => 'Эта запись удалена';
@@ -8358,6 +8358,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ledgerEffectStays => 'Запись в общем учёте останется как есть.';
 
   @override
+  String get ledgerMayFollow =>
+      'Запись в общем учёте меняется вместе с операцией, только если сделана из неё.';
+
+  @override
   String ledgerEffectBelow(String name, String amount) {
     return '$name: доля $amount. Общий расход не может быть меньше: сначала измените доли в учёте.';
   }
@@ -8442,4 +8446,113 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ledgerMade => 'Записано';
+
+  @override
+  String get ledgerWhoGaveMissing => 'Выберите, кто отдал деньги.';
+
+  @override
+  String get ledgerThereMissing => 'Выберите запись или «Новая запись».';
+
+  @override
+  String get ledgerNoTransaction => 'Вашей операции здесь нет';
+
+  @override
+  String get ledgerPartnerSeesNot => 'Операцию и счёт видите только вы.';
+
+  @override
+  String get ledgerUsualSharesNotSaved => 'Обычные доли не сохранены';
+
+  @override
+  String get ledgerUsualSharesNotSavedText => 'То, что вы выбрали, пропадёт.';
+
+  @override
+  String get ledgerDeletedPurpose =>
+      'Учётная запись совместного плательщика удалена: изменить, что это было, нельзя';
+
+  @override
+  String get ledgerThereMore => 'Показать ещё';
+
+  @override
+  String get ledgerThereChoose => 'Выбрать запись из учёта';
+
+  @override
+  String ledgerNow(String values) {
+    return 'Сейчас: $values';
+  }
+
+  @override
+  String get ledgerNowNoWhatFor => 'без «За что»';
+
+  @override
+  String ledgerNoAccountShare(String name) {
+    return 'Остатки не изменятся, повседневные траты уменьшатся на долю $name';
+  }
+
+  @override
+  String ledgerNoAccountShareOf(String amount, String name) {
+    return 'Остатки не изменятся, повседневные траты уменьшатся на $amount (доля $name)';
+  }
+
+  @override
+  String get ledgerNoAccountGave =>
+      'Остатки не изменятся, повседневные траты уменьшатся на эту сумму';
+
+  @override
+  String ledgerNoAccountGaveOf(String amount) {
+    return 'Остатки не изменятся, повседневные траты уменьшатся на $amount';
+  }
+
+  @override
+  String get ledgerNoAccountGot =>
+      'Остатки не изменятся, повседневные траты увеличатся на эту сумму';
+
+  @override
+  String ledgerNoAccountGotOf(String amount) {
+    return 'Остатки не изменятся, повседневные траты увеличатся на $amount';
+  }
+
+  @override
+  String ledgerPartnerSeesExpense(String name) {
+    return '$name увидит сумму, день, доли и «За что»';
+  }
+
+  @override
+  String ledgerPartnerSeesSettlement(String name) {
+    return '$name увидит сумму и день, а операцию и счёт — нет.';
+  }
+
+  @override
+  String ledgerThereNoteOwn(String name, String when) {
+    return 'Ваша запись вместе с $name, $when';
+  }
+
+  @override
+  String ledgerLinkHow(String option) {
+    return 'Если она есть, откройте её в «Разборе» или в истории, выберите «$option», а затем эту запись.';
+  }
+
+  @override
+  String ledgerUndoneDeleted(String name) {
+    return '$name: запись об этой операции удалена в общем учёте.';
+  }
+
+  @override
+  String ledgerUndonePayer(String name) {
+    return '$name: в записи об этой операции исправлено, кто заплатил.';
+  }
+
+  @override
+  String ledgerEffectAmount(String amount, String name) {
+    return 'Запись в общем учёте станет $amount, $name увидит изменение.';
+  }
+
+  @override
+  String ledgerEffectDay(String day, String name) {
+    return 'День записи в общем учёте станет другим: $day, $name увидит изменение.';
+  }
+
+  @override
+  String ledgerEffectAmountDay(String amount, String day, String name) {
+    return 'Запись в общем учёте станет $amount от $day, $name увидит изменение.';
+  }
 }

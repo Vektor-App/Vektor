@@ -8225,7 +8225,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerChangedMeanwhileText =>
-      'Only what you change here is saved, the rest stays as it is now.';
+      'Only what you change here is saved. The rest stays as it is in the ledger, not as it is on this screen.';
 
   @override
   String get ledgerRecordDeleted => 'This record is deleted';
@@ -8362,6 +8362,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The record in the shared ledger stays as it is.';
 
   @override
+  String get ledgerMayFollow =>
+      'The record in the shared ledger changes with this transaction only if it was made from it.';
+
+  @override
   String ledgerEffectBelow(String name, String amount) {
     return '$name’s share is $amount: the shared expense cannot be smaller. Change the shares in the ledger first.';
   }
@@ -8447,4 +8451,115 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerMade => 'Recorded';
+
+  @override
+  String get ledgerWhoGaveMissing => 'Choose who gave the money.';
+
+  @override
+  String get ledgerThereMissing => 'Choose a record or “New record”.';
+
+  @override
+  String get ledgerNoTransaction => 'No transaction of yours is here';
+
+  @override
+  String get ledgerPartnerSeesNot =>
+      'The transaction and the account stay yours only.';
+
+  @override
+  String get ledgerUsualSharesNotSaved => 'The usual shares are not saved';
+
+  @override
+  String get ledgerUsualSharesNotSavedText =>
+      'What you have chosen will be lost.';
+
+  @override
+  String get ledgerDeletedPurpose =>
+      'The account of the joint payer is deleted: what this was cannot be changed';
+
+  @override
+  String get ledgerThereMore => 'Show more';
+
+  @override
+  String get ledgerThereChoose => 'Choose a record of the ledger';
+
+  @override
+  String ledgerNow(String values) {
+    return 'Now: $values';
+  }
+
+  @override
+  String get ledgerNowNoWhatFor => 'no “What for”';
+
+  @override
+  String ledgerNoAccountShare(String name) {
+    return 'No balance changes, your everyday spending becomes smaller by $name’s share';
+  }
+
+  @override
+  String ledgerNoAccountShareOf(String amount, String name) {
+    return 'No balance changes, your everyday spending becomes smaller by $amount ($name’s share)';
+  }
+
+  @override
+  String get ledgerNoAccountGave =>
+      'No balance changes, your everyday spending becomes smaller by this amount';
+
+  @override
+  String ledgerNoAccountGaveOf(String amount) {
+    return 'No balance changes, your everyday spending becomes smaller by $amount';
+  }
+
+  @override
+  String get ledgerNoAccountGot =>
+      'No balance changes, your everyday spending becomes larger by this amount';
+
+  @override
+  String ledgerNoAccountGotOf(String amount) {
+    return 'No balance changes, your everyday spending becomes larger by $amount';
+  }
+
+  @override
+  String ledgerPartnerSeesExpense(String name) {
+    return '$name will see the amount, the day, the shares and “What for”';
+  }
+
+  @override
+  String ledgerPartnerSeesSettlement(String name) {
+    return '$name will see the amount and the day, but not the transaction or the account.';
+  }
+
+  @override
+  String ledgerThereNoteOwn(String name, String when) {
+    return 'Recorded by you, with $name, $when';
+  }
+
+  @override
+  String ledgerLinkHow(String option) {
+    return 'If you have one of this money, open it in the review or in the history, choose “$option”, then this record.';
+  }
+
+  @override
+  String ledgerUndoneDeleted(String name) {
+    return '$name deleted the record of this transaction in the shared ledger.';
+  }
+
+  @override
+  String ledgerUndonePayer(String name) {
+    return '$name corrected who paid in the shared record of this transaction.';
+  }
+
+  @override
+  String ledgerEffectAmount(String amount, String name) {
+    return 'The record in the shared ledger becomes $amount, $name will see the change.';
+  }
+
+  @override
+  String ledgerEffectDay(String day, String name) {
+    return 'The day of the record in the shared ledger becomes $day, $name will see the change.';
+  }
+
+  @override
+  String ledgerEffectAmountDay(String amount, String day, String name) {
+    return 'The record in the shared ledger becomes $amount, $day: $name will see the change.';
+  }
 }

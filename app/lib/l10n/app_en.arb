@@ -5814,7 +5814,7 @@
   },
   "ledgerPayerDetaches": "Your transaction will not belong to this record any more.",
   "ledgerChangedMeanwhile": "The record was changed while it was open here",
-  "ledgerChangedMeanwhileText": "Only what you change here is saved, the rest stays as it is now.",
+  "ledgerChangedMeanwhileText": "Only what you change here is saved. The rest stays as it is in the ledger, not as it is on this screen.",
   "ledgerRecordDeleted": "This record is deleted",
   "ledgerRecordDeletedText": "It stays in the history and is not counted.",
   "ledgerRecordGone": "This record is not here any more",
@@ -5887,6 +5887,7 @@
   "ledgerLink": "Link to the record",
   "ledgerEffectGone": "The record is deleted from the shared ledger too.",
   "ledgerEffectStays": "The record in the shared ledger stays as it is.",
+  "ledgerMayFollow": "The record in the shared ledger changes with this transaction only if it was made from it.",
   "ledgerEffectBelow": "{name}’s share is {amount}: the shared expense cannot be smaller. Change the shares in the ledger first.",
   "@ledgerEffectBelow": {
     "placeholders": {
@@ -5940,5 +5941,147 @@
   "ledgerDayChanged": "Day changed",
   "ledgerWhatForChanged": "What for changed",
   "ledgerNothingSaid": "not said",
-  "ledgerMade": "Recorded"
+  "ledgerMade": "Recorded",
+  "ledgerWhoGaveMissing": "Choose who gave the money.",
+  "ledgerThereMissing": "Choose a record or “New record”.",
+  "ledgerNoTransaction": "No transaction of yours is here",
+  "ledgerPartnerSeesNot": "The transaction and the account stay yours only.",
+  "ledgerUsualSharesNotSaved": "The usual shares are not saved",
+  "ledgerUsualSharesNotSavedText": "What you have chosen will be lost.",
+  "ledgerDeletedPurpose": "The account of the joint payer is deleted: what this was cannot be changed",
+  "ledgerThereMore": "Show more",
+  "ledgerThereChoose": "Choose a record of the ledger",
+  "ledgerNow": "Now: {values}",
+  "@ledgerNow": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerNowNoWhatFor": "no “What for”",
+  "ledgerNoAccountShare": "No balance changes, your everyday spending becomes smaller by {name}’s share",
+  "@ledgerNoAccountShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerNoAccountShareOf": "No balance changes, your everyday spending becomes smaller by {amount} ({name}’s share)",
+  "@ledgerNoAccountShareOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerNoAccountGave": "No balance changes, your everyday spending becomes smaller by this amount",
+  "ledgerNoAccountGaveOf": "No balance changes, your everyday spending becomes smaller by {amount}",
+  "@ledgerNoAccountGaveOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerNoAccountGot": "No balance changes, your everyday spending becomes larger by this amount",
+  "ledgerNoAccountGotOf": "No balance changes, your everyday spending becomes larger by {amount}",
+  "@ledgerNoAccountGotOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPartnerSeesExpense": "{name} will see the amount, the day, the shares and “What for”",
+  "@ledgerPartnerSeesExpense": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPartnerSeesSettlement": "{name} will see the amount and the day, but not the transaction or the account.",
+  "@ledgerPartnerSeesSettlement": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerThereNoteOwn": "Recorded by you, with {name}, {when}",
+  "@ledgerThereNoteOwn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerLinkHow": "If you have one of this money, open it in the review or in the history, choose “{option}”, then this record.",
+  "@ledgerLinkHow": {
+    "placeholders": {
+      "option": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerUndoneDeleted": "{name} deleted the record of this transaction in the shared ledger.",
+  "@ledgerUndoneDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerUndonePayer": "{name} corrected who paid in the shared record of this transaction.",
+  "@ledgerUndonePayer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerEffectAmount": "The record in the shared ledger becomes {amount}, {name} will see the change.",
+  "@ledgerEffectAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerEffectDay": "The day of the record in the shared ledger becomes {day}, {name} will see the change.",
+  "@ledgerEffectDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerEffectAmountDay": "The record in the shared ledger becomes {amount}, {day}: {name} will see the change.",
+  "@ledgerEffectAmountDay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -38,9 +38,19 @@ import 'ledger_builder.dart';
 import 'ledger_text.dart';
 import 'shares_field.dart';
 
-/// How far a record of the other one can be from a transaction to be its money
-/// without a question, in days.
+/// How far a record can be from a transaction to be its money without a question,
+/// in days.
 const _maxDaysApart = 3;
+
+/// How much the amounts can differ then, for example by a fee, in percent of the
+/// record. The same as of a planned payment (UC-4).
+const _maxPercentApart = 5;
+
+/// So many of the other records are shown with every "Show more".
+const _pageSize = 20;
+
+/// Of an edit, each is sent by itself.
+enum _Field { amount, date, payer, shares, whatFor }
 
 /// A shared expense or a settlement: a new one, the content of a [record], or
 /// what a transaction was for. Closes with true when it is saved (UC-23).
@@ -97,8 +107,8 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
   late var _isShared = widget.record != null;
   late String? _pairId = widget.pairId ?? widget.record?.pairId;
 
-  /// Null until the form is shown.
-  Payer? _payer;
+  /// Null until the form is shown. Null in it: nothing says who gives the money.
+  ({Payer? value})? _payer;
 
   /// Null: today.
   late LocalDate? _day = widget.record?.date ?? widget.entry?.day;
@@ -106,9 +116,12 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
   /// Null until another one is chosen.
   ({Account? account})? _account;
 
-  /// The record of the other one that the transaction is linked to, or null in
-  /// it for a new record. Null until the form is shown.
+  /// The record that the transaction is linked to, or null in it for a new one.
+  /// Null until it is chosen.
   ({String? id})? _there;
+
+  /// How many of the records that are not near are shown.
+  var _farCount = 0;
 
   /// What the form was drawn from when the command was sent: the new data can
   /// come before the answer.
@@ -116,6 +129,13 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
   /// A change of this user can be the answer that was lost.
   var _wasSent = false;
+
+  /// What the command that was sent last has changed.
+  var _sentFields = const <_Field>{};
+
+  /// The server can have what was typed here before, or what the other one has
+  /// said since, so the old values are changes too.
+  final _unconfirmed = <_Field>{};
 
   /// Whose money it is, when the transaction says it.
   late final Payer? _fixedPayer = switch (widget) {
@@ -141,6 +161,15 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     _draft = null;
   });
 
+  void _handleMore() => setState(() => _farCount += _pageSize);
+
+  /// It can be the money of the transaction without a question about others.
+  static bool _isNear(AssignSubject subject, SharedRecord record) =>
+      record.date.daysUntil(subject.transaction.occurredOn).abs() <=
+          _maxDaysApart &&
+      (record.minor - subject.amount.minor).abs() * 100 <=
+          record.minor * _maxPercentApart;
+
   /// The one that is linked already, else one with the same amount: nothing says
   /// that another one is the same money.
   static SharedRecord? _fitting(
@@ -154,8 +183,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
           .where(
             (record) =>
                 record.minor == subject.amount.minor &&
-                record.date.daysUntil(subject.transaction.occurredOn).abs() <=
-                    _maxDaysApart,
+                _isNear(subject, record),
           )
           .firstOrNull;
 
@@ -209,10 +237,16 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         ? Money(0, currency)
         : ledger.balanceOf(pair.id, currency);
     // What is shown does not change with the data that come later.
-    final payer = _payer ??=
-        _fixedPayer ??
-        record?.payer ??
-        (!isSettlement || balance.isNegative ? Payer.me : Payer.partner);
+    final (value: payer) = _payer ??= (
+      value:
+          _fixedPayer ??
+          record?.payer ??
+          (!isSettlement || balance.isNegative
+              ? Payer.me
+              : balance.minor == 0
+              ? null
+              : Payer.partner),
+    );
     final amountField = _amount ??= TextEditingController(
       text: switch (record?.minor ??
           entry?.amount.minor ??
@@ -233,31 +267,45 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final whatFor = _whatFor.text.trim();
     final isLong = whatFor.length > maxReasonLength;
     final shares = draft?.read(currency);
-    final mismatch =
-        hasAmount && shares is AmountShares && !isWhole(amount, shares)
-        ? shares
-        : null;
 
     final now = record == null ? null : ledger.record(record.id);
     final isDeleted = record != null && (now == null || now.isDeleted);
-    final isChangedMeanwhile =
-        now != null &&
-        !_isSame(now, record!) &&
-        !(_wasSent && ledger.changesOf(now.id).first.isOwn);
+    final changedMeanwhile = now == null || name == null
+        ? const <String>[]
+        : _changedMeanwhile(
+            context,
+            ledger,
+            record!,
+            now,
+            name: name,
+            today: today,
+          );
     final own = record == null ? null : ledger.transactionOf(record.id);
 
     final candidates = subject == null
         ? const <SharedRecord>[]
         : ledger.candidatesFor(subject.transaction, isSettlement: isSettlement);
+    final fitting = subject == null ? null : _fitting(subject, candidates);
+    final hasNear =
+        subject != null && candidates.any((one) => _isNear(subject, one));
     // One that comes later does not take the place of what is typed.
-    final (id: thereId) = _there ??= (
-      id: subject == null ? null : _fitting(subject, candidates)?.id,
-    );
+    if (!hasNear || fitting != null) _there ??= (id: fitting?.id);
+
+    final isThereAsked = _there == null;
+    final thereId = _there?.id;
     final there = candidates
         .where((record) => record.id == thereId)
         .firstOrNull;
     final isThereGone = there == null && thereId != null;
-    final isNew = there == null && !isThereGone;
+    final near = [
+      for (final one in candidates)
+        if (one.id == thereId || _isNear(subject!, one)) one,
+    ];
+    final far = [
+      for (final one in candidates)
+        if (!near.contains(one)) one,
+    ];
+    final isNew = !isThereAsked && thereId == null;
 
     final accounts = [
       for (final account in shown.accounts)
@@ -266,7 +314,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final hasAccount =
         subject == null &&
         record == null &&
-        (isSettlement || payer == Payer.me);
+        (isSettlement ? payer != null : payer == Payer.me);
     final account = !hasAccount
         ? null
         : switch (_account) {
@@ -281,14 +329,22 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final isAccountGone =
         account != null && accounts.every((one) => one.id != account.id);
 
+    bool isKept(_Field field, bool isSame) =>
+        isSame && !_unconfirmed.contains(field);
     final changes = record == null
         ? null
         : (
-            amount: amount?.minor == record.minor ? null : amount,
-            date: day == record.date ? null : day,
-            payer: payer == record.payer ? null : payer,
-            shares: _isSameShares(shares, record.shares) ? null : shares,
-            whatFor: whatFor == (record.whatFor ?? '') ? null : whatFor,
+            amount: isKept(_Field.amount, amount?.minor == record.minor)
+                ? null
+                : amount,
+            date: isKept(_Field.date, day == record.date) ? null : day,
+            payer: isKept(_Field.payer, payer == record.payer) ? null : payer,
+            shares: isKept(_Field.shares, _isSameShares(shares, record.shares))
+                ? null
+                : shares,
+            whatFor: isKept(_Field.whatFor, whatFor == (record.whatFor ?? ''))
+                ? null
+                : whatFor,
           );
     final isUnchanged =
         changes ==
@@ -301,10 +357,29 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             ) ||
         there != null && there.id == subject!.purpose?.sharedRecordId;
 
+    // Of what is not changed here the other one can have changed something.
+    final savedAmount = changes == null || changes.amount != null || now == null
+        ? amount
+        : Money(now.minor, currency);
+    final savedPayer = changes == null
+        ? payer
+        : changes.payer ?? now?.payer ?? payer;
+    final savedShares = changes == null
+        ? shares
+        : changes.shares ?? now?.shares ?? shares;
+    final mismatch =
+        hasAmount &&
+            savedShares is AmountShares &&
+            !isWhole(savedAmount!, savedShares)
+        ? savedShares
+        : null;
+
     final missing = isOffline
         ? texts.connectionNeeded
         : isThereGone
         ? texts.ledgerThereGone
+        : isThereAsked
+        ? texts.ledgerThereMissing
         : isUnchanged && !isBroken && !isDeleted
         ? texts.planUnchanged
         : there != null
@@ -317,6 +392,8 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         ? texts.thresholdMissing
         : pair == null
         ? texts.ledgerWhomMissing
+        : payer == null
+        ? texts.ledgerWhoGaveMissing
         : isLong
         ? texts.ledgerWhatForLong
         : isFuture
@@ -335,27 +412,27 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
     // What goes when this is saved: the record itself, or what the transaction was
     // recorded as before.
+    final before = ledger.linkedTo(subject?.purpose);
+    final isBeforeKnown = before == null || before.follows != null;
     final replaced =
         now ??
-        switch (ledger.linkedTo(subject?.purpose)) {
-          (:final record, pair: Pair(:final id), follows: true, balance: _)
-              when id == pair?.id =>
-            record,
-          _ => null,
-        };
+        (before != null &&
+                (before.follows ?? false) &&
+                before.pair.id == pair?.id
+            ? before.record
+            : null);
     final without = replaced == null
         ? balance
         : balance - claimOfRecord(replaced, currency);
-    // Of what is not changed here the other one can have changed something.
-    final claim = !hasAmount || !isSettlement && shares == null
+    final claim =
+        !hasAmount || savedPayer == null || !isSettlement && shares == null
         ? null
-        : claimOf(
-            changes == null || changes.amount != null || now == null
-                ? amount
-                : Money(now.minor, currency),
-            changes == null ? payer : changes.payer ?? now?.payer ?? payer,
-            changes == null ? shares : changes.shares ?? now?.shares ?? shares,
-          );
+        : claimOf(savedAmount!, savedPayer, savedShares);
+    final settlementNotes = [
+      // Without an account the everyday spending changes too.
+      if (!hasAccount || account != null) texts.ledgerSettlementNoteText,
+      if (name != null) texts.ledgerPartnerSeesSettlement(name),
+    ];
     final expectStatus = subject?.itemId == null
         ? null
         : ExpectedStatus.waiting;
@@ -395,7 +472,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     pairId: pair!.id,
                     amount: amount!,
                     date: day,
-                    payer: payer,
+                    payer: payer!,
                     transactionId: subject?.transaction.id,
                     accountId: account?.id,
                     expectStatus: expectStatus,
@@ -405,7 +482,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     pairId: pair!.id,
                     amount: amount!,
                     date: day,
-                    payer: payer,
+                    payer: payer!,
                     shares: shares!,
                     whatFor: whatFor.isEmpty ? null : whatFor,
                     transactionId: subject?.transaction.id,
@@ -422,7 +499,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             ? '${isSettlement ? texts.ledgerSettlement : texts.ledgerExpense}, '
                   '${dayText(context, record.date, today: today)}'
             : widget.pairId != null && name != null
-            ? texts.ledgerWith(name)
+            ? ledgerWithText(texts, pair!)
             : null,
         onBack: () => Navigator.of(context).maybePop(),
       ),
@@ -437,6 +514,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
       // The one of a transaction has no field here.
       fieldErrors: {if (subject == null) 'amount': texts.amountRefused},
       finalRefusal: (error) => _refusal(texts, error),
+      refusalNote: (_) => texts.ledgerRefused,
       unconfirmedText: record == null ? texts.splitUnconfirmed : null,
       unconfirmedLeave: record != null
           ? null
@@ -448,17 +526,29 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         setState(() {
           _sent = ledger;
           _wasSent = true;
+          _sentFields = {
+            if (changes?.amount != null) _Field.amount,
+            if (changes?.date != null) _Field.date,
+            if (changes?.payer != null) _Field.payer,
+            if (changes?.shares != null) _Field.shares,
+            if (changes?.whatFor != null) _Field.whatFor,
+          };
         });
         widget.onMayBeSaved?.call(true);
       },
       onFailed: ({required isUnconfirmed}) {
         // The fields of an edit are not locked then.
         if (!isUnconfirmed || record != null) setState(() => _sent = null);
+        if (isUnconfirmed) _unconfirmed.addAll(_sentFields);
         widget.onMayBeSaved?.call(isUnconfirmed);
       },
       onDone: subject != null
           ? () => Navigator.of(context).pop(true)
-          : () => closeWith(context, texts.debtSaved, true),
+          : () => closeWith(
+              context,
+              record == null ? texts.debtSaved : texts.assignSaved,
+              true,
+            ),
       builder: (errorOf, submit) => [
         if (isOffline) OfflineMark(shown: shown),
         if (isBroken && !asksPair)
@@ -467,7 +557,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             child: WarningBlock(
               tone: Tone.warn,
               title: texts.ledgerBroken,
-              text: texts.ledgerBrokenText,
+              text: brokenText(texts, pair),
             ),
           )
         else if (isDeleted)
@@ -479,13 +569,16 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               text: texts.ledgerRecordDeletedText,
             ),
           )
-        else if (isChangedMeanwhile)
+        else if (changedMeanwhile.isNotEmpty)
           Semantics(
             liveRegion: true,
             child: WarningBlock(
               tone: Tone.warn,
               title: texts.ledgerChangedMeanwhile,
-              text: texts.ledgerChangedMeanwhileText,
+              text: [
+                texts.ledgerNow(changedMeanwhile.join(', ')),
+                texts.ledgerChangedMeanwhileText,
+              ].join('\n'),
             ),
           ),
         if (subject != null)
@@ -493,14 +586,14 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         else
           SunBlock(
             child: AmountField(
-              label: isSettlement && name != null
+              label: isSettlement && name != null && payer != null
                   ? payerText(texts, name, payer, isSettlement: true)
                   : texts.entryAmount,
               controller: amountField,
               currency: currency,
               isLarge: true,
               autofocus: record == null && entry == null,
-              hint: changes?.amount == null
+              hint: amount?.minor == record?.minor || changes?.amount == null
                   ? null
                   : texts.ledgerWas(
                       moneyText(context, Money(record!.minor, currency)),
@@ -510,15 +603,21 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ),
-        if (candidates.isNotEmpty || isThereGone)
+        if (near.isNotEmpty || isThereGone || _farCount > 0)
           _There(
             ledger: ledger,
-            candidates: candidates,
+            candidates: [...near, ...far.take(_farCount)],
             chosen: there,
             isNew: isNew,
             currency: currency,
             today: today,
             onChanged: (id) => setState(() => _there = (id: id)),
+            onMore: far.length > _farCount ? _handleMore : null,
+          )
+        else if (far.isNotEmpty)
+          TextButton(
+            onPressed: _handleMore,
+            child: Text(texts.ledgerThereChoose),
           ),
         if (there != null && there.minor != subject!.amount.minor)
           WarningBlock(
@@ -542,7 +641,8 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     chips: [
                       for (final one in active)
                         Chip(
-                          label: partnerText(texts, one),
+                          label: breakableLogin(partnerText(texts, one)),
+                          isName: true,
                           isSelected: one.id == _pairId,
                           onTap: () => _handlePair(one),
                         ),
@@ -573,12 +673,13 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     chips: [
                       for (final (one, label) in [
                         (Payer.me, texts.ledgerYou),
-                        (Payer.partner, name),
+                        (Payer.partner, breakableLogin(name)),
                       ])
                         Chip(
                           label: label,
+                          isName: one == Payer.partner,
                           isSelected: one == payer,
-                          onTap: () => setState(() => _payer = one),
+                          onTap: () => setState(() => _payer = (value: one)),
                         ),
                     ],
                   ),
@@ -590,6 +691,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     accounts: accounts,
                     value: account,
                     error: isAccountGone ? texts.entryAccountGone : null,
+                    noneNote: _noneNote(context, payer!, claim, name: name),
                     onChanged: (account) =>
                         setState(() => _account = (account: account)),
                   ),
@@ -599,16 +701,24 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     name: name!,
                     currency: currency,
                     amount: hasAmount ? amount : null,
-                    payer: payer,
-                    onChanged: () => setState(() => _isShared = true),
+                    payer: payer!,
+                    onChanged: () => setState(() {
+                      _isShared = true;
+                      // Also the old ones, when the other one has others now.
+                      if (now != null &&
+                          !_isSameShares(now.shares, record!.shares)) {
+                        _unconfirmed.add(_Field.shares);
+                      }
+                    }),
                   ),
               ],
             ),
           ),
           if (mismatch != null)
-            SharesMismatch(shares: mismatch, amount: amount!),
+            SharesMismatch(shares: mismatch, amount: savedAmount!),
           if (name != null &&
               claim != null &&
+              isBeforeKnown &&
               without + claim != balance &&
               !isDeleted &&
               !isBroken &&
@@ -625,7 +735,13 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             WarningBlock(
               tone: Tone.info,
               title: texts.ledgerSettlementNote,
-              text: texts.ledgerSettlementNoteText,
+              text: settlementNotes.isEmpty ? null : settlementNotes.join(' '),
+            )
+          else if (record == null && name != null)
+            WarningBlock(
+              tone: Tone.info,
+              title: texts.ledgerPartnerSeesExpense(name),
+              text: texts.ledgerPartnerSeesNot,
             ),
           if (record != null && name != null && !isDeleted && !isBroken)
             WarningBlock(
@@ -649,15 +765,72 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     );
   }
 
-  static bool _isSame(SharedRecord a, SharedRecord b) =>
-      a.minor == b.minor &&
-      a.date == b.date &&
-      a.payer == b.payer &&
-      a.whatFor == b.whatFor &&
-      _isSameShares(a.shares, b.shares);
+  /// What the record has [now] and had not when it [was] opened, but not what
+  /// was sent from here.
+  List<String> _changedMeanwhile(
+    BuildContext context,
+    LedgerData ledger,
+    SharedRecord was,
+    SharedRecord now, {
+    required String name,
+    required LocalDate today,
+  }) {
+    final texts = AppLocalizations.of(context);
+    final changes = ledger.changesOf(now.id);
+    bool isOfOther(bool Function(SharedFields became) hasIt) =>
+        !_wasSent ||
+        changes.where((change) => hasIt(change.became)).firstOrNull?.isOwn !=
+            true;
+
+    return [
+      if (now.minor != was.minor && isOfOther((it) => it.amount != null))
+        moneyText(context, Money(now.minor, widget.currency)),
+      if (!_isSameShares(now.shares, was.shares) &&
+          isOfOther((it) => it.shares != null))
+        sharesText(context, now.shares!),
+      if (now.payer != was.payer && isOfOther((it) => it.payer != null))
+        payerText(texts, name, now.payer, isSettlement: now.isSettlement),
+      if (now.date != was.date && isOfOther((it) => it.date != null))
+        dayText(context, now.date, today: today),
+      if (now.whatFor != was.whatFor && isOfOther((it) => it.whatFor != null))
+        now.whatFor ?? texts.ledgerNowNoWhatFor,
+    ];
+  }
 
   static bool _isSameShares(ShareSpec? a, ShareSpec? b) =>
       jsonEncode(a?.toJson()) == jsonEncode(b?.toJson());
+
+  /// What a record without an account does to the everyday spending: a [claim]
+  /// above zero makes it smaller. Null: nothing.
+  String? _noneNote(
+    BuildContext context,
+    Payer payer,
+    Money? claim, {
+    required String? name,
+  }) {
+    if (claim?.minor == 0) return null;
+
+    final texts = AppLocalizations.of(context);
+    final amount = claim == null
+        ? null
+        : moneyText(context, Money(claim.minor.abs(), claim.currency));
+
+    return switch ((widget.isSettlement, payer)) {
+      (false, _) when name == null => null,
+      (false, _) =>
+        amount == null
+            ? texts.ledgerNoAccountShare(name!)
+            : texts.ledgerNoAccountShareOf(amount, name!),
+      (true, Payer.me) =>
+        amount == null
+            ? texts.ledgerNoAccountGave
+            : texts.ledgerNoAccountGaveOf(amount),
+      (true, Payer.partner) =>
+        amount == null
+            ? texts.ledgerNoAccountGot
+            : texts.ledgerNoAccountGotOf(amount),
+    };
+  }
 
   Widget? _refusal(AppLocalizations texts, DomainError error) =>
       switch (error.code) {
@@ -677,8 +850,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
       };
 }
 
-/// The records of the others that the transaction can be the money of, or a new
-/// one.
+/// The records that the transaction can be the money of, or a new one.
 class _There extends StatelessWidget {
   const _There({
     required this.ledger,
@@ -688,6 +860,7 @@ class _There extends StatelessWidget {
     required this.currency,
     required this.today,
     required this.onChanged,
+    required this.onMore,
   });
 
   final LedgerData ledger;
@@ -699,6 +872,9 @@ class _There extends StatelessWidget {
 
   /// The id. Null: a new one.
   final ValueChanged<String?> onChanged;
+
+  /// Null: there are no others.
+  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -725,19 +901,32 @@ class _There extends StatelessWidget {
               label:
                   '${recordName(texts, record)}, '
                   '${moneyText(context, Money(record.minor, currency))}',
-              note: texts.ledgerThereNote(
-                partnerText(texts, ledger.pair(record.pairId)!),
-                dayText(context, record.date, today: today),
-              ),
+              note:
+                  (ledger.isOwn(record.id)
+                  ? texts.ledgerThereNoteOwn
+                  : texts.ledgerThereNote)(
+                    partnerText(texts, ledger.pair(record.pairId)!),
+                    dayText(context, record.date, today: today),
+                  ),
+              hasMark: true,
               isSelected: record.id == chosen?.id,
               onTap: () => onChanged(record.id),
             ),
           ChoiceOption(
             label: texts.debtNew,
             note: null,
+            hasMark: true,
             isSelected: isNew,
             onTap: () => onChanged(null),
           ),
+          if (onMore != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onMore,
+                child: Text(texts.ledgerThereMore),
+              ),
+            ),
         ],
       ),
     );

@@ -274,11 +274,14 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
           if (laterShared != null &&
               laterPurpose != null &&
               firstPurpose != null)
-            Text(
-              isSharedTwice && laterShared.follows
-                  ? texts.ledgerOneGoes
-                  : texts.ledgerStaysApart,
-            ),
+            Text(switch (isSharedTwice &&
+                    laterShared.pair.status == PairStatus.active
+                ? later.transaction.isRecordAuthor
+                : false) {
+              true => texts.ledgerOneGoes,
+              false => texts.ledgerStaysApart,
+              null => texts.ledgerMayFollow,
+            }),
           if (item.purpose is Exchange && firstPurpose != null)
             Text(
               widget.hasSecond

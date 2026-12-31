@@ -148,7 +148,7 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
             child: WarningBlock(
               tone: Tone.warn,
               title: texts.ledgerBroken,
-              text: texts.ledgerBrokenText,
+              text: brokenText(texts, pair),
             ),
           )
         else if (record.isDeleted)
@@ -172,6 +172,7 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
                     was: balance,
                     becomes: balance - claimOfRecord(record, currency),
                   ),
+                Text(texts.transactionDeleteText),
                 if (name != null) Text(texts.ledgerDeleteSeen(name)),
                 Text(
                   own == null

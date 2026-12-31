@@ -10,6 +10,7 @@ import '../app_card.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../feed/feed_notes.dart';
+import '../leave_form_screen.dart';
 import '../pairs/pair_text.dart';
 import '../pairs/pairs_off_block.dart';
 import '../screen_layout.dart';
@@ -18,6 +19,7 @@ import '../tone.dart';
 import '../warning_block.dart';
 import 'break_link_screen.dart';
 import 'ledger_builder.dart';
+import 'ledger_text.dart';
 import 'shares_field.dart';
 
 /// The shares that a new expense begins with, and the end of the link (UC-23).
@@ -47,6 +49,10 @@ class SharesScreen extends StatefulWidget {
 
 class _SharesScreenState extends State<SharesScreen> {
   late final _draft = SharesDraft(context, widget.pair.defaultShares);
+
+  /// The server can have what was typed here before, so the old shares are a
+  /// change too.
+  var _isUnconfirmed = false;
 
   @override
   void dispose() {
@@ -92,14 +98,17 @@ class _SharesScreenState extends State<SharesScreen> {
       final isOffline = shown.offlineSince != null;
       final isActive = pair.status == PairStatus.active;
       final shares = _draft.read(currency);
+      final isChanged =
+          shares == null ||
+          jsonEncode(shares.toJson()) !=
+              jsonEncode(widget.pair.defaultShares.toJson());
       final missing = isOffline
           ? texts.connectionNeeded
           : !isActive
           ? texts.ledgerWhomGone
           : shares == null
           ? texts.ledgerPercentMissing
-          : jsonEncode(shares.toJson()) ==
-                jsonEncode(widget.pair.defaultShares.toJson())
+          : !isChanged && !_isUnconfirmed
           ? texts.planUnchanged
           : null;
       final colorScheme = Theme.of(context).colorScheme;
@@ -113,10 +122,20 @@ class _SharesScreenState extends State<SharesScreen> {
         moduleOff: isOn ? null : [PairsOffBlock(data: data)],
         header: (_) => BackHeader(
           title: texts.ledgerSharesAndLink,
-          subtitle: isOn ? texts.ledgerWith(name) : null,
+          subtitle: isOn ? ledgerWithText(texts, pair) : null,
+          onBack: () => Navigator.of(context).maybePop(),
         ),
         label: texts.save,
         runningLabel: texts.saving,
+        leave: isActive && isChanged
+            ? (_) => LeaveFormScreen(
+                warning: texts.ledgerUsualSharesNotSaved,
+                text: texts.ledgerUsualSharesNotSavedText,
+              )
+            : null,
+        onFailed: ({required isUnconfirmed}) {
+          if (isUnconfirmed) setState(() => _isUnconfirmed = true);
+        },
         onDone: () => closeWith(context, texts.ledgerUsualSharesSaved),
         secondary: !isOn || !isActive
             ? null
@@ -133,7 +152,7 @@ class _SharesScreenState extends State<SharesScreen> {
               child: WarningBlock(
                 tone: Tone.warn,
                 title: texts.ledgerBroken,
-                text: texts.ledgerBrokenText,
+                text: brokenText(texts, pair),
               ),
             ),
           AppCard(

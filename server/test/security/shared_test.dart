@@ -59,6 +59,7 @@ void main() {
     expect((await clara.sync()).rev, before);
     final seen = await _readBy(clara);
     for (final secret in [
+      'is_record_author',
       common,
       'boris',
       'Secret',
@@ -115,6 +116,8 @@ void main() {
         expect(seen, isNot(contains(secret)), reason: '$after: $secret');
       }
       expect(seen, isNot(contains('transactionId')), reason: after);
+      // Boris has no transaction, and nothing says that Anna has one.
+      expect(seen, isNot(contains('is_record_author')), reason: after);
     }
 
     final large = await anna.notified(-77700);
@@ -134,6 +137,7 @@ void main() {
     });
     secrets.add(paid['transactionId']! as String);
     await expectNothing('new ones');
+    expect(await _readBy(anna), contains('"is_record_author":true'));
 
     final given = (await boris.settlement(pair, 11100))['settlementId'];
     final inflow = await anna.transaction(11000);

@@ -14,6 +14,7 @@ class AccountChoice extends StatelessWidget {
     required this.value,
     required this.error,
     required this.onChanged,
+    this.noneNote,
     super.key,
   });
 
@@ -26,6 +27,10 @@ class AccountChoice extends StatelessWidget {
   final Account? value;
   final String? error;
   final ValueChanged<Account?> onChanged;
+
+  /// What it means that there is none, if it is more than that no balance
+  /// changes.
+  final String? noneNote;
 
   Future<void> _handleTap(BuildContext context) async {
     final texts = AppLocalizations.of(context);
@@ -41,7 +46,7 @@ class AccountChoice extends StatelessWidget {
           noteOf: (_, id) => switch (byId[id]?.type) {
             AccountType.everyday => texts.accountEverydayNote,
             AccountType.savings => texts.accountSavingsNote,
-            null => texts.debtNoAccountNote,
+            null => noneNote ?? texts.debtNoAccountNote,
           },
         ),
       ),
@@ -57,7 +62,7 @@ class AccountChoice extends StatelessWidget {
     return LabeledField.choice(
       label: label,
       value: value?.name ?? texts.debtNoAccount,
-      hint: value == null ? texts.debtNoAccountNote : null,
+      hint: value == null ? noneNote ?? texts.debtNoAccountNote : null,
       error: error,
       onTap: () => _handleTap(context),
     );

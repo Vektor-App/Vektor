@@ -16,9 +16,9 @@ import '../entry/closed_period.dart';
 import '../exchange/exchange_builder.dart';
 import '../exchange/exchange_text.dart';
 import '../feed/feed_notes.dart';
+import '../ledger/ledger_text.dart';
 import '../module_off_block.dart';
 import '../money_text.dart';
-import '../pairs/pair_text.dart';
 import '../payout/payout_data_builder.dart';
 import '../savings/pot_screen.dart';
 import '../savings/savings_text.dart';
@@ -113,10 +113,13 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         PeopleUnexpected() => texts.cancelledPeople,
         Debt() => texts.cancelledDebt,
         Exchange() => texts.cancelledExchange,
-        Shared() || Settlement() =>
-          data.ledger.recordFor(assignment)?.follows ?? false
-              ? texts.ledgerCancelledGone
-              : texts.ledgerCancelledStays,
+        Shared() || Settlement() => switch (data.ledger
+            .recordFor(assignment)
+            ?.follows) {
+          true => texts.ledgerCancelledGone,
+          false => texts.ledgerCancelledStays,
+          null => texts.ledgerMayFollow,
+        },
         _ => null,
       },
     ].join(' ');
@@ -334,7 +337,7 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
         else if (brokenWith != null)
           WarningBlock(
             tone: Tone.bad,
-            title: texts.ledgerBrokenPurpose(partnerText(texts, brokenWith)),
+            title: brokenPurposeText(texts, brokenWith),
             text: texts.pairBrokenText,
           )
         else ...[

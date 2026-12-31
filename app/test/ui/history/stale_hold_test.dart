@@ -168,6 +168,12 @@ void main() {
       'If the bank has cancelled it, the record in the shared ledger '
           'stays as it is.',
     ),
+    // The server is older than the app.
+    (
+      null,
+      'The record in the shared ledger changes with this transaction only if '
+          'it was made from it.',
+    ),
   ]) {
     testApp('says what "cancelled" does to a shared record, own: $isOwn', (
       tester,
@@ -176,6 +182,7 @@ void main() {
       app.turnOnPairs();
       final id = await openHold(app);
       app.server
+        ..saysAuthor = isOwn != null
         ..addShared(
           app.server.addPair('sam', PairStatus.active),
           4000,

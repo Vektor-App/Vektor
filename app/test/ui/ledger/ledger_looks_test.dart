@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/l10n/app_localizations.dart';
+import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/ledger/break_link_screen.dart';
 import 'package:vektor_app/src/ui/ledger/delete_record_screen.dart';
 import 'package:vektor_app/src/ui/ledger/ledger_screen.dart';
@@ -135,6 +136,34 @@ void main() {
       expect(broken, isEmpty);
     });
   }
+
+  testApp('a long login goes on in the next line, its letters stay large', (
+    tester,
+    app,
+  ) async {
+    const login = 'maximilianalexandrovich';
+    app.server
+      ..addAccount('Card', minor: 80000)
+      ..addPair(login, PairStatus.active);
+    await app.openLedger(login, size: const Size(320, 568), textScale: 2);
+    await app.open(find.text('Record an expense'), RecordFormScreen);
+    await app.type('Amount', '45');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    double lettersOf(String label) {
+      final text = tester.widget<RichText>(
+        find.descendant(
+          of: find.widgetWithText(Chip, label),
+          matching: find.byType(RichText),
+        ),
+      );
+
+      return text.textScaler.scale(text.text.style!.fontSize!);
+    }
+
+    expect(lettersOf(login), lettersOf('You'));
+  });
 
   for (final brightness in Brightness.values) {
     testApp('the texts of the shared ledger are readable, ${brightness.name}', (

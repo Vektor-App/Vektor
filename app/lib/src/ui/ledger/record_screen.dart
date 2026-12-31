@@ -113,8 +113,8 @@ class RecordScreen extends StatelessWidget {
         header: BackHeader(
           title: recordName(texts, record),
           subtitle: [
-            record.isSettlement
-                ? texts.ledgerWith(name)
+            record.isSettlement || pair.partner == null
+                ? ledgerWithText(texts, pair)
                 : texts.ledgerSharedWith(name),
             dayText(context, record.date, today: today),
           ].join(', '),
@@ -147,7 +147,7 @@ class RecordScreen extends StatelessWidget {
             WarningBlock(
               tone: Tone.info,
               title: texts.ledgerBroken,
-              text: texts.ledgerBrokenText,
+              text: brokenText(texts, pair),
             ),
           _Amount(
             record: record,
@@ -182,6 +182,16 @@ class RecordScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
+          if (ledger.isFree(record))
+            WarningBlock(
+              tone: Tone.info,
+              title: texts.ledgerNoTransaction,
+              text: texts.ledgerLinkHow(
+                record.isSettlement
+                    ? texts.ledgerSettlement
+                    : texts.ledgerExpense,
               ),
             ),
           Padding(

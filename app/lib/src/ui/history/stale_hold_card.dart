@@ -159,13 +159,12 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
               ),
             }),
           if (hold.assignment?.sharedRecordId != null)
-            Text(
-              !(widget.ledger?.recordFor(hold.assignment)?.follows ?? false)
-                  ? texts.ledgerStaleHoldStays
-                  : widget.ledger!.isOn
-                  ? texts.ledgerStaleHold
-                  : texts.ledgerStaleHoldOff,
-            ),
+            Text(switch (widget.ledger?.recordFor(hold.assignment)?.follows) {
+              true when widget.ledger!.isOn => texts.ledgerStaleHold,
+              true => texts.ledgerStaleHoldOff,
+              false => texts.ledgerStaleHoldStays,
+              null => texts.ledgerMayFollow,
+            }),
           if (isExchange)
             Text(
               widget.hasSecond

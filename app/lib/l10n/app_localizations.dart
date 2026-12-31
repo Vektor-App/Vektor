@@ -13200,7 +13200,7 @@ abstract class AppLocalizations {
   /// No description provided for @ledgerChangedMeanwhileText.
   ///
   /// In en, this message translates to:
-  /// **'Only what you change here is saved, the rest stays as it is now.'**
+  /// **'Only what you change here is saved. The rest stays as it is in the ledger, not as it is on this screen.'**
   String get ledgerChangedMeanwhileText;
 
   /// No description provided for @ledgerRecordDeleted.
@@ -13431,6 +13431,12 @@ abstract class AppLocalizations {
   /// **'The record in the shared ledger stays as it is.'**
   String get ledgerEffectStays;
 
+  /// No description provided for @ledgerMayFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'The record in the shared ledger changes with this transaction only if it was made from it.'**
+  String get ledgerMayFollow;
+
   /// No description provided for @ledgerEffectBelow.
   ///
   /// In en, this message translates to:
@@ -13568,6 +13574,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recorded'**
   String get ledgerMade;
+
+  /// No description provided for @ledgerWhoGaveMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who gave the money.'**
+  String get ledgerWhoGaveMissing;
+
+  /// No description provided for @ledgerThereMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a record or “New record”.'**
+  String get ledgerThereMissing;
+
+  /// No description provided for @ledgerNoTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'No transaction of yours is here'**
+  String get ledgerNoTransaction;
+
+  /// No description provided for @ledgerPartnerSeesNot.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction and the account stay yours only.'**
+  String get ledgerPartnerSeesNot;
+
+  /// No description provided for @ledgerUsualSharesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The usual shares are not saved'**
+  String get ledgerUsualSharesNotSaved;
+
+  /// No description provided for @ledgerUsualSharesNotSavedText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have chosen will be lost.'**
+  String get ledgerUsualSharesNotSavedText;
+
+  /// No description provided for @ledgerDeletedPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'The account of the joint payer is deleted: what this was cannot be changed'**
+  String get ledgerDeletedPurpose;
+
+  /// No description provided for @ledgerThereMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get ledgerThereMore;
+
+  /// No description provided for @ledgerThereChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a record of the ledger'**
+  String get ledgerThereChoose;
+
+  /// No description provided for @ledgerNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now: {values}'**
+  String ledgerNow(String values);
+
+  /// No description provided for @ledgerNowNoWhatFor.
+  ///
+  /// In en, this message translates to:
+  /// **'no “What for”'**
+  String get ledgerNowNoWhatFor;
+
+  /// No description provided for @ledgerNoAccountShare.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes smaller by {name}’s share'**
+  String ledgerNoAccountShare(String name);
+
+  /// No description provided for @ledgerNoAccountShareOf.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes smaller by {amount} ({name}’s share)'**
+  String ledgerNoAccountShareOf(String amount, String name);
+
+  /// No description provided for @ledgerNoAccountGave.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes smaller by this amount'**
+  String get ledgerNoAccountGave;
+
+  /// No description provided for @ledgerNoAccountGaveOf.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes smaller by {amount}'**
+  String ledgerNoAccountGaveOf(String amount);
+
+  /// No description provided for @ledgerNoAccountGot.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes larger by this amount'**
+  String get ledgerNoAccountGot;
+
+  /// No description provided for @ledgerNoAccountGotOf.
+  ///
+  /// In en, this message translates to:
+  /// **'No balance changes, your everyday spending becomes larger by {amount}'**
+  String ledgerNoAccountGotOf(String amount);
+
+  /// No description provided for @ledgerPartnerSeesExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see the amount, the day, the shares and “What for”'**
+  String ledgerPartnerSeesExpense(String name);
+
+  /// No description provided for @ledgerPartnerSeesSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see the amount and the day, but not the transaction or the account.'**
+  String ledgerPartnerSeesSettlement(String name);
+
+  /// No description provided for @ledgerThereNoteOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by you, with {name}, {when}'**
+  String ledgerThereNoteOwn(String name, String when);
+
+  /// No description provided for @ledgerLinkHow.
+  ///
+  /// In en, this message translates to:
+  /// **'If you have one of this money, open it in the review or in the history, choose “{option}”, then this record.'**
+  String ledgerLinkHow(String option);
+
+  /// No description provided for @ledgerUndoneDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted the record of this transaction in the shared ledger.'**
+  String ledgerUndoneDeleted(String name);
+
+  /// No description provided for @ledgerUndonePayer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} corrected who paid in the shared record of this transaction.'**
+  String ledgerUndonePayer(String name);
+
+  /// No description provided for @ledgerEffectAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'The record in the shared ledger becomes {amount}, {name} will see the change.'**
+  String ledgerEffectAmount(String amount, String name);
+
+  /// No description provided for @ledgerEffectDay.
+  ///
+  /// In en, this message translates to:
+  /// **'The day of the record in the shared ledger becomes {day}, {name} will see the change.'**
+  String ledgerEffectDay(String day, String name);
+
+  /// No description provided for @ledgerEffectAmountDay.
+  ///
+  /// In en, this message translates to:
+  /// **'The record in the shared ledger becomes {amount}, {day}: {name} will see the change.'**
+  String ledgerEffectAmountDay(String amount, String day, String name);
 }
 
 class _AppLocalizationsDelegate

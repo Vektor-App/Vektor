@@ -33,6 +33,7 @@ import '../history/edit_transaction_screen.dart';
 import '../history/history_screen.dart';
 import '../history/transaction_screen.dart';
 import '../ledger/ledger_builder.dart';
+import '../ledger/ledger_text.dart';
 import '../notifications/source_screen.dart';
 import '../plan/plan_item_name.dart';
 import '../refusal_block.dart';
@@ -703,6 +704,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
                 threshold: settings.thresholdIn(currency),
                 isBusy: isRunning,
                 isAgain: isUndo,
+                undone: undoneText(texts, ledger, transaction),
                 refusal: refusal,
                 actions: _actionsOf(
                   texts,

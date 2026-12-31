@@ -291,7 +291,10 @@ class TransactionScreen extends StatelessWidget {
                         linked == null ||
                             linked.pair.status == PairStatus.active
                         ? null
-                        : partnerText(texts, linked.pair);
+                        : linked.pair;
+                    final undone = ledger == null
+                        ? null
+                        : undoneText(texts, ledger, transaction);
                     final isOff = isDebtOff || isSideHidden || isSharedOff;
                     final sidesAreHeld =
                         transaction.isHold || (otherSide?.isHold ?? false);
@@ -428,6 +431,8 @@ class TransactionScreen extends StatelessWidget {
                               ),
                             ),
                           ),
+                        if (undone != null)
+                          WarningBlock(tone: Tone.info, title: undone),
                         _Facts(
                           data: data,
                           transaction: transaction,
@@ -454,7 +459,7 @@ class TransactionScreen extends StatelessWidget {
                         if (brokenWith != null)
                           WarningBlock(
                             tone: Tone.info,
-                            title: texts.ledgerBrokenPurpose(brokenWith),
+                            title: brokenPurposeText(texts, brokenWith),
                             text: texts.pairBrokenText,
                           ),
                         if (isSideHidden) ExchangeSideHidden(data: data),

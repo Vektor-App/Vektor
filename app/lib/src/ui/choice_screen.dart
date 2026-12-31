@@ -134,6 +134,7 @@ class ChoiceOption extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.isStep = false,
+    this.hasMark = false,
     super.key,
   });
 
@@ -144,6 +145,10 @@ class ChoiceOption extends StatelessWidget {
 
   /// It opens another screen.
   final bool isStep;
+
+  /// Also while it is not chosen: where nothing may be chosen yet, it is seen
+  /// that something is.
+  final bool hasMark;
 
   @override
   Widget build(BuildContext context) => Control(
@@ -175,7 +180,14 @@ class ChoiceOption extends StatelessWidget {
             ],
           ),
         ),
-        if (isSelected) const Icon(Icons.check_rounded),
+        if (hasMark)
+          Icon(
+            isSelected
+                ? Icons.radio_button_checked_rounded
+                : Icons.radio_button_unchecked_rounded,
+          )
+        else if (isSelected)
+          const Icon(Icons.check_rounded),
         if (isStep) const Icon(Icons.chevron_right_rounded),
       ],
     ),

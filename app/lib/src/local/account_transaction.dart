@@ -20,6 +20,7 @@ class AccountTransaction {
     required this.isHold,
     required this.transferId,
     required this.isMerged,
+    this.isRecordAuthor,
     this._otherSources = const {},
   });
 
@@ -48,6 +49,10 @@ class AccountTransaction {
 
   /// Others are merged into it.
   final bool isMerged;
+
+  /// Its record in a shared ledger was made of it, so it follows it. False: it
+  /// was linked to that later. Null: it has none, or the server does not say it.
+  final bool? isRecordAuthor;
   final Set<BalanceSource> _otherSources;
 
   /// Also of those that are merged into it.
@@ -156,6 +161,8 @@ TransactionRow readTransaction(Map<String, Object?> json) => switch (json) {
         isHold: status == 'hold',
         transferId: transferId,
         isMerged: false,
+        // Not in a row of a server that is older than this app.
+        isRecordAuthor: json['is_record_author'] as bool?,
       ),
       mergedInto: mergedInto,
       // Later transactions have explained all of a discrepancy.
@@ -341,6 +348,7 @@ AccountTransaction _merged(
   isHold: transaction.isHold,
   transferId: transaction.transferId,
   isMerged: true,
+  isRecordAuthor: transaction.isRecordAuthor,
   otherSources: {for (final other in others) other.source},
 );
 

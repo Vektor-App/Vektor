@@ -573,7 +573,11 @@ void main() {
         expect(change.entity, entity.table);
         expect(
           change.row!.keys,
-          unorderedEquals([for (final column in columns) column.single]),
+          unorderedEquals([
+            for (final column in columns) column.single,
+            // Of its link, which has no row here.
+            if (entity == Entity.transactions) 'is_record_author',
+          ]),
           reason: entity.table,
         );
       }

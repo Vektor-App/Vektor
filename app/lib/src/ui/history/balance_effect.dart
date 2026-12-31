@@ -183,8 +183,19 @@ class BalanceEffect extends StatelessWidget {
           for (final note in effect.notes) Text(note),
           if (debt case (:final linked, :final amount))
             LinkedDebtChange(debt: linked, amount: amount),
-          if (shared case (:final linked, :final amount))
-            LinkedRecordChange(linked: linked, amount: amount),
+          if (shared case (
+            :final linked,
+            :final currency,
+            :final amount,
+            :final day,
+          ))
+            LinkedRecordChange(
+              linked: linked,
+              currency: currency,
+              today: dayOf(shown.now),
+              amount: amount,
+              day: day,
+            ),
           if (included.isNotEmpty)
             Text(
               switch (included) {

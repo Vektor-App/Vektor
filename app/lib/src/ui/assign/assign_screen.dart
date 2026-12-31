@@ -188,6 +188,8 @@ class _AssignScreenState extends State<AssignScreen> {
                 if (linked != null)
                   LinkedRecordChange(
                     linked: linked,
+                    currency: subject.currency,
+                    today: dayOf(subject.shown.now),
                     amount: Money(0, subject.currency),
                   ),
               ],

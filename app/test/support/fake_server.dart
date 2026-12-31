@@ -104,6 +104,12 @@ class FakeServer {
   final settlements = <String, Map<String, Object?>>{};
   final sharedHistory = <Map<String, Object?>>[];
 
+  /// Those that this user has made of an own transaction: they follow it.
+  final _authored = <String>{};
+
+  /// A server that is older than the app does not say it, see [_isAuthor].
+  var saysAuthor = true;
+
   /// Every statement that has come, also only to be looked at.
   final statements = <ImportRequest>[];
 
@@ -316,12 +322,14 @@ class FakeServer {
     return id;
   }
 
-  /// [laterId] may be the same as [firstId]. Gives the id of the item.
+  /// [laterId] may be the same as [firstId]. The record of its [purpose] was made
+  /// with it. Gives the id of the item.
   String addDuplicate(String laterId, String firstId, {Assignment? purpose}) {
     final id = addToReview(laterId, kind: 'duplicate');
     reviewItems[id]!
       ..['other_transaction_id'] = firstId
       ..['purpose'] = purpose == null ? null : {'assignment': purpose.toJson()};
+    if (purpose?.sharedRecordId case final recordId?) _authored.add(recordId);
 
     return id;
   }
@@ -369,7 +377,11 @@ class FakeServer {
   }
 
   /// This device or another one has decided what the transaction was.
-  void review(String transactionId, Assignment? assignment) {
+  void review(
+    String transactionId,
+    Assignment? assignment, {
+    String at = '2026-12-24T11:40:00.000Z',
+  }) {
     if (transactions[transactionId]!['assignment']
         case {'type': 'debt', 'recordId': final String old}
         when assignment is! Debt || assignment.recordId != old) {
@@ -380,9 +392,19 @@ class FakeServer {
         when assignment is! Exchange || assignment.exchangeId != old) {
       _leaveExchange(old, transactionId);
     }
-    if (_sharedOf(transactionId) case final old?
-        when assignment?.sharedRecordId != old) {
+    final old = _sharedOf(transactionId);
+    if (old != null && assignment?.sharedRecordId != old) {
       _follow(old, {'deleted': true});
+    }
+    // A deletion of the record has written it already.
+    if (_sharedOf(transactionId) != assignment?.sharedRecordId) {
+      correct(
+        transactionId,
+        'assignment',
+        transactions[transactionId]!['assignment'],
+        assignment?.toJson(),
+        at: at,
+      );
     }
     transactions[transactionId]!['assignment'] = assignment?.toJson();
 
@@ -403,12 +425,13 @@ class FakeServer {
     String id,
     String field,
     Object? was,
-    Object? became,
-  ) => transactionHistory.add({
+    Object? became, {
+    String at = '2026-12-24T11:30:00.000Z',
+  }) => transactionHistory.add({
     'id':
         '00000000-0000-4000-b001-${'${transactionHistory.length}'.padLeft(12, '0')}',
     'transaction_id': id,
-    'at': '2026-12-24T11:30:00.000Z',
+    'at': at,
     'field': field,
     'was': was,
     'became': became,
@@ -1144,7 +1167,10 @@ class FakeServer {
         for (final row in reserveEntries)
           _upsert('reserve_entries', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in transactions.entries)
-          _upsert('transactions', id, row),
+          _upsert('transactions', id, {
+            ...row,
+            if (saysAuthor) 'is_record_author': _isAuthor(id),
+          }),
         for (final row in transactionHistory)
           _upsert('transaction_history', row['id']! as String, row),
         for (final MapEntry(key: id, value: row) in transfers.entries)
@@ -1433,7 +1459,13 @@ class FakeServer {
       },
     );
     if (transactionId != null) {
-      review(transactionId, shares == null ? Settlement(id) : Shared(id));
+      if (isOwn ?? payer == Payer.me) _authored.add(id);
+
+      review(
+        transactionId,
+        shares == null ? Settlement(id) : Shared(id),
+        at: at ?? '${date}T18:00:00.000Z',
+      );
     }
 
     return id;
@@ -1467,8 +1499,16 @@ class FakeServer {
 
     // The money of a transaction is not that of the record any more.
     if (became.containsKey('payer') || became['deleted'] == true) {
+      _authored.remove(id);
       for (final transactionId in [...transactions.keys]) {
         if (_sharedOf(transactionId) == id) {
+          correct(
+            transactionId,
+            'assignment',
+            transactions[transactionId]!['assignment'],
+            null,
+            at: at,
+          );
           transactions[transactionId]!['assignment'] = null;
           for (final item in reviewItems.values) {
             if (item['transaction_id'] == transactionId) {
@@ -1512,13 +1552,32 @@ class FakeServer {
         final json => Assignment.fromJson(json).sharedRecordId,
       };
 
+  /// Null: it is of no record, also not as a possible duplicate.
+  bool? _isAuthor(String transactionId) {
+    final awaited = reviewItems.values
+        .where(
+          (item) =>
+              item['transaction_id'] == transactionId &&
+              item['kind'] == 'duplicate' &&
+              item['status'] == 'waiting',
+        )
+        .firstOrNull?['purpose'];
+    final recordId =
+        _sharedOf(transactionId) ??
+        switch (awaited) {
+          {'assignment': final Object json} => Assignment.fromJson(
+            json,
+          ).sharedRecordId,
+          _ => null,
+        };
+
+    return recordId == null ? null : _authored.contains(recordId);
+  }
+
   /// What the transaction does to the record [id], when it was made with it.
   void _follow(String id, Map<String, Object?> became) {
     final row = _sharedRow(id);
-    final isAuthor =
-        sharedHistory.firstWhere((one) => one['record_id'] == id)['is_own'] ==
-        true;
-    if (isAuthor &&
+    if (_authored.contains(id) &&
         row['deleted'] == false &&
         pairs[row['pair_id']]!['status'] == PairStatus.active.name) {
       changeShared(id, became);

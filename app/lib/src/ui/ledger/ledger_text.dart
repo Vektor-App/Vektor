@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/account_transaction.dart';
+import '../../local/pair.dart';
 import '../../local/shared_record.dart';
+import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../money_text.dart';
 import '../pairs/pair_text.dart';
@@ -48,6 +51,41 @@ String linkedRecordText(AppLocalizations texts, LinkedRecord linked) =>
       linked.record.isSettlement ? texts.ledgerSettlement : texts.ledgerExpense,
       partnerText(texts, linked.pair),
     );
+
+/// `With sam`. Of a deleted account only that.
+String ledgerWithText(AppLocalizations texts, Pair pair) =>
+    switch (pair.partner) {
+      null => texts.pairsDeletedAccount,
+      final name => texts.ledgerWith(name),
+    };
+
+/// Why the ledger of the broken [pair] can only be read.
+String brokenText(AppLocalizations texts, Pair? pair) =>
+    pair != null && pair.partner == null
+    ? texts.ledgerAccountDeletedText
+    : texts.ledgerBrokenText;
+
+/// Why it cannot be said that a transaction of the broken [pair] was something
+/// else.
+String brokenPurposeText(AppLocalizations texts, Pair pair) =>
+    switch (pair.partner) {
+      null => texts.ledgerDeletedPurpose,
+      final name => texts.ledgerBrokenPurpose(name),
+    };
+
+/// Why nobody has said any more what the [transaction] was. Null: the other one
+/// has nothing to do with it.
+String? undoneText(
+  AppLocalizations texts,
+  LedgerData ledger,
+  AccountTransaction transaction,
+) => switch (ledger.undoneBy(transaction)) {
+  null => null,
+  (:final pair, :final change) =>
+    (change.became.isDeleted ?? false
+        ? texts.ledgerUndoneDeleted
+        : texts.ledgerUndonePayer)(partnerText(texts, pair)),
+};
 
 /// `shared equally`, or what the user has of it.
 String sharesText(BuildContext context, ShareSpec shares) {
@@ -105,28 +143,39 @@ class LedgerChange extends StatelessWidget {
 }
 
 /// Whose [linked] record a transaction is, and what becomes of it when the
-/// transaction gets the [amount]. Zero: it is not of the record any more.
+/// transaction gets the [amount] or the [day]. Null: it keeps it. Zero: it is not
+/// of the record any more.
 class LinkedRecordChange extends StatelessWidget {
   const LinkedRecordChange({
     required this.linked,
-    required this.amount,
+    required this.currency,
+    required this.today,
+    this.amount,
+    this.day,
     super.key,
   });
 
   final LinkedRecord linked;
 
+  /// Of the ledger.
+  final Currency currency;
+  final LocalDate today;
+
   /// Without the sign.
-  final Money amount;
+  final Money? amount;
+  final LocalDate? day;
 
   /// The part of the other one when it does not fit in [amount] any more:
   /// parts in amounts stay, and only that of the payer changes. Null: it fits.
-  static Money? above(LinkedRecord linked, Money amount) {
+  static Money? above(LinkedRecord linked, Money? amount) {
+    if (amount == null) return null;
+
     final record = linked.record;
     final other = record.shares is! AmountShares
         ? null
         : claimOfRecord(record, amount.currency);
 
-    return !linked.follows || amount.minor == 0 || other == null
+    return linked.follows != true || amount.minor == 0 || other == null
         ? null
         : other.minor.abs() > amount.minor
         ? Money(other.minor.abs(), other.currency)
@@ -138,7 +187,9 @@ class LinkedRecordChange extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final (:pair, :record, :follows, :balance) = linked;
     final name = partnerText(texts, pair);
-    final currency = amount.currency;
+    final was = Money(record.minor, currency);
+    final amount = this.amount ?? was;
+    final day = this.day == record.date ? null : this.day;
     final isGone = amount.minor == 0;
     final claim = claimOfRecord(record, currency);
     // Parts in amounts: that of the payer changes.
@@ -147,7 +198,8 @@ class LinkedRecordChange extends StatelessWidget {
         : record.shares is AmountShares
         ? claim
         : claimOf(amount, record.payer, record.shares)!;
-    final other = above(linked, amount);
+    final other = above(linked, this.amount);
+    final dayName = day == null ? null : dayText(context, day, today: today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,18 +208,33 @@ class LinkedRecordChange extends StatelessWidget {
         Text(
           texts.debtLinkedAmount(
             linkedRecordText(texts, linked),
-            moneyText(context, Money(record.minor, currency)),
+            moneyText(context, was),
           ),
         ),
-        if (!follows)
-          Text(texts.ledgerEffectStays)
+        if (follows != true)
+          Text(
+            follows == null ? texts.ledgerMayFollow : texts.ledgerEffectStays,
+          )
         else if (other != null)
           Text(
             texts.ledgerEffectBelow(name, moneyText(context, other)),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           )
         else ...[
-          if (isGone) Text(texts.ledgerEffectGone),
+          if (isGone)
+            Text(texts.ledgerEffectGone)
+          else if (amount != was)
+            Text(
+              dayName == null
+                  ? texts.ledgerEffectAmount(moneyText(context, amount), name)
+                  : texts.ledgerEffectAmountDay(
+                      moneyText(context, amount),
+                      dayName,
+                      name,
+                    ),
+            )
+          else if (dayName != null)
+            Text(texts.ledgerEffectDay(dayName, name)),
           if (balance != null && next != claim)
             LedgerChange(
               name: name,

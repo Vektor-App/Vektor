@@ -45,13 +45,20 @@ class CorrectionEffect {
   /// Zero: it is deleted.
   final ({LinkedDebt linked, Money amount})? debt;
 
-  /// The same with a record of a shared ledger.
-  final ({LinkedRecord linked, Money amount})? shared;
+  /// The same with a record of a shared ledger. Null: it keeps its amount, or its
+  /// day.
+  final ({
+    LinkedRecord linked,
+    Currency currency,
+    Money? amount,
+    LocalDate? day,
+  })?
+  shared;
 
   /// The part of the other one does not fit any more: the server refuses.
   bool get isBelowShare => switch (shared) {
     null => false,
-    (:final linked, :final amount) =>
+    (:final linked, currency: _, :final amount, day: _) =>
       LinkedRecordChange.above(linked, amount) != null,
   };
 }
@@ -99,17 +106,28 @@ CorrectionEffect correctionEffect(
   }
 
   if (data.ledger.recordFor(purpose) case final linked?) {
-    if (next == transaction.minor.abs()) return const CorrectionEffect();
+    final isOtherAmount = next != transaction.minor.abs();
+    final day = to?.day == transaction.occurredOn ? null : to?.day;
+    if (!isOtherAmount && day == null) return const CorrectionEffect();
+
     if (data.ledger.isOn) {
       return CorrectionEffect(
-        shared: (linked: linked, amount: Money(next, currency)),
+        shared: (
+          linked: linked,
+          currency: currency,
+          amount: isOtherAmount ? Money(next, currency) : null,
+          day: day,
+        ),
       );
     }
 
     return CorrectionEffect(
       notes: [
-        if (linked.follows)
-          next == 0 ? texts.ledgerOffDeleted : texts.ledgerOffFollows,
+        ...switch (linked.follows) {
+          true => [next == 0 ? texts.ledgerOffDeleted : texts.ledgerOffFollows],
+          false => const [],
+          null => [texts.ledgerMayFollow],
+        },
       ],
     );
   }

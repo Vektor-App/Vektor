@@ -10,6 +10,7 @@ import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../sharing/share_spec.dart';
+import '../sharing/shares.dart';
 import '../template/template.dart';
 import '../template/template_validator.dart';
 import '../time/local_date.dart';
@@ -69,6 +70,12 @@ abstract final class CommandCodec {
           'answerInvitation' => _answerInvitation,
           'breakPair' => _breakPair,
           'setDefaultShares' => _setDefaultShares,
+          'recordSharedExpense' => _recordSharedExpense,
+          'editSharedExpense' => _editSharedExpense,
+          'deleteSharedExpense' => _deleteSharedExpense,
+          'recordSettlement' => _recordSettlement,
+          'editSettlement' => _editSettlement,
+          'deleteSettlement' => _deleteSettlement,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -400,6 +407,60 @@ abstract final class CommandCodec {
       SetDefaultShares() => (
         'setDefaultShares',
         {'pairId': command.pairId, 'shares': command.shares.toJson()},
+      ),
+      RecordSharedExpense() => (
+        'recordSharedExpense',
+        {
+          'pairId': command.pairId,
+          'amount': command.amount.toJson(),
+          'date': '${command.date}',
+          'payer': command.payer.name,
+          'shares': command.shares.toJson(),
+          'whatFor': ?command.whatFor,
+          'transactionId': ?command.transactionId,
+          'accountId': ?command.accountId,
+          'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
+      EditSharedExpense() => (
+        'editSharedExpense',
+        {
+          'expenseId': command.expenseId,
+          'amount': ?command.amount?.toJson(),
+          'date': ?command.date?.toString(),
+          'payer': ?command.payer?.name,
+          'shares': ?command.shares?.toJson(),
+          'whatFor': ?command.whatFor,
+        },
+      ),
+      DeleteSharedExpense() => (
+        'deleteSharedExpense',
+        {'expenseId': command.expenseId},
+      ),
+      RecordSettlement() => (
+        'recordSettlement',
+        {
+          'pairId': command.pairId,
+          'amount': command.amount.toJson(),
+          'date': '${command.date}',
+          'payer': command.payer.name,
+          'transactionId': ?command.transactionId,
+          'accountId': ?command.accountId,
+          'expectStatus': ?command.expectStatus?.name,
+        },
+      ),
+      EditSettlement() => (
+        'editSettlement',
+        {
+          'settlementId': command.settlementId,
+          'amount': ?command.amount?.toJson(),
+          'date': ?command.date?.toString(),
+          'payer': ?command.payer?.name,
+        },
+      ),
+      DeleteSettlement() => (
+        'deleteSettlement',
+        {'settlementId': command.settlementId},
       ),
       SaveTemplate() => (
         'saveTemplate',
@@ -829,7 +890,9 @@ Command _deleteCounterparty(CommandId id, JsonFields payload) =>
       counterpartyId: payload.required('counterpartyId', readUuid),
     );
 
-Command _recordDebt(CommandId id, JsonFields payload) {
+/// The transaction that a record is of: one that is there or a new one.
+({String? transactionId, String? accountId, ExpectedStatus? expectStatus})
+_readOwnSide(JsonFields payload) {
   final transactionId = payload.optional('transactionId', readUuid);
   final accountId = payload.optional('accountId', readUuid);
   final expectStatus = payload.optional(
@@ -844,6 +907,16 @@ Command _recordDebt(CommandId id, JsonFields payload) {
   if (transactionId == null && expectStatus != null) {
     throw payload.invalid('expectStatus');
   }
+
+  return (
+    transactionId: transactionId,
+    accountId: accountId,
+    expectStatus: expectStatus,
+  );
+}
+
+Command _recordDebt(CommandId id, JsonFields payload) {
+  final (:transactionId, :accountId, :expectStatus) = _readOwnSide(payload);
 
   return RecordDebt(
     id,
@@ -919,7 +992,82 @@ Command _breakPair(CommandId id, JsonFields payload) =>
 Command _setDefaultShares(CommandId id, JsonFields payload) => SetDefaultShares(
   id,
   pairId: payload.required('pairId', readUuid),
-  shares: payload.required('shares', ShareSpec.fromJson),
+  shares: payload.required('shares', (json, at) {
+    final shares = ShareSpec.fromJson(json, at);
+
+    // Those are of one amount.
+    return shares is AmountShares ? throw at.field('type').invalid() : shares;
+  }),
+);
+
+Command _recordSharedExpense(CommandId id, JsonFields payload) {
+  final payer = payload.required('payer', readEnum(Payer.values));
+  final (:transactionId, :accountId, :expectStatus) = _readOwnSide(payload);
+
+  if (payer == Payer.partner) {
+    if (transactionId != null) throw payload.invalid('transactionId');
+
+    if (accountId != null) throw payload.invalid('accountId');
+  }
+
+  return RecordSharedExpense(
+    id,
+    pairId: payload.required('pairId', readUuid),
+    amount: payload.required('amount', readPositiveAmount),
+    date: payload.required('date', _readDay),
+    payer: payer,
+    shares: payload.required('shares', ShareSpec.fromJson),
+    whatFor: payload.optional('whatFor', _readWhatFor),
+    transactionId: transactionId,
+    accountId: accountId,
+    expectStatus: expectStatus,
+  );
+}
+
+Command _editSharedExpense(CommandId id, JsonFields payload) =>
+    EditSharedExpense(
+      id,
+      expenseId: payload.required('expenseId', readUuid),
+      amount: payload.optional('amount', readPositiveAmount),
+      date: payload.optional('date', _readDay),
+      payer: payload.optional('payer', readEnum(Payer.values)),
+      shares: payload.optional('shares', ShareSpec.fromJson),
+      whatFor: payload.optional('whatFor', _readWhatFor),
+    );
+
+Command _deleteSharedExpense(CommandId id, JsonFields payload) =>
+    DeleteSharedExpense(id, expenseId: payload.required('expenseId', readUuid));
+
+/// It can be empty.
+String _readWhatFor(Object? json, JsonPlace at) =>
+    readString(json, at).trim().isEmpty ? '' : readName(json, at);
+
+Command _recordSettlement(CommandId id, JsonFields payload) {
+  final (:transactionId, :accountId, :expectStatus) = _readOwnSide(payload);
+
+  return RecordSettlement(
+    id,
+    pairId: payload.required('pairId', readUuid),
+    amount: payload.required('amount', readPositiveAmount),
+    date: payload.required('date', _readDay),
+    payer: payload.required('payer', readEnum(Payer.values)),
+    transactionId: transactionId,
+    accountId: accountId,
+    expectStatus: expectStatus,
+  );
+}
+
+Command _editSettlement(CommandId id, JsonFields payload) => EditSettlement(
+  id,
+  settlementId: payload.required('settlementId', readUuid),
+  amount: payload.optional('amount', readPositiveAmount),
+  date: payload.optional('date', _readDay),
+  payer: payload.optional('payer', readEnum(Payer.values)),
+);
+
+Command _deleteSettlement(CommandId id, JsonFields payload) => DeleteSettlement(
+  id,
+  settlementId: payload.required('settlementId', readUuid),
 );
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(

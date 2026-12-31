@@ -7,6 +7,7 @@ import '../slots.dart';
 import '../store/command_store.dart';
 import '../store/pair_store.dart';
 import '../store/scoped_db.dart';
+import '../store/shared_store.dart';
 import 'handler_registry.dart';
 
 class CommandService {
@@ -50,14 +51,53 @@ class CommandService {
         },
         sessionId: ctx.sessionId,
         ip: ctx.ip,
-        partner: switch (command) {
-          InvitePartner(:final login) => (db) => findUserByLogin(db, login),
+        partners: switch (command) {
+          InvitePartner(:final login) => (db) async => [
+            ?(await findUserByLogin(db, login))?.id,
+          ],
           AnswerInvitation(:final pairId) ||
           BreakPair(:final pairId) ||
-          SetDefaultShares(:final pairId) => (db) => findPartner(db, pairId),
+          SetDefaultShares(
+            :final pairId,
+          ) => (db) async => [?(await findPartner(db, pairId))?.id],
+          RecordSharedExpense(:final pairId) ||
+          RecordSettlement(:final pairId) => (db) => _sharing(db, pairId),
+          EditSharedExpense(expenseId: final id) ||
+          DeleteSharedExpense(expenseId: final id) ||
+          EditSettlement(settlementId: final id) ||
+          DeleteSettlement(settlementId: final id) => (db) async => _sharing(
+            db,
+            (await findSharedEntry(db, id))?.pairId,
+          ),
+          // The others change no transaction that is of a ledger.
+          EditTransaction() ||
+          DeleteTransaction() ||
+          Assign() ||
+          Unassign() ||
+          ResolveDuplicate() ||
+          Unmerge() ||
+          ResolveHold() ||
+          RecordDebt() ||
+          RecordExchange() => findLinkedPartners,
           _ => null,
         },
       );
+
+  /// The partner in the ledger [pairId], and those whose ledger follows the
+  /// transactions of the user.
+  static Future<List<UserId>> _sharing(ScopedDb db, String? pairId) async => [
+    if (pairId != null) ?(await findPartner(db, pairId))?.id,
+    ...await findLinkedPartners(db),
+  ];
+
+  /// After a joint payer has deleted a record: the transaction of the user is
+  /// not for it any more.
+  Future<void> settleShared(UserId userId) => _store.transaction(
+    userId,
+    _handlers.settleShared,
+    isCommand: false,
+    ip: null,
+  );
 
   /// What [request] would do as a command. Nothing of it stays (D-10).
   Future<ImportPreview> previewImport(AuthContext ctx, ImportRequest request) =>

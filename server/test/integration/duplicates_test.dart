@@ -839,21 +839,6 @@ void main() {
       );
     });
 
-    test('with what it was for in other records is not cancelled', () async {
-      final hold = await notify(-4500, isHold: true);
-      await server.rows(
-        """UPDATE transactions SET assignment = '{"type": "shared",
-          "expenseId": "${server.random.uuid()}"}'""",
-      );
-
-      await refuses(
-        'resolveHold',
-        {'transactionId': hold, 'decision': 'cancelled'},
-        'invalidPayload',
-        {'field': 'payload.transactionId'},
-      );
-    });
-
     test('is cancelled with what it was for', () async {
       final hold = await notify(-4500, isHold: true);
       await send('assign', {

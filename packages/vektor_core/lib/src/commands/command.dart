@@ -7,6 +7,7 @@ import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
 import '../sharing/share_spec.dart';
+import '../sharing/shares.dart';
 import '../template/template.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
@@ -781,6 +782,121 @@ class SetDefaultShares extends Command {
 
   final String pairId;
   final ShareSpec shares;
+}
+
+/// A purchase of the pair (UC-23). With [transactionId] it is what this
+/// transaction of the user was for, with [accountId] a new one is recorded too:
+/// only of an expense that the user has paid. The other one never sees them.
+class RecordSharedExpense extends Command {
+  const RecordSharedExpense(
+    super.id, {
+    required this.pairId,
+    required this.amount,
+    required this.date,
+    required this.payer,
+    required this.shares,
+    this.whatFor,
+    this.transactionId,
+    this.accountId,
+    this.expectStatus,
+  });
+
+  final String pairId;
+
+  /// Always positive. That of [transactionId], like [date].
+  final Money amount;
+  final LocalDate date;
+  final Payer payer;
+  final ShareSpec shares;
+  final String? whatFor;
+  final String? transactionId;
+  final String? accountId;
+
+  /// As in [Assign], only with [transactionId].
+  final ExpectedStatus? expectStatus;
+}
+
+/// Only what changes is not null: the other one can have changed the rest. The
+/// amount of its transaction stays.
+class EditSharedExpense extends Command {
+  const EditSharedExpense(
+    super.id, {
+    required this.expenseId,
+    this.amount,
+    this.date,
+    this.payer,
+    this.shares,
+    this.whatFor,
+  });
+
+  final String expenseId;
+  final Money? amount;
+  final LocalDate? date;
+  final Payer? payer;
+  final ShareSpec? shares;
+
+  /// An empty one: it is not said any more.
+  final String? whatFor;
+}
+
+/// It stays in the history of the ledger, marked and not counted.
+class DeleteSharedExpense extends Command {
+  const DeleteSharedExpense(super.id, {required this.expenseId});
+
+  final String expenseId;
+}
+
+/// Money that one of the pair gives the other to settle, a part or more of the
+/// balance too. [transactionId] and [accountId] are as in [RecordSharedExpense],
+/// also of money that the user gets.
+class RecordSettlement extends Command {
+  const RecordSettlement(
+    super.id, {
+    required this.pairId,
+    required this.amount,
+    required this.date,
+    required this.payer,
+    this.transactionId,
+    this.accountId,
+    this.expectStatus,
+  });
+
+  final String pairId;
+
+  /// Always positive. That of [transactionId], like [date].
+  final Money amount;
+  final LocalDate date;
+
+  /// Who gives the money.
+  final Payer payer;
+  final String? transactionId;
+  final String? accountId;
+
+  /// As in [Assign], only with [transactionId].
+  final ExpectedStatus? expectStatus;
+}
+
+/// As [EditSharedExpense].
+class EditSettlement extends Command {
+  const EditSettlement(
+    super.id, {
+    required this.settlementId,
+    this.amount,
+    this.date,
+    this.payer,
+  });
+
+  final String settlementId;
+  final Money? amount;
+  final LocalDate? date;
+  final Payer? payer;
+}
+
+/// As [DeleteSharedExpense].
+class DeleteSettlement extends Command {
+  const DeleteSettlement(super.id, {required this.settlementId});
+
+  final String settlementId;
 }
 
 /// A new parsing template, or another content of the one [templateId].

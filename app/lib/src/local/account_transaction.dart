@@ -69,7 +69,8 @@ class AccountTransaction {
       };
 
   /// The rule of `DeleteTransaction`. [purpose] is that of its transfer. A
-  /// shared expense has a record of its own, a payout keeps its inflow.
+  /// payout keeps its inflow. The server also deletes one of a shared ledger, but
+  /// there is no screen yet that says what becomes of its record.
   bool canBeDeleted(Assignment? purpose) => switch (purpose ?? assignment) {
     Payout() || Shared() || Settlement() => false,
     _ => true,

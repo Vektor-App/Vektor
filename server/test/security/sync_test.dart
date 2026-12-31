@@ -193,6 +193,27 @@ Future<List<(Entity, String)>> _addRows(
     INSERT INTO pairs (id, user_a, status, invited_at, currency)
     VALUES ('${ids[Entity.pairs]}', '$user', 'broken', now(), 'EUR')
     ''',
+    '''
+    INSERT INTO shared_expenses (id, pair_id, amount, date, payer, shares)
+    VALUES ('${ids[Entity.sharedExpenses]}', '${ids[Entity.pairs]}', 1,
+      '2026-12-20', 'a', '{"type": "equal"}')
+    ''',
+    '''
+    INSERT INTO settlements (id, pair_id, amount, date, payer)
+    VALUES ('${ids[Entity.settlements]}', '${ids[Entity.pairs]}', 1,
+      '2026-12-19', 'b')
+    ''',
+    '''
+    INSERT INTO shared_history (id, pair_id, record_id, member, at, became)
+    VALUES ('${ids[Entity.sharedHistory]}', '${ids[Entity.pairs]}',
+      '${ids[Entity.settlements]}', 'a', now(), '{"payer": "b"}')
+    ''',
+    '''
+    INSERT INTO shared_links (user_id, record_id, pair_id, transaction_id,
+      amount, date, is_author)
+    VALUES ('$user', '${ids[Entity.sharedExpenses]}', '${ids[Entity.pairs]}',
+      '${ids[Entity.transactions]}', 1, '2026-12-24', true)
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -245,6 +266,12 @@ void main() {
         .$2;
     final debt = foreign.singleWhere((row) => row.$1 == Entity.debtRecords).$2;
     final pair = foreign.singleWhere((row) => row.$1 == Entity.pairs).$2;
+    final expense = foreign
+        .singleWhere((row) => row.$1 == Entity.sharedExpenses)
+        .$2;
+    final settlement = foreign
+        .singleWhere((row) => row.$1 == Entity.settlements)
+        .$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -418,6 +445,25 @@ void main() {
       BreakPair: (id) => BreakPair(id, pairId: pair),
       SetDefaultShares: (id) =>
           SetDefaultShares(id, pairId: pair, shares: const EqualShares()),
+      RecordSharedExpense: (id) => RecordSharedExpense(
+        id,
+        pairId: pair,
+        amount: Money(1, currencies['EUR']!),
+        date: from,
+        payer: Payer.me,
+        shares: const EqualShares(),
+      ),
+      EditSharedExpense: (id) => EditSharedExpense(id, expenseId: expense),
+      DeleteSharedExpense: (id) => DeleteSharedExpense(id, expenseId: expense),
+      RecordSettlement: (id) => RecordSettlement(
+        id,
+        pairId: pair,
+        amount: Money(1, currencies['EUR']!),
+        date: from,
+        payer: Payer.me,
+      ),
+      EditSettlement: (id) => EditSettlement(id, settlementId: settlement),
+      DeleteSettlement: (id) => DeleteSettlement(id, settlementId: settlement),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,
@@ -514,8 +560,9 @@ void main() {
 
       for (final (entity, id) in added) {
         final change = changes.singleWhere((change) => change.id == id);
-        // Its members are not named by their ids, see the test of the pairs.
-        if (entity == Entity.pairs) continue;
+        // Their members are not named as they are stored, see the tests of the
+        // pairs and of the ledgers.
+        if (entity == Entity.pairs || entity == Entity.sharedHistory) continue;
 
         final columns = await server.rows(
           'SELECT column_name::text FROM information_schema.columns '
@@ -546,6 +593,8 @@ void main() {
         ('imports', 'period_to', '2026-12-31'),
         ('debt_records', 'date', '2026-12-22'),
         ('debt_records', 'expected_date', '2027-03-20'),
+        ('shared_expenses', 'date', '2026-12-20'),
+        ('settlements', 'date', '2026-12-19'),
       ]) {
         final change = changes.singleWhere((c) => c.entity == table);
         expect(change.row, containsPair(column, date), reason: table);
@@ -587,12 +636,12 @@ void main() {
   test('test_account_deletion_makes_sign_in_impossible_and_data_gone', () async {
     final server = await AuthHarness.start();
     final tokens = <String, List<String>>{};
-    // A pair belongs to two users, see the test of the pairs.
+    // A pair and its ledger belong to two users, see the tests of them.
     final tables = [
       for (final [table] in await server.rows('''
           SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'
           AND tablename NOT IN ('users', 'login_throttle', 'schema_migrations',
-            'pairs')
+            'pairs', 'shared_expenses', 'settlements', 'shared_history')
           ORDER BY tablename
         '''))
         table! as String,
@@ -650,6 +699,9 @@ void main() {
       {
         'settings',
         'pairs',
+        'shared_expenses',
+        'settlements',
+        'shared_history',
         ...tables.toSet().difference({
           // Of the devices and the sign-ins.
           'sessions',
@@ -659,6 +711,7 @@ void main() {
           'change_log',
           'covered_expenses',
           'dismissed_pairs',
+          'shared_links',
           'unseen_records',
         }),
       },
@@ -718,16 +771,17 @@ void main() {
     await _addRows(server, 'boris', account: _accountB);
     await _addRows(server, 'anna', account: _accountA);
 
-    // Every reference between two tables of user data.
+    // Every reference between two tables of user data. Those to a pair, which is
+    // of two users, are made by `requireMember`.
     final references = await server.rows('''
       SELECT c.conrelid::regclass::text, a.attname, c.confrelid::regclass::text
       FROM pg_constraint c
       JOIN pg_attribute a ON a.attrelid = c.conrelid
         AND a.attnum = ANY(c.conkey) AND a.attname <> 'user_id'
-      WHERE c.contype = 'f' AND c.confrelid <> 'users'::regclass
+      WHERE c.contype = 'f' AND c.confrelid NOT IN ('users'::regclass, 'pairs'::regclass)
       ORDER BY 1, 2
     ''');
-    expect(references, hasLength(42));
+    expect(references, hasLength(43));
 
     for (final [table, column, target] in references) {
       Future<Object?> pointTo(String login) => server.rows('''

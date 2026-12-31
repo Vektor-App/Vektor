@@ -196,6 +196,39 @@ void main() {
     });
   });
 
+  test('keeps the rows of a shared ledger', () async {
+    final db = await openFile();
+    await db.applyBatch(
+      SyncBatch(
+        rev: 3,
+        changes: [
+          for (final entity in [
+            'shared_expenses',
+            'settlements',
+            'shared_history',
+          ])
+            Change(
+              entity: entity,
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna, 'pair_id': _boris},
+            ),
+        ],
+        hasMore: false,
+      ),
+    );
+
+    final tables = <TableInfo<ReplicaTable, ReplicaRow>>[
+      db.sharedExpenses,
+      db.settlements,
+      db.sharedHistory,
+    ];
+
+    for (final table in tables) {
+      expect((await db.select(table).getSingle()).id, _anna);
+    }
+  });
+
   group('outbox', () {
     const refusal = DomainError(DomainErrorCode.invalidPayload, {
       'field': 'payload.timeZone',
@@ -820,6 +853,23 @@ void main() {
 
       await expectUpgraded(db);
       expect(await db.select(db.pairs).get(), isEmpty);
+    });
+
+    test('from the version without the shared ledgers', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE shared_expenses')
+        ..execute('DROP TABLE settlements')
+        ..execute('DROP TABLE shared_history')
+        ..execute('PRAGMA user_version = 21')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      expect(await db.select(db.sharedExpenses).get(), isEmpty);
+      expect(await db.select(db.settlements).get(), isEmpty);
+      expect(await db.select(db.sharedHistory).get(), isEmpty);
     });
 
     test('from the version without the transactions', () async {

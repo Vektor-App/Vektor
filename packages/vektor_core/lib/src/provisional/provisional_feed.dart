@@ -97,6 +97,7 @@ abstract final class ProvisionalFeed {
       payouts: feed.payouts,
       savings: feed.savings,
       debts: feed.debts,
+      shared: feed.shared,
       warnings: [
         for (final warning in feed.warnings)
           if (warning is! Silence ||

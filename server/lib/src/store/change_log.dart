@@ -5,6 +5,7 @@ import '../ids.dart';
 import 'db.dart';
 import 'replica_codec.dart';
 import 'scoped_db.dart';
+import 'shared_store.dart';
 
 export 'package:vektor_core/vektor_core.dart' show ChangeOp;
 
@@ -97,7 +98,10 @@ enum Entity {
     UPDATE exchanges SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
     '''),
-  pairs('pairs', null);
+  pairs('pairs', null),
+  sharedExpenses('shared_expenses', null),
+  settlements('settlements', null),
+  sharedHistory('shared_history', null);
 
   const Entity(this.table, this._setRev);
 
@@ -105,7 +109,7 @@ enum Entity {
   final String table;
 
   /// Stores the rev in the row itself. In `users` it is already there, and a row
-  /// of a pair has none: each member has another one.
+  /// of a pair or of its ledger has none: each member has another one.
   final String? _setRev;
 }
 
@@ -343,11 +347,26 @@ abstract final class ChangeLog {
           ON u.id IN (p.user_a, p.user_b) AND u.id <> $1::uuid
         WHERE $1::uuid IN (p.user_a, p.user_b) AND p.id = ANY($2)
         ''', params),
+      Entity.sharedExpenses => db.query(r'''
+        SELECT e.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
+        FROM shared_expenses e JOIN pairs p ON p.id = e.pair_id
+        WHERE $1::uuid IN (p.user_a, p.user_b) AND e.id = ANY($2)
+        ''', params),
+      Entity.settlements => db.query(r'''
+        SELECT e.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
+        FROM settlements e JOIN pairs p ON p.id = e.pair_id
+        WHERE $1::uuid IN (p.user_a, p.user_b) AND e.id = ANY($2)
+        ''', params),
+      Entity.sharedHistory => db.query(r'''
+        SELECT h.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
+        FROM shared_history h JOIN pairs p ON p.id = h.pair_id
+        WHERE $1::uuid IN (p.user_a, p.user_b) AND h.id = ANY($2)
+        ''', params),
     };
 
     return {
       for (final row in rows.map((row) => row.toColumnMap()))
-        row['id']! as String: ReplicaCodec.encode(entity, row),
+        row['id']! as String: ReplicaCodec.encode(entity, seenByMember(row)),
     };
   }
 }

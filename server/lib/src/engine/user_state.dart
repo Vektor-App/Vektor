@@ -45,6 +45,8 @@ class UserState {
     this.reserveEntries = const [],
     this.savingsEvents = const [],
     this.debts = const [],
+    this.shared = const [],
+    this.hasLedgers = true,
     this.purposesBefore = const {},
     this.decidedSince = const {},
   });
@@ -88,6 +90,13 @@ class UserState {
 
   /// With the people outside the app, also with the archived ones.
   final List<DebtRecord> debts;
+
+  /// What counts in the ledgers with the joint payers.
+  final List<SharedRecord> shared;
+
+  /// Else only the own transactions among [shared] are known, and nobody sees
+  /// the ledgers.
+  final bool hasLedgers;
 
   /// What transactions of an archived account were for when it was archived, by
   /// their ids: of those where the user has said something else since.
@@ -160,6 +169,10 @@ class UserState {
   /// Where they are in [transactions].
   late final Map<String, int> _places = {
     for (final (i, transaction) in transactions.indexed) transaction.id: i,
+  };
+
+  late final Map<String, SharedRecord> _shared = {
+    for (final record in shared) record.id: record,
   };
 
   late final Map<String, SnapshotMoment> _moments = {
@@ -404,6 +417,11 @@ class UserState {
     };
   }
 
+  /// The record that [transaction] is of. Null also for one that the other one
+  /// of the pair has deleted.
+  SharedRecord? sharedOf(Transaction transaction) =>
+      _shared[transaction.assignment?.sharedRecordId];
+
   /// Both sides of a transfer are one deposit.
   List<Deposit> _deposits() {
     final sides = <String, List<Transaction>>{};
@@ -570,6 +588,8 @@ class UserState {
     reserveEntries: reserveEntries,
     savingsEvents: savingsEvents ?? this.savingsEvents,
     debts: debts ?? this.debts,
+    shared: shared,
+    hasLedgers: hasLedgers,
     purposesBefore: purposesBefore ?? this.purposesBefore,
     decidedSince: decidedSince ?? this.decidedSince,
   );
@@ -1136,5 +1156,27 @@ class DebtRecord {
   final LocalDate? expectedDate;
 
   /// Whose money it is. Null for cash, or before the app.
+  final String? transactionId;
+}
+
+/// A shared expense or a settlement (UC-23) that counts.
+class SharedRecord {
+  const SharedRecord({
+    required this.id,
+    required this.pairId,
+    required this.claim,
+    required this.date,
+    this.transactionId,
+  });
+
+  final String id;
+  final String pairId;
+
+  /// How much more the other one owes the user because of it, below zero the
+  /// user owes more.
+  final Money claim;
+  final LocalDate date;
+
+  /// Whose money it is. Null for cash and for what the other one has paid.
   final String? transactionId;
 }

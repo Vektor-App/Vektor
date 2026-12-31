@@ -2130,9 +2130,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get transactionOtherPurpose => 'другое назначение';
-
-  @override
   String get transactionPurposeChanged => 'Назначение изменено';
 
   @override
@@ -7040,7 +7037,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataDeleteText =>
-      'С сервера удалится всё: счета, операции, план, накопления и их история. Резервные копии сервера хранят данные ещё до 15 дней.';
+      'С сервера удалится всё: счета, операции, план, накопления и их история. Общий учёт остаётся у совместных плательщиков, ваше имя в нём сменится на «удалённая учётная запись». Резервные копии сервера хранят данные ещё до 15 дней.';
 
   @override
   String get dataDeleteExport => 'Сначала сохранить данные';
@@ -7744,6 +7741,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get transactionExchange => 'обмен';
+
+  @override
+  String get transactionShared => 'общий расход';
+
+  @override
+  String get transactionSettlement => 'взаиморасчёт';
+
+  @override
+  String get sharesMismatch => 'Доли не складываются в сумму';
+
+  @override
+  String get pairBroken => 'Связь с совместным плательщиком разорвана';
+
+  @override
+  String get pairBrokenText => 'Общий учёт можно только смотреть.';
 
   @override
   String exchangeTo(String account) {

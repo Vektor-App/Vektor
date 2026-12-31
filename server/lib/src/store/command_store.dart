@@ -3,7 +3,6 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../ids.dart';
 import 'db.dart';
-import 'pair_store.dart';
 import 'rev_notifier.dart';
 import 'scoped_db.dart';
 
@@ -14,11 +13,12 @@ class CommandStore {
   final RevNotifier _revs;
 
   /// Runs [run] under the lock of the user and, after the commit, reports the
-  /// new revs. With a [partner], whose data changes too, under both locks.
+  /// new revs. With [partners], whose data changes too, under all their locks.
   Future<T> transaction<T>(
     UserId userId,
     Future<T> Function(ScopedDb db) run, {
-    Future<OtherUser?> Function(ScopedDb db)? partner,
+    Future<List<UserId>> Function(ScopedDb db)? partners,
+    bool isCommand = true,
     SessionId? sessionId,
     required String? ip,
   }) async {
@@ -30,10 +30,8 @@ class CommandStore {
 
         return (await run(db), db.revs);
       },
-      isCommand: true,
-      others: partner == null
-          ? null
-          : (tx) async => [?(await partner(scope(tx)))?.id],
+      isCommand: isCommand,
+      others: partners == null ? null : (tx) => partners(scope(tx)),
     );
     revs.forEach(_revs.bump);
 

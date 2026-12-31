@@ -79,6 +79,12 @@ class RefusalBlock extends StatelessWidget {
         },
         texts.moduleOffText,
       ),
+      DomainErrorCode.sharesMismatch => (Tone.bad, texts.sharesMismatch, null),
+      DomainErrorCode.pairBroken => (
+        Tone.bad,
+        texts.pairBroken,
+        texts.pairBrokenText,
+      ),
       _ => (Tone.bad, texts.requestRefused, unavailableText),
     };
 

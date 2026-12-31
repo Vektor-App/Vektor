@@ -171,7 +171,9 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - formula: balance at the start of the period + labelled inflows − balance at the end of the period − labelled outflows + my shares in shared expenses paid by a joint payer;
      - the balance at the start of the period is the calculated balance (the general rule "Account balance") at the start of the actual date of the payout that opened the period, before its credit. For the initial period — the balances entered during setup (General rules, "Initial period"). The balance at the end is the same at the start of the actual date of the next payout (for the current period — the current balance). The payout itself is among the labelled inflows;
      - labelled inflows — everything reviewed as a payout, other income, a transfer from own account, an exchange from the second currency, receiving on a debt, a received settlement;
-     - labelled outflows — large expenses, payments of mandatory payments, expenses for events, transfers to own accounts (including to savings pots and the emergency cushion), an exchange into the second currency, lending on a debt, a sent settlement, a joint payer's share in a shared expense that I paid;
+     - labelled outflows — large expenses, payments of mandatory payments, expenses for events, transfers to own accounts (including to savings pots and the emergency cushion), an exchange into the second currency, lending on a debt, a sent settlement, a joint payer's share in a shared expense that I paid from an everyday account in the primary currency;
+     - the joint payer's share is at most the transaction it was paid with, also when the record has a larger amount: my own share is never below 0;
+     - a share is counted by the day of the transaction it was paid with; without a transaction in the app, or when the joint payer paid, by the day of the record;
      - unlabelled small inflows (refunds, cashback) reduce everyday spending;
      - transfers between two everyday accounts in the primary currency cancel each other out and do not affect the result;
      - a merged transfer between own accounts is labelled automatically (the "Contribution deposited" rule, item 3), so it does not count as everyday spending even if it is below the threshold.
@@ -605,15 +607,22 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - each of the pair's spending is counted as only their share, it is part of their actual everyday spending of the period (UC-4);
      - the other's share is not an expense or income of the payer, but a claim in the pair's shared balance: the other owes it to the payer;
      - one expense is counted once.
+     - My share of what the joint payer paid lowers no balance of mine, so it does not change "can spend"; it does when we settle.
   3. The record is shared immediately: visible to both after synchronization, confirmation by the second is not required.
   4. The pair's shared balance shows who owes whom how much. It is not part of "can spend" and the forecast.
-  5. Settlement: a transfer between them is recorded as "settlement" and reduces the balance. For each, the transfer in their records is neither an expense nor income, but a settlement.
+  5. Settlement: a transfer between them is recorded as "settlement" and reduces the balance. For each, the transfer in their records is neither an expense nor income, but a settlement. When the other one has recorded it first, I say of my own transaction that it is this settlement, instead of recording it again; the same for a shared expense of mine that the other one has recorded. The amounts may differ, for example by a fee: the record stays as it is.
   6. The pair's default shares (equal or in percent) are set on the ledger's page by either of the two. Shares remembered at the moment of the expense do not change later when the default shares change.
 - **Alternative / error:**
   - A pair with no records yet — "no shared expenses yet", balance 0.
   - The sum of shares does not equal the expense amount — saving is impossible.
   - Editing or deleting a record — allowed to either of the pair. Every edit is saved in the record's history: who, when, "was → became". Both see the history. A deleted record stays in the ledger marked "deleted" and is not counted.
   - Editing or deleting a record from the ledger does not change the amount of the transaction linked to it. After deletion the transaction stays and loses its assignment: one at or above the large-transaction threshold returns to the "review" queue, a smaller one is everyday spending. The same holds for a debt record deleted from the counterparty's page (UC-20).
+  - The other one deletes the record, or corrects who paid, of my transaction: nobody but me changes my transactions, so mine loses its assignment by the same rule when my app synchronizes next.
+  - The joint payer records, edits or deletes something with a day in my closed period — the period, its snapshot, the reserve, "can spend" and the current period stay as they are. Only the hint of UC-4 follows, it is computed when it is shown.
+  - Both edit a record at once — the last value of each field counts, both edits are in the history. An edit of a record that the other one has just deleted is refused.
+  - My transaction turns out to be a duplicate (UC-18) — the record goes over to the transaction that came first. When that one is for something else already, the record stays in the ledger without a transaction. When both are shared with the same joint payer, the later record is deleted from the ledger. When the two are taken apart, the record goes back to its transaction; one that was deleted stays so, and its transaction waits in the "review" queue.
+  - The shares are in amounts and the amount of my transaction changes — the change is mine alone, the joint payer's part stays; an amount below that part is refused.
+  - The link is broken — the ledger is read-only for both. My transaction can still be edited and deleted, its record stays as it was; what it was for cannot be changed.
   - One record from two devices at the same time — one is saved.
 - **Result:** a shared balance without double counting.
 
@@ -624,7 +633,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Alternative / error:**
   - Turning off a module that has data — the data is not deleted but hidden from this user's interface and calculations. Turning it on returns everything as it was.
   - Turning off "Debts" when transactions were a debt or a repayment — they stay in the history as they were said: they are neither spending nor income and do not wait in the review. They can be corrected and deleted, with their debt; what they were for can be changed after the module is on again.
-  - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on.
+  - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on. Until then an own transaction that is a shared expense is still counted with the own share alone, and the shares of what the joint payer paid are not counted. It can be corrected and deleted, with its record; what it was for can be changed after the module is on again.
   - An invitation comes while "Shared expenses" is off — it is not hidden: "More" has a counter and says to turn the module on, and the settings say beside the switch who invites and that the module has to be turned on to answer. When it is on, the settings have "Answer", which opens the joint payers.
   - Turning off "Second currency" — second-currency accounts are hidden, their notifications continue to be recorded.
 - **Result:** the interface contains only what this user needs.
@@ -666,8 +675,8 @@ How we will know it worked (checked manually by the user after 3 periods of real
      | "For people / unexpected", current period | The consumption of the line and the reserve of this period is recalculated: first the line, then the reserve (UC-5) |
      | "For people / unexpected", closed period | The period snapshot does not change. The reserve changes now by the difference in the covered part: when the expense is reduced or deleted it grows by the part that was covered by the line or the reserve; when increased it decreases by the addition, but not below 0. The change is remembered in the reserve history as "was → became" |
      | Debt or repayment | The counterparty's balance is recalculated |
-     | Shared expense | The record in the pair's ledger is changed or deleted, the joint payer sees this in the record's history (UC-23) |
-     | Settlement | The settlement in the pair's ledger is changed or deleted, the shared balance is recalculated, the joint payer sees the change in the history |
+     | Shared expense | The record in the pair's ledger is changed or deleted, the joint payer sees this in the record's history (UC-23). A record that the joint payer has made, or one of a broken link, stays as it is |
+     | Settlement | The settlement in the pair's ledger is changed or deleted, the shared balance is recalculated, the joint payer sees the change in the history; the same exceptions as of a shared expense |
      | Hold (not posted) | Deletion = "cancelled by the bank" (UC-18): the hold stops reducing the available balance. If the hold is already assigned, its assignment is removed by this table |
      | Exchange | Deleting or editing either side requires confirming both amounts again. The rate is recalculated and remembered as "was → became" |
 

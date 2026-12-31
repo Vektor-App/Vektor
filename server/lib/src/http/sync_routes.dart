@@ -11,13 +11,21 @@ import '../log.dart';
 import '../store/change_log.dart';
 import '../store/rev_notifier.dart';
 import '../store/scoped_db.dart';
+import '../store/shared_store.dart';
 import '../store/sync_store.dart';
 import 'json_response.dart';
 
 class SyncRoutes {
-  SyncRoutes(this._store, this._revs, this._clock, this._log);
+  SyncRoutes(
+    this._store,
+    this._settleShared,
+    this._revs,
+    this._clock,
+    this._log,
+  );
 
   final SyncStore _store;
+  final Future<void> Function(UserId userId) _settleShared;
   final RevNotifier _revs;
   final Clock _clock;
   final Log _log;
@@ -70,8 +78,24 @@ class SyncRoutes {
     }
   }
 
-  /// The changes and the feed are from one state of the database.
+  /// The changes and the feed are from one state of the database. What a joint
+  /// payer has deleted changes the transactions of the user only now: nobody
+  /// writes those of another one.
   Future<SyncBatch> _read(
+    AuthContext auth,
+    int since, {
+    required bool hasFeed,
+  }) async {
+    while (true) {
+      final batch = await _tryRead(auth, since, hasFeed: hasFeed);
+      if (batch != null) return batch;
+
+      await _settleShared(auth.userId);
+    }
+  }
+
+  /// Null while a joint payer has undone what a transaction was for.
+  Future<SyncBatch?> _tryRead(
     AuthContext auth,
     int since, {
     required bool hasFeed,
@@ -80,6 +104,8 @@ class SyncRoutes {
     if (!await db.isSessionOpen(auth.sessionId)) {
       throw const SessionTerminated();
     }
+
+    if ((await findUndoneLinks(db)).isNotEmpty) return null;
 
     final page = await ChangeLog.since(db, since, maxSyncChanges);
     if (!hasFeed || page.hasMore) return page;

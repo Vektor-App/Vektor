@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../ledger/assignment_service.dart';
 import '../ledger/ingestor.dart';
 import '../ledger/reserve_corrector.dart';
+import '../ledger/shared_ledger.dart';
 import '../store/debt_store.dart';
 import '../store/exchange_store.dart';
 import '../store/scoped_db.dart';
@@ -36,6 +37,7 @@ class HandlerRegistry {
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
       _sharing = SharingHandler(clock, random),
+      _shared = _Resolving(SharingHandler(clock, random), clock, random),
       _templates = TemplatesHandler(clock, random);
 
   final CommandHandler _accounts;
@@ -49,11 +51,16 @@ class HandlerRegistry {
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
   final SharingHandler _sharing;
+  final _Resolving _shared;
   final TemplatesHandler _templates;
   final LedgerHandler _statements;
 
   Future<ImportPreview> previewImport(ScopedDb db, ImportRequest request) =>
       _statements.previewImport(db, request);
+
+  /// What follows from a record that a joint payer has deleted, or has turned
+  /// round: as after a command of the user.
+  Future<void> settleShared(ScopedDb db) => _shared.resolve(db);
 
   CommandHandler of(Command command) => switch (command) {
     UpdateSettings() => _settings,
@@ -70,6 +77,12 @@ class HandlerRegistry {
     AnswerInvitation() ||
     BreakPair() ||
     SetDefaultShares() => _sharing,
+    RecordSharedExpense() ||
+    EditSharedExpense() ||
+    DeleteSharedExpense() ||
+    RecordSettlement() ||
+    EditSettlement() ||
+    DeleteSettlement() => _shared,
     CreateAccount() ||
     ArchiveAccount() ||
     DeleteAccount() ||
@@ -107,28 +120,37 @@ class HandlerRegistry {
 }
 
 /// What these commands change can change what is unknown of a balance, what
-/// closed periods have taken from the reserve, the debts and the exchanges.
+/// closed periods have taken from the reserve, the debts, the exchanges and the
+/// common ledgers.
 class _Resolving implements CommandHandler {
   _Resolving(this._handler, this._clock, RandomSource random)
     : _assignments = AssignmentService(_clock, random),
       _ingestor = Ingestor(_clock, random),
-      _reserve = ReserveCorrector(_clock, random);
+      _reserve = ReserveCorrector(_clock, random),
+      _sharedLedger = SharedLedger(_clock, random);
 
   final CommandHandler _handler;
   final Clock _clock;
   final AssignmentService _assignments;
   final Ingestor _ingestor;
   final ReserveCorrector _reserve;
+  final SharedLedger _sharedLedger;
 
   @override
   Future<Object?> handle(ScopedDb db, Command command) async {
     final result = await _handler.handle(db, command);
+    await resolve(db);
+
+    return result;
+  }
+
+  Future<void> resolve(ScopedDb db) async {
+    await _sharedLedger.settle(db);
     await _assignments.leaveExchanges(db);
     await _ingestor.resolveUnknown(db);
     await followTransactions(db);
     await followExchanges(db, at: _clock.now());
+    await _sharedLedger.follow(db);
     await _reserve.correct(db);
-
-    return result;
   }
 }

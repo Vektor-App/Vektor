@@ -136,6 +136,36 @@ void main() {
     expect(find.byType(TransactionLine), findsNWidgets(3));
   });
 
+  testApp('what is of a shared ledger says so, and is not changed here', (
+    tester,
+    app,
+  ) async {
+    final (:card, cash: _, savings: _) = await openFeed(app);
+    const id = '3f2504e0-4f89-41d3-9a0c-0305e82c33ff';
+    app.server
+      ..addTransaction(
+        card,
+        -24000,
+        columns: {'kind': 'large', 'assignment': const Shared(id).toJson()},
+      )
+      ..addTransaction(
+        card,
+        5000,
+        columns: {'assignment': const Settlement(id).toJson()},
+      )
+      ..change();
+    await openHistory(app);
+    await app.waitFor(find.byType(TransactionLine));
+
+    expect(find.textContaining('settlement'), findsOneWidget);
+    await app.tap(find.textContaining('shared expense'));
+    await app.waitFor(find.byType(TransactionScreen));
+
+    expect(find.textContaining('shared expense'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+  });
+
   testApp('an account without transactions offers the first one', (
     tester,
     app,

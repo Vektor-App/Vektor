@@ -250,6 +250,34 @@ abstract final class ReplicaCodec {
       'currency',
       'default_shares',
     ],
+    // As the reader sees them. Never that they are of a transaction.
+    Entity.sharedExpenses => const [
+      'id',
+      'pair_id',
+      'amount',
+      'date',
+      'payer',
+      'shares',
+      'what_for',
+      'deleted',
+    ],
+    Entity.settlements => const [
+      'id',
+      'pair_id',
+      'amount',
+      'date',
+      'payer',
+      'deleted',
+    ],
+    Entity.sharedHistory => const [
+      'id',
+      'pair_id',
+      'record_id',
+      'is_own',
+      'at',
+      'was',
+      'became',
+    ],
   };
 
   static const _dates = {

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
+import '../../local/pair.dart';
 import '../../local/settings.dart';
 import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
@@ -19,6 +21,7 @@ import '../entry.dart';
 import '../exchange/exchange_form_screen.dart';
 import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
+import '../pairs/pairs_screen.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
 import '../templates/templates_screen.dart';
@@ -150,6 +153,18 @@ class MoreSection extends StatelessWidget {
     return sums.isEmpty ? null : sums.join(', ');
   }
 
+  /// An invitation first: it waits for an answer.
+  static String? _pairsText(AppLocalizations texts, List<Pair> pairs) {
+    final received = pairs.where((pair) => pair.isReceived).length;
+    final active = pairs.where((pair) => pair.status == PairStatus.active);
+
+    return received > 0
+        ? texts.pairsWaiting(received)
+        : active.isEmpty
+        ? null
+        : texts.pairsCount(active.length);
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
@@ -225,6 +240,25 @@ class MoreSection extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => ExchangeFormScreen(
+                        data: session.data,
+                        timeZone: settings.timeZone!,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (settings.hasSharedExpenses)
+            AppCard(
+              hasRows: true,
+              child: StreamBuilder(
+                stream: session.data.pairs,
+                builder: (context, pairs) => Entry(
+                  title: texts.sharedExpenses,
+                  text: _pairsText(texts, pairs.data ?? const []),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PairsScreen(
                         data: session.data,
                         timeZone: settings.timeZone!,
                       ),

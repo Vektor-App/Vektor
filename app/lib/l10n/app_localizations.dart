@@ -768,7 +768,7 @@ abstract class AppLocalizations {
   /// No description provided for @mainCurrencyRefused.
   ///
   /// In en, this message translates to:
-  /// **'There is already an account, so the main currency stays as it was.'**
+  /// **'There is already an account or a joint payer, so the main currency stays as it was.'**
   String get mainCurrencyRefused;
 
   /// No description provided for @mainCurrencyLocked.
@@ -12180,7 +12180,7 @@ abstract class AppLocalizations {
   /// No description provided for @modulesOffText.
   ///
   /// In en, this message translates to:
-  /// **'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.'**
+  /// **'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on. Your joint payers keep the shared ledger.'**
   String get modulesOffText;
 
   /// No description provided for @moduleOff.
@@ -12638,6 +12638,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose the other side or “Not recorded yet”.'**
   String get exchangeSideMissing;
+
+  /// No description provided for @sharedExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared expenses'**
+  String get sharedExpenses;
+
+  /// No description provided for @modulesSharedText.
+  ///
+  /// In en, this message translates to:
+  /// **'A common ledger with another user'**
+  String get modulesSharedText;
+
+  /// No description provided for @pairsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Joint payers on your server'**
+  String get pairsText;
+
+  /// No description provided for @pairsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No joint payers yet'**
+  String get pairsEmpty;
+
+  /// No description provided for @pairsEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Both of you use the app on the same server. Only the shared ledger is visible to the other.'**
+  String get pairsEmptyText;
+
+  /// No description provided for @pairsInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get pairsInvite;
+
+  /// No description provided for @pairsInviteLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Login of the other person'**
+  String get pairsInviteLogin;
+
+  /// No description provided for @pairsInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On the same server, with the same main currency. The other person sees the invitation when “Shared expenses” is on in their settings.'**
+  String get pairsInviteHint;
+
+  /// No description provided for @pairsInviteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the invitation'**
+  String get pairsInviteSend;
+
+  /// No description provided for @pairsInviteSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation is sent'**
+  String get pairsInviteSent;
+
+  /// No description provided for @pairsUserNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'User not found'**
+  String get pairsUserNotFound;
+
+  /// No description provided for @pairsSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your own login'**
+  String get pairsSelf;
+
+  /// No description provided for @pairsLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'You already keep shared expenses with {login}'**
+  String pairsLinked(String login);
+
+  /// No description provided for @pairsAlreadyInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'{login} has invited you already: go back and accept it'**
+  String pairsAlreadyInvited(String login);
+
+  /// No description provided for @pairsOtherCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Only accounts with the same primary currency can be linked'**
+  String get pairsOtherCurrency;
+
+  /// No description provided for @pairsReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'{login} invites you to keep shared expenses'**
+  String pairsReceived(String login);
+
+  /// No description provided for @pairsReceivedText.
+  ///
+  /// In en, this message translates to:
+  /// **'{login} will see only the shared ledger, nothing else.'**
+  String pairsReceivedText(String login);
+
+  /// No description provided for @pairsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get pairsAccept;
+
+  /// No description provided for @pairsDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get pairsDecline;
+
+  /// No description provided for @pairsAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'You keep shared expenses with {login} now'**
+  String pairsAccepted(String login);
+
+  /// No description provided for @pairsDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation is declined'**
+  String get pairsDeclined;
+
+  /// No description provided for @pairsAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation does not wait for an answer any more'**
+  String get pairsAnswered;
+
+  /// No description provided for @pairsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'you are linked'**
+  String get pairsActive;
+
+  /// No description provided for @pairsBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'the link is broken'**
+  String get pairsBroken;
+
+  /// No description provided for @pairsDeletedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted account'**
+  String get pairsDeletedAccount;
+
+  /// No description provided for @pairsSentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'invitation sent on {day}'**
+  String pairsSentOn(String day);
+
+  /// No description provided for @pairsDeclinedMark.
+  ///
+  /// In en, this message translates to:
+  /// **'declined'**
+  String get pairsDeclinedMark;
+
+  /// No description provided for @pairsInviteAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite again'**
+  String get pairsInviteAgain;
+
+  /// No description provided for @pairsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 invitation waits for your answer} other{{count} invitations wait for your answer}}'**
+  String pairsWaiting(int count);
+
+  /// No description provided for @pairsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 joint payer} other{{count} joint payers}}'**
+  String pairsCount(int count);
 }
 
 class _AppLocalizationsDelegate

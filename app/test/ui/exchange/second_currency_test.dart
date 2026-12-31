@@ -354,7 +354,7 @@ void main() {
       await app.settle();
     }
 
-    Finder switchOf(WidgetTester tester) => find.byType(Switch).last;
+    Finder switchOf(WidgetTester tester) => find.byType(Switch).at(1);
 
     testApp('S-3c: turning the module on asks for the currency first', (
       tester,

@@ -206,7 +206,7 @@
   "mainCurrency": "Main currency",
   "mainCurrencyHint": "The plan and the forecast are counted in it. It cannot be changed after the first account.",
   "mainCurrencyFixed": "there is already an account",
-  "mainCurrencyRefused": "There is already an account, so the main currency stays as it was.",
+  "mainCurrencyRefused": "There is already an account or a joint payer, so the main currency stays as it was.",
   "mainCurrencyLocked": "It cannot be changed: there is already an account.",
   "mainCurrencyMissing": "Choose the main currency.",
   "timeZone": "Time zone",
@@ -5342,7 +5342,7 @@
   },
   "modules": "Modules",
   "modulesDebtsText": "Who owes whom, with people outside the app",
-  "modulesOffText": "A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.",
+  "modulesOffText": "A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on. Your joint payers keep the shared ledger.",
   "moduleOff": "The module “{module}” is off",
   "@moduleOff": {
     "placeholders": {
@@ -5484,5 +5484,91 @@
   "exchangeSideTaken": "The other side already has another purpose",
   "exchangeSideTakenText": "Another device was first. Choose another transaction or “Not recorded yet”.",
   "exchangeSideTakenAlone": "Another device was first. If the right one is not here yet, choose “Not recorded yet”.",
-  "exchangeSideMissing": "Choose the other side or “Not recorded yet”."
+  "exchangeSideMissing": "Choose the other side or “Not recorded yet”.",
+  "sharedExpenses": "Shared expenses",
+  "modulesSharedText": "A common ledger with another user",
+  "pairsText": "Joint payers on your server",
+  "pairsEmpty": "No joint payers yet",
+  "pairsEmptyText": "Both of you use the app on the same server. Only the shared ledger is visible to the other.",
+  "pairsInvite": "Invite",
+  "pairsInviteLogin": "Login of the other person",
+  "pairsInviteHint": "On the same server, with the same main currency. The other person sees the invitation when “Shared expenses” is on in their settings.",
+  "pairsInviteSend": "Send the invitation",
+  "pairsInviteSent": "The invitation is sent",
+  "pairsUserNotFound": "User not found",
+  "pairsSelf": "This is your own login",
+  "pairsLinked": "You already keep shared expenses with {login}",
+  "@pairsLinked": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsAlreadyInvited": "{login} has invited you already: go back and accept it",
+  "@pairsAlreadyInvited": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsOtherCurrency": "Only accounts with the same primary currency can be linked",
+  "pairsReceived": "{login} invites you to keep shared expenses",
+  "@pairsReceived": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsReceivedText": "{login} will see only the shared ledger, nothing else.",
+  "@pairsReceivedText": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsAccept": "Accept",
+  "pairsDecline": "Decline",
+  "pairsAccepted": "You keep shared expenses with {login} now",
+  "@pairsAccepted": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsDeclined": "The invitation is declined",
+  "pairsAnswered": "This invitation does not wait for an answer any more",
+  "pairsActive": "you are linked",
+  "pairsBroken": "the link is broken",
+  "pairsDeletedAccount": "Deleted account",
+  "pairsSentOn": "invitation sent on {day}",
+  "@pairsSentOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsDeclinedMark": "declined",
+  "pairsInviteAgain": "Invite again",
+  "pairsWaiting": "{count, plural, =1{1 invitation waits for your answer} other{{count} invitations wait for your answer}}",
+  "@pairsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pairsCount": "{count, plural, =1{1 joint payer} other{{count} joint payers}}",
+  "@pairsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -420,7 +420,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mainCurrencyRefused =>
-      'Уже есть счёт, поэтому основная валюта остаётся прежней.';
+      'Уже есть счёт или совместный плательщик, поэтому основная валюта остаётся прежней.';
 
   @override
   String get mainCurrencyLocked => 'Её не изменить: уже есть счёт.';
@@ -7571,7 +7571,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'Выключенный модуль скрывает свои данные, но не удаляет их. Долги при этом не входят в «можно потратить» и прогноз. Вторая валюта в них не входит, даже когда включена.';
+      'Выключенный модуль скрывает свои данные, но не удаляет их. Долги при этом не входят в «можно потратить» и прогноз. Вторая валюта в них не входит, даже когда включена. У совместных плательщиков общий учёт остаётся.';
 
   @override
   String moduleOff(String module) {
@@ -7843,4 +7843,129 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get exchangeSideMissing =>
       'Выберите вторую сторону или «Ещё не записана».';
+
+  @override
+  String get sharedExpenses => 'Общие расходы';
+
+  @override
+  String get modulesSharedText => 'Общий учёт с другим человеком';
+
+  @override
+  String get pairsText => 'Совместные плательщики на вашем сервере';
+
+  @override
+  String get pairsEmpty => 'Совместных плательщиков пока нет';
+
+  @override
+  String get pairsEmptyText =>
+      'Вы оба пользуетесь приложением на одном сервере. Другому виден только общий учёт.';
+
+  @override
+  String get pairsInvite => 'Пригласить';
+
+  @override
+  String get pairsInviteLogin => 'Логин другого человека';
+
+  @override
+  String get pairsInviteHint =>
+      'На том же сервере, с той же основной валютой. Другой человек увидит приглашение, когда включит «Общие расходы» в своих настройках.';
+
+  @override
+  String get pairsInviteSend => 'Отправить приглашение';
+
+  @override
+  String get pairsInviteSent => 'Приглашение отправлено';
+
+  @override
+  String get pairsUserNotFound => 'Пользователь не найден';
+
+  @override
+  String get pairsSelf => 'Это ваш собственный логин';
+
+  @override
+  String pairsLinked(String login) {
+    return 'Вы уже ведёте общие расходы с $login';
+  }
+
+  @override
+  String pairsAlreadyInvited(String login) {
+    return '$login уже приглашает вас: вернитесь и примите приглашение';
+  }
+
+  @override
+  String get pairsOtherCurrency =>
+      'Связать можно только учётные записи с одинаковой основной валютой';
+
+  @override
+  String pairsReceived(String login) {
+    return '$login приглашает вас вести общие расходы';
+  }
+
+  @override
+  String pairsReceivedText(String login) {
+    return '$login увидит только общий учёт, больше ничего.';
+  }
+
+  @override
+  String get pairsAccept => 'Принять';
+
+  @override
+  String get pairsDecline => 'Отклонить';
+
+  @override
+  String pairsAccepted(String login) {
+    return 'Теперь вы ведёте общие расходы с $login';
+  }
+
+  @override
+  String get pairsDeclined => 'Приглашение отклонено';
+
+  @override
+  String get pairsAnswered => 'Это приглашение больше не ждёт ответа';
+
+  @override
+  String get pairsActive => 'вы связаны';
+
+  @override
+  String get pairsBroken => 'связь разорвана';
+
+  @override
+  String get pairsDeletedAccount => 'Удалённая учётная запись';
+
+  @override
+  String pairsSentOn(String day) {
+    return 'приглашение отправлено $day';
+  }
+
+  @override
+  String get pairsDeclinedMark => 'отклонено';
+
+  @override
+  String get pairsInviteAgain => 'Пригласить снова';
+
+  @override
+  String pairsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count приглашения ждут ответа',
+      many: '$count приглашений ждут ответа',
+      few: '$count приглашения ждут ответа',
+      one: '$count приглашение ждёт ответа',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pairsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count совместного плательщика',
+      many: '$count совместных плательщиков',
+      few: '$count совместных плательщика',
+      one: '$count совместный плательщик',
+    );
+    return '$_temp0';
+  }
 }

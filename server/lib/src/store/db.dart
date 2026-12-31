@@ -36,17 +36,29 @@ class Db {
   /// connection for the ones that wait: the lock would keep one for each. Only
   /// so many commands wait. A sign-in, a change of the password and the end of a
   /// session always do, so nobody with a token can keep the user out.
+  ///
+  /// With [others], whose data changes too, under their locks as well. Always in
+  /// the order of the ids: two of them cannot wait for each other.
   Future<T> transactionOf<T>(
     UserId user,
     Future<T> Function(Tx tx) run, {
     required bool isCommand,
+    Future<List<UserId>> Function(Tx tx)? others,
   }) async {
     final turns = _turns[user] ??= Slots(1, maxWaiting: maxWaitingCommands);
 
     try {
       return await turns.run(
         () => transaction((tx) async {
-          await lockUser(tx, user);
+          final ids = {
+            user.value,
+            for (final id in await others?.call(tx) ?? const <UserId>[])
+              id.value,
+          };
+
+          for (final id in ids.toList()..sort()) {
+            await lockUser(tx, UserId(id));
+          }
 
           return run(tx);
         }),

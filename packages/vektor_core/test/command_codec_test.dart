@@ -147,6 +147,9 @@ Map<String, Object?> _exchange([Map<String, Object?> changes = const {}]) =>
       ...changes,
     });
 
+Map<String, Object?> _shares(Object? shares) =>
+    _command('setDefaultShares', {'pairId': _id, 'shares': shares});
+
 void main() {
   test('CommandCodec decodes what it encodes', () {
     for (final json in [
@@ -169,6 +172,12 @@ void main() {
       _command('saveCounterparty', {'counterpartyId': _id, 'name': 'Robin'}),
       _command('archiveCounterparty', {'counterpartyId': _id}),
       _command('deleteCounterparty', {'counterpartyId': _id}),
+      _command('invitePartner', {'login': 'boris'}),
+      for (final accept in [true, false])
+        _command('answerInvitation', {'pairId': _id, 'accept': accept}),
+      _command('breakPair', {'pairId': _id}),
+      _shares({'type': 'equal'}),
+      for (final own in [0, 60, 100]) _shares({'type': 'percent', 'own': own}),
       _debt(),
       for (final kind in ['borrowed', 'returnedToMe', 'returnedByMe'])
         _debt({'kind': kind, 'expectedDate': '2027-03-20'}),
@@ -803,6 +812,14 @@ void main() {
         'payload.accountId',
       ),
       (_command('saveCounterparty', {'name': ' '}), 'payload.name'),
+      (_command('invitePartner', {'login': ' '}), 'payload.login'),
+      (_command('answerInvitation', {'pairId': _id}), 'payload.accept'),
+      (_command('breakPair', {}), 'payload.pairId'),
+      (_shares(null), 'payload.shares'),
+      (_shares({'type': 'thirds'}), 'payload.shares.type'),
+      (_shares({'type': 'equal', 'own': 50}), 'payload.shares.own'),
+      for (final own in [-1, 101, 33.3, null])
+        (_shares({'type': 'percent', 'own': own}), 'payload.shares.own'),
       (_debt({'amount': _money(0)}), 'payload.amount'),
       (_debt({'amount': _money(-1)}), 'payload.amount'),
       (_debt({'kind': 'repayment'}), 'payload.kind'),

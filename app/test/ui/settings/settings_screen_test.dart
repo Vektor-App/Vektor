@@ -194,7 +194,7 @@ void main() {
 
     await app.waitFor(
       find.text(
-        'There is already an account, so the main currency stays as it was.',
+        'There is already an account or a joint payer, so the main currency stays as it was.',
       ),
     );
     expect(find.text('30000'), findsOneWidget);
@@ -490,6 +490,22 @@ void main() {
     expect(find.byType(MainScreen), findsOneWidget);
   });
 
+  testApp('S-3: the shared expenses are turned on with one press', (
+    tester,
+    app,
+  ) async {
+    await openSettings(app);
+
+    await app.tap(find.text('Shared expenses'));
+    await app.waitUntil(
+      () => tester.widget<Switch>(find.byType(Switch).last).value,
+    );
+
+    expect(app.server.applied.single['payload'], {
+      'module': {'name': 'sharedExpenses', 'isOn': true},
+    });
+  });
+
   testApp('a module is turned on and off with one press', (tester, app) async {
     app.server.settings['modules'] = ['scenarios'];
     await openSettings(app);
@@ -500,7 +516,8 @@ void main() {
       find.text(
         'A module that is off hides its data and does not delete it. '
         'Debts are not in “can spend” and the forecast then. '
-        'The second currency is never in them, even when it is on.',
+        'The second currency is never in them, even when it is on. '
+        'Your joint payers keep the shared ledger.',
       ),
       findsOneWidget,
     );

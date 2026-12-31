@@ -587,8 +587,11 @@ How we will know it worked (checked manually by the user after 3 periods of real
   - Login not found — "user not found".
   - An invitation to oneself or to someone with whom there is already a link — rejected with a message, the invitation is not created.
   - The accounts' primary currencies differ — the invitation is rejected with the message "only accounts with the same primary currency can be linked".
-  - The invitation declined — the sender sees "declined".
-  - Breaking the link by either side — new shared expenses in this pair are impossible, the history and final balance stay visible to both, read-only.
+  - The other one has already sent an invitation to the user — the user is told to answer it, nothing is accepted by itself.
+  - The invitation declined — the sender sees "declined" and can invite again.
+  - The joint payer has the module off — the invitation waits and is there as soon as they turn it on. The form of the invitation says so.
+  - Another device of the invited one was first: the same answer changes nothing, another one says that the invitation does not wait any more.
+  - Breaking the link by either side — new shared expenses in this pair are impossible, the history and final balance stay visible to both, read-only. The two can be linked again, with a new ledger.
 - **Result:** two accounts are linked only by the shared ledger of this pair.
 
 ### UC-23. Shared expenses: recording and settlement (module)

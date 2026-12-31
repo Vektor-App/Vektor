@@ -16,6 +16,7 @@ import 'imported_file.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
 import 'original_notification.dart';
+import 'pair.dart';
 import 'period.dart';
 import 'plan_row.dart';
 import 'reserve_entry.dart';
@@ -294,6 +295,20 @@ class UserData {
             final byDay = b.date.compareTo(a.date);
 
             return byDay == 0 ? b.id.compareTo(a.id) : byDay;
+          }),
+      );
+
+  /// Also while their module is off, by the login of the other one.
+  late final Stream<List<Pair>> pairs = _db
+      .watchRows(_db.pairs, readPair)
+      .map(
+        (pairs) => [...pairs]
+          ..sort((a, b) {
+            final byLogin = (a.partner ?? '').toLowerCase().compareTo(
+              (b.partner ?? '').toLowerCase(),
+            );
+
+            return byLogin == 0 ? a.id.compareTo(b.id) : byLogin;
           }),
       );
 
@@ -678,6 +693,8 @@ class UserData {
     // Not found can be the person.
     RecordDebt(expectStatus: ExpectedStatus.waiting) ||
     DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
+    // Not found: the one who has invited is gone.
+    AnswerInvitation() ||
     ResolveDuplicate() ||
     Unmerge() ||
     ResolveHold() ||

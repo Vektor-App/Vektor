@@ -52,6 +52,9 @@ void main() {
   }
 
   Future<void> submit(WidgetTester tester) async {
+    // In a low window it is under the edge.
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.pump();
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
   }
@@ -161,8 +164,13 @@ void main() {
       await waitFor(tester, find.text('Add what you need'));
       await tester.tap(find.text('Debts'));
       await tester.pump();
+      await tester.tap(find.text('Shared expenses'));
+      await tester.pump();
       await tester.tap(find.text('Second currency'));
       await waitFor(tester, find.text('Choose'));
+      // In a low window it is under the edge.
+      await tester.ensureVisible(find.text('Choose'));
+      await tester.pump();
       await tester.tap(find.text('Choose'));
       await waitFor(tester, inField('Search', TextField));
       await enter(tester, {'Search': 'czk'});
@@ -226,7 +234,7 @@ void main() {
           for (final module in tester.widgetList<Switch>(find.byType(Switch)))
             module.value,
         ],
-        [true, true],
+        [true, true, true],
       );
       await submit(tester);
       await waitFor(tester, find.text('Your accounts'));
@@ -264,7 +272,10 @@ void main() {
           containsPair('threshold_primary', 20000),
           containsPair('second_currency', 'CZK'),
           containsPair('threshold_second', 500000),
-          containsPair('modules', unorderedEquals(['debts', 'secondCurrency'])),
+          containsPair(
+            'modules',
+            unorderedEquals(['debts', 'secondCurrency', 'sharedExpenses']),
+          ),
           containsPair('setup_step', 'done'),
         ]),
       );

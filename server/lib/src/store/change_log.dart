@@ -96,14 +96,16 @@ enum Entity {
   exchanges('exchanges', r'''
     UPDATE exchanges SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
-    ''');
+    '''),
+  pairs('pairs', null);
 
   const Entity(this.table, this._setRev);
 
   /// Its name in the change log and on the wire.
   final String table;
 
-  /// Stores the rev in the row itself. In `users` it is already there.
+  /// Stores the rev in the row itself. In `users` it is already there, and a row
+  /// of a pair has none: each member has another one.
   final String? _setRev;
 }
 
@@ -325,6 +327,22 @@ abstract final class ChangeLog {
         r'SELECT * FROM exchanges WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
+      // As the user sees it. The login is all that there is of the other one.
+      Entity.pairs => db.query(r'''
+        SELECT p.id, u.login AS partner, p.status,
+          coalesce(p.invited_by = $1::uuid, false) AS is_inviter,
+          p.invited_at, p.currency,
+          CASE p.default_shares->>'type'
+            WHEN 'percent' THEN jsonb_build_object('type', 'percent', 'own',
+              CASE p.user_a WHEN $1::uuid
+                THEN (p.default_shares->>'a')::int
+                ELSE 100 - (p.default_shares->>'a')::int END)
+            ELSE p.default_shares END AS default_shares
+        FROM pairs p
+        LEFT JOIN users u
+          ON u.id IN (p.user_a, p.user_b) AND u.id <> $1::uuid
+        WHERE $1::uuid IN (p.user_a, p.user_b) AND p.id = ANY($2)
+        ''', params),
     };
 
     return {

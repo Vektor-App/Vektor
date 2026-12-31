@@ -418,7 +418,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mainCurrencyRefused =>
-      'There is already an account, so the main currency stays as it was.';
+      'There is already an account or a joint payer, so the main currency stays as it was.';
 
   @override
   String get mainCurrencyLocked =>
@@ -7577,7 +7577,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modulesOffText =>
-      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on.';
+      'A module that is off hides its data and does not delete it. Debts are not in “can spend” and the forecast then. The second currency is never in them, even when it is on. Your joint payers keep the shared ledger.';
 
   @override
   String moduleOff(String module) {
@@ -7850,4 +7850,126 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get exchangeSideMissing =>
       'Choose the other side or “Not recorded yet”.';
+
+  @override
+  String get sharedExpenses => 'Shared expenses';
+
+  @override
+  String get modulesSharedText => 'A common ledger with another user';
+
+  @override
+  String get pairsText => 'Joint payers on your server';
+
+  @override
+  String get pairsEmpty => 'No joint payers yet';
+
+  @override
+  String get pairsEmptyText =>
+      'Both of you use the app on the same server. Only the shared ledger is visible to the other.';
+
+  @override
+  String get pairsInvite => 'Invite';
+
+  @override
+  String get pairsInviteLogin => 'Login of the other person';
+
+  @override
+  String get pairsInviteHint =>
+      'On the same server, with the same main currency. The other person sees the invitation when “Shared expenses” is on in their settings.';
+
+  @override
+  String get pairsInviteSend => 'Send the invitation';
+
+  @override
+  String get pairsInviteSent => 'The invitation is sent';
+
+  @override
+  String get pairsUserNotFound => 'User not found';
+
+  @override
+  String get pairsSelf => 'This is your own login';
+
+  @override
+  String pairsLinked(String login) {
+    return 'You already keep shared expenses with $login';
+  }
+
+  @override
+  String pairsAlreadyInvited(String login) {
+    return '$login has invited you already: go back and accept it';
+  }
+
+  @override
+  String get pairsOtherCurrency =>
+      'Only accounts with the same primary currency can be linked';
+
+  @override
+  String pairsReceived(String login) {
+    return '$login invites you to keep shared expenses';
+  }
+
+  @override
+  String pairsReceivedText(String login) {
+    return '$login will see only the shared ledger, nothing else.';
+  }
+
+  @override
+  String get pairsAccept => 'Accept';
+
+  @override
+  String get pairsDecline => 'Decline';
+
+  @override
+  String pairsAccepted(String login) {
+    return 'You keep shared expenses with $login now';
+  }
+
+  @override
+  String get pairsDeclined => 'The invitation is declined';
+
+  @override
+  String get pairsAnswered =>
+      'This invitation does not wait for an answer any more';
+
+  @override
+  String get pairsActive => 'you are linked';
+
+  @override
+  String get pairsBroken => 'the link is broken';
+
+  @override
+  String get pairsDeletedAccount => 'Deleted account';
+
+  @override
+  String pairsSentOn(String day) {
+    return 'invitation sent on $day';
+  }
+
+  @override
+  String get pairsDeclinedMark => 'declined';
+
+  @override
+  String get pairsInviteAgain => 'Invite again';
+
+  @override
+  String pairsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invitations wait for your answer',
+      one: '1 invitation waits for your answer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pairsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count joint payers',
+      one: '1 joint payer',
+    );
+    return '$_temp0';
+  }
 }

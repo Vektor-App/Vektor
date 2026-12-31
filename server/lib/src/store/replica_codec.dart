@@ -240,6 +240,16 @@ abstract final class ReplicaCodec {
       'to_tx',
       'history',
     ],
+    // Never the ids of the members.
+    Entity.pairs => const [
+      'id',
+      'partner',
+      'status',
+      'is_inviter',
+      'invited_at',
+      'currency',
+      'default_shares',
+    ],
   };
 
   static const _dates = {

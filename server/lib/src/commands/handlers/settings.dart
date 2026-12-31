@@ -5,6 +5,7 @@ import '../../engine/state_loader.dart';
 import '../../engine/time_zone.dart';
 import '../../store/account_store.dart';
 import '../../store/debt_store.dart';
+import '../../store/pair_store.dart';
 import '../../store/period_store.dart';
 import '../../store/plan_store.dart';
 import '../../store/scoped_db.dart';
@@ -98,7 +99,8 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
         current.primaryCurrency != null &&
         (await hasAccounts(db) ||
             await hasPlanItems(db) ||
-            await hasDebtRecords(db))) {
+            await hasDebtRecords(db) ||
+            await hasLedgers(db))) {
       throw DomainError.invalidPayload('payload.primaryCurrency');
     }
 

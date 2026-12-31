@@ -113,6 +113,15 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                   value: settings.hasSecondCurrency,
                   onChanged: isRunning ? null : _handleSecondCurrency,
                 ),
+                ModuleSwitch(
+                  title: texts.sharedExpenses,
+                  text: texts.modulesSharedText,
+                  value: settings.hasSharedExpenses,
+                  onChanged: isRunning
+                      ? null
+                      : (isOn) =>
+                            _handleChanged(Module.sharedExpenses, isOn: isOn),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,

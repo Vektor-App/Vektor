@@ -7835,4 +7835,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get exchangeSideTakenText =>
       'Это указали на другом устройстве. Выберите другую операцию или «Ещё не записана».';
+
+  @override
+  String get exchangeSideTakenAlone =>
+      'Это указали на другом устройстве. Если нужной операции здесь ещё нет, выберите «Ещё не записана».';
+
+  @override
+  String get exchangeSideMissing => 'Выберите вторую сторону.';
 }

@@ -168,7 +168,10 @@ Widget? exchangeRefusal(AppLocalizations texts, DomainError error) =>
 
 /// Another device has said what the other side was for (UC-21).
 class ExchangeSideTaken extends StatelessWidget {
-  const ExchangeSideTaken({super.key});
+  const ExchangeSideTaken({required this.hasOthers, super.key});
+
+  /// Another transaction can be the other side.
+  final bool hasOthers;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +182,9 @@ class ExchangeSideTaken extends StatelessWidget {
       child: WarningBlock(
         tone: Tone.bad,
         title: texts.exchangeSideTaken,
-        text: texts.exchangeSideTakenText,
+        text: hasOthers
+            ? texts.exchangeSideTakenText
+            : texts.exchangeSideTakenAlone,
       ),
     );
   }

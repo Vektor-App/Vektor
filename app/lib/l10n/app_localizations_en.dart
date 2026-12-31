@@ -7842,4 +7842,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get exchangeSideTakenText =>
       'Another device was first. Choose another transaction or “Not recorded yet”.';
+
+  @override
+  String get exchangeSideTakenAlone =>
+      'Another device was first. If the right one is not here yet, choose “Not recorded yet”.';
+
+  @override
+  String get exchangeSideMissing => 'Choose the other side.';
 }

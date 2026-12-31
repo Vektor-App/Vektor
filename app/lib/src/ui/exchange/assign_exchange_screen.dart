@@ -53,6 +53,10 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
   /// side can come before the answer.
   List<AccountTransaction>? _sent;
 
+  /// The other side that another device was first with: its new purpose can come
+  /// later than the refusal.
+  String? _taken;
+
   /// Whether [error] is about the asked transaction, which has its answer then,
   /// and not about the other side that was chosen.
   bool _isAsked(DomainError error) => switch (error.params['list']) {
@@ -65,11 +69,14 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
     try {
       await widget.subject.data.submit(command);
     } on DomainError catch (error) {
-      if (error.code != DomainErrorCode.alreadyReviewed ||
-          widget.subject.itemId == null ||
-          !_isAsked(error)) {
+      if (error.code != DomainErrorCode.alreadyReviewed) rethrow;
+
+      if (!_isAsked(error)) {
+        _taken = _other?.id;
         rethrow;
       }
+
+      if (widget.subject.itemId == null) rethrow;
     }
   }
 
@@ -96,7 +103,8 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
 
     return [
       for (final other in all)
-        if (accountIds.contains(other.accountId) &&
+        if (other.id != _taken &&
+            accountIds.contains(other.accountId) &&
             !other.isTransfer &&
             other.minor < 0 != isExpense &&
             isFree(other.assignment) &&
@@ -157,8 +165,17 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
       null => candidates.firstOrNull,
       (:final id) => candidates.where((one) => one.id == id).firstOrNull,
     };
-    // It has got another purpose since it was chosen.
     final isSideGone = side == null && _other?.id != null;
+    // It has got another purpose since it was chosen, and was not deleted.
+    final isSideTaken =
+        isSideGone &&
+        (_other!.id == _taken ||
+            all.any(
+              (one) =>
+                  one.id == _other!.id &&
+                  (one.isTransfer || one.assignment != null) &&
+                  accounts.any((account) => account.id == one.accountId),
+            ));
     final account = side == null
         ? _account ?? exchanges.first(isPrimary: !isPrimary)
         : exchanges.account(side.accountId);
@@ -185,7 +202,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
         : account == null
         ? texts.exchangeNoAccount
         : isSideGone
-        ? texts.assignMissing
+        ? texts.exchangeSideMissing
         : !hasAmount
         ? texts.thresholdMissing
         : isGone
@@ -237,7 +254,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
       },
       finalRefusal: (error) =>
           error.code == DomainErrorCode.alreadyReviewed && !_isAsked(error)
-          ? const ExchangeSideTaken()
+          ? ExchangeSideTaken(hasOthers: candidates.isNotEmpty)
           : exchangeRefusal(texts, error),
       unconfirmedText: texts.splitUnconfirmed,
       unconfirmedLeave: (_) => LeaveFormScreen(
@@ -256,7 +273,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
       onDone: () => Navigator.of(context).pop(true),
       builder: (errorOf, submit) => [
         if (isOffline) OfflineMark(shown: shown),
-        if (isSideGone) const ExchangeSideTaken(),
+        if (isSideTaken) ExchangeSideTaken(hasOthers: candidates.isNotEmpty),
         SubjectBlock(subject: subject, showsCode: true),
         if (candidates.isNotEmpty || isSideGone)
           AppCard(

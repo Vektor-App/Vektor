@@ -12626,6 +12626,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another device was first. Choose another transaction or “Not recorded yet”.'**
   String get exchangeSideTakenText;
+
+  /// No description provided for @exchangeSideTakenAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device was first. If the right one is not here yet, choose “Not recorded yet”.'**
+  String get exchangeSideTakenAlone;
+
+  /// No description provided for @exchangeSideMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the other side.'**
+  String get exchangeSideMissing;
 }
 
 class _AppLocalizationsDelegate

@@ -19,6 +19,7 @@ import '../money_text.dart';
 import '../review/review_card.dart' show signedText;
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
+import '../seen_whole.dart';
 import '../theme.dart';
 import 'exchange_builder.dart';
 import 'exchange_text.dart';
@@ -86,28 +87,32 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
     super.dispose();
   }
 
+  /// From the queue it is the first answer for both.
+  bool _isFree(AccountTransaction other) =>
+      !other.isTransfer &&
+      switch (other.assignment) {
+        null => true,
+        Everyday() ||
+        LargeOther() ||
+        OtherIncome() => widget.subject.itemId == null,
+        _ => false,
+      };
+
   /// Those that can be the other side, the nearest day first.
   List<AccountTransaction> _candidates(
     List<AccountTransaction> all,
     Set<String> accountIds,
   ) {
-    final AssignSubject(:transaction, :isExpense, :itemId) = widget.subject;
+    final AssignSubject(:transaction, :isExpense) = widget.subject;
     int apart(AccountTransaction other) =>
         transaction.occurredOn.daysUntil(other.occurredOn).abs();
-    // From the queue it is the first answer for both.
-    bool isFree(Assignment? purpose) => switch (purpose) {
-      null => true,
-      Everyday() || LargeOther() || OtherIncome() => itemId == null,
-      _ => false,
-    };
 
     return [
       for (final other in all)
         if (other.id != _taken &&
             accountIds.contains(other.accountId) &&
-            !other.isTransfer &&
             other.minor < 0 != isExpense &&
-            isFree(other.assignment) &&
+            _isFree(other) &&
             apart(other) <= _maxDaysApart)
           other,
     ]..sort((a, b) => apart(a).compareTo(apart(b)));
@@ -173,7 +178,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
             all.any(
               (one) =>
                   one.id == _other!.id &&
-                  (one.isTransfer || one.assignment != null) &&
+                  !_isFree(one) &&
                   accounts.any((account) => account.id == one.accountId),
             ));
     final account = side == null
@@ -273,7 +278,8 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
       onDone: () => Navigator.of(context).pop(true),
       builder: (errorOf, submit) => [
         if (isOffline) OfflineMark(shown: shown),
-        if (isSideTaken) ExchangeSideTaken(hasOthers: candidates.isNotEmpty),
+        if (isSideTaken)
+          SeenWhole(child: ExchangeSideTaken(hasOthers: candidates.isNotEmpty)),
         SubjectBlock(subject: subject, showsCode: true),
         if (candidates.isNotEmpty || isSideGone)
           AppCard(

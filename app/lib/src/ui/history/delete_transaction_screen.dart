@@ -135,7 +135,11 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
     closeWith(
       context,
       AppLocalizations.of(context).duplicateKept(
-        signedText(context, Money(transaction.minor, widget.currency)),
+        signedText(
+          context,
+          Money(transaction.minor, widget.currency),
+          showsCode: _sentWith!.settings.showsCode(widget.currency, null),
+        ),
       ),
       false,
     );
@@ -288,7 +292,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
           ? texts.duplicateSeparate
           : texts.duplicateSeparateOf(
               '${sourceText(texts, record.transaction.source)}, '
-              '${signedText(context, Money(record.ownMinor, currency))}',
+              '${signedText(context, Money(record.ownMinor, currency), showsCode: now.showsCode(currency, null))}',
             ),
       command: (id) => Unmerge(id, transactionId: record.id),
       isFilled: true,
@@ -541,6 +545,7 @@ class _DeleteTransactionScreenState extends State<DeleteTransactionScreen> {
       context,
       error.code,
       Money(form.transaction.minor, widget.currency),
+      showsCode: form.settings.showsCode(widget.currency, null),
     ),
     _ => null,
   };

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart' show Icons, Size;
 import 'package:vektor_app/src/ui/assign/assign_screen.dart';
 import 'package:vektor_app/src/ui/exchange/assign_exchange_screen.dart';
 import 'package:vektor_app/src/ui/history/cancel_assignment_screen.dart';
@@ -388,7 +388,10 @@ void main() {
       expect(app.server.exchanges, isEmpty);
       // The replica still has it without a purpose.
       expect(find.textContaining('+9,000.00'), findsNothing);
-      expect(find.text('Choose the other side.'), findsOneWidget);
+      expect(
+        find.text('Choose the other side or “Not recorded yet”.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Choose another transaction'), findsNothing);
 
       // It stays said when the new purpose comes, and no other one is chosen.
@@ -437,6 +440,55 @@ void main() {
     await app.waitUntil(() => app.server.exchanges.isNotEmpty);
   });
 
+  testApp('the other side gets another purpose before it is sent', (
+    tester,
+    app,
+  ) async {
+    final money = app.addMoney();
+    addWaiting(app, money.card, -40000);
+    final to = addWaiting(app, money.crowns, 900000, day: '2026-12-23');
+    await openReview(app);
+    await app.tap(find.text('Something else').first);
+    await app.waitFor(find.byType(AssignScreen));
+    await app.tap(find.text('Exchange'));
+    await app.waitFor(find.byType(AssignExchangeScreen));
+    await app.settle();
+    await app.tap(find.textContaining('+9,000.00'));
+
+    app.server
+      ..review(to, const OtherIncome())
+      ..change();
+    await app.waitFor(find.text('The other side already has another purpose'));
+    expect(app.canSubmit, isFalse);
+  });
+
+  testApp('why it was not saved is seen with a large font too', (
+    tester,
+    app,
+  ) async {
+    final money = app.addMoney();
+    addWaiting(app, money.card, -40000);
+    final to = addWaiting(app, money.crowns, 900000, day: '2026-12-23');
+    await openReview(app);
+    await app.tap(find.text('Something else').first);
+    await app.waitFor(find.byType(AssignScreen));
+    await app.tap(find.text('Exchange'));
+    await app.waitFor(find.byType(AssignExchangeScreen));
+    await app.settle();
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+
+    app.server.review(to, const OtherIncome());
+    await app.submit();
+    final gone = find.text('The other side already has another purpose');
+    await app.waitFor(gone);
+    // The form scrolls when its action has ended.
+    await app.settle();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(gone).top, inInclusiveRange(0, 200));
+  });
+
   testApp('a deleted other side has no "another purpose"', (tester, app) async {
     final money = app.addMoney();
     addWaiting(app, money.card, -40000);
@@ -451,7 +503,9 @@ void main() {
 
     app.server.transactions[to]!['deleted_at'] = '2026-12-24T12:00:00.000Z';
     app.server.change();
-    await app.waitFor(find.text('Choose the other side.'));
+    await app.waitFor(
+      find.text('Choose the other side or “Not recorded yet”.'),
+    );
     expect(
       find.text('The other side already has another purpose'),
       findsNothing,

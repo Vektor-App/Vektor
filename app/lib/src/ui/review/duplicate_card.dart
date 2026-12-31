@@ -159,7 +159,7 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
     final (:item, :first, :later) = pair;
     final reason = reasonOf(pair);
     final amount = _amountOf(context, later.transaction);
-    final stays = signedText(context, amountAfter);
+    final stays = signedText(context, amountAfter, showsCode: _showsCode);
     final firstDebt = widget.debts?.linkedTo(first.id);
     final laterDebt = widget.debts?.linkedTo(later.id);
     final firstRecord = widget.debts?.recordOf(first.id);
@@ -401,5 +401,16 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
   );
 
   String _amountOf(BuildContext context, AccountTransaction transaction) =>
-      signedText(context, Money(transaction.minor, widget.currency));
+      signedText(
+        context,
+        Money(transaction.minor, widget.currency),
+        showsCode: _showsCode,
+      );
+
+  /// In the second currency.
+  bool get _showsCode => widget.accounts.any(
+    (account) =>
+        account.id == widget.pair.first.transaction.accountId &&
+        !account.isPrimary,
+  );
 }

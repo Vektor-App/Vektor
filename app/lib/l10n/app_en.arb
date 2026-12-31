@@ -5484,5 +5484,5 @@
   "exchangeSideTaken": "The other side already has another purpose",
   "exchangeSideTakenText": "Another device was first. Choose another transaction or “Not recorded yet”.",
   "exchangeSideTakenAlone": "Another device was first. If the right one is not here yet, choose “Not recorded yet”.",
-  "exchangeSideMissing": "Choose the other side."
+  "exchangeSideMissing": "Choose the other side or “Not recorded yet”."
 }

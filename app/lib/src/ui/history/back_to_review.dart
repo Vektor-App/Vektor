@@ -215,11 +215,18 @@ class _BackToReviewState extends State<BackToReview> with SingleAction {
     if (!isRunning &&
         undone != null &&
         undone.runtimeType != _purpose.runtimeType) {
-      return _block(
-        title: texts.reviewDoneBefore(
-          signedText(context, Money(transaction.minor, currency)),
+      return StreamBuilder(
+        stream: data.settings,
+        builder: (context, settings) => _block(
+          title: texts.reviewDoneBefore(
+            signedText(
+              context,
+              Money(transaction.minor, currency),
+              showsCode: settings.data?.showsCode(currency, null) ?? false,
+            ),
+          ),
+          text: transactionKindText(texts, transaction, purpose: _purpose),
         ),
-        text: transactionKindText(texts, transaction, purpose: _purpose),
       );
     }
 

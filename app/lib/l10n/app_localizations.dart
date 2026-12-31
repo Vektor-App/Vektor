@@ -12636,7 +12636,7 @@ abstract class AppLocalizations {
   /// No description provided for @exchangeSideMissing.
   ///
   /// In en, this message translates to:
-  /// **'Choose the other side.'**
+  /// **'Choose the other side or “Not recorded yet”.'**
   String get exchangeSideMissing;
 }
 

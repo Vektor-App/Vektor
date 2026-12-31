@@ -173,7 +173,7 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                               : texts.duplicateSeparate,
                           semanticsLabel:
                               '${texts.duplicateSeparate}, '
-                              '${signedText(context, _amountOf(record))}',
+                              '${signedText(context, _amountOf(record), showsCode: _showsCode)}',
                           onPressed: isRunning || isOffline
                               ? null
                               : () {
@@ -189,6 +189,7 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
                             context,
                             error.code,
                             Money(transaction.minor, widget.currency),
+                            showsCode: _showsCode,
                           ) ??
                           RefusalBlock(code: error.code, params: error.params),
                     if (isOffline) ButtonNote(texts.connectionNeeded),
@@ -235,7 +236,9 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
         liveRegion: true,
         child: WarningBlock(
           tone: Tone.ok,
-          title: texts.duplicateKept(signedText(context, _amountOf(record))),
+          title: texts.duplicateKept(
+            signedText(context, _amountOf(record), showsCode: _showsCode),
+          ),
           text: isAwaited || widget.isWaiting(record.id)
               ? texts.duplicateSecondWaits(name, moment)
               : texts.duplicateKeptText(name, moment),
@@ -251,6 +254,12 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
     );
   }
 
+  /// In the second currency.
+  bool get _showsCode => widget.accounts.any(
+    (account) =>
+        account.id == widget.transaction.accountId && !account.isPrimary,
+  );
+
   Money _amountOf(TransactionRecord record) =>
       Money(record.ownMinor, widget.currency);
 }
@@ -260,8 +269,9 @@ class _JoinedRecordsState extends State<JoinedRecords> with SingleAction {
 Widget? unmergeRefusal(
   BuildContext context,
   DomainErrorCode code,
-  Money amount,
-) {
+  Money amount, {
+  required bool showsCode,
+}) {
   final texts = AppLocalizations.of(context);
 
   return switch (code) {
@@ -277,7 +287,9 @@ Widget? unmergeRefusal(
     ),
     DomainErrorCode.splitMismatch => RefusalBlock(
       code: code,
-      unavailableText: texts.duplicateMovedApart(signedText(context, amount)),
+      unavailableText: texts.duplicateMovedApart(
+        signedText(context, amount, showsCode: showsCode),
+      ),
     ),
     _ => null,
   };

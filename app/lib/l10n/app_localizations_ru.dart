@@ -7841,5 +7841,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это указали на другом устройстве. Если нужной операции здесь ещё нет, выберите «Ещё не записана».';
 
   @override
-  String get exchangeSideMissing => 'Выберите вторую сторону.';
+  String get exchangeSideMissing =>
+      'Выберите вторую сторону или «Ещё не записана».';
 }

@@ -7848,5 +7848,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another device was first. If the right one is not here yet, choose “Not recorded yet”.';
 
   @override
-  String get exchangeSideMissing => 'Choose the other side.';
+  String get exchangeSideMissing =>
+      'Choose the other side or “Not recorded yet”.';
 }

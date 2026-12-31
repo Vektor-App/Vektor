@@ -7,6 +7,7 @@ import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/entry/balance_screen.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
+import 'package:vektor_app/src/ui/history/delete_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/edit_transaction_screen.dart';
 import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_app/src/ui/payout/closed_period_screen.dart';
@@ -161,6 +162,67 @@ void main() {
     await app.openFeedTab();
     await openReview(app);
     expect(find.textContaining('Crowns, CZK · '), findsNWidgets(2));
+
+    await app.tap(find.bySemanticsLabel('Merge, -70.00\u00A0CZK'));
+    await app.waitFor(find.text('-70.00\u00A0CZK: one transaction'));
+  });
+
+  testApp('a possible duplicate with another amount', (tester, app) async {
+    final money = app.addMoney();
+    final [first, later] = [
+      for (final minor in [-7000, -7100])
+        app.server.addTransaction(money.crowns, minor),
+    ];
+    app.server.addDuplicate(later, first);
+    await app.openFeedTab();
+    await openReview(app);
+    expect(find.textContaining('-70.00\u00A0CZK'), findsOneWidget);
+  });
+
+  for (final isDeletion in [false, true]) {
+    testApp('joined records are taken apart '
+        '${isDeletion ? 'instead of a deletion' : 'on the page'}', (
+      tester,
+      app,
+    ) async {
+      final money = app.addMoney();
+      final first = app.server.addTransaction(money.crowns, -7000);
+      final later = app.server.addTransaction(
+        money.crowns,
+        -7000,
+        columns: {'merged_into': first},
+      );
+      final item = app.server.addDuplicate(later, first);
+      app.server.reviewItems[item]!['status'] = 'reviewed';
+      await app.openFeedTab();
+      await app.openSide('Crowns', '-70.00');
+
+      if (isDeletion) {
+        await app.tap(find.text('Delete'));
+        await openScreen(app, DeleteTransactionScreen);
+      }
+
+      await app.tap(find.text('Take apart').last);
+      await app.waitFor(find.text('-70.00\u00A0CZK: two transactions'));
+    });
+  }
+
+  testApp('another device has decided about it since', (tester, app) async {
+    final id = app.server.addTransaction(
+      app.addMoney().crowns,
+      -600000,
+      columns: {'kind': 'large'},
+    );
+    app.server
+      ..addToReview(id)
+      ..review(id, const LargeOther());
+    await app.openFeedTab();
+    await app.openSide('Crowns', '-6,000.00');
+    app.server.review(id, const Everyday());
+    await app.tap(find.text('Back to review'));
+    await app.settle();
+    app.server.change();
+    await app.waitFor(find.text('-6,000.00\u00A0CZK: already reviewed'));
   });
 
   testApp('a transfer of the review between two accounts of it', (

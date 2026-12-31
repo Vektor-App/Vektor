@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -120,9 +121,7 @@ Future<void> openSavings(
   await app.settle();
 }
 
-String _add(Locale locale) => locale.languageCode == 'ru'
-    ? 'Добавить расход или доход'
-    : 'Add an expense or income';
+String _add(Locale locale) => lookupAppLocalizations(locale).feedAdd;
 
 Future<void> openPot(AppHarness app, String name) async {
   await app.tap(find.text(name));

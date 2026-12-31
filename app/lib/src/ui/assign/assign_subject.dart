@@ -2,6 +2,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../local/account.dart';
 import '../../local/account_transaction.dart';
+import '../../local/name_key.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../debts/debts_builder.dart';
@@ -181,7 +182,9 @@ class AssignSubject {
           .abs()
           .compareTo(day.daysUntil(b.date).abs());
 
-      return byDate != 0 ? byDate : a.event.name.compareTo(b.event.name);
+      return byDate != 0
+          ? byDate
+          : nameKey(a.event.name).compareTo(nameKey(b.event.name));
     });
   }
 

@@ -28,6 +28,17 @@ void main() {
         '9\u00A0999\u00A0999\u00A0999\u00A0999,99',
       ],
     ),
+    (
+      'uk',
+      [
+        '1\u00A0684,20',
+        '-0,05',
+        '0,00',
+        '1\u00A0234\u00A0567',
+        '-1,234',
+        '9\u00A0999\u00A0999\u00A0999\u00A0999,99',
+      ],
+    ),
   ]) {
     testWidgets('amounts are exact and in the language: $language', (
       tester,

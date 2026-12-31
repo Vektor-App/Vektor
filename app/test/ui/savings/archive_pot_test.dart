@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip, Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/savings/archived_pots_screen.dart';
 import 'package:vektor_app/src/ui/savings/pot_screen.dart';
@@ -416,14 +417,14 @@ void main() {
     expect(find.text('Create a savings account'), findsNWidgets(2));
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the archive of pots fits a small phone with large letters: '
         '$locale', (tester, app) async {
       await loadNunito(tester);
       final ids = add(app);
       move(app, ids.laptop, SavingsTarget.cushion, 30000);
       deposit(app, ids);
-      final isRussian = locale.languageCode == 'ru';
+      final texts = lookupAppLocalizations(locale);
       Future<void> check(String place) async {
         await app.settle();
         expect(tester.takeException(), isNull, reason: place);
@@ -437,23 +438,16 @@ void main() {
         textScale: 2,
       );
       await app.tap(find.text('Laptop'));
-      await app.tap(
-        find.text(isRussian ? 'Удалить копилку' : 'Delete the savings pot'),
-      );
+      await app.tap(find.text(texts.potDelete));
       await app.waitFor(find.byType(Chip));
-      await app.tap(
-        find.widgetWithText(
-          Chip,
-          isRussian ? 'Подушка безопасности' : 'Emergency cushion',
-        ),
-      );
+      await app.tap(find.widgetWithText(Chip, texts.savingsCushion));
       await check('the deletion');
-      await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back'));
+      await app.tap(find.byTooltip(texts.back));
       await tester.pumpAndSettle();
-      await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back'));
+      await app.tap(find.byTooltip(texts.back));
       await tester.pumpAndSettle();
       app.server.archiveGoal(ids.laptop);
-      await app.tap(find.text(isRussian ? 'Архив' : 'Archived'));
+      await app.tap(find.text(texts.archive));
       await app.waitFor(find.byType(ArchivedPotsScreen));
       await check('the archive');
     });

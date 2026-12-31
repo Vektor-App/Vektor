@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/accounts/account_form_screen.dart';
 import 'package:vektor_app/src/ui/accounts/delete_account_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
+import 'package:vektor_app/src/ui/settings/language_field.dart';
 import 'package:vektor_app/src/ui/setup/basics_step.dart';
 import 'package:vektor_app/src/ui/setup/setup_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -70,9 +72,7 @@ void main() {
   /// The step without any module.
   Future<void> passModules(AppHarness app, [String language = 'en']) async {
     await app.waitFor(
-      find.text(
-        language == 'ru' ? 'Добавьте то, что нужно' : 'Add what you need',
-      ),
+      find.text(lookupAppLocalizations(Locale(language)).setupModules),
     );
     await app.submit();
   }
@@ -205,6 +205,55 @@ void main() {
 
     await app.waitFor(find.text('Add what you need'));
     expect(payload(app)['language'], 'en');
+  });
+
+  testApp('S-3 Ukrainian: the default on such a device, and it is saved', (
+    tester,
+    app,
+  ) async {
+    final texts = lookupAppLocalizations(const Locale('uk'));
+    await openSetup(app, locale: const Locale('uk', 'UA'));
+    expect(find.byType(LanguageField), findsOneWidget);
+    final tops = [
+      for (final name in ['English', 'Русский', 'Українська'])
+        tester.getTopLeft(find.text(name)),
+    ];
+    expect(
+      tops,
+      [...tops]..sort((a, b) {
+        final byLine = a.dy.compareTo(b.dy);
+
+        return byLine == 0 ? a.dx.compareTo(b.dx) : byLine;
+      }),
+    );
+    await app.tap(choiceOf(texts.mainCurrency));
+    await tester.pumpAndSettle();
+    expect(find.text('українська гривня'), findsOneWidget);
+    for (final text in ["в'єтн", 'в’єтн', 'вʼєтн', 'вьетн', 'vietn']) {
+      await tester.enterText(app.field(texts.search), text);
+      await tester.pump();
+      expect(find.text('вʼєтнамський донг'), findsOneWidget, reason: text);
+    }
+    await tester.enterText(app.field(texts.search), 'eur');
+    await tester.pump();
+    await app.tap(find.text('EUR €'));
+    await tester.pumpAndSettle();
+    await app.submit();
+
+    await app.waitUntil(() => app.server.applied.isNotEmpty);
+    expect(payload(app)['language'], 'uk');
+  });
+
+  testApp('another language of the device: English is the default', (
+    tester,
+    app,
+  ) async {
+    await openSetup(app, locale: const Locale('pl', 'PL'));
+
+    expect(
+      tester.widget<LanguageField>(find.byType(LanguageField)).value,
+      Language.en,
+    );
   });
 
   testApp('an interrupted setup goes on at the same step', (tester, app) async {
@@ -1093,7 +1142,7 @@ void main() {
     expect(find.text('Continue'), findsOneWidget);
   });
 
-  testApp('a currency is found by its name in both languages', (
+  testApp('a currency is found by its name in every language', (
     tester,
     app,
   ) async {
@@ -1115,6 +1164,7 @@ void main() {
       ('Euro', 'EUR €'),
       ('российский рубль', 'RUB ₽'),
       ('russian rub', 'RUB ₽'),
+      ('російський рубль', 'RUB ₽'),
       ('usd', r'USD $'),
     ]) {
       await tester.enterText(app.field('Поиск'), text);

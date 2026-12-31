@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../entry/entry_support.dart';
 
 void main() {
@@ -160,23 +162,26 @@ void main() {
     expect(find.text('1 record sent'), findsOneWidget);
   });
 
-  testApp('the sent records in Russian, on a small phone, in a large font', (
-    tester,
-    app,
-  ) async {
-    await record(tester, app, 40, const Duration(days: 31));
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 2400),
-      textScale: 2,
-      brightness: Brightness.dark,
-    );
+  for (final language in ['ru', 'uk']) {
+    testApp('the sent records on a small phone in a large font, $language', (
+      tester,
+      app,
+    ) async {
+      final texts = lookupAppLocalizations(Locale(language));
+      await record(tester, app, 40, const Duration(days: 31));
+      await loadNunito(tester);
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 2400),
+        textScale: 2,
+        brightness: Brightness.dark,
+      );
 
-    await app.waitFor(find.text('Отправлено 40 записей'));
-    expect(brokenWords(tester), isEmpty);
-    // The colours of a button change over some frames.
-    await tester.pumpAndSettle();
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-  });
+      await app.waitFor(find.text(texts.feedSent(40)));
+      expect(brokenWords(tester), isEmpty);
+      // The colours of a button change over some frames.
+      await tester.pumpAndSettle();
+      await expectContrast(tester, language);
+    });
+  }
 }

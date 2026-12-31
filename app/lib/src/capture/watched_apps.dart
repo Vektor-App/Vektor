@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/capture_control.dart';
 import '../local/settings.dart';
@@ -88,7 +89,7 @@ class WatchedApps {
     }
 
     final config = SilenceConfig(
-      language: settings.language?.name ?? 'en',
+      language: settings.language?.name ?? _languageOfDevice,
       items: [
         for (final source in sources)
           if (source.deviceId == session.deviceId.value)
@@ -127,6 +128,12 @@ class WatchedApps {
     return done;
   }
 }
+
+/// The one that the app takes too.
+String get _languageOfDevice => basicLocaleListResolution(
+  WidgetsBinding.instance.platformDispatcher.locales,
+  AppLocalizations.supportedLocales,
+).languageCode;
 
 /// For the end of a session: nothing is read, and nothing caught is left. The
 /// engine of the capture stops, so there it has to be the last thing.

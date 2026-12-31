@@ -4257,7 +4257,7 @@
      "ac": [
       "AC-199"
      ],
-     "expect": "widget test in both languages: cannot be undone; backups keep a copy for up to 15 days"
+     "expect": "widget test in every language: cannot be undone; backups keep a copy for up to 15 days"
     }
    ]
   },

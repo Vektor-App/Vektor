@@ -406,6 +406,7 @@ void main() {
         _deviation({'change': change}),
       _deviation({'reason': 'Once'}),
       _settings({}),
+      _settings({'language': 'uk'}),
       _settings({
         'language': 'ru',
         'timeZone': 'Europe/Berlin',

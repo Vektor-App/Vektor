@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -11,6 +12,7 @@ void main() {
   Future<void> walk(
     AppHarness app,
     Future<void> Function(String screen) check, {
+    String language = 'ru',
     Size size = const Size(390, 844),
     double textScale = 1,
     Brightness brightness = Brightness.light,
@@ -21,6 +23,7 @@ void main() {
       await app.tester.pumpAndSettle();
     }
 
+    final texts = lookupAppLocalizations(Locale(language));
     final channel = app.notifications = FakeNotificationChannel(
       apps: const [
         AppInfo(package: 'com.bank', appLabel: 'Банк'),
@@ -28,53 +31,53 @@ void main() {
       ],
     );
     app.server
-      ..settings['language'] = 'ru'
+      ..settings['language'] = language
       ..settings['setup_step'] = 'notifications'
       ..addAccount('Повседневная карта с длинным названием')
       ..addAccount('Накопления');
     await app.show(
-      locale: const Locale('ru'),
+      locale: Locale(language),
       size: size,
       textScale: textScale,
       brightness: brightness,
     );
     await app.signIn();
-    await app.waitFor(find.text('Подключить уведомления'));
+    await app.waitFor(find.text(texts.setupNotificationsConnect));
     await check('setup');
-    await open(find.text('Пропустить'));
-    await open(find.text('Ещё'));
+    await open(find.text(texts.setupNotificationsSkip));
+    await open(find.text(texts.more));
     await check('more');
-    await open(find.text('Уведомления банков'));
-    await app.waitFor(find.text('Подключить'));
+    await open(find.text(texts.sources));
+    await app.waitFor(find.text(texts.sourcesConnect));
     await check('none');
     await app.act(() async => channel.setAccess(isGranted: true));
-    await app.waitFor(find.text('У Vektor остался доступ к уведомлениям'));
+    await app.waitFor(find.text(texts.sourcesAccessLeft));
     await check('access left');
     await app.act(() async => channel.setAccess(isGranted: false));
 
-    await open(find.text('Подключить'));
+    await open(find.text(texts.sourcesConnect));
     await check('read');
-    await open(find.text('Продолжить'));
+    await open(find.text(texts.continueAction));
     await check('restricted');
-    await open(find.text('Готово, дальше'));
+    await open(find.text(texts.connectDone));
     await check('access');
-    await open(find.text('Открыть настройки'));
-    await app.waitFor(find.text('Доступ не дан'));
+    await open(find.text(texts.connectOpenSettings));
+    await app.waitFor(find.text(texts.connectNotGranted));
     await check('not granted');
     await app.act(() async => channel.setAccess(isGranted: true));
-    await app.waitFor(find.text('Доступ дан'));
+    await app.waitFor(find.text(texts.connectGranted));
     await check('granted');
-    await open(find.text('Продолжить'));
+    await open(find.text(texts.continueAction));
     await check('awake');
-    await open(find.text('Готово, дальше'));
+    await open(find.text(texts.connectDone));
     await app.waitFor(find.text('Сберегательный банк'));
     await check('apps');
     await open(find.text('Сберегательный банк'));
     await check('chosen');
-    await open(find.text('Выбрать'));
+    await open(find.text(texts.choose));
     await open(find.text('Накопления'));
-    await open(find.text('Читать 1 приложение'));
-    await app.waitFor(find.text('Подключить ещё приложение'));
+    await open(find.text(texts.connectReadApps(1)));
+    await app.waitFor(find.text(texts.sourcesConnectAnother));
     // The message is over the last button for a while.
     await app.tester.pump(const Duration(seconds: 5));
     await app.tester.pumpAndSettle();
@@ -106,22 +109,22 @@ void main() {
         ))
         ..change();
     });
-    await app.waitFor(find.text('Проверить доступ'));
+    await app.waitFor(find.text(texts.silenceCheck));
     await check('silent');
-    await open(find.text('Проверить доступ'));
-    await app.waitFor(find.text('Открыть настройки Vektor'));
+    await open(find.text(texts.silenceCheck));
+    await app.waitFor(find.text(texts.connectOpenVektor));
     await check('check');
-    await open(find.text('Назад'));
-    await open(find.text('Скрыть до следующего уведомления'));
-    await app.waitFor(find.textContaining('Предупреждение о молчании скрыто'));
+    await open(find.text(texts.back));
+    await open(find.text(texts.silenceHide));
+    await app.waitFor(find.text(texts.silenceHidden));
     await check('hidden');
     await app.act(() async => channel.setAccess(isGranted: false));
-    await app.waitFor(find.text('Уведомления банков не читаются'));
+    await app.waitFor(find.text(texts.sourcesOff));
     await check('off');
 
     await open(find.text('Старый банк'));
     await check('source');
-    await open(find.text('Не читать это приложение'));
+    await open(find.text(texts.sourceStop));
     await check('stop');
   }
 
@@ -158,24 +161,27 @@ void main() {
     });
   }
 
-  testApp('no word is broken on a small phone with a large font', (
-    tester,
-    app,
-  ) async {
-    await loadNunito(tester);
-    final broken = <String>{};
-
-    await walk(
+  for (final language in ['ru', 'uk']) {
+    testApp('no word is broken on a small phone with a large font, $language', (
+      tester,
       app,
-      (screen) async => broken.addAll([
-        for (final word in brokenWords(tester)) '$screen: $word',
-      ]),
-      size: const Size(320, 568),
-      textScale: 2,
-    );
+    ) async {
+      await loadNunito(tester);
+      final broken = <String>{};
 
-    expect(broken, isEmpty);
-  });
+      await walk(
+        app,
+        (screen) async => broken.addAll([
+          for (final word in brokenWords(tester)) '$screen: $word',
+        ]),
+        language: language,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+
+      expect(broken, isEmpty);
+    });
+  }
 
   testApp('every control has a name and a size to touch', (tester, app) async {
     final semantics = tester.ensureSemantics();

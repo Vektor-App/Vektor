@@ -129,7 +129,7 @@ Future<void> _walk(
 }
 
 void main() {
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('the exchanges in $language with a large font on a narrow phone', (
       tester,
       app,

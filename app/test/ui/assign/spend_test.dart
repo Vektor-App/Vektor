@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
@@ -602,13 +603,14 @@ void main() {
   for (final (locale, brightness) in [
     (const Locale('en'), Brightness.light),
     (const Locale('ru'), Brightness.dark),
+    (const Locale('uk'), Brightness.dark),
   ]) {
     testApp('it fits a small phone with large letters: $locale', (
       tester,
       app,
     ) async {
       await loadNunito(tester);
-      final isRussian = locale.languageCode == 'ru';
+      final texts = lookupAppLocalizations(locale);
       final ids = addFilled(app, cushionSize: 2400);
       final id = app.server.addTransaction(
         ids.pillow,
@@ -633,25 +635,17 @@ void main() {
         textScale: 2,
         brightness: brightness,
       );
-      await app.tap(
-        find.text(isRussian ? 'Подушка безопасности' : 'Emergency cushion'),
-      );
+      await app.tap(find.text(texts.savingsCushion));
       await check('the cushion');
-      await app.tap(find.text(isRussian ? 'Открыть' : 'Open'));
+      await app.tap(find.text(texts.transferOpen));
       await app.waitFor(find.byType(TransactionScreen));
       await check('the transaction');
-      await app.tap(
-        find.text(
-          isRussian ? 'Изменить, откуда деньги' : 'Change where it came from',
-        ),
-      );
+      await app.tap(find.text(texts.spentChange));
       await app.waitFor(find.byType(ChoiceOption));
       await check('the change');
-      await app.tap(find.byTooltip(isRussian ? 'Назад' : 'Back'));
+      await app.tap(find.byTooltip(texts.back));
       await tester.pumpAndSettle();
-      await app.tap(
-        find.text(isRussian ? 'Отменить снятие' : 'Cancel the withdrawal'),
-      );
+      await app.tap(find.text(texts.withdrawalCancel));
       await check('the cancellation');
     });
   }

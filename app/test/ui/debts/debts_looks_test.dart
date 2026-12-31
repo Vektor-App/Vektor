@@ -98,7 +98,7 @@ Future<void> _walk(
 }
 
 void main() {
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('the debts in $language with a large font on a narrow phone', (
       tester,
       app,
@@ -131,8 +131,8 @@ void main() {
   );
 
   test('people are counted by the rules of the language', () {
-    final [en, ru] = [
-      for (final language in ['en', 'ru'])
+    final [en, ru, uk] = [
+      for (final language in ['en', 'ru', 'uk'])
         lookupAppLocalizations(Locale(language)).debtsPeople,
     ];
 
@@ -142,6 +142,15 @@ void main() {
       '2 человека',
       '5 человек',
       '21 человек',
+    ]);
+    expect([1, 2, 5, 11, 21, 22, 25].map(uk), [
+      '1 людина',
+      '2 людини',
+      '5 людей',
+      '11 людей',
+      '21 людина',
+      '22 людини',
+      '25 людей',
     ]);
   });
 }

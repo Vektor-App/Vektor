@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/savings/priorities_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -50,13 +51,7 @@ void main() {
       brightness: brightness,
     );
     await app.tap(find.byIcon(Icons.article_outlined));
-    await app.tap(
-      find.text(
-        locale.languageCode == 'ru'
-            ? 'Порядок приоритетов'
-            : 'Order of priorities',
-      ),
-    );
+    await app.tap(find.text(lookupAppLocalizations(locale).priorities));
     await app.waitFor(find.byType(PrioritiesScreen));
     await app.waitFor(find.byIcon(Icons.drag_indicator_rounded));
   }
@@ -326,6 +321,7 @@ void main() {
   for (final (locale, brightness) in [
     (const Locale('en'), Brightness.light),
     (const Locale('ru'), Brightness.dark),
+    (const Locale('uk'), Brightness.dark),
   ]) {
     testApp('the order fits a small phone with large letters: $locale', (
       tester,
@@ -346,9 +342,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await app.tap(
-        find.byTooltip(
-          locale.languageCode == 'ru' ? 'Laptop: выше' : 'Move Laptop up',
-        ),
+        find.byTooltip(lookupAppLocalizations(locale).priorityUp('Laptop')),
       );
       await tester.pumpAndSettle();
 

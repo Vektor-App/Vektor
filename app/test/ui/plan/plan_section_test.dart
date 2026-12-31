@@ -183,6 +183,7 @@ void main() {
 
   for (final (language, width) in [
     ('ru', 320.0),
+    ('uk', 320.0),
     ('en', 320.0),
     ('ru', 390.0),
   ]) {

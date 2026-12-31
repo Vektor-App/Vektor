@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:vektor_app/src/local/currency_names.dart';
 
 /// The characters of the font at [path], from its table of format 4.
 bool Function(int) _hasGlyph(String path) {
@@ -39,7 +40,7 @@ void main() {
   });
 
   // The web has no other font to take a character from.
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     test('the font has every character of the texts: $language', () {
       final texts = jsonDecode(
         File('lib/l10n/app_$language.arb').readAsStringSync(),
@@ -54,4 +55,12 @@ void main() {
       }, isEmpty);
     });
   }
+
+  test('the font has every character of the names of the currencies', () {
+    expect({
+      for (final (:en, :ru, :uk) in currencyNames.values)
+        for (final name in [en, ru, uk])
+          if (!name.runes.every(hasGlyph)) name,
+    }, isEmpty);
+  });
 }

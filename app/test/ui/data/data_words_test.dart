@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/auth/sign_in_screen.dart';
 import 'package:vektor_app/src/ui/data/data_screen.dart';
 import 'package:vektor_app/src/ui/data/delete_me_screen.dart';
@@ -27,12 +28,13 @@ Future<void> _keepRefused(WidgetTester tester, AppHarness app) =>
 /// A file of its own: the real letters stay loaded for the tests after it, and
 /// the contrast guideline of the other screens measures them wrongly.
 void main() {
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('no word is broken on a small phone in a large font, $language', (
       tester,
       app,
     ) async {
       await loadNunito(tester);
+      final texts = lookupAppLocalizations(Locale(language));
       app.server.settings['language'] = language;
       await app.show(
         locale: Locale(language),
@@ -71,14 +73,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'wrong horse');
       await tester.pump();
       await app.submit();
-      await app.waitUntil(
-        () => app.isTypingIn(language == 'en' ? 'Password' : 'Пароль'),
-      );
+      await app.waitUntil(() => app.isTypingIn(texts.signInPassword));
       expect(brokenWords(tester), isEmpty);
       // The message is seen, also above a keyboard.
-      final error = find.textContaining(
-        language == 'en' ? 'was not deleted' : 'не удалена',
-      );
+      final error = find.textContaining(texts.dataDeleteWrong);
       expect(tester.getRect(error).bottom, lessThanOrEqualTo(640));
       expect(tester.takeException(), isNull);
 

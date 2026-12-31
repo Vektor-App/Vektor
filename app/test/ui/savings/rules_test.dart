@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip, Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/savings/rule_form_screen.dart';
 import 'package:vektor_app/src/ui/savings/rule_text.dart';
@@ -36,11 +37,7 @@ void main() {
       textScale: textScale,
       brightness: brightness,
     );
-    await app.tap(
-      find.text(
-        locale.languageCode == 'ru' ? 'Правила переводов' : 'Transfer rules',
-      ),
-    );
+    await app.tap(find.text(lookupAppLocalizations(locale).rules));
     await app.waitFor(find.byType(RulesScreen));
     await app.tester.pumpAndSettle();
   }
@@ -412,6 +409,7 @@ void main() {
   for (final (locale, brightness) in [
     (const Locale('en'), Brightness.light),
     (const Locale('ru'), Brightness.dark),
+    (const Locale('uk'), Brightness.dark),
   ]) {
     testApp('the rules fit a small phone with large letters: $locale', (
       tester,

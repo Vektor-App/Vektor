@@ -15,6 +15,7 @@ import 'exchange.dart';
 import 'imported_file.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
+import 'name_key.dart';
 import 'original_notification.dart';
 import 'pair.dart';
 import 'period.dart';
@@ -276,7 +277,7 @@ class UserData {
       .map(
         (people) => [...people]
           ..sort((a, b) {
-            final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+            final byName = nameKey(a.name).compareTo(nameKey(b.name));
 
             return byName == 0 ? a.id.compareTo(b.id) : byName;
           }),
@@ -827,7 +828,7 @@ Stream<R> _both<A, B, R>(
 });
 
 int _byName(Account a, Account b) {
-  final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  final byName = nameKey(a.name).compareTo(nameKey(b.name));
 
   return byName == 0 ? a.id.compareTo(b.id) : byName;
 }

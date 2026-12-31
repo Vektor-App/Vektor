@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip, Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/chip.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -408,12 +409,12 @@ void main() {
     expect((payloadOf(app)['assignment']! as Map)['from'], 'outside');
   });
 
-  for (final language in ['en', 'ru']) {
+  for (final language in ['en', 'ru', 'uk']) {
     testApp('$language: the question fits a small phone in a large font', (
       tester,
       app,
     ) async {
-      final isRu = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       _addCredit(app, add(app));
       await openSavings(
         app,
@@ -422,20 +423,14 @@ void main() {
         textScale: 2,
       );
       await app.tap(find.text('Laptop'));
-      await app.tap(
-        find.text(isRu ? 'Изменить, куда отложено' : 'Change where it goes'),
-      );
-      await app.waitFor(
-        find.text(isRu ? 'Откуда деньги?' : 'Where is the money from?'),
-      );
+      await app.tap(find.text(texts.potChangeSplit));
+      await app.waitFor(find.text(texts.originAsk));
       await loadNunito(tester);
       await tester.pumpAndSettle();
       expect(brokenWords(tester), isEmpty);
 
-      await app.tap(
-        find.text(isRu ? 'Открыть операцию' : 'Open the transaction'),
-      );
-      await app.waitFor(find.text(isRu ? 'Откуда деньги' : 'Money from'));
+      await app.tap(find.text(texts.splitOpen));
+      await app.waitFor(find.text(texts.originRow));
       await tester.pumpAndSettle();
       expect(brokenWords(tester), isEmpty);
     });

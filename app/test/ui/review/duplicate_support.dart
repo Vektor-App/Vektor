@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -79,6 +80,7 @@ Future<void> walkPair(
 }) async {
   final server = app.server;
   final isRussian = language == 'ru';
+  final texts = lookupAppLocalizations(Locale(language));
   final card = server.addAccount(
     isRussian ? 'Карта' : 'Everyday card',
     minor: 100000,
@@ -128,32 +130,24 @@ Future<void> walkPair(
   await app.signIn();
   await openReviewTab(app);
   // A new one each time: a used one cannot describe what has gone.
-  Finder merge() => find.text(isRussian ? 'Объединить' : 'Merge');
+  Finder merge() => find.text(texts.duplicateMerge);
   await app.waitFor(merge());
   await check('the pairs');
 
   server.commandRefusal = ('splitMismatch', const {});
   await app.tap(merge().first);
-  await app.waitFor(
-    find.text(
-      isRussian
-          ? 'Сервер отклонил запрос'
-          : 'The server has refused the request',
-    ),
-  );
+  await app.waitFor(find.text(texts.requestRefused));
   await app.settle();
   await check('refused');
   server.commandRefusal = null;
 
   await app.tap(merge().first);
-  await app.waitFor(find.text(isRussian ? 'Разъединить' : 'Take apart'));
+  await app.waitFor(find.text(texts.duplicateSeparate));
   await app.settle();
   await check('merged');
 
-  await app.tap(find.text(isRussian ? 'Это разные' : 'These are different'));
-  await app.waitFor(
-    find.textContaining(isRussian ? 'две операции' : 'two transactions'),
-  );
+  await app.tap(find.text(texts.duplicateDifferent));
+  await app.waitFor(find.textContaining(around(texts.duplicateKept)));
   await app.settle();
   await check('different');
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
@@ -11,6 +12,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../entry/entry_support.dart';
 import '../templates/templates_support.dart';
 import 'review_support.dart';
@@ -645,6 +647,7 @@ void main() {
   for (final (language, brightness) in [
     ('en', Brightness.light),
     ('ru', Brightness.dark),
+    ('uk', Brightness.dark),
   ]) {
     testApp('it fits a small phone with large letters: $language', (
       tester,
@@ -682,17 +685,14 @@ void main() {
         // that covers a part of it. Here nothing is covered.
         tester.view.physicalSize = const Size(320, 2400);
         await tester.pumpAndSettle();
-        await expectLater(
-          tester,
-          meetsGuideline(textContrastGuideline),
-          reason: state,
-        );
+        await expectContrast(tester, language, reason: state);
         tester.view.physicalSize = const Size(320, 640);
         await tester.pumpAndSettle();
       }
 
       await check('the card');
-      final dismiss = language == 'ru' ? 'Отклонить' : 'Dismiss';
+      final dismiss = lookupAppLocalizations(Locale(language))
+          .unrecognizedDismiss;
       await tester.ensureVisible(find.text(dismiss));
       await tester.pumpAndSettle();
       await check('its buttons');

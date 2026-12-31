@@ -179,6 +179,8 @@ class AppHarness {
     );
     // The end of the transition between screens.
     await tester.pump(const Duration(seconds: 1));
+    // A Russian or Ukrainian date can end with a full stop of its own.
+    expect(find.textContaining('..', findRichText: true), findsNothing);
   }
 
   Future<void> waitUntil(
@@ -240,3 +242,7 @@ class AppHarness {
     storage.delete();
   }
 }
+
+/// A text of the app with any value in it.
+RegExp around(String Function(String value) text) =>
+    RegExp(RegExp.escape(text('#')).replaceFirst('#', '.*'));

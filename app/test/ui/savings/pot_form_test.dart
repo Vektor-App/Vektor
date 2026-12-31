@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -378,7 +379,7 @@ void main() {
     );
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the form fits a small phone with large letters: $locale', (
       tester,
       app,
@@ -395,12 +396,8 @@ void main() {
       );
       await app.tap(find.text('Summer trip'));
       await app.waitFor(find.byIcon(Icons.chevron_left_rounded));
-      await app.tap(
-        find.text(locale.languageCode == 'ru' ? 'Изменить' : 'Edit'),
-      );
-      await app.tap(
-        find.text(locale.languageCode == 'ru' ? 'В плане' : 'In the plan'),
-      );
+      await app.tap(find.text(lookupAppLocalizations(locale).potEdit));
+      await app.tap(find.text(lookupAppLocalizations(locale).inPlan));
       await app.waitUntil(
         () => find.byType(TextField).evaluate().length > 2,
         reason: 'the form',

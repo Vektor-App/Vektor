@@ -549,7 +549,7 @@ void main() {
     await app.waitFor(find.text('It is not in the plan any more'));
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('a pot fits a small phone with large letters: $locale', (
       tester,
       app,

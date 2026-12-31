@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_test/flutter_test.dart' show TestWidgetsFlutterBinding;
 import 'package:test/test.dart';
 import 'package:vektor_app/src/capture/watched_apps.dart';
 import 'package:vektor_app/src/local/auth.dart';
@@ -29,6 +31,7 @@ class _Capture implements CaptureControl {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late TestStorage storage;
   late FakeServer server;
   late FakeNotificationChannel channel;
@@ -171,6 +174,16 @@ void main() {
 
     await until(() => channel.silenceConfig?.language == 'ru');
     expect(channel.silenceConfig!.items, hasLength(1));
+  });
+
+  test('a language of a newer version: the one of the device', () async {
+    binding.platformDispatcher.localesTestValue = const [Locale('uk', 'UA')];
+    addTearDown(binding.platformDispatcher.clearLocalesTestValue);
+    server.settings['language'] = 'pl';
+
+    await startReading();
+
+    expect(channel.silenceConfig!.language, 'uk');
   });
 
   test('a sign-out empties everything before the data is deleted', () async {

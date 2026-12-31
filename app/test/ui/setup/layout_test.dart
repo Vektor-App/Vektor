@@ -13,6 +13,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/forecast.dart';
 import '../import/statement_support.dart';
 
@@ -169,6 +170,7 @@ void main() {
     ('a wide window', 'ru', const Size(1440, 900), 1.0),
     ('a low window', 'ru', const Size(900, 360), 1.3),
     ('a small phone, a large font', 'ru', const Size(320, 568), 2.0),
+    ('a small phone, Ukrainian', 'uk', const Size(320, 568), 2.0),
     ('a small phone, English', 'en', const Size(320, 568), 2.0),
   ]) {
     testApp('the texts fit: $name', (tester, app) async {
@@ -180,38 +182,45 @@ void main() {
 
       // An overflow fails the test by itself.
       await walk(tester, app, (screen) async {
-        await expectLater(
-          tester,
-          meetsGuideline(textContrastGuideline),
-          reason: screen,
-        );
-        if (language == 'ru') {
+        // Ukrainian: with the real letters below, see [expectContrast].
+        if (language != 'uk') {
+          await expectLater(
+            tester,
+            meetsGuideline(textContrastGuideline),
+            reason: screen,
+          );
+        }
+
+        if (language != 'en') {
           expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
         }
       });
     });
   }
 
-  testApp('no word is broken on a small phone with a large font', (
-    tester,
-    app,
-  ) async {
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 568),
-      textScale: 2,
-    );
-    final broken = {for (final word in brokenWords(tester)) 'sign-in: $word'};
+  for (final language in ['ru', 'uk']) {
+    testApp('no word is broken on a small phone with a large font, $language', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      final broken = {for (final word in brokenWords(tester)) 'sign-in: $word'};
 
-    await walk(tester, app, (screen) async {
-      for (final word in brokenWords(tester)) {
-        broken.add('$screen: $word');
-      }
+      await walk(tester, app, (screen) async {
+        for (final word in brokenWords(tester)) {
+          broken.add('$screen: $word');
+        }
+        await expectTextsReadable(tester, reason: screen);
+      });
+
+      expect(broken, isEmpty);
     });
-
-    expect(broken, isEmpty);
-  });
+  }
 
   testApp('no highlight has sharp corners', (tester, app) async {
     await app.show();

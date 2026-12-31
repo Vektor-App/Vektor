@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -927,7 +928,7 @@ void main() {
     expect(find.text('Confirm the payout'), findsNothing);
   });
 
-  for (final locale in [const Locale('en'), const Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('S-10 every step fits a small phone in a large font, $locale', (
       tester,
       app,
@@ -936,23 +937,19 @@ void main() {
       await loadNunito(tester);
       await app.show(locale: locale, size: const Size(320, 690), textScale: 2);
       await app.signIn();
-      final isRussian = locale.languageCode == 'ru';
-      final confirm = isRussian ? 'Подтвердить выплату' : 'Confirm the payout';
-      final onward = isRussian ? 'Продолжить' : 'Continue';
+      final texts = lookupAppLocalizations(locale);
+      final confirm = texts.payoutConfirm;
+      final onward = texts.continueAction;
       await app.waitFor(find.text(confirm));
       expect(brokenWords(tester), isEmpty);
       await app.tap(find.text(confirm));
-      await app.waitFor(find.text(isRussian ? 'Пришло' : 'Received'));
+      await app.waitFor(find.text(texts.payoutReceived));
       expect(brokenWords(tester), isEmpty);
       await app.tap(find.text(onward));
-      await app.waitFor(find.text(isRussian ? 'Пропущено' : 'Skipped'));
+      await app.waitFor(find.text(texts.payoutMarkSkipped));
       expect(brokenWords(tester), isEmpty);
       await app.tap(find.text(onward));
-      await app.waitFor(
-        find.text(
-          isRussian ? 'Подтвердить без урезаний' : 'Confirm without cuts',
-        ),
-      );
+      await app.waitFor(find.text(texts.payoutNoCuts));
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
     });

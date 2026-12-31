@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Split;
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/entry/entry_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -298,13 +299,13 @@ void main() {
     expect(tester.getRect(find.text('Continue')).bottom, lessThan(640 - 260));
   });
 
-  for (final locale in const [Locale('en'), Locale('ru')]) {
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
     testApp('the split fits a small phone with large letters: $locale', (
       tester,
       app,
     ) async {
       await loadNunito(tester);
-      final isRu = locale.languageCode == 'ru';
+      final texts = lookupAppLocalizations(locale);
       add(app);
       await openSavings(
         app,
@@ -313,17 +314,13 @@ void main() {
         size: const Size(320, 480),
         textScale: 2,
       );
-      await app.tap(
-        find.byTooltip(
-          isRu ? 'Добавить расход или доход' : 'Add an expense or income',
-        ),
-      );
+      await app.tap(find.byTooltip(texts.feedAdd));
       await app.waitFor(find.byType(TextField));
-      await app.tap(find.text(isRu ? 'Перевод' : 'Transfer'));
-      await type(app, {isRu ? 'Сумма' : 'Amount': '290'});
+      await app.tap(find.text(texts.entryTransfer));
+      await type(app, {texts.entryAmount: '290'});
       expect(tester.takeException(), isNull);
       expect(brokenWords(tester), isEmpty);
-      await app.tap(find.text(isRu ? 'Продолжить' : 'Continue'));
+      await app.tap(find.text(texts.continueAction));
       await app.waitFor(find.text('Laptop'));
       await app.settle();
 

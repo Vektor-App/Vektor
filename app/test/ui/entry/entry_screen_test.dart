@@ -450,6 +450,7 @@ void main() {
   for (final (language, width) in [
     ('en', 320.0),
     ('ru', 320.0),
+    ('uk', 320.0),
     ('ru', 390.0),
   ]) {
     testApp('the calendar and the clock can be read in a large font: '
@@ -591,6 +592,13 @@ void main() {
     ('a phone, dark', 'ru', const Size(390, 2400), 1.0, Brightness.dark),
     ('a large font', 'ru', const Size(320, 2400), 2.0, Brightness.light),
     (
+      'a large font, Ukrainian',
+      'uk',
+      const Size(320, 2400),
+      2.0,
+      Brightness.light,
+    ),
+    (
       'a large font, English',
       'en',
       const Size(320, 2400),
@@ -622,10 +630,13 @@ void main() {
     });
   }
 
-  testApp(
-    'no word is broken on a small phone in a large bold font',
-    (tester, app) => expectWholeWords(app, (check) => walk(tester, app, check)),
-  );
+  for (final language in ['ru', 'uk']) {
+    testApp(
+      'no word is broken on a small phone in a large bold font, $language',
+      (tester, app) =>
+          expectWholeWords(app, language, (check) => walk(tester, app, check)),
+    );
+  }
 
   testApp('the amount and "Save" can be reached above the keyboard', (
     tester,

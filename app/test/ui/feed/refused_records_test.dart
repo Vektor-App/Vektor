@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/feed/can_spend.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
 import 'package:vektor_app/src/ui/feed/forecast_chart.dart';
@@ -12,6 +13,7 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/forecast.dart';
 import '../entry/entry_support.dart';
 
@@ -361,63 +363,72 @@ void main() {
     },
   );
 
-  testApp('several refused records in Russian, in a large font', (
-    tester,
-    app,
-  ) async {
-    await openFeed(app);
-    await refuse(tester, app, '1');
-    await refuse(tester, app, '2', shown: 'Not sent: 2 records');
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 2400),
-      textScale: 2,
-    );
-    await app.waitFor(find.text('Не отправлено: 2 записи'));
-    await app.tap(find.text('Не отправлено: 2 записи'));
-    await tester.pumpAndSettle();
+  for (final language in ['ru', 'uk']) {
+    testApp('several refused records in a large font, $language', (
+      tester,
+      app,
+    ) async {
+      final texts = lookupAppLocalizations(Locale(language));
+      await openFeed(app);
+      await refuse(tester, app, '1');
+      await refuse(tester, app, '2', shown: 'Not sent: 2 records');
+      await loadNunito(tester);
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 2400),
+        textScale: 2,
+      );
+      await app.waitFor(find.text(texts.feedRefusedCount(2)));
+      await app.tap(find.text(texts.feedRefusedCount(2)));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Отбросить'), findsNWidgets(2));
-    expect(brokenWords(tester), isEmpty);
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-  });
+      expect(find.text(texts.feedDiscard), findsNWidgets(2));
+      expect(brokenWords(tester), isEmpty);
+      await expectContrast(tester, language);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    });
+  }
 
-  testApp('a refused record in Russian, on a small phone, in a large font', (
-    tester,
-    app,
-  ) async {
-    await openFeed(app);
-    await refuse(tester, app, '30');
-    final semantics = tester.ensureSemantics();
-    await loadNunito(tester);
-    await app.show(
-      locale: const Locale('ru'),
-      size: const Size(320, 2400),
-      textScale: 2,
-      brightness: Brightness.dark,
-    );
-    await app.waitFor(find.text('Не отправлено: счёт удалён или в архиве'));
+  for (final language in ['ru', 'uk']) {
+    testApp('a refused record on a small phone in a large font, $language', (
+      tester,
+      app,
+    ) async {
+      final texts = lookupAppLocalizations(Locale(language));
+      await openFeed(app);
+      await refuse(tester, app, '30');
+      final semantics = tester.ensureSemantics();
+      await loadNunito(tester);
+      await app.show(
+        locale: Locale(language),
+        size: const Size(320, 2400),
+        textScale: 2,
+        brightness: Brightness.dark,
+      );
+      await app.waitFor(find.text(texts.feedRefused(texts.feedRefusedAccount)));
+      final today = texts.todayAt(DateTime(2026, 12, 24, 13));
+      final record = '-30,00, $today, Card';
 
-    expect(
-      find.text(
-        '-30,00, сегодня 13:00, Card\nВведите запись заново с другим счётом.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.bySemanticsLabel('Отбросить запись -30,00'), findsOneWidget);
-    // The colours of a button change over some frames.
-    await tester.pumpAndSettle();
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      expect(
+        find.text('$record\n${texts.feedRefusedAccountText}'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(texts.feedDiscardOf('-30,00')),
+        findsOneWidget,
+      );
+      // The colours of a button change over some frames.
+      await tester.pumpAndSettle();
+      await expectContrast(tester, language);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
-    await app.tap(find.text('Отбросить'));
-    await app.waitFor(find.text('-30,00, сегодня 13:00, Card'));
-    expect(brokenWords(tester), isEmpty);
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-    semantics.dispose();
-  });
+      await app.tap(find.text(texts.feedDiscard));
+      await app.waitFor(find.text(record));
+      expect(brokenWords(tester), isEmpty);
+      await expectContrast(tester, language);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
 }

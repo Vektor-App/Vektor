@@ -15,6 +15,8 @@ import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../support/app_harness.dart';
+import '../support/broken_words.dart';
+import '../support/contrast.dart';
 import '../support/fake_server.dart';
 import '../support/forecast.dart';
 
@@ -530,6 +532,7 @@ void main() {
     ('a wide window', 'ru', const Size(1440, 900), 1.0),
     ('a low window', 'ru', const Size(900, 360), 1.3),
     ('a small phone, a large font', 'ru', const Size(320, 568), 2.0),
+    ('a small phone, Ukrainian', 'uk', const Size(320, 568), 2.0),
     ('a small phone, English', 'en', const Size(320, 568), 2.0),
   ]) {
     testApp('the texts fit: $name', (tester, app) async {
@@ -541,8 +544,12 @@ void main() {
 
       // An overflow fails the test by itself.
       await walk(tester, app, (screen) async {
-        await expectLater(tester, meetsGuideline(textContrastGuideline));
-        if (language == 'ru') {
+        // Ukrainian: with the real letters below, see [expectContrast].
+        if (language != 'uk') {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+
+        if (language != 'en') {
           expect(find.textContaining(RegExp('[А-я]')), findsWidgets);
         }
       });
@@ -609,6 +616,22 @@ void main() {
     }
 
     expect(isInMenu, [for (var i = 0; i < 12; i++) i < 5]);
+  });
+
+  // The last one: the real letters stay for the whole file.
+  testApp('the texts have contrast: Ukrainian', (tester, app) async {
+    await loadNunito(tester);
+    await app.show(
+      locale: const Locale('uk'),
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+
+    await walk(
+      tester,
+      app,
+      (screen) => expectTextsReadable(tester, reason: screen),
+    );
   });
 }
 

@@ -19,7 +19,7 @@ class LanguageField extends StatelessWidget {
   Widget build(BuildContext context) => ChipField(
     label: AppLocalizations.of(context).language,
     chips: [
-      for (final language in const [Language.en, Language.ru])
+      for (final language in const [Language.en, Language.ru, Language.uk])
         Chip(
           label: languageName(language),
           isSelected: language == value,
@@ -33,4 +33,5 @@ class LanguageField extends StatelessWidget {
 String languageName(Language language) => switch (language) {
   Language.en => 'English',
   Language.ru => 'Русский',
+  Language.uk => 'Українська',
 };

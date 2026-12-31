@@ -69,8 +69,15 @@ void main() {
     expect(read(modules: ['secondCurrency']).hasSecondCurrency, isFalse);
   });
 
+  test('a language that this version does not know is none', () {
+    final settings = read(language: 'pl');
+
+    expect(settings.language, isNull);
+    expect(settings.timeZone, 'Europe/Berlin');
+    expect(read(language: 'uk').language, Language.uk);
+  });
+
   test('a value of a newer server makes the row unreadable', () {
-    expect(() => read(language: 'uk'), throwsFormatException);
     expect(() => read(step: 'pets'), throwsFormatException);
     expect(() => read(currency: 'ZZZ'), throwsFormatException);
   });

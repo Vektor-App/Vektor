@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/history/record_summary.dart';
 import 'package:vektor_app/src/ui/history/transaction_line.dart';
 import 'package:vektor_app/src/ui/history/transaction_screen.dart';
@@ -273,8 +274,12 @@ void main() {
     expect(focused.height, lessThan(300));
   });
 
-  for (final brightness in Brightness.values) {
-    testApp('it can be read and touched: ${brightness.name}', (
+  for (final (language, brightness) in [
+    ('ru', Brightness.light),
+    ('ru', Brightness.dark),
+    ('uk', Brightness.light),
+  ]) {
+    testApp('it can be read and touched: $language, ${brightness.name}', (
       tester,
       app,
     ) async {
@@ -283,14 +288,16 @@ void main() {
       addJoined(app, app.server.addAccount('Карта', minor: 100000));
       app.server.editFeed = regular;
       await app.show(
-        locale: const Locale('ru'),
+        locale: Locale(language),
         size: const Size(320, 3000),
         textScale: 2,
         brightness: brightness,
       );
       await app.signIn();
       await openPage(app, 'Карта');
-      await app.waitFor(find.text('Разъединить'));
+      await app.waitFor(
+        find.text(lookupAppLocalizations(Locale(language)).duplicateSeparate),
+      );
 
       expect(brokenWords(tester), isEmpty);
       for (final guideline in [

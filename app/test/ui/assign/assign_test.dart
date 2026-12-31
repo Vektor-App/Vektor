@@ -14,6 +14,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/contrast.dart';
 import '../../support/forecast.dart';
 import '../plan/plan_support.dart' show loseAnswer, payloadOf, type;
 import '../savings/savings_support.dart';
@@ -81,6 +82,32 @@ void main() {
       'assignment': EventSpend(ids.gift).toJson(),
       'expectStatus': 'waiting',
     });
+  });
+
+  testApp('the events of one day are in the order of the alphabet', (
+    tester,
+    app,
+  ) async {
+    const names = ['Весілля', 'Іменини', 'Ялинка'];
+    final ids = addPlan(app);
+    for (final name in names.reversed) {
+      app.server.addPlanVersion(
+        YearlyEvent(
+          name: name,
+          amount: euros(1),
+          date: LocalDate(2026, 12, 25),
+          repeats: true,
+        ),
+        from: '2025-12-01',
+      );
+    }
+    addExpense(app, ids.card, -18000);
+    await openReviewTab(app);
+    await app.tap(find.text('Yearly event'));
+    await app.waitFor(find.byType(WhichScreen));
+    await tester.pumpAndSettle();
+
+    expect(optionsOf(tester).take(3), names);
   });
 
   testApp('what was spent on the event before is counted', (tester, app) async {
@@ -910,23 +937,24 @@ void main() {
     expect(find.byType(WhichScreen), findsOneWidget);
   });
 
-  for (final (isRussian, brightness) in [
-    (true, Brightness.light),
-    (true, Brightness.dark),
-    (false, Brightness.light),
+  for (final (language, brightness) in [
+    ('ru', Brightness.light),
+    ('ru', Brightness.dark),
+    ('uk', Brightness.light),
+    ('en', Brightness.light),
   ]) {
     testApp('the screens can be read: '
-        '${isRussian ? 'ru' : 'en'}, ${brightness.name}', (tester, app) async {
+        '$language, ${brightness.name}', (tester, app) async {
       await loadNunito(tester);
       await walkAssign(
         app,
-        isRussian: isRussian,
+        language: language,
         brightness: brightness,
         check: (state) async {
           expect(tester.takeException(), isNull, reason: state);
           expect(brokenWords(tester), isEmpty, reason: state);
+          await expectContrast(tester, language, reason: state);
           for (final guideline in [
-            textContrastGuideline,
             labeledTapTargetGuideline,
             iOSTapTargetGuideline,
           ]) {

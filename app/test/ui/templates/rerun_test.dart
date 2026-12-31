@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/local/original_notification.dart';
 import 'package:vektor_app/src/ui/review/review_section.dart';
 import 'package:vektor_app/src/ui/templates/rerun_screen.dart';
@@ -437,12 +438,13 @@ void main() {
   for (final (language, brightness) in [
     ('en', Brightness.light),
     ('ru', Brightness.dark),
+    ('uk', Brightness.dark),
   ]) {
     testApp('the screens fit a small phone with large letters: $language', (
       tester,
       app,
     ) async {
-      final isRu = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       Future<void> check(String screen) async {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: screen);
@@ -468,26 +470,16 @@ void main() {
       await save(app, [purchase, _spices, 'Hello']);
       await app.waitFor(find.text('My bank'));
       await newTemplate(app);
-      await app.waitFor(
-        find.text(
-          isRu ? 'Сохранённые на этом устройстве' : 'Saved on this device',
-        ),
-      );
+      await app.waitFor(find.text(texts.savedTitle));
       await check('the saved ones');
       for (var i = 0; i < 2; i++) {
-        await app.tap(find.byTooltip(isRu ? 'Назад' : 'Back'));
+        await app.tap(find.byTooltip(texts.back));
         await tester.pumpAndSettle();
       }
 
       await openBank(app);
-      await app.tap(
-        find.text(
-          isRu ? 'Сохранить и повторить на сохранённых уведомлениях' : again,
-        ),
-      );
-      await app.waitFor(
-        find.text(isRu ? '1 новая операция' : '1 new transaction'),
-      );
+      await app.tap(find.text(texts.templateRerun));
+      await app.waitFor(find.text(texts.rerunNew(1)));
       await check('the report');
     });
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -751,6 +752,7 @@ void main() {
 
   for (final (language, size, textScale) in [
     ('ru', const Size(320, 568), 2.0),
+    ('uk', const Size(320, 568), 2.0),
     ('en', const Size(320, 568), 2.0),
     ('ru', const Size(390, 844), 1.0),
     ('ru', const Size(1440, 900), 1.0),
@@ -759,6 +761,7 @@ void main() {
         '${size.width.round()}, x$textScale', (tester, app) async {
       await loadNunito(tester);
       final isRussian = language == 'ru';
+      final texts = lookupAppLocalizations(Locale(language));
       await openPlan(
         app,
         locale: Locale(language),
@@ -768,7 +771,10 @@ void main() {
           ..addPlanVersion(
             payment(isRussian ? 'Электричество' : 'Electricity', 9999999999.99),
           )
-          ..addPlanVersion(EverydaySpending(euros(900))),
+          ..addPlanVersion(EverydaySpending(euros(900)))
+          ..addPlanVersion(
+            payment('Internet', 40, frequency: const EveryPeriod(28)),
+          ),
         edit: (feed) => withPayments(
           withForecast(feed),
           [],
@@ -779,12 +785,13 @@ void main() {
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
 
-      await app.tap(find.text(isRussian ? 'Добавить платёж' : 'Add a payment'));
+      await app.tap(find.text(texts.paymentAdd));
       await tester.pumpAndSettle();
-      for (final frequency
-          in isRussian
-              ? ['Раз в несколько периодов', 'Раз в год', 'По датам']
-              : ['Once every few periods', 'Once a year', 'On certain dates']) {
+      for (final frequency in [
+        texts.paymentEveryPeriods,
+        texts.paymentOnceAYear,
+        texts.paymentOnDates,
+      ]) {
         expect(brokenWords(tester), isEmpty);
         await app.tap(find.text(frequency));
         await tester.pump();

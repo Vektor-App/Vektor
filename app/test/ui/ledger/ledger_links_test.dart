@@ -221,8 +221,13 @@ void main() {
     expect(find.text('Record'), findsOneWidget);
   });
 
-  for (final (day, isChosen) in [('2026-12-21', true), ('2026-12-20', false)]) {
-    testApp('the same amount on $day is chosen: $isChosen', (
+  for (final (day, isChosen, isAsked) in [
+    ('2026-12-21', true, false),
+    ('2026-12-20', false, true),
+    ('2026-12-10', false, true),
+    ('2026-12-09', false, false),
+  ]) {
+    testApp('the same amount on $day is chosen: $isChosen, asked: $isAsked', (
       tester,
       app,
     ) async {
@@ -231,10 +236,14 @@ void main() {
       app.server.addShared(sam, 24000, date: day, isOwn: false);
       await openAssign(app);
       await app.open(find.text('Shared expense'), RecordFormScreen);
-      expect(app.canSubmit, isTrue);
+      expect(app.canSubmit, !isAsked);
       expect(
         find.text('Link to the record'),
         isChosen ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Choose a record or “New record”.'),
+        isAsked ? findsOneWidget : findsNothing,
       );
     });
   }

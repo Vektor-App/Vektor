@@ -42,6 +42,10 @@ import 'shares_field.dart';
 /// in days.
 const _maxDaysApart = 3;
 
+/// The same for a record with exactly the amount of the transaction: a bank can
+/// show it days later.
+const _maxDaysApartSameAmount = 14;
+
 /// How much the amounts can differ then, for example by a fee, in percent of the
 /// record. The same as of a planned payment (UC-4).
 const _maxPercentApart = 5;
@@ -164,14 +168,20 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
   void _handleMore() => setState(() => _farCount += _pageSize);
 
   /// It can be the money of the transaction without a question about others.
-  static bool _isNear(AssignSubject subject, SharedRecord record) =>
-      record.date.daysUntil(subject.transaction.occurredOn).abs() <=
-          _maxDaysApart &&
-      (record.minor - subject.amount.minor).abs() * 100 <=
-          record.minor * _maxPercentApart;
+  static bool _isNear(AssignSubject subject, SharedRecord record) {
+    final days = _daysApart(subject, record);
+    final difference = (record.minor - subject.amount.minor).abs();
 
-  /// The one that is linked already, else one with the same amount: nothing says
-  /// that another one is the same money.
+    return difference == 0 && days <= _maxDaysApartSameAmount ||
+        days <= _maxDaysApart &&
+            difference * 100 <= record.minor * _maxPercentApart;
+  }
+
+  static int _daysApart(AssignSubject subject, SharedRecord record) =>
+      record.date.daysUntil(subject.transaction.occurredOn).abs();
+
+  /// The one that is linked already, else one with the same amount and about the
+  /// same day: nothing says that another one is the same money.
   static SharedRecord? _fitting(
     AssignSubject subject,
     List<SharedRecord> candidates,
@@ -183,7 +193,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
           .where(
             (record) =>
                 record.minor == subject.amount.minor &&
-                _isNear(subject, record),
+                _daysApart(subject, record) <= _maxDaysApart,
           )
           .firstOrNull;
 

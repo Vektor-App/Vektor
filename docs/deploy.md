@@ -93,6 +93,7 @@ The CSP is a starting value: the `web` job must finish with no CSP violation whi
 2. A migration only adds. Removing or renaming takes two releases: first the code stops using the column, the next release drops it.
 3. The server starts when the database has migrations it does not know. Otherwise the previous image could not start after a rollback.
 4. CI job `compat` starts the previous release against the new schema and expects `/health` 200 (skipped for the first release). Rollback is therefore promised for one release back only.
+5. A rollback promises only that the server starts. `/v1/sync` of a release fails for a user whose change log has an entity it does not know (checked in the code of v0.9.0), so the users who already have rows of a new entity do not synchronize until the newer release is back.
 
 ## 4. Reverse proxy
 

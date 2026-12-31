@@ -82,6 +82,9 @@ class Settings {
   bool get hasSecondCurrency =>
       modules.contains(Module.secondCurrency) && secondCurrency != null;
 
+  /// With other users of the server (UC-22).
+  bool get hasSharedExpenses => modules.contains(Module.sharedExpenses);
+
   /// Null while its module is off.
   ({Currency currency, Money? threshold})? get second => hasSecondCurrency
       ? (currency: secondCurrency!, threshold: secondThreshold)

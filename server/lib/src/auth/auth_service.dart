@@ -232,7 +232,7 @@ class AuthService {
   Future<void> deleteMe(AuthContext ctx, String password) async {
     final user = await _checkPassword(ctx, password);
 
-    await _store.transaction(of: user.id, (tx) async {
+    await _store.transaction(of: user.id, withPartners: true, (tx) async {
       if (!await tx.isSessionOpen(user.id, ctx.sessionId)) {
         throw const SessionTerminated();
       }

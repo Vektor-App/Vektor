@@ -2,11 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/pair.dart';
 import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../module_switch.dart';
+import '../pairs/pair_text.dart';
+import '../pairs/pairs_screen.dart';
 import '../refusal_block.dart';
+import '../screen_layout.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import 'currency_screen.dart';
@@ -53,8 +57,36 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
     }
   }
 
+  void _handleAnswer() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          PairsScreen(data: widget.data, timeZone: widget.settings.timeZone!),
+    ),
+  );
+
+  /// What the shared expenses are for, or who waits for an answer there.
+  String _sharedText(AppLocalizations texts, List<Pair> pairs) {
+    final received = pairs.where((pair) => pair.isReceived);
+    if (received.isEmpty) return texts.modulesSharedText;
+
+    final who = received.length == 1
+        ? texts.pairsInvitesYou(
+            breakableLogin(partnerText(texts, received.first)),
+          )
+        : texts.pairsWaiting(received.length);
+
+    return widget.settings.hasSharedExpenses
+        ? who
+        : '$who. ${texts.pairsTurnOn}';
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: widget.data.pairs,
+    builder: (context, pairs) => _build(context, pairs.data ?? const []),
+  );
+
+  Widget _build(BuildContext context, List<Pair> pairs) {
     final texts = AppLocalizations.of(context);
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
     final settings = widget.settings;
@@ -113,12 +145,36 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                   value: settings.hasSecondCurrency,
                   onChanged: isRunning ? null : _handleSecondCurrency,
                 ),
+                ModuleSwitch(
+                  title: texts.sharedExpenses,
+                  text: _sharedText(texts, pairs),
+                  value: settings.hasSharedExpenses,
+                  onChanged: isRunning
+                      ? null
+                      : (isOn) =>
+                            _handleChanged(Module.sharedExpenses, isOn: isOn),
+                ),
+                if (settings.hasSharedExpenses &&
+                    pairs.any((pair) => pair.isReceived))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppCard.rowPadding,
+                    ),
+                    child: SecondaryButton(
+                      label: texts.pairsAnswer,
+                      onPressed: _handleAnswer,
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,
                   ),
                   child: Text(
-                    texts.modulesOffText,
+                    [
+                      texts.modulesOffText,
+                      if (pairs.any((pair) => pair.status == PairStatus.active))
+                        texts.modulesOffShared,
+                    ].join(' '),
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

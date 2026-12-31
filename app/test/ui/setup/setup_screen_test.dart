@@ -116,11 +116,12 @@ void main() {
     await app.tap(find.text('Debts'));
     expect(isOn(tester), isFalse);
     await app.tap(find.text('Debts'));
+    await app.tap(find.text('Shared expenses'));
     await app.submit();
 
     await app.waitFor(find.text('Your accounts'));
     expect(payload(app), {
-      'modules': ['debts'],
+      'modules': ['debts', 'sharedExpenses'],
       'setupStep': 'accounts',
     });
     expect(find.text('Step 3 of 5'), findsOneWidget);
@@ -307,7 +308,7 @@ void main() {
     for (final (field, text) in [
       (
         'primaryCurrency',
-        'There is already an account, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
       (
         'timeZone',
@@ -960,7 +961,7 @@ void main() {
     await app.submit();
     await app.waitFor(
       find.text(
-        'There is already an account, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
     );
     app.server.change();

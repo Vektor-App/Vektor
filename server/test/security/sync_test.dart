@@ -189,6 +189,10 @@ Future<List<(Entity, String)>> _addRows(
     VALUES (${key(Entity.exchanges)}, '$account', 1, '$account', 1,
       '2026-12-21', '${ids[Entity.transactions]}')
     ''',
+    '''
+    INSERT INTO pairs (id, user_a, status, invited_at, currency)
+    VALUES ('${ids[Entity.pairs]}', '$user', 'broken', now(), 'EUR')
+    ''',
   ]) {
     await server.rows(sql);
   }
@@ -216,7 +220,7 @@ void main() {
     await server.command(anna, 'updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
-      'modules': ['debts', 'secondCurrency'],
+      'modules': ['debts', 'secondCurrency', 'sharedExpenses'],
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
     final payout = foreign.singleWhere((row) => row.$1 == Entity.payouts).$2;
@@ -240,6 +244,7 @@ void main() {
         .singleWhere((row) => row.$1 == Entity.counterparties)
         .$2;
     final debt = foreign.singleWhere((row) => row.$1 == Entity.debtRecords).$2;
+    final pair = foreign.singleWhere((row) => row.$1 == Entity.pairs).$2;
     final data = PeopleLine(Money(1, currencies['EUR']!));
     final from = LocalDate(2026, 12, 24);
 
@@ -407,6 +412,12 @@ void main() {
         ),
         date: from,
       ),
+      InvitePartner: null,
+      AnswerInvitation: (id) =>
+          AnswerInvitation(id, pairId: pair, accept: true),
+      BreakPair: (id) => BreakPair(id, pairId: pair),
+      SetDefaultShares: (id) =>
+          SetDefaultShares(id, pairId: pair, shares: const EqualShares()),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,
@@ -503,6 +514,9 @@ void main() {
 
       for (final (entity, id) in added) {
         final change = changes.singleWhere((change) => change.id == id);
+        // Its members are not named by their ids, see the test of the pairs.
+        if (entity == Entity.pairs) continue;
+
         final columns = await server.rows(
           'SELECT column_name::text FROM information_schema.columns '
           "WHERE table_name = '${entity.table}' "
@@ -573,10 +587,12 @@ void main() {
   test('test_account_deletion_makes_sign_in_impossible_and_data_gone', () async {
     final server = await AuthHarness.start();
     final tokens = <String, List<String>>{};
+    // A pair belongs to two users, see the test of the pairs.
     final tables = [
       for (final [table] in await server.rows('''
           SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'
-          AND tablename NOT IN ('users', 'login_throttle', 'schema_migrations')
+          AND tablename NOT IN ('users', 'login_throttle', 'schema_migrations',
+            'pairs')
           ORDER BY tablename
         '''))
         table! as String,
@@ -633,6 +649,7 @@ void main() {
       },
       {
         'settings',
+        'pairs',
         ...tables.toSet().difference({
           // Of the devices and the sign-ins.
           'sessions',

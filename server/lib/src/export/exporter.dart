@@ -29,7 +29,7 @@ const _lists = {
   'counterparties': Entity.counterparties,
   'debtRecords': Entity.debtRecords,
   'exchanges': Entity.exchanges,
-  'pairs': null,
+  'pairs': Entity.pairs,
   'sharedExpenses': null,
   'settlements': null,
   'sharedHistory': null,

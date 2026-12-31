@@ -17,6 +17,7 @@ import 'handlers/review.dart';
 import 'handlers/savings.dart';
 import 'handlers/sessions.dart';
 import 'handlers/settings.dart';
+import 'handlers/sharing.dart';
 import 'handlers/templates.dart';
 
 class HandlerRegistry {
@@ -34,6 +35,7 @@ class HandlerRegistry {
       _savings = SavingsHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
+      _sharing = SharingHandler(clock, random),
       _templates = TemplatesHandler(clock, random);
 
   final CommandHandler _accounts;
@@ -46,6 +48,7 @@ class HandlerRegistry {
   final SavingsHandler _savings;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
+  final SharingHandler _sharing;
   final TemplatesHandler _templates;
   final LedgerHandler _statements;
 
@@ -63,6 +66,10 @@ class HandlerRegistry {
     EditDebtRecord() ||
     DeleteDebtRecord() => _debts,
     RecordExchange() => _exchange,
+    InvitePartner() ||
+    AnswerInvitation() ||
+    BreakPair() ||
+    SetDefaultShares() => _sharing,
     CreateAccount() ||
     ArchiveAccount() ||
     DeleteAccount() ||

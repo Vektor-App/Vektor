@@ -194,7 +194,7 @@ void main() {
 
     await app.waitFor(
       find.text(
-        'There is already an account, so the main currency stays as it was.',
+        'The main currency can be changed only while there is nothing in the app yet, so it stays as it was.',
       ),
     );
     expect(find.text('30000'), findsOneWidget);
@@ -488,6 +488,22 @@ void main() {
     await escape();
     await escape();
     expect(find.byType(MainScreen), findsOneWidget);
+  });
+
+  testApp('S-3: the shared expenses are turned on with one press', (
+    tester,
+    app,
+  ) async {
+    await openSettings(app);
+
+    await app.tap(find.text('Shared expenses'));
+    await app.waitUntil(
+      () => tester.widget<Switch>(find.byType(Switch).last).value,
+    );
+
+    expect(app.server.applied.single['payload'], {
+      'module': {'name': 'sharedExpenses', 'isOn': true},
+    });
   });
 
   testApp('a module is turned on and off with one press', (tester, app) async {

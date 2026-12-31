@@ -1,11 +1,20 @@
 import 'package:postgres/postgres.dart';
-import 'package:vektor_core/vektor_core.dart' show DomainError;
+import 'package:vektor_core/vektor_core.dart';
 
 import '../auth/auth_log.dart';
 import '../ids.dart';
 import 'auth_store.dart';
 import 'change_log.dart';
 import 'db.dart';
+
+/// A pair of joint payers as one of its members has it. [partner] is null after
+/// the deletion of that account.
+typedef StoredPair = ({
+  String id,
+  UserId? partner,
+  PairStatus status,
+  bool isInviter,
+});
 
 /// A transaction in the name of one user (D-17).
 class ScopedDb {
@@ -84,6 +93,48 @@ class ScopedDb {
 
   Future<void> record(Entity entity, String id, ChangeOp op) async =>
       revs.addAll(await ChangeLog.record(_tx, [userId], entity, id, op));
+
+  /// The pair, only for one of its two members. For anybody else there is none:
+  /// `notFound`. Every command on the rows of a pair starts here.
+  Future<StoredPair> requireMember(String pairId) async {
+    final rows = await _tx.execute(
+      r'''
+      SELECT (CASE user_a WHEN $2::uuid THEN user_b ELSE user_a END)::text,
+        status, coalesce(invited_by = $2::uuid, false)
+      FROM pairs WHERE id = $1::uuid AND $2::uuid IN (user_a, user_b)
+      ''',
+      parameters: [pairId, userId.value],
+    );
+    final row = rows.firstOrNull;
+    if (row == null) throw const DomainError(DomainErrorCode.notFound);
+
+    final partner = row[0] as String?;
+
+    return (
+      id: pairId,
+      partner: partner == null ? null : UserId(partner),
+      status: PairStatus.values.byName(row[1]! as String),
+      isInviter: row[2]! as bool,
+    );
+  }
+
+  /// A change of a row that belongs to a pair, for both members.
+  Future<void> recordShared(
+    Entity entity,
+    String id, {
+    required String pairId,
+  }) async {
+    final pair = await requireMember(pairId);
+    revs.addAll(
+      await ChangeLog.record(
+        _tx,
+        [userId, ?pair.partner],
+        entity,
+        id,
+        ChangeOp.upsert,
+      ),
+    );
+  }
 
   /// See [ChangeLog.recordAll]. Returns the first rev.
   Future<int> recordAll(Entity entity, List<String> ids) async {

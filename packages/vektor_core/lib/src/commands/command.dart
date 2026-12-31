@@ -6,6 +6,7 @@ import '../plan/deviation_change.dart';
 import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../sharing/share_spec.dart';
 import '../template/template.dart';
 import '../time/local_date.dart';
 import 'command_id.dart';
@@ -742,6 +743,44 @@ class RecordExchange extends Command {
 
   /// As in [Assign], of the only transaction or of any of the two.
   final ExpectedStatus? expectStatus;
+}
+
+/// Asks another user of the server to keep shared expenses together (UC-22).
+class InvitePartner extends Command {
+  const InvitePartner(super.id, {required this.login});
+
+  final String login;
+}
+
+/// Only of the one who is invited.
+class AnswerInvitation extends Command {
+  const AnswerInvitation(
+    super.id, {
+    required this.pairId,
+    required this.accept,
+  });
+
+  final String pairId;
+  final bool accept;
+}
+
+/// Ends the pair for both. Its ledger can only be read then.
+class BreakPair extends Command {
+  const BreakPair(super.id, {required this.pairId});
+
+  final String pairId;
+}
+
+/// Of the new records of the pair, the old ones do not change.
+class SetDefaultShares extends Command {
+  const SetDefaultShares(
+    super.id, {
+    required this.pairId,
+    required this.shares,
+  });
+
+  final String pairId;
+  final ShareSpec shares;
 }
 
 /// A new parsing template, or another content of the one [templateId].

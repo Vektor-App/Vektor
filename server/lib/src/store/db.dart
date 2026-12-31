@@ -36,22 +36,45 @@ class Db {
   /// connection for the ones that wait: the lock would keep one for each. Only
   /// so many commands wait. A sign-in, a change of the password and the end of a
   /// session always do, so nobody with a token can keep the user out.
+  ///
+  /// With [others], whose data changes too, under their locks as well. Always in
+  /// the order of the ids: two of them cannot wait for each other. When there are
+  /// more of them after the wait for the locks, it starts anew with all.
   Future<T> transactionOf<T>(
     UserId user,
     Future<T> Function(Tx tx) run, {
     required bool isCommand,
+    Future<List<UserId>> Function(Tx tx)? others,
   }) async {
     final turns = _turns[user] ??= Slots(1, maxWaiting: maxWaitingCommands);
+    Future<Set<String>> all(Tx tx) async => {
+      user.value,
+      for (final id in await others?.call(tx) ?? const <UserId>[]) id.value,
+    };
+    Future<T> act(Tx tx) async {
+      final ids = await all(tx);
+
+      for (final id in ids.toList()..sort()) {
+        await lockUser(tx, UserId(id));
+      }
+
+      if (others != null && !ids.containsAll(await all(tx))) {
+        throw const _MoreOthers();
+      }
+
+      return run(tx);
+    }
 
     try {
-      return await turns.run(
-        () => transaction((tx) async {
-          await lockUser(tx, user);
-
-          return run(tx);
-        }),
-        isLimited: isCommand,
-      );
+      return await turns.run(() async {
+        while (true) {
+          try {
+            return await transaction(act);
+          } on _MoreOthers {
+            continue;
+          }
+        }
+      }, isLimited: isCommand);
     } finally {
       if (turns.isIdle) _turns.remove(user);
     }
@@ -105,4 +128,9 @@ class Db {
       )
       .split('?')
       .first;
+}
+
+/// Somebody has come whose lock is not taken: it cannot be taken out of order.
+class _MoreOthers implements Exception {
+  const _MoreOthers();
 }

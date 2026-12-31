@@ -7,6 +7,7 @@ import '../ids.dart';
 import '../limits.dart';
 import 'change_log.dart';
 import 'db.dart';
+import 'pair_store.dart';
 import 'rev_notifier.dart';
 import 'user_deletion.dart';
 import 'user_lock.dart' as user_lock;
@@ -66,17 +67,23 @@ class AuthStore {
   final Db _db;
   final RevNotifier _revs;
 
-  /// Under the lock of the user [of], if there is one. Reports the new revs
-  /// after the commit.
+  /// Under the lock of the user [of], if there is one, or also of all who have a
+  /// pair with them. Reports the new revs after the commit.
   Future<T> transaction<T>(
     Future<T> Function(AuthTx tx) run, {
     UserId? of,
+    bool withPartners = false,
   }) async {
     final revs = <UserId, int>{};
     Future<T> act(Tx tx) => run(AuthTx(tx, revs));
     final result = await (of == null
         ? _db.transaction(act)
-        : _db.transactionOf(of, act, isCommand: false));
+        : _db.transactionOf(
+            of,
+            act,
+            isCommand: false,
+            others: withPartners ? (tx) => partnersOf(tx, of) : null,
+          ));
     revs.forEach(_revs.bump);
 
     return result;
@@ -430,6 +437,7 @@ class AuthTx {
     );
     if (rows.isEmpty) return false;
 
+    _revs.addAll(await leavePairs(_tx, id));
     await deleteUserData(_tx, id);
     await _tx.execute(
       r'''

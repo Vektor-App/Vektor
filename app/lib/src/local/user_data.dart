@@ -16,6 +16,7 @@ import 'imported_file.dart';
 import 'item_mark.dart';
 import 'local_db.dart';
 import 'original_notification.dart';
+import 'pair.dart';
 import 'period.dart';
 import 'plan_row.dart';
 import 'reserve_entry.dart';
@@ -294,6 +295,31 @@ class UserData {
             final byDay = b.date.compareTo(a.date);
 
             return byDay == 0 ? b.id.compareTo(a.id) : byDay;
+          }),
+      );
+
+  /// Also while their module is off. Those of a broken link come after the
+  /// others, then those of a deleted account, each by the login of the other one.
+  late final Stream<List<Pair>> pairs = _db
+      .watchRows(_db.pairs, readPair)
+      .map(
+        (pairs) => [...pairs]
+          ..sort((a, b) {
+            int rank(Pair pair) => pair.partner == null
+                ? 2
+                : pair.status == PairStatus.broken
+                ? 1
+                : 0;
+            final byRank = rank(a).compareTo(rank(b));
+            final byLogin = (a.partner ?? '').toLowerCase().compareTo(
+              (b.partner ?? '').toLowerCase(),
+            );
+
+            return byRank != 0
+                ? byRank
+                : byLogin != 0
+                ? byLogin
+                : a.id.compareTo(b.id);
           }),
       );
 
@@ -678,6 +704,8 @@ class UserData {
     // Not found can be the person.
     RecordDebt(expectStatus: ExpectedStatus.waiting) ||
     DismissUnrecognized() => code == DomainErrorCode.alreadyReviewed,
+    // Not found: the one who has invited is gone.
+    AnswerInvitation() ||
     ResolveDuplicate() ||
     Unmerge() ||
     ResolveHold() ||

@@ -53,6 +53,16 @@ enum DomainErrorCode {
   fileTooLarge,
 }
 
+/// Why there is no pair with the other user.
+enum InvitationRefusal {
+  self,
+  linked,
+
+  /// The other one has invited the user: the invitation waits for an answer.
+  received,
+  currency,
+}
+
 class DomainError implements Exception {
   const DomainError(this.code, [this.params = const {}]);
 
@@ -62,6 +72,9 @@ class DomainError implements Exception {
 
   DomainError.moduleDisabled(Module module)
     : this(DomainErrorCode.moduleDisabled, {'module': module.name});
+
+  DomainError.invitationRejected(InvitationRefusal reason)
+    : this(DomainErrorCode.invitationRejected, {'reason': reason.name});
 
   final DomainErrorCode code;
   final Map<String, Object?> params;

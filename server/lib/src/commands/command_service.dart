@@ -5,6 +5,7 @@ import '../ids.dart';
 import '../limits.dart';
 import '../slots.dart';
 import '../store/command_store.dart';
+import '../store/pair_store.dart';
 import '../store/scoped_db.dart';
 import 'handler_registry.dart';
 
@@ -49,6 +50,13 @@ class CommandService {
         },
         sessionId: ctx.sessionId,
         ip: ctx.ip,
+        partner: switch (command) {
+          InvitePartner(:final login) => (db) => findUserByLogin(db, login),
+          AnswerInvitation(:final pairId) ||
+          BreakPair(:final pairId) ||
+          SetDefaultShares(:final pairId) => (db) => findPartner(db, pairId),
+          _ => null,
+        },
       );
 
   /// What [request] would do as a command. Nothing of it stays (D-10).

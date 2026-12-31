@@ -95,6 +95,9 @@ class FakeServer {
   /// The rows of the exchanges by id, see [addExchange].
   final exchanges = <String, Map<String, Object?>>{};
 
+  /// The rows of the joint payers by id, see [addPair].
+  final pairs = <String, Map<String, Object?>>{};
+
   /// Every statement that has come, also only to be looked at.
   final statements = <ImportRequest>[];
 
@@ -170,6 +173,7 @@ class FakeServer {
   final _deletedPeople = <String>{};
   final _deletedDebts = <String>{};
   final _deletedExchanges = <String>{};
+  final _deletedPairs = <String>{};
   var _rev = 1;
 
   /// The data has changed: the waiting sync gets it.
@@ -1153,6 +1157,8 @@ class FakeServer {
           _upsert('debt_records', id, row),
         for (final MapEntry(key: id, value: row) in exchanges.entries)
           _upsert('exchanges', id, row),
+        for (final MapEntry(key: id, value: row) in pairs.entries)
+          _upsert('pairs', id, row),
         for (final (entity, ids) in [
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
@@ -1163,6 +1169,7 @@ class FakeServer {
           ('counterparties', _deletedPeople),
           ('debt_records', _deletedDebts),
           ('exchanges', _deletedExchanges),
+          ('pairs', _deletedPairs),
         ])
           for (final id in ids) {'entity': entity, 'id': id, 'op': 'delete'},
       ],
@@ -1298,6 +1305,41 @@ class FakeServer {
     };
 
     return id;
+  }
+
+  /// Gives the id. The other one is [partner], null after the deletion of that
+  /// account.
+  String addPair(
+    String? partner,
+    PairStatus status, {
+    bool isInviter = true,
+    String invitedAt = '2026-12-20T09:00:00.000Z',
+  }) {
+    final id = '00000000-0000-4000-a0f1-${'${pairs.length}'.padLeft(12, '0')}';
+    pairs[id] = {
+      'id': id,
+      'partner': partner,
+      'status': status.name,
+      'is_inviter': isInviter,
+      'invited_at': invitedAt,
+      'currency': null,
+      'default_shares': {'type': 'equal'},
+    };
+
+    return id;
+  }
+
+  /// The other user has deleted the account.
+  void deletePair(String id) {
+    pairs.remove(id);
+    _deletedPairs.add(id);
+    change();
+  }
+
+  /// This device or another one has done it, or the other user.
+  void setPairStatus(String id, PairStatus status) {
+    pairs[id] = {...pairs[id]!, 'status': status.name};
+    change();
   }
 
   /// Gives the id. In minor units.
@@ -1458,6 +1500,9 @@ class FakeServer {
         : null;
   }
 
+  static PairStatus _answerOf(Map<String, Object?> payload) =>
+      payload['accept'] == true ? PairStatus.active : PairStatus.declined;
+
   /// Another decision was made before.
   bool _reviewed(String type, Map<String, Object?> payload) => switch (type) {
     'resolveDuplicate' || 'markEveryday' || 'dismissUnrecognized' =>
@@ -1471,6 +1516,10 @@ class FakeServer {
     'unmerge' => transactions[payload['transactionId']]!['merged_into'] == null,
     'resolveHold' =>
       transactions[payload['transactionId']]!['status'] != 'hold',
+    'answerInvitation' => ![
+      PairStatus.invited.name,
+      _answerOf(payload).name,
+    ].contains(pairs[payload['pairId']]!['status']),
     'cancelWithdrawal' => !_isTaken(switch (_assignmentOf(
       transactions[payload['transactionId']]!,
     )) {
@@ -1856,6 +1905,26 @@ class FakeServer {
         return null;
       case 'deleteCounterparty':
         deletePerson(payload['counterpartyId']! as String);
+
+        return null;
+      case 'invitePartner':
+        final login = payload['login']! as String;
+        final id =
+            pairs.keys
+                .where((id) => pairs[id]!['partner'] == login)
+                .firstOrNull ??
+            addPair(login, PairStatus.invited);
+        pairs[id] = {
+          ...pairs[id]!,
+          'status': PairStatus.invited.name,
+          'is_inviter': true,
+          'invited_at': '2026-12-24T12:00:00.000Z',
+        };
+        change();
+
+        return {'pairId': id};
+      case 'answerInvitation':
+        setPairStatus(payload['pairId']! as String, _answerOf(payload));
 
         return null;
       case 'recordDebt':

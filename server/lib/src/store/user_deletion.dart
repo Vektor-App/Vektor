@@ -1,8 +1,8 @@
 import '../ids.dart';
 import 'db.dart';
 
-/// Every table with rows of a user, except `sessions` and `users`. A row goes
-/// before the ones it refers to.
+/// Every table with rows of a user, except `sessions` and `users`, and `pairs`:
+/// see `leavePairs`. A row goes before the ones it refers to.
 const _deletions = [
   // These two refer to transactions, and transactions to them.
   r'''

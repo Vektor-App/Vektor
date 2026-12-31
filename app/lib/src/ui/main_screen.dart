@@ -18,8 +18,13 @@ import 'theme.dart';
 /// From this width on, the sections are at the side.
 const _wideFrom = 840.0;
 
-/// [count] is of what waits there.
-typedef SectionItem = ({IconData icon, String label, int count});
+/// [count] is of what waits there, [waiting] says it in words.
+typedef SectionItem = ({
+  IconData icon,
+  String label,
+  int count,
+  String? waiting,
+});
 
 /// The main sections.
 class MainScreen extends StatefulWidget {
@@ -43,8 +48,15 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) => ReviewBuilder(
     data: widget.session.data,
-    builder: (context, review) =>
-        _build(context, review == null ? 0 : waitingCount(review)),
+    builder: (_, review) => StreamBuilder(
+      stream: widget.session.data.pairs,
+      builder: (context, pairs) => _build(
+        context,
+        review == null ? 0 : waitingCount(review),
+        // Also while the module is off: it is turned on for the answer.
+        pairs.data?.where((pair) => pair.isReceived).length ?? 0,
+      ),
+    ),
   );
 
   Widget _feed(BuildContext context) {
@@ -70,14 +82,36 @@ class _MainScreenState extends State<MainScreen> {
     };
   }
 
-  Widget _build(BuildContext context, int reviewCount) {
+  Widget _build(BuildContext context, int reviewCount, int invitationCount) {
     final texts = AppLocalizations.of(context);
     final items = <SectionItem>[
-      (icon: Icons.notes_rounded, label: texts.feed, count: 0),
-      (icon: Icons.inbox_outlined, label: texts.review, count: reviewCount),
-      (icon: Icons.article_outlined, label: texts.plan, count: 0),
-      (icon: Icons.shield_outlined, label: texts.savings, count: 0),
-      (icon: Icons.more_horiz_rounded, label: texts.more, count: 0),
+      (icon: Icons.notes_rounded, label: texts.feed, count: 0, waiting: null),
+      (
+        icon: Icons.inbox_outlined,
+        label: texts.review,
+        count: reviewCount,
+        waiting: reviewCount == 0 ? null : texts.feedReview(reviewCount),
+      ),
+      (
+        icon: Icons.article_outlined,
+        label: texts.plan,
+        count: 0,
+        waiting: null,
+      ),
+      (
+        icon: Icons.shield_outlined,
+        label: texts.savings,
+        count: 0,
+        waiting: null,
+      ),
+      (
+        icon: Icons.more_horiz_rounded,
+        label: texts.more,
+        count: invitationCount,
+        waiting: invitationCount == 0
+            ? null
+            : texts.pairsWaiting(invitationCount),
+      ),
     ];
     final isWide = MediaQuery.sizeOf(context).width >= _wideFrom;
     final MainScreen(:session, :settings) = widget;
@@ -167,7 +201,8 @@ class BottomBar extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.inline),
           child: Row(
             children: [
-              for (final (index, (:icon, :label, :count)) in items.indexed)
+              for (final (index, (:icon, :label, :count, :waiting))
+                  in items.indexed)
                 Expanded(
                   child: _Tab(
                     isSelected: index == selected,
@@ -189,7 +224,7 @@ class BottomBar extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               label,
-                              semanticsLabel: _spoken(context, label, count),
+                              semanticsLabel: _spoken(label, waiting),
                               style: textTheme.labelSmall?.copyWith(
                                 color: color,
                               ),
@@ -248,7 +283,8 @@ class SideBar extends StatelessWidget {
                 ],
               ),
             ),
-            for (final (index, (:icon, :label, :count)) in items.indexed)
+            for (final (index, (:icon, :label, :count, :waiting))
+                in items.indexed)
               _Tab(
                 isSelected: index == selected,
                 selectedFill: colorScheme.surface,
@@ -264,7 +300,7 @@ class SideBar extends StatelessWidget {
                     Expanded(
                       child: Text(
                         label,
-                        semanticsLabel: _spoken(context, label, count),
+                        semanticsLabel: _spoken(label, waiting),
                         style: textTheme.bodyLarge?.copyWith(color: color),
                       ),
                     ),
@@ -278,10 +314,8 @@ class SideBar extends StatelessWidget {
   }
 }
 
-/// The [label], with the number of what waits there.
-String _spoken(BuildContext context, String label, int count) => count == 0
-    ? label
-    : '$label, ${AppLocalizations.of(context).feedReview(count)}';
+String _spoken(String label, String? waiting) =>
+    waiting == null ? label : '$label, $waiting';
 
 class _SectionIcon extends StatelessWidget {
   const _SectionIcon(

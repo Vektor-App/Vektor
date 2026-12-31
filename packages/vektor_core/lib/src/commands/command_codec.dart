@@ -9,6 +9,7 @@ import '../plan/deviation_change.dart';
 import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../sharing/share_spec.dart';
 import '../template/template.dart';
 import '../template/template_validator.dart';
 import '../time/local_date.dart';
@@ -64,6 +65,10 @@ abstract final class CommandCodec {
           'editDebtRecord' => _editDebtRecord,
           'deleteDebtRecord' => _deleteDebtRecord,
           'recordExchange' => _recordExchange,
+          'invitePartner' => _invitePartner,
+          'answerInvitation' => _answerInvitation,
+          'breakPair' => _breakPair,
+          'setDefaultShares' => _setDefaultShares,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -385,6 +390,16 @@ abstract final class CommandCodec {
           'date': '${command.date}',
           'expectStatus': ?command.expectStatus?.name,
         },
+      ),
+      InvitePartner() => ('invitePartner', {'login': command.login}),
+      AnswerInvitation() => (
+        'answerInvitation',
+        {'pairId': command.pairId, 'accept': command.accept},
+      ),
+      BreakPair() => ('breakPair', {'pairId': command.pairId}),
+      SetDefaultShares() => (
+        'setDefaultShares',
+        {'pairId': command.pairId, 'shares': command.shares.toJson()},
       ),
       SaveTemplate() => (
         'saveTemplate',
@@ -887,6 +902,24 @@ ExchangeSide _readExchangeSide(Object? json, JsonPlace at) => readObject(
     amount: side.optional('amount', readPositiveAmount),
     transactionId: side.optional('transactionId', readUuid),
   ),
+);
+
+Command _invitePartner(CommandId id, JsonFields payload) =>
+    InvitePartner(id, login: payload.required('login', readName));
+
+Command _answerInvitation(CommandId id, JsonFields payload) => AnswerInvitation(
+  id,
+  pairId: payload.required('pairId', readUuid),
+  accept: payload.required('accept', readBool),
+);
+
+Command _breakPair(CommandId id, JsonFields payload) =>
+    BreakPair(id, pairId: payload.required('pairId', readUuid));
+
+Command _setDefaultShares(CommandId id, JsonFields payload) => SetDefaultShares(
+  id,
+  pairId: payload.required('pairId', readUuid),
+  shares: payload.required('shares', ShareSpec.fromJson),
 );
 
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(

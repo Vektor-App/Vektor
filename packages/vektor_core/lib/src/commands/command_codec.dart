@@ -9,6 +9,7 @@ import '../plan/deviation_change.dart';
 import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../plan/scenario_change.dart';
 import '../sharing/share_spec.dart';
 import '../sharing/shares.dart';
 import '../template/template.dart';
@@ -76,6 +77,10 @@ abstract final class CommandCodec {
           'recordSettlement' => _recordSettlement,
           'editSettlement' => _editSettlement,
           'deleteSettlement' => _deleteSettlement,
+          'saveScenario' => _saveScenario,
+          'toggleScenario' => _toggleScenario,
+          'deleteScenario' => _deleteScenario,
+          'applyScenario' => _applyScenario,
           'saveTemplate' => _saveTemplate,
           'deleteTemplate' => _deleteTemplate,
           'saveNotificationSource' => _saveNotificationSource,
@@ -468,6 +473,23 @@ abstract final class CommandCodec {
       DeleteSettlement() => (
         'deleteSettlement',
         {'settlementId': command.settlementId},
+      ),
+      SaveScenario() => (
+        'saveScenario',
+        {
+          'id': ?command.scenarioId,
+          'name': command.name,
+          'changes': [for (final change in command.changes) change.toJson()],
+        },
+      ),
+      ToggleScenario() => (
+        'toggleScenario',
+        {'id': command.scenarioId, 'enabled': command.enabled},
+      ),
+      DeleteScenario() => ('deleteScenario', {'id': command.scenarioId}),
+      ApplyScenario() => (
+        'applyScenario',
+        {'id': command.scenarioId, 'reason': command.reason},
       ),
       SaveTemplate() => (
         'saveTemplate',
@@ -1081,6 +1103,42 @@ Command _deleteSettlement(CommandId id, JsonFields payload) => DeleteSettlement(
   settlementId: payload.required('settlementId', readUuid),
 );
 
+Command _saveScenario(CommandId id, JsonFields payload) => SaveScenario(
+  id,
+  scenarioId: payload.optional('id', readUuid),
+  name: payload.required('name', readName),
+  changes: payload.required(
+    'changes',
+    readList(_readScenarioChange, max: maxScenarioChanges),
+  ),
+);
+
+ScenarioChange _readScenarioChange(Object? json, JsonPlace at) {
+  final change = ScenarioChange.fromJson(json, at);
+  if (change.from.year > maxPlanYear) throw at.field('from').invalid();
+
+  if (change case IncomeChange(:final usual, :final cautious)) {
+    _checkPlanData(ExpectedIncome(usual: usual, cautious: cautious), at);
+  }
+
+  return change;
+}
+
+Command _toggleScenario(CommandId id, JsonFields payload) => ToggleScenario(
+  id,
+  scenarioId: payload.required('id', readUuid),
+  enabled: payload.required('enabled', readBool),
+);
+
+Command _deleteScenario(CommandId id, JsonFields payload) =>
+    DeleteScenario(id, scenarioId: payload.required('id', readUuid));
+
+Command _applyScenario(CommandId id, JsonFields payload) => ApplyScenario(
+  id,
+  scenarioId: payload.required('id', readUuid),
+  reason: _requiredReason(payload),
+);
+
 Command _saveTemplate(CommandId id, JsonFields payload) => SaveTemplate(
   id,
   templateId: payload.optional('templateId', readUuid),
@@ -1171,14 +1229,17 @@ final _moment = RegExp(
 
 PlanItemData _readPlanData(Object? json, JsonPlace at) {
   final data = PlanItemData.fromJson(json, at);
+  _checkPlanData(data, at);
 
+  return data;
+}
+
+void _checkPlanData(PlanItemData data, JsonPlace at) {
   if (data.validate().firstOrNull case final error?) {
     throw error.code == DomainErrorCode.invalidPayload
         ? at.field(error.field).invalid()
         : DomainError(error.code);
   }
-
-  return data;
 }
 
 Template _readTemplate(Object? json, JsonPlace at) {

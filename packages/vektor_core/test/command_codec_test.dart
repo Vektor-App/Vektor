@@ -161,6 +161,30 @@ Map<String, Object?> _sharedExpense([
   ...changes,
 });
 
+Map<String, Object?> _scenario([Map<String, Object?> changes = const {}]) =>
+    _command('saveScenario', {
+      'name': 'No contract',
+      'changes': <Object?>[],
+      ...changes,
+    });
+
+/// A scenario with one change of income, with [changes] in it.
+Map<String, Object?> _incomeChange([Map<String, Object?> changes = const {}]) =>
+    _scenario({
+      'changes': [
+        {
+          'from': '2027-02-01',
+          'type': 'incomeChange',
+          for (final kind in ['usual', 'cautious'])
+            kind: {'type': 'incomeAmount', 'value': _money(0)},
+          ...changes,
+        },
+      ],
+    });
+
+List<Object?> _changesOf(Map<String, Object?> scenario) =>
+    (scenario['payload']! as Map<String, Object?>)['changes']! as List<Object?>;
+
 Map<String, Object?> _settlement([Map<String, Object?> changes = const {}]) =>
     _command('recordSettlement', {
       'pairId': _id,
@@ -412,6 +436,53 @@ void main() {
       ])
         _deviation({'change': change}),
       _deviation({'reason': 'Once'}),
+      _scenario(),
+      _scenario({
+        'changes': List.filled(
+          maxScenarioChanges,
+          _changesOf(_incomeChange()).single,
+        ),
+      }),
+      _incomeChange({
+        'usual': {
+          'type': 'incomeRate',
+          'rate': '20.5',
+          'hours': '160',
+          'currency': 'EUR',
+        },
+      }),
+      _scenario({
+        'id': _id,
+        'changes': [
+          for (final repeat in ['everyPeriod', 'once'])
+            {
+              'from': '2027-02-01',
+              'type': 'extraExpense',
+              'name': 'Course',
+              'amount': _money(10000),
+              'repeat': repeat,
+            },
+          for (final target in [
+            {'type': 'cushion'},
+            {'type': 'goal', 'itemId': _id},
+          ])
+            {
+              'from': '2027-02-01',
+              'type': 'contributionChange',
+              'target': target,
+              'amount': _money(10000),
+            },
+          {
+            'from': '2027-02-01',
+            'type': 'planAmountChange',
+            'itemId': _id,
+            'amount': _money(0),
+          },
+        ],
+      }),
+      _command('toggleScenario', {'id': _id, 'enabled': true}),
+      _command('deleteScenario', {'id': _id}),
+      _command('applyScenario', {'id': _id, 'reason': 'A new contract'}),
       _settings({}),
       _settings({'language': 'uk'}),
       _settings({
@@ -813,6 +884,27 @@ void main() {
     );
   });
 
+  test('CommandCodec refuses a scenario with an impossible plan', () {
+    for (final (json, error) in [
+      (
+        _incomeChange({
+          'cautious': {'type': 'incomeAmount', 'value': _money(1)},
+        }),
+        DomainErrorCode.cautiousAboveUsual,
+      ),
+      for (final reason in [null, '', ' '])
+        (
+          _command('applyScenario', {'id': _id, 'reason': reason}),
+          DomainErrorCode.reasonRequired,
+        ),
+    ]) {
+      expect(
+        () => CommandCodec.decode(json),
+        throwsA(isA<DomainError>().having((e) => e.code, 'code', error)),
+      );
+    }
+  });
+
   test('test_codec_rejects_unknown_fields_and_limits', () {
     const limit = 1000000000000000;
 
@@ -916,6 +1008,41 @@ void main() {
         _command('editSharedExpense', {'expenseId': _id, 'transactionId': _id}),
         'payload.transactionId',
       ),
+      (_scenario({'name': ' '}), 'payload.name'),
+      (_scenario({'changes': null}), 'payload.changes'),
+      (
+        _scenario({
+          'changes': List.filled(
+            maxScenarioChanges + 1,
+            _changesOf(_incomeChange()).single,
+          ),
+        }),
+        'payload.changes',
+      ),
+      (_scenario({'enabled': true}), 'payload.enabled'),
+      for (final (changes, field) in [
+        ({'type': 'rocket'}, 'type'),
+        ({'from': '9999-01-01'}, 'from'),
+        ({'note': 'x'}, 'note'),
+        (
+          {
+            'usual': {'type': 'incomeAmount', 'value': _money(-1)},
+          },
+          'usual',
+        ),
+        (
+          {
+            'type': 'extraExpense',
+            'name': 'Course',
+            'amount': _money(-1),
+            'repeat': 'once',
+          },
+          'amount',
+        ),
+      ])
+        (_incomeChange(changes), 'payload.changes[0].$field'),
+      (_command('toggleScenario', {'id': _id}), 'payload.enabled'),
+      (_command('deleteScenario', {}), 'payload.id'),
       (_settlement({'payer': null}), 'payload.payer'),
       (
         _settlement({'transactionId': _id, 'accountId': _id}),

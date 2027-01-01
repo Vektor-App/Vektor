@@ -9,6 +9,7 @@ import 'payment_view.dart';
 import 'payout_view.dart';
 import 'reserve_view.dart';
 import 'savings_view.dart';
+import 'scenario_layer.dart';
 import 'shared_view.dart';
 import 'suggestion.dart';
 import 'warning.dart';
@@ -30,6 +31,7 @@ class FeedView {
     this.warnings = const [],
     this.suggestions = const [],
     this.hints = const HintsView(),
+    this.layers = const [],
     this.provisional = false,
   });
 
@@ -58,6 +60,9 @@ class FeedView {
           fields.optional('suggestions', readKnown(Suggestion.fromJson)) ??
           const [],
       hints: fields.optional('hints', HintsView.fromJson) ?? const HintsView(),
+      layers:
+          fields.optional('layers', readList(ScenarioLayer.fromJson)) ??
+          const [],
     ),
   );
 
@@ -84,6 +89,9 @@ class FeedView {
   final List<Suggestion> suggestions;
   final HintsView hints;
 
+  /// Of the scenarios that are on.
+  final List<ScenarioLayer> layers;
+
   /// With records that the server does not have yet. Only on the device.
   final bool provisional;
 
@@ -99,6 +107,7 @@ class FeedView {
     'warnings': [for (final warning in warnings) warning.toJson()],
     'suggestions': [for (final suggestion in suggestions) suggestion.toJson()],
     'hints': hints.toJson(),
+    'layers': [for (final layer in layers) layer.toJson()],
   };
 }
 

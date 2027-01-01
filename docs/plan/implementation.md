@@ -1558,7 +1558,7 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-20a; AC-108.
 **Depends on:** 63.
 
-**Files / modules:** `server/migrations/` (`scenarios`), `handlers/scenarios.dart` (`SaveScenario`, `ToggleScenario`, `DeleteScenario`, `ApplyScenario`), `Forecaster.forecast(…, {Scenario?})`, `ScenarioLayer`
+**Files / modules:** `server/migrations/` (`scenarios`), `handlers/scenarios.dart` (`SaveScenario`, `ToggleScenario`, `DeleteScenario`, `ApplyScenario`), `engine/scenario_planner.dart` (`ScenarioPlanner`), `ScenarioLayer`
 
 **Steps:**
 1. `ScenarioChange` of §4.1; a change for a deleted item is "not applicable", ignored in the layer and on apply; apply needs a reason.
@@ -1580,7 +1580,7 @@ The e2e `S-15` comes in phase 43.
 **Covers:** S-20, S-20b; AC-45; screens 31, 4 (layer).
 **Depends on:** 68.
 
-**Files / modules:** `app/lib/src/ui/scenarios/`, `ForecastChart`, `PayoutRoad`
+**Files / modules:** `app/lib/src/ui/scenarios/`, `ForecastChart`, `PayoutRoad`, `app/lib/src/local/` (`scenarios` in `LocalDb`, `schemaVersion` raised, `UserData.scenarios`)
 
 **Steps:**
 1. Forms for the four `ScenarioChange` kinds; toggle; apply with a reason; after apply the scenario is shown off; the closed-period refusal is shown; module switch in setup and settings (extend the `S-3` test).

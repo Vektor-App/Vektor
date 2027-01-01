@@ -16,6 +16,7 @@ import 'handlers/payout.dart';
 import 'handlers/plan.dart';
 import 'handlers/review.dart';
 import 'handlers/savings.dart';
+import 'handlers/scenarios.dart';
 import 'handlers/sessions.dart';
 import 'handlers/settings.dart';
 import 'handlers/sharing.dart';
@@ -34,6 +35,7 @@ class HandlerRegistry {
       _plan = PlanHandler(clock, random),
       _review = _Resolving(ReviewHandler(clock, random), clock, random),
       _savings = SavingsHandler(clock, random),
+      _scenarios = ScenariosHandler(clock, random),
       _sessions = SessionsHandler(clock),
       _settings = SettingsHandler(clock, random),
       _sharing = SharingHandler(clock, random),
@@ -48,6 +50,7 @@ class HandlerRegistry {
   final PlanHandler _plan;
   final CommandHandler _review;
   final SavingsHandler _savings;
+  final ScenariosHandler _scenarios;
   final SessionsHandler _sessions;
   final SettingsHandler _settings;
   final SharingHandler _sharing;
@@ -104,6 +107,10 @@ class HandlerRegistry {
     ReplacePayoutTransaction() ||
     AnswerDelayedPayout() => _payout,
     SaveTransferRule() || DeleteTransferRule() || ArchiveGoal() => _savings,
+    SaveScenario() ||
+    ToggleScenario() ||
+    DeleteScenario() ||
+    ApplyScenario() => _scenarios,
     Assign() ||
     Unassign() ||
     CancelWithdrawal() ||

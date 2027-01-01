@@ -13,6 +13,7 @@ import 'hints.dart';
 import 'payment_matcher.dart';
 import 'payout_matcher.dart';
 import 'savings_ledger.dart';
+import 'scenario_planner.dart';
 import 'state_loader.dart';
 import 'time_zone.dart';
 import 'user_state.dart';
@@ -129,6 +130,10 @@ class FeedBuilder {
         ...PaymentMatcher.suggestions(state, canSpend, today),
       ],
       hints: Hints.compute(state, today),
+      layers: [
+        for (final scenario in state.scenarios)
+          ScenarioPlanner.layer(state, scenario, now),
+      ],
     );
   }
 

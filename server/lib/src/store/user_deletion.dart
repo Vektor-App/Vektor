@@ -14,6 +14,7 @@ const _deletions = [
   r'DELETE FROM debt_records WHERE user_id = $1::uuid',
   r'DELETE FROM exchanges WHERE user_id = $1::uuid',
   r'DELETE FROM counterparties WHERE user_id = $1::uuid',
+  r'DELETE FROM scenarios WHERE user_id = $1::uuid',
   r'DELETE FROM covered_expenses WHERE user_id = $1::uuid',
   r'DELETE FROM dismissed_pairs WHERE user_id = $1::uuid',
   r'DELETE FROM unseen_records WHERE user_id = $1::uuid',

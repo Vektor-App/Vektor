@@ -241,6 +241,7 @@ abstract final class ReplicaCodec {
       'to_tx',
       'history',
     ],
+    Entity.scenarios => const ['id', 'name', 'enabled', 'changes'],
     // Never the ids of the members.
     Entity.pairs => const [
       'id',

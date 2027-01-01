@@ -52,6 +52,7 @@ void main() {
     expect(feed.savings, isEmpty);
     expect(feed.warnings, isEmpty);
     expect(feed.suggestions, isEmpty);
+    expect(feed.layers, isEmpty);
     expect(feed.hints.everyday.amount, isNull);
     expect(feed.hints.line.periods, 0);
     expect(feed.hints.cushionSize, isNull);

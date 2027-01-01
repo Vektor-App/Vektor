@@ -8,6 +8,7 @@ import '../../store/debt_store.dart';
 import '../../store/pair_store.dart';
 import '../../store/period_store.dart';
 import '../../store/plan_store.dart';
+import '../../store/scenario_store.dart';
 import '../../store/scoped_db.dart';
 import '../../store/settings_store.dart';
 import '../command_handler.dart';
@@ -100,6 +101,7 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
         (await hasAccounts(db) ||
             await hasPlanItems(db) ||
             await hasDebtRecords(db) ||
+            await hasScenarios(db) ||
             await hasLedgers(db))) {
       throw DomainError.invalidPayload('payload.primaryCurrency');
     }

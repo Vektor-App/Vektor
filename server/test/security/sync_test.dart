@@ -190,6 +190,10 @@ Future<List<(Entity, String)>> _addRows(
       '2026-12-21', '${ids[Entity.transactions]}')
     ''',
     '''
+    INSERT INTO scenarios (user_id, id, name, enabled, changes)
+    VALUES (${key(Entity.scenarios)}, 'No contract', true, '[]')
+    ''',
+    '''
     INSERT INTO pairs (id, user_a, status, invited_at, currency)
     VALUES ('${ids[Entity.pairs]}', '$user', 'broken', now(), 'EUR')
     ''',
@@ -241,7 +245,7 @@ void main() {
     await server.command(anna, 'updateSettings', {
       'primaryCurrency': 'EUR',
       'timeZone': 'Europe/Berlin',
-      'modules': ['debts', 'secondCurrency', 'sharedExpenses'],
+      'modules': ['debts', 'secondCurrency', 'sharedExpenses', 'scenarios'],
     });
     final item = foreign.singleWhere((row) => row.$1 == Entity.planItems).$2;
     final payout = foreign.singleWhere((row) => row.$1 == Entity.payouts).$2;
@@ -265,6 +269,9 @@ void main() {
         .singleWhere((row) => row.$1 == Entity.counterparties)
         .$2;
     final debt = foreign.singleWhere((row) => row.$1 == Entity.debtRecords).$2;
+    final scenario = foreign
+        .singleWhere((row) => row.$1 == Entity.scenarios)
+        .$2;
     final pair = foreign.singleWhere((row) => row.$1 == Entity.pairs).$2;
     final expense = foreign
         .singleWhere((row) => row.$1 == Entity.sharedExpenses)
@@ -464,6 +471,13 @@ void main() {
       ),
       EditSettlement: (id) => EditSettlement(id, settlementId: settlement),
       DeleteSettlement: (id) => DeleteSettlement(id, settlementId: settlement),
+      SaveScenario: (id) =>
+          SaveScenario(id, scenarioId: scenario, name: 'x', changes: const []),
+      ToggleScenario: (id) =>
+          ToggleScenario(id, scenarioId: scenario, enabled: false),
+      DeleteScenario: (id) => DeleteScenario(id, scenarioId: scenario),
+      ApplyScenario: (id) =>
+          ApplyScenario(id, scenarioId: scenario, reason: 'x'),
       SaveTemplate: (id) => SaveTemplate(
         id,
         templateId: template,

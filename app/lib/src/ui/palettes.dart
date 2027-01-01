@@ -133,4 +133,12 @@ enum AppPalette {
 
   ThemeData get light => _lightThemes[this]!;
   ThemeData get dark => _darkThemes[this]!;
+
+  /// A file of `web/`.
+  String get tabIcon => switch (this) {
+    warmRoad => '/favicon.png',
+    sea => '/favicon-sea.png',
+    forest => '/favicon-forest.png',
+    graphite => '/favicon-graphite.png',
+  };
 }

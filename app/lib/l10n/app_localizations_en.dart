@@ -432,6 +432,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.';
 
   @override
+  String get iconFollowsThemeWeb => 'The icon of the tab changes.';
+
+  @override
   String get mainCurrency => 'Main currency';
 
   @override

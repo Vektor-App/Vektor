@@ -109,7 +109,10 @@ class SettingsHandler implements CommandHandler<UpdateSettings> {
         throw const DomainError(DomainErrorCode.secondCurrencyModuleOff);
       }
 
-      if (await hasAccounts(db, currencyRole: CurrencyRole.second.name)) {
+      final old = current.secondCurrency;
+
+      if (await hasAccounts(db, currencyRole: CurrencyRole.second.name) ||
+          old != null && await hasActiveLedgerIn(db, old)) {
         throw DomainError.invalidPayload('payload.secondCurrency');
       }
     }

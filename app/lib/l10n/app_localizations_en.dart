@@ -7912,6 +7912,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can only link with a person whose main currency is the same as yours';
 
   @override
+  String pairsInviterCurrency(String login) {
+    return '$login cannot keep the ledger in this currency any more. You can decline the invitation.';
+  }
+
+  @override
+  String get pairsChanged => 'The invitation has changed, look at it again';
+
+  @override
   String get pairsReceived => 'invites you to keep shared expenses';
 
   @override

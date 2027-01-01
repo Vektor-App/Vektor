@@ -748,9 +748,13 @@ class RecordExchange extends Command {
 
 /// Asks another user of the server to keep shared expenses together (UC-22).
 class InvitePartner extends Command {
-  const InvitePartner(super.id, {required this.login});
+  const InvitePartner(super.id, {required this.login, this.currency});
 
   final String login;
+
+  /// That of the ledger. Null from an app that does not ask: the primary one of
+  /// the user.
+  final Currency? currency;
 }
 
 /// Only of the one who is invited.
@@ -759,10 +763,15 @@ class AnswerInvitation extends Command {
     super.id, {
     required this.pairId,
     required this.accept,
+    this.currency,
   });
 
   final String pairId;
   final bool accept;
+
+  /// That of the ledger as the user has seen it. Null from an app that does not
+  /// show it.
+  final Currency? currency;
 }
 
 /// Ends the pair for both. Its ledger can only be read then.

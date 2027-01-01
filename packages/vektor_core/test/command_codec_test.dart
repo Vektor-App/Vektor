@@ -199,8 +199,15 @@ void main() {
       _command('archiveCounterparty', {'counterpartyId': _id}),
       _command('deleteCounterparty', {'counterpartyId': _id}),
       _command('invitePartner', {'login': 'boris'}),
-      for (final accept in [true, false])
+      _command('invitePartner', {'login': 'boris', 'currency': 'CZK'}),
+      for (final accept in [true, false]) ...[
         _command('answerInvitation', {'pairId': _id, 'accept': accept}),
+        _command('answerInvitation', {
+          'pairId': _id,
+          'accept': accept,
+          'currency': 'CZK',
+        }),
+      ],
       _command('breakPair', {'pairId': _id}),
       _shares({'type': 'equal'}),
       for (final own in [0, 60, 100]) _shares({'type': 'percent', 'own': own}),
@@ -865,7 +872,19 @@ void main() {
       ),
       (_command('saveCounterparty', {'name': ' '}), 'payload.name'),
       (_command('invitePartner', {'login': ' '}), 'payload.login'),
+      (
+        _command('invitePartner', {'login': 'boris', 'currency': 'czk'}),
+        'payload.currency',
+      ),
       (_command('answerInvitation', {'pairId': _id}), 'payload.accept'),
+      (
+        _command('answerInvitation', {
+          'pairId': _id,
+          'accept': true,
+          'currency': 'XXX',
+        }),
+        'payload.currency',
+      ),
       (_command('breakPair', {}), 'payload.pairId'),
       (_shares(null), 'payload.shares'),
       (_shares({'type': 'thirds'}), 'payload.shares.type'),

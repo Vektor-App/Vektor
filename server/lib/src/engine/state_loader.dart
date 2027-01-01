@@ -219,12 +219,16 @@ abstract final class StateLoader {
               transactionId: row['transaction_id'] as String?,
             ),
       ],
-      // The ledgers too. While their module is off nobody sees them, but what
-      // the user has said of an own transaction stays.
+      // The ledgers too, each in its own currency. While their module is off
+      // nobody sees them, but what the user has said of an own transaction
+      // stays. One in the second currency is hidden with that.
       shared: [
         if (role == CurrencyRole.primary)
           for (final row in rows.shared)
-            if (hasLedgers || row['transaction_id'] != null) _shared(row),
+            if ((hasLedgers || row['transaction_id'] != null) &&
+                (settings.hasSecondCurrency ||
+                    row['currency'] != settings.secondCurrency))
+              _shared(row),
       ],
       hasLedgers: hasLedgers,
       purposesBefore: {

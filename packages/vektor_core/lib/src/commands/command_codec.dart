@@ -398,10 +398,17 @@ abstract final class CommandCodec {
           'expectStatus': ?command.expectStatus?.name,
         },
       ),
-      InvitePartner() => ('invitePartner', {'login': command.login}),
+      InvitePartner() => (
+        'invitePartner',
+        {'login': command.login, 'currency': ?command.currency?.code},
+      ),
       AnswerInvitation() => (
         'answerInvitation',
-        {'pairId': command.pairId, 'accept': command.accept},
+        {
+          'pairId': command.pairId,
+          'accept': command.accept,
+          'currency': ?command.currency?.code,
+        },
       ),
       BreakPair() => ('breakPair', {'pairId': command.pairId}),
       SetDefaultShares() => (
@@ -977,13 +984,17 @@ ExchangeSide _readExchangeSide(Object? json, JsonPlace at) => readObject(
   ),
 );
 
-Command _invitePartner(CommandId id, JsonFields payload) =>
-    InvitePartner(id, login: payload.required('login', readName));
+Command _invitePartner(CommandId id, JsonFields payload) => InvitePartner(
+  id,
+  login: payload.required('login', readName),
+  currency: payload.optional('currency', readCurrency),
+);
 
 Command _answerInvitation(CommandId id, JsonFields payload) => AnswerInvitation(
   id,
   pairId: payload.required('pairId', readUuid),
   accept: payload.required('accept', readBool),
+  currency: payload.optional('currency', readCurrency),
 );
 
 Command _breakPair(CommandId id, JsonFields payload) =>

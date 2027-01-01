@@ -339,7 +339,9 @@ abstract final class ChangeLog {
       Entity.pairs => db.query(r'''
         SELECT p.id, u.login AS partner, p.status,
           coalesce(p.invited_by = $1::uuid, false) AS is_inviter,
-          p.invited_at, p.currency,
+          p.invited_at, coalesce(p.currency, (
+            SELECT primary_currency FROM users WHERE id = p.invited_by
+          )) AS currency,
           CASE p.default_shares->>'type'
             WHEN 'percent' THEN jsonb_build_object('type', 'percent', 'own',
               CASE p.user_a WHEN $1::uuid

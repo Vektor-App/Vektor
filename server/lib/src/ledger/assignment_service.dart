@@ -86,10 +86,8 @@ class AssignmentService {
       // The plan is in the primary currency.
       PeopleUnexpected() || EventSpend() || PaymentPaid() =>
         transaction.amount < 0 && await _isPrimary(db, transaction.accountId),
-      Debt() ||
-      Shared() ||
-      Settlement() => await _isPrimary(db, transaction.accountId),
-      Exchange() => true,
+      Debt() => await _isPrimary(db, transaction.accountId),
+      Shared() || Settlement() || Exchange() => true,
       _ => false,
     };
     if (!isMeant) throw DomainError.invalidPayload('payload.assignment');
@@ -132,12 +130,27 @@ class AssignmentService {
       throw DomainError.moduleDisabled(Module.debts);
     }
 
-    if (was?.sharedRecordId != null) await _checkSharing(db);
+    if (was?.sharedRecordId case final id?) await _checkSharing(db, id);
   }
 
-  static Future<void> _checkSharing(ScopedDb db) async {
-    if (!(await loadSettings(db)).modules.contains(Module.sharedExpenses)) {
+  static Future<void> _checkSharing(ScopedDb db, String recordId) async {
+    final settings = await loadSettings(db);
+
+    if (!settings.modules.contains(Module.sharedExpenses)) {
       throw DomainError.moduleDisabled(Module.sharedExpenses);
+    }
+
+    final entry = await findSharedEntry(db, recordId);
+    if (entry == null) return;
+
+    final pair = await db.requireMember(entry.pairId);
+    if (pair.status == PairStatus.active) checkLedger(settings, pair.currency);
+  }
+
+  /// A ledger in the second currency is hidden while that module is off.
+  static void checkLedger(Settings settings, String currency) {
+    if (currency == settings.secondCurrency && !settings.hasSecondCurrency) {
+      throw DomainError.moduleDisabled(Module.secondCurrency);
     }
   }
 
@@ -155,9 +168,9 @@ class AssignmentService {
   }
 
   /// The record is there, and the money goes the same way as the transaction
-  /// [id]: what the other one has bought is no money of the user. It has no other
-  /// transaction of the user. [id] is not in the archive when the record was not
-  /// of the user before.
+  /// [id], in the same currency: what the other one has bought is no money of the
+  /// user. It has no other transaction of the user. [id] is not in the archive
+  /// when the record was not of the user before.
   static Future<SharedEntry> _checkShared(
     ScopedDb db,
     String id,
@@ -182,11 +195,13 @@ class AssignmentService {
         linkedId != null &&
         ((await findTransaction(db, linkedId))?.isCounted ?? false) &&
         isSame(await findAssignment(db, linkedId), assignment);
-    final isGiven = (await findTransaction(db, id))!.amount < 0;
+    final transaction = (await findTransaction(db, id))!;
+    final isGiven = transaction.amount < 0;
 
     if (isOfAnother ||
         isGiven != (entry.payer == Payer.me) ||
-        !isGiven && !entry.isSettlement) {
+        !isGiven && !entry.isSettlement ||
+        !await isIn(db, transaction.accountId, entry.amount.currency)) {
       throw DomainError.invalidPayload('payload.assignment');
     }
 
@@ -310,6 +325,20 @@ class AssignmentService {
     final transaction = (await findTransaction(db, transactionId))!;
 
     return !(await findAccount(db, transaction.accountId))!.isActive;
+  }
+
+  /// Whether the account is in [currency], also while its module is off.
+  static Future<bool> isIn(
+    ScopedDb db,
+    String accountId,
+    Currency currency,
+  ) async {
+    final settings = await loadSettings(db);
+
+    return currency.code ==
+        (await _isPrimary(db, accountId)
+            ? settings.primaryCurrency
+            : settings.secondCurrency);
   }
 
   static Future<bool> _isPrimary(ScopedDb db, String accountId) async =>

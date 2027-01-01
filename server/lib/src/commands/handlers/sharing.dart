@@ -34,7 +34,7 @@ class SharingHandler implements CommandHandler {
     }
 
     return switch (command) {
-      InvitePartner(:final login) => _invite(db, login),
+      InvitePartner() => _invite(db, command),
       AnswerInvitation() => _answer(db, command),
       BreakPair(:final pairId) => _break(db, pairId),
       SetDefaultShares() => _setShares(db, command),
@@ -56,8 +56,20 @@ class SharingHandler implements CommandHandler {
     };
   }
 
-  Future<Object?> _invite(ScopedDb db, String login) async {
-    final partner = await findUserByLogin(db, login);
+  Future<Object?> _invite(ScopedDb db, InvitePartner command) async {
+    final settings = await loadSettings(db);
+    final asked = command.currency?.code;
+
+    if (asked != null) {
+      if (asked != settings.primaryCurrency &&
+          asked != settings.secondCurrency) {
+        throw DomainError.invalidPayload('payload.currency');
+      }
+
+      AssignmentService.checkLedger(settings, asked);
+    }
+
+    final partner = await findUserByLogin(db, command.login);
     if (partner == null) throw const DomainError(DomainErrorCode.userNotFound);
 
     if (partner.id == db.userId) {
@@ -66,24 +78,42 @@ class SharingHandler implements CommandHandler {
 
     final pair = await findPairWith(db, partner.id);
 
-    switch (pair) {
-      case (status: PairStatus.active, id: _, isInviter: _, partner: _):
-        throw DomainError.invitationRejected(InvitationRefusal.linked);
-      // Sent before, maybe by another device.
-      case (status: PairStatus.invited, isInviter: true, :final id, partner: _):
-        return {'pairId': id};
-      case (status: PairStatus.invited, isInviter: false, id: _, partner: _):
-        throw DomainError.invitationRejected(InvitationRefusal.received);
-      default:
-        await _commonCurrency(db, partner);
+    if (pair?.status == PairStatus.active) {
+      throw DomainError.invitationRejected(InvitationRefusal.linked);
+    }
+
+    final isWaiting = pair?.status == PairStatus.invited;
+
+    if (isWaiting && !pair!.isInviter) {
+      throw DomainError.invitationRejected(InvitationRefusal.received);
+    }
+
+    // Sent before, maybe by another device.
+    if (isWaiting && (asked == null || asked == pair!.currency)) {
+      return {'pairId': pair!.id};
+    }
+
+    final currency = asked ?? settings.primaryCurrency;
+
+    if (currency == null || !partner.currencies.contains(currency)) {
+      throw DomainError.invitationRejected(InvitationRefusal.currency);
     }
 
     final id = pair?.id ?? _random.uuid();
+    final now = _clock.now();
 
     if (pair == null) {
-      await insertInvitation(db, partner.id, id: id, at: _clock.now());
+      await insertInvitation(
+        db,
+        partner.id,
+        id: id,
+        currency: currency,
+        at: now,
+      );
+    } else if (isWaiting) {
+      await setPairStatus(db, pair, pair.status, currency: currency);
     } else {
-      await repeatInvitation(db, pair, at: _clock.now());
+      await repeatInvitation(db, pair, currency: currency, at: now);
     }
 
     return {'pairId': id};
@@ -93,6 +123,13 @@ class SharingHandler implements CommandHandler {
     final pair = await db.requireMember(command.pairId);
     if (pair.isInviter) throw const DomainError(DomainErrorCode.notFound);
 
+    final seen = command.currency;
+
+    // Before everything else: an acceptance of another one is no success.
+    if (seen != null && seen.code != pair.currency) {
+      throw DomainError.invitationRejected(InvitationRefusal.changed);
+    }
+
     final answer = command.accept ? PairStatus.active : PairStatus.declined;
     // Another device was first with the same answer.
     if (pair.status == answer) return null;
@@ -101,15 +138,34 @@ class SharingHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
-    final partner = (await findPartner(db, pair.id))!;
-    await setPairStatus(
-      db,
-      pair,
-      answer,
-      currency: command.accept ? await _commonCurrency(db, partner) : null,
-    );
+    if (command.accept) await _checkBoth(db, pair, isSeen: seen != null);
+
+    await setPairStatus(db, pair, answer, currency: pair.currency);
 
     return null;
+  }
+
+  /// Both have the currency of the ledger. An app that has not shown it
+  /// ([isSeen]) shows every ledger in the primary one.
+  static Future<void> _checkBoth(
+    ScopedDb db,
+    StoredPair pair, {
+    required bool isSeen,
+  }) async {
+    final settings = await loadSettings(db);
+
+    if (pair.currency != settings.primaryCurrency &&
+        !(isSeen && pair.currency == settings.secondCurrency)) {
+      throw DomainError.invitationRejected(InvitationRefusal.currency);
+    }
+
+    final inviter = (await findPartner(db, pair.id))!;
+
+    if (!inviter.currencies.contains(pair.currency)) {
+      throw DomainError.invitationRejected(InvitationRefusal.inviterCurrency);
+    }
+
+    AssignmentService.checkLedger(settings, pair.currency);
   }
 
   static Future<Object?> _break(ScopedDb db, String pairId) async {
@@ -140,12 +196,16 @@ class SharingHandler implements CommandHandler {
   static Future<StoredPair> _requireActive(ScopedDb db, String pairId) async {
     final pair = await db.requireMember(pairId);
 
-    return switch (pair.status) {
-      PairStatus.active => pair,
-      PairStatus.broken => throw const DomainError(DomainErrorCode.pairBroken),
-      PairStatus.invited ||
-      PairStatus.declined => throw DomainError.invalidPayload('payload.pairId'),
-    };
+    switch (pair.status) {
+      case PairStatus.active:
+        AssignmentService.checkLedger(await loadSettings(db), pair.currency);
+
+        return pair;
+      case PairStatus.broken:
+        throw const DomainError(DomainErrorCode.pairBroken);
+      case PairStatus.invited || PairStatus.declined:
+        throw DomainError.invalidPayload('payload.pairId');
+    }
   }
 
   Future<Object?> _recordExpense(
@@ -207,15 +267,17 @@ class SharingHandler implements CommandHandler {
     required String? accountId,
     required ExpectedStatus? expectStatus,
   }) async {
-    await _requireActive(db, entry.pairId);
-    await _checkCurrency(db, entry.amount);
+    final pair = await _requireActive(db, entry.pairId);
+    _checkCurrency(pair, entry.amount);
     final zone = await _checkDate(db, entry.date);
 
     if (transactionId != null) {
       await _checkTransaction(db, entry, transactionId, expectStatus);
     }
 
-    if (accountId != null) await _checkAccount(db, accountId);
+    final role = accountId == null
+        ? null
+        : await _checkAccount(db, accountId, entry.amount.currency);
 
     await _ledger.save(db, entry, was: null);
 
@@ -224,13 +286,13 @@ class SharingHandler implements CommandHandler {
     }
 
     final now = _clock.now();
-    final entered = accountId == null
+    final entered = accountId == null || role == null
         ? null
         : await _ingestor.recordTransaction(
             db,
             Incoming(
               accountId: accountId,
-              currencyRole: CurrencyRole.primary,
+              currencyRole: role,
               amount: entry.payer == Payer.me
                   ? Money(-entry.amount.minor, entry.amount.currency)
                   : entry.amount,
@@ -263,6 +325,14 @@ class SharingHandler implements CommandHandler {
       throw const DomainError(DomainErrorCode.alreadyReviewed);
     }
 
+    if (!await AssignmentService.isIn(
+      db,
+      transaction.accountId,
+      entry.amount.currency,
+    )) {
+      throw DomainError.invalidPayload('payload.transactionId');
+    }
+
     if (transaction.amount < 0 != (entry.payer == Payer.me)) {
       throw DomainError.invalidPayload('payload.payer');
     }
@@ -276,16 +346,23 @@ class SharingHandler implements CommandHandler {
     }
   }
 
-  static Future<void> _checkAccount(ScopedDb db, String id) async {
+  /// Returns which of the currencies of the user it is in.
+  static Future<CurrencyRole> _checkAccount(
+    ScopedDb db,
+    String id,
+    Currency currency,
+  ) async {
     final account = await findAccount(db, id);
 
     if (account == null || !account.isActive) {
       throw const DomainError(DomainErrorCode.notFound);
     }
 
-    if (account.currencyRole != CurrencyRole.primary.name) {
+    if (!await AssignmentService.isIn(db, id, currency)) {
       throw DomainError.invalidPayload('payload.accountId');
     }
+
+    return CurrencyRole.values.byName(account.currencyRole);
   }
 
   Future<Object?> _editExpense(ScopedDb db, EditSharedExpense command) => _edit(
@@ -328,8 +405,8 @@ class SharingHandler implements CommandHandler {
     // The other one may have deleted it just now.
     if (was.isDeleted) throw const DomainError(DomainErrorCode.notFound);
 
-    await _requireActive(db, was.pairId);
-    if (amount != null) await _checkCurrency(db, amount);
+    final pair = await _requireActive(db, was.pairId);
+    if (amount != null) _checkCurrency(pair, amount);
     if (date != null) await _checkDate(db, date);
 
     await _ledger.save(db, change(was), was: was);
@@ -368,8 +445,8 @@ class SharingHandler implements CommandHandler {
     final text => text,
   };
 
-  static Future<void> _checkCurrency(ScopedDb db, Money amount) async {
-    if (amount.currency.code != (await loadSettings(db)).primaryCurrency) {
+  static void _checkCurrency(StoredPair pair, Money amount) {
+    if (amount.currency.code != pair.currency) {
       throw DomainError.invalidPayload('payload.amount');
     }
   }
@@ -385,16 +462,5 @@ class SharingHandler implements CommandHandler {
     }
 
     return zone;
-  }
-
-  /// The primary currency of both.
-  static Future<String> _commonCurrency(ScopedDb db, OtherUser partner) async {
-    final currency = (await loadSettings(db)).primaryCurrency;
-
-    if (currency == null || currency != partner.primaryCurrency) {
-      throw DomainError.invitationRejected(InvitationRefusal.currency);
-    }
-
-    return currency;
   }
 }

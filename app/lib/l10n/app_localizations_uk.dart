@@ -7941,6 +7941,14 @@ class AppLocalizationsUk extends AppLocalizations {
       'Вести спільні витрати можна лише з людиною, у якої та сама основна валюта';
 
   @override
+  String pairsInviterCurrency(String login) {
+    return '$login більше не може вести облік у цій валюті. Запрошення можна відхилити.';
+  }
+
+  @override
+  String get pairsChanged => 'Запрошення змінилося, перегляньте його ще раз';
+
+  @override
   String get pairsReceived => 'запрошує вас вести спільні витрати';
 
   @override

@@ -39,7 +39,7 @@ Future<void> _waitForLockOf(AuthHarness server, String login) async {
   }
 }
 
-/// A user with the module on.
+/// A user with the module on. With [second] the second currency is on too.
 class _Member {
   _Member(this.server, this.login);
 
@@ -47,13 +47,14 @@ class _Member {
   final String login;
   late final String token;
 
-  Future<void> start({String? currency = 'EUR'}) async {
+  Future<void> start({String? currency = 'EUR', String? second}) async {
     await server.createUser(login, _password);
     token = await server.token(login, _password);
     await send('updateSettings', {
       'primaryCurrency': ?currency,
+      'secondCurrency': ?second,
       'timeZone': 'Europe/Berlin',
-      'modules': ['sharedExpenses'],
+      'modules': ['sharedExpenses', if (second != null) 'secondCurrency'],
     });
   }
 
@@ -67,18 +68,34 @@ class _Member {
     return (reply.json!['result'] as Json?) ?? const {};
   }
 
-  Future<Reply> invite(String login) =>
-      command('invitePartner', {'login': login});
+  Future<Reply> invite(String login, [String? currency]) =>
+      command('invitePartner', {'login': login, 'currency': ?currency});
 
   /// Returns the id of the pair.
-  Future<String> invited(String login) async =>
-      (await send('invitePartner', {'login': login}))['pairId']! as String;
+  Future<String> invited(String login, [String? currency]) async =>
+      (await send('invitePartner', {
+            'login': login,
+            'currency': ?currency,
+          }))['pairId']!
+          as String;
 
-  Future<Reply> answer(String pair, {required bool accept}) =>
-      command('answerInvitation', {'pairId': pair, 'accept': accept});
+  Future<Reply> answer(String pair, {required bool accept, String? currency}) =>
+      command('answerInvitation', {
+        'pairId': pair,
+        'accept': accept,
+        'currency': ?currency,
+      });
 
-  Future<Reply> turn({required bool isOn}) => command('updateSettings', {
-    'module': {'name': 'sharedExpenses', 'isOn': isOn},
+  Future<Reply> turn({
+    required bool isOn,
+    Module module = Module.sharedExpenses,
+  }) => command('updateSettings', {
+    'module': {'name': module.name, 'isOn': isOn},
+  });
+
+  Future<void> addSecond(String code) => send('updateSettings', {
+    'secondCurrency': code,
+    'module': {'name': 'secondCurrency', 'isOn': true},
   });
 
   Future<Reply> useCurrency(String code) =>
@@ -134,7 +151,7 @@ void main() {
       'id': pair,
       'status': 'invited',
       'invited_at': '2026-12-24T00:00:00.000Z',
-      'currency': null,
+      'currency': 'EUR',
       'default_shares': _equal,
     };
     final [toAnna, toBoris] = [
@@ -154,16 +171,9 @@ void main() {
       'partner': 'boris',
       'is_inviter': true,
       'status': 'active',
-      'currency': 'EUR',
     });
     expect(await boris.pairs(), [
-      {
-        ...row,
-        'partner': 'anna',
-        'is_inviter': false,
-        'status': 'active',
-        'currency': 'EUR',
-      },
+      {...row, 'partner': 'anna', 'is_inviter': false, 'status': 'active'},
     ]);
 
     // Neither the data nor the id of the other one.
@@ -203,13 +213,16 @@ void main() {
     expect(await server.dump(), before);
   });
 
-  test('S-23b: invitation to self, linked user or other currency', () async {
+  test('S-23b: invitation to self, a linked user or in a currency that the '
+      'other one does not have', () async {
     final chris = _Member(server, 'chris');
     await chris.start(currency: 'CZK');
     // The setup of these two has not begun.
     final dana = _Member(server, 'dana');
     await dana.start(currency: null);
     await _Member(server, 'erin').start(currency: null);
+    final frank = _Member(server, 'frank');
+    await frank.start(currency: 'USD', second: 'EUR');
     await linked();
     final before = await server.dump();
 
@@ -221,6 +234,7 @@ void main() {
       (chris, 'anna', 'currency'),
       (anna, 'dana', 'currency'),
       (dana, 'erin', 'currency'),
+      (frank, 'chris', 'currency'),
     ]) {
       expect(
         await from.invite(to),
@@ -228,7 +242,291 @@ void main() {
         reason: '${from.login} $to',
       );
     }
+    for (final (from, to, reason) in [
+      (anna, 'anna', 'self'),
+      (anna, 'boris', 'linked'),
+      (anna, 'chris', 'currency'),
+      (frank, 'chris', 'currency'),
+    ]) {
+      expect(await from.invite(to, 'EUR'), _refused(reason), reason: to);
+    }
     expect(await server.dump(), before);
+
+    // Different primary currencies alone are no reason.
+    final pair = await anna.invited('frank');
+    expect(
+      (await frank.pairs()).single,
+      allOf(containsPair('id', pair), containsPair('currency', 'EUR')),
+    );
+  });
+
+  test('S-23g: only an own currency can be that of an invitation', () async {
+    await boris.addSecond('CZK');
+    await boris.turn(isOn: false, module: Module.secondCurrency);
+    final before = await server.dump();
+    final invalid = isError(422, 'invalidPayload', {
+      'field': 'payload.currency',
+    });
+
+    // Before anything is said of the other one.
+    for (final login in ['anna', 'boris', 'nobody']) {
+      expect(await anna.invite(login, 'CZK'), invalid, reason: login);
+    }
+    for (final login in ['anna', 'boris', 'nobody']) {
+      expect(
+        await boris.invite(login, 'CZK'),
+        isError(422, 'moduleDisabled', {'module': 'secondCurrency'}),
+        reason: login,
+      );
+    }
+    expect(await server.dump(), before);
+  });
+
+  group('S-23g: AC-204: the ledger in a second currency', () {
+    setUp(() async {
+      await anna.addSecond('CZK');
+      await boris.useCurrency('CZK');
+    });
+
+    /// Has it as the second one too, with the module off.
+    Future<_Member> startChris() async {
+      final chris = _Member(server, 'chris');
+      await chris.start(currency: 'USD', second: 'CZK');
+      await chris.turn(isOn: false, module: Module.secondCurrency);
+
+      return chris;
+    }
+
+    test('of the inviter, also when that module is off since', () async {
+      final pair = await anna.invited('boris', 'CZK');
+      expect(
+        (await boris.pairs()).single,
+        allOf(
+          containsPair('status', 'invited'),
+          containsPair('currency', 'CZK'),
+        ),
+      );
+      await anna.turn(isOn: false, module: Module.secondCurrency);
+
+      final reply = await boris.answer(pair, accept: true, currency: 'CZK');
+
+      expect(reply.status, 200);
+      for (final member in [anna, boris]) {
+        expect(
+          (await member.pairs()).single,
+          allOf(
+            containsPair('status', 'active'),
+            containsPair('currency', 'CZK'),
+          ),
+        );
+      }
+    });
+
+    test('a refusal says nothing of the currencies of the other one', () async {
+      final before = await server.dump();
+
+      for (final currency in [null, 'EUR']) {
+        final reply = await anna.invite('boris', currency);
+
+        expect(reply, _refused('currency'));
+        expect('${reply.json}', isNot(contains('CZK')));
+      }
+      expect(await server.dump(), before);
+    });
+
+    test('of the invited one, whose module is off', () async {
+      final chris = await startChris();
+      final pair = await anna.invited('chris', 'CZK');
+      final waiting = await server.dump();
+
+      expect(
+        await chris.answer(pair, accept: true, currency: 'CZK'),
+        isError(422, 'moduleDisabled', {'module': 'secondCurrency'}),
+      );
+      expect(await server.dump(), waiting);
+      expect(
+        (await chris.answer(pair, accept: false, currency: 'CZK')).status,
+        200,
+      );
+
+      await anna.invited('chris', 'CZK');
+      await chris.turn(isOn: true, module: Module.secondCurrency);
+      expect(
+        (await chris.answer(pair, accept: true, currency: 'CZK')).status,
+        200,
+      );
+      expect((await chris.pairs()).single, containsPair('status', 'active'));
+    });
+
+    test('that the inviter has replaced since', () async {
+      final pair = await anna.invited('boris', 'CZK');
+      await anna.send('updateSettings', {'secondCurrency': 'USD'});
+      final before = await server.dump();
+
+      expect(
+        await boris.answer(pair, accept: true, currency: 'CZK'),
+        _refused('inviterCurrency'),
+      );
+      expect(await server.dump(), before);
+      expect(
+        (await boris.answer(pair, accept: false, currency: 'CZK')).status,
+        200,
+      );
+      expect((await anna.pairs()).single, containsPair('status', 'declined'));
+    });
+
+    test('the inviter does not learn whose second one it is', () async {
+      await startChris();
+      final [toBoris, toChris] = [
+        for (final login in ['boris', 'chris'])
+          await anna.command('invitePartner', {
+            'login': login,
+            'currency': 'CZK',
+          }),
+      ];
+      expect([toBoris.status, toChris.status], [200, 200]);
+      for (final reply in [toBoris, toChris]) {
+        expect((reply.json!['result']! as Json).keys, ['pairId']);
+      }
+
+      final [first, second] = [
+        for (final row in await anna.pairs())
+          {...row}
+            ..remove('id')
+            ..remove('partner'),
+      ];
+      expect(first, second);
+    });
+  });
+
+  group('S-23h: AC-204: both have both currencies', () {
+    late String pair;
+
+    setUp(() async {
+      await anna.addSecond('CZK');
+      await boris.addSecond('CZK');
+      pair = await anna.invited('boris', 'EUR');
+    });
+
+    Future<Json> seen() async => (await boris.pairs()).single;
+
+    test('invited again in another one, there is one invitation', () async {
+      expect(await anna.invited('boris', 'CZK'), pair);
+      expect(
+        await seen(),
+        allOf(
+          containsPair('status', 'invited'),
+          containsPair('currency', 'CZK'),
+        ),
+      );
+
+      // The same one again, or an app that names none.
+      final before = (await boris.sync()).rev;
+      expect(await anna.invited('boris', 'CZK'), pair);
+      expect(await anna.invited('boris'), pair);
+      expect((await boris.sync()).rev, before);
+    });
+
+    test('an answer for the old one is not taken', () async {
+      await anna.invited('boris', 'CZK');
+      final waiting = await server.dump();
+
+      for (final accept in [true, false]) {
+        expect(
+          await boris.answer(pair, accept: accept, currency: 'EUR'),
+          _refused('changed'),
+          reason: '$accept',
+        );
+      }
+      expect(await server.dump(), waiting);
+
+      // Another device has accepted meanwhile.
+      await boris.answer(pair, accept: true, currency: 'CZK');
+      final accepted = await server.dump();
+      for (final accept in [true, false]) {
+        expect(
+          await boris.answer(pair, accept: accept, currency: 'EUR'),
+          _refused('changed'),
+          reason: '$accept',
+        );
+      }
+      expect(await server.dump(), accepted);
+
+      final rev = (await boris.sync()).rev;
+      for (final currency in ['CZK', null]) {
+        final reply = await boris.answer(
+          pair,
+          accept: true,
+          currency: currency,
+        );
+        expect(reply.status, 200);
+      }
+      expect((await boris.sync()).rev, rev);
+      expect(await seen(), containsPair('currency', 'CZK'));
+
+      await anna.send('breakPair', {'pairId': pair});
+      expect(
+        await boris.answer(pair, accept: true, currency: 'EUR'),
+        _refused('changed'),
+      );
+    });
+
+    test('an app that names none accepts only the primary one', () async {
+      await anna.invited('boris', 'CZK');
+      final before = await server.dump();
+
+      expect(await boris.answer(pair, accept: true), _refused('currency'));
+      expect(await server.dump(), before);
+
+      await anna.invited('boris', 'EUR');
+      expect((await boris.answer(pair, accept: true)).status, 200);
+      expect(await seen(), containsPair('currency', 'EUR'));
+    });
+
+    test('"Invite again" keeps the declined one', () async {
+      await anna.invited('boris', 'CZK');
+      await boris.answer(pair, accept: false, currency: 'CZK');
+      final declined = (await anna.pairs()).single;
+      expect(declined, containsPair('status', 'declined'));
+
+      expect(
+        await anna.invited('boris', declined['currency']! as String),
+        pair,
+      );
+      expect(await seen(), containsPair('currency', 'CZK'));
+
+      // An app that names none means the primary one.
+      await boris.answer(pair, accept: false, currency: 'CZK');
+      expect(await anna.invited('boris'), pair);
+      expect(
+        await seen(),
+        allOf(
+          containsPair('status', 'invited'),
+          containsPair('currency', 'EUR'),
+        ),
+      );
+    });
+  });
+
+  test('S-23i: an invitation that v1.0.0 has sent after a rollback is in the '
+      'primary currency of its sender', () async {
+    final pair = await anna.invited('boris');
+    await server.rows('UPDATE pairs SET currency = NULL');
+
+    for (final member in [anna, boris]) {
+      expect((await member.pairs()).single, containsPair('currency', 'EUR'));
+    }
+    expect(
+      await boris.answer(pair, accept: true, currency: 'CZK'),
+      _refused('changed'),
+    );
+    expect(
+      (await boris.answer(pair, accept: true, currency: 'EUR')).status,
+      200,
+    );
+    expect(await server.rows('SELECT currency FROM pairs'), [
+      ['EUR'],
+    ]);
   });
 
   test('S-23e: B declines, and A can ask again', () async {
@@ -237,7 +535,10 @@ void main() {
 
     expect(
       (await anna.pairs()).single,
-      allOf(containsPair('status', 'declined'), containsPair('currency', null)),
+      allOf(
+        containsPair('status', 'declined'),
+        containsPair('currency', 'EUR'),
+      ),
     );
 
     server.clock.advance(const Duration(days: 1));
@@ -512,8 +813,10 @@ void main() {
     expect(await boris.answer(pair, accept: true), _refused('currency'));
     expect((await boris.pairs()).single, containsPair('status', 'invited'));
 
-    // Both have another one meanwhile: it is the common one.
+    // Both have another one meanwhile: she asks again in that.
     expect((await anna.useCurrency('CZK')).status, 200);
+    expect(await boris.answer(pair, accept: true), _refused('currency'));
+    expect(await anna.invited('boris', 'CZK'), pair);
     expect((await boris.answer(pair, accept: true)).status, 200);
     expect((await anna.pairs()).single, containsPair('currency', 'CZK'));
 
@@ -542,7 +845,7 @@ void main() {
         hold: _lockOf('anna'),
       );
 
-      expect(reply, _refused('currency'));
+      expect(reply, _refused('inviterCurrency'));
     },
   );
 

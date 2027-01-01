@@ -363,6 +363,388 @@ void main() {
     });
   });
 
+  group('a ledger in the second currency of one', () {
+    late Member chris;
+    late String ledger;
+
+    setUp(() async {
+      chris = Member(server, 'chris', currency: 'CZK');
+      await chris.start();
+      await anna.send('updateSettings', {
+        'secondCurrency': 'CZK',
+        'thresholds': {'primary': eur(10000), 'second': czk(15000)},
+        'module': {'name': 'secondCurrency', 'isOn': true},
+      });
+      ledger = await link(anna, chris, currency: 'CZK');
+    });
+
+    /// What [anna] sees of her money without the account [besides] and without
+    /// the ledgers.
+    Future<Json> numbers([String? besides]) async {
+      final feed = (await anna.feed()).toJson()
+        ..remove('rev')
+        ..remove('shared');
+      (feed['current']! as Json).update(
+        'balances',
+        (balances) => [
+          for (final balance in balances! as List<Object?>)
+            if ((balance! as Json)['accountId'] != besides) balance,
+        ],
+      );
+
+      return feed;
+    }
+
+    /// In the currency of the ledger, above zero [chris] owes.
+    Future<int> owed() async {
+      final [own, other] = [
+        for (final member in [anna, chris])
+          (await member.feed()).shared
+              .singleWhere((view) => view.pairId == ledger)
+              .balance,
+      ];
+      expect(own.currency.code, 'CZK');
+      expect(other, Money(-own.minor, own.currency));
+
+      return own.minor;
+    }
+
+    /// [chris] owes 70.
+    Future<String> owing() async =>
+        (await anna.expense(ledger, 14000, {
+              'amount': czk(14000),
+            }))['expenseId']!
+            as String;
+
+    Future<String> inPurse(String purse, int amount) async {
+      server.clock.advance(const Duration(seconds: 1));
+
+      return (await anna.send('recordTransaction', {
+            'accountId': purse,
+            'amount': czk(amount),
+            'occurredAt': server.clock.now().toIso8601String(),
+            'intent': 'review',
+          }))['transactionId']!
+          as String;
+    }
+
+    test('S-24f: AC-205: counts for the one whose primary one it is', () async {
+      final purse = await anna.addAccount(role: 'second');
+      final before = await numbers(purse);
+      Future<int> inIt() async => (await anna.feed()).current.balances
+          .singleWhere((balance) => balance.accountId == purse)
+          .available
+          .minor;
+
+      await anna.expense(ledger, 20000, {
+        'amount': czk(20000),
+        'accountId': purse,
+      });
+      expect(await inIt(), 80000);
+      expect(await numbers(purse), before);
+      expect(await chris.spent(), 10000);
+      expect(await owed(), 10000);
+
+      final canSpend = await chris.canSpend();
+      await chris.expense(ledger, 6000, {'accountId': chris.account});
+      expect(await chris.canSpend(), canSpend - 6000);
+      expect(await chris.spent(), 13000);
+      expect(await numbers(purse), before);
+      expect(await owed(), 7000);
+
+      final settlement = (await chris.settlement(ledger, 7000, {
+        'accountId': chris.account,
+      }))['settlementId'];
+      expect(await owed(), 0);
+      expect(await chris.spent(), 13000);
+
+      // The money has come to her account in this currency.
+      final inflow = await inPurse(purse, 7000);
+      await anna.assign(inflow, _settled(settlement));
+      expect(await anna.assignmentOf(inflow), _settled(settlement));
+      expect(await numbers(purse), before);
+      expect(await owed(), 0);
+
+      // The other ledger is in the primary one, and nothing is added up.
+      await anna.expense(pair, 6000);
+      expect(await owed(), 0);
+      expect(await balance(), 3000);
+    });
+
+    test('S-24f: the threshold is that of the account', () async {
+      final purse = await anna.addAccount(role: 'second');
+      final [small, large] = [
+        for (final amount in [14900, 15000])
+          await anna.expense(ledger, amount, {
+            'amount': czk(amount),
+            'accountId': purse,
+          }),
+      ];
+
+      for (final (result, member) in [(small, anna), (large, chris)]) {
+        await member.send('deleteSharedExpense', {
+          'expenseId': result['expenseId'],
+        });
+      }
+
+      for (final (result, isLarge) in [(small, false), (large, true)]) {
+        final id = result['transactionId']! as String;
+        expect(await anna.assignmentOf(id), isNull);
+        expect(await anna.isWaiting(id), isLarge);
+      }
+    });
+
+    test('S-24f: takes nothing in another currency', () async {
+      final purse = await anna.addAccount(role: 'second');
+      final given = await owing();
+      final common = (await anna.expense(pair, 500))['expenseId'];
+      final own = await anna.transaction(-500);
+      final other = await inPurse(purse, -500);
+      final before = await server.dump();
+
+      for (final (type, payload, field) in [
+        ('recordSharedExpense', anna.expenseOf(ledger, 500), 'amount'),
+        (
+          'recordSharedExpense',
+          anna.expenseOf(ledger, 500, {
+            'amount': czk(500),
+            'accountId': anna.account,
+          }),
+          'accountId',
+        ),
+        (
+          'recordSharedExpense',
+          anna.expenseOf(ledger, 500, {
+            'amount': czk(500),
+            'transactionId': own,
+          }),
+          'transactionId',
+        ),
+        (
+          'recordSharedExpense',
+          anna.expenseOf(pair, 500, {'transactionId': other}),
+          'transactionId',
+        ),
+        (
+          'recordSharedExpense',
+          anna.expenseOf(pair, 500, {'accountId': purse}),
+          'accountId',
+        ),
+        (
+          'recordSettlement',
+          {...anna.expenseOf(ledger, 500)}..remove('shares'),
+          'amount',
+        ),
+        ('editSharedExpense', {'expenseId': given, 'amount': eur(1)}, 'amount'),
+        (
+          'assign',
+          {'transactionId': own, 'assignment': _shared(given)},
+          'assignment',
+        ),
+        (
+          'assign',
+          {'transactionId': other, 'assignment': _shared(common)},
+          'assignment',
+        ),
+      ]) {
+        expect(
+          await anna.command(type, payload),
+          isError(422, 'invalidPayload', {'field': 'payload.$field'}),
+          reason: '$type $payload',
+        );
+        expect(await server.dump(), before, reason: '$type $payload');
+      }
+    });
+
+    group('S-25c: AC-206: while that module is off', () {
+      late Json before;
+      late String given;
+
+      setUp(() async {
+        await anna.expense(pair, 6000);
+        before = await numbers();
+        given = await owing();
+        await anna.turn(isOn: false, module: Module.secondCurrency);
+      });
+
+      test('nothing of it is told, and no number is another one', () async {
+        expect((await anna.feed()).shared.map((view) => view.pairId), [pair]);
+        expect(await numbers(), before);
+        expect(await chris.balance(ledger), -7000);
+
+        // The ledger from before is as it was.
+        expect(await balance(), 3000);
+        expect(
+          await anna.rowsOf('pairs'),
+          contains(
+            allOf(containsPair('id', pair), containsPair('currency', 'EUR')),
+          ),
+        );
+
+        final id = (await chris.expense(ledger, 6000))['expenseId'];
+        await chris.send('deleteSharedExpense', {'expenseId': given});
+        expect((await anna.feed()).shared.map((view) => view.pairId), [pair]);
+        await anna.turn(isOn: true, module: Module.secondCurrency);
+
+        expect(await owed(), -3000);
+        expect((await expenseOf(anna, id))['amount'], 6000);
+        expect(await expenseOf(anna, given), containsPair('deleted', true));
+        expect(await numbers(), before);
+      });
+
+      test('its commands are refused', () async {
+        final settlement = (await chris.settlement(
+          ledger,
+          1000,
+        ))['settlementId'];
+        final own = await anna.transaction(-500);
+        final dump = await server.dump();
+
+        for (final (type, payload) in [
+          ('setDefaultShares', {'pairId': ledger, 'shares': equalShares}),
+          (
+            'recordSharedExpense',
+            anna.expenseOf(ledger, 1, {'amount': czk(1)}),
+          ),
+          (
+            'recordSettlement',
+            {
+              ...anna.expenseOf(ledger, 1, {'amount': czk(1)}),
+            }..remove('shares'),
+          ),
+          ('editSharedExpense', {'expenseId': given, 'amount': czk(1)}),
+          ('deleteSharedExpense', {'expenseId': given}),
+          ('editSettlement', {'settlementId': settlement, 'amount': czk(1)}),
+          ('deleteSettlement', {'settlementId': settlement}),
+          ('assign', {'transactionId': own, 'assignment': _shared(given)}),
+        ]) {
+          expect(
+            await anna.command(type, payload),
+            isError(422, 'moduleDisabled', {'module': 'secondCurrency'}),
+            reason: type,
+          );
+        }
+        expect(await server.dump(), dump);
+
+        // That of the other ledger is not.
+        await anna.expense(pair, 100);
+      });
+
+      test('the link can be broken', () async {
+        await anna.send('breakPair', {'pairId': ledger});
+
+        expect(
+          await chris.rowsOf('pairs'),
+          contains(
+            allOf(
+              containsPair('id', ledger),
+              containsPair('status', 'broken'),
+              containsPair('currency', 'CZK'),
+            ),
+          ),
+        );
+        expect(await chris.balance(ledger), -7000);
+      });
+    });
+
+    test('S-25c: a transaction keeps what it was for while the module is off, '
+        'and the other one can delete its record', () async {
+      final purse = await anna.addAccount(role: 'second');
+      final result = await anna.expense(ledger, 20000, {
+        'amount': czk(20000),
+        'accountId': purse,
+      });
+      final id = result['transactionId']! as String;
+      await anna.turn(isOn: false, module: Module.secondCurrency);
+      expect(await anna.assignmentOf(id), _shared(result['expenseId']));
+
+      expect(
+        await anna.command('unassign', {
+          'transactionId': id,
+          'assignment': _shared(result['expenseId']),
+        }),
+        isError(422, 'moduleDisabled', {'module': 'secondCurrency'}),
+      );
+
+      await chris.send('deleteSharedExpense', {
+        'expenseId': result['expenseId'],
+      });
+      await anna.turn(isOn: true, module: Module.secondCurrency);
+      expect(await anna.assignmentOf(id), isNull);
+      expect(await anna.isWaiting(id), isTrue);
+    });
+
+    test('S-25c, S-25d: AC-206: the second currency is fixed until the link is '
+        'broken, and the ledger stays in the old one', () async {
+      await owing();
+      final before = await numbers();
+      final toUsd = {
+        'secondCurrency': 'USD',
+        'thresholds': {
+          'primary': eur(10000),
+          'second': {'minor': 15000, 'currency': 'USD'},
+        },
+      };
+      Matcher invalid(String field) =>
+          isError(422, 'invalidPayload', {'field': 'payload.$field'});
+
+      expect(
+        await anna.command('updateSettings', toUsd),
+        invalid('secondCurrency'),
+      );
+      await chris.send('breakPair', {'pairId': ledger});
+      await anna.send('updateSettings', toUsd);
+
+      for (final isOn in [true, false]) {
+        await anna.turn(isOn: isOn, module: Module.secondCurrency);
+
+        expect(await owed(), 7000, reason: '$isOn');
+        expect(await numbers(), before, reason: '$isOn');
+        expect(await anna.rowsOf('shared_expenses'), hasLength(1));
+        final export = await server.request(
+          'GET',
+          '/v1/export',
+          token: anna.token,
+        );
+        expect(export.status, 200);
+        expect(
+          export.json!['pairs'],
+          contains(
+            allOf(containsPair('id', ledger), containsPair('currency', 'CZK')),
+          ),
+        );
+        expect(
+          await anna.command(
+            'recordSharedExpense',
+            anna.expenseOf(ledger, 1, {'amount': czk(1)}),
+          ),
+          isError(422, 'pairBroken', isEmpty),
+        );
+      }
+
+      expect(
+        await anna.command('updateSettings', {
+          'primaryCurrency': 'JPY',
+          'thresholds': {
+            'primary': {'minor': 1, 'currency': 'JPY'},
+          },
+        }),
+        invalid('primaryCurrency'),
+      );
+
+      // It is in the second currency again, and that is hidden.
+      await anna.turn(isOn: true, module: Module.secondCurrency);
+      await anna.send('updateSettings', {
+        'secondCurrency': 'CZK',
+        'thresholds': {'primary': eur(10000), 'second': czk(15000)},
+      });
+      expect(await owed(), 7000);
+      await anna.turn(isOn: false, module: Module.secondCurrency);
+      expect(await anna.balance(ledger), isNull);
+      expect(await numbers(), before);
+    });
+  });
+
   test('S-27c: AC-68: after the deletion of an account the other one reads the '
       'ledger by a deleted account', () async {
     final expense = await anna.expense(pair, 10000, {

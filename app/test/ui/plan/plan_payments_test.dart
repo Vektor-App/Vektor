@@ -167,7 +167,7 @@ void main() {
       'From',
       'Until',
     ]);
-    expect(gaps.map((field) => field.gap), everyElement(12));
+    expect(gaps.map((field) => field.gap), everyElement(moreOrLessEquals(12)));
   });
 
   testApp('a payment whose day has passed is said, and can be counted', (

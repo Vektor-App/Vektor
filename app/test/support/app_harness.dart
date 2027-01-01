@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
@@ -185,7 +186,11 @@ class AppHarness {
 
     // With less a label reads as a part of the field above it.
     for (final (:label, :gap) in fieldGaps(tester)) {
-      expect(gap, greaterThanOrEqualTo(12), reason: 'above "$label"');
+      expect(
+        gap,
+        greaterThanOrEqualTo(12 - precisionErrorTolerance),
+        reason: 'above "$label"',
+      );
     }
   }
 

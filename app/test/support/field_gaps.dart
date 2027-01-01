@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
@@ -22,7 +23,7 @@ List<({String label, double gap})> fieldGaps(WidgetTester tester) {
       final box = element.renderObject! as RenderBox;
       final rect = box.localToGlobal(Offset.zero) & box.size;
 
-      if (bottom != null && rect.top >= bottom) {
+      if (bottom != null && rect.top >= bottom - precisionErrorTolerance) {
         gaps.add((
           label: switch (element.widget) {
             LabeledField(:final label) || ChipField(:final label) => label,

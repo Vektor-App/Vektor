@@ -170,6 +170,7 @@ void main() {
       tester,
       app,
     ) async {
+      await loadNunito(tester);
       await _walk(
         app,
         language: 'ru',

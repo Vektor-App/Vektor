@@ -1855,7 +1855,7 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 
 **Files / modules:**
 - `app/android/app/build.gradle.kts`
-- `.github/workflows/ci.yml` (job `e2e-android`), `release.yml` (jobs `apps`, `sign`)
+- `.github/workflows/ci.yml` (job `android`), `release.yml` (jobs `apps`, `sign`)
 - `tool/check_apk_manifest.sh`, `tool/test/check_apk_manifest_test.dart`
 
 **Steps:**

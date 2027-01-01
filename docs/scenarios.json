@@ -1059,6 +1059,16 @@
      "level": "unit",
      "ac": [],
      "expect": "cautiousAboveUsual: \"cautious income cannot be greater than usual\", nothing saved (PlanItemData.validate)"
+    },
+    {
+     "id": "S-4i",
+     "after": 1,
+     "if": "day of the month chosen in the grid",
+     "level": "unit",
+     "ac": [
+      "AC-202"
+     ],
+     "expect": "31 numbers, 7 in a row; a tap on 20 closes the panel and sets the 20th, closing it without a tap changes nothing; from the bottom of the screen at 799, at the field at 800; the 31st says what a short month has; yearly: 31 until a month is chosen, April 30, February 29, the 31st and then April gives the 30th; a specific date in the calendar"
     }
    ]
   },
@@ -1596,7 +1606,7 @@
    "ac": [
     "AC-8"
    ],
-   "expect": "12 payouts, each with the income corridor, deductions by group and Fk usual and cautious",
+   "expect": "12 payouts on the chart and, after \"Show all 12\", in the list, each with the income corridor, deductions by group and Fk usual and cautious",
    "logical": [
     [
      "local",
@@ -1691,6 +1701,16 @@
      "level": "manual",
      "ac": [],
      "expect": "feed with one scenario opens within 1 s from cache; reason: the spec number is defined on the reference phone"
+    },
+    {
+     "id": "S-8e",
+     "after": 7,
+     "if": "list folded",
+     "level": "unit",
+     "ac": [
+      "AC-203"
+     ],
+     "expect": "first shortfall on payout 6: 1, 2, 3, 6 and \"Show all 12\", after a tap all in their order; on payout 2 or none: 1, 2, 3; the chart always has 12; a delayed payout is payout 1"
     }
    ]
   },
@@ -2982,7 +3002,7 @@
      "ac": [
       "AC-98"
      ],
-     "expect": "\"signature invalid\"; nothing sent without \"import anyway\""
+     "expect": "\"signature invalid\"; nothing sent without \"Read it anyway\""
     },
     {
      "id": "S-17d",
@@ -3679,12 +3699,12 @@
    "title": "Link two users for shared expenses (UC-22)",
    "level": "e2e",
    "ac": [],
-   "expect": "B sees the invitation and accepts; both see an empty shared ledger and nothing else of each other",
+   "expect": "B sees the invitation with the currency of the ledger and accepts; both see an empty shared ledger and nothing else of each other",
    "logical": [
     [
      "screens",
      "sync",
-     "InvitePartner(login)"
+     "InvitePartner(login, currency)"
     ],
     [
      "sync",
@@ -3704,7 +3724,7 @@
     [
      "cmd",
      "pg",
-     "pair invited"
+     "pair invited, with its currency"
     ],
     [
      "cmd",
@@ -3729,7 +3749,7 @@
     [
      "screens",
      "sync",
-     "AnswerInvitation(accept)"
+     "AnswerInvitation(accept, currency)"
     ],
     [
      "sync",
@@ -3761,12 +3781,12 @@
     {
      "id": "S-23b",
      "after": 4,
-     "if": "invitation to self, linked user or other currency",
+     "if": "invitation to self, a linked user, or in a currency that the other one does not have",
      "level": "integration",
      "ac": [
       "AC-104"
      ],
-     "expect": "rejected with the reason, no invitation"
+     "expect": "rejected with the reason, no invitation; different primary currencies alone are no reason"
     },
     {
      "id": "S-23c",
@@ -3805,6 +3825,34 @@
       "AC-201"
      ],
      "expect": "the invitation reaches B and is shown, an answer is moduleDisabled; after turning on B accepts"
+    },
+    {
+     "id": "S-23g",
+     "after": 4,
+     "if": "the currency is the second one of one of the two",
+     "level": "integration",
+     "ac": [
+      "AC-204"
+     ],
+     "expect": "B (only Y) accepts A's invitation in Y, A's second one, also when A has turned that module off since; in X: invitationRejected(currency) and nothing about B's currencies; C (second Y, module off) can decline, accepting is moduleDisabled(secondCurrency) until it is on; A has replaced Y with Z: invitationRejected(inviterCurrency), no ledger; the answer to A is the same for a primary and a second currency of the other one"
+    },
+    {
+     "id": "S-23h",
+     "after": 9,
+     "if": "the answer is for another currency, or comes from an app that does not name one",
+     "level": "integration",
+     "ac": [
+      "AC-204"
+     ],
+     "expect": "invited again in Y while it waits in X: one invitation, in Y, and an answer that names X, also a refusal, is invitationRejected(changed); the same when another device has accepted in Y already; the same answer in Y changes nothing; without a currency only a ledger in the primary currency of B is accepted, else invitationRejected(currency); \"Invite again\" keeps the declined currency"
+    },
+    {
+     "id": "S-23i",
+     "after": 5,
+     "if": "an invitation from before migration 021",
+     "level": "integration",
+     "ac": [],
+     "expect": "a user with two waiting invitations and a declined one: each is in the primary currency of its sender and has a rev of its own for both members, all devices get them with the next sync; active and broken pairs unchanged; the other CHECKs still refuse; the server reads null as the primary currency of the sender"
     }
    ]
   },
@@ -3919,6 +3967,26 @@
       "AC-198"
      ],
      "expect": "both see the text and \"B, <time>, Groceries -> Dinner\"; balance unchanged; empty text is saved"
+    },
+    {
+     "id": "S-24f",
+     "after": 5,
+     "if": "the ledger is in the second currency of A",
+     "level": "integration",
+     "ac": [
+      "AC-205"
+     ],
+     "expect": "200 from an account in Y, 50/50: this balance of A -200, no number of A in X changes, everyday spending of B +100, both see \"B owes A 100\"; 60 by B: can spend -60, everyday +30, 70 left; a settlement of 70 makes 0; an account or a transaction in X is invalidPayload"
+    },
+    {
+     "id": "S-24g",
+     "after": 5,
+     "if": "paid from an account in another currency",
+     "level": "integration",
+     "ac": [
+      "AC-205"
+     ],
+     "expect": "ledger in the primary currency of A and C: 100 with isOtherCurrency, 50/50: A's everyday spending unchanged, C's +50, both see \"C owes A 50\"; a settlement of 50 the same way makes 0 without another change; with \"No account\" -50 and +50 as before; the rows, change log, rev, history and export of C are the same with the mark and without it; A's replica and export have it; C corrects the payer to C: A's share counts again and A's replica has no mark; set and taken off in an edit without an own transaction, also of a record that C has made; with a transaction or an account, or for what C has paid: invalidPayload(isOtherCurrency); an edit without the field leaves it; marked, unmarked, then linked to a transaction that is changed: the record does not change, and a transaction of an archived account is refused as for a record without a mark; linking a marked record takes the mark off; in a ledger in the second currency no number changes"
     }
    ]
   },
@@ -4007,6 +4075,26 @@
       "AC-133"
      ],
      "expect": "accounts hidden; a caught notification still recorded and counted after turning on"
+    },
+    {
+     "id": "S-25c",
+     "after": 5,
+     "if": "second currency off with a ledger in it",
+     "level": "integration",
+     "ac": [
+      "AC-206"
+     ],
+     "expect": "A gets no balance of the ledger and its commands are moduleDisabled(secondCurrency), can spend and forecast unchanged; B's new and deleted records are saved and A sees them after turning on; A can break the pair with the module off, B then reads \"broken\"; another second currency is invalidPayload(secondCurrency) while the pair is active; older links keep currency and balance"
+    },
+    {
+     "id": "S-25d",
+     "after": 5,
+     "if": "another second currency after the link is broken",
+     "level": "integration",
+     "ac": [
+      "AC-206"
+     ],
+     "expect": "A replaces Y with Z: sync, feed and export work, the ledger is there in Y with its balance, with the module on and off, and read-only (pairBroken); no number in X changes; the primary currency stays fixed; Y again as the second one with the module off hides it"
     }
    ]
   },
@@ -4560,7 +4648,18 @@
      "downloads the APK"
     ]
    ],
-   "branches": []
+   "branches": [
+    {
+     "id": "S-30a",
+     "after": 1,
+     "if": "contents, size and version of the APK",
+     "level": "ops",
+     "ac": [
+      "AC-212"
+     ],
+     "expect": "exactly the six libraries of D-24 in lib/arm64-v8a, at most 40,000,000 bytes, versionName and versionCode of the tag, else the release stops before the signature; it installs over a version with three architectures and the data stays"
+    }
+   ]
   },
   {
    "id": "S-31",
@@ -4773,6 +4872,84 @@
     ]
    ],
    "branches": []
+  },
+  {
+   "id": "S-34",
+   "title": "Look of the app: palette, icon, window (NFR)",
+   "level": "e2e",
+   "ac": [
+    "AC-210"
+   ],
+   "expect": "the warning is seen before the switch; switch on and Forest: nothing closes while the app is open; after it is left or the screen is locked the list of apps has exactly one Vektor, with the icon of Forest; switch off: that of Warm road; a change that was cut off between two aliases is finished at the next start",
+   "logical": [
+    [
+     "screens",
+     "os",
+     "the icon of the palette"
+    ]
+   ],
+   "branches": [
+    {
+     "id": "S-34a",
+     "after": 0,
+     "if": "palette and mode chosen without a connection",
+     "level": "unit",
+     "ac": [
+      "AC-208"
+     ],
+     "expect": "Sea and dark at once, after a restart, after a sign-out and on the sign-in screen; neither changes the other; a mode saved by v1.0.0 is kept; nothing or an unknown value saved: Warm road and the system"
+    },
+    {
+     "id": "S-34b",
+     "after": 0,
+     "if": "contrast of the 8 variants",
+     "level": "unit",
+     "ac": [
+      "AC-209"
+     ],
+     "expect": "every pair of text and background that the app uses at least 4.5, icons and focus rings at least 3; warn differs from bad and accent; the colours are those of tokens.json"
+    },
+    {
+     "id": "S-34c",
+     "after": 1,
+     "if": "a notification after the icon was changed",
+     "level": "e2e",
+     "ac": [
+      "AC-211"
+     ],
+     "expect": "the access is still given and the listener connected; the notification is saved and recorded; chosen apps, inbox, outbox and session in place; the notification about silence still opens the app"
+    },
+    {
+     "id": "S-34d",
+     "after": 0,
+     "if": "the icon elsewhere",
+     "level": "unit",
+     "ac": [
+      "AC-210"
+     ],
+     "expect": "a PNG of its own for each palette; through a substitute of AppIcon: with the switch on a tap on a palette asks for its icon at once, without the switch for that of Warm road; where there is no AppIcon (macOS, Linux, iOS) there is no switch (the href of the tab and the four files: tool/web_check)"
+    },
+    {
+     "id": "S-34e",
+     "after": 1,
+     "if": "phone of a maker with its own launcher (M-1.3)",
+     "level": "manual",
+     "ac": [
+      "AC-211"
+     ],
+     "expect": "update from v1.0.0, then a change of the icon: one icon, autostart and access still given; the phone is restarted and Vektor not opened: a new notification of the bank is recorded; also on a phone with Android 12 or older when there is one; reason: launchers and firmware of phone makers treat a changed component in their own way, and a test cannot end the process in which it runs"
+    },
+    {
+     "id": "S-34f",
+     "after": 0,
+     "if": "window 1,920 wide",
+     "level": "unit",
+     "ac": [
+      "AC-207"
+     ],
+     "expect": "every screen after the sign-in: no empty field at the sides, 4 columns of at least 366 or as many as cards (799: 1, 800: 2, 1200: 3, 1600: 4), the screen scrolls as a whole, no field wider than 480; Tab and the semantics in the order of the phone, a list of 250 lines by blocks of 100 or more with whole days; typing moves no card; only the editor of a statement template keeps a side"
+    }
+   ]
   }
  ]
 }

@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart' hide Chip;
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/theme_setting.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../control.dart';
+import '../module_switch.dart';
 import '../palettes.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
@@ -18,8 +20,10 @@ class ThemeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final theme = AppScope.of(context).theme;
+    final AppScope(:theme, :appIcon) = AppScope.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+
+    Future<void>? showIcon() => appIcon?.show(theme.value.iconPalette);
 
     return ScreenLayout(
       header: BackHeader(title: texts.theme, subtitle: texts.themeNote),
@@ -57,11 +61,27 @@ class ThemeScreen extends StatelessWidget {
                 _PaletteOption(
                   palette: palette,
                   isSelected: palette == theme.value.palette,
-                  onTap: () => theme.choosePalette(palette),
+                  onTap: () {
+                    theme.choosePalette(palette);
+                    showIcon();
+                  },
                 ),
             ],
           ),
         ),
+        if (appIcon != null)
+          AppCard(
+            hasRows: true,
+            child: ModuleSwitch(
+              title: texts.iconFollowsTheme,
+              text: texts.iconFollowsThemeAndroid,
+              value: theme.value.isIconFollowing,
+              onChanged: (isOn) {
+                theme.followWithIcon(isOn);
+                showIcon();
+              },
+            ),
+          ),
       ],
     );
   }

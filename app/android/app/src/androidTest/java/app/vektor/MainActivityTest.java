@@ -15,7 +15,7 @@ public class MainActivityTest {
         PatrolJUnitRunner instrumentation =
                 (PatrolJUnitRunner) InstrumentationRegistry.getInstrumentation();
         TestPhone.serve();
-        instrumentation.setUp(MainActivity.class);
+        instrumentation.setUp(VektorActivity.class);
         instrumentation.waitForPatrolAppService();
 
         return instrumentation.listDartTests();

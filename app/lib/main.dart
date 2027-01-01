@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import 'l10n/app_localizations.dart';
+import 'src/app_icon/android_app_icon.dart';
 import 'src/capture/capture_port.dart'
     if (dart.library.js_interop) 'src/capture/no_capture.dart';
 import 'src/capture/notification_channel.dart';
@@ -26,15 +29,16 @@ export 'capture_main.dart'
     if (dart.library.js_interop) 'src/capture/no_capture.dart'
     show captureMain;
 
+/// The annotation is for `LauncherIconTest`, which has another root library.
+@pragma('vm:entry-point')
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   loadTimeZones();
 
   const files = PlatformFileAccess();
-  final notifications =
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-      ? NotificationChannel()
-      : null;
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  final notifications = isAndroid ? NotificationChannel() : null;
+  final appIcon = isAndroid ? const AndroidAppIcon() : null;
   final capture = openCaptureControl();
   final apps = notifications == null
       ? null
@@ -54,6 +58,7 @@ Future<void> main() async {
   }
   final deviceTimeZone = await readDeviceTimeZone();
   final theme = await ThemeSetting.read();
+  unawaited(appIcon?.show(theme.value.iconPalette));
 
   runApp(
     AppScope(
@@ -64,6 +69,7 @@ Future<void> main() async {
       parser: openParseRunner(),
       files: files,
       notifications: notifications,
+      appIcon: appIcon,
       child: AuthView(
         app: (key, locale, home) => VektorApp(
           key: key,

@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
+import 'package:vektor_app/src/app_icon/android_app_icon.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/user_data.dart';
 import 'package:vektor_app/src/parse/template_draft.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -185,6 +187,35 @@ void main() {
     expect(await phone.serverRows('review_items'), isEmpty);
   });
 
+  // The rest of it is in `LauncherIconTest`.
+  patrolTest('S-34c a purchase is recorded after the change of the icon has '
+      'closed the app', ($) async {
+    final phone = await _Phone.start($.tester);
+    await phone.readBank();
+    await const AndroidAppIcon().show(AppPalette.forest);
+    // Neither has been handled when the app is left.
+    await ask('leave $_bank not_taken');
+    await phone.recordUnsent(-1000);
+    expect(await ask('isCapturing'), 'false');
+
+    await ask('leaveUntilIcon ic_launcher_forest');
+    expect(await ask('inbox'), '1 $_bank');
+    expect(await phone.countUnsent(), 1);
+    expect(await phone.amounts(), isEmpty);
+
+    await _show(_purchase);
+    await phone.waitForTransactions([-1000, -3000]);
+    await phone.waitForItems(1);
+    await _until(() async => await ask('inbox') == '0 $_bank');
+
+    await ask('tapIcon IconForest');
+    await phone.waitForCanSpend('960.00');
+    expect(
+      await phone.originals(),
+      unorderedEquals([contains('not_taken'), contains(_purchase)]),
+    );
+  });
+
   // The last one: just after its start the emulator is busy with itself.
   patrolTest('S-1 a purchase of 30 is off "can spend" within 5 s', ($) async {
     final phone = await _Phone.start($.tester);
@@ -277,6 +308,23 @@ class _Phone {
     );
     await waitForWatched([_shell]);
   }
+
+  /// The sync has stopped, as it does when the app is left.
+  Future<void> recordUnsent(int amount) async {
+    final Session(:engine, :db, :data) = _session;
+    await engine.stop();
+    await db.enqueue(
+      RecordTransaction(
+        data.newCommandId(),
+        accountId: await _card,
+        amount: Money(amount, currencies['EUR']!),
+        occurredAt: DateTime.now().toUtc(),
+        intent: EntryIntent.everyday,
+      ),
+    );
+  }
+
+  Future<int> countUnsent() => _session.db.countUnsent();
 
   Future<void> waitForWatched(List<String> packages) =>
       _until(() async => await ask('inbox') == '0 ${packages.join(',')}');

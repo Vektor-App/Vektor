@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/main.dart';
+import 'package:vektor_app/src/app_icon/app_icon.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/theme_setting.dart';
@@ -61,6 +62,9 @@ class AppHarness {
 
   /// Null: a device that reads no notifications.
   FakeNotificationChannel? notifications;
+
+  /// Null: a device whose icon cannot change.
+  AppIcon? appIcon;
   final clock = FakeClock(DateTime.utc(2026, 12, 24, 12));
   late Auth auth = _start();
 
@@ -99,6 +103,7 @@ class AppHarness {
         parser: parser,
         files: files,
         notifications: notifications,
+        appIcon: appIcon,
         child: AuthView(
           app: (key, locale, home) => VektorApp(
             key: key,

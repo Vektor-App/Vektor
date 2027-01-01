@@ -209,6 +209,8 @@
   "paletteSea": "Sea",
   "paletteForest": "Forest",
   "paletteGraphite": "Graphite",
+  "iconFollowsTheme": "Icon follows the theme",
+  "iconFollowsThemeAndroid": "The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.",
   "mainCurrency": "Main currency",
   "mainCurrencyHint": "The plan and the forecast are counted in it. It can be changed only while there is nothing in the app yet.",
   "mainCurrencyFixed": "there is already an account",

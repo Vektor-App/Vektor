@@ -7,6 +7,11 @@ const _main = 'app/android/app/src/main';
 const _manifest = '$_main/AndroidManifest.xml';
 const _rules = '$_main/res/xml/data_extraction_rules.xml';
 
+const _launcher =
+    '<intent-filter><action android:name="android.intent.action.MAIN"/>'
+    '<category android:name="android.intent.category.LAUNCHER"/>'
+    '</intent-filter>';
+
 void main() {
   late Directory root;
 
@@ -83,8 +88,18 @@ void main() {
     );
   });
 
-  test('fails when another component is exported instead of the launcher', () {
-    replace(_manifest, 'android:exported="true"', 'android:exported="false"');
+  // T-I10, D-22.
+  test('fails when others can start the activity', () {
+    replace(
+      _manifest,
+      RegExp(r'(?<=".VektorActivity"\s+android:exported=)"false"'),
+      '"true"',
+    );
+
+    expectRefused('exported activity .VektorActivity is not in the allowlist');
+  });
+
+  test('fails when another component has the name of an icon', () {
     replace(
       _manifest,
       '</application>',
@@ -94,6 +109,94 @@ void main() {
 
     expectRefused('exported service .MainActivity is not in the allowlist');
   });
+
+  test('fails on another component with a launcher icon', () {
+    replace(
+      _manifest,
+      '</application>',
+      '<activity android:name=".Extra" android:exported="false">$_launcher'
+          '</activity></application>',
+    );
+
+    expectRefused('activity .Extra must not have a launcher icon');
+  });
+
+  for (final name in [
+    'MainActivity',
+    'IconSea',
+    'IconForest',
+    'IconGraphite',
+  ]) {
+    void replaceIn(Pattern from, String to) {
+      final icon = RegExp(
+        '<activity-alias\\s+android:name=".$name"[^]*?</activity-alias>',
+      ).stringMatch(File(_manifest).readAsStringSync())!;
+      final changed = icon.replaceFirst(from, to);
+      expect(changed, isNot(icon));
+      replace(_manifest, icon, changed);
+    }
+
+    test('fails without the icon $name', () {
+      replaceIn(RegExp('[^]*'), '');
+
+      expectRefused('activity-alias .$name is missing');
+    });
+
+    final isEnabled = name == 'MainActivity';
+
+    for (final enabled in [
+      'android:enabled="${!isEnabled}"',
+      'android:enabled="@bool/is_enabled"',
+      '',
+    ]) {
+      test('fails when $name has not its own enabled: "$enabled"', () {
+        replaceIn(RegExp('android:enabled="[^"]*"'), enabled);
+
+        expectRefused(
+          'activity-alias .$name must have android:enabled="$isEnabled"',
+        );
+      });
+    }
+
+    test('fails when $name opens another activity', () {
+      replaceIn('.VektorActivity', '.OtherActivity');
+
+      expectRefused(
+        'activity-alias .$name must have '
+        'android:targetActivity=".VektorActivity"',
+      );
+    });
+
+    test('fails when nobody can start $name', () {
+      replaceIn('android:exported="true"', 'android:exported="false"');
+
+      expectRefused('activity-alias .$name must have android:exported="true"');
+    });
+
+    for (final (what, from, to) in [
+      (
+        'a second intent filter',
+        '</activity-alias>',
+        '<intent-filter/></activity-alias>',
+      ),
+      (
+        'more in its filter',
+        '</intent-filter>',
+        '<data android:scheme="https"/></intent-filter>',
+      ),
+      ('less in its filter', RegExp('<category[^>]*>'), ''),
+      ('no intent filter', RegExp('<intent-filter>[^]*</intent-filter>'), ''),
+    ]) {
+      test('fails on $name with $what', () {
+        replaceIn(from, to);
+
+        expectRefused(
+          'activity-alias .$name must have one intent filter, MAIN and '
+          'LAUNCHER',
+        );
+      });
+    }
+  }
 
   for (final path in [
     'app/android/app/src/main/res/xml-v31/data_extraction_rules.xml',

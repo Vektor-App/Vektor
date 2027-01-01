@@ -398,6 +398,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNote => 'only on this device';
 
   @override
+  String get themeMode => 'Mode';
+
+  @override
   String get themeSystem => 'Same as the system';
 
   @override
@@ -405,6 +408,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDark => 'Dark';
+
+  @override
+  String get palette => 'Palette';
+
+  @override
+  String get paletteWarmRoad => 'Warm road';
+
+  @override
+  String get paletteSea => 'Sea';
+
+  @override
+  String get paletteForest => 'Forest';
+
+  @override
+  String get paletteGraphite => 'Graphite';
 
   @override
   String get mainCurrency => 'Main currency';

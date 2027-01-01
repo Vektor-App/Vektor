@@ -21,10 +21,13 @@ import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_app/src/ui/step_bar.dart';
 import 'package:vektor_app/src/ui/sun_block.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_core/vektor_core.dart';
+
+import '../support/palettes.dart';
 
 /// The page of the design system, `docs/ui/components/`: the real controls in
 /// every state of `docs/ui.md`, "States", made by a real mouse and keyboard, and
@@ -34,7 +37,7 @@ import 'package:vektor_core/vektor_core.dart';
 void main() {
   setUpAll(_loadFonts);
 
-  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+  for (final (:name, :palette, :mode, :theme) in paletteVariants) {
     testWidgets('the states of the controls, $name', (tester) async {
       tester.view
         ..physicalSize = const Size(1888, 1200)
@@ -71,7 +74,8 @@ void main() {
           ..add(Wrap(spacing: 8, runSpacing: 8, children: shots));
       }
 
-      if (Platform.environment['VEKTOR_SHOWCASE'] case final directory?) {
+      if (Platform.environment['VEKTOR_SHOWCASE'] case final directory?
+          when palette == AppPalette.warmRoad) {
         await _show(
           tester,
           theme,
@@ -110,7 +114,7 @@ void main() {
         await tester.runAsync(() async {
           final image = await _page(tester).toImage();
           final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          File('$directory/$name.png')
+          File('$directory/$mode.png')
             ..createSync(recursive: true)
             ..writeAsBytesSync(data!.buffer.asUint8List());
         });
@@ -129,10 +133,10 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    for (final control in _controls(lightTheme)) {
+    for (final control in _controls(AppPalette.warmRoad.light)) {
       if (control.isTyped) continue;
 
-      await _show(tester, lightTheme, control.build());
+      await _show(tester, AppPalette.warmRoad.light, control.build());
       final area = tester.getRect(_inkOf(control));
       expect(area.height, greaterThanOrEqualTo(AppSize.touchTarget));
       expect(area.width, greaterThanOrEqualTo(AppSize.touchTarget));
@@ -165,7 +169,7 @@ void main() {
         (AppCard, const AppCard(child: Text('Счета'))),
         (SunBlock, const SunBlock(child: Text('Счета'))),
       ]) {
-        await _show(tester, lightTheme, block);
+        await _show(tester, AppPalette.warmRoad.light, block);
         final card = tester.getRect(find.byType(type));
         final text = tester.getRect(find.text('Счета'));
         expect(text.topLeft - card.topLeft, const Offset(16, 16));
@@ -184,7 +188,7 @@ void main() {
         (AppCard, AppCard(hasRows: true, child: _atStart(button))),
         (SunBlock, SunBlock(hasRows: true, child: _atStart(button))),
       ]) {
-        await _show(tester, lightTheme, block);
+        await _show(tester, AppPalette.warmRoad.light, block);
         final card = tester.getRect(find.byType(type));
         final highlight = tester.getRect(find.byType(InkWell));
         final text = tester.getRect(find.text('Язык'));
@@ -196,7 +200,7 @@ void main() {
   }
 
   testWidgets('a selected tab has its own fill on a phone', (tester) async {
-    for (final theme in [lightTheme, darkTheme]) {
+    for (final (name: _, palette: _, mode: _, :theme) in paletteVariants) {
       await _show(tester, theme, _bottomBar(0));
       final pixels = await _pixels(tester);
       final tabs = find.byType(InkWell);

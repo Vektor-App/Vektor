@@ -104,7 +104,7 @@ class AmountField extends StatelessWidget {
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
     final note = error ?? hint;
     final isLocked = Locked.of(context);
-    final pale = colorScheme.onSurface.withValues(alpha: 0.55);
+    final pale = colorScheme.onSurface.withValues(alpha: 0.75);
 
     return SeenWhole(
       hasMessage: error != null,

@@ -400,13 +400,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get themeNote => 'только на этом устройстве';
 
   @override
+  String get themeMode => 'Режим';
+
+  @override
   String get themeSystem => 'Как в системе';
 
   @override
-  String get themeLight => 'Светлая';
+  String get themeLight => 'Светлый';
 
   @override
-  String get themeDark => 'Тёмная';
+  String get themeDark => 'Тёмный';
+
+  @override
+  String get palette => 'Палитра';
+
+  @override
+  String get paletteWarmRoad => 'Тёплая дорога';
+
+  @override
+  String get paletteSea => 'Море';
+
+  @override
+  String get paletteForest => 'Лес';
+
+  @override
+  String get paletteGraphite => 'Графит';
 
   @override
   String get mainCurrency => 'Основная валюта';

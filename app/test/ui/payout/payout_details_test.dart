@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/payout/corridor_line.dart';
 import 'package:vektor_app/src/ui/payout/payout_details.dart';
-import 'package:vektor_app/src/ui/theme.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/forecast.dart';
@@ -41,7 +41,7 @@ void main() {
     List<PlanItem> plan = const [],
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: lightTheme,
+      theme: AppPalette.warmRoad.light,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(
         body: SingleChildScrollView(

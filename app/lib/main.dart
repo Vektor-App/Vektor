@@ -19,7 +19,7 @@ import 'src/parse/isolate_parse_runner.dart'
 import 'src/ui/app_scope.dart';
 import 'src/ui/auth/auth_view.dart';
 import 'src/ui/done_message.dart';
-import 'src/ui/theme.dart';
+import 'src/ui/palettes.dart';
 
 // The entrypoint is in the build only when something here leads to it.
 export 'capture_main.dart'
@@ -68,7 +68,8 @@ Future<void> main() async {
         app: (key, locale, home) => VektorApp(
           key: key,
           locale: locale,
-          themeMode: theme.value,
+          themeMode: theme.value.mode,
+          palette: theme.value.palette,
           home: home,
         ),
       ),
@@ -81,19 +82,21 @@ class VektorApp extends StatelessWidget {
     required this.home,
     this.locale,
     this.themeMode = ThemeMode.system,
+    this.palette = AppPalette.warmRoad,
     super.key,
   });
 
   /// Of the account. Null: the one of the system.
   final Locale? locale;
   final ThemeMode themeMode;
+  final AppPalette palette;
   final Widget home;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-    theme: lightTheme,
-    darkTheme: darkTheme,
+    theme: palette.light,
+    darkTheme: palette.dark,
     themeMode: themeMode,
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,

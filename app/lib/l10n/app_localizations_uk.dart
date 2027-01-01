@@ -401,13 +401,31 @@ class AppLocalizationsUk extends AppLocalizations {
   String get themeNote => 'лише на цьому пристрої';
 
   @override
+  String get themeMode => 'Режим';
+
+  @override
   String get themeSystem => 'Як у системі';
 
   @override
-  String get themeLight => 'Світла';
+  String get themeLight => 'Світлий';
 
   @override
-  String get themeDark => 'Темна';
+  String get themeDark => 'Темний';
+
+  @override
+  String get palette => 'Палітра';
+
+  @override
+  String get paletteWarmRoad => 'Тепла дорога';
+
+  @override
+  String get paletteSea => 'Море';
+
+  @override
+  String get paletteForest => 'Ліс';
+
+  @override
+  String get paletteGraphite => 'Графіт';
 
   @override
   String get mainCurrency => 'Основна валюта';

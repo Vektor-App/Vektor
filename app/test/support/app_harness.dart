@@ -103,7 +103,8 @@ class AppHarness {
           app: (key, locale, home) => VektorApp(
             key: key,
             locale: locale,
-            themeMode: theme.value,
+            themeMode: theme.value.mode,
+            palette: theme.value.palette,
             home: home,
           ),
         ),

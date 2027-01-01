@@ -215,7 +215,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
                     child: AutofillGroup(
                       onDisposeAction: AutofillContextAction.cancel,
                       child: Column(
-                        spacing: AppSpace.betweenCards,
+                        spacing: AppSpace.betweenFields,
                         children: [
                           if (!isWeb)
                             LabeledField(

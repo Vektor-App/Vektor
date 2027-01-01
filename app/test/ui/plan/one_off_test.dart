@@ -323,6 +323,7 @@ void main() {
 
     await app.tap(find.text(_line));
     await app.tap(find.text('Only for this period'));
+    await tester.pumpAndSettle();
     await app.tap(find.text('Skip'));
     await app.waitFor(find.text('Skip it this time'));
     await app.submit();

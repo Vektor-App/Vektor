@@ -181,7 +181,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                  spacing: AppSpace.betweenFields,
                   children: [
                     AccountField(
                       accounts: shown.accounts,

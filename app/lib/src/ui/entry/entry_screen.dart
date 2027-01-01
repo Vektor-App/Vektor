@@ -669,7 +669,7 @@ class _EntryScreenState extends State<EntryScreen> {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+                spacing: AppSpace.betweenFields,
                 children: [
                   AccountField(
                     label: isTransfer ? texts.entryFrom : null,

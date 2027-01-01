@@ -172,7 +172,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
               child: AutofillGroup(
                 onDisposeAction: AutofillContextAction.cancel,
                 child: Column(
-                  spacing: AppSpace.betweenCards,
+                  spacing: AppSpace.betweenFields,
                   children: [
                     if (_asksCurrent)
                       LabeledField(

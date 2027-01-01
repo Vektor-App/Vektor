@@ -413,7 +413,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               if (kinds.isNotEmpty)
                 ChipField(

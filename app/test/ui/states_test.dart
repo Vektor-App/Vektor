@@ -151,6 +151,50 @@ void main() {
     }
   });
 
+  for (final (width, textScale) in [(360.0, 1.0), (320.0, 2.0)]) {
+    testWidgets('the texts of cards are in line, $width wide, letters × '
+        '$textScale', (tester) async {
+      tester.view
+        ..physicalSize = Size(width, 1200)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      for (final (type, block) in [
+        (AppCard, const AppCard(child: Text('Счета'))),
+        (SunBlock, const SunBlock(child: Text('Счета'))),
+      ]) {
+        await _show(tester, lightTheme, block);
+        final card = tester.getRect(find.byType(type));
+        final text = tester.getRect(find.text('Счета'));
+        expect(text.topLeft - card.topLeft, const Offset(16, 16));
+        expect(card.bottom - text.bottom, 16, reason: '$type');
+      }
+
+      final button = TextButton(onPressed: _tap, child: const Text('Язык'));
+      for (final (type, block) in [
+        (
+          AppCard,
+          AppCard(
+            hasRows: true,
+            child: Entry(title: 'Язык', value: 'Русский', onTap: _tap),
+          ),
+        ),
+        (AppCard, AppCard(hasRows: true, child: _atStart(button))),
+        (SunBlock, SunBlock(hasRows: true, child: _atStart(button))),
+      ]) {
+        await _show(tester, lightTheme, block);
+        final card = tester.getRect(find.byType(type));
+        final highlight = tester.getRect(find.byType(InkWell));
+        final text = tester.getRect(find.text('Язык'));
+        expect(highlight.left - card.left, 4, reason: '$type');
+        expect(text.left - card.left, 16, reason: '$type');
+        expect(highlight.height, greaterThanOrEqualTo(44), reason: '$type');
+      }
+    });
+  }
+
   testWidgets('a selected tab has its own fill on a phone', (tester) async {
     for (final theme in [lightTheme, darkTheme]) {
       await _show(tester, theme, _bottomBar(0));
@@ -164,6 +208,9 @@ void main() {
     }
   });
 }
+
+Widget _atStart(Widget child) =>
+    Align(alignment: Alignment.centerLeft, child: child);
 
 enum _Act {
   rest('At rest'),

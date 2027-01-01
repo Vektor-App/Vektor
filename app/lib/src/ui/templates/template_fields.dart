@@ -123,7 +123,7 @@ class TemplateFields extends StatelessWidget {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+        spacing: AppSpace.betweenFields,
         children: [
           notifications == null
               ? LabeledField(

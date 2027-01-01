@@ -283,7 +283,7 @@ class _SplitScreenState extends State<SplitScreen> {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+                spacing: AppSpace.betweenFields,
                 children: [
                   for (final MapEntry(key: target, value: controller)
                       in _amounts.entries)

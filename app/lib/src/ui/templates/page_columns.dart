@@ -183,7 +183,7 @@ class _PageColumnsState extends State<PageColumns> {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+        spacing: AppSpace.betweenFields,
         children: [
           Semantics(
             header: true,

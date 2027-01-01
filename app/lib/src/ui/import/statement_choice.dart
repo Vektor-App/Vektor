@@ -91,7 +91,7 @@ class StatementChoice extends StatelessWidget {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+                spacing: AppSpace.betweenFields,
                 children: [
                   WholeWords(
                     texts.statementChoose,

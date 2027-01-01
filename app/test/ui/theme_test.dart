@@ -107,6 +107,7 @@ void main() {
       'screenEdge': AppSpace.screenEdge,
       'cardPadding': AppSpace.cardPadding,
       'betweenCards': AppSpace.betweenCards,
+      'betweenFields': AppSpace.betweenFields,
       'inline': AppSpace.inline,
     }, dimensions(['space']));
     expect(

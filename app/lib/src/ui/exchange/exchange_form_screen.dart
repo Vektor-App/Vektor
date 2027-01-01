@@ -242,7 +242,7 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
     }) => AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+        spacing: AppSpace.betweenFields,
         children: [
           Semantics(
             header: true,
@@ -388,7 +388,7 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               if (hasGiven && hasReceived)
                 RateLine(amounts: (from: gave, to: got), was: was),

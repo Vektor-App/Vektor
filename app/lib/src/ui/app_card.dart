@@ -7,7 +7,7 @@ class AppCard extends StatelessWidget {
 
   /// The sides of a row or a button in a card with [hasRows]: room for the
   /// highlight, with the text in line with that of other cards.
-  static const rowPadding = AppSpace.cardPadding - AppSpace.inline;
+  static const rowPadding = AppSpace.rowPadding;
 
   final Widget child;
 
@@ -22,7 +22,9 @@ class AppCard extends StatelessWidget {
     child: Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
-        horizontal: hasRows ? AppSpace.inline : AppSpace.cardPadding,
+        horizontal: hasRows
+            ? AppSpace.cardPadding - rowPadding
+            : AppSpace.cardPadding,
         vertical: AppSpace.cardPadding,
       ),
       child: child,

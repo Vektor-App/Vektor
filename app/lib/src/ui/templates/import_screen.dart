@@ -224,7 +224,7 @@ class _ImportScreenState extends State<ImportScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               Text(appLabel, style: Theme.of(context).textTheme.titleMedium),
               Text(texts.templateImportText),

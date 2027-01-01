@@ -143,7 +143,7 @@ class CurrencyField extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         StreamBuilder(
           stream: isSecond ? data.hasSecondAccounts : data.hasAccounts,

@@ -637,6 +637,11 @@ void main() {
 
     expect(find.text('No savings pots yet'), findsOneWidget);
     expect(find.text('Save for something.'), findsOneWidget);
+    expect(
+      tester.getRect(find.widgetWithText(FilledButton, 'Add')).top -
+          tester.getRect(find.text('Save for something.')).bottom,
+      12,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     expect(taps, 1);
   });
@@ -649,7 +654,7 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    for (final (height, top) in [(100.0, 724.0), (1000.0, 1044.0)]) {
+    for (final (height, top) in [(100.0, 728.0), (1000.0, 1032.0)]) {
       await tester.pumpWidget(
         MaterialApp(
           home: ScreenLayout(

@@ -114,7 +114,7 @@ class _SampleScreenState extends State<SampleScreen> {
           child: AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 Text(widget.text),
                 LabeledField(

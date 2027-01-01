@@ -214,7 +214,7 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+                spacing: AppSpace.betweenFields,
                 children: [
                   AmountField(
                     label: texts.potEach,

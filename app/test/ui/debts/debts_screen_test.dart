@@ -107,6 +107,7 @@ void main() {
     expect(find.text('Closed on Dec 21'), findsOneWidget);
     expect(find.text('Ash'), findsNothing);
     await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
     await app.tap(find.text('Archived'));
     await app.waitFor(find.text('Archived people'));

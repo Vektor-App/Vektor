@@ -109,7 +109,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               IncomeFields(
                 input: _income,

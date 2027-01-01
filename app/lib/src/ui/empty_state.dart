@@ -31,7 +31,7 @@ class EmptyState extends StatelessWidget {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+        spacing: AppSpace.betweenFields,
         children: [
           if (isDone)
             Align(

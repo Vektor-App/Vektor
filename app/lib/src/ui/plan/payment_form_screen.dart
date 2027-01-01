@@ -250,7 +250,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               LabeledField(
                 label: texts.accountName,

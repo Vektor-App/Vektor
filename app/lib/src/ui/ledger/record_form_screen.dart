@@ -642,7 +642,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 if (asksPair)
                   ChipField(

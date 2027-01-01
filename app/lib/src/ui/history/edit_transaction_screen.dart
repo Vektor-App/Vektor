@@ -485,7 +485,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                  spacing: AppSpace.betweenFields,
                   children: [
                     if (accounts == null) ...[
                       EndLine(

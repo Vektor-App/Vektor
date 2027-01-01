@@ -269,7 +269,7 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         if (amount != null && amount.minor > 0)
           Text(

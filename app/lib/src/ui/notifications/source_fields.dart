@@ -119,7 +119,7 @@ class SourceFields extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         if (accounts.isEmpty)
           SecondaryButton(

@@ -106,7 +106,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               ScheduleFields(
                 day: _day,

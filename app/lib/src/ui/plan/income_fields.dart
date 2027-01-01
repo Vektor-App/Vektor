@@ -49,7 +49,7 @@ class IncomeFields extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         ChipField(
           label: texts.incomeExpected,

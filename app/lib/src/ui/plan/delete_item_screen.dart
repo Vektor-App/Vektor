@@ -146,7 +146,7 @@ class _DeleteItemScreenState extends State<DeleteItemScreen> {
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+                spacing: AppSpace.betweenFields,
                 children: [
                   DateField(
                     label: texts.planFrom,

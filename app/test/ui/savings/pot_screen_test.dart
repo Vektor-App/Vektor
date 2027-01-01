@@ -8,6 +8,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import '../../support/savings.dart';
 import '../plan/plan_support.dart' hide pickDay;
@@ -115,6 +116,7 @@ void main() {
     await openPot(app, 'Summer trip');
 
     expect(find.text('Not on track for Jul 1, 2027'), findsOneWidget);
+    await expectTogether(tester, 'Accumulated', 'Not on track for Jul 1, 2027');
     expect(
       find.text(
         'If income is cautious, 70.00 of the Mar 15, 2027 payout is left for '

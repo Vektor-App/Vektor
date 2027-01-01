@@ -514,15 +514,15 @@ void main() {
     await app.waitFor(find.text('Payout day'));
   });
 
-  testApp('a wide window has two columns, a narrow one has one', (
+  testApp('a wide window has several columns, a narrow one has one', (
     tester,
     app,
   ) async {
     await openFeed(app, size: const Size(1440, 900));
     double left(Type type) => tester.getTopLeft(find.byType(type)).dx;
 
-    expect(left(ForecastChart), greaterThan(left(CanSpendBlock) + 390));
-    expect(left(PayoutRoad), left(ForecastChart));
+    expect(left(ForecastChart), greaterThan(left(CanSpendBlock) + 366));
+    expect(left(PayoutRoad), greaterThan(left(ForecastChart)));
 
     tester.view.physicalSize = const Size(900, 700);
     await tester.pump();
@@ -569,8 +569,9 @@ void main() {
       },
     );
     await app.tap(_showAll);
-    bool isRight(double x) =>
-        x >= tester.getTopLeft(find.byType(ForecastChart)).dx;
+    // In the second column.
+    final left = tester.getTopLeft(find.byType(PayoutRoad)).dx;
+    bool isRight(double x) => x > left - 0.01;
     final feed = tester.getRect(find.byType(FeedSection));
 
     final read = [

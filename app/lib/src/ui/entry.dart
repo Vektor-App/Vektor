@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_card.dart';
+import 'card_columns.dart';
 import 'control.dart';
 import 'theme.dart';
 import 'whole_words.dart';
@@ -63,10 +64,13 @@ class Entry extends StatelessWidget {
                 ],
               ),
               if (text case final text?)
-                Text(
-                  text,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                AtMost(
+                  width: AtMost.line,
+                  child: Text(
+                    text,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
             ],

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import 'card_columns.dart';
 import 'control.dart';
 import 'labeled_field.dart';
 import 'seen_whole.dart';
@@ -65,7 +66,10 @@ class AmountField extends StatelessWidget {
   final TextInputAction? textInputAction;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AtMost(width: AtMost.field, child: _build(context));
+
+  Widget _build(BuildContext context) {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final zero = NumberFormat.decimalPatternDigits(
       locale: locale,

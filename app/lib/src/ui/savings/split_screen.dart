@@ -8,6 +8,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -281,9 +282,7 @@ class _SplitScreenState extends State<SplitScreen> {
                 ),
               ),
             AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenFields,
+              child: CardFields(
                 children: [
                   for (final MapEntry(key: target, value: controller)
                       in _amounts.entries)

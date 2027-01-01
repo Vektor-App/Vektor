@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'card_columns.dart';
 import 'theme.dart';
 
 class AppCard extends StatelessWidget {
@@ -27,7 +28,7 @@ class AppCard extends StatelessWidget {
             : AppSpace.cardPadding,
         vertical: AppSpace.cardPadding,
       ),
-      child: child,
+      child: AtMost.of(child),
     ),
   );
 }

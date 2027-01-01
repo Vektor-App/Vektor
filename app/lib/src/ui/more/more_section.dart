@@ -180,178 +180,175 @@ class MoreSection extends StatelessWidget {
 
     return Section(
       title: texts.more,
-      child: Column(
-        spacing: AppSpace.betweenCards,
-        children: [
+      children: [
+        AppCard(
+          hasRows: true,
+          child: StreamBuilder(
+            stream: session.data.accounts,
+            builder: (context, snapshot) {
+              final count = snapshot.data?.length ?? 0;
+
+              return Entry(
+                title: texts.accounts,
+                text: count == 0 ? null : texts.accountsCount(count),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AccountsScreen(
+                      data: session.data,
+                      currency: settings.primaryCurrency!,
+                      timeZone: settings.timeZone!,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (settings.hasDebts)
+          AppCard(
+            hasRows: true,
+            child: DebtsDataBuilder(
+              data: session.data,
+              timeZone: settings.timeZone!,
+              builder: (context, debts) => Entry(
+                title: texts.debts,
+                text: _debtsText(context, debts),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DebtsScreen(
+                      data: session.data,
+                      currency: settings.primaryCurrency!,
+                      timeZone: settings.timeZone!,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (settings.hasSecondCurrency)
           AppCard(
             hasRows: true,
             child: StreamBuilder(
-              stream: session.data.accounts,
-              builder: (context, snapshot) {
-                final count = snapshot.data?.length ?? 0;
-
-                return Entry(
-                  title: texts.accounts,
-                  text: count == 0 ? null : texts.accountsCount(count),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => AccountsScreen(
-                        data: session.data,
-                        currency: settings.primaryCurrency!,
-                        timeZone: settings.timeZone!,
+              stream: session.data.exchanges,
+              builder: (context, exchanges) => Entry(
+                title: texts.exchange,
+                text: switch (exchanges.data?.firstOrNull) {
+                  null => null,
+                  final last => texts.exchangeLastOn(
+                    dayText(
+                      context,
+                      last.date,
+                      today: dayOf(
+                        inTimeZone(session.data.now(), settings.timeZone!),
                       ),
                     ),
                   ),
-                );
-              },
+                },
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExchangeFormScreen(
+                      data: session.data,
+                      timeZone: settings.timeZone!,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          if (settings.hasDebts)
-            AppCard(
-              hasRows: true,
-              child: DebtsDataBuilder(
-                data: session.data,
-                timeZone: settings.timeZone!,
-                builder: (context, debts) => Entry(
-                  title: texts.debts,
-                  text: _debtsText(context, debts),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => DebtsScreen(
-                        data: session.data,
-                        currency: settings.primaryCurrency!,
-                        timeZone: settings.timeZone!,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (settings.hasSecondCurrency)
-            AppCard(
-              hasRows: true,
-              child: StreamBuilder(
-                stream: session.data.exchanges,
-                builder: (context, exchanges) => Entry(
-                  title: texts.exchange,
-                  text: switch (exchanges.data?.firstOrNull) {
-                    null => null,
-                    final last => texts.exchangeLastOn(
-                      dayText(
-                        context,
-                        last.date,
-                        today: dayOf(
-                          inTimeZone(session.data.now(), settings.timeZone!),
-                        ),
-                      ),
-                    ),
-                  },
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ExchangeFormScreen(
-                        data: session.data,
-                        timeZone: settings.timeZone!,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (settings.hasSharedExpenses)
-            AppCard(
-              hasRows: true,
-              child: StreamBuilder(
-                stream: session.data.pairs,
-                builder: (context, pairs) => Entry(
-                  title: texts.sharedExpenses,
-                  text: _pairsText(texts, pairs.data ?? const []),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PairsScreen(
-                        data: session.data,
-                        currency: settings.primaryCurrency!,
-                        timeZone: settings.timeZone!,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        if (settings.hasSharedExpenses)
           AppCard(
             hasRows: true,
-            child: Column(
-              spacing: AppSpace.inline,
-              children: [
-                StreamBuilder(
-                  stream: AppScope.of(context).notifications?.accessGranted,
-                  builder: (_, access) => StreamBuilder(
-                    stream: session.data.notificationSources,
-                    builder: (context, snapshot) => Entry(
-                      title: texts.sources,
-                      text: _sourcesText(
-                        context,
-                        snapshot.data,
-                        // Before the first answer nobody knows that it is off.
-                        isOff: access.hasError || !(access.data ?? true),
-                      ),
-                      onTap: () => _handleSources(context),
+            child: StreamBuilder(
+              stream: session.data.pairs,
+              builder: (context, pairs) => Entry(
+                title: texts.sharedExpenses,
+                text: _pairsText(texts, pairs.data ?? const []),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PairsScreen(
+                      data: session.data,
+                      currency: settings.primaryCurrency!,
+                      timeZone: settings.timeZone!,
                     ),
                   ),
                 ),
-                Entry(
-                  title: texts.statementTitle,
-                  text: texts.statementEntryText,
-                  onTap: () => _handleStatement(context),
-                ),
-                Entry(
-                  title: texts.templates,
-                  text: texts.templatesText,
-                  onTap: () => _handleTemplates(context),
-                ),
-                StreamBuilder(
-                  stream: session.data.pairs,
-                  builder: (context, pairs) => Entry(
-                    title: texts.settings,
-                    text: settings.hasSharedExpenses
-                        ? null
-                        : _settingsText(texts, pairs.data ?? const []),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SettingsScreen(data: session.data),
-                      ),
-                    ),
-                  ),
-                ),
-                StreamBuilder(
-                  stream: session.devices,
-                  builder: (context, snapshot) {
-                    final count = snapshot.data?.length ?? 0;
-
-                    return Entry(
-                      title: texts.devices,
-                      text: count == 0 ? null : texts.devicesCount(count),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => DevicesScreen(session: session),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                Entry(
-                  title: texts.dataTitle,
-                  text: texts.dataEntryText,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => DataScreen(session: session),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ],
-      ),
+        AppCard(
+          hasRows: true,
+          child: Column(
+            spacing: AppSpace.inline,
+            children: [
+              StreamBuilder(
+                stream: AppScope.of(context).notifications?.accessGranted,
+                builder: (_, access) => StreamBuilder(
+                  stream: session.data.notificationSources,
+                  builder: (context, snapshot) => Entry(
+                    title: texts.sources,
+                    text: _sourcesText(
+                      context,
+                      snapshot.data,
+                      // Before the first answer nobody knows that it is off.
+                      isOff: access.hasError || !(access.data ?? true),
+                    ),
+                    onTap: () => _handleSources(context),
+                  ),
+                ),
+              ),
+              Entry(
+                title: texts.statementTitle,
+                text: texts.statementEntryText,
+                onTap: () => _handleStatement(context),
+              ),
+              Entry(
+                title: texts.templates,
+                text: texts.templatesText,
+                onTap: () => _handleTemplates(context),
+              ),
+              StreamBuilder(
+                stream: session.data.pairs,
+                builder: (context, pairs) => Entry(
+                  title: texts.settings,
+                  text: settings.hasSharedExpenses
+                      ? null
+                      : _settingsText(texts, pairs.data ?? const []),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SettingsScreen(data: session.data),
+                    ),
+                  ),
+                ),
+              ),
+              StreamBuilder(
+                stream: session.devices,
+                builder: (context, snapshot) {
+                  final count = snapshot.data?.length ?? 0;
+
+                  return Entry(
+                    title: texts.devices,
+                    text: count == 0 ? null : texts.devicesCount(count),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DevicesScreen(session: session),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Entry(
+                title: texts.dataTitle,
+                text: texts.dataEntryText,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DataScreen(session: session),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import '../../support/savings.dart';
 import '../plan/plan_support.dart' hide pickDay;
@@ -103,6 +104,27 @@ void main() {
     );
   });
 
+  testApp('S-7i the warning about an account stays under what is set aside', (
+    tester,
+    app,
+  ) async {
+    final ids = addSavings(app);
+    app.server.editFeed = (feed) => withSavings(
+      withForecast(feed),
+      [viewsOf(ids).first],
+      warnings: [
+        SetAsideMoreThanBalance(accountId: ids.pillow, amount: euros(200)),
+      ],
+    );
+    await openSavings(app);
+
+    await expectTogether(
+      tester,
+      'Set aside',
+      'Set aside more than is in the account: 200.00',
+    );
+  });
+
   testApp('S-7i more is set aside than there is on the account', (
     tester,
     app,
@@ -155,17 +177,18 @@ void main() {
     expect(app.canSubmit, isFalse);
   });
 
-  testApp('in a wide window the pots are beside the total', (
+  testApp('in a wide window the pots are beside the total, as on a phone', (
     tester,
     app,
   ) async {
     addAll(app);
     await openSavings(app, size: const Size(1440, 900));
 
-    expect(
-      tester.getTopLeft(find.text('Laptop')).dx,
-      greaterThan(tester.getTopRight(find.text('Add a savings pot')).dx),
-    );
+    final total = tester.getTopLeft(find.text('Set aside'));
+    final pot = tester.getTopLeft(find.text('Laptop'));
+    final add = tester.getTopLeft(find.text('Add a savings pot'));
+    expect(pot.dx, greaterThan(total.dx));
+    expect(add.dx, greaterThan(pot.dx - 0.01));
   });
 
   for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {

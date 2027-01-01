@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -13,7 +14,6 @@ import '../money_text.dart';
 import '../review/review_section.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'entry_builder.dart';
@@ -179,9 +179,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
                 ),
               ),
               AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenFields,
+                child: CardFields(
                   children: [
                     AccountField(
                       accounts: shown.accounts,

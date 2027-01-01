@@ -6,6 +6,7 @@ import '../../local/pair.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../empty_state.dart';
@@ -373,14 +374,14 @@ class _ReceivedCard extends StatelessWidget {
                 ? Row(
                     spacing: AppSpace.inline,
                     children: [
-                      Expanded(child: accept),
+                      Expanded(child: AtMost.of(accept)),
                       Expanded(child: decline),
                     ],
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: AppSpace.inline,
-                    children: [accept, decline],
+                    children: [AtMost.of(accept), decline],
                   ),
           ),
         ],

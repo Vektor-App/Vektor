@@ -10,6 +10,7 @@ import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../empty_state.dart';
@@ -248,23 +249,27 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
             header: true,
             child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
-          AmountField(
-            label: currencyLabel(texts.entryAmount, currency),
-            controller: controller,
-            currency: currency,
-            error: isMissing ? texts.exchangeBothAmounts : refused,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
-          ),
-          AccountField(
-            label: label,
-            accounts: [
-              for (final account in shown.accounts)
-                if (canBe(account)) account,
+          CardFields(
+            children: [
+              AmountField(
+                label: currencyLabel(texts.entryAmount, currency),
+                controller: controller,
+                currency: currency,
+                error: isMissing ? texts.exchangeBothAmounts : refused,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+              ),
+              AccountField(
+                label: label,
+                accounts: [
+                  for (final account in shown.accounts)
+                    if (canBe(account)) account,
+                ],
+                value: account,
+                error: isGone ? texts.entryAccountGone : null,
+                onChanged: onAccount,
+              ),
             ],
-            value: account,
-            error: isGone ? texts.entryAccountGone : null,
-            onChanged: onAccount,
           ),
         ],
       ),
@@ -386,9 +391,7 @@ class _ExchangeFormScreenState extends State<ExchangeFormScreen> {
           onAccount: (account) => setState(() => _to = account),
         ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenFields,
+          child: CardFields(
             children: [
               if (hasGiven && hasReceived)
                 RateLine(amounts: (from: gave, to: got), was: was),

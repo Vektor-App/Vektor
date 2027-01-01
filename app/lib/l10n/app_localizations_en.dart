@@ -3870,7 +3870,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payoutCutText =>
-      'Below is what can be less this time, from the end of your priorities. The plan itself does not change.';
+      'Some amounts can be less this time, from the end of your priorities. The plan itself does not change.';
 
   @override
   String get payoutNoCutText =>

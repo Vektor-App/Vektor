@@ -6,6 +6,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../import/statement_import.dart';
 import '../../parse/statement_parser.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../day_text.dart';
 import '../money_text.dart';
@@ -249,9 +250,7 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
         ],
       ),
       AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.betweenCards,
+        child: CardGroup(
           children: [
             Text(switch (chosen) {
               ImportLineStatus.added => texts.statementNewNote(reviewCount),

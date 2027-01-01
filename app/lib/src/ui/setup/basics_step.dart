@@ -6,13 +6,13 @@ import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../in_language.dart';
 import '../more/sign_out_screen.dart';
 import '../settings/language_field.dart';
 import '../settings/currency_field.dart';
 import '../settings/time_zone_field.dart';
-import '../theme.dart';
 
 /// The language, the main currency and the time zone.
 class BasicsStep extends StatefulWidget {
@@ -92,9 +92,7 @@ class _BasicsStepState extends State<BasicsStep> {
       },
       builder: (errorOf, submit) => [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenFields,
+          child: CardFields(
             children: [
               LanguageField(
                 value: language,

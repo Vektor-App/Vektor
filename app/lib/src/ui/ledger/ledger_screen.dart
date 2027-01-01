@@ -7,6 +7,7 @@ import '../../local/shared_record.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
 import '../feed/feed_notes.dart';
@@ -177,36 +178,43 @@ class _LedgerScreenState extends State<LedgerScreen> {
               ),
             )
           else ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  texts.ledgerRecords,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-            ),
-            HistoryRoad(
-              events: [
-                for (final (index, record) in records.take(_count).indexed)
-                  _event(
-                    context,
-                    ledger,
-                    record,
-                    name: name,
-                    balanceAfter: balanceAfter(
-                      records.sublist(index),
-                      currency,
+            CardGroup(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 10,
+                    top: AppSpace.inline,
+                  ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      texts.ledgerRecords,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
+                  ),
+                ),
+                HistoryRoad(
+                  events: [
+                    for (final (index, record) in records.take(_count).indexed)
+                      _event(
+                        context,
+                        ledger,
+                        record,
+                        name: name,
+                        balanceAfter: balanceAfter(
+                          records.sublist(index),
+                          currency,
+                        ),
+                      ),
+                  ],
+                ),
+                if (records.length > _count)
+                  TextButton(
+                    onPressed: () => setState(() => _count += _pageSize),
+                    child: Text(texts.ledgerEarlier),
                   ),
               ],
             ),
-            if (records.length > _count)
-              TextButton(
-                onPressed: () => setState(() => _count += _pageSize),
-                child: Text(texts.ledgerEarlier),
-              ),
           ],
         ],
       );

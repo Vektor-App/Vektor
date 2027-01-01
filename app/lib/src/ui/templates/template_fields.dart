@@ -7,11 +7,11 @@ import '../../parse/form_rules.dart';
 import '../../parse/own_words.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../choice_screen.dart';
 import '../labeled_field.dart';
-import '../theme.dart';
 import '../whole_words.dart';
 import 'own_word_rows.dart';
 
@@ -121,9 +121,7 @@ class TemplateFields extends StatelessWidget {
     final isPlaceShown = FormRules.readPlace(template.amount, 'amount') != null;
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenFields,
+      child: CardFields(
         children: [
           notifications == null
               ? LabeledField(

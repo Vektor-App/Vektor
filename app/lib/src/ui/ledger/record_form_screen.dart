@@ -13,6 +13,7 @@ import '../amount_field.dart';
 import '../app_card.dart';
 import '../assign/assign_parts.dart';
 import '../assign/assign_subject.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../choice_screen.dart';
@@ -591,141 +592,149 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               ].join('\n'),
             ),
           ),
-        if (subject != null)
-          SubjectBlock(subject: subject)
-        else
-          SunBlock(
-            child: AmountField(
-              label: isSettlement && name != null && payer != null
-                  ? payerText(texts, name, payer, isSettlement: true)
-                  : texts.entryAmount,
-              controller: amountField,
-              currency: currency,
-              isLarge: true,
-              autofocus: record == null && entry == null,
-              hint: amount?.minor == record?.minor || changes?.amount == null
-                  ? null
-                  : texts.ledgerWas(
-                      moneyText(context, Money(record!.minor, currency)),
-                    ),
-              error: errorOf('amount'),
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
-        if (near.isNotEmpty || isThereGone || _farCount > 0)
-          _There(
-            ledger: ledger,
-            candidates: [...near, ...far.take(_farCount)],
-            chosen: there,
-            isNew: isNew,
-            currency: currency,
-            today: today,
-            onChanged: (id) => setState(() => _there = (id: id)),
-            onMore: far.length > _farCount ? _handleMore : null,
-          )
-        else if (far.isNotEmpty)
-          TextButton(
-            onPressed: _handleMore,
-            child: Text(texts.ledgerThereChoose),
-          ),
-        if (there != null && there.minor != subject!.amount.minor)
-          WarningBlock(
-            tone: Tone.info,
-            title: texts.ledgerDiffer(
-              moneyText(context, subject.amount),
-              moneyText(context, Money(there.minor, currency)),
-            ),
-            text: texts.ledgerDifferText,
-          ),
+        CardGroup(
+          children: [
+            if (subject != null)
+              SubjectBlock(subject: subject)
+            else
+              SunBlock(
+                child: AmountField(
+                  label: isSettlement && name != null && payer != null
+                      ? payerText(texts, name, payer, isSettlement: true)
+                      : texts.entryAmount,
+                  controller: amountField,
+                  currency: currency,
+                  isLarge: true,
+                  autofocus: record == null && entry == null,
+                  hint:
+                      amount?.minor == record?.minor || changes?.amount == null
+                      ? null
+                      : texts.ledgerWas(
+                          moneyText(context, Money(record!.minor, currency)),
+                        ),
+                  error: errorOf('amount'),
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            if (near.isNotEmpty || isThereGone || _farCount > 0)
+              _There(
+                ledger: ledger,
+                candidates: [...near, ...far.take(_farCount)],
+                chosen: there,
+                isNew: isNew,
+                currency: currency,
+                today: today,
+                onChanged: (id) => setState(() => _there = (id: id)),
+                onMore: far.length > _farCount ? _handleMore : null,
+              )
+            else if (far.isNotEmpty)
+              TextButton(
+                onPressed: _handleMore,
+                child: Text(texts.ledgerThereChoose),
+              ),
+            if (there != null && there.minor != subject!.amount.minor)
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.ledgerDiffer(
+                  moneyText(context, subject.amount),
+                  moneyText(context, Money(there.minor, currency)),
+                ),
+                text: texts.ledgerDifferText,
+              ),
+          ],
+        ),
         if (isNew) ...[
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenFields,
-              children: [
-                if (asksPair)
-                  ChipField(
-                    label: texts.ledgerWithWhom,
-                    error: isBroken ? texts.ledgerWhomGone : null,
-                    chips: [
-                      for (final one in active)
-                        Chip(
-                          label: breakableLogin(partnerText(texts, one)),
-                          isName: true,
-                          isSelected: one.id == _pairId,
-                          onTap: () => _handlePair(one),
-                        ),
-                    ],
-                  ),
-                if (!isSettlement)
-                  LabeledField(
-                    label: texts.ledgerWhatFor,
-                    controller: _whatFor,
-                    error: isLong ? texts.ledgerWhatForLong : null,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => submit(),
-                  ),
-                if (subject == null)
-                  DateField(
-                    label: texts.entryWhen,
-                    value: day,
-                    today: today,
-                    error: isFuture ? texts.debtFuture : null,
-                    onChanged: (day) => setState(() => _day = day),
-                  ),
-                if (_fixedPayer == null && name != null)
-                  ChipField(
-                    label: isSettlement
-                        ? texts.ledgerWhoGave
-                        : texts.ledgerWhoPaid,
-                    chips: [
-                      for (final (one, label) in [
-                        (Payer.me, texts.ledgerYou),
-                        (Payer.partner, breakableLogin(name)),
-                      ])
-                        Chip(
-                          label: label,
-                          isName: one == Payer.partner,
-                          isSelected: one == payer,
-                          onTap: () => setState(() => _payer = (value: one)),
-                        ),
-                    ],
-                  ),
-                if (hasAccount)
-                  AccountChoice(
-                    label: payer == Payer.me
-                        ? texts.debtFromAccount
-                        : texts.debtToAccount,
-                    accounts: accounts,
-                    value: account,
-                    error: isAccountGone ? texts.entryAccountGone : null,
-                    noneNote: _noneNote(context, payer!, claim, name: name),
-                    onChanged: (account) =>
-                        setState(() => _account = (account: account)),
-                  ),
-                if (draft != null)
-                  SharesField(
-                    draft: draft,
-                    name: name!,
-                    currency: currency,
-                    amount: hasAmount ? amount : null,
-                    payer: payer!,
-                    onChanged: () => setState(() {
-                      _isShared = true;
-                      // Also the old ones, when the other one has others now.
-                      if (now != null &&
-                          !_isSameShares(now.shares, record!.shares)) {
-                        _unconfirmed.add(_Field.shares);
-                      }
-                    }),
-                  ),
-              ],
-            ),
+          CardGroup(
+            children: [
+              AppCard(
+                child: CardFields(
+                  children: [
+                    if (asksPair)
+                      ChipField(
+                        label: texts.ledgerWithWhom,
+                        error: isBroken ? texts.ledgerWhomGone : null,
+                        chips: [
+                          for (final one in active)
+                            Chip(
+                              label: breakableLogin(partnerText(texts, one)),
+                              isName: true,
+                              isSelected: one.id == _pairId,
+                              onTap: () => _handlePair(one),
+                            ),
+                        ],
+                      ),
+                    if (!isSettlement)
+                      LabeledField(
+                        label: texts.ledgerWhatFor,
+                        controller: _whatFor,
+                        error: isLong ? texts.ledgerWhatForLong : null,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => submit(),
+                      ),
+                    if (subject == null)
+                      DateField(
+                        label: texts.entryWhen,
+                        value: day,
+                        today: today,
+                        error: isFuture ? texts.debtFuture : null,
+                        onChanged: (day) => setState(() => _day = day),
+                      ),
+                    if (_fixedPayer == null && name != null)
+                      ChipField(
+                        label: isSettlement
+                            ? texts.ledgerWhoGave
+                            : texts.ledgerWhoPaid,
+                        chips: [
+                          for (final (one, label) in [
+                            (Payer.me, texts.ledgerYou),
+                            (Payer.partner, breakableLogin(name)),
+                          ])
+                            Chip(
+                              label: label,
+                              isName: one == Payer.partner,
+                              isSelected: one == payer,
+                              onTap: () =>
+                                  setState(() => _payer = (value: one)),
+                            ),
+                        ],
+                      ),
+                    if (hasAccount)
+                      AccountChoice(
+                        label: payer == Payer.me
+                            ? texts.debtFromAccount
+                            : texts.debtToAccount,
+                        accounts: accounts,
+                        value: account,
+                        error: isAccountGone ? texts.entryAccountGone : null,
+                        noneNote: _noneNote(context, payer!, claim, name: name),
+                        onChanged: (account) =>
+                            setState(() => _account = (account: account)),
+                      ),
+                    if (draft != null)
+                      SharesField(
+                        draft: draft,
+                        name: name!,
+                        currency: currency,
+                        amount: hasAmount ? amount : null,
+                        payer: payer!,
+                        onChanged: () => setState(() {
+                          _isShared = true;
+                          // Also the old ones, when the other one has others now.
+                          if (now != null &&
+                              !_isSameShares(now.shares, record!.shares)) {
+                            _unconfirmed.add(_Field.shares);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              if (mismatch != null)
+                SharesMismatch(shares: mismatch, amount: savedAmount!),
+            ],
           ),
-          if (mismatch != null)
-            SharesMismatch(shares: mismatch, amount: savedAmount!),
           if (name != null &&
               claim != null &&
               isBeforeKnown &&

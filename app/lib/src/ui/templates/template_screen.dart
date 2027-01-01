@@ -11,6 +11,7 @@ import '../../parse/own_words.dart';
 import '../../parse/template_preview.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../command_form.dart';
 import '../done_message.dart';
@@ -436,39 +437,43 @@ class _TemplateScreenState extends State<TemplateScreen> {
         ],
       ),
       builder: (_, _) => [
-        Wrap(
-          spacing: AppSpace.inline,
+        CardGroup(
           children: [
-            Chip(
-              label: texts.templateForm,
-              isSelected: !_isText,
-              // It cannot show what is wrong in the text.
-              onTap: _jsonError == null
-                  ? () => _handleTab(isText: false)
-                  : null,
+            Wrap(
+              spacing: AppSpace.inline,
+              children: [
+                Chip(
+                  label: texts.templateForm,
+                  isSelected: !_isText,
+                  // It cannot show what is wrong in the text.
+                  onTap: _jsonError == null
+                      ? () => _handleTab(isText: false)
+                      : null,
+                ),
+                Chip(
+                  label: texts.templateText,
+                  isSelected: _isText,
+                  onTap: _isText ? () {} : () => _handleTab(isText: true),
+                ),
+              ],
             ),
-            Chip(
-              label: texts.templateText,
-              isSelected: _isText,
-              onTap: _isText ? () {} : () => _handleTab(isText: true),
-            ),
+            if (_jsonError != null) Text(texts.templateTextFirst),
+            if (_isText)
+              AppCard(
+                child: LabeledField(
+                  label: texts.templateJson,
+                  controller: _json,
+                  hint: texts.templateJsonHint,
+                  error: _jsonError,
+                  maxLines: 12,
+                  isVerbatim: true,
+                  keyboardType: TextInputType.multiline,
+                  onChanged: _handleJson,
+                ),
+              ),
+            _buildSamples(tried),
           ],
         ),
-        if (_jsonError != null) Text(texts.templateTextFirst),
-        if (_isText)
-          AppCard(
-            child: LabeledField(
-              label: texts.templateJson,
-              controller: _json,
-              hint: texts.templateJsonHint,
-              error: _jsonError,
-              maxLines: 12,
-              isVerbatim: true,
-              keyboardType: TextInputType.multiline,
-              onChanged: _handleJson,
-            ),
-          ),
-        _buildSamples(tried),
         if (!_isText)
           TemplateFields(
             input: _input,

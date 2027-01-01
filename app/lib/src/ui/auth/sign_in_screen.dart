@@ -148,6 +148,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleAction {
           : _handleSubmit;
 
       return ScreenLayout(
+        isAlone: true,
         header: Padding(
           padding: const EdgeInsets.fromLTRB(12, 32, 12, 10),
           child: Column(

@@ -138,6 +138,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
           : texts.newPasswordHint;
 
       return ScreenLayout(
+        isAlone: isForced,
         header: isForced
             ? Padding(
                 padding: const EdgeInsets.only(left: 12),

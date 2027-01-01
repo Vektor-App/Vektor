@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../choice_screen.dart';
 import '../command_form.dart';
 import '../control.dart';
@@ -142,59 +143,63 @@ class _ReplaceTransactionScreenState extends State<ReplaceTransactionScreen> {
         },
         onDone: () => closeWith(context, texts.payoutReplaced),
         builder: (errorOf, _) => [
-          AppCard(
-            hasRows: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final inflow in [?linked, ...inflows])
-                  if (expenseText(
-                        context,
-                        inflow,
-                        shown.allAccounts,
-                        now: shown.now,
-                        timeZone: timeZone,
-                      )
-                      case (:final name, :final note))
-                    Builder(
-                      builder: (context) => ChoiceOption(
-                        label: '${money(inflow.minor)} · $name',
-                        note: inflow.id == linked?.id
-                            ? '$note · ${texts.payoutLinked}'
-                            : note,
-                        isSelected: inflow.id == (_chosen ?? linked?.id),
-                        onTap: Locked.of(context)
-                            ? null
-                            : () => setState(
-                                () => _chosen = inflow.id == linked?.id
-                                    ? null
-                                    : inflow.id,
-                              ),
-                      ),
-                    ),
-              ],
-            ),
-          ),
-          if (isOther) ...[
-            WarningBlock(
-              tone: Tone.warn,
-              title: texts.payoutAmountDiffers,
-              text: [
-                texts.payoutAmountDiffersText(
-                  money(chosen.minor),
-                  money(payout.amount),
+          CardGroup(
+            children: [
+              AppCard(
+                hasRows: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final inflow in [?linked, ...inflows])
+                      if (expenseText(
+                            context,
+                            inflow,
+                            shown.allAccounts,
+                            now: shown.now,
+                            timeZone: timeZone,
+                          )
+                          case (:final name, :final note))
+                        Builder(
+                          builder: (context) => ChoiceOption(
+                            label: '${money(inflow.minor)} · $name',
+                            note: inflow.id == linked?.id
+                                ? '$note · ${texts.payoutLinked}'
+                                : note,
+                            isSelected: inflow.id == (_chosen ?? linked?.id),
+                            onTap: Locked.of(context)
+                                ? null
+                                : () => setState(
+                                    () => _chosen = inflow.id == linked?.id
+                                        ? null
+                                        : inflow.id,
+                                  ),
+                          ),
+                        ),
+                  ],
                 ),
-                if (payout.amount == 0) texts.payoutCutsBack,
-              ].join(' '),
-            ),
-            AppCard(
-              child: ReasonField(
-                controller: _reason,
-                error: errorOf('reason'),
-                onChanged: () => setState(() {}),
               ),
-            ),
-          ],
+              if (isOther) ...[
+                WarningBlock(
+                  tone: Tone.warn,
+                  title: texts.payoutAmountDiffers,
+                  text: [
+                    texts.payoutAmountDiffersText(
+                      money(chosen.minor),
+                      money(payout.amount),
+                    ),
+                    if (payout.amount == 0) texts.payoutCutsBack,
+                  ].join(' '),
+                ),
+                AppCard(
+                  child: ReasonField(
+                    controller: _reason,
+                    error: errorOf('reason'),
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       );
     },

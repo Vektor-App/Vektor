@@ -9,6 +9,7 @@ import '../../local/user_data.dart';
 import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../done_message.dart';
 import '../feed/can_spend.dart';
@@ -234,27 +235,35 @@ class CounterpartyScreen extends StatelessWidget {
                 },
               ),
           if (records.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  texts.transactionHistory,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-            ),
-            HistoryRoad(
-              events: [
-                for (final record in records)
-                  _event(
-                    context,
-                    record,
-                    today: today,
-                    onEdit: person.isArchived
-                        ? null
-                        : () => _open(context, _form(person, record: record)),
+            CardGroup(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 10,
+                    top: AppSpace.inline,
                   ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      texts.transactionHistory,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ),
+                HistoryRoad(
+                  events: [
+                    for (final record in records)
+                      _event(
+                        context,
+                        record,
+                        today: today,
+                        onEdit: person.isArchived
+                            ? null
+                            : () =>
+                                  _open(context, _form(person, record: record)),
+                      ),
+                  ],
+                ),
               ],
             ),
           ],

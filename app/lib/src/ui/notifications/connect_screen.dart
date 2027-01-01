@@ -178,11 +178,8 @@ class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
             ),
           ),
         ],
-        children: [
-          if (error != null) RefusalBlock(code: error.code),
-
-          ...children,
-        ],
+        notice: error == null ? null : RefusalBlock(code: error.code),
+        children: children,
       ),
     );
   }

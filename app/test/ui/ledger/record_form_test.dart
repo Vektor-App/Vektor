@@ -8,6 +8,7 @@ import 'package:vektor_app/src/ui/ledger/shares_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import 'ledger_support.dart';
 
 void main() {
@@ -136,6 +137,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Share out 10.00 more.'), findsOneWidget);
+    await expectTogether(
+      tester,
+      'What for, if you like',
+      'Share out 10.00 more.',
+    );
     expect(app.canSubmit, isFalse);
     await app.type('sam', '70');
     expect(find.text('Make the shares 10.00 smaller.'), findsOneWidget);

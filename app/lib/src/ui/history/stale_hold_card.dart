@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
@@ -101,9 +102,7 @@ class _StaleHoldCardState extends State<StaleHoldCard> with SingleAction {
     final canCancel = widget.hasSecond || !isExchange;
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+      child: CardGroup(
         children: [
           Semantics(
             header: true,

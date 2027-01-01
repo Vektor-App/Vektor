@@ -838,7 +838,7 @@ void main() {
     expect(became('120.00', '240.00'), findsOneWidget);
     await app.submit();
     await app.waitUntil(() => app.server.settlements.isNotEmpty);
-    await app.settle();
+    await app.waitFor(find.text('sam owes you 240.00'));
     expect(app.server.sharedExpenses.values.single['deleted'], isTrue);
     expect(find.text('sam owes you 240.00'), findsOneWidget);
   });

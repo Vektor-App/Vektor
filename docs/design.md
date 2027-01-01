@@ -41,6 +41,14 @@ Input: bank notifications parsed on an Android phone, statement files parsed on 
 
 "Talks to" lists exactly the outgoing arrows of the Logical diagram.
 
+### Logical diagram
+
+![Logical](diagrams/Logical.png)
+
+Colours mark the tier in every diagram: **blue** is the client (Flutter app), **green** is the server, **teal** is the shared packages (only on the class diagrams; on Logical, SyncEngine from `vektor_sync` is drawn in the client tier where it runs), and **grey** is external. The Logical diagram has two frames. The red dashed frame on the left is the **user's device**, which the server does not trust. Its top layer, Sources, holds what we do not control (trust boundary TB3): the **Banking app**, which posts notifications, the **Statement file**, which the user picks, and the **Android system** (notification-access settings, the system tray and the icon of the app in the launcher). Below it is the **client**, the Flutter app. Presentation holds **Screens** and the Android-only **NotificationBridge** (a Kotlin listener with a durable inbox). Client services holds **NotificationIngest**, **StatementImport** and **SyncEngine**. Local data holds **LocalStore** (drift/SQLite: replica, cached feed, outbox, original notification texts). The green frame on the right is the **server** (a Dart process plus PostgreSQL, trusted): API/console (**HttpApi**, **AdminCli**), Core (**AuthService** for sign-in and sessions, **CommandService**, which executes every write, and **FeedBuilder**, the calculation engine) and Data (**Postgres**). Solid arrows are calls, dashed arrows are events, double-headed arrows are request ⇄ response. Every arrow is walked by at least one scenario in `docs/scenarios.json`. The circled numbers trace scenario S-1, one notification from start to finish: the banking app posts it (①), the bridge hands it to NotificationIngest (②), which saves the original text (③) and records the command through SyncEngine (④); SyncEngine writes the outbox entry and the screens show a provisional feed (⑤), then sends the command over HTTPS (⑥). HttpApi checks the session with AuthService (⑦) and passes the command on (⑧); CommandService ingests it under the user's lock and writes the change log (⑨) and wakes the waiting long-poll (⑩). HttpApi reads the change log page (⑪) and asks FeedBuilder for the feed (⑫), which loads the user's state (⑬); SyncEngine applies the batch and LocalStore streams update the screens (⑭). The unnumbered arrows serve the other scenarios: Screens send commands, sign-in and export through SyncEngine, start an import in StatementImport and get its preview back, wipe LocalStore on sign-out, ask NotificationIngest for access state, sources and re-runs, and on Android change the icon of the app with the palette; NotificationIngest drives the bridge over a MethodChannel, and the bridge opens the access settings and posts the silence notification; StatementImport reads templates from LocalStore and sends the preview and `ImportStatement` through SyncEngine; AdminCli manages users through AuthService, which keeps users, sessions and the auth log in Postgres; CommandService asks FeedBuilder for F₁ when a payout opens a period.
+
+**Source:** `docs/diagrams/src/Logical.json` → `docs/diagrams/Logical.drawio`
+
 ## 4. Contracts
 
 ### 4.1 `packages/vektor_core` (shared by server, app, vektor_sync; pure Dart)
@@ -221,6 +229,40 @@ Ledgers in the app: the amounts of a pair are in `Pair.currency` of the replica,
 | Per-day number for "today" | Computed in `build` from `CanSpendView.perDay(today)` (pure). Without a connection the payout day and the delay follow from `today` and `nextExpectedPayout` too, not only from `delayed` of the last feed |
 
 Check (static, lefthook and CI): `dart run tool/code_rules.dart` (package `analyzer`) fails if any `pubspec.yaml` depends on `flutter_hooks`, or if an `initState`/`didChangeDependencies` body contains anything other than the `super` call of the same method and assignments of constructor calls; those create no `Future`, `Timer` or `Stream` and call no function in their arguments (callback bodies are not checked).
+
+### 4.7 Class diagrams
+
+There are three class diagrams, one per subsystem. Each band is a folder, labelled as in §10. Solid arrows with open heads are associations (labelled with multiplicity), a filled diamond is composition, dashed open arrows are dependencies (labelled with a verb), and dashed triangle arrows mean "implements". Interfaces are in italics. Stereotypes in «» name the pattern; «sealed» marks a sealed class family and «test double» marks test doubles, which appear only here.
+
+![ClassesCore](diagrams/ClassesCore.png)
+
+**Shared packages** (teal). The first two bands are `packages/vektor_core`. The first holds **Money** (integer minor units), the «sealed» **Command** family, **CommandCodec**, which builds and validates every Command, **FeedView**, which is composed of **CanSpendView**, and **ProvisionalFeed**, which adjusts a cached FeedView for unsent offline records. The second holds the «sealed» **Template** family, with **TemplateValidator** and **TemplateExport**, the «sealed» **PlanItemData** family, **ImportLine** (the only statement data that leaves the device) and **SyncBatch**, which carries an optional FeedView. The third band is `packages/vektor_sync`. **SyncEngine** holds one **ApiClient** (the adapter to the HTTP API) and one **ReplicaStore** (the interface to the local copy), and sends Commands. **MemoryReplicaStore** is the test double of ReplicaStore. Money, PlanItemData and ImportLine are value types used everywhere, so they have no arrows. Small value types (Currency, LocalDate, SnapshotMoment, Clock, DeviceId, Assignment, DomainError) are listed in §4.1 and are not drawn.
+
+**Source:** `docs/diagrams/src/ClassesCore.json` → `docs/diagrams/ClassesCore.drawio`
+
+![ClassesServer](diagrams/ClassesServer.png)
+
+**Server** (green).
+- **`http, auth, admin` band:** **AdminCli** calls **AuthService**'s user commands. **HttpApi** authenticates through AuthService, which uses **PasswordHasher**. HttpApi executes commands through CommandService, builds the feed through FeedBuilder, waits on RevNotifier, reads ChangeLog and exports through Exporter.
+- **`commands` band:** **CommandService** («Invoker») holds the «Registry» of **CommandHandler** implementations, records changes in ChangeLog and bumps RevNotifier. Handlers record transactions through **Ingestor** and assign through **AssignmentService**; the Payout handler loads state through StateLoader, fixes contributions with ContributionPolicy and builds F₁ with FeedBuilder.
+- **`ledger` band:** Ingestor pairs transfers (**TransferMatcher**), applies rules (**TransferRules**), finds duplicates (**DuplicateMatcher**) and reconciles snapshots (**DiscrepancyResolver**).
+- **`engine` band:** **FeedBuilder** loads state through **StateLoader** and holds **CanSpendCalculator** (which holds **BalanceCalculator**) and **Forecaster** (which holds **PeriodCalendar** and **ContributionPolicy**).
+- **`store, export` band:** **ScopedDb** is the only way to query Postgres, and StateLoader queries through it. **ReplicaCodec** whitelists what may leave the server; Exporter encodes through it. **ChangeLog** and the «Observer» **RevNotifier** live here too.
+
+Not drawn, listed in §4.5: PlanResolver, EverydaySpending, SavingsLedger, Hints, HandlerRegistry, TempPasswordGate, PasswordPolicy, AuthLog.
+
+**Source:** `docs/diagrams/src/ClassesServer.json` → `docs/diagrams/ClassesServer.drawio`
+
+![ClassesClient](diagrams/ClassesClient.png)
+
+**Client** (blue).
+- **`ui, local` band:** **AppScope** (an InheritedWidget) holds **LocalDb**, which implements **ReplicaStore** from vektor_sync (the method list is shortened, "…"). **SessionPrefs** keeps the token, server address, login and device id in OS secure storage. **SignOut** wipes LocalDb and clears the token. **SyncEngine (vektor_sync)** is a reference to the class on ClassesCore.
+- **`capture` band:** **NotificationIngest** drains the **NotificationChannel** adapter (test double **FakeNotificationChannel**), saves originals in LocalDb and records commands through SyncEngine.
+- **`parse` band:** NotificationIngest parses with **NotificationParser** and runs the parser through **ParseRunner**, which is implemented by **IsolateParseRunner** (native) and **WorkerParseRunner** (web). **TemplateDraft** drafts a notification template from a sample text. **TemplateMatcher** and **StatementParser** are used by StatementImport.
+- **`import` band:** **StatementImport** picks the file through the **FileAccess** adapter (test double **FakeFileAccess**; the export is saved through it too), holds a **ContainerUnpacker**, picks a template with TemplateMatcher and parses with StatementParser (both in the parse band), previews through **ApiClient (vektor_sync)** and submits `ImportStatement` through SyncEngine (both references to ClassesCore). ContainerUnpacker reads PDFs through the **PdfReader** adapter, implemented by **PdfiumReader** and the test double **FakePdfReader**.
+- **`android` band (Kotlin):** **VektorListenerService** writes to **RawInbox**. NotificationChannel reads RawInbox through a MethodChannel, and **SilenceWorker** reads the last caught times from it.
+
+**Source:** `docs/diagrams/src/ClassesClient.json` → `docs/diagrams/ClassesClient.drawio`
 
 ## 5. Data (PostgreSQL)
 
@@ -600,7 +642,6 @@ Error codes (`DomainError.code`): `wrongCredentials`, `loginLocked`, `passwordCh
 ```
 DATABASE_URL=            # postgres://user:password@host:5432/vektor?sslmode=disable  (secret; from Infisical in deploy; sslmode is always explicit)
 VEKTOR_HTTP_PORT=8080    # plain HTTP behind the TLS reverse proxy
-VEKTOR_LOG_LEVEL=info    # info | debug; bodies are never logged
 VEKTOR_TRUSTED_PROXY=    # address of the reverse proxy; X-Forwarded-For is used only from it (docs/deploy.md §7)
 TEST_DATABASE_URL=       # integration tests only; database name must end with _test
 ```
@@ -645,6 +686,20 @@ vektor/
 ```
 
 ## 11. Decisions
+
+The main ones, and what proves them:
+
+| Decision | Why | Proof | Details |
+|---|---|---|---|
+| The server computes every number; clients show its feed plus a provisional delta for unsent records | One source of truth; offline still works | S-1a, S-28c | [D-2](#d-2-clients-never-compute-the-plan-offline-they-show-a-provisional-delta) |
+| Sync uses a per-user change log and a 25 s long-poll | ≤ 1 min propagation, gap-free catch-up, works on the web | S-28 | [D-3](#d-3-sync--per-user-change-log--long-poll) |
+| All writes are idempotent commands through one endpoint | Exactly-once offline records; one place for checks | S-28, S-10b, S-2l | [D-4](#d-4-all-writes-are-idempotent-commands-through-post-v1commands) |
+| Each user's commands are serialized with a Postgres advisory lock | No races between devices, no retry logic | S-10b | [D-5](#d-5-per-user-advisory-lock-instead-of-row-versions) |
+| Facts are stored, balances and savings computed, "was → became" values frozen | Edits change everything "by the difference" automatically | S-26f, S-6f, S-15c | [D-7](#d-7-facts-stored-derived-values-computed-event-values-frozen) |
+| Android capture: Kotlin listener → durable inbox → Dart parser | No lost notifications, one parser | S-1, S-1d, M-1 | [D-9](#d-9-android-capture--kotlin-listener--durable-inbox--dart-capture-isolate) |
+| UI state from drift streams via `AppScope`; no `flutter_hooks`, no side effects in `initState` | The local replica is already the state; every side effect starts from `main()` or a user event | static check `tool/code_rules.dart` | [D-16](#d-16-ui-state-without-a-framework-no-hooks-no-side-effects-in-lifecycle-methods) |
+| Every server query goes through `ScopedDb` carrying the session's user | Read-path isolation that a test can check | S-2l | [D-17](#d-17-read-path-isolation-through-scopeddb) |
+| TLS with a public CA; clients trust only the system store | Works on phones and browsers without custom trust | `test_client_rejects_http_url` (security) | [D-18](#d-18-tls-with-a-public-ca-the-client-trusts-only-the-system-store) |
 
 ### D-1: Monorepo as a Dart pub workspace with four packages
 **Why:** The user chose Dart on the server to share models (STATE 2026-12-08). Commands, `FeedView` and templates must be one type on both sides; `vektor_sync` is pure Dart so end-to-end sync tests run without Flutter.

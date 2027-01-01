@@ -1,3 +1,5 @@
+# In a worktree git gives hooks its GIT_DIR, and Flutter and its dart would take
+# their version from there, hence env -u.
 pre-commit:
   parallel: true
   commands:
@@ -11,34 +13,34 @@ pre-commit:
 
     code-rules:
       glob: "*.{dart,yaml,lock}"
-      run: dart run tool/code_rules.dart
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart run tool/code_rules.dart
 
     l10n:
       glob: "app/{l10n.yaml,lib/l10n/*}"
-      run: tool/check_l10n.sh
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE tool/check_l10n.sh
 
     # Unit tests of changed packages. A package without tests yet is skipped:
     # the test runners fail when they find nothing.
     test-tool:
       glob: "tool/**"
-      run: dart test tool/test
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart test tool/test
 
     test-core:
       root: packages/vektor_core/
       glob: "packages/vektor_core/**"
-      run: test -z "$(find test -name '*_test.dart')" || dart test
+      run: test -z "$(find test -name '*_test.dart')" || env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart test
 
     test-sync:
       root: packages/vektor_sync/
       glob: "packages/vektor_sync/**"
-      run: test -z "$(find test -name '*_test.dart')" || dart test
+      run: test -z "$(find test -name '*_test.dart')" || env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart test
 
     test-server:
       root: server/
       glob: "server/**"
-      run: test -z "$(find test/engine -name '*_test.dart')" || dart test test/engine
+      run: test -z "$(find test/engine -name '*_test.dart')" || env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart test test/engine
 
     test-app:
       root: app/
       glob: "app/**"
-      run: test -z "$(find test -name '*_test.dart')" || flutter test --exclude-tags harness,golden test
+      run: test -z "$(find test -name '*_test.dart')" || env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE flutter test --exclude-tags harness,golden test

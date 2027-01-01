@@ -178,7 +178,11 @@ void main() {
       final (:card, cash: _, savings: _) = await openFeed(app);
       final server = app.server;
       server
-        ..addClosedPeriod('2026-11-15', '2026-12-15')
+        ..addClosedPeriod(
+          '2026-11-15',
+          '2026-12-15',
+          payoutId: server.addPayout('2026-11-15', 240000),
+        )
         ..addOpenPeriod('2026-12-15');
       final id = server.addTransaction(
         card,
@@ -631,13 +635,19 @@ void main() {
       'of an expense for people of a closed period corrects the reserve',
       (tester, app) async {
         final (:card, cash: _, savings: _) = await openFeed(app);
-        app.server.addTransaction(
-          card,
-          -3000,
-          at: '2026-12-10T10:00:00.000Z',
-          on: '2026-12-10',
-          columns: {'assignment': _people.toJson()},
-        );
+        app.server
+          ..addClosedPeriod(
+            '2026-11-15',
+            '2026-12-15',
+            payoutId: app.server.addPayout('2026-11-15', 240000),
+          )
+          ..addTransaction(
+            card,
+            -3000,
+            at: '2026-12-10T10:00:00.000Z',
+            on: '2026-12-10',
+            columns: {'assignment': _people.toJson()},
+          );
         await openPage(app, '-30.00');
         await app.tap(find.text('Cancel assignment'));
         await app.waitFor(find.byType(CancelAssignmentScreen));

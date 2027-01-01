@@ -2025,6 +2025,29 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 
 **Not in this phase:** a README in Russian, a guide for contributors.
 
+## Phase 86 — The screens of a correction agree with the server
+
+**Goal:** what the app says before a transaction is corrected, deleted or its assignment is cancelled is proved to be what the server counts; the documents say where the app may count by itself.
+**Covers:** S-26f (the app side); D-2.
+**Depends on:** —
+
+**Files / modules:**
+- `docs/design.md` — principle 1, D-2 (the exception), §4.6 (`correctionEffect`, `BalanceEffect`), §13
+- `app/test/integration/correction_effect_test.dart`
+- `app/lib/src/ui/history/correction_effect.dart` and its tests `correction_test.dart`, `correction_safety_test.dart` — what the test finds (step 3)
+
+**Steps:**
+1. D-2 allows a count on the client only for what a change will do, before it is sent, and only with a test against the real server. `PlanTotal`, which is neither, goes away in phase 73.
+2. The test opens the real screens on random transactions, reads "was → becomes", sends the command and compares both ways: what is shown is right, and what changes is shown. The expected refusal is checked too.
+3. A difference that it finds is corrected in the app when the server is right by the spec, else it is a question for the user.
+
+**Tests that must go green:**
+- Integration (capture harness): `S-26f` — `app/test/integration/correction_effect_test.dart`
+
+**Verify:** `(cd app && ../tool/with_server.sh flutter test --tags harness test/integration/correction_effect_test.dart)`; a broken line in `correction_effect.dart` and in `balance_effect.dart` makes it red.
+
+**Not in this phase:** another day or account, debts, ledgers, exchanges, payouts and holds in this test.
+
 ## Traceability
 
 One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 appears once, in the row that owns it (design §13). The test name starts with the row ID. Paths: `e2e/` = `server/test/e2e/`, `int/` = `server/test/integration/`, `sec/` = `server/test/security/`, `eng/` = `server/test/engine/`, `desk/` = `app/integration_test/desktop/`, `droid/` = `app/integration_test/android/`, `harness/` = `app/test/integration/`, `app/` = `app/test/`, `core/` = `packages/vektor_core/test/`, `android/` = `app/android/app/src/androidTest/`. AC-204, AC-205, AC-206, AC-210 and AC-211 have several separate cases and stand in two rows, which may have different levels (design §13). `S-8` changes in phase 73, `S-23` in phases 81 and 83, `S-23b` in phase 81. The S-26f table test goes green in phase 58 for the kinds that exist then; phase 62, phase 64 and phase 66 add the debt, exchange, shared and settlement rows, so S-26f is complete only after phase 66. Two more tests grow after their phase: `S-8` (phase 28) gets the deduction groups in phase 30, phase 32 and phase 35; `S-3` (phase 17) gets the modules in phase 62, phase 64, phase 65 and phase 69.

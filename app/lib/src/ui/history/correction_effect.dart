@@ -271,24 +271,37 @@ CorrectionEffect correctionEffect(
       );
 
     case PeopleUnexpected():
-      if (isInClosedPeriod(feed, transaction.occurredOn) ||
-          isInClosedPeriod(feed, day)) {
-        String? periodOf(LocalDate day) =>
-            data.periods.where((period) => _isIn(period, day)).firstOrNull?.id;
+      // The initial one has covered nothing.
+      String? closedOn(LocalDate day) => data.periods
+          .where(
+            (period) =>
+                period.payoutId != null &&
+                period.end != null &&
+                _isIn(period, day),
+          )
+          .firstOrNull
+          ?.id;
+      final was = closedOn(transaction.occurredOn);
 
-        return CorrectionEffect(
-          correctsReserve:
-              next != transaction.minor.abs() ||
-              periodOf(day) != periodOf(transaction.occurredOn),
-        );
+      if (was != closedOn(day) ||
+          was != null && next != transaction.minor.abs()) {
+        return const CorrectionEffect(correctsReserve: true);
       }
 
       final reserve = feed.current.reserve;
+      // The open period covers only its own.
+      final covered = isInClosedPeriod(feed, day) ? 0 : next;
 
       return reserve == null
           ? const CorrectionEffect()
           : CorrectionEffect(
-              lines: _coveredLines(texts, data, reserve, transaction, of(next)),
+              lines: _coveredLines(
+                texts,
+                data,
+                reserve,
+                transaction,
+                of(covered),
+              ),
             );
 
     case Payout(:final payoutId) when to?.amount != null:

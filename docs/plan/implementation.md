@@ -1493,6 +1493,8 @@ The e2e `S-15` comes in phase 43.
 **Files / modules:** `server/migrations/` (`pairs`), `handlers/sharing.dart` (`InvitePartner`, `AnswerInvitation`, `BreakPair`, `SetDefaultShares`), `handlers/settings.dart` (`UpdateSettings`), `ScopedDb.requireMember`, `ui/pairs/`
 
 **Steps:**
+> Since 2027-01-01 phase 81 (D-21) replaces the rule of one primary currency: the currency check in step 1, "accepting one compares the currencies again" in step 3 and the matching test. The rest of the phase stands.
+
 1. `userNotFound`, `invitationRejected(self/linked/currency)`; only the invitee answers; pair rows logged for both members; `moduleDisabled` while off; module switch in setup and settings (extend the `S-3` test).
 2. Pairs in export; account deletion nulls `pairs.user_*`.
 3. `UpdateSettings` refuses to change the primary currency while the user has an active or broken pair → `invalidPayload(primaryCurrency)`; an invitation does not block it, accepting one compares the currencies again → `invitationRejected(currency)`.
@@ -1508,6 +1510,8 @@ The e2e `S-15` comes in phase 43.
 **Not in this phase:** shared expenses (66, 67).
 
 ## Phase 66 — UC-23 server: shared expenses and settlements
+
+> Since 2027-01-01 the amounts of a ledger are in the currency of its pair, not in the primary one (phase 81), and a record can be marked as paid from an account in another currency (phase 82).
 
 **Goal:** shared expenses count once, split by shares, with history for both.
 **Covers:** S-23c, S-23d, S-24a, S-24b, S-24c, S-24d, S-24e, S-25a, S-27c; AC-42, AC-65, AC-66, AC-68, AC-109, AC-159, AC-198; T-I3.
@@ -1630,9 +1634,399 @@ The e2e `S-15` comes in phase 43.
 
 **Not in this phase:** fixes; a failed item opens its own phase.
 
+## Changes of 2027-01-01 (phases 72–84)
+
+These phases do not depend on 68–71. Phases 72–80 do not change the server code or the schema and end with a release (phase 80). Phases 81–84 are the currency of a shared ledger; release them together (phase 84). A release that is cut between 81 and 84 carries migration 021, so steps 3–6 of phase 84 apply to it.
+
+## Phase 72 — Day of the month in a grid
+
+**Goal:** the payout day and the day of a payment are chosen by one tap in a grid of 31 numbers; another month no longer forgets the day.
+**Covers:** S-4i; AC-202.
+**Depends on:** —
+
+**Files / modules:**
+- `app/lib/src/ui/day_grid.dart` — `pickDayOfMonth(context, {selected, days = 31})` → `int?`
+- `app/lib/src/ui/plan/schedule_fields.dart` (`ScheduleFields`), `app/lib/src/ui/plan/payment_fields.dart`
+- `app/lib/l10n/app_en.arb`, `app_ru.arb`, `app_uk.arb` — what a screen reader says for a day
+
+**Steps:**
+1. `DayGrid` as in `ui.md` "Day of the month": a panel at the field where the content is at least 800 wide (times the text scale), below that from the bottom of the screen; 7 in a row, each at least 44 × 44, no days of the week; the chosen one filled with `accent`; a tap chooses and closes, a tap outside or "back" returns null; arrows move the focus, Enter chooses; a screen reader says "20th". The panel is opened and awaited in the tap handler (no side effects in `initState` / `build`, D-16).
+2. The payout day and the day of a payment open it; dates stay in the calendar of `DateField`. The line about a short month stays under the field.
+3. A yearly payment passes `days` = the length of the chosen month (29 for February, 31 while no month is chosen). In `FrequencyFields._handleMonth` a day that the new month does not have becomes its last day instead of null.
+
+**Tests that must go green:**
+- Unit (widget): `S-4i` — `app/test/ui/plan/day_grid_test.dart` — AC-202
+
+**Verify:** `lefthook run pre-commit --all-files`; `(cd app && flutter test --exclude-tags harness,golden test)` → green, including the existing tests of the payout and payment forms.
+
+**Not in this phase:** the calendar of specific dates.
+
+## Phase 73 — Shorter feed, no cover card in the plan
+
+**Goal:** the feed shows the 3 nearest payouts and the first shortfall; the plan has no card "Each payout has to cover"; the group of contributions is named with the cushion.
+**Covers:** S-8e, S-8 (changed); AC-203, AC-8.
+**Depends on:** —
+
+**Files / modules:**
+- `app/lib/src/ui/feed/payout_road.dart` (`PayoutRoad`)
+- `app/lib/src/ui/plan/plan_section.dart`; delete `app/lib/src/ui/plan/plan_total.dart` (`PlanTotal`)
+- `app/lib/l10n/app_en.arb`, `app_ru.arb`, `app_uk.arb` (and the generated files)
+- `app/test/ui/plan/plan_numbers_test.dart`, `app/integration_test/desktop/forecast_test.dart`
+
+**Steps:**
+1. `PayoutRoad` keeps "all shown" only in its `State` (§4.6). Folded: payouts 1–3 and, when it is further away, the first one with a shortfall in the main forecast (not of a scenario); the line of the road is broken where payouts are left out. "Show all 12" under the list, then "Show fewer". The same on every width. The chart keeps all payouts. With nothing left out there is no button.
+2. `payoutContributions` becomes "Contributions to savings pots and the cushion" in the three languages; it is used in the feed and on the page of a payout.
+3. Remove `PlanTotal`, the texts `planCover`, `planCoverNoEvents`, `planCoverNoPayments`, `planCoverIncome`, and in `plan_numbers_test.dart` only what tests that card. Nothing takes its place; the server numbers do not change.
+4. Tests that look for a payout past the third one tap "Show all 12" first.
+
+**Tests that must go green:**
+- Unit (widget): `S-8e` — `app/test/ui/feed/forecast_test.dart`: shortfall on payout 6, on payout 2, none, a delayed payout, the chart with 12 — AC-203
+- E2E: `S-8` (`forecast_test.dart`) taps "Show all 12" and then checks 12 payouts — AC-8
+- Unit (widget): the existing plan tests without the card
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `tool/check_l10n.sh`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/forecast_test.dart -d macos)` → green; `grep -r planCover app/lib app/test` finds nothing.
+
+**Not in this phase:** scenario screens (69).
+
+## Phase 74 — Smaller spacing
+
+**Goal:** 16 inside a card, 8 between cards, 12 at the edges of the screen; no touch target below 44.
+**Covers:** `ui.md` "Spacing" (decision of 2027-01-01).
+**Depends on:** 73.
+
+**Files / modules:**
+- `docs/ui/tokens.json` — spacing
+- `app/lib/src/ui/theme.dart` (`AppSpace`), `app_card.dart`, `entry.dart` and the other pressable lines inside cards
+- `app/test/ui/theme_test.dart`, `states_test.dart`; `docs/ui/components/light.png`, `dark.png`
+
+**Steps:**
+1. `cardPadding` 16, `betweenCards` 8, `screenEdge` 12; `inline` 8 and `touchTarget` 44 stay. Tokens, theme and tests change in this one PR.
+2. A pressable line inside a card: the highlight begins 4 from the edge of the card and keeps 12 to the text, so the text is in line with the other texts at 16.
+3. Fix the places that had the old numbers as literals and that now clip or misalign, also in a large font.
+4. Take the pictures of the components again: `VEKTOR_SHOWCASE=../docs/ui/components flutter test test/ui/states_test.dart` in `app/`.
+
+**Tests that must go green:**
+- Unit (widget): `theme_test.dart` (every value equals `tokens.json`), `states_test.dart` (paddings, highlight, 44)
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)` → green; the two pictures are looked at by eye.
+
+**Not in this phase:** colours (75), widths (76, 77).
+
+## Phase 75 — Four palettes
+
+**Goal:** the palette is chosen on the device apart from the mode, and applies at once, also on the sign-in screen.
+**Covers:** S-34a, S-34b; AC-208, AC-209.
+**Depends on:** 74.
+
+**Files / modules:**
+- `app/lib/src/ui/palettes.dart` — `AppPalette` (`warmRoad`, `sea`, `forest`, `graphite`; `light`, `dark` → `ThemeData`)
+- `app/lib/src/ui/theme.dart` (one `_theme(colours)`, `AppColors`), `sun_block.dart`, `app/lib/main.dart`
+- `app/lib/src/local/theme_setting.dart` — `ThemeSetting` with `value`: `AppLook(mode, palette, …)`, `chooseMode`, `choosePalette`
+- `app/lib/src/ui/app_scope.dart`, `settings/theme_screen.dart`, `settings/settings_screen.dart`, the three ARB files
+- `docs/ui/tokens.json` — `color.<warmRoad|sea|forest|graphite>.<light|dark>.<role>`, the roles as before (today `color.<light|dark>.<role>`); the rest of the file stays
+- `app/test/ui/palettes_test.dart`, `theme_test.dart`, `local/theme_setting_test.dart`, `ui/settings/theme_screen_test.dart`
+
+**Steps:**
+1. Colours by the table of `ui.md` "Palettes"; `ok`, `okSoft`, `bad`, `badSoft`, `sunDeep`, `sunSoft`, `warn` are those of Warm road in all. `lightTheme` and `darkTheme` go away; `VektorApp` gets the two themes of the chosen palette. What is always light on the sun takes the light variant of the same palette from `AppColors`.
+2. `ThemeSetting`: the key `theme` stays as in v1.0.0, `palette` is new; each choice writes only its own key; a missing or unknown value is the default of that key alone; read once in `main()`; a sign-out keeps both.
+3. The theme screen shows each palette by name and colours; a tap applies at once, without a button and without the server.
+4. The logo inside the app takes the colours of the theme (`ui.md` "Logo").
+
+**Tests that must go green:**
+- Unit: `S-34a` — `theme_setting_test.dart` and `theme_screen_test.dart` — AC-208
+- Unit: `S-34b` — `palettes_test.dart`: for each of the 8 variants every pair of text and background that the app uses is at least 4.5, icons and focus rings at least 3, `warn` differs from `bad` and `accent`; `theme_test.dart` compares all of them with `tokens.json` — AC-209
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)` → green; `tool/check_l10n.sh`.
+
+**Not in this phase:** the icon of the app (78, 79).
+
+## Phase 76 — `CardColumns`: screens and forms over the whole width
+
+**Goal:** sections, opened screens and forms use 1 to 4 columns by the width of the content; no screen is cut to the height of a phone.
+**Covers:** D-23; AC-207 (the part without long lists; the row `S-34f` goes green in phase 77).
+**Depends on:** 73, 74.
+
+**Files / modules:**
+- `app/lib/src/ui/card_columns.dart` — `CardColumns(children)`, `columnsFor(width, textScale, cards)` → 1…4
+- `app/lib/src/ui/screen_layout.dart` (`ScreenLayout`), `command_form.dart` (`CommandForm`), `section.dart`
+- `feed/feed_section.dart`, `plan/plan_section.dart`, `savings/savings_section.dart` and the other screens built on `ScreenLayout`
+- `app/test/ui/card_columns_test.dart`
+
+**Steps:**
+1. `columnsFor`: 1, from 800 two, from 1200 three, from 1600 four; the widths grow with the text scale; at most as many as cards.
+2. `CardColumns` is a render object over one list of children in the order of the phone: contiguous columns, the tallest as short as possible, children never move to another parent. The cut is made anew only when the number of columns, the text scale or the list of children (by key) changes; while a text field has the focus a new child goes into the column of the one before it. No side effects in lifecycle methods (D-16).
+3. Traversal: `FocusTraversalGroup` with `WidgetOrderTraversalPolicy`, a group for each child, `OrdinalSortKey` by index. What belongs together (a card and its warning, what a tap opens) is one child.
+4. `ScreenLayout` and the sections put their cards into it; the whole screen scrolls; the limit of 844 goes. `CommandForm` gives its groups of fields as separate children; fields and buttons at most 480, a line of text 720. A button that a phone always shows is always shown here too. The sign-in and a new password before the first screen stay one card, at most 480. Panels (day of the month, calendar, clock) keep the size of their content.
+5. The copies of `_twoColumnsFrom` in the feed, the plan and the savings go, and the 800 of `DayGrid` (72) becomes `columnsFor(width, textScale, 2)`. `Section.width` and `ScreenLayout.twoColumnsFrom` stay until phase 77 for the history, the import preview and the template editor.
+
+**Tests that must go green:**
+- Unit: `columnsFor` (799 → 1, 800 → 2, 1200 → 3, 1600 → 4, fewer cards than columns, a larger text scale); the cut
+- Unit (widget): typing and opening something in a card moves no card; a field keeps text and focus when the window changes size; Tab and semantics in the order of the phone
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)` → green; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop -d macos)` → green.
+
+**Not in this phase:** long lists and the statement editor (77); goldens (70).
+
+## Phase 77 — Wide window: long lists and every screen
+
+**Goal:** long lists are in blocks with their own columns, and no screen after the sign-in keeps the old two-column code.
+**Covers:** S-34f; AC-207.
+**Depends on:** 76.
+
+**Files / modules:**
+- `app/lib/src/ui/history/history_screen.dart`, `import/statement_preview_view.dart`, the list of currencies (`settings/currency_screen.dart`)
+- `app/lib/src/ui/templates/statement_template_screen.dart`, `screen_layout.dart` (`ScreenLayout.side`), `section.dart`
+- `app/test/ui/wide_window_test.dart`
+
+**Steps:**
+1. A long list stays lazy, as a list of blocks, each a `CardColumns`. A list with days has whole days in a block, closed by the day with which it has 100 lines or more; other lists have 100 in a block. The next block begins in the first column.
+2. The statement template editor is the only exception: from two columns on, what is recognized and the page of the file stay beside the fields (`ScreenLayout.side`) and are read after them.
+3. `ScreenLayout.twoColumnsFrom`, `Section.width` and the rest of `_twoColumnsFrom` go away.
+4. Walk every screen after the sign-in at 1920 wide and fix those with an empty field at the sides or a field wider than 480.
+
+**Tests that must go green:**
+- Unit (widget): `S-34f` — `wide_window_test.dart`: the screens at 1920, the widths 799 / 800 / 1200 / 1600, columns of at least 366, scrolling as a whole, fields at most 480, Tab and semantics order, a list of 250 lines by blocks with whole days, the editor as the exception — AC-207
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)` → green; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop -d macos)` → green.
+
+**Not in this phase:** goldens (70).
+
+## Phase 78 — Icon follows the theme on Android
+
+**Goal:** with the switch on, the app has the icon of the palette after it is left or the screen is locked; there is exactly one icon.
+**Covers:** S-34, S-34c; D-22; AC-210, AC-211; T-I9, T-I10.
+**Depends on:** 75.
+
+**Files / modules:**
+- `app/android/app/src/main/AndroidManifest.xml`; `app/android/app/src/main/kotlin/app/vektor/VektorActivity.kt` (was `MainActivity.kt`), `LauncherIcon.kt`, `SilenceWorker.kt`; icon resources in `res/`
+- `app/lib/src/app_icon/` — `AppIcon` (`show(AppPalette)`), `AndroidAppIcon` over the `MethodChannel` `vektor/app_icon`
+- `app/lib/src/local/theme_setting.dart` (`isIconFollowing`, `followWithIcon(bool)`), `ui/app_scope.dart`, `main.dart`, `settings/theme_screen.dart`, the three ARB files
+- `tool/check_apk_manifest.sh` and its copy in `.github/workflows/release.yml`, `tool/check_android_sources.sh`, their tests in `tool/test/`
+- `app/android/app/src/androidTest/kotlin/app/vektor/` — `MainActivityWakeTest.kt` follows the new class name; the icon test beside it
+
+**Steps:**
+1. `VektorActivity` is `exported=false`. Four `activity-alias` `.MainActivity` (Warm road, enabled), `.IconSea`, `.IconForest`, `.IconGraphite`, each with one `MAIN` / `LAUNCHER` filter and no other intent filter, target `VektorActivity`, a literal `enabled`, its own icon. Names are never renamed or removed afterwards. Icons: the colours of `ui.md` "Logo", the same set of files as the current `ic_launcher`; the monochrome one is the same for all.
+2. `LauncherIcon` compares the wanted alias with the state of all four in `PackageManager`; enables the new one and disables the others with `DONT_KILL_APP` (Android 13+ in one `setComponentEnabledSettings`, older one by one, the new one first).
+3. `VektorActivity.onStop` makes the change: not on a configuration change and not while something that the app has opened is on top. At a start with two aliases enabled the unwanted one is disabled at once, unless the open task was started by it.
+4. `AndroidAppIcon.show` only says which icon is wanted: method `show` of `vektor/app_icon` with the name of the palette, answered in `VektorActivity.configureFlutterEngine` only. `main()` makes the `AppIcon`, calls it at the start and gives it to `AppScope.appIcon` (`AppIcon?`, also in `updateShouldNotify`); the handlers of `ThemeScreen` call it after `ThemeSetting`; the capture engine never does. Without the switch: Warm road.
+5. `SilenceWorker` opens `VektorActivity` by an explicit intent.
+6. The switch stands under the palettes, off by default, key `iconFollowsTheme`, with the text of `ui.md` "Logo" seen before it is turned on and while it is on. No switch on macOS, Linux and iOS (`AppScope.appIcon` null), and none on the web until phase 79.
+7. Both manifest checks and the source check: the allowlist of T-I10 (four aliases, the activity not exported, one `MAIN` / `LAUNCHER` filter each and no other intent filter on an alias, no other component with such a filter, `enabled` true only for `.MainActivity`).
+
+**Tests that must go green:**
+- E2E (instrumented Kotlin, run by `patrol test`): `S-34`, `S-34c` — the IDs in the test names or comments, so that `scenarios.py` finds them — AC-210, AC-211. A notification after the end of the process is not here but in M-1.3 (80): the test runs in that process, and `am kill` does not end one with a connected listener
+- Security: `tool/test/check_apk_manifest_test.dart` (also an alias with a second intent filter is refused), `check_android_sources_test.dart`
+- Unit (widget): the switch and its warning
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `dart test tool/test`; `tool/check_android_sources.sh`; `(cd app && flutter build apk --release) && tool/check_apk_manifest.sh`; on an emulator `tool/with_server.sh tool/e2e_android.sh integration_test/android` → green; CI `e2e-android` green.
+
+**Not in this phase:** the web icon (79); the check on a phone (80).
+
+## Phase 79 — Icon of the browser tab
+
+**Goal:** on the web the tab icon follows the palette at once when the switch is on.
+**Covers:** S-34d; AC-210.
+**Depends on:** 78.
+
+**Files / modules:**
+- `app/lib/src/app_icon/` — `WebAppIcon`; `app/lib/src/ui/palettes.dart` — `AppPalette.tabIcon`
+- `app/web/favicon-sea.png`, `favicon-forest.png`, `favicon-graphite.png`; `app/lib/src/ui/settings/theme_screen.dart`, the three ARB files
+- `tool/web_check/tests/load.spec.ts`; `app/test/app_icon/app_icon_test.dart`
+
+**Steps:**
+1. `WebAppIcon.show` sets the `href` of `link[rel=icon]` to `AppPalette.tabIcon`: `/favicon.png`, `/favicon-sea.png`, `/favicon-forest.png` or `/favicon-graphite.png`; Warm road without the switch. Same origin, so the CSP does not change; `manifest.json` is not touched. The web-only code stays behind a conditional import.
+2. The switch is shown on the web with "The icon of the tab changes."
+3. `tool/web_check`: each of the four files answers 200 with `image/png`; with `palette` and `iconFollowsTheme` put into `localStorage` before the page is opened, in the form in which `shared_preferences` saves them, the `href` of `link[rel=icon]` is that of the palette, without the switch `/favicon.png`.
+
+**Tests that must go green:**
+- Unit: `S-34d` — `tabIcon` of each palette; through a substitute of `AppIcon` in `AppScope`: a tap on a palette and on the switch asks for the right icon at once; no switch where `appIcon` is null — AC-210
+- CI `web`: the `href` in a browser (step 3)
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; CI `web` → green, no CSP violation.
+
+**Not in this phase:** the icon of an installed web version.
+
+## Phase 80 — APK for arm64 only, and the release of phases 72–80
+
+**Goal:** the released APK has only `arm64-v8a`, is at most 40,000,000 bytes, and installs over v1.0.0.
+**Covers:** S-30a, S-34e (M-1.3); D-24; AC-211 (the part after the end of the process), AC-212.
+**Depends on:** 78; the release also needs 72–77 and 79.
+
+**Files / modules:**
+- `app/android/app/build.gradle.kts`
+- `.github/workflows/ci.yml` (job `e2e-android`), `release.yml` (jobs `apps`, `sign`)
+- `tool/check_apk_manifest.sh`, `tool/test/check_apk_manifest_test.dart`
+
+**Steps:**
+1. In the release variant only: `packaging.jniLibs.excludes` of `lib/armeabi-v7a/**` and `lib/x86_64/**` in `androidComponents.onVariants`. The debug variant keeps all (the emulator is x86_64).
+2. `flutter build apk --release --target-platform android-arm64` in `ci.yml` and `release.yml`; never `--split-per-abi`.
+3. `check_apk_manifest.sh` and its copy in the step `Merged manifest`: `lib/` has exactly `arm64-v8a` with `libapp.so`, `libflutter.so`, `libpdfium.so`, `libsqlite3.so`, `libpdfrx_pdfium_gate.so`, `libdatastore_shared_counter.so`; at most 40,000,000 bytes; when `GITHUB_REF_NAME` is a tag `v*`, its `versionName` and `versionCode`. The step `Sign` checks the size of the signed file. The job keeps only its four steps and no checkout.
+4. The test makes the made-up APK a real zip with the libraries and the manifest; a missing library, one more, another architecture, over the size and the version of another tag are each refused.
+5. `👤 user` After the merge: tag the release, approve the signing, deploy the server (the web build comes with its image; no schema change while phase 81 is not merged).
+6. `👤 user` On the released APK (`deploy.md` §10, S-30a): `unzip -l`, size, `aapt2 dump badging`; install it over v1.0.0: data, session and notification access are still there.
+7. `👤 user` M-1.3 = `S-34e` on a phone of a maker with its own launcher (and one with Android 12 or older when there is one): one icon after a change, autostart and access still given; then restart the phone, do not open Vektor, and a new notification of the bank is recorded (AC-211).
+
+**Tests that must go green:**
+- Security: `tool/test/check_apk_manifest_test.dart` (both copies of the check)
+- Manual / ops: `S-30a` on the released file — a real release cannot be made in CI; `S-34e` — launchers of phone makers cannot be driven in CI, and a test cannot end its own process
+
+**Verify:** `dart test tool/test`; `(cd app && flutter build apk --release --target-platform android-arm64) && tool/check_apk_manifest.sh` → 0; CI green; steps 5–7 recorded as passed.
+
+**Not in this phase:** app bundle, one APK per architecture.
+
+## Phase 81 — Currency of a shared ledger on the server
+
+**Goal:** two users with a currency in common can keep a ledger in it; an app of v1.0.0 goes on working.
+**Covers:** S-23b, S-23g, S-23h, S-23i, S-24f, S-25c, S-25d; AC-104, AC-204, AC-205, AC-206; D-21; T-E2.
+**Depends on:** 65, 66. Merge after the release of phase 80.
+
+**Files / modules:**
+- `packages/vektor_core` — `InvitePartner(login, currency?)`, `AnswerInvitation(pairId, accept, currency?)`, `CommandCodec`, `InvitationRefusal.inviterCurrency`, `.changed`
+- `server/migrations/021_ledger_currency.sql`
+- `server/lib/src/commands/handlers/sharing.dart`, `settings.dart`; `store/pair_store.dart`; `engine/state_loader.dart`, `user_state.dart`, `everyday_spending.dart`, `feed_builder.dart`; `ledger/shared_ledger.dart`, `assignment_service.dart`
+- `app/lib/src/ui/pairs/pair_text.dart`, the three ARB files — only the texts of the two new reasons, so that the app compiles
+- `.github/workflows/ci.yml` (job `compat`)
+
+**Steps:**
+1. Migration 021 as in D-21: `pairs_check1` is replaced by `pairs_currency_known`; waiting and declined pairs get the primary currency of `invited_by`, each change in the log of both members with its own rev, `users.rev` moves to the last one; `shared_links.is_other_currency boolean NOT NULL DEFAULT false`, without a `CHECK` (used from phase 82). Active and broken pairs stay.
+2. `InvitePartner` and `AnswerInvitation` exactly as the row of §4.3: the order of the refusals, a waiting invitation takes a new currency, `changed` is checked before everything else about the answer, without `currency` only a ledger in the primary currency can be accepted.
+3. Every amount of a record is in the currency of the pair; its account and transaction are in it; `Shared` / `Settlement` fit only a transaction on an account in it, in either currency of the user; the threshold is that of the account.
+4. While an active ledger is in the second currency of the caller and that module is off, every command on it except `BreakPair` is `moduleDisabled(secondCurrency)`. The second currency cannot be changed while an active link's ledger is in it; a broken one does not hold it.
+5. Engine: `UserState.shared` leaves out only ledgers in the present second currency while its module is off; `EverydaySpending` takes records in `state.currency`; `FeedView.shared` is summed by pair. No sum has two currencies.
+6. `compat` (`deploy.md` §3 rule 4, §5): after `/health`, two made-up users with one primary currency and a session each (`psql`, token as SHA-256), `invitePartner` and `answerInvitation` by `curl` against the previous release on the new schema; the pair is active with that currency.
+
+**Tests that must go green:**
+- Integration: `S-23b`, `S-23g`, `S-23h` — `server/test/integration/pairs_test.dart` — AC-104, AC-204
+- Integration: `S-23i` — `migrator_test.dart` (a database before 021 with two waiting and one declined invitation)
+- Integration: `S-24f`, `S-25c`, `S-25d` — `shared_test.dart` — AC-205, AC-206
+- Security: `test_inviter_cannot_accept_own_invitation`, `test_partner_edit_does_not_write_member_transactions`, the existing tests of the ledger
+- Unit: codec of the two commands with and without `currency`
+- Contract: job `compat`
+
+**Verify:** `(cd packages/vektor_core && dart test)`; `(cd server && dart test test/engine && dart test -j 1 test/integration test/security)`; `(cd app && flutter test --exclude-tags harness,golden test)`; CI `compat` → green; `scenarios.py tests app server packages --only S-23b,S-23g,S-23h,S-23i,S-24f,S-25c,S-25d`.
+
+**Not in this phase:** `isOtherCurrency` (82); screens (83, 84); a release (84).
+
+## Phase 82 — "From an account in another currency" on the server
+
+**Goal:** a record can be marked as paid from an account in another currency; it counts in the ledger and not in the own everyday spending, and the other member learns nothing of it.
+**Covers:** S-24g; AC-205; D-21; T-I3.
+**Depends on:** 81.
+
+**Files / modules:**
+- `packages/vektor_core` — `isOtherCurrency?` of `RecordSharedExpense`, `EditSharedExpense`, `RecordSettlement`, `EditSettlement`, `CommandCodec`
+- `server/lib/src/commands/handlers/sharing.dart`; `store/shared_store.dart` (`findSharedLink`, `setSharedLink`), `replica_codec.dart`, `change_log.dart`, `state_store.dart`; `engine/state_loader.dart`, `everyday_spending.dart`; `ledger/assignment_service.dart` (`_checkShared`), `shared_ledger.dart`
+
+**Steps:**
+1. The command rules of §4.3: only for an expense that the caller has paid and for a settlement of either direction, whoever made the record, only without an own transaction; else, and with `transactionId` or `accountId`, true is `invalidPayload(payload.isOtherCurrency)`. Absent: false for a new record, an edit leaves it.
+2. The mark is in force (§5, `shared_links`) only while the link of this user has no `transaction_id` and the record is a settlement or an expense that this user has paid. This is **one** SQL expression in `shared_store.dart`, used by both `ChangeLog` (so also the replica and the export) and `StateLoader`. A stored true means nothing elsewhere. No `CHECK`: it would break a link made by v1.0.0.
+3. A row that is made only for the mark: `is_author = false`, `amount = 0`, `date` = that of the record; taking the mark off deletes it. In a row that was there before, the mark changes nothing else (also not `is_author`) and the row stays.
+4. `findSharedLink` also returns the amount, and `_checkShared` counts as a link only a row with a `transaction_id` or an amount above 0, so the check of the archive passes a mark-only row by. `setSharedLink`, when it links a transaction, writes `is_other_currency = false`. Check every other reader of `shared_links` for a row without a transaction; `settle` / `follow` do not delete a mark-only row.
+5. Stored only in `shared_links` of the caller; no history; a change of the mark alone is in the change log of the caller only. `ReplicaCodec`: `is_other_currency` comes from the `LEFT JOIN` with the link of the reader and is true only when the mark is in force.
+6. `EverydaySpending` leaves out the records whose mark is in force. In a ledger in the second currency no number changes.
+
+**Tests that must go green:**
+- Integration: `S-24g` — `shared_test.dart`, every clause of the row, among them: the other member corrects the payer to themselves → the share counts again and the replica has no mark; marked, unmarked, then linked to a transaction that is changed → the record does not change; a transaction of an archived account is refused as for a record without a mark; linking a marked record takes the mark off — AC-205
+- Security: `server/test/security/shared_test.dart` — rows, change log, rev, history and export of the joint payer are the same with the mark and without it (T-I3)
+- Unit: codec of the four commands with and without the field
+
+**Verify:** `(cd packages/vektor_core && dart test)`; `(cd server && dart test test/engine && dart test -j 1 test/integration test/security)`; `scenarios.py tests app server packages --only S-24g`.
+
+**Not in this phase:** screens (84).
+
+## Phase 83 — Currency of a ledger in the app
+
+**Goal:** the one who invites chooses the currency, the invited one sees it before the answer, and every ledger shows its own currency.
+**Covers:** S-23 (changed), S-24 (unchanged flow); AC-104, AC-204, AC-205, AC-206 (screens).
+**Depends on:** 81.
+
+**Files / modules:**
+- `app/lib/src/ui/pairs/` — `invite_screen.dart`, `pairs_screen.dart`, `pair_text.dart`, `pairs_off_block.dart`
+- `app/lib/src/ui/ledger/`; `settings/settings_screen.dart`, `currency_field.dart`; `assign/`, `entry/`, `review/`, `history/` where a link or an amount of a ledger is shown; `local/pair.dart`, `user_data.dart`
+- the three ARB files
+- `app/integration_test/desktop/pairs_test.dart`, `ledger_test.dart`; `app/test/ui/pairs/`, `ledger/`, `settings/`
+
+**Steps:**
+1. The invitation form: "Currency of the ledger" with two chips, the main one chosen; with one currency a line of text; "cannot be changed later"; the note about the second currency. The refusal stands at the field (texts of `ui.md`, `UC-22_Pairs_*`, currency). "Invite again" sends the currency of the declined invitation.
+2. A received invitation names the currency; `AnswerInvitation` sends the one shown. Texts for `inviterCurrency` and `changed`; with "Second currency" off "Accept" is disabled with a line that leads to the settings, "Decline" works.
+3. Amounts of a pair are in `Pair.currency`, never the primary one; only accounts and transactions in it are offered; the code of the currency only for a user with two; the line "Not part of your everyday spending…" in a ledger in the second currency.
+4. A ledger in the present second currency with the module off: no records and no balance, the text that says which module to turn on, "Break the link" works. A broken ledger in a currency that the user does not have is read-only, whatever the module.
+5. Settings: the second currency is fixed by an account in it or by an active link's ledger, with the line why.
+6. "Shared expense" and "Settlement" are offered only with links whose ledger is in the currency of the account (`UC-14_Assign_*`).
+
+**Tests that must go green:**
+- E2E: `S-23` — `pairs_test.dart`: B sees the currency and accepts
+- E2E: `S-24` — `ledger_test.dart` stays green — AC-41
+- Unit (widget): the states of steps 1–5
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `tool/check_l10n.sh`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/pairs_test.dart -d macos && ../tool/with_server.sh flutter test integration_test/desktop/ledger_test.dart -d macos)` → green.
+
+**Not in this phase:** "From an account in another currency" (84).
+
+## Phase 84 — "From an account in another currency" in the app, and the release of phases 81–84
+
+**Goal:** the choice is there for a user with two currencies, and the server and all apps are updated before the first ledger in a second currency.
+**Covers:** AC-205 (screens); `deploy.md` §6, §3 rule 6.
+**Depends on:** 82, 83.
+
+**Files / modules:**
+- `app/lib/src/local/shared_record.dart` (`is_other_currency`, false when absent)
+- `app/lib/src/ui/ledger/record_form_screen.dart`, `record_screen.dart`, `ledger_text.dart`; `assign/` (a marked record is not offered for a transaction); the three ARB files
+- `app/test/ui/ledger/`
+
+**Steps:**
+1. With two currencies the list of accounts of an own purchase and of a settlement has "From an account in another currency" beside "No account", with the lines under it of `ui.md` (everyday spending, "Only you see this."); it can be set and taken off in the edit of a record without an own transaction, also one made by the joint payer.
+2. The page of the record shows the choice to this user only. A marked record is not offered for an own transaction.
+3. `👤 user` Tag the release and approve the signing.
+4. `👤 user` Before the deploy: run the backup job by hand and see the new dump (S-32).
+5. `👤 user` Deploy the server by the digest of this release.
+6. `👤 user` See that the job is green and that `last_good` in the description of the container is the digest of this release, not of v1.0.0.
+7. `👤 user` Update every app of both users, also the iOS app where it is used (built by hand from the tag); reload the web version. Devices that are not updated first send their records, then their sessions are ended in the list of devices (ending wipes the device).
+8. `👤 user` Check on the phone: install over the previous version, data stays; the ledgers that exist keep their currency and balance.
+9. `👤 user` Only now invite and accept the first ledger in a second currency. From here on no rollback to v1.0.0. A rollback before this step follows `deploy.md` §6.
+
+**Tests that must go green:**
+- Unit (widget): the choice, its lines, the edit, a marked record not offered, one currency shows nothing new — AC-205
+- Manual: steps 4–9 — homelab and real devices
+
+**Verify:** `(cd app && flutter test --exclude-tags harness,golden test)`; `tool/check_l10n.sh`; `(cd app && ../tool/with_server.sh flutter test integration_test/desktop/ledger_test.dart -d macos)` → green; steps 3–9 recorded.
+
+**Not in this phase:** conversion between currencies; an oldest allowed version in `vektor-deploy`.
+
+## Phase 85 — README and licence
+
+**Goal:** somebody who opens the repository understands in a minute what Vektor is, installs it on their own server with commands that can be copied, and finds where each thing is. The code has a licence.
+**Covers:** no scenario; documents only.
+**Depends on:** — (the text can be written at any time). Step 7, the screenshots, comes after 77.
+
+**Files / modules:**
+- `LICENSE` — the unchanged text of the GNU AGPL v3
+- `README.md` — written anew
+- `docs/design.md` — takes the class diagrams with their explanations from README §2.2
+- `docs/diagrams/README.md` — how to regenerate a diagram, and "Known diagram issues"
+- `docs/ui/readme/` — the screenshots
+
+**Steps:**
+1. `LICENSE`: AGPL-3.0-only, the copyright is that of Gosyav. The licences of the fonts and of PDFium in `app/assets/licenses/` stay as they are.
+2. `README.md` in English, for a stranger who wants to run Vektor: the logo and one sentence; what it does and what it does not do; install the app (Android, macOS, Linux, web; the fingerprint of the APK certificate and how to check it); run your own server; how it works (the Logical diagram and one paragraph); map of the folders; "What are you looking for → where it is"; development (run, tests, checks, how a release is made); security in short, with a link to `design.md` §12; licence. No "planning" and no "planned": only what is true for the latest release.
+3. "Run your own server" names PostgreSQL, the variables of `server/.env.example`, the image by digest, a TLS proxy and the creation of the first user. It must work without the homelab of the author, also without Infisical: the usual entrypoint asks Infisical for the secrets and does not start without it, so the README starts the image with `--entrypoint /app/bin/server`, `--init` and a restart policy, gives `DATABASE_URL` in the environment and creates users with `/app/bin/admin` in the container instead of `vektor-admin`. Tried with the image of v1.0.0 and PostgreSQL 17: health, a created user and the web page.
+4. "What are you looking for" has at least: how a function has to work (`spec.md`), why it is made so (`design.md` §11), a calculation (`server/lib/src/engine/`), a screen (`app/lib/src/ui/`, `ui.md`), a bank template, deploy and rollback (`deploy.md`), what is done and what is next (`docs/plan/STATE.md`).
+5. What leaves the README is moved, not deleted. Links to its old sections are corrected (`deploy.md` needs the fingerprint to stay in the README).
+6. Nothing about the author's own money, banks, addresses or hosts.
+7. Screenshots of the real app with invented numbers: the feed, the plan, the savings; light, in English, after the new spacing and palettes.
+
+**Tests that must go green:**
+- By hand: on a clean machine or in empty containers the commands of "Run your own server", copied one by one, lead to `/health` = 200 and a sign-in with the created user
+- Every relative link and anchor of `README.md`, `docs/design.md` and `docs/diagrams/README.md` leads to something that exists
+
+**Verify:** the commands above; CI `static` → green; GitHub shows the licence "AGPL-3.0".
+**`👤 user`:** the description and the topics of the repository on GitHub, when the text is accepted.
+
+**Not in this phase:** a README in Russian, a guide for contributors.
+
 ## Traceability
 
-One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 appears once, in the row that owns it (design §13). The test name starts with the row ID. Paths: `e2e/` = `server/test/e2e/`, `int/` = `server/test/integration/`, `sec/` = `server/test/security/`, `eng/` = `server/test/engine/`, `desk/` = `app/integration_test/desktop/`, `droid/` = `app/integration_test/android/`, `harness/` = `app/test/integration/`, `app/` = `app/test/`, `core/` = `packages/vektor_core/test/`. The S-26f table test goes green in phase 58 for the kinds that exist then; phase 62, phase 64 and phase 66 add the debt, exchange, shared and settlement rows, so S-26f is complete only after phase 66. Two more tests grow after their phase: `S-8` (phase 28) gets the deduction groups in phase 30, phase 32 and phase 35; `S-3` (phase 17) gets the modules in phase 62, phase 64, phase 65 and phase 69.
+One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 appears once, in the row that owns it (design §13). The test name starts with the row ID. Paths: `e2e/` = `server/test/e2e/`, `int/` = `server/test/integration/`, `sec/` = `server/test/security/`, `eng/` = `server/test/engine/`, `desk/` = `app/integration_test/desktop/`, `droid/` = `app/integration_test/android/`, `harness/` = `app/test/integration/`, `app/` = `app/test/`, `core/` = `packages/vektor_core/test/`, `android/` = `app/android/app/src/androidTest/`. AC-204, AC-205, AC-206, AC-210 and AC-211 have several separate cases and stand in two rows, which may have different levels (design §13). `S-8` changes in phase 73, `S-23` in phases 81 and 83, `S-23b` in phase 81. The S-26f table test goes green in phase 58 for the kinds that exist then; phase 62, phase 64 and phase 66 add the debt, exchange, shared and settlement rows, so S-26f is complete only after phase 66. Two more tests grow after their phase: `S-8` (phase 28) gets the deduction groups in phase 30, phase 32 and phase 35; `S-3` (phase 17) gets the modules in phase 62, phase 64, phase 65 and phase 69.
 
 | S-n | AC | Phase | Level | Test |
 |---|---|---|---|---|
@@ -1683,6 +2077,7 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-4f | AC-160 | 7 | unit | core/ |
 | S-4g | AC-53 | 27 | unit | eng/ |
 | S-4h | — | 7 | unit | core/ |
+| S-4i | AC-202 | 72 | unit | app/ |
 | S-5 | — | 30 | e2e | desk/payments |
 | S-5a | AC-79, AC-164 | 29 | unit | eng/ |
 | S-5b | AC-78 | 16 | unit | eng/ |
@@ -1713,6 +2108,7 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-8b | AC-128 | 27 | unit | eng/ |
 | S-8c | AC-186 | 27 | unit | eng/ |
 | S-8d | — | 71 | manual | M-2.1 |
+| S-8e | AC-203 | 73 | unit | app/ |
 | S-9 | AC-13 | 42 | e2e | desk/can_spend |
 | S-9a | AC-15 | 16 | unit | eng/ |
 | S-9b | AC-14 | 16 | unit | eng/ |
@@ -1817,15 +2213,22 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-23d | AC-65 | 66 | security | sec/ |
 | S-23e | — | 65 | integration | int/ |
 | S-23f | AC-201 | 65 | integration | int/ |
+| S-23g | AC-204 | 81 | integration | int/ |
+| S-23h | AC-204 | 81 | integration | int/ |
+| S-23i | — | 81 | integration | int/ |
 | S-24 | AC-41 | 67 | e2e | desk/ledger |
 | S-24a | AC-66 | 66 | integration | int/ |
 | S-24b | AC-159 | 66 | unit | core/ |
 | S-24c | — | 66 | integration | int/ |
 | S-24d | — | 66 | integration | int/ |
 | S-24e | AC-198 | 66 | integration | int/ |
+| S-24f | AC-205 | 81 | integration | int/ |
+| S-24g | AC-205 | 82 | integration | int/ |
 | S-25 | AC-46 | 63 | e2e | desk/modules |
 | S-25a | AC-109 | 66 | integration | int/ |
 | S-25b | AC-133 | 64 | integration | int/ |
+| S-25c | AC-206 | 81 | integration | int/ |
+| S-25d | AC-206 | 81 | integration | int/ |
 | S-26 | AC-47 | 60 | e2e | desk/archive |
 | S-26a | AC-110 | 60 | integration | int/ |
 | S-26b | AC-161 | 60 | integration | int/ |
@@ -1855,6 +2258,7 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-29d | — | 2 | e2e | e2e/startup |
 | S-29e | AC-179 | 8 | security | sec/ |
 | S-30 | — | 24 | ops | deploy §10 |
+| S-30a | AC-212 | 80 | ops | deploy §10 |
 | S-31 | — | 6 | ops | deploy §10 |
 | S-31a | — | 6 | ops | deploy §10 |
 | S-31b | — | 6 | ops | deploy §10 |
@@ -1865,5 +2269,12 @@ One row per scenario and branch of `docs/scenarios.json`; each AC of spec §8 ap
 | S-32b | — | 25 | ops | deploy §10 |
 | S-32c | — | 25 | ops | deploy §10 |
 | S-33 | — | 6 | ops | deploy §10 |
+| S-34 | AC-210 | 78 | e2e | android/ |
+| S-34a | AC-208 | 75 | unit | app/ |
+| S-34b | AC-209 | 75 | unit | app/ |
+| S-34c | AC-211 | 78 | e2e | android/ |
+| S-34d | AC-210 | 79 | unit | app/ |
+| S-34e | AC-211 | 80 | manual | M-1.3 |
+| S-34f | AC-207 | 77 | unit | app/ |
 
 

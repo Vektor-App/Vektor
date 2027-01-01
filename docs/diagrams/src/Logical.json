@@ -172,7 +172,7 @@
     {
       "id": "os",
       "label": "Android system",
-      "note": "notification access, system tray",
+      "note": "notification access, system tray, icon",
       "layer": "out",
       "col": 0,
       "type": "external"
@@ -348,6 +348,12 @@
       "to": "import",
       "label": "choose file ⇄ preview",
       "kind": "twoway"
+    },
+    {
+      "from": "screens",
+      "to": "os",
+      "label": "icon of the app",
+      "kind": "call"
     }
   ],
   "steps": {

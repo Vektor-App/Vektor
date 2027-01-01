@@ -2969,6 +2969,12 @@ abstract class AppLocalizations {
   /// **'{day, select, 1{the 1st} 2{the 2nd} 3{the 3rd} 21{the 21st} 22{the 22nd} 23{the 23rd} 31{the 31st} other{the {day}th}}'**
   String payoutDayOf(String day);
 
+  /// What a screen reader says for a number of the grid
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, 1{1st} 2{2nd} 3{3rd} 21{21st} 22{22nd} 23{23rd} 31{31st} other{{day}th}}'**
+  String dayOfMonth(String day);
+
   /// No description provided for @payoutDayMissing.
   ///
   /// In en, this message translates to:

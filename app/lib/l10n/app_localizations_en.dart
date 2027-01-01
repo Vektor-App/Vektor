@@ -1830,6 +1830,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String dayOfMonth(String day) {
+    String _temp0 = intl.Intl.selectLogic(day, {
+      '1': '1st',
+      '2': '2nd',
+      '3': '3rd',
+      '21': '21st',
+      '22': '22nd',
+      '23': '23rd',
+      '31': '31st',
+      'other': '${day}th',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get payoutDayMissing => 'Choose the payout day.';
 
   @override

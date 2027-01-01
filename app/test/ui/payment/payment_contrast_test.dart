@@ -71,7 +71,8 @@ void main() {
       await app.waitFor(find.text('New payment'));
       await app.tap(find.text('Choose'));
       await tester.pumpAndSettle();
-      await app.tap(find.text('the 5th'));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await app.tap(find.text('5'));
       await app.waitFor(find.text('Count it too'));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await app.tap(find.byTooltip('Back'));

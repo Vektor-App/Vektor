@@ -117,9 +117,10 @@ Standard hosted runners are [free and unlimited for public repositories](https:/
 |---|---|
 | `static` | Format, analyze, `tool/code_rules.dart`, semgrep, `tool/check_android_sources.sh`, `tool/check_release_key.dart` (the signing key is read only in `sign`), ARB completeness, fixtures check, gitleaks, `actionlint` and `zizmor` for the workflows |
 | `audit` | `osv-scanner` on every lockfile (pub, Gradle, npm of the web check); blocks; an exception needs a comment with the reason |
-| `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test` |
+| `test` | Unit, integration, security, contract, server e2e; PostgreSQL 17 service container, database `vektor_test`. The work is in `test-server` (three parts), `test-app` (two parts) and `test-other` side by side; `test` is the check that a merge requires and is green only when all of them are |
 | `e2e-desktop` | Flutter `integration_test` under xvfb, preview benchmark, golden tests |
-| `e2e-android` | `./gradlew :app:lint`, then Patrol on the emulator (KVM enabled by a udev rule) |
+| `android` | Release APK and its merged manifest, `./gradlew :app:lint`, Kotlin unit tests |
+| `e2e-android` | Patrol on the emulator (KVM enabled by a udev rule) |
 | `web` | Web build, header check and the CSP check (§3) in a browser: Playwright opens the build served by the real server, so the headers are the real ones. It lives in `tool/web_check/` with its own `package-lock.json`, installed by `npm ci` |
 | `compat` | The previous release starts on the new schema (§3); its image is taken by the digest in the text of the release |
 | `macos` | The macOS app by `tool/build_macos.sh`, as in a release: SwiftPM packages such as PDFium are used only there. Only in a pull request that changes `pubspec.lock`, `app/pubspec.yaml`, `app/macos` or the script, else skipped. Not required for a merge: when no macOS runner has come in about 15 minutes, the run is cancelled by hand after the other jobs are done |

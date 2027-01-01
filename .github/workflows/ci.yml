@@ -119,7 +119,71 @@ jobs:
       - name: Fixtures
         run: dart run tool/check_fixtures.dart
 
-  test:
+  # The suites share one database and run one after another, so every part has a
+  # database of its own.
+  test-server:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vektor_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -d vektor_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/vektor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: Server tests
+        working-directory: server
+        run: dart test --total-shards 3 --shard-index ${{ matrix.part }}
+
+  test-app:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      - name: App tests
+        run: |
+          if [ -n "$(find app/test -name '*_test.dart')" ]; then
+            (cd app && flutter test --exclude-tags harness,golden \
+              --total-shards 2 --shard-index ${{ matrix.part }} test)
+          fi
+
+  test-other:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     services:
@@ -156,12 +220,6 @@ jobs:
             fi
           done
 
-      - name: App tests
-        run: |
-          if [ -n "$(find app/test -name '*_test.dart')" ]; then
-            (cd app && flutter test --exclude-tags harness,golden test)
-          fi
-
       - name: Capture against the real server
         run: cd app && ../tool/with_server.sh flutter test --tags harness test/integration
 
@@ -171,9 +229,19 @@ jobs:
           cd app
           flutter test --platform chrome test/parse test/import
 
-      - name: Server tests
-        working-directory: server
-        run: dart test
+  # The check that a merge requires. Without always() it would be skipped when a
+  # part fails, and a skipped check counts as passed.
+  test:
+    if: always() && github.event_name != 'schedule'
+    needs: [test-server, test-app, test-other]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Every part passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]
 
   e2e-desktop:
     if: github.event_name != 'schedule'
@@ -278,6 +346,51 @@ jobs:
         working-directory: tool/web_check
         run: npx playwright test
 
+  android:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.0
+
+      - run: dart pub get --enforce-lockfile
+
+      # The default Java 17 lacks a method that lint calls.
+      - name: Java 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      # Maven Central answers 429 when every run downloads all the libraries.
+      - name: Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/**/gradle.lockfile', 'tool/notification_poster/*.gradle.kts', 'pubspec.lock') }}
+          restore-keys: gradle-
+
+      # Also creates local.properties, which Gradle needs.
+      - name: Release APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Merged release manifest
+        run: tool/check_apk_manifest.sh
+
+      # Not the whole project: lint of the patrol plugin fails on its own code.
+      - name: Lint
+        working-directory: app/android
+        run: ./gradlew :app:lint
+
+      - name: Kotlin unit tests
+        working-directory: app/android
+        run: ./gradlew :app:testDebugUnitTest
+
   e2e-android:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
@@ -323,22 +436,10 @@ jobs:
           key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/**/gradle.lockfile', 'tool/notification_poster/*.gradle.kts', 'pubspec.lock') }}
           restore-keys: gradle-
 
-      # Creates local.properties, which Gradle needs, and the APK for the check.
-      - name: Release APK
+      # Creates local.properties, which Gradle needs.
+      - name: Gradle configuration
         working-directory: app
-        run: flutter build apk --release
-
-      - name: Merged release manifest
-        run: tool/check_apk_manifest.sh
-
-      # Not the whole project: lint of the patrol plugin fails on its own code.
-      - name: Lint
-        working-directory: app/android
-        run: ./gradlew :app:lint
-
-      - name: Kotlin unit tests
-        working-directory: app/android
-        run: ./gradlew :app:testDebugUnitTest
+        run: flutter build apk --config-only
 
       # Matches the version of patrol in app/pubspec.yaml.
       - name: patrol_cli

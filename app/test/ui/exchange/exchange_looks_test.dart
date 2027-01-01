@@ -153,15 +153,18 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testApp(
-      'the texts of the exchanges are readable, ${brightness.name}',
-      (tester, app) => _walk(
+    testApp('the texts of the exchanges are readable, ${brightness.name}', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      await _walk(
         app,
         language: 'ru',
         textScale: 1,
         brightness: brightness,
         check: (screen) => expectTextsReadable(tester, reason: screen),
-      ),
-    );
+      );
+    });
   }
 }

@@ -125,15 +125,15 @@ void main() {
     });
   }
 
-  testApp(
-    'the texts of the joint payers are readable',
-    (tester, app) => _walk(
+  testApp('the texts of the joint payers are readable', (tester, app) async {
+    await loadNunito(tester);
+    await _walk(
       app,
       language: 'ru',
       textScale: 1,
       check: (screen) => expectTextsReadable(tester, reason: screen),
-    ),
-  );
+    );
+  });
 
   test('payers and invitations are counted by the rules of the language', () {
     final [en, ru, uk] = [

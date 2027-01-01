@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
+import 'package:vektor_app/src/ui/day_grid.dart';
 import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
@@ -161,9 +162,10 @@ void main() {
       await tap(tester, find.text('Set up payouts'));
       await waitFor(tester, find.text('Payout day'));
       await tap(tester, find.text('Choose'));
-      await tester.enterText(field('Search'), '15');
-      await tester.pump();
-      await tap(tester, find.text('the 15th'));
+      await tap(
+        tester,
+        find.descendant(of: find.byType(DayGrid), matching: find.text('15')),
+      );
       await tester.enterText(field('Usual income'), '2400');
       await tester.enterText(field('Cautious income'), '1800');
       await tester.pump();

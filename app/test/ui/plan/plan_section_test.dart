@@ -9,6 +9,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
+import 'plan_support.dart' show dayOf;
 
 ExpectedIncome _income(int usual, int cautious) => ExpectedIncome(
   usual: IncomeAmount(euros(usual)),
@@ -252,9 +253,7 @@ void main() {
 
     await app.tap(find.text('the 15th'));
     await tester.pumpAndSettle();
-    await tester.enterText(app.field('Search'), '31');
-    await tester.pump();
-    await app.tap(find.text('the 31st'));
+    await app.tap(dayOf(31));
     await tester.pumpAndSettle();
     // February has 28 days.
     expect(find.text('Jan 15, 2027 stays, then Feb 28, 2027'), findsOneWidget);
@@ -280,9 +279,7 @@ void main() {
     await app.waitFor(find.byType(ScheduleScreen));
     await app.tap(find.text('the 15th'));
     await tester.pumpAndSettle();
-    await tester.enterText(app.field('Search'), '10');
-    await tester.pump();
-    await app.tap(find.text('the 10th'));
+    await app.tap(dayOf(10));
     await tester.pumpAndSettle();
 
     expect(find.text('Dec 15 stays'), findsOneWidget);

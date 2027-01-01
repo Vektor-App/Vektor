@@ -17,7 +17,7 @@ final _changes = <String, _Change>{
     await openPlan(app);
     await app.tap(find.text('Payout day'));
     await app.waitFor(find.text('Nothing has changed yet.'));
-    await choose(app, 'Payout day', 'the 20th');
+    await chooseDay(app, 'Payout day', 20);
   },
   'income': (app) async {
     await openPlan(app);

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
-import '../choice_screen.dart';
+import '../day_grid.dart';
 import '../entry/entry_builder.dart';
 import '../labeled_field.dart';
 import '../theme.dart';
@@ -27,20 +27,11 @@ class ScheduleFields extends StatelessWidget {
   /// Gets an id.
   final ValueChanged<String> onAccount;
 
-  Future<void> _handleTap(BuildContext context) async {
-    final texts = AppLocalizations.of(context);
-    final chosen = await Navigator.of(context).push(
-      MaterialPageRoute<String>(
-        builder: (_) => ChoiceScreen(
-          title: texts.payoutDay,
-          values: [for (var day = 1; day <= 31; day++) '$day'],
-          selected: '$day',
-          labelOf: texts.payoutDayOf,
-        ),
-      ),
-    );
+  /// The [context] of the field.
+  Future<void> _handleDay(BuildContext context) async {
+    final chosen = await pickDayOfMonth(context, selected: day);
 
-    if (chosen != null && context.mounted) onDay(int.parse(chosen));
+    if (chosen != null && context.mounted) onDay(chosen);
   }
 
   @override
@@ -52,11 +43,13 @@ class ScheduleFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.betweenCards,
       children: [
-        LabeledField.choice(
-          label: texts.payoutDay,
-          value: day == null ? texts.choose : texts.payoutDayOf('$day'),
-          hint: day != null && day > 28 ? texts.payoutDayShort : null,
-          onTap: () => _handleTap(context),
+        Builder(
+          builder: (context) => LabeledField.choice(
+            label: texts.payoutDay,
+            value: day == null ? texts.choose : texts.payoutDayOf('$day'),
+            hint: day != null && day > 28 ? texts.payoutDayShort : null,
+            onTap: () => _handleDay(context),
+          ),
         ),
         AccountField(
           label: texts.payoutAccount,

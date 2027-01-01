@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
+import 'package:vektor_app/src/ui/day_grid.dart';
 import 'package:vektor_app/src/ui/feed/can_spend_block.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
@@ -152,11 +153,9 @@ void main() {
       await tester.pump();
       await tap(tester, find.text('Choose'));
       final LocalDate(:day) = todayOfUser();
-      await tester.enterText(field('Search'), '$day');
-      await tester.pump();
       await tap(
         tester,
-        find.textContaining(RegExp('^the $day(st|nd|rd|th)\$')),
+        find.descendant(of: find.byType(DayGrid), matching: find.text('$day')),
       );
       await tap(tester, find.text('Add the payment'));
 

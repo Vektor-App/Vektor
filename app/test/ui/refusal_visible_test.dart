@@ -395,8 +395,7 @@ void _tests(Locale locale) {
       } else {
         await app.tap(find.text(texts.payoutDayOf('15')));
         await settle(tester);
-        await app.act(() => tester.enterText(fields().first, '20'));
-        await app.tap(find.text(texts.payoutDayOf('20')));
+        await app.tap(find.text('20'));
         await settle(tester);
       }
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vektor_app/src/ui/day_grid.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -106,6 +107,17 @@ Future<void> choose(AppHarness app, String label, String value) async {
   await app.tester.enterText(app.field('Search'), value);
   await app.tester.pump();
   await app.tap(find.text(value).last);
+  await app.tester.pumpAndSettle();
+}
+
+/// A number of the grid.
+Finder dayOf(int day) =>
+    find.descendant(of: find.byType(DayGrid), matching: find.text('$day'));
+
+Future<void> chooseDay(AppHarness app, String label, int day) async {
+  await app.tap(choiceOf(label));
+  await app.tester.pumpAndSettle();
+  await app.tap(dayOf(day));
   await app.tester.pumpAndSettle();
 }
 

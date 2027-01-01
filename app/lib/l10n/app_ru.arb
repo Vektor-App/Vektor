@@ -478,6 +478,7 @@
   "payoutsNeedAccountText": "Выплаты приходят на один из ваших счетов.",
   "payoutDay": "День выплаты",
   "payoutDayOf": "{day} число",
+  "dayOfMonth": "{day} число",
   "payoutDayMissing": "Выберите день выплаты.",
   "payoutDayShort": "В коротком месяце — его последний день.",
   "payoutAccount": "Приходит на счёт",

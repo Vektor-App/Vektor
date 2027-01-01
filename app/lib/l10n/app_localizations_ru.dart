@@ -1829,6 +1829,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String dayOfMonth(String day) {
+    return '$day число';
+  }
+
+  @override
   String get payoutDayMissing => 'Выберите день выплаты.';
 
   @override

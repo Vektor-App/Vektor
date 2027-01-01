@@ -7,6 +7,7 @@ import '../chip.dart';
 import '../chip_field.dart';
 import '../choice_screen.dart';
 import '../control.dart';
+import '../day_grid.dart';
 import '../day_text.dart';
 import '../labeled_field.dart';
 import '../theme.dart';
@@ -48,13 +49,38 @@ class FrequencyFields extends StatelessWidget {
 
   void _handleKind(PaymentKind kind) {
     input.kind = kind;
-    onChanged();
+    _handleDaysChanged();
   }
 
   void _handleMonth(int month) {
     input.month = month;
+    _handleDaysChanged();
+  }
+
+  void _handleDaysChanged() {
     // Another month may not have it.
-    if ((input.day ?? 0) > _lastDayOf(month)) input.day = null;
+    if ((input.day ?? 0) > _days) input.day = _days;
+    onChanged();
+  }
+
+  /// How many there are to choose from.
+  int get _days => switch (input) {
+    PaymentInput(kind: PaymentKind.onceAYear, :final month?) => _lastDayOf(
+      month,
+    ),
+    _ => 31,
+  };
+
+  /// The [context] of the field.
+  Future<void> _handleDay(BuildContext context) async {
+    final chosen = await pickDayOfMonth(
+      context,
+      selected: input.day,
+      days: _days,
+    );
+    if (chosen == null || !context.mounted) return;
+
+    input.day = chosen;
     onChanged();
   }
 
@@ -142,26 +168,20 @@ class FrequencyFields extends StatelessWidget {
             onChanged: onChanged,
           )
         else
-          _NumberField(
-            label: texts.paymentDay,
-            from: 1,
-            to: kind == PaymentKind.onceAYear && month != null
-                ? _lastDayOf(month)
-                : 31,
-            value: day,
-            textOf: (day) => texts.payoutDayOf('$day'),
-            hint: switch ([
-              ?firstText,
-              if (day != null && day > 28 && kind != PaymentKind.onceAYear)
-                texts.payoutDayShort,
-            ]) {
-              [] => null,
-              final lines => lines.join('\n'),
-            },
-            onChanged: (day) {
-              input.day = day;
-              onChanged();
-            },
+          Builder(
+            builder: (context) => LabeledField.choice(
+              label: texts.paymentDay,
+              value: day == null ? texts.choose : texts.payoutDayOf('$day'),
+              hint: switch ([
+                ?firstText,
+                if (day != null && day > 28 && kind != PaymentKind.onceAYear)
+                  texts.payoutDayShort,
+              ]) {
+                [] => null,
+                final lines => lines.join('\n'),
+              },
+              onTap: () => _handleDay(context),
+            ),
           ),
         if (missed != null)
           Semantics(
@@ -194,7 +214,6 @@ class _NumberField extends StatelessWidget {
     required this.value,
     required this.textOf,
     required this.onChanged,
-    this.hint,
   });
 
   final String label;
@@ -202,7 +221,6 @@ class _NumberField extends StatelessWidget {
   final int to;
   final int? value;
   final String Function(int value) textOf;
-  final String? hint;
   final ValueChanged<int> onChanged;
 
   Future<void> _handleTap(BuildContext context) async {
@@ -227,7 +245,6 @@ class _NumberField extends StatelessWidget {
       null => AppLocalizations.of(context).choose,
       final value => textOf(value),
     },
-    hint: hint,
     onTap: () => _handleTap(context),
   );
 }

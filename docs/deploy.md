@@ -198,7 +198,7 @@ Old tars are removed by the maintainer: the existing CI role may not delete them
 | `KUMA_PUSH_URL` | Root-only file on the node | Backup job |
 | Cloudflare DNS token (exists already) | Root-only file on the nginx host | Certificate renewal |
 
-Not secret, set in the container environment: `VEKTOR_HTTP_PORT=3000`, `VEKTOR_LOG_LEVEL=info`, `VEKTOR_TRUSTED_PROXY=<nginx-ip>`, `INFISICAL_API_URL`, `INFISICAL_PROJECT_ID`.
+Not secret, set in the container environment: `VEKTOR_HTTP_PORT=3000`, `VEKTOR_TRUSTED_PROXY=<nginx-ip>`, `INFISICAL_API_URL`, `INFISICAL_PROJECT_ID`.
 
 | Identity | Sign-in | Rights |
 |---|---|---|

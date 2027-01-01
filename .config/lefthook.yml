@@ -5,11 +5,11 @@ pre-commit:
   commands:
     format:
       glob: "*.dart"
-      run: dart format --output=none --set-exit-if-changed .
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart format --output=none --set-exit-if-changed .
 
     analyze:
       glob: "*.{dart,yaml,lock}"
-      run: dart analyze --fatal-infos
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE dart analyze --fatal-infos
 
     code-rules:
       glob: "*.{dart,yaml,lock}"

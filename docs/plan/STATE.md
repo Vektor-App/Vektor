@@ -3,7 +3,7 @@
 **Docs language:** en
 **Phases:** spec ✅ · architecture ✅ · ui ✅ · deploy ✅ · implementation plan ✅   (⬜ not started, ⏳ in progress, ✅ closed, ➖ not needed)
 **Current step:** build, see the Build section below
-**Token cap:** 50% of the weekly limit
+**Token cap:** 20% of the weekly limit
 
 ## Decisions
 | Date | Decision | By | Where recorded |

@@ -7,6 +7,7 @@ import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
 import '../history/record_summary.dart';
@@ -194,9 +195,7 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
         firstShared?.record.isSettlement == laterShared.record.isSettlement;
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+      child: CardGroup(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

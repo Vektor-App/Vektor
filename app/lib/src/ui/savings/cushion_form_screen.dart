@@ -7,6 +7,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../feed/feed_builder.dart';
@@ -17,7 +18,6 @@ import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 import '../plan/change_scope.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -185,36 +185,38 @@ class _CushionFormScreenState extends State<CushionFormScreen> {
           onDone: () => closeWith(context, texts.planSaved),
           builder: (errorOf, _) => [
             ?widget.scope?.question,
-            SunBlock(
-              child: AmountField(
-                label: texts.cushionSize,
-                controller: _size,
-                currency: currency,
-                isLarge: true,
-                hint: was == null || was.size == size
-                    ? null
-                    : texts.planWas(moneyText(context, was.size)),
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _handleChange(),
-              ),
+            CardGroup(
+              children: [
+                SunBlock(
+                  child: AmountField(
+                    label: texts.cushionSize,
+                    controller: _size,
+                    currency: currency,
+                    isLarge: true,
+                    hint: was == null || was.size == size
+                        ? null
+                        : texts.planWas(moneyText(context, was.size)),
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => _handleChange(),
+                  ),
+                ),
+                if (hint != null)
+                  WarningBlock(
+                    tone: Tone.info,
+                    title: texts.cushionHint(moneyText(context, hint)),
+                    text: texts.cushionHintText,
+                    actions: [
+                      if (hint != size)
+                        TextButton(
+                          onPressed: () => _handleHint(hint),
+                          child: Text(texts.cushionUse),
+                        ),
+                    ],
+                  ),
+              ],
             ),
-            if (hint != null)
-              WarningBlock(
-                tone: Tone.info,
-                title: texts.cushionHint(moneyText(context, hint)),
-                text: texts.cushionHintText,
-                actions: [
-                  if (hint != size)
-                    TextButton(
-                      onPressed: () => _handleHint(hint),
-                      child: Text(texts.cushionUse),
-                    ),
-                ],
-              ),
             AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenFields,
+              child: CardFields(
                 children: [
                   AmountField(
                     label: texts.potEach,

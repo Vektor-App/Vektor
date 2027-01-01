@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_card.dart';
+import 'card_columns.dart';
 import 'screen_layout.dart';
 import 'theme.dart';
 import 'tone.dart';
@@ -43,10 +44,13 @@ class EmptyState extends StatelessWidget {
               ),
             ),
           WholeWords(title, style: textTheme.titleLarge!),
-          Text(
-            text,
-            style: textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+          AtMost(
+            width: AtMost.line,
+            child: Text(
+              text,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           if (action case (:final label, :final onPressed))

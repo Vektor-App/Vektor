@@ -8,6 +8,7 @@ import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../empty_state.dart';
 import '../entry.dart';
 import '../feed/can_spend.dart';
@@ -15,7 +16,6 @@ import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
 import '../plan/plan_item_name.dart';
-import '../read_whole.dart';
 import '../reserve/reserve_screen.dart';
 import '../screen_layout.dart';
 import '../section.dart';
@@ -30,10 +30,6 @@ import 'pot_screen.dart';
 import 'rule_text.dart';
 import 'rules_screen.dart';
 import 'savings_text.dart';
-
-/// Two columns: each is at least as wide as a phone.
-const _twoColumnsFrom =
-    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
 /// The emergency cushion, the savings pots and the contingency reserve (UC-6).
 class SavingsSection extends StatelessWidget {
@@ -106,22 +102,26 @@ class SavingsSection extends StatelessWidget {
           currency: currency,
           timeZone: timeZone,
         ),
-      if (views.isNotEmpty)
-        _Total(
-          views: views,
-          reserve: reserve,
-          accounts: accounts,
-          currency: currency,
-        ),
-      for (final warning in feed?.warnings ?? const <Warning>[])
-        if (warning is SetAsideMoreThanBalance)
-          AboveBalanceBlock(
-            data: data,
-            currency: currency,
-            timeZone: timeZone,
-            warning: warning,
-            accounts: accounts,
-          ),
+      CardGroup(
+        children: [
+          if (views.isNotEmpty)
+            _Total(
+              views: views,
+              reserve: reserve,
+              accounts: accounts,
+              currency: currency,
+            ),
+          for (final warning in feed?.warnings ?? const <Warning>[])
+            if (warning is SetAsideMoreThanBalance)
+              AboveBalanceBlock(
+                data: data,
+                currency: currency,
+                timeZone: timeZone,
+                warning: warning,
+                accounts: accounts,
+              ),
+        ],
+      ),
       if (!hasAccount)
         EmptyState(
           title: texts.savingsNoAccount,
@@ -230,27 +230,13 @@ class SavingsSection extends StatelessWidget {
       ],
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          constraints.maxWidth < _twoColumnsFrom || pots.isEmpty
-          ? Section(
-              title: texts.savings,
-              child: _Blocks([...start, ...pots, ...end]),
-            )
-          : Section(
-              title: texts.savings,
-              maxWidth: _twoColumnsFrom,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpace.cardPadding,
-                children: [
-                  Expanded(
-                    child: ReadWhole(child: _Blocks([...start, ...end])),
-                  ),
-                  Expanded(child: ReadWhole(child: _Blocks(pots))),
-                ],
-              ),
-            ),
+    return Section(
+      title: texts.savings,
+      children: [
+        ...start,
+        ...pots,
+        if (end.isNotEmpty) CardGroup(children: end),
+      ],
     );
   }
 }
@@ -317,17 +303,4 @@ class _Total extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Blocks extends StatelessWidget {
-  const _Blocks(this.children);
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.betweenCards,
-    children: children,
-  );
 }

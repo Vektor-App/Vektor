@@ -9,6 +9,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import '../../support/savings.dart';
 import '../plan/plan_support.dart' show choose, payloadOf, type;
@@ -189,6 +190,11 @@ void main() {
     await choose(app, 'From account, if you like', 'Card');
 
     expect(find.text('There is a similar rule'), findsOneWidget);
+    await expectTogether(
+      tester,
+      'There is a similar rule',
+      'From account, if you like',
+    );
     expect(
       find.text(
         'From any account to Pillow, for Emergency cushion. When both fit, the '

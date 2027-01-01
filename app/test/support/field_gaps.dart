@@ -1,12 +1,13 @@
-import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'dart:math';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/chip_field.dart';
 import 'package:vektor_app/src/ui/labeled_field.dart';
 
-/// Between the fields that follow each other in a card. Those side by side have
-/// none.
+/// Above each field of a card, from the lowest of the fields before it. Those
+/// side by side have none.
 List<({String label, double gap})> fieldGaps(WidgetTester tester) {
   final gaps = <({String label, double gap})>[];
 
@@ -17,23 +18,24 @@ List<({String label, double gap})> fieldGaps(WidgetTester tester) {
         (widget) => widget is LabeledField || widget is ChipField,
       ),
     );
-    double? bottom;
+    final bottoms = <double>[];
 
     for (final element in fields.evaluate()) {
       final box = element.renderObject! as RenderBox;
       final rect = box.localToGlobal(Offset.zero) & box.size;
+      final above = bottoms.where((bottom) => bottom < rect.top + 0.01);
 
-      if (bottom != null && rect.top >= bottom - precisionErrorTolerance) {
+      if (above.isNotEmpty) {
         gaps.add((
           label: switch (element.widget) {
             LabeledField(:final label) || ChipField(:final label) => label,
             _ => '',
           },
-          gap: rect.top - bottom,
+          gap: rect.top - above.reduce(max),
         ));
       }
 
-      bottom = rect.bottom;
+      bottoms.add(rect.bottom);
     }
   }
 

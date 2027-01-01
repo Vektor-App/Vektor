@@ -318,7 +318,7 @@ void main() {
 
   testApp(
     'AC-143: what was not sent, the number, what was sent and reviewed, in '
-    'one column and in two',
+    'one column and in several',
     (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);
       app.server
@@ -332,34 +332,39 @@ void main() {
       );
       await app.waitFor(find.text('40 records sent'));
 
-      final left = [
+      final blocks = [
         find.textContaining('Not sent: the account'),
         find.byType(CanSpendBlock),
         find.text('40 records sent'),
         find.text('Already reviewed on another device'),
+        find.byType(ForecastChart),
+        find.byType(PayoutRoad),
       ];
-      final forecast = [find.byType(ForecastChart), find.byType(PayoutRoad)];
-      void expectOrder(List<Finder> blocks) {
+
+      /// Each is under the one before it, or in a column after it. Gives how
+      /// many columns there are.
+      int expectOrder() {
+        var columns = 1;
         for (var i = 1; i < blocks.length; i++) {
+          final before = tester.getRect(blocks[i - 1]);
+          final block = tester.getRect(blocks[i]);
+          final isNext = block.left >= before.right;
+          if (isNext) columns++;
           expect(
-            tester.getRect(blocks[i]).top,
-            greaterThanOrEqualTo(tester.getRect(blocks[i - 1]).bottom),
+            isNext || block.top >= before.bottom,
+            isTrue,
             reason: '${blocks[i]}',
           );
         }
+
+        return columns;
       }
 
-      expectOrder([...left, ...forecast]);
+      expect(expectOrder(), 1);
 
       tester.view.physicalSize = const Size(1440, 900);
       await tester.pumpAndSettle();
-      expectOrder(left);
-      expectOrder(forecast);
-      final chart = tester.getRect(forecast.first);
-      for (final block in left) {
-        expect(tester.getRect(block).right, lessThan(chart.left));
-      }
-      expect(chart.top, lessThan(tester.getRect(left[1]).top));
+      expect(expectOrder(), greaterThan(1));
     },
   );
 

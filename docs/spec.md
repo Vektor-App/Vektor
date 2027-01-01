@@ -20,7 +20,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
 | Actor | Who | What they want |
 |---|---|---|
 | User | The account owner on the server: a person with irregular income. One server can have several independent users | See the future by payouts, understand how much can be spent now, save without a "new plan every month", not record every expense |
-| Joint payer | Another user of the same server, with their own account and the same primary currency, with whom the user has shared expenses. There can be several joint payers, each with their own ledger | See the shared balance and shares, not count one expense twice |
+| Joint payer | Another user of the same server, with their own account, with whom the user has shared expenses. Both have the currency of their ledger as their primary or second one; their primary currencies can differ. There can be several joint payers, each with their own ledger | See the shared balance and shares, not count one expense twice |
 | Counterparty | A person outside the app with whom the user has debts or loans. Does not log in, exists only as a record in the user's data | — (an actor only in the data) |
 | Server administrator | The one who deployed the server for themselves (often the user themselves). Works only through console commands on the server. There is no administrator role in the app | Start the server, create accounts and reset passwords without seeing users' financial data |
 | Banking app | An external system on the user's phone (Android) | Sends notifications about transactions, which the client reads |
@@ -135,6 +135,9 @@ How we will know it worked (checked manually by the user after 3 periods of real
   6. On Android, connecting bank notifications is offered (UC-12). The step can be skipped.
 - **Alternative / error:**
   - The user interrupts setup — what was entered is saved, and on the next sign-in they continue from the same step.
+  - **Changing a currency later**, in the settings. The primary and the second one are always different. A new currency needs its own large-transaction threshold at the same time. When a currency is fixed, the settings say why.
+     - The primary one can be changed only while there is no account (an archived one counts), nothing in the plan (what was deleted counts), no debt record and no link with a joint payer, active or broken. An invitation that waits does not fix it.
+     - The second one can be changed only while its module is on, there is no account in it (an archived one counts) and no active link whose ledger is in it. A broken link and an invitation that waits do not fix it (UC-22, UC-23).
   - No accounts at all — the feed shows the empty state "add an account and the current balance" with a single button.
   - No income (UC-3 not completed) — the feed shows current balances and "can spend", and instead of future payouts — "set up payouts to see the forecast".
 - **Result:** there are accounts with balances and entry times, the feed opens. From the completion of setup the initial period runs (General rules, "Initial period").
@@ -147,6 +150,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - The expected payout date is this day of the month without a shift for weekends. The actual date is refined at confirmation (UC-9).
      - A change of the payout day applies from the payout after the next one: the next expected payout keeps its date. The first schedule (when there was none) applies at once.
      - If the month has no such day (the 31st), the expected date is the last day of the month.
+     - The day is chosen in a grid of the numbers 1–31, 7 in a row, in a panel over the form. One tap chooses the day and closes the panel. The numbers have no days of the week: the day repeats every month. For the 29th, 30th and 31st the form says what happens in a short month.
   2. Sets the expected income per payout with two values: usual and cautious. Each value is either an amount or "rate × hours" (example: 20 c.u. × 120 h = 2,400 c.u.; cautious 20 × 90 = 1,800). "Rate × hours" is rounded to the cent, half to even.
   3. Each value takes effect from a date. Changes can be set in advance: "from the 1st of next quarter — 1,500 / 1,000", "from date X — 0 (the contract ended)".
   4. Each change of expected income is a plan version (UC-10).
@@ -161,17 +165,19 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Actor:** user.
 - **Trigger:** setup or a new regular payment appearing (rent, communications, a subscription).
 - **Main flow:**
-  1. Creates a payment: name, amount, frequency (every period / once every N periods / once a year / specific dates), day or date, account, validity "from … to …" (optional).
+  1. Creates a payment: name, amount, frequency (every period / once every N periods / once a year / specific dates), day or date, account, validity "from … to …" (optional). The day of the month is chosen in the same grid as the payout day (UC-3, step 1); for a payment once a year the grid has as many days as the chosen month (29 for February), and 31 until a month is chosen. When another month is chosen and it does not have the chosen day, the day becomes the last one of that month. In a month without the day of the payment the payment is due on the last day of the month, like a payout. Specific dates are chosen in a calendar.
   2. The payment falls into every period its date belongs to (General rules, "Belonging to a period"), and into the forecast of future payouts.
   3. In the current period the user marks the payment as paid. Or the app suggests a matching transaction as the payment, and the user confirms it with one action. A matching transaction is an expense from the same account, with an amount that differs from the planned payment amount by no more than 5% of the plan amount, and a date within ± 3 days of the payment date. Without confirmation the payment stays unpaid.
   4. A payment can be skipped in the current period (a one-off deviation, UC-10): it is marked "skipped" and is no longer counted in this period. While this period is current, the user can bring the payment back: it is unpaid and counted again.
   5. **Everyday spending per period** is one amount set by the user (food, transport and other small things). It is part of the allocation plan (UC-9) and of the forecast of every future payout (UC-7).
      - Next to it is a hint: the average actual everyday spending over the last 6 closed periods, rounded to the cent (half to even). The initial period is not part of the hint and does not count as a closed period for it. The hint changes nothing by itself: accepting it is a plan version (UC-10).
   6. **Actual everyday spending of a period** is calculated across everyday accounts in the primary currency:
-     - formula: balance at the start of the period + labelled inflows − balance at the end of the period − labelled outflows + my shares in shared expenses paid by a joint payer;
+     - formula: balance at the start of the period + labelled inflows − balance at the end of the period − labelled outflows + my shares in shared expenses paid by a joint payer, only from ledgers in my primary currency;
      - the balance at the start of the period is the calculated balance (the general rule "Account balance") at the start of the actual date of the payout that opened the period, before its credit. For the initial period — the balances entered during setup (General rules, "Initial period"). The balance at the end is the same at the start of the actual date of the next payout (for the current period — the current balance). The payout itself is among the labelled inflows;
      - labelled inflows — everything reviewed as a payout, other income, a transfer from own account, an exchange from the second currency, receiving on a debt, a received settlement;
-     - labelled outflows — large expenses, payments of mandatory payments, expenses for events, transfers to own accounts (including to savings pots and the emergency cushion), an exchange into the second currency, lending on a debt, a sent settlement, a joint payer's share in a shared expense that I paid from an everyday account in the primary currency;
+     - labelled outflows — large expenses, payments of mandatory payments, expenses for events, transfers to own accounts (including to savings pots and the emergency cushion), an exchange into the second currency, lending on a debt, a sent settlement, a joint payer's share in a shared expense that I paid from an everyday account in the primary currency or with "No account" (UC-23, step 7);
+     - nothing of a ledger in my second currency is in this formula: neither my share nor the joint payer's, neither an expense nor a settlement (UC-23);
+     - a shared expense that I paid, or a settlement, "from an account in another currency" (UC-23, step 7) is not in this formula either, neither my share nor the joint payer's: no money left or came to my accounts in the primary currency;
      - the joint payer's share is at most the transaction it was paid with, also when the record has a larger amount: my own share is never below 0;
      - a share is counted by the day of the transaction it was paid with; without a transaction in the app, or when the joint payer paid, by the day of the record;
      - unlabelled small inflows (refunds, cashback) reduce everyday spending;
@@ -260,6 +266,8 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - the number of items in the "review" queue;
      - warnings: notification silence, "not on track", duplicates, "set aside more than is there", undeposited contributions.
   2. Below — 12 future payouts, k = 1…12. Period k runs from payout k to payout k+1.
+     - The chart always shows all 12.
+     - The list shows the 3 nearest ones and, when it is further away, the first payout with a shortfall. The rest are folded under "Show all 12"; one tap shows them, another one folds them again. All 12 are available, and folding changes no number. The shortfall is that of the main forecast, also while a scenario is turned on (step 5).
   3. **Free balance after payout k** (Fₖ) is calculated separately for the usual and the cautious variant:
      - F₀ = "can spend until payout" (UC-8) − the unspent part of the current period's everyday spending. Unspent part = the period's everyday spending plan − actual everyday spending since the start of the period (UC-4), not below 0;
      - Fₖ = Fₖ₋₁ + expected income of payout k + expected debt repayments to me dated in period k − (mandatory payments, yearly events, the "for people and the unexpected" line, everyday spending, contributions to savings pots and the emergency cushion of period k) − my debts with a repayment date in period k;
@@ -267,7 +275,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - contributions of period k simultaneously increase the forecast accumulated amount of savings pots and the cushion, and forecast dates are calculated from it.
   4. For each payout the following are visible:
      - expected income as a corridor "cautious ↔ usual";
-     - deductions by group;
+     - deductions by group; the group of contributions is called "Contributions to savings pots and the cushion";
      - Fₖ in both variants;
      - marks: "savings pot X reached", "cushion full", "short by N c.u." (if Fₖ < 0 in the cautious or the usual variant). In the list of payouts the first shortfall carries the mark; later negative payouts show the negative number, and the mark is on the payout's own page.
   5. If the what-if module is enabled, one or several scenarios can be turned on (UC-19). They are shown over the main forecast as a separate layer.
@@ -580,21 +588,30 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Actor:** user, joint payer.
 - **Trigger:** the user wants to keep shared expenses with another user of the same server.
 - **Main flow:**
-  1. The user sends an invitation by the joint payer's login on the same server.
-  2. The joint payer sees the invitation, also with the module off, and accepts or declines.
-  3. After acceptance the pair gets its own shared expense ledger and a shared balance in their common primary currency. Each other's remaining data is not visible.
+  1. The user sends an invitation by the joint payer's login on the same server and chooses the currency of the ledger among their own: the primary one (chosen beforehand) or the second one, when its module is on. With only one currency there is nothing to choose, the form only names it.
+     - The server checks that the joint payer has this currency too, as the primary or the second one. The primary currencies of the two do not have to be the same.
+  2. The joint payer sees the invitation, also with the module "Shared expenses" off, and accepts or declines it; with the module off they can answer only after turning it on. The currency of the ledger is named before the answer. When it is their second one, the app says before the answer what this means (UC-23, step 7).
+  3. At the acceptance the currency is checked again for both. After it the pair gets its own shared expense ledger and a shared balance in this currency. Each other's remaining data is not shown, neither their other currencies nor whether the currency of the ledger is their primary or second one.
+     - One pair has one ledger in one currency. It does not change after the acceptance; for another currency the link is broken and a new one is made, with a new ledger.
+     - Links that existed before this rule keep their currency. An invitation that was waiting then is in the primary currency of the one who sent it.
   4. A user can have several links with different joint payers. Each pair has a separate ledger and balance. A member of one pair does not see the partner's ledgers of other pairs.
 - **Alternative / error:**
   - No links yet — "no joint payers yet" with the action "invite". A received invitation is shown above it.
   - Login not found — "user not found".
   - An invitation to oneself or to someone with whom there is already a link — rejected with a message, the invitation is not created.
-  - The accounts' primary currencies differ — the invitation is rejected with the message "you can only link with a person whose main currency is the same as yours". One who tries to accept such an invitation is told to decline it, and that the main currency can be changed only while there is nothing in the app yet.
+  - The joint payer does not have the currency of the ledger — the invitation is rejected with the message "this person does not have <currency> in the app: choose another currency, or ask them to add it", and no invitation is created. When the one who invites has only one currency, the message is "this person does not have <currency> in the app: ask them to add it". It names no currency of the other one.
+     - Accepted risk: by inviting in one currency after another the sender can find out which currencies the other one has. The number of tries is not limited: a server has 1–10 users, and the administrator creates them (UC-27).
+  - The currency is the joint payer's second one and their module "Second currency" is off — the invitation is created. To accept it they have to turn that module on too (UC-24), the app says so; they can decline without it.
+  - The one who sent the invitation has turned "Second currency" off since, and the ledger is in their second one — the other one can still accept. The ledger is hidden from the sender until the module is on again (UC-24).
+  - At the acceptance one of the two does not have the currency any more — nothing is accepted. The one who answers is told whether it is missing with them (then it can be added as the second one) or that the other one cannot keep the ledger in it any more, and that the invitation can be declined.
+  - The user wants another second currency while an active link has its ledger in the present one — it is not possible, the settings say why. After the link is broken it is (UC-2).
   - The other one has already sent an invitation to the user — the user is told to answer it, nothing is accepted by itself.
-  - The invitation declined — the sender sees "declined" and can invite again.
+  - The invitation declined — the sender sees "declined" and can invite again. "Invite again" keeps the currency of the declined invitation; another one is chosen in the form of a new invitation.
   - The joint payer has the module off — the invitation waits. They see who invites them and that the module has to be on to answer (UC-24); the answer itself is given after turning it on. The form of the invitation says so.
-  - An invitation that was sent cannot be taken back.
-  - Another device of the invited one was first: the same answer changes nothing, another one says that the invitation does not wait any more.
-  - Breaking the link by either side — new shared expenses in this pair are impossible, the history and final balance stay visible to both, read-only. The two can be linked again, with a new ledger.
+  - An invitation that was sent cannot be taken back, but its currency can be changed while it waits: the user invites the same person again in another currency. There is still one invitation, now in the new currency. In the same currency nothing changes.
+  - The joint payer answers an invitation whose currency has changed since they saw it — the answer, "accept" or "decline", is not taken, and the app says that the invitation has changed and has to be looked at again. The same when the link is active already, in another currency than the one that was answered.
+  - Another device of the invited one was first: the same answer to the same currency changes nothing, another one says that the invitation does not wait any more.
+  - Breaking the link by either side — new shared expenses in this pair are impossible, the history and final balance stay visible to both, read-only, in the currency of the ledger. This stays so for a user who has another second currency by now. The two can be linked again, with a new ledger.
 - **Result:** two accounts are linked only by the shared ledger of this pair.
 
 ### UC-23. Shared expenses: recording and settlement (module)
@@ -603,8 +620,8 @@ How we will know it worked (checked manually by the user after 3 periods of real
 - **Main flow:**
   1. The payer records a shared expense (from "review" or manually), choosing the pair: amount, date, who paid, "what for" (optional, visible to both), shares (by default equal, can be in percent or amounts). Equal and percent shares are calculated for the one who did not pay, rounded to the cent half to even; the payer's share is the rest, so a remaining cent goes to the payer.
   2. How the expense is counted:
-     - for the payer it is a real outflow of money — the whole amount: it reduces their balance and "can spend";
-     - each of the pair's spending is counted as only their share, it is part of their actual everyday spending of the period (UC-4);
+     - for the payer it is a real outflow of money — the whole amount: when it has an own transaction, it reduces their balance and "can spend" (for a ledger in the second currency only the balance, step 7);
+     - each of the pair's spending is counted as only their share, it is part of their actual everyday spending of the period (UC-4). Exceptions: a ledger in the second currency and a payment from an account in another currency (step 7);
      - the other's share is not an expense or income of the payer, but a claim in the pair's shared balance: the other owes it to the payer;
      - one expense is counted once.
      - My share of what the joint payer paid lowers no balance of mine, so it does not change "can spend"; it does when we settle.
@@ -612,11 +629,18 @@ How we will know it worked (checked manually by the user after 3 periods of real
   4. The pair's shared balance shows who owes whom how much. It is not part of "can spend" and the forecast.
   5. Settlement: a transfer between them is recorded as "settlement" and reduces the balance. For each, the transfer in their records is neither an expense nor income, but a settlement. When the other one has recorded it first, I say of my own transaction that it is this settlement, instead of recording it again; the same for a shared expense of mine that the other one has recorded. The amounts may differ, for example by a fee: the record stays as it is. The same goes for a record that I have made without a transaction, when the bank tells of the money later. Only records that have no other transaction of mine and go in the same direction are offered. A record follows my transaction only when I have made it of that transaction: one that was linked later stays as it is when the transaction is edited or deleted.
   6. The pair's default shares (equal or in percent) are set on the ledger's page by either of the two. Shares remembered at the moment of the expense do not change later when the default shares change.
+  7. **Currency.** All amounts of a ledger are in its currency: expenses, shares, settlements and the balance. Nothing is converted by rate.
+     - A record can be linked only to an own transaction on an account in the currency of the ledger. What was paid from an account in another currency, or came to one, is recorded in the ledger without a transaction, with the amount in the currency of the ledger that the user enters; the own transaction stays what it was.
+     - For this the form has the choice "From an account in another currency" beside "No account", for an expense that the user paid and for a settlement, while the user has two currencies. Only the user sees this choice: for the joint payer the record looks and counts like any other. It can be made and taken back in the edit of a record without an own transaction, also of one that the joint payer has recorded. While it is there, the record is not offered for an own transaction (step 5).
+     - In a ledger in the user's primary currency a record with this choice does not change the user's everyday spending at all, neither by the own share nor by the joint payer's, and a settlement is not spending either: no money left or came to an account in the primary currency. The shared balance counts it as usual. Example: the user pays 100 this way, shares 50/50 — the user's everyday spending does not change, the joint payer owes 50; a settlement of 50 with the same choice closes the debt, and the everyday spending does not change again.
+     - "No account" stays as it was: for cash and the like. The everyday spending becomes smaller by the joint payer's share, and a settlement counts with its whole amount.
+     - For the one whose primary currency it is, everything else is counted as in step 2.
+     - For the one whose second currency it is, the ledger changes only the balances of their accounts in this currency. Neither the own share nor the joint payer's is part of the everyday spending, the forecast or "can spend". The app says so before the invitation is sent or accepted, and in the ledger.
 - **Alternative / error:**
   - A pair with no records yet — "no shared expenses yet", balance 0.
   - The sum of shares does not equal the expense amount — saving is impossible.
   - Editing or deleting a record — allowed to either of the pair. Every edit is saved in the record's history: who, when, "was → became". Both see the history. A deleted record stays in the ledger marked "deleted" and is not counted.
-  - Editing or deleting a record from the ledger does not change the amount of the transaction linked to it. After deletion the transaction stays and loses its assignment: one at or above the large-transaction threshold returns to the "review" queue, a smaller one is everyday spending. The same holds for a debt record deleted from the counterparty's page (UC-20).
+  - Editing or deleting a record from the ledger does not change the amount of the transaction linked to it. After deletion the transaction stays and loses its assignment: one at or above the large-transaction threshold returns to the "review" queue, a smaller one is everyday spending. For a transaction on an account in the second currency the threshold is the one of this currency (UC-2), and "everyday" is only its name there: it is in no everyday spending of a period (UC-21). The same holds for a debt record deleted from the counterparty's page (UC-20).
   - The other one deletes the record, or corrects who paid, of my transaction: nobody but me changes my transactions, so mine loses its assignment by the same rule when my app synchronizes next.
   - The joint payer records, edits or deletes something with a day in my closed period — the period, its snapshot, the reserve, "can spend" and the current period stay as they are. Only the hint of UC-4 follows, it is computed when it is shown.
   - Both edit a record at once — the last value of each field counts, both edits are in the history. An edit of a record that the other one has just deleted is refused.
@@ -636,6 +660,7 @@ How we will know it worked (checked manually by the user after 3 periods of real
   - Turning off "Shared expenses" when links exist — the links are kept, joint payers continue to see the shared ledgers and can add records. The user will see them when turning it on. Until then an own transaction that is a shared expense is still counted with the own share alone, and the shares of what the joint payer paid are not counted. It can be corrected and deleted, with its record; what it was for can be changed after the module is on again.
   - An invitation comes while "Shared expenses" is off — it is not hidden: "More" has a counter and says to turn the module on, and the settings say beside the switch who invites and that the module has to be turned on to answer. When it is on, the settings have "Answer", which opens the joint payers.
   - Turning off "Second currency" — second-currency accounts are hidden, their notifications continue to be recorded.
+  - Turning off "Second currency" when a shared ledger is in the present second currency — the ledger is hidden too, active or read-only: the joint payers' screen shows the link without amounts and says that the module has to be turned on to see it. An active link can be broken there without turning the module on. Until then the link stays, the joint payer notices nothing and can add records, which the user sees after turning the module on. A read-only ledger in a currency that the user does not have any more does not depend on this module and stays visible. No number in the primary currency changes, because the ledger was in none. The own transactions of the ledger keep their purpose.
 - **Result:** the interface contains only what this user needs.
 
 ### UC-25. Archive, deletion, editing transactions, data export
@@ -686,7 +711,8 @@ How we will know it worked (checked manually by the user after 3 periods of real
      - The user deletes their account by entering the password again and confirming. Export is offered before deletion.
      - All the account's data is deleted from the server, including its sign-in log entries; all its sessions are terminated.
      - Server backups keep a copy for up to 15 days. This is stated before confirmation.
-     - Shared ledgers remain with the joint payers, read-only, the author of the records is shown as "deleted account".
+     - Shared ledgers remain with the joint payers, read-only, the author of the records is shown as "deleted account". The links count as broken, so they do not fix the joint payer's second currency (UC-2).
+     - Invitations that the user has sent or received disappear, also for the other one.
 - **Alternative / error:**
   - Deletion by mistake — an archived account, savings pot or counterparty can be restored, deleting a transaction is confirmed. Money moved out of a savings pot when it was archived does not return with it.
   - Account deletion is irreversible, this is stated before confirmation.
@@ -729,8 +755,9 @@ Business entities in the user's terms. Everything belongs to one account unless 
 
 | Entity | Fields (business) | Relations | Source | How many | Sensitivity |
 |---|---|---|---|---|---|
-| Account | login, password (temporary or permanent), language (English / Russian / Ukrainian), primary currency, time zone, large-transaction threshold (primary currency; second — if the module is enabled), enabled modules, last sign-in date | — | administrator console, UC-2 | 1–10 per server | login and password — secret |
+| Account | login, password (temporary or permanent), language (English / Russian / Ukrainian), primary currency, second currency (once it is chosen; kept while its module is off), time zone, large-transaction threshold (one for each currency), enabled modules, last sign-in date | — | administrator console, UC-2 | 1–10 per server | login and password — secret |
 | Device session | device (a stable identifier created when the app is installed; the device name is only for display — names can repeat and change), time of last request | account | UC-1 | 1–5 | — |
+| Settings of the device | mode (as in the system / light / dark), palette, "Icon follows the theme" (Android and web). **Stored only on the device**, stay after a sign-out | — | settings (section 6, "Theme") | 1 per device | — |
 | Account (bank) | name, type (everyday / savings), currency (primary / second), status (active / archived) | account | UC-2 | 2–10 | financial |
 | Balance snapshot | value, kind (available / posted), source (notification / statement / manual), moment | account, transaction (if it arrived in the same notification) | UC-12, UC-15, UC-16 | tens per month | financial |
 | Transaction | amount, sign, date (and time, if known), account, kind (everyday / large), assignment (UC-14), status (hold / posted / cancelled), source, links to merged sources, original statement line, edit history "was → became" | account; when assigned — savings pot, emergency cushion, reserve, event, payment, counterparty, shared expense, exchange, payout | UC-12, UC-15, UC-16 | 50–300 per month | financial; merchants |
@@ -761,9 +788,9 @@ Business entities in the user's terms. Everything belongs to one account unless 
 | Counterparty | name or nickname, balance, status | debt records | UC-20 | 1–10 | third parties' personal data (name) |
 | Debt record | kind (lent / borrowed / given back to me / given back by me), amount, date, expected repayment date | counterparty, transaction | UC-20 | units per month | financial |
 | Exchange | debit account and amount, credit account and amount, rate at the moment of the exchange, date, transactions of both sides | two accounts | UC-21 | units per month | financial |
-| Account link (pair) | two accounts, shared primary currency, status (invitation / active / broken), default shares | — | UC-22 | 0–5 per user | shared by two accounts |
-| Shared expense | amount, date, who paid, "what for" (optional), shares at the moment of the expense, edit history (who, when, was → became) | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair |
-| Settlement | amount, date, who to whom | pair, transactions | UC-23 | units per month | visible to both in the pair |
+| Account link (pair) | two accounts, currency of the ledger (the primary or second one of each at the acceptance, fixed from then on), status (invitation / active / broken), default shares | — | UC-22 | 0–5 per user | shared by two accounts |
+| Shared expense | amount, date, who paid, "what for" (optional), shares at the moment of the expense, edit history (who, when, was → became); the payer's own mark "from an account in another currency" | pair, payer's transaction | UC-23 | tens per month | visible to both in the pair, except the mark and the transaction |
+| Settlement | amount, date, who to whom; the same mark, for each of the two their own | pair, transactions | UC-23 | units per month | visible to both in the pair, except the marks and the transactions |
 
 Personal and sensitive: all financial data, notification texts, reasons for withdrawals and revisions, counterparty names.
 
@@ -789,7 +816,9 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 
 ## 6. Non-functional requirements
 
-- **Platforms:** Android (all functions, including auto-entry), iOS (without auto-entry: manual entry and import), desktop — macOS and Linux, web. On all of them except auto-entry the functions are the same.
+- **Platforms:** Android on 64-bit ARM phones (arm64-v8a; all functions, including auto-entry), iOS (without auto-entry: manual entry and import), desktop — macOS and Linux, web. On all of them except auto-entry and the icon that follows the theme (below) the functions are the same.
+- **Size of the APK:** the released file has the code for arm64-v8a only and is not larger than 40 MB, that is 40,000,000 bytes (about 34 MB expected). Check: AC-212.
+- **Window width:** on a wide window every screen uses the whole width, in up to 4 columns of cards, and no screen is cut to the height of a phone. The order of reading and of the keyboard is the same as on a phone, and a screen scrolls as a whole. The only exception to these two is the editor of a statement template: what is recognized and the page of the file stay in sight beside the fields, and are read after them. Widths and rules: `docs/ui.md`. Check: AC-207.
 - **Load:** up to 10 accounts per server, up to 300 transactions and 300 notifications per month per account, history of years. Check: manual check M-2 on the reference phone with a 5-year account (feed below).
 - **Latency:**
   - notification → updated balance and "can spend" on this device — no longer than 5 s. Check: AC-16 (automated on the Android emulator in CI) and M-2 on the reference phone;
@@ -799,7 +828,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - **Retention and time limits** (90 days for notification texts and the sign-in log, 72 hours, 15 minutes, 90 days of idle session, 30 days offline) — check: AC-166, AC-167, AC-175.
 - **Availability:** the server is a home server, there are no uptime guarantees. Without the server the client remains usable for viewing, auto-entry and manual entry (UC-26).
 - **Privacy:**
-  - account data is isolated, except the shared expense ledgers within each pair;
+  - account data is isolated, except the shared expense ledgers within each pair and the answer to an invitation, from which the sender can learn whether the other one has a currency (UC-22);
   - parsing of notifications and statements is on the device;
   - original notification texts and statement files are not sent to the server;
   - client ↔ server communication only over an encrypted channel;
@@ -811,14 +840,20 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
   - the administrator manages only accounts from the console and does not see financial data;
   - the public repository contains no user data and no real examples of notifications and statements — only made-up ones.
 - **Interface languages:** English, Russian and Ukrainian. The language is chosen per account and is the same on all of the user's devices; changed in settings.
-- **Theme:** as in the system (by default), light or dark. The theme is chosen per device in settings, works without a connection and stays after a sign-out.
+- **Theme:** two separate choices in settings, both per device, both work without a connection and stay after a sign-out. Check: AC-208.
+  - Mode: as in the system (by default), light or dark.
+  - Palette: Warm road (by default), Sea, Forest or Graphite. Each has a light and a dark variant and keeps the contrast rule of `docs/ui.md` (text at least 4.5, icons and focus rings at least 3). Check: AC-209.
+- **Icon of the app:** a separate switch "Icon follows the theme", off by default: the icon is then that of Warm road. With the switch on, the icon has the colours of the chosen palette; light and dark have the same icon. The choice is per device, like the palette. Check: AC-210, AC-211.
+  - Android: the icon of the app changes not at the tap, but when the user leaves the app or the screen is locked. The app closes then, and what was typed and not saved is lost; its shortcut on the home screen may disappear or move. A text beside the switch says all this beforehand. Before Android 13 two icons can be seen for a moment while the change is made.
+  - Web: the icon of the browser tab changes at once. The icon of an installed web version does not change.
+  - macOS, Linux and iOS: there is no switch, the icon is always that of Warm road.
 - **Budget for external APIs:** 0.
 - **Money precision:** amounts are stored and calculated without rounding loss (to the cent). Rounding only on display and where a formula states it. Check: AC-146, AC-159, AC-160, AC-192, AC-193.
 
 ## 7. Constraints
 
 - **Stack (confirmed by the user):** client — Flutter (Android, iOS, desktop, web); own server deployed in the user's home environment (homelab). Server administration — console commands only.
-- **Android distribution:** APK from the releases of the public repository, without Google Play and F-Droid. Consequences described in onboarding:
+- **Android distribution:** APK from the releases of the public repository, without Google Play and F-Droid. One file, for arm64-v8a only: it cannot be installed on a 32-bit phone or an x86 device, there the web version remains. Consequences described in onboarding:
   - Android 13+ requires the "Allow restricted settings" step before granting notification access;
   - from 2027, certified devices require developer registration (free "limited distribution" — up to 50 devices). This is a step of the project author outside the app.
 - **iOS:** the platform does not allow reading other apps' notifications, so there is no auto-entry. The iOS app is not in the releases: the project author builds it by hand from a Mac for their own device; others use the web version.
@@ -872,8 +907,8 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 **Income, plan, forecast**
 - AC-6 (UC-3): with usual income 2,400 and cautious 1,800 from date D, every future payout from date D shows the corridor 1,800–2,400. An attempt to save cautious 2,500 with usual 2,400 is rejected with a message.
 - AC-76 (UC-3, UC-10): the current period was opened by the payout of January 15. Today is February 17, the February 15 payout is not confirmed (delayed). Changing expected income with effective date February 1 changes the expected amounts of the delayed February 15 payout and all following ones; the snapshot of the January 15 payout (expected amounts at the moment of confirmation) does not change. The same change with effective date January 5 is rejected with the message "closed periods are not rewritten".
-- AC-7 (UC-3, UC-7): if income 0 is set from date X, the feed shows 0 on payouts after X and marks the first payout where Fₖ in the cautious variant is below zero with the label "short by N".
-- AC-8 (UC-7): the feed shows 12 future payouts. For each, income in two variants, deductions by group (mandatory, events, "for people and the unexpected", everyday, contributions) and Fₖ in two variants are visible.
+- AC-7 (UC-3, UC-7): if income 0 is set from date X, the feed shows 0 on payouts after X (all of them are seen after "Show all 12") and marks the first payout where Fₖ in the cautious variant is below zero with the label "short by N".
+- AC-8 (UC-7): 12 future payouts are available in the feed: the chart shows all of them, the list shows some at once and all 12 after "Show all 12" (which ones: AC-203). For each, income in two variants, deductions by group (mandatory, events, "for people and the unexpected", everyday, contributions to savings pots and the cushion) and Fₖ in two variants are visible.
 - AC-9 (UC-7): a large expense of 200 labelled "other large" reduces F₀ and Fₖ of all future payouts by 200 in both variants.
 - AC-77 (UC-7): given "can spend" 400, everyday spending plan 900, actually spent 600 (unspent part 300). Then F₀ = 100. Payout 1: usual income 2,000, deductions 1,800 — F₁ = 300. Payout 2: usual income 2,000, deductions 2,500 — F₂ = −200, on payout 2 "short by 200" is visible.
 - AC-10 (UC-5): a yearly event of 300 falls into the period that contains its date. An event "in month M" without a date — into the period that contains the 1st of month M. Example: payouts on the 15th, the event "December" falls into the period from November 15 to December 14. The event reduces Fₖ of this period by exactly 300 in both variants and does not affect other payouts.
@@ -907,7 +942,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-141 (UC-4, UC-8, UC-9): while the payout of the 15th is delayed, a payment of 200 dated the 16th (in the deductions of payout 1) is marked paid by a transaction −200 from the 16th. After the payout is confirmed the payment in the new period is immediately "paid" and is not subtracted from "can spend", and the −200 transaction is not part of actual everyday spending.
   - Variant: the payment of the 16th is not paid, the payout is confirmed on the 18th. It is not in the old period's closing list; in the new period it is unpaid and is subtracted from "can spend".
   - Early payout variant: the payout was expected on the 15th, confirmed on the 13th, the payment of the 14th is not paid. It is not in the old period's closing list; in the new period it is unpaid.
-- AC-128 (UC-7, UC-8): while the delayed payout is not confirmed, it is first in the feed (k = 1) with the mark "delayed", followed by 11 more future payouts, and F₁ is calculated from its expected income.
+- AC-128 (UC-7, UC-8): while the delayed payout is not confirmed, it is first in the feed (k = 1) with the mark "delayed", followed by 11 more future payouts (after "Show all 12"), and F₁ is calculated from its expected income.
 - AC-131 (UC-8): a yearly event of 300 before the next payout, with an expense of 120 linked to it — 180 is subtracted from "can spend"; with a linked expense of 350 — 0. A payment of 300 marked paid by a transaction −290 is no longer subtracted either as 300 or as 10.
 - AC-56 (UC-8, UC-20): my debt of 150 with a repayment date before the next payout reduces "can spend" by 150. An expected repayment to me of 150 with the same date does not change "can spend", but increases F₁ in the forecast by 150.
 
@@ -1024,7 +1059,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-42 (UC-22): before accepting the invitation B sees not a single record of A. After the link is broken new shared expenses cannot be created, the history is visible to both read-only.
 - AC-65 (UC-22): A has two pairs — with B and with C. An expense in the A–B ledger is not visible to C, and the A–C balance does not change.
 - AC-119 (UC-22): an invitation by a non-existent login shows "user not found", and no invitation is created.
-- AC-104 (UC-22): an invitation to oneself, a repeated invitation to an already linked user, or an invitation to an account with a different primary currency is rejected with a message, and no invitation is created.
+- AC-104 (UC-22): an invitation to oneself, a repeated invitation to an already linked user, or an invitation with a ledger currency that the other one has neither as the primary nor as the second one is rejected with a message, and no invitation is created. Different primary currencies alone are not a reason (AC-204).
 - AC-66 (UC-23): B changes the amount of a shared expense recorded by A from 100 to 120. The record is shared immediately, both see the new value and a history line "B, <time>, 100 → 120", the balance is recalculated by the new shares.
 - AC-43 (UC-20): a debt "lent 200" and a repayment of 200 give the counterparty a balance of 0 and the status "closed". Neither record goes into the period's expenses or income.
 - AC-105 (UC-20): a repayment of 250 on a debt "lent 200", before confirmation, shows "the difference of 50 will become a debt in the opposite direction". After confirmation the balance is "I owe 50".
@@ -1052,7 +1087,7 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-153 (UC-25): deleting a savings pot with 300 accumulated asks where the money goes (another savings pot, the cushion, "release"); after choosing the cushion it grows by 300 and the history has "transfer of accumulated amount". The cushion, the reserve and the "for people and the unexpected" line have no "delete" action.
 - AC-147 (UC-25): an archived account, savings pot or counterparty is restored by one action and is again visible and part of calculations as before archiving. A savings pot whose 500 were moved to the cushion when archived is restored with 0 accumulated, and the cushion keeps the 500.
 - AC-121 (UC-14, UC-25): changing the assignment of a transaction of 300 from "to savings pot X" to "to the cushion" decreases X's accumulated amount by 300 and increases the cushion's accumulated amount by 300. In the transaction history "assignment was → became" is visible.
-- AC-68 (UC-25): after A's account is deleted, signing in as A is impossible, A's data and A's sign-in log entries are not found on the server. B sees the pair's shared ledger read-only, A's records are signed "deleted account".
+- AC-68 (UC-25): after A's account is deleted, signing in as A is impossible, A's data and A's sign-in log entries are not found on the server. B sees the pair's shared ledger read-only, A's records are signed "deleted account". An invitation from A to another user, or from another user to A, is gone for that user too.
 
 **Synchronization and working offline**
 - AC-48 (UC-26): 5 notifications caught without a connection reach the server exactly once each after the connection appears and are visible on another device no later than 1 minute later.
@@ -1106,6 +1141,36 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - AC-200 (rule "Contribution deposited", UC-6, UC-9, UC-14): the contribution of a regular period to a savings pot is 300 and nothing is set aside yet. A single credit of 500 to its savings account is assigned to the pot. Without an answer to "where is the money from" it is not saved. With "money from outside" the accumulated amount grows by 500, the undeposited contribution stays 300, "can spend" and "not allocated" do not change. With "a transfer from my own account" the contribution is deposited. Changing the answer and changing it back gives the first numbers again; in a closed period it does not change its snapshot. A debit of 500 that arrives after "money from outside" waits in the "review" queue and changes nothing in the pot; named a transfer to that account there, it becomes one transfer with the credit, from an own account. When money from outside fills the pot, its undeposited contribution is 0.
 - AC-201 (UC-22, UC-24): A invites B, who has "Shared expenses" off. B sees a counter 1 at "More", and beside the switch in the settings that A invites them and that it has to be turned on to answer. With two invitations their number is there instead of the login. B cannot answer while the module is off. After turning it on "Answer" under the switch opens the joint payers screen and leaves the switch as it is. B accepts the invitation there, and the counter is gone.
 
+**Added 2027-01-01 (day grid, shorter feed, currency of a ledger, wide window, palettes, APK)**
+- AC-202 (UC-3, UC-4): the payout day is chosen in a grid of 31 numbers, 7 in a row. A tap on 20 closes the panel, and the form shows the 20th; closing the panel without a tap changes nothing. After the 31st is chosen, the form says that a short month has its last day instead. For a payment of every period the grid is the same; one on the 31st is due on April 30 in April. For a payment once a year it has 31 numbers until a month is chosen, 30 in April and 29 in February; when the 31st is chosen and then the month April, the form shows the 30th. A specific date is still chosen in a calendar.
+- AC-203 (UC-7): the first shortfall is on payout 6 — the list shows payouts 1, 2, 3 and 6 and "Show all 12"; after a tap it shows all 12 in their order. With the first shortfall on payout 2, or with none, it shows payouts 1, 2 and 3. The chart has all 12 in every case. A delayed payout is payout 1. A scenario that is turned on and has its first shortfall on payout 5 does not change which payouts the list shows.
+- AC-204 (UC-22, UC-24): each case begins anew. A has the primary currency X and the second one Y with its module on; "Shared expenses" is on for everybody; there is no link and no invitation.
+  - B has only Y. A invites B and chooses Y: B sees the currency Y before the answer and accepts, the ledger is in Y.
+  - B has only Y. A chooses X: the invitation is rejected with "this person does not have X in the app: choose another currency, or ask them to add it", no invitation is created, and the message names no currency of B.
+  - B has only Y, and D has only X. D sees X in the form without a choice and invites B: the message is "this person does not have X in the app: ask them to add it".
+  - C has the primary currency Z and the second one Y with its module off. An invitation from A in Y is created; C can decline it at once, and accept it only after turning the module on.
+  - B has only Y, A has no account in Y, and an invitation from A in Y waits. A replaces the second currency with Z: B's acceptance is refused with a message that A cannot keep the ledger in Y any more, no ledger appears, and B can decline.
+  - B has X and Y. A invites B in X and, before the answer, again in Y: B has one invitation, in Y. An answer from a screen that still shows X is refused with "the invitation has changed", and B can then accept the one in Y. When B has accepted it in Y on another device, the answer to X is refused too, and the ledger stays in Y.
+  - B has only Y. A invites B in Y and turns "Second currency" off: B can accept, and A sees the link without amounts.
+  - B has only Y and has declined an invitation in Y. "Invite again" sends one in Y.
+- AC-205 (UC-23, UC-4): the ledger of A and B is in Y, the second currency of A and the primary one of B, shares 50/50.
+  - A pays 200 Y from an account in Y: this balance of A is lower by 200; A's "can spend", forecast and everyday spending do not change; B's everyday spending grows by 100; both see "B owes A 100".
+  - B pays 60 Y from an everyday account: B's "can spend" is lower by 60, B's everyday spending grows by 30, none of A's numbers in X changes; both see "B owes A 70". A settlement of 70 Y makes the balance 0.
+  - A cannot link a record to a transaction on an account in X. In the ledger A sees that it is not part of the everyday spending, the forecast and "can spend".
+  - Another ledger, of A and C, is in X, the primary currency of both, shares 50/50, balance 0. A pays from an account in Y and records 100 X with "From an account in another currency": A's everyday spending, forecast and "can spend" do not change, and the transaction in Y stays as it was. C's everyday spending grows by 50, both see "C owes A 50", and C sees nothing of the choice. A settlement of 50 X with the same choice by A makes the balance 0, and A's everyday spending does not change again. With "No account" instead, A's everyday spending is lower by 50 after the expense and higher by 50 after the settlement, as before.
+- AC-206 (UC-2, UC-22, UC-24): A has the primary currency X and the second one Y, without any account in Y. An active ledger with B is in Y, its balance is "B owes A 70". Each case begins anew.
+  - A turns off "Second currency": A sees the link, but neither the records nor the balance, and a text says which module to turn on; A's "can spend" and forecast do not change. B adds a record, and A sees it after turning the module on.
+  - With the module off A breaks the link: B sees "the link is broken" and the ledger read-only.
+  - A tries to change Y to Z in the settings: it is not possible, and the settings name the link as the reason. After the link is broken it is possible. The old ledger is then still there for A, read-only, in Y and with "B owes A 70", also with "Second currency" off.
+  - The primary currency X cannot be changed in any of these cases, also after the link is broken.
+  - A link made before this rule keeps its currency and balance.
+- AC-207 (NFR, window width): at a window width of 1,920 no screen of the app after the sign-in has an empty field at the sides wider than its usual edge, no column is narrower than a phone card, and a long screen scrolls as a whole, not in a frame of the height of a phone. This holds for a section, the page of a payout, the breakdown, a savings pot and a form. No field is wider than 480. With letters of the usual size and at least 4 cards, a content of 799 has 1 column, 800 has 2, 1200 has 3, 1600 and more have 4; with fewer cards there are as many columns as cards, and from 2 columns on each is at least 366 wide. The Tab key and a screen reader go through the same elements in the same order as on a phone. The only exception to this order and to the scrolling as a whole is the editor of a statement template.
+- AC-208 (NFR, theme): on device 1 the palette Sea and the mode "dark" are chosen without a connection. They are applied at once and stay after a restart, after a sign-out and on the sign-in screen; device 2 of the same user keeps its own. Changing the palette does not change the mode, and the other way round. On a new device it is Warm road and "as in the system".
+- AC-209 (NFR, theme): in each of the 8 variants (4 palettes, light and dark) every pair of a text and its background that the app uses has a contrast of at least 4.5, and icons and focus rings at least 3. An automated test fails when a pair is below.
+- AC-210 (NFR, icon): with the switch off the icon is that of Warm road with any palette. On Android the warning is seen before the switch is turned on; it says that the change comes when the app is left, that the app closes then, that what is not saved is lost, and that the shortcut may disappear or move. With the switch on and the palette Forest nothing closes while the app is in use; after the app is left, or the screen is locked, it has the icon of Forest. After turning the switch off and leaving the app it has that of Warm road again. When the change is finished, there is exactly one icon of Vektor in the list of apps. In the web version the icon of the tab changes at once, that of an installed web version stays. On macOS, Linux and iOS there is no switch.
+- AC-211 (NFR, icon, UC-12): notification access is given and a banking app is connected. After a change of the icon, also when Android has closed the app and it was not opened again, a new notification of this app is caught and recorded, the access is still given, and the chosen apps, saved notifications, unsent records and the session are in place.
+- AC-212 (NFR, size): the APK of a release has native libraries for arm64-v8a only and is not larger than 40,000,000 bytes. It installs as an update over a version that had three architectures, and the data of the app stays.
+
 ## 9. Out of scope
 
 - Synchronization with banks via API, Open Banking, banks' personal APIs — and without groundwork "for the future".
@@ -1119,7 +1184,9 @@ There are no paid external APIs. There are no bank APIs or Open Banking (section
 - A separate "buffer: live on the previous period's income" entity (if desired — an ordinary savings pot).
 - Savings pots without a target amount (except the contingency reserve).
 - Investments.
-- Shared expenses with people outside the app (for them — the Debts module) and between accounts with different primary currencies. Shared access to data, except the pair's shared expense ledger.
+- Shared expenses with people outside the app (for them — the Debts module). A ledger in several currencies or in a currency that one of the two does not have, a change of its currency, and any conversion between currencies in it. Shared access to data, except the pair's shared expense ledger.
+- APKs for 32-bit ARM and x86.
+- Own palettes of the user; an icon that follows the theme on macOS, Linux and iOS.
 - Statement formats MT940, CAMT, OFX, QIF.
 - A public template catalog (exchange — by file only).
 - Converting the second currency to the primary one by rate for the forecast.

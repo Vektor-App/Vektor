@@ -26,7 +26,6 @@ import 'payments_card.dart';
 import 'payout_setup_screen.dart';
 import 'plan_history_screen.dart';
 import 'plan_item_name.dart';
-import 'plan_total.dart';
 import 'schedule_screen.dart';
 
 /// Two columns: each is at least as wide as a phone.
@@ -75,13 +74,6 @@ class PlanSection extends StatelessWidget {
             final today = dayOf(shown.now);
             final schedule = planItemOf<IncomeSchedule>(items, today);
             final income = planItemOf<ExpectedIncome>(items, today);
-
-            // The next payout is the first one that a change can still reach.
-            final next = feed?.canSpend.nextExpectedPayout;
-            final total = PlanTotal.of(
-              items,
-              next == null || next.compareTo(today) < 0 ? today : next,
-            );
             final start = schedule == null || income == null
                 ? EmptyState(
                     title: texts.planStart,
@@ -179,7 +171,6 @@ class PlanSection extends StatelessWidget {
                       child: _Blocks([
                         const _Note(),
                         ?start,
-                        ?total,
                         ?payouts,
                         ...payments,
                         ...amounts,
@@ -200,7 +191,6 @@ class PlanSection extends StatelessWidget {
                               child: ReadWhole(
                                 child: _Blocks([
                                   ?start,
-                                  ?total,
                                   ?payouts,
                                   ...amounts,
                                   history,

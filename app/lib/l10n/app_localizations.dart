@@ -3204,6 +3204,18 @@ abstract class AppLocalizations {
   /// **'Free after the payout'**
   String get payoutsFree;
 
+  /// No description provided for @payoutsShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count}'**
+  String payoutsShowAll(int count);
+
+  /// No description provided for @payoutsShowFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get payoutsShowFewer;
+
   /// No description provided for @payoutFreeOf.
   ///
   /// In en, this message translates to:
@@ -3261,7 +3273,7 @@ abstract class AppLocalizations {
   /// No description provided for @payoutContributions.
   ///
   /// In en, this message translates to:
-  /// **'Contributions to savings'**
+  /// **'Contributions to savings pots and the cushion'**
   String get payoutContributions;
 
   /// No description provided for @payoutOn.
@@ -4114,30 +4126,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It may have been added already. Try again to find out: it will not be added twice.'**
   String get planUnconfirmed;
-
-  /// No description provided for @planCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Each payout has to cover'**
-  String get planCover;
-
-  /// No description provided for @planCoverNoEvents.
-  ///
-  /// In en, this message translates to:
-  /// **'Without yearly events.'**
-  String get planCoverNoEvents;
-
-  /// No description provided for @planCoverNoPayments.
-  ///
-  /// In en, this message translates to:
-  /// **'Without payments that do not come every period.'**
-  String get planCoverNoPayments;
-
-  /// No description provided for @planCoverIncome.
-  ///
-  /// In en, this message translates to:
-  /// **'Expected {cautious} to {usual}.'**
-  String planCoverIncome(String cautious, String usual);
 
   /// No description provided for @planGone.
   ///

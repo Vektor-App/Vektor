@@ -1999,6 +1999,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payoutsFree => 'Free after the payout';
 
   @override
+  String payoutsShowAll(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get payoutsShowFewer => 'Show fewer';
+
+  @override
   String payoutFreeOf(String day) {
     return '$day, free after the payout';
   }
@@ -2032,7 +2040,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payoutLine => 'For people and the unexpected';
 
   @override
-  String get payoutContributions => 'Contributions to savings';
+  String get payoutContributions =>
+      'Contributions to savings pots and the cushion';
 
   @override
   String payoutOn(String date) {
@@ -2565,21 +2574,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get planUnconfirmed =>
       'It may have been added already. Try again to find out: it will not be added twice.';
-
-  @override
-  String get planCover => 'Each payout has to cover';
-
-  @override
-  String get planCoverNoEvents => 'Without yearly events.';
-
-  @override
-  String get planCoverNoPayments =>
-      'Without payments that do not come every period.';
-
-  @override
-  String planCoverIncome(String cautious, String usual) {
-    return 'Expected $cautious to $usual.';
-  }
 
   @override
   String get planGone => 'It is not in the plan any more';

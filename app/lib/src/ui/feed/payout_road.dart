@@ -16,9 +16,10 @@ import 'can_spend.dart';
 
 /// Of the nodes.
 const _nodeSize = 28.0;
+const _railWidth = 4.0;
 
-/// The payouts ahead, one line for each. The first one is open, any other opens
-/// on a tap (UC-7).
+/// The payouts ahead, one line for each: at first the nearest ones and the first
+/// shortfall. The first one is open, any other opens on a tap (UC-7).
 class PayoutRoad extends StatefulWidget {
   const PayoutRoad({
     required this.payouts,
@@ -47,12 +48,18 @@ class PayoutRoad extends StatefulWidget {
 }
 
 class _PayoutRoadState extends State<PayoutRoad> {
+  static const _nearest = 3;
+
+  bool _isAllShown = false;
+
   /// By their dates, those that are not as at the start.
   final _toggled = <LocalDate>{};
 
   void _handleToggle(LocalDate date) => setState(() {
     if (!_toggled.remove(date)) _toggled.add(date);
   });
+
+  void _handleShowAll() => setState(() => _isAllShown = !_isAllShown);
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +71,16 @@ class _PayoutRoadState extends State<PayoutRoad> {
       for (final PayoutView(:expectedDate) in payouts)
         payoutDayText(context, expectedDate, today: today),
     ];
+    final short = payouts.indexWhere(
+      (payout) => payout.marks.any((mark) => mark is ShortBy),
+    );
+    final folded = [
+      for (var i = 0; i < payouts.length; i++)
+        if (i < _nearest || i == short) i,
+    ];
+    final shown = _isAllShown
+        ? [for (var i = 0; i < payouts.length; i++) i]
+        : folded;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -95,24 +112,71 @@ class _PayoutRoadState extends State<PayoutRoad> {
                 ),
                 child: CorridorHeader(column: column),
               ),
-            for (final (i, payout) in payouts.indexed)
+            for (final i in shown) ...[
+              if (i > 0 && !shown.contains(i - 1)) const _LeftOut(),
               _Stop(
-                payout: payout,
+                key: ValueKey(payouts[i].expectedDate),
+                payout: payouts[i],
                 plan: plan,
                 day: days[i],
                 column: column,
                 style: style,
                 isDelayed: isDelayed && i == 0,
-                isLast: i == payouts.length - 1,
-                isOpen: (i == 0) != _toggled.contains(payout.expectedDate),
-                onToggle: () => _handleToggle(payout.expectedDate),
-                onOpen: () => onOpen(payout),
+                isJoined: shown.contains(i + 1),
+                isOpen: (i == 0) != _toggled.contains(payouts[i].expectedDate),
+                onToggle: () => _handleToggle(payouts[i].expectedDate),
+                onOpen: () => onOpen(payouts[i]),
+              ),
+            ],
+            if (folded.length < payouts.length)
+              Padding(
+                padding: const EdgeInsets.only(left: _nodeSize),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      expanded: _isAllShown,
+                      child: TextButton(
+                        onPressed: _handleShowAll,
+                        child: Text(
+                          _isAllShown
+                              ? texts.payoutsShowFewer
+                              : texts.payoutsShowAll(payouts.length),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
           ],
         );
       },
     );
   }
+}
+
+/// Breaks the rail where payouts are left out.
+class _LeftOut extends StatelessWidget {
+  const _LeftOut();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: (_nodeSize - _railWidth) / 2,
+      top: _railWidth,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: _railWidth,
+      children: [
+        for (var i = 0; i < 3; i++)
+          SizedBox.square(
+            dimension: _railWidth,
+            child: ColoredBox(color: AppColors.of(context).rail),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Stop extends StatelessWidget {
@@ -123,10 +187,11 @@ class _Stop extends StatelessWidget {
     required this.column,
     required this.style,
     required this.isDelayed,
-    required this.isLast,
+    required this.isJoined,
     required this.isOpen,
     required this.onToggle,
     required this.onOpen,
+    super.key,
   });
 
   /// Of the line that can be pressed.
@@ -142,7 +207,9 @@ class _Stop extends StatelessWidget {
   final double? column;
   final TextStyle style;
   final bool isDelayed;
-  final bool isLast;
+
+  /// To the next one.
+  final bool isJoined;
   final bool isOpen;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
@@ -160,12 +227,12 @@ class _Stop extends StatelessWidget {
       // The rail goes on to the next node.
       clipBehavior: Clip.none,
       children: [
-        if (!isLast)
+        if (isJoined)
           Positioned(
-            left: _nodeSize / 2 - 2,
+            left: (_nodeSize - _railWidth) / 2,
             top: center,
             bottom: -center,
-            width: 4,
+            width: _railWidth,
             child: ColoredBox(color: AppColors.of(context).rail),
           ),
         Positioned(

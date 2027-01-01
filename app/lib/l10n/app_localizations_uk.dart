@@ -1991,6 +1991,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get payoutsFree => 'Вільно після виплати';
 
   @override
+  String payoutsShowAll(int count) {
+    return 'Показати всі $count';
+  }
+
+  @override
+  String get payoutsShowFewer => 'Показати менше';
+
+  @override
   String payoutFreeOf(String day) {
     return '$day, вільно після виплати';
   }
@@ -2024,7 +2032,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get payoutLine => 'Для людей і на непередбачене';
 
   @override
-  String get payoutContributions => 'Внески в скарбнички';
+  String get payoutContributions => 'Внески в скарбнички й подушку';
 
   @override
   String payoutOn(String date) {
@@ -2552,20 +2560,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get planUnconfirmed =>
       'Можливо, уже додано. Повторіть, щоб дізнатися: вдруге не додасться.';
-
-  @override
-  String get planCover => 'Кожна виплата має покрити';
-
-  @override
-  String get planCoverNoEvents => 'Без річних подій.';
-
-  @override
-  String get planCoverNoPayments => 'Без платежів, які бувають не щоперіоду.';
-
-  @override
-  String planCoverIncome(String cautious, String usual) {
-    return 'Очікується від $cautious до $usual.';
-  }
 
   @override
   String get planGone => 'Цього більше немає в плані';

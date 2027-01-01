@@ -1382,6 +1382,15 @@
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
   "payoutsFree": "Free after the payout",
+  "payoutsShowAll": "Show all\u00A0{count}",
+  "@payoutsShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "payoutsShowFewer": "Show fewer",
   "payoutFreeOf": "{day}, free after the payout",
   "@payoutFreeOf": {
     "placeholders": {
@@ -1415,7 +1424,7 @@
   "payoutEveryday": "Everyday spending",
   "payoutEvents": "Yearly events",
   "payoutLine": "For people and the unexpected",
-  "payoutContributions": "Contributions to savings",
+  "payoutContributions": "Contributions to savings pots and the cushion",
   "payoutOn": "Payout on {date}",
   "@payoutOn": {
     "placeholders": {
@@ -1803,20 +1812,6 @@
   "planNote": "Changes here do not rewrite closed periods.",
   "planSaved": "The plan is saved",
   "planUnconfirmed": "It may have been added already. Try again to find out: it will not be added twice.",
-  "planCover": "Each payout has to cover",
-  "planCoverNoEvents": "Without yearly events.",
-  "planCoverNoPayments": "Without payments that do not come every period.",
-  "planCoverIncome": "Expected {cautious} to {usual}.",
-  "@planCoverIncome": {
-    "placeholders": {
-      "cautious": {
-        "type": "String"
-      },
-      "usual": {
-        "type": "String"
-      }
-    }
-  },
   "planGone": "It is not in the plan any more",
   "planGoneText": "It or its account was deleted on another device.",
   "planDelete": "Delete from the plan",

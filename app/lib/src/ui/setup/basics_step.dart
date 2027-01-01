@@ -94,7 +94,7 @@ class _BasicsStepState extends State<BasicsStep> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               LanguageField(
                 value: language,

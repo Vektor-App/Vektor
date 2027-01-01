@@ -276,7 +276,7 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               AccountField(
                 label: texts.entryTo,

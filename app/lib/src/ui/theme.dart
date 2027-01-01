@@ -10,10 +10,14 @@ abstract final class AppRadius {
 }
 
 abstract final class AppSpace {
-  static const screenEdge = 14.0;
-  static const cardPadding = 20.0;
-  static const betweenCards = 12.0;
+  static const screenEdge = 12.0;
+  static const cardPadding = 16.0;
+  static const betweenCards = 8.0;
+  static const betweenFields = 12.0;
   static const inline = 8.0;
+
+  /// Not a token: the sides of a row or a button in a card, in the highlight.
+  static const rowPadding = 12.0;
 }
 
 abstract final class AppSize {
@@ -309,7 +313,7 @@ ThemeData _theme({
         TextButton.styleFrom(
           minimumSize: const Size.square(AppSize.touchTarget),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.cardPadding - AppSpace.inline,
+            horizontal: AppSpace.rowPadding,
             vertical: AppSpace.inline,
           ),
           shape: buttonShape,

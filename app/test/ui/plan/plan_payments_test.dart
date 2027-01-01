@@ -6,6 +6,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/field_gaps.dart';
 import '../../support/forecast.dart';
 import 'plan_support.dart' show chooseDay;
 
@@ -146,6 +147,27 @@ void main() {
       'data': payment('Internet', 24).toJson(),
       'effectiveFrom': '2026-12-24',
     });
+  });
+
+  testApp('a label is nearer to its field than to the one above', (
+    tester,
+    app,
+  ) async {
+    await openPlan(app);
+    await openNew(app);
+    await app.tap(find.text('Once a year'));
+    await tester.pumpAndSettle();
+
+    final gaps = fieldGaps(tester);
+    expect(gaps.map((field) => field.label), [
+      'How often',
+      'Month',
+      'Day',
+      'Account',
+      'From',
+      'Until',
+    ]);
+    expect(gaps.map((field) => field.gap), everyElement(12));
   });
 
   testApp('a payment whose day has passed is said, and can be counted', (

@@ -158,7 +158,7 @@ class _SharesScreenState extends State<SharesScreen> {
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 SharesField(
                   draft: _draft,

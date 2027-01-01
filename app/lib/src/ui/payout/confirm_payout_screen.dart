@@ -470,7 +470,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               _InflowField(
                 inflow: inflow == null

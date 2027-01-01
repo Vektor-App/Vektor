@@ -112,7 +112,7 @@ class _ReserveAccountScreenState extends State<ReserveAccountScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               AccountField(
                 label: texts.lineAccount,

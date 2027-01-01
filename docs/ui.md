@@ -20,13 +20,16 @@ Decided by the user on 2027-01-01, to scroll less:
 |---|---|---|
 | `cardPadding`, inside a card | 20 | 16 |
 | `betweenCards` | 12 | 8 |
+| `betweenFields` | 12 | 12 |
 | `screenEdge` | 14 | 12 |
 | `inline` | 8 | 8 |
 | `touchTarget` | 44 | 44, never less |
 
+`betweenFields`, between the fields of a form, was `betweenCards`. It came from the UX review of phase 74, not from the user: with 8 a label reads as part of the field above it.
+
 A line that can be pressed inside a card keeps 12 from the edge of its highlight to the text: the highlight begins 4 from the edge of the card, so the text is in line with the other texts at 16.
 
-`docs/ui/tokens.json` still has the old values and only Warm road. It changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. Then `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles as now (`color.light.bg` becomes `color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
+`docs/ui/tokens.json` has these values, but still only Warm road. It changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. With phase 75 `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles as now (`color.light.bg` becomes `color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
 
 ### Palettes
 

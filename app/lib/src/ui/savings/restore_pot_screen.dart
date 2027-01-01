@@ -123,7 +123,7 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                  spacing: AppSpace.betweenFields,
                   children: [
                     Text(texts.potRestoreAccount),
                     AccountField(

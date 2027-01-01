@@ -261,7 +261,7 @@ class _PrioritiesScreenState extends State<PrioritiesScreen> {
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 DateField(
                   label: texts.planFrom,

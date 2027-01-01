@@ -333,7 +333,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 AccountField(
                   label: isExpense

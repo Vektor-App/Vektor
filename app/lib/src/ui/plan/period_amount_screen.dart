@@ -257,7 +257,7 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+              spacing: AppSpace.betweenFields,
               children: [
                 DateField(
                   label: texts.planFrom,

@@ -371,7 +371,7 @@ class StatementTemplateFields extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [for (final part in parts) ...buildPart(part)],
     );
   }
@@ -558,7 +558,7 @@ class _Pair extends StatelessWidget {
       MediaQuery.textScalerOf(context).scale(1) > 1.2
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.betweenCards,
+          spacing: AppSpace.betweenFields,
           children: [first, second],
         )
       : Row(

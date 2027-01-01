@@ -1701,7 +1701,7 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 - `app/test/ui/theme_test.dart`, `states_test.dart`; `docs/ui/components/light.png`, `dark.png`
 
 **Steps:**
-1. `cardPadding` 16, `betweenCards` 8, `screenEdge` 12; `inline` 8 and `touchTarget` 44 stay. Tokens, theme and tests change in this one PR.
+1. `cardPadding` 16, `betweenCards` 8, `screenEdge` 12; `inline` 8 and `touchTarget` 44 stay. `betweenFields` 12 is new: the fields of a form, which used `betweenCards`, keep their distance, so that a label belongs to the field under it. Tokens, theme and tests change in this one PR.
 2. A pressable line inside a card: the highlight begins 4 from the edge of the card and keeps 12 to the text, so the text is in line with the other texts at 16.
 3. Fix the places that had the old numbers as literals and that now clip or misalign, also in a large font.
 4. Take the pictures of the components again: `VEKTOR_SHOWCASE=../docs/ui/components flutter test test/ui/states_test.dart` in `app/`.

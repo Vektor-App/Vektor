@@ -253,7 +253,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               LabeledField(
                 label: texts.accountName,

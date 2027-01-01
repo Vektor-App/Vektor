@@ -463,7 +463,7 @@ class _OneOffFormState extends State<_OneOffForm> {
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+            spacing: AppSpace.betweenFields,
             children: [
               if (_choices.length > 1)
                 ChipField(

@@ -16,6 +16,7 @@ import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/testing.dart';
 
 import 'fake_server.dart';
+import 'field_gaps.dart';
 import 'test_storage.dart';
 
 const password = 'correct horse';
@@ -181,6 +182,11 @@ class AppHarness {
     await tester.pump(const Duration(seconds: 1));
     // A Russian or Ukrainian date can end with a full stop of its own.
     expect(find.textContaining('..', findRichText: true), findsNothing);
+
+    // With less a label reads as a part of the field above it.
+    for (final (:label, :gap) in fieldGaps(tester)) {
+      expect(gap, greaterThanOrEqualTo(12), reason: 'above "$label"');
+    }
   }
 
   Future<void> waitUntil(

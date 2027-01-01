@@ -117,7 +117,7 @@ class SurplusField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenEdge),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+        spacing: AppSpace.betweenFields,
         children: [
           Wrap(
             spacing: AppSpace.inline,

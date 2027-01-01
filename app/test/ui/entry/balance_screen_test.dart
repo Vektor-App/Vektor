@@ -345,15 +345,15 @@ void main() {
       );
 
       // An overflow fails the test by itself.
-      await walk(
-        tester,
-        app,
-        (state) => expectLater(
+      await walk(tester, app, (state) async {
+        // The colours of the button change for a moment.
+        await tester.pump(const Duration(seconds: 1));
+        await expectLater(
           tester,
           meetsGuideline(textContrastGuideline),
           reason: state,
-        ),
-      );
+        );
+      });
     });
   }
 

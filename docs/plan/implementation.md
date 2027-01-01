@@ -1588,6 +1588,7 @@ The e2e `S-15` comes in phase 43.
 **Tests that must go green:**
 - E2E: `S-20` — `app/integration_test/desktop/scenarios_test.dart`
 - Unit (widget): `S-20b`
+- Unit (widget): `S-8e` — a switched-on scenario that makes a later payout short does not change which payouts the feed shows — `app/test/ui/feed/forecast_test.dart` — AC-203
 
 **Verify:** `(cd app && flutter test --exclude-tags harness,golden test && ../tool/with_server.sh flutter test integration_test/desktop/scenarios_test.dart -d macos)`; `scenarios.py tests app server packages --only S-20`.
 

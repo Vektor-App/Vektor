@@ -19,6 +19,8 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 
+final _showAll = find.text('Show all\u00A012');
+
 /// On the screen.
 Rect _rectOf(SemanticsNode node) {
   var rect = node.rect;
@@ -30,6 +32,26 @@ Rect _rectOf(SemanticsNode node) {
   }
 
   return rect;
+}
+
+/// A text as it is broken into lines.
+List<String> linesOf(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText)),
+  );
+  final plain = paragraph.text.toPlainText();
+  final lines = <double, String>{};
+
+  for (var i = 0; i < plain.length; i++) {
+    final box = paragraph
+        .getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1))
+        .firstOrNull;
+    if (box == null) continue;
+
+    lines.update(box.top, (line) => line + plain[i], ifAbsent: () => plain[i]);
+  }
+
+  return [...lines.values];
 }
 
 void main() {
@@ -70,6 +92,7 @@ void main() {
     app,
   ) async {
     await openFeed(app);
+    await app.tap(_showAll);
 
     final road = find.byType(PayoutRoad);
     for (final day in [
@@ -106,6 +129,155 @@ void main() {
     expect(find.text('Mandatory payments'), findsOneWidget);
   });
 
+  group('S-8e the list is folded', () {
+    /// The days of the lines, from the top.
+    List<String> daysOf(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(
+          of: find.byType(PayoutRoad),
+          matching: find.textContaining(RegExp(r'^[A-Z][a-z]{2} 15$')),
+        ),
+      ))
+        text.data!,
+    ];
+
+    /// Whether one line goes from the node of a payout to that of another one.
+    bool isJoined(WidgetTester tester, String from, String to) {
+      final road = find.byType(PayoutRoad);
+      final rail = AppColors.of(tester.element(road)).rail;
+      final top = tester.getCenter(find.text(from)).dy;
+      final bottom = tester.getCenter(find.text(to)).dy;
+
+      return find
+          .descendant(
+            of: road,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is ColoredBox && widget.color == rail,
+            ),
+          )
+          .evaluate()
+          .map((part) => tester.getRect(find.byWidget(part.widget)))
+          .any((part) => part.top <= top + 1 && part.bottom >= bottom - 1);
+    }
+
+    void expectChartOf12(WidgetTester tester) => expect(
+      tester.widget<ForecastChart>(find.byType(ForecastChart)).payouts,
+      hasLength(12),
+    );
+
+    const inOrder = [
+      'Jan 15', 'Feb 15', 'Mar 15', 'Apr 15', 'May 15', 'Jun 15', //
+      'Jul 15', 'Aug 15', 'Sep 15', 'Oct 15', 'Nov 15', 'Dec 15',
+    ];
+
+    for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+      testApp('a shortfall on payout 6, ${size.width.round()} wide', (
+        tester,
+        app,
+      ) async {
+        // 490.20 − 90 × 6.
+        await openFeed(
+          app,
+          edit: (feed) => withForecast(feed, cautious: 2290),
+          size: size,
+        );
+
+        expect(daysOf(tester), ['Jan 15', 'Feb 15', 'Mar 15', 'Jun 15']);
+        expect(line(tester, 'Jun 15').label, contains('Short by 49.80'));
+        expect(isJoined(tester, 'Feb 15', 'Mar 15'), isTrue);
+        expect(isJoined(tester, 'Mar 15', 'Jun 15'), isFalse);
+        expectChartOf12(tester);
+
+        await app.tap(_showAll);
+        expect(daysOf(tester), inOrder);
+        expect(isJoined(tester, 'Mar 15', 'Apr 15'), isTrue);
+        expect(isJoined(tester, 'May 15', 'Jun 15'), isTrue);
+        expect(_showAll, findsNothing);
+        expectChartOf12(tester);
+
+        await app.tap(find.text('Show fewer'));
+        expect(daysOf(tester), ['Jan 15', 'Feb 15', 'Mar 15', 'Jun 15']);
+        expect(_showAll, findsOneWidget);
+      });
+    }
+
+    testApp('every mark is at once at its own payout', (tester, app) async {
+      await openFeed(app, edit: (feed) => withForecast(feed, cautious: 2290));
+
+      List<double> nodes() => [
+        for (final node
+            in find
+                .descendant(
+                  of: find.byType(PayoutRoad),
+                  matching: find.byType(CircleAvatar),
+                )
+                .evaluate())
+          node.size!.width,
+      ];
+
+      Future<void> tapForOneFrame(Finder button) async {
+        await tester.ensureVisible(button);
+        await tester.pump();
+        await tester.tap(button);
+        await tester.pump();
+      }
+
+      expect(nodes(), [12, 12, 12, 28]);
+      await tapForOneFrame(_showAll);
+      expect(nodes(), [12, 12, 12, 12, 12, 28, 12, 12, 12, 12, 12, 12]);
+      await app.waitFor(find.text('Show fewer'));
+      await tapForOneFrame(find.text('Show fewer'));
+      expect(nodes(), [12, 12, 12, 28]);
+    });
+
+    testApp('a shortfall on payout 4: the line is whole', (tester, app) async {
+      // 490.20 − 140 × 4.
+      await openFeed(app, edit: (feed) => withForecast(feed, cautious: 2240));
+
+      expect(daysOf(tester), inOrder.take(4));
+      expect(isJoined(tester, 'Mar 15', 'Apr 15'), isTrue);
+    });
+
+    for (final (name, cautious) in [('on payout 2', 2100), ('none', 2400)]) {
+      testApp('a shortfall: $name', (tester, app) async {
+        await openFeed(
+          app,
+          edit: (feed) => withForecast(feed, cautious: cautious),
+        );
+
+        expect(daysOf(tester), inOrder.take(3));
+        expect(_showAll, findsOneWidget);
+        expectChartOf12(tester);
+      });
+    }
+
+    testApp('a delayed payout is the first one', (tester, app) async {
+      await openFeed(
+        app,
+        edit: (feed) => withForecast(feed, cautious: 2290, delayed: true),
+      );
+
+      expect(daysOf(tester), ['Dec 15', 'Jan 15', 'Feb 15', 'May 15']);
+      expect(line(tester, 'Dec 15').label, contains('delayed'));
+      expectChartOf12(tester);
+
+      await app.tap(_showAll);
+      expect(daysOf(tester), ['Dec 15', ...inOrder.take(11)]);
+    });
+
+    for (final (count, cautious) in [(3, 2400), (4, 2240)]) {
+      testApp('nothing is left out of $count: no button', (tester, app) async {
+        await openFeed(
+          app,
+          edit: (feed) => withForecast(feed, count: count, cautious: cautious),
+        );
+
+        expect(daysOf(tester), inOrder.take(count));
+        expect(find.textContaining('Show'), findsNothing);
+      });
+    }
+  });
+
   testApp('AC-6 every payout shows the corridor of the income', (
     tester,
     app,
@@ -116,6 +288,7 @@ void main() {
     );
 
     expect(find.text('1,800.00 to 2,400.00'), findsOneWidget);
+    await app.tap(_showAll);
     await app.tap(find.text('Dec 15'));
     expect(find.text('1,800.00 to 2,400.00'), findsNWidgets(2));
   });
@@ -190,6 +363,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      await app.tap(_showAll);
       expect(find.text('Income 0'), findsNWidgets(3));
       expect(line(tester, 'Dec 15').label, contains('Income 0'));
     });
@@ -393,6 +567,7 @@ void main() {
         );
       },
     );
+    await app.tap(_showAll);
     bool isRight(double x) =>
         x >= tester.getTopLeft(find.byType(ForecastChart)).dx;
     final feed = tester.getRect(find.byType(FeedSection));
@@ -506,9 +681,17 @@ void main() {
         expect(brokenWords(tester), isEmpty);
       }
 
+      final texts = lookupAppLocalizations(Locale(language));
       await check();
       await tester.ensureVisible(find.byType(PayoutRoad));
       await tester.pump();
+      await check();
+      final showAll = find.text(texts.payoutsShowAll(12));
+      expect(
+        linesOf(tester, showAll).last,
+        matches(RegExp(r'\p{L}\s12$', unicode: true)),
+      );
+      await app.tap(showAll);
       await check();
       for (final text in tester.renderObjectList<RenderParagraph>(
         find.descendant(
@@ -519,8 +702,7 @@ void main() {
         expect(text.didExceedMaxLines, isFalse);
       }
 
-      final details = lookupAppLocalizations(Locale(language)).feedMadeOf;
-      await app.tap(find.text(details).last);
+      await app.tap(find.text(texts.feedMadeOf).last);
       await app.waitFor(find.byType(PayoutScreen));
       await check();
     });

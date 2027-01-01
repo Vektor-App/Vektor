@@ -36,6 +36,7 @@ void main() {
       await app.show(brightness: brightness);
       await app.signIn();
       await app.waitFor(find.byType(PayoutRoad));
+      await app.tap(find.text('Show all\u00A012'));
       final theme = Theme.of(tester.element(find.byType(PayoutRoad)));
       final background = theme.scaffoldBackgroundColor;
       final surface = theme.colorScheme.surface;

@@ -140,7 +140,10 @@ void main() {
     expect(find.text('800.00'), findsOneWidget);
     expect(find.text('For people and the unexpected'), findsOneWidget);
     expect(find.text('-300.00'), findsOneWidget);
-    expect(find.text('Contributions to savings'), findsOneWidget);
+    expect(
+      find.text('Contributions to savings pots and the cushion'),
+      findsOneWidget,
+    );
     expect(find.text('-110.00'), findsOneWidget);
   });
 

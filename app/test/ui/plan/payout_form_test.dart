@@ -9,7 +9,7 @@ import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
 import 'package:vektor_app/src/ui/setup/setup_screen.dart';
-import 'package:vektor_app/src/ui/theme.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -314,7 +314,7 @@ void main() {
       });
       await tester.pumpWidget(
         MaterialApp(
-          theme: lightTheme,
+          theme: AppPalette.warmRoad.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: SetupScreen(data: data, settings: settings),
         ),

@@ -731,6 +731,12 @@ abstract class AppLocalizations {
   /// **'only on this device'**
   String get themeNote;
 
+  /// No description provided for @themeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get themeMode;
+
   /// No description provided for @themeSystem.
   ///
   /// In en, this message translates to:
@@ -748,6 +754,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeDark;
+
+  /// No description provided for @palette.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette'**
+  String get palette;
+
+  /// No description provided for @paletteWarmRoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm road'**
+  String get paletteWarmRoad;
+
+  /// No description provided for @paletteSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Sea'**
+  String get paletteSea;
+
+  /// No description provided for @paletteForest.
+  ///
+  /// In en, this message translates to:
+  /// **'Forest'**
+  String get paletteForest;
+
+  /// No description provided for @paletteGraphite.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get paletteGraphite;
 
   /// No description provided for @mainCurrency.
   ///

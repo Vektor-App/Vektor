@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/src/ui/chip.dart';
-import 'package:vektor_app/src/ui/theme.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 
 import '../support/broken_words.dart';
 
@@ -15,7 +15,7 @@ void main() {
     Future<double> height(String label) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: lightTheme,
+          theme: AppPalette.warmRoad.light,
           // As wide as a card on a phone of 320.
           home: Center(
             child: SizedBox(

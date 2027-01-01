@@ -23,7 +23,8 @@ class SunBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors(:sun, :onSun) = AppColors.of(context);
+    final AppColors(:sun, :onSun, :light) = AppColors.of(context);
+    final lightTheme = light();
     final textTheme = lightTheme.textTheme;
     final content = Container(
       width: double.infinity,
@@ -46,7 +47,7 @@ class SunBlock extends StatelessWidget {
     }
 
     return Theme(
-      // The block is yellow in both themes, so everything on it is as in the
+      // The block is bright in both themes, so everything on it is as in the
       // light one. Its accent, grey and red are too pale here.
       data: lightTheme.copyWith(
         colorScheme: lightTheme.colorScheme.copyWith(

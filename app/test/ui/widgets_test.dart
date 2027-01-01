@@ -11,12 +11,14 @@ import 'package:vektor_app/src/ui/labeled_field.dart';
 import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_app/src/ui/sun_block.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_app/src/ui/tone.dart';
 import 'package:vektor_app/src/ui/warning_block.dart';
 import 'package:vektor_app/src/ui/whole_words.dart';
 import 'package:vektor_core/vektor_core.dart';
 
+import '../support/palettes.dart';
 import '../support/broken_words.dart';
 
 final _eur = currencies['EUR']!;
@@ -29,7 +31,7 @@ void main() {
     Locale locale = const Locale('en'),
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: theme ?? lightTheme,
+      theme: theme ?? AppPalette.warmRoad.light,
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -47,7 +49,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: lightTheme,
+        theme: AppPalette.warmRoad.light,
         home: Scaffold(
           body: WarningBlock(
             tone: Tone.warn,
@@ -73,7 +75,7 @@ void main() {
     Future<(Rect, Rect)> show(double width) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: lightTheme,
+          theme: AppPalette.warmRoad.light,
           home: Scaffold(
             body: Center(
               child: SizedBox(
@@ -398,15 +400,15 @@ void main() {
           ),
         ),
       ),
-      theme: darkTheme,
+      theme: AppPalette.warmRoad.dark,
     );
 
-    final onSun = darkTheme.extension<AppColors>()!.onSun;
+    final onSun = AppPalette.warmRoad.dark.extension<AppColors>()!.onSun;
     expect(colorOf(tester, 'plain'), onSun);
     expect(colorOf(tester, 'number'), onSun);
   });
 
-  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+  for (final (:name, palette: _, mode: _, :theme) in paletteVariants) {
     testWidgets('all on a SunBlock can be read, $name', (tester) async {
       final controller = TextEditingController(text: '24');
       final empty = TextEditingController();
@@ -471,11 +473,10 @@ void main() {
       for (final (element, text) in texts) {
         final style = text.style!;
         final background = _backgroundOf(element);
-        final isLargeText = style.fontSize! >= 24;
 
         expect(
           _contrast(Color.alphaBlend(style.color!, background), background),
-          greaterThanOrEqualTo(isLargeText ? 3 : 4.5),
+          greaterThanOrEqualTo(4.5),
           reason: '${text.toPlainText()}: ${style.color} on $background',
         );
       }
@@ -520,7 +521,10 @@ void main() {
 
       await show(tester, field(error: 'Enter the login'));
       expect(find.text('As given to you'), findsNothing);
-      expect(colorOf(tester, 'Enter the login'), lightTheme.colorScheme.error);
+      expect(
+        colorOf(tester, 'Enter the login'),
+        AppPalette.warmRoad.light.colorScheme.error,
+      );
     });
 
     testWidgets('a screen reader names the field', (tester) async {
@@ -687,7 +691,7 @@ void main() {
             width: width,
             child: WholeWords(
               'Неоплаченные платежи',
-              style: lightTheme.textTheme.bodyMedium!,
+              style: AppPalette.warmRoad.light.textTheme.bodyMedium!,
             ),
           ),
         ),

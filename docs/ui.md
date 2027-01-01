@@ -10,7 +10,7 @@ Since 2027-01-01 "Warm road" is one of four palettes and the default one, see "P
 
 ## Tokens
 
-`docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
+`docs/ui/tokens.json`: `color` by palette, `light` or `dark`, and role (`color.sea.dark.bg`), type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
 
 ### Spacing
 
@@ -29,28 +29,28 @@ Decided by the user on 2027-01-01, to scroll less:
 
 A line that can be pressed inside a card keeps 12 from the edge of its highlight to the text: the highlight begins 4 from the edge of the card, so the text is in line with the other texts at 16.
 
-`docs/ui/tokens.json` has these values, but still only Warm road. It changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. With phase 75 `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles as now (`color.light.bg` becomes `color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
+`docs/ui/tokens.json` changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles (`color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
 
 ### Palettes
 
-Chosen by the user on 2027-01-01. The palette and the mode (as in the system, light, dark) are two settings of the device. Each cell is light / dark.
+Chosen by the user on 2027-01-01. The palette and the mode (as in the system, light, dark) are two settings of the device. The screen "Theme" calls them "Mode" and "Palette", and its row in the settings shows both: "Sea · Same as the system". Each cell is light / dark.
 
 | Role | Warm road (default) | Sea | Forest | Graphite |
 |---|---|---|---|---|
 | `bg` | #FBECE6 / #1C111E | #E6F0F5 / #0B1822 | #EFF2E4 / #121A11 | #F1F1F4 / #111114 |
 | `surface` | #FFFFFF / #2B1C2E | #FFFFFF / #142735 | #FFFFFF / #1E291C | #FFFFFF / #1E1E23 |
 | `text` | #3A1A35 / #FBEFF3 | #0E2A3D / #EAF4FA | #1E2C1C / #F0F5EA | #1B1B20 / #F3F3F6 |
-| `muted` | #74546C / #C3A9BF | #48657A / #A3BCCC | #556350 / #B0BFA8 | #5E5E68 / #B0B0BB |
+| `muted` | #74546C / #C3A9BF | #466277 / #A3BCCC | #556350 / #B0BFA8 | #5E5E68 / #B0B0BB |
 | `accent` | #6D2460 / #F2B5E1 | #0F4C75 / #9CD0F2 | #34552F / #BFDDA4 | #2A2A31 / #DAD5F7 |
 | `onAccent` | #FFFFFF / #2C1029 | #FFFFFF / #08243A | #FFFFFF / #16270F | #FFFFFF / #1B1B20 |
-| `accentSoft` | #F6DDEA / #4A2B47 | #D5E8F4 / #1F4059 | #DFEBD2 / #34492C | #E3E2EC / #383845 |
+| `accentSoft` | #F6DDEA / #4A2B47 | #D5E8F4 / #1F4059 | #DFEBD2 / #2F4127 | #E3E2EC / #383845 |
 | `line` | #EED6CD / #47324A | #CBDDE7 / #2A4356 | #D8DFC6 / #384834 | #DCDCE2 / #3A3A43 |
 | `sun` | #FFC95C / #F5BC4B | #86D6E4 / #6CC5D6 | #CFE06E / #C3D45F | #CBC2FA / #B9AEF2 |
 | `onSun` | #3A1A35 / #3A1A35 | #0E2A3D / #0A2333 | #1E2C1C / #1E2C1C | #1B1B20 / #1B1B20 |
 | `rail` | #E3BFB3 / #644767 | #AECBDA / #3D6078 | #BECBA6 / #55694C | #C4C4CE / #565662 |
 | `ok` | #1F6A45 / #86D9A9 | the same | the same | the same |
 | `okSoft` | #DDF0E2 / #1F3F2F | the same | the same | the same |
-| `bad` | #B02318 / #FFA195 | the same | the same | the same |
+| `bad` | #AC2218 / #FFA195 | the same | the same | the same |
 | `badSoft` | #FFE0DA / #4E2529 | the same | the same | the same |
 | `sunDeep` | #E79A17 / #E79A17 | the same | the same | the same |
 | `sunSoft` | #FFF0CF / #48351C | the same | the same | the same |

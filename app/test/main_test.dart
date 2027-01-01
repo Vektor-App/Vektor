@@ -9,6 +9,7 @@ import 'package:vektor_app/main.dart' as app;
 import 'package:vektor_app/src/local/local_db.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/session_prefs.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -53,18 +54,24 @@ void main() {
     );
   });
 
-  testWidgets('the first frame has the saved theme', (tester) async {
+  testWidgets('S-34a: the first frame has the saved theme and palette', (
+    tester,
+  ) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.runAsync(
-      () => SharedPreferencesAsync().setString('theme', 'dark'),
-    );
+    await tester.runAsync(() async {
+      await SharedPreferencesAsync().setString('theme', 'dark');
+      await SharedPreferencesAsync().setString('palette', 'sea');
+    });
 
     await tester.runAsync(app.main);
     await tester.pump(Duration.zero);
 
     final screen = tester.element(find.byType(Scaffold));
-    expect(Theme.of(screen).brightness, Brightness.dark);
+    expect(
+      Theme.of(screen).scaffoldBackgroundColor,
+      AppPalette.sea.dark.scaffoldBackgroundColor,
+    );
   });
 
   // The text of a database error can hold data of the user.

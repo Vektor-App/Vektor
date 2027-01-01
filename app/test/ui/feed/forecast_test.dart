@@ -12,6 +12,7 @@ import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_app/src/ui/payout/payout_screen.dart';
 import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -326,7 +327,7 @@ void main() {
       expect(find.textContaining('Short by'), findsNWidgets(2));
       expect(line(tester, 'Feb 15').label, contains('Short by 69.80'));
 
-      final red = lightTheme.colorScheme.error;
+      final red = AppPalette.warmRoad.light.colorScheme.error;
       Color? colorOf(String text) =>
           tester.widget<Text>(find.text(text)).style?.color;
       expect(colorOf('-69.80'), red);
@@ -406,7 +407,7 @@ void main() {
     for (final isProvisional in [false, true]) {
       await tester.pumpWidget(
         MaterialApp(
-          theme: lightTheme,
+          theme: AppPalette.warmRoad.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
             body: ForecastChart(

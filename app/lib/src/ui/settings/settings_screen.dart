@@ -61,6 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final timeZone = settings?.timeZone;
         final currency = settings?.primaryCurrency;
         final threshold = settings?.threshold;
+        final (:mode, :palette) = AppScope.of(context).theme.value;
         final language =
             settings?.language ??
             Language.values.byName(
@@ -95,7 +96,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Entry(
                       title: texts.theme,
-                      value: themeName(texts, AppScope.of(context).theme.value),
+                      value:
+                          '${paletteName(texts, palette)} · '
+                          '${themeName(texts, mode)}',
+                      wrapsValue: true,
                       onTap: () => open(const ThemeScreen()),
                     ),
                     Entry(

@@ -835,9 +835,9 @@ void main() {
     await app.tap(find.text('Add a payment'));
     await app.waitFor(find.text('New payment'));
     // The payout was expected on December 15.
-    await choose(app, 'Day', 'the 20th');
+    await chooseDay(app, 'Day', 20);
     expect(find.textContaining('has already passed'), findsNothing);
-    await choose(app, 'Day', 'the 10th');
+    await chooseDay(app, 'Day', 10);
     expect(find.text('Dec 10 has already passed'), findsOneWidget);
   });
 

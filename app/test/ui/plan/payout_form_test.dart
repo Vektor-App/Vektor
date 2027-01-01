@@ -16,32 +16,11 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 import '../import/statement_support.dart';
+import 'plan_support.dart' show chooseDay;
 
 const _command = 'POST /v1/commands';
 
 void main() {
-  Finder choiceOf(String label) => find.descendant(
-    of: find.ancestor(
-      of: find.text(label),
-      matching: find.byType(MergeSemantics),
-    ),
-    matching: find.byType(InkWell),
-  );
-
-  Future<void> choose(
-    WidgetTester tester,
-    AppHarness app,
-    String label,
-    String value,
-  ) async {
-    await app.tap(choiceOf(label));
-    await tester.pumpAndSettle();
-    await tester.enterText(app.field('Search'), value);
-    await tester.pump();
-    await app.tap(find.text(value).last);
-    await tester.pumpAndSettle();
-  }
-
   Future<void> enter(
     WidgetTester tester,
     AppHarness app,
@@ -72,7 +51,7 @@ void main() {
   }
 
   Future<void> fill(WidgetTester tester, AppHarness app) async {
-    await choose(tester, app, 'Payout day', 'the 15th');
+    await chooseDay(app, 'Payout day', 15);
     await enter(tester, app, {
       'Usual income': '2400',
       'Cautious income': '1800',
@@ -99,9 +78,9 @@ void main() {
     expect(find.text('Card'), findsOneWidget);
     expect(app.canSubmit, isFalse);
     expect(find.text('Choose the payout day.'), findsOneWidget);
-    await choose(tester, app, 'Payout day', 'the 31st');
+    await chooseDay(app, 'Payout day', 31);
     expect(find.text('In a shorter month, its last day.'), findsOneWidget);
-    await choose(tester, app, 'Payout day', 'the 15th');
+    await chooseDay(app, 'Payout day', 15);
     expect(find.text('In a shorter month, its last day.'), findsNothing);
     expect(
       find.text('Enter the usual and the cautious income.'),
@@ -182,7 +161,7 @@ void main() {
   testApp('a rate for some hours', (tester, app) async {
     app.server.addAccount('Card');
     await openLater(app);
-    await choose(tester, app, 'Payout day', 'the 15th');
+    await chooseDay(app, 'Payout day', 15);
     await app.tap(find.text('Rate × hours'));
     expect(find.text('Enter the rates and the hours.'), findsOneWidget);
     expect(find.text('Each payout'), findsNothing);

@@ -7,6 +7,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
+import 'plan_support.dart' show chooseDay;
 
 const _each = 'for each period: food, transport and other small things';
 
@@ -134,7 +135,7 @@ void main() {
     expect(app.canSubmit, isFalse);
     await fill(tester, app);
     expect(find.text('Choose the day of the payment.'), findsOneWidget);
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     await app.submit();
 
     await app.waitFor(find.text('Internet'));
@@ -154,14 +155,14 @@ void main() {
     await openPlan(app);
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 28th');
+    await chooseDay(app, 'Day', 28);
     expect(find.text('The first payment is on Dec 28.'), findsOneWidget);
     // That of November is before today too, but it is in this period.
     expect(find.text('Nov 28 has already passed'), findsOneWidget);
-    await choose(tester, app, 'Day', 'the 24th');
+    await chooseDay(app, 'Day', 24);
     expect(find.text('The first payment is on Dec 24.'), findsOneWidget);
 
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     expect(find.text('The first payment is on Jan 5, 2027.'), findsOneWidget);
     expect(find.text('Dec 5 has already passed'), findsOneWidget);
     expect(
@@ -204,9 +205,9 @@ void main() {
     );
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 14th');
+    await chooseDay(app, 'Day', 14);
     expect(find.textContaining('has already passed'), findsNothing);
-    await choose(tester, app, 'Day', 'the 15th');
+    await chooseDay(app, 'Day', 15);
     expect(find.text('Dec 15 has already passed'), findsOneWidget);
   });
 
@@ -218,7 +219,7 @@ void main() {
 
     await app.tap(find.text('Once a year'));
     await choose(tester, app, 'Month', 'December');
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     expect(find.text('The first payment is on Dec 5, 2027.'), findsOneWidget);
     expect(find.text('Dec 5 has already passed'), findsOneWidget);
     await choose(tester, app, 'Month', 'October');
@@ -241,7 +242,7 @@ void main() {
     await openPlan(app);
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     await pickDay(tester, app, choiceOf('Until'), '31');
     expect(find.textContaining('The first payment'), findsNothing);
   });
@@ -253,7 +254,7 @@ void main() {
     await openPlan(app);
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     app.server
       ..losesSync = true
       ..losesAnswerTo = 'POST /v1/commands';
@@ -279,7 +280,7 @@ void main() {
     await fill(tester, app);
     await app.tap(find.text('Once every few periods'));
     await choose(tester, app, 'Every', '3 periods');
-    await choose(tester, app, 'Day', 'the 31st');
+    await chooseDay(app, 'Day', 31);
     expect(
       find.text(
         'The first payment is on Dec 31.\n'
@@ -287,7 +288,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     expect(find.text('The first payment is on Jan 5, 2027.'), findsOneWidget);
     await app.submit();
 
@@ -309,11 +310,10 @@ void main() {
     await fill(tester, app);
     await app.tap(find.text('Once a year'));
     await choose(tester, app, 'Month', 'March');
-    await choose(tester, app, 'Day', 'the 31st');
+    await chooseDay(app, 'Day', 31);
     await choose(tester, app, 'Month', 'February');
-    // The 31st is not a day of it.
-    expect(find.text('Choose the day of the payment.'), findsOneWidget);
-    await choose(tester, app, 'Day', 'the 29th');
+    // It has no 31st.
+    expect(find.text('the 29th'), findsOneWidget);
     await app.submit();
 
     await app.waitFor(find.text('once a year, on Feb 29'));
@@ -373,7 +373,7 @@ void main() {
     await openPlan(app);
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     await pickDay(tester, app, choiceOf('Until'), '31');
     expect(find.text('Dec 31'), findsOneWidget);
     await app.tap(find.text('Remove the end date'));
@@ -680,7 +680,7 @@ void main() {
     await openPlan(app);
     await openNew(app);
     await fill(tester, app);
-    await choose(tester, app, 'Day', 'the 5th');
+    await chooseDay(app, 'Day', 5);
     tester.view.viewInsets = const FakeViewPadding(bottom: 400);
     await tester.pump();
     await tester.showKeyboard(app.field('Name'));

@@ -162,7 +162,7 @@ void main() {
       app,
     ) async {
       await openRent(app);
-      await choose(app, 'Day', 'the 5th');
+      await chooseDay(app, 'Day', 5);
 
       expect(find.text('30.00 more with each payout'), findsOneWidget);
       expect(find.textContaining('If income is cautious'), findsNothing);

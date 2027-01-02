@@ -1,6 +1,7 @@
 import 'package:vektor_core/vektor_core.dart';
 
-import '../../engine/feed_builder.dart';
+import '../../engine/can_spend_calculator.dart';
+import '../../engine/forecaster.dart';
 import '../../engine/period_calendar.dart';
 import '../../engine/savings_ledger.dart';
 import '../../engine/state_loader.dart';
@@ -30,8 +31,12 @@ class PlanHandler implements CommandHandler {
     final state = await StateLoader.load(db);
 
     return switch (command) {
-      AddPlanItem() => _add(db, state, command),
-      RevisePlanItem() => _revise(db, state, command),
+      AddPlanItem() => _add(
+        db,
+        state,
+        command,
+      ).then((item) => {'itemId': item.id}),
+      RevisePlanItem() => _revise(db, state, command).then((_) => null),
       DeletePlanItem() => _delete(db, state, command),
       UndoPlanVersion() => _undo(db, state, command),
       SetDeviation() => _deviate(db, state, command),
@@ -39,7 +44,27 @@ class PlanHandler implements CommandHandler {
     };
   }
 
-  Future<Object?> _add(
+  /// Adds and revises items. Each command is for the plan after the one before
+  /// it, which is not loaded again.
+  Future<void> handleAll(
+    ScopedDb db,
+    UserState state,
+    List<Command> commands,
+  ) async {
+    var changed = state;
+
+    for (final command in commands) {
+      final item = switch (command) {
+        AddPlanItem() => await _add(db, changed, command),
+        RevisePlanItem() => await _revise(db, changed, command),
+        _ => throw ArgumentError.value(command, 'command'),
+      };
+      changed = changed.withPlanItem(item);
+    }
+  }
+
+  /// Returns the new item.
+  Future<PlanItem> _add(
     ScopedDb db,
     UserState? state,
     AddPlanItem command,
@@ -89,10 +114,11 @@ class PlanHandler implements CommandHandler {
 
     if (data is IncomeSchedule) await _updateNextPayout(db, state, item);
 
-    return {'itemId': item.id};
+    return item;
   }
 
-  Future<Object?> _revise(
+  /// Returns the item with its new version.
+  Future<PlanItem> _revise(
     ScopedDb db,
     UserState? state,
     RevisePlanItem command,
@@ -132,7 +158,7 @@ class PlanHandler implements CommandHandler {
 
     if (data is IncomeSchedule) await _updateNextPayout(db, state, revised);
 
-    return null;
+    return revised;
   }
 
   Future<Object?> _delete(
@@ -392,11 +418,22 @@ class PlanHandler implements CommandHandler {
     final data = _item(state, itemId)?.made.firstOrNull?.data;
     if (data is! Goal && data is! Cushion) return null;
 
+    final counted = state.counted;
+    final now = _clock.now();
+    final today = counted.timeZone.dateOf(now);
+
     try {
-      return FeedBuilder.build(
-        state,
-        _clock.now(),
-      ).savings.where((view) => view.itemId == itemId).firstOrNull?.forecast;
+      final (_, savings) = Forecaster.forecast(
+        counted,
+        CanSpendCalculator.compute(counted, now),
+        Forecaster.everydayLeft(counted, today),
+        today,
+      );
+
+      return savings
+          .where((view) => view.itemId == itemId)
+          .firstOrNull
+          ?.forecast;
     } on MoneyOutOfRange {
       // The feed has no numbers either, the plan is saved all the same.
       return null;

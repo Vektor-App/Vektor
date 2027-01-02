@@ -40,6 +40,7 @@ UserState state({
   List<SavingsEvent> savingsEvents = const [],
   List<DebtRecord> debts = const [],
   List<SharedRecord> shared = const [],
+  List<Scenario> scenarios = const [],
 }) => UserState(
   rev: 1,
   currency: currencies['EUR']!,
@@ -60,6 +61,7 @@ UserState state({
   savingsEvents: savingsEvents,
   debts: debts,
   shared: shared,
+  scenarios: scenarios,
 );
 
 /// An available balance of a notification or a manual entry.

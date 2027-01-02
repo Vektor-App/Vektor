@@ -1,5 +1,6 @@
 import 'package:vektor_core/vektor_core.dart';
 
+import '../store/scenario_store.dart';
 import '../store/scoped_db.dart';
 import '../store/settings_store.dart';
 import '../store/shared_store.dart';
@@ -231,6 +232,17 @@ abstract final class StateLoader {
               _shared(row),
       ],
       hasLedgers: hasLedgers,
+      // They are a part of the feed, while their module is on.
+      scenarios: [
+        if (role == CurrencyRole.primary &&
+            settings.modules.contains(Module.scenarios))
+          for (final row in rows.scenarios)
+            Scenario(
+              id: row['id']! as String,
+              name: row['name']! as String,
+              changes: readScenarioChanges(row['changes']),
+            ),
+      ],
       purposesBefore: {
         for (final row in rows.changesInArchive)
           if (row['is_renamed']! as bool)

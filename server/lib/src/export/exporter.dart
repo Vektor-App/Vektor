@@ -4,8 +4,7 @@ import '../limits.dart';
 import '../store/change_log.dart';
 import '../store/scoped_db.dart';
 
-/// The lists of UC-25.6 by their names in the file. Null: the data of a module
-/// that the server does not have yet.
+/// The lists of UC-25.6 by their names in the file.
 const _lists = {
   'settings': Entity.users,
   'accounts': Entity.accounts,
@@ -33,7 +32,7 @@ const _lists = {
   'sharedExpenses': Entity.sharedExpenses,
   'settlements': Entity.settlements,
   'sharedHistory': Entity.sharedHistory,
-  'scenarios': null,
+  'scenarios': Entity.scenarios,
 };
 
 /// What the app needs to follow the server. It says nothing about the data.
@@ -64,7 +63,7 @@ class Exporter {
       for (final MapEntry(key: name, value: entity) in _lists.entries)
         name: [
           for (final change in changes)
-            if (change.entity == entity?.table)
+            if (change.entity == entity.table)
               if (change.row case final row?)
                 {
                   for (final MapEntry(:key, :value) in row.entries)

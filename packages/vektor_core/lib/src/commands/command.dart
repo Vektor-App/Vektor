@@ -6,6 +6,7 @@ import '../plan/deviation_change.dart';
 import '../plan/item_ref.dart';
 import '../plan/payment_mark.dart';
 import '../plan/plan_item_data.dart';
+import '../plan/scenario_change.dart';
 import '../sharing/share_spec.dart';
 import '../sharing/shares.dart';
 import '../template/template.dart';
@@ -906,6 +907,52 @@ class DeleteSettlement extends Command {
   const DeleteSettlement(super.id, {required this.settlementId});
 
   final String settlementId;
+}
+
+/// A what-if scenario (UC-19), or another content of the one [scenarioId]. A new
+/// one is off.
+class SaveScenario extends Command {
+  const SaveScenario(
+    super.id, {
+    this.scenarioId,
+    required this.name,
+    required this.changes,
+  });
+
+  /// `id` in the payload, here and below.
+  final String? scenarioId;
+  final String name;
+  final List<ScenarioChange> changes;
+}
+
+/// Shows its layer over the forecast, or hides it.
+class ToggleScenario extends Command {
+  const ToggleScenario(
+    super.id, {
+    required this.scenarioId,
+    required this.enabled,
+  });
+
+  final String scenarioId;
+  final bool enabled;
+}
+
+class DeleteScenario extends Command {
+  const DeleteScenario(super.id, {required this.scenarioId});
+
+  final String scenarioId;
+}
+
+/// Makes its changes a part of the plan. The scenario stays, off.
+class ApplyScenario extends Command {
+  const ApplyScenario(
+    super.id, {
+    required this.scenarioId,
+    required this.reason,
+  });
+
+  final String scenarioId;
+  final String reason;
 }
 
 /// A new parsing template, or another content of the one [templateId].

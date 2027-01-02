@@ -47,6 +47,7 @@ class UserState {
     this.debts = const [],
     this.shared = const [],
     this.hasLedgers = true,
+    this.scenarios = const [],
     this.purposesBefore = const {},
     this.decidedSince = const {},
   });
@@ -98,6 +99,9 @@ class UserState {
   /// Else only the own transactions among [shared] are known, and nobody sees
   /// the ledgers.
   final bool hasLedgers;
+
+  /// The what-if scenarios that are on. Empty while their module is off.
+  final List<Scenario> scenarios;
 
   /// What transactions of an archived account were for when it was archived, by
   /// their ids: of those where the user has said something else since.
@@ -591,6 +595,7 @@ class UserState {
     debts: debts ?? this.debts,
     shared: shared,
     hasLedgers: hasLedgers,
+    scenarios: scenarios,
     purposesBefore: purposesBefore ?? this.purposesBefore,
     decidedSince: decidedSince ?? this.decidedSince,
   );
@@ -1180,4 +1185,13 @@ class SharedRecord {
 
   /// Whose money it is. Null for cash and for what the other one has paid.
   final String? transactionId;
+}
+
+/// A what-if scenario (UC-19).
+class Scenario {
+  const Scenario({required this.id, required this.name, required this.changes});
+
+  final String id;
+  final String name;
+  final List<ScenarioChange> changes;
 }

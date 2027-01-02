@@ -109,6 +109,7 @@ abstract final class ProvisionalFeed {
       ],
       suggestions: feed.suggestions,
       hints: feed.hints,
+      layers: feed.layers,
       // Without a record the numbers are those of the server.
       provisional: records.isNotEmpty,
     );

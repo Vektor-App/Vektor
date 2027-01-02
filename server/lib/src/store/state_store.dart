@@ -22,6 +22,7 @@ typedef StateRows = ({
   List<Row> savingsEvents,
   List<Row> debts,
   List<Row> shared,
+  List<Row> scenarios,
   List<Row> changesInArchive,
 });
 
@@ -205,6 +206,12 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
         ON l.user_id = $1::uuid AND l.record_id = e.id::uuid
       WHERE $1::uuid IN (p.user_a, p.user_b) AND NOT e.deleted
       ORDER BY p.id
+      ''', user),
+    ),
+    scenarios: _rows(
+      await db.query(r'''
+      SELECT id::text, name, changes FROM scenarios
+      WHERE user_id = $1::uuid AND enabled ORDER BY name, id
       ''', user),
     ),
     // An account that is archived does not change before it is back.

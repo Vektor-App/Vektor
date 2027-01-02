@@ -98,6 +98,10 @@ enum Entity {
     UPDATE exchanges SET rev = $3
     WHERE id = $1::uuid AND user_id = $2::uuid
     '''),
+  scenarios('scenarios', r'''
+    UPDATE scenarios SET rev = $3
+    WHERE id = $1::uuid AND user_id = $2::uuid
+    '''),
   pairs('pairs', null),
   sharedExpenses('shared_expenses', null),
   settlements('settlements', null),
@@ -333,6 +337,10 @@ abstract final class ChangeLog {
       ),
       Entity.exchanges => db.query(
         r'SELECT * FROM exchanges WHERE user_id = $1::uuid AND id = ANY($2)',
+        params,
+      ),
+      Entity.scenarios => db.query(
+        r'SELECT * FROM scenarios WHERE user_id = $1::uuid AND id = ANY($2)',
         params,
       ),
       // As the user sees it. The login is all that there is of the other one.

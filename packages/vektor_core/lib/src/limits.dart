@@ -13,6 +13,7 @@ const staleHoldDays = 14;
 const maxAmountMinor = 1000000000000000;
 const maxImportLines = 10000;
 const maxSplits = 20;
+const maxScenarioChanges = 20;
 
 /// `N` in "once every N periods".
 const maxFrequencyPeriods = 120;

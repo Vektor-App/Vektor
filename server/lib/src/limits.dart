@@ -30,6 +30,9 @@ const maxSyncChanges = 1000;
 const feedCacheSize = 64;
 const forecastPayouts = 12;
 
+/// Of a user: each that is on is one more forecast in the feed.
+const maxScenarios = 20;
+
 /// Previews and imports of statements at once, one for each user.
 const maxConcurrentImports = 2;
 

@@ -315,4 +315,24 @@ Map<String, Object?> fullFeed() => {
     'line': {'periods': 0},
     'cushionSize': _eur(300000),
   },
+  'layers': [
+    {
+      'scenarioId': _id,
+      'name': 'No contract',
+      'payouts': [
+        {'k': 1, 'usual': _eur(50000), 'cautious': _eur(-10000)},
+      ],
+      'goalDates': [
+        {
+          'target': {'type': 'goal', 'itemId': _id},
+          'usual': '2027-06-15',
+          'cautious': '2027-07-15',
+        },
+        {
+          'target': {'type': 'cushion'},
+        },
+      ],
+      'notApplicable': [1],
+    },
+  ],
 };

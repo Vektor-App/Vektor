@@ -1,7 +1,10 @@
 package app.vektor
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.ActivityManager.AppTask
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -45,9 +48,10 @@ class LauncherIconTest {
         inbox.setWatched(emptyList(), 0)
     }
 
+    private fun start(alias: String): Activity = runMain(TestPhone.tapIcon(alias, engine))
+
     /** With the first frame the icon has been asked for. */
-    private fun start(alias: String): Activity {
-        val activity = TestPhone.tapIcon(alias, engine)
+    private fun runMain(activity: Activity): Activity {
         TestPhone.onMain {
             engine.dartExecutor.executeDartEntrypoint(
                 DartEntrypoint(
@@ -99,6 +103,49 @@ class LauncherIconTest {
         device.sleep()
 
         waitForIcon(FOREST)
+    }
+
+    /** S-34: without a pause, so Android has not closed the old screen yet. */
+    @Test
+    fun staysWhenTheUserIsBackAtOnce() {
+        followForest()
+        start("MainActivity")
+
+        device.pressHome()
+        TestPhone.waitFor("icon") { TestPhone.icons() == FOREST }
+        val activity = TestPhone.tapIcon("IconForest", engine)
+
+        // Android closes it a second after the change.
+        SystemClock.sleep(3000)
+        assertStillOpen(activity, FOREST)
+    }
+
+    /** S-34: else the user could go back to a screen that is about to be closed. */
+    @Test
+    fun isNotAmongTheRecentAppsAfterTheChange() {
+        followForest()
+        start("MainActivity")
+
+        device.pressHome()
+        TestPhone.waitFor("icon") { TestPhone.icons() == FOREST }
+
+        val manager = context.getSystemService(ActivityManager::class.java)
+        assertEquals(emptyList<AppTask>(), manager.appTasks)
+    }
+
+    /** S-34c: no icon has opened it, so Android does not close it either. */
+    @Test
+    fun staysWhenANotificationHasOpenedIt() {
+        followForest()
+        val activity = runMain(TestPhone.openFromNotification(engine))
+
+        device.pressHome()
+        waitForIcon(FOREST)
+
+        TestPhone.tapIcon("IconForest", engine)
+
+        SystemClock.sleep(3000)
+        assertStillOpen(activity, FOREST)
     }
 
     /** S-34: the switch is off, whatever the palette is. */

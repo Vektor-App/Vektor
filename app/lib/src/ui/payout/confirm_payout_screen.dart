@@ -790,11 +790,29 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           ..._offline(shown)
         else if (shown.offlineSince != null)
           OfflineMark(shown: shown),
-        AllocationSum(
-          label: _isNone ? texts.payoutNone : texts.payoutYouReceived,
-          amount: amount,
-          note: _expected(context, feed),
-          allocation: allocation,
+        CardGroup(
+          children: [
+            AllocationSum(
+              label: _isNone ? texts.payoutNone : texts.payoutYouReceived,
+              amount: amount,
+              note: _expected(context, feed),
+              allocation: allocation,
+            ),
+            if (!_isUnconfirmed && allocation != null) ...[
+              AllocationResult(allocation: allocation),
+              if (target != null)
+                SurplusField(
+                  rooms: rooms,
+                  plan: items,
+                  chosen: target,
+                  part: _part,
+                  isPart: _isPart,
+                  onChoose: (target) => setState(() => _target = target),
+                  onPart: (isPart) => setState(() => _isPart = isPart),
+                  onChanged: () => setState(() {}),
+                ),
+            ],
+          ],
         ),
         if (!_isUnconfirmed)
           if (allocation == null)
@@ -803,44 +821,13 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
               title: texts.payoutNoForecast,
               text: texts.payoutNoForecastText,
             )
-          else ...[
-            AllocationResult(allocation: allocation),
-            if (target != null)
-              SurplusField(
-                rooms: rooms,
-                plan: items,
-                chosen: target,
-                part: _part,
-                isPart: _isPart,
-                onChoose: (target) => setState(() => _target = target),
-                onPart: (isPart) => setState(() => _isPart = isPart),
-                onChanged: () => setState(() {}),
-              ),
-            CardGroup(
-              children: [
-                // In line with the texts above it, which have no card either.
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.screenEdge,
-                  ),
-                  child: AtMost.of(
-                    Text(
-                      texts.payoutEditHint,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                AllocationCard(
-                  allocation: allocation,
-                  plan: items,
-                  oneOffs: oneOffs,
-                  onEdit: _handleEdit,
-                ),
-              ],
+          else
+            AllocationCard(
+              allocation: allocation,
+              plan: items,
+              oneOffs: oneOffs,
+              onEdit: _handleEdit,
             ),
-          ],
       ],
     );
   }

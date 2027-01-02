@@ -22,6 +22,16 @@ You need two things: a server of your own, and the app on your devices. There is
 
 The app speaks English, Russian and Ukrainian. You can export all your data to a file and delete your account in the app.
 
+<p align="center">
+  <img src="docs/ui/readme/feed.png" alt="The feed on a phone: 40.00 a day to spend until the next payout, a chart of the free money after 12 payouts, and the balances" width="32%">
+  <img src="docs/ui/readme/plan.png" alt="The plan on a phone: the payout day, the expected income, the payments of this period and the mandatory payments" width="32%">
+  <img src="docs/ui/readme/savings.png" alt="The savings on a phone: the emergency cushion and two savings pots with their progress" width="32%">
+</p>
+
+<p align="center">
+  <img src="docs/ui/readme/feed-wide.png" alt="The feed in a wide window, in three columns: what you can spend and a payment to confirm, the chart and the balances, and the next three payouts" width="98%">
+</p>
+
 ### What it does not do
 
 - It does not connect to banks: no bank API, no Open Banking, no SMS.

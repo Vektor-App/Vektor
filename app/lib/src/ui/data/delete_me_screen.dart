@@ -96,6 +96,7 @@ class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
           };
 
           final screen = ScreenLayout(
+            isForm: true,
             header: BackHeader(
               title: texts.dataDeleteTitle,
               subtitle: texts.dataDeleteForGood,
@@ -118,8 +119,8 @@ class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
                 child: Text(texts.endDeviceKeep),
               ),
             ],
+            notice: error == null ? null : _refusal(texts, error),
             children: [
-              if (error != null) ?_refusal(texts, error),
               if (unsent > 0)
                 WarningBlock(
                   tone: Tone.bad,

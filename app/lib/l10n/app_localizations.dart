@@ -6230,7 +6230,7 @@ abstract class AppLocalizations {
   /// No description provided for @payoutCutText.
   ///
   /// In en, this message translates to:
-  /// **'Below is what can be less this time, from the end of your priorities. The plan itself does not change.'**
+  /// **'Some amounts can be less this time, from the end of your priorities. The plan itself does not change.'**
   String get payoutCutText;
 
   /// No description provided for @payoutNoCutText.

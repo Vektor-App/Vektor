@@ -164,6 +164,7 @@ class _StatementSampleScreenState extends State<StatementSampleScreen> {
     };
 
     return ScreenLayout(
+      isForm: true,
       header: BackHeader(
         title: texts.statementSampleTitle,
         subtitle: _fileName.isEmpty ? null : _fileName,

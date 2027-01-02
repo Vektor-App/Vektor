@@ -8,6 +8,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
@@ -468,9 +469,7 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           ),
         ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenFields,
+          child: CardFields(
             children: [
               _InflowField(
                 inflow: inflow == null
@@ -566,6 +565,24 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
     final firstContribution = open
         .where((item) => item.kind == PayoutDeductionKind.contributions)
         .firstOrNull;
+    final notice = [
+      ..._offline(shown),
+      if (_change == _Change.list)
+        Semantics(
+          liveRegion: true,
+          child: WarningBlock(
+            tone: Tone.warn,
+            title: texts.payoutListChanged,
+            text: texts.payoutListChangedText,
+          ),
+        ),
+      if (open.isNotEmpty)
+        Text(
+          texts.payoutCloseNote,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+    ];
 
     return ScreenLayout(
       header: _header(
@@ -582,29 +599,13 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
           onPressed: () => _handleNext(feed),
         ),
       ],
+      notice: notice.isEmpty ? null : CardGroup(children: notice),
       children: [
-        ..._offline(shown),
-        if (_change == _Change.list)
-          Semantics(
-            liveRegion: true,
-            child: WarningBlock(
-              tone: Tone.warn,
-              title: texts.payoutListChanged,
-              text: texts.payoutListChangedText,
-            ),
-          ),
         if (open.isEmpty)
           EmptyState(
             title: texts.payoutAllMarked,
             text: texts.payoutAllMarkedText,
             isDone: true,
-          )
-        else
-          Text(
-            texts.payoutCloseNote,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
           ),
         for (final item in open)
           OpenItemCard(
@@ -815,17 +816,21 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
                 onPart: (isPart) => setState(() => _isPart = isPart),
                 onChanged: () => setState(() {}),
               ),
-            Text(
-              texts.payoutEditHint,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            AllocationCard(
-              allocation: allocation,
-              plan: items,
-              oneOffs: oneOffs,
-              onEdit: _handleEdit,
+            CardGroup(
+              children: [
+                Text(
+                  texts.payoutEditHint,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                AllocationCard(
+                  allocation: allocation,
+                  plan: items,
+                  oneOffs: oneOffs,
+                  onEdit: _handleEdit,
+                ),
+              ],
             ),
           ],
       ],

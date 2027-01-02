@@ -9,6 +9,7 @@ import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/closed_period.dart';
@@ -419,60 +420,65 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   ),
                 ),
               ),
-            if (isShared) ...[
-              TransactionSummary(
-                transaction: current,
-                accountName: account.name,
-                otherAccount: otherAccount,
-                purpose: purpose,
-                currency: currency,
-                now: shown.now,
-                timeZone: timeZone,
-              ),
-              Text(texts.correctSplitFixed, style: note),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SecondaryButton(
-                  label: texts.byRuleUndo,
-                  onPressed: shown.offlineSince != null
-                      ? null
-                      : () => _handleCancel(current, purpose),
-                ),
-              ),
-            ] else
-              SunBlock(
-                child: AmountField(
-                  label: account.isPrimary
-                      ? texts.entryAmount
-                      : currencyLabel(texts.entryAmount, currency),
-                  controller: _amount,
-                  currency: currency,
-                  isLarge: true,
-                  hint: amount == _was
-                      ? null
-                      : texts.transactionWas(
-                          moneyText(context, _positive(_was)),
-                        ),
-                  // It only closes the keyboard, which covers what will change.
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            for (final text in [
-              if (isPayout)
-                texts.correctPayoutNote
-              else if (otherSide != null)
-                isShared
-                    ? texts.correctDayBothSides(account.name)
-                    : texts.correctBothSides(account.name)
-              else if (!isShared)
-                _was.isNegative
-                    ? texts.transactionWrongExpense
-                    : texts.transactionWrongIncome,
-              if (hasOnlyAmount && !isPayout) texts.correctUnknownFixed,
-              if (sides.any((side) => side.isMerged)) texts.correctAllRecords,
-            ])
-              Text(text, style: note),
+            CardGroup(
+              children: [
+                if (isShared) ...[
+                  TransactionSummary(
+                    transaction: current,
+                    accountName: account.name,
+                    otherAccount: otherAccount,
+                    purpose: purpose,
+                    currency: currency,
+                    now: shown.now,
+                    timeZone: timeZone,
+                  ),
+                  Text(texts.correctSplitFixed, style: note),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SecondaryButton(
+                      label: texts.byRuleUndo,
+                      onPressed: shown.offlineSince != null
+                          ? null
+                          : () => _handleCancel(current, purpose),
+                    ),
+                  ),
+                ] else
+                  SunBlock(
+                    child: AmountField(
+                      label: account.isPrimary
+                          ? texts.entryAmount
+                          : currencyLabel(texts.entryAmount, currency),
+                      controller: _amount,
+                      currency: currency,
+                      isLarge: true,
+                      hint: amount == _was
+                          ? null
+                          : texts.transactionWas(
+                              moneyText(context, _positive(_was)),
+                            ),
+                      // It only closes the keyboard, which covers what will change.
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                for (final text in [
+                  if (isPayout)
+                    texts.correctPayoutNote
+                  else if (otherSide != null)
+                    isShared
+                        ? texts.correctDayBothSides(account.name)
+                        : texts.correctBothSides(account.name)
+                  else if (!isShared)
+                    _was.isNegative
+                        ? texts.transactionWrongExpense
+                        : texts.transactionWrongIncome,
+                  if (hasOnlyAmount && !isPayout) texts.correctUnknownFixed,
+                  if (sides.any((side) => side.isMerged))
+                    texts.correctAllRecords,
+                ])
+                  Text(text, style: note),
+              ],
+            ),
             if (isPayout)
               AppCard(
                 child: ReasonField(
@@ -483,9 +489,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               ),
             if (!hasOnlyAmount)
               AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenFields,
+                child: CardFields(
                   children: [
                     if (accounts == null) ...[
                       EndLine(

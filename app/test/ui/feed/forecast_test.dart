@@ -18,6 +18,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 
 final _showAll = find.text('Show all\u00A012');
@@ -639,6 +640,38 @@ void main() {
     await app.waitFor(find.byType(PayoutScreen));
     expect(find.text('Payout on Jan 15'), findsOneWidget);
     expect(find.text('Until Feb 14'), findsOneWidget);
+  });
+
+  testApp('the cards of a payout stand side by side in a wide window', (
+    tester,
+    app,
+  ) async {
+    await openFeed(
+      app,
+      size: const Size(1920, 1080),
+      edit: (feed) => withForecast(feed, delayed: true),
+    );
+    await app.tap(find.text('What it is made of').last);
+    await app.waitFor(find.byType(PayoutScreen));
+
+    Rect rectOf(String text) => tester.getRect(blockOf(find.text(text)));
+    final cards = [
+      for (final text in ['Expected income', 'Goes out', 'Free after'])
+        rectOf(text),
+    ];
+    for (final (index, card) in cards.indexed) {
+      expect(card.width, closeTo((1920 - 2 * 12 - 2 * 8) / 3, 0.01));
+      if (index > 0) {
+        expect(card.left, closeTo(cards[index - 1].right + 8, 0.01));
+      }
+    }
+
+    // The warning is with its card, and the other ones begin at the top.
+    final warning = rectOf('Delayed');
+    expect(warning.left, closeTo(cards.first.left, 0.01));
+    expect(warning.bottom, closeTo(cards.first.top - 8, 0.01));
+    expect(cards[1].top, closeTo(warning.top, 0.01));
+    expect(cards[2].top, closeTo(warning.top, 0.01));
   });
 
   for (final (name, language, size, textScale, brightness) in [

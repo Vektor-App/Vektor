@@ -46,70 +46,73 @@ class PayoutScreen extends StatelessWidget {
       stream: data.planItems,
       builder: (_, planItems) => StreamBuilder(
         stream: data.counterparties,
-        builder: (_, people) => FeedDataBuilder(
+        builder: (_, people) => OneOffBuilder(
           data: data,
-          timeZone: timeZone,
-          builder: (context, shown) {
-            if (shown == null) {
-              return ScreenLayout(
-                header: BackHeader(title: texts.payouts),
-                children: [AppCard(child: Text(texts.devicesLoading))],
+          builder: (_, oneOffs) => FeedDataBuilder(
+            data: data,
+            timeZone: timeZone,
+            builder: (context, shown) {
+              if (shown == null) {
+                return ScreenLayout(
+                  header: BackHeader(title: texts.payouts),
+                  children: [AppCard(child: Text(texts.devicesLoading))],
+                );
+              }
+
+              final today = dayOf(shown.now);
+              final feed = shown.feed;
+              final payouts = feed?.payouts ?? const [];
+              final index = payouts.indexWhere(
+                (payout) => payout.expectedDate == date,
               );
-            }
+              final next = index < 0
+                  ? null
+                  : payouts.elementAtOrNull(index + 1);
+              String text(LocalDate day) =>
+                  payoutDayText(context, day, today: today);
 
-            final today = dayOf(shown.now);
-            final feed = shown.feed;
-            final payouts = feed?.payouts ?? const [];
-            final index = payouts.indexWhere(
-              (payout) => payout.expectedDate == date,
-            );
-            final next = index < 0 ? null : payouts.elementAtOrNull(index + 1);
-            String text(LocalDate day) =>
-                payoutDayText(context, day, today: today);
+              final day = feed == null
+                  ? PayoutDay.none
+                  : PayoutDay.of(feed.canSpend, today);
+              final canConfirm =
+                  index == 0 &&
+                  (day == PayoutDay.today || day == PayoutDay.delayed);
 
-            final day = feed == null
-                ? PayoutDay.none
-                : PayoutDay.of(feed.canSpend, today);
-            final canConfirm =
-                index == 0 &&
-                (day == PayoutDay.today || day == PayoutDay.delayed);
-
-            return ScreenLayout(
-              actions: [
-                if (canConfirm)
-                  MainButton(
-                    label: texts.payoutConfirm,
-                    onPressed: () => openConfirmPayout(
-                      context,
+              return ScreenLayout(
+                actions: [
+                  if (canConfirm)
+                    MainButton(
+                      label: texts.payoutConfirm,
+                      onPressed: () => openConfirmPayout(
+                        context,
+                        data: data,
+                        currency: currency,
+                        timeZone: timeZone,
+                        expected: date,
+                        today: today,
+                      ),
+                    ),
+                ],
+                header: BackHeader(
+                  title: texts.payoutOn(text(date)),
+                  subtitle: next == null
+                      ? null
+                      : texts.payoutUntil(text(_dayBefore(next.expectedDate))),
+                ),
+                children: [
+                  if (shown.offlineSince != null) OfflineMark(shown: shown),
+                  if (feed == null)
+                    NoFeedBlock(
+                      isUnreadable: shown.isUnreadable,
                       data: data,
                       currency: currency,
                       timeZone: timeZone,
-                      expected: date,
-                      today: today,
-                    ),
-                  ),
-              ],
-              header: BackHeader(
-                title: texts.payoutOn(text(date)),
-                subtitle: next == null
-                    ? null
-                    : texts.payoutUntil(text(_dayBefore(next.expectedDate))),
-              ),
-              children: [
-                if (shown.offlineSince != null) OfflineMark(shown: shown),
-                if (feed == null)
-                  NoFeedBlock(
-                    isUnreadable: shown.isUnreadable,
-                    data: data,
-                    currency: currency,
-                    timeZone: timeZone,
-                  )
-                else if (index < 0)
-                  WarningBlock(tone: Tone.info, title: texts.payoutGone)
-                else
-                  OneOffBuilder(
-                    data: data,
-                    builder: (_, oneOffs) => PayoutDetails(
+                    )
+                  else if (index < 0)
+                    WarningBlock(tone: Tone.info, title: texts.payoutGone)
+                  else
+                    ...payoutCards(
+                      context,
                       feed: feed,
                       index: index,
                       today: today,
@@ -122,10 +125,10 @@ class PayoutScreen extends StatelessWidget {
                       },
                       oneOffs: oneOffs,
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

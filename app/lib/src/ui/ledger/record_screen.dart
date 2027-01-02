@@ -6,6 +6,7 @@ import '../../local/shared_record.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../done_message.dart';
@@ -194,20 +195,24 @@ class RecordScreen extends StatelessWidget {
                     : texts.ledgerExpense,
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
-            child: Semantics(
-              header: true,
-              child: WholeWords(
-                texts.transactionHistory,
-                style: Theme.of(context).textTheme.titleLarge!,
+          CardGroup(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10, top: AppSpace.inline),
+                child: Semantics(
+                  header: true,
+                  child: WholeWords(
+                    texts.transactionHistory,
+                    style: Theme.of(context).textTheme.titleLarge!,
+                  ),
+                ),
               ),
-            ),
-          ),
-          HistoryRoad(
-            events: [
-              for (final change in ledger.changesOf(id))
-                ..._events(context, change, name: name, now: shown.now),
+              HistoryRoad(
+                events: [
+                  for (final change in ledger.changesOf(id))
+                    ..._events(context, change, name: name, now: shown.now),
+                ],
+              ),
             ],
           ),
         ],

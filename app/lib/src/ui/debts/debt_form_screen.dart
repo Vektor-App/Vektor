@@ -12,6 +12,7 @@ import '../amount_field.dart';
 import '../app_card.dart';
 import '../assign/assign_parts.dart';
 import '../assign/assign_subject.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -390,7 +391,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
             ),
       builder: (errorOf, _) => [
         if (isOffline) OfflineMark(shown: debts.shown),
-        if (gone != null) ..._whatNow(texts, gone, debts),
+        if (gone != null) _whatNow(texts, gone, debts),
         if (subject != null)
           SubjectBlock(subject: subject)
         else if (_isLinked)
@@ -411,9 +412,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
             ),
           ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenFields,
+          child: CardFields(
             children: [
               if (kinds.isNotEmpty)
                 ChipField(
@@ -467,33 +466,37 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
           ),
         ),
         // Next to the button, whatever the size of the font (AC-105).
-        if (person != null &&
-            hasAmount &&
-            !isUnchanged &&
-            debts.shown.feed != null)
-          if (turns)
-            DebtChange(name: person.name, was: balance, becomes: becomes)
-          else
-            AppCard(
-              child: DebtChange(
-                name: person.name,
-                was: balance,
-                becomes: becomes,
+        CardGroup(
+          children: [
+            if (person != null &&
+                hasAmount &&
+                !isUnchanged &&
+                debts.shown.feed != null)
+              if (turns)
+                DebtChange(name: person.name, was: balance, becomes: becomes)
+              else
+                AppCard(
+                  child: DebtChange(
+                    name: person.name,
+                    was: balance,
+                    becomes: becomes,
+                  ),
+                ),
+            if (isInArchive)
+              WarningBlock(tone: Tone.info, title: texts.debtInArchive),
+            if (transaction != null && subject == null)
+              TextButton(
+                onPressed: () => _handleTransaction(transaction.id),
+                child: Text(texts.debtCorrect, textAlign: TextAlign.center),
               ),
-            ),
-        if (isInArchive)
-          WarningBlock(tone: Tone.info, title: texts.debtInArchive),
-        if (transaction != null && subject == null)
-          TextButton(
-            onPressed: () => _handleTransaction(transaction.id),
-            child: Text(texts.debtCorrect, textAlign: TextAlign.center),
-          ),
+          ],
+        ),
       ],
     );
   }
 
   /// Nothing can be recorded with the [person] whom the form is about.
-  List<Widget> _whatNow(
+  Widget _whatNow(
     AppLocalizations texts,
     Counterparty person,
     DebtsData debts,
@@ -501,34 +504,36 @@ class _DebtFormScreenState extends State<DebtFormScreen> {
     final Counterparty(:id, :name) = person;
     final isArchived = debts.person(id) != null;
 
-    return [
-      Semantics(
-        liveRegion: true,
-        child: WarningBlock(
-          tone: Tone.warn,
-          title: isArchived
-              ? widget.record == null
-                    ? texts.debtPersonArchived(name)
-                    : texts.debtPersonInArchive(name)
-              : texts.debtPersonDeleted(name),
+    return CardGroup(
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: WarningBlock(
+            tone: Tone.warn,
+            title: isArchived
+                ? widget.record == null
+                      ? texts.debtPersonArchived(name)
+                      : texts.debtPersonInArchive(name)
+                : texts.debtPersonDeleted(name),
+          ),
         ),
-      ),
-      if (isArchived)
-        RestoreButton(
-          data: widget.data,
-          kind: ArchivedKind.counterparty,
-          id: id,
-          name: name,
-          label: texts.archiveRestore,
-          done: texts.personRestored,
-          isOffline: debts.shown.offlineSince != null,
-        )
-      else
-        SecondaryButton(
-          label: texts.back,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-    ];
+        if (isArchived)
+          RestoreButton(
+            data: widget.data,
+            kind: ArchivedKind.counterparty,
+            id: id,
+            name: name,
+            label: texts.archiveRestore,
+            done: texts.personRestored,
+            isOffline: debts.shown.offlineSince != null,
+          )
+        else
+          SecondaryButton(
+            label: texts.back,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+      ],
+    );
   }
 
   /// Above zero the person owes the user more.

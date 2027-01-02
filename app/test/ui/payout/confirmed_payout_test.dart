@@ -7,6 +7,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import '../../support/payout.dart';
 import '../plan/plan_support.dart';
@@ -202,6 +203,13 @@ void main() {
       findsOneWidget,
     );
     expect(app.canSubmit, isFalse);
+    // What a tap opens is where the tap was.
+    await expectTogether(
+      tester,
+      '2,400.00 · Employer',
+      'The amount is different',
+    );
+    await expectTogether(tester, 'The amount is different', 'Reason');
     await type(app, {'Reason': 'That was a refund'});
     await app.submit();
     await app.waitFor(find.text('The transaction is linked'));

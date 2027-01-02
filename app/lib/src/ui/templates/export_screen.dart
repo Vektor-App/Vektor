@@ -7,9 +7,9 @@ import '../../../l10n/app_localizations.dart';
 import '../../parse/own_words.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../done_message.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
@@ -103,9 +103,7 @@ class _ExportScreenState extends State<ExportScreen> {
             text: texts.templateNotExportedText,
           ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardGroup(
             children: [
               Text(
                 template is StatementTemplate

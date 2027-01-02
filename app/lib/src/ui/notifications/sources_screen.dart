@@ -9,6 +9,7 @@ import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../day_text.dart';
 import '../empty_state.dart';
@@ -148,31 +149,36 @@ class SourcesScreen extends StatelessWidget {
                       return ScreenLayout(
                         header: header,
                         children: [
-                          EmptyState(
-                            title: texts.sourcesNone,
-                            text: texts.sourcesNoneText,
-                            action: (
-                              label: texts.sourcesConnect,
-                              onPressed: () => _handleConnect(context, channel),
-                            ),
-                          ),
-
-                          // Only the phone can take it back.
-                          if (access.data ?? false)
-                            WarningBlock(
-                              tone: Tone.info,
-                              title: texts.sourcesAccessLeft,
-                              text: texts.sourcesAccessLeftText,
-                              actions: [
-                                TextButton(
-                                  onPressed: channel.openAccessSettings,
-                                  child: Text(texts.connectOpenSettings),
+                          CardGroup(
+                            children: [
+                              EmptyState(
+                                title: texts.sourcesNone,
+                                text: texts.sourcesNoneText,
+                                action: (
+                                  label: texts.sourcesConnect,
+                                  onPressed: () =>
+                                      _handleConnect(context, channel),
                                 ),
-                              ],
-                            ),
+                              ),
 
-                          if (all.isNotEmpty)
-                            ButtonNote(texts.sourcesEachPhone),
+                              // Only the phone can take it back.
+                              if (access.data ?? false)
+                                WarningBlock(
+                                  tone: Tone.info,
+                                  title: texts.sourcesAccessLeft,
+                                  text: texts.sourcesAccessLeftText,
+                                  actions: [
+                                    TextButton(
+                                      onPressed: channel.openAccessSettings,
+                                      child: Text(texts.connectOpenSettings),
+                                    ),
+                                  ],
+                                ),
+
+                              if (all.isNotEmpty)
+                                ButtonNote(texts.sourcesEachPhone),
+                            ],
+                          ),
                         ],
                       );
                     }

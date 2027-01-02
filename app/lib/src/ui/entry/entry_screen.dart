@@ -10,6 +10,7 @@ import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
 import '../assign/spend_screen.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -666,118 +667,125 @@ class _EntryScreenState extends State<EntryScreen> {
                 onSubmitted: handleContinue ?? submit,
               ),
             ),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenFields,
-                children: [
-                  AccountField(
-                    label: isTransfer ? texts.entryFrom : null,
-                    accounts: shown.accounts,
-                    value: account,
-                    error: isGone ? goneText : null,
-                    onChanged: (account) => setState(() => _account = account),
+            CardGroup(
+              children: [
+                AppCard(
+                  child: CardFields(
+                    children: [
+                      AccountField(
+                        label: isTransfer ? texts.entryFrom : null,
+                        accounts: shown.accounts,
+                        value: account,
+                        error: isGone ? goneText : null,
+                        onChanged: (account) =>
+                            setState(() => _account = account),
+                      ),
+                      if (to != null)
+                        AccountField(
+                          label: texts.entryTo,
+                          accounts: [
+                            for (final other in shown.accounts)
+                              if (other.isPrimary == account.isPrimary) other,
+                          ],
+                          value: to,
+                          error: isToGone
+                              ? goneText
+                              : to.id == account.id
+                              ? texts.entrySameAccount
+                              : null,
+                          onChanged: (account) => setState(() => _to = account),
+                        ),
+                      MomentField(
+                        moment: moment,
+                        now: now,
+                        timeZone: timeZone,
+                        isFuture: isFuture,
+                        hint: beforeText,
+                        error: isLate ? beforeText : null,
+                        onChanged: (moment) => setState(() => _moment = moment),
+                      ),
+                      if (!isTransfer)
+                        ChipField(
+                          label: texts.entryKind,
+                          chips: [
+                            for (final (intent, label) in [
+                              (EntryIntent.everyday, texts.entryEveryday),
+                              (EntryIntent.review, texts.entryReview),
+                            ])
+                              Chip(
+                                label: label,
+                                isSelected:
+                                    !isPurchase &&
+                                    !isLarge &&
+                                    record == null &&
+                                    !isRecordOff &&
+                                    intent == _intent,
+                                onTap: () => setState(() {
+                                  _intent = intent;
+                                  _isFromPot = false;
+                                  _isLarge = false;
+                                  _record = null;
+                                }),
+                              ),
+                            if (purchase != null)
+                              Chip(
+                                label: texts.entryLarge,
+                                isSelected: isLarge,
+                                onTap: () => setState(() => _isLarge = true),
+                              ),
+                            if (_kind == _EntryKind.expense &&
+                                ownPots.isNotEmpty)
+                              Chip(
+                                label: texts.entryFromPot,
+                                isSelected: isPurchase,
+                                onTap: () => setState(() {
+                                  _isFromPot = true;
+                                  _record = null;
+                                }),
+                              ),
+                            for (final one in records)
+                              Chip(
+                                label: switch (one) {
+                                  _Record.debt => texts.debtOfTransaction,
+                                  _Record.expense => texts.ledgerExpense,
+                                  _Record.settlement => texts.ledgerSettlement,
+                                },
+                                isSelected: one == record,
+                                onTap: () => setState(() {
+                                  _record = one;
+                                  _isFromPot = false;
+                                }),
+                              ),
+                          ],
+                        ),
+                    ],
                   ),
-                  if (to != null)
-                    AccountField(
-                      label: texts.entryTo,
-                      accounts: [
-                        for (final other in shown.accounts)
-                          if (other.isPrimary == account.isPrimary) other,
-                      ],
-                      value: to,
-                      error: isToGone
-                          ? goneText
-                          : to.id == account.id
-                          ? texts.entrySameAccount
-                          : null,
-                      onChanged: (account) => setState(() => _to = account),
-                    ),
-                  MomentField(
-                    moment: moment,
-                    now: now,
-                    timeZone: timeZone,
-                    isFuture: isFuture,
-                    hint: beforeText,
-                    error: isLate ? beforeText : null,
-                    onChanged: (moment) => setState(() => _moment = moment),
+                ),
+                if (isDebtOff)
+                  ModuleOffBlock(
+                    data: data,
+                    title: texts.moduleOff(texts.debts),
                   ),
-                  if (!isTransfer)
-                    ChipField(
-                      label: texts.entryKind,
-                      chips: [
-                        for (final (intent, label) in [
-                          (EntryIntent.everyday, texts.entryEveryday),
-                          (EntryIntent.review, texts.entryReview),
-                        ])
-                          Chip(
-                            label: label,
-                            isSelected:
-                                !isPurchase &&
-                                !isLarge &&
-                                record == null &&
-                                !isRecordOff &&
-                                intent == _intent,
-                            onTap: () => setState(() {
-                              _intent = intent;
-                              _isFromPot = false;
-                              _isLarge = false;
-                              _record = null;
-                            }),
-                          ),
-                        if (purchase != null)
-                          Chip(
-                            label: texts.entryLarge,
-                            isSelected: isLarge,
-                            onTap: () => setState(() => _isLarge = true),
-                          ),
-                        if (_kind == _EntryKind.expense && ownPots.isNotEmpty)
-                          Chip(
-                            label: texts.entryFromPot,
-                            isSelected: isPurchase,
-                            onTap: () => setState(() {
-                              _isFromPot = true;
-                              _record = null;
-                            }),
-                          ),
-                        for (final one in records)
-                          Chip(
-                            label: switch (one) {
-                              _Record.debt => texts.debtOfTransaction,
-                              _Record.expense => texts.ledgerExpense,
-                              _Record.settlement => texts.ledgerSettlement,
-                            },
-                            isSelected: one == record,
-                            onTap: () => setState(() {
-                              _record = one;
-                              _isFromPot = false;
-                            }),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
+                if (isSharedOff)
+                  ModuleOffBlock(
+                    data: data,
+                    title: texts.moduleOff(texts.sharedExpenses),
+                  ),
+                if (isLinkGone)
+                  WarningBlock(
+                    tone: Tone.warn,
+                    title: texts.pairBroken,
+                    text: texts.ledgerBrokenText,
+                  ),
+                if (isPurchase && spend == null)
+                  WarningBlock(
+                    tone: Tone.info,
+                    title: texts.entryPaidElsewhere,
+                    text: texts.entryPaidElsewhereText(account.name),
+                  ),
+                if (isClosed) const ClosedPeriodNote(),
+              ],
             ),
-            if (isDebtOff)
-              ModuleOffBlock(data: data, title: texts.moduleOff(texts.debts)),
-            if (isSharedOff)
-              ModuleOffBlock(
-                data: data,
-                title: texts.moduleOff(texts.sharedExpenses),
-              ),
-            if (isLinkGone)
-              WarningBlock(
-                tone: Tone.warn,
-                title: texts.pairBroken,
-                text: texts.ledgerBrokenText,
-              ),
-            if (isPurchase && spend == null)
-              WarningBlock(
-                tone: Tone.info,
-                title: texts.entryPaidElsewhere,
-                text: texts.entryPaidElsewhereText(account.name),
-              ),
-            if (isClosed) const ClosedPeriodNote(),
             if (isTransfer && !isOffline && spend?.to == null)
               WarningBlock(
                 tone: Tone.info,

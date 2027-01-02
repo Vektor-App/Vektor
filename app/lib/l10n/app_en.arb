@@ -2869,7 +2869,7 @@
       }
     }
   },
-  "payoutCutText": "Below is what can be less this time, from the end of your priorities. The plan itself does not change.",
+  "payoutCutText": "Some amounts can be less this time, from the end of your priorities. The plan itself does not change.",
   "payoutNoCutText": "There is nothing here to cut. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
   "payoutStillShort": "Even with these, {amount} is missing. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
   "@payoutStillShort": {

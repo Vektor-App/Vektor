@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/entry_builder.dart';
@@ -12,7 +13,6 @@ import '../plan/date_field.dart';
 import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 
 /// Another account of the contingency reserve (UC-5, UC-10).
 class ReserveAccountScreen extends StatefulWidget {
@@ -110,9 +110,7 @@ class _ReserveAccountScreenState extends State<ReserveAccountScreen> {
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenFields,
+          child: CardFields(
             children: [
               AccountField(
                 label: texts.lineAccount,

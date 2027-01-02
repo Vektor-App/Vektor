@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
 import '../../local/device.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../single_action.dart';
@@ -85,14 +86,20 @@ class _EndDeviceScreenState extends State<EndDeviceScreen> with SingleAction {
             child: Text(texts.endDeviceKeep),
           ),
         ],
+        notice: error == null
+            ? null
+            : CardGroup(
+                children: [
+                  RefusalBlock(code: error.code),
+                  if (ended > 0)
+                    WarningBlock(
+                      tone: Tone.warn,
+                      title: texts.endDevicePartly,
+                      text: texts.endDevicePartlyText(ended, count),
+                    ),
+                ],
+              ),
         children: [
-          if (error != null) RefusalBlock(code: error.code),
-          if (error != null && ended > 0)
-            WarningBlock(
-              tone: Tone.warn,
-              title: texts.endDevicePartly,
-              text: texts.endDevicePartlyText(ended, count),
-            ),
           AppCard(child: Text(texts.endDeviceText, style: textTheme.bodyLarge)),
         ],
       );

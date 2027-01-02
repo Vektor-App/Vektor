@@ -15,6 +15,7 @@ import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import '../../support/fake_server.dart';
 import 'templates_support.dart';
 
@@ -476,6 +477,11 @@ void main() {
     await app.tap(find.text('Import from a file'));
     await app.waitFor(find.text('There is a template for this app already'));
     expect(find.text('Card'), findsOneWidget);
+    await expectTogether(
+      tester,
+      'Card',
+      'There is a template for this app already',
+    );
     await submit(app);
     await app.waitFor(find.text('The template is added'));
 

@@ -13,6 +13,7 @@ import 'package:vektor_core/testing.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 
 const _export = 'GET /v1/export';
 const _delete = 'DELETE /v1/me';
@@ -65,6 +66,7 @@ void main() {
 
   testApp('the export is saved as a file with its date', (tester, app) async {
     await open(tester, app);
+    expectFirstCardUnderTitle(tester);
 
     await app.tap(find.text('Export to a file'));
     await app.waitFor(find.text('The file is saved'));
@@ -358,6 +360,12 @@ void main() {
     app,
   ) async {
     await openDelete(tester, app);
+
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+    expectButtonUnder(tester, blockOf(find.text('Password')));
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
 
     await app.submit();
     expect(find.text('Enter the password.'), findsOneWidget);

@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../entry/closed_period.dart';
@@ -12,7 +13,6 @@ import '../feed/can_spend.dart';
 import '../feed/feed_builder.dart';
 import '../ledger/ledger_text.dart';
 import '../money_text.dart';
-import '../theme.dart';
 import 'became_text.dart';
 import 'correction_effect.dart';
 
@@ -168,9 +168,7 @@ class BalanceEffect extends StatelessWidget {
     }
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+      child: CardGroup(
         children: [
           Semantics(
             header: true,

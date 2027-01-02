@@ -3852,7 +3852,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get payoutCutText =>
-      'Нижче показано, що можна зменшити цього разу, з кінця ваших пріоритетів. Сам план не зміниться.';
+      'Частину сум можна зменшити цього разу, з кінця ваших пріоритетів. Сам план не зміниться.';
 
   @override
   String get payoutNoCutText =>

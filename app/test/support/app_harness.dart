@@ -20,6 +20,7 @@ import 'package:vektor_core/testing.dart';
 import 'fake_server.dart';
 import 'field_gaps.dart';
 import 'test_storage.dart';
+import 'wide.dart';
 
 const password = 'correct horse';
 final serverUrl = ServerUrl.parse('https://vektor.example.org');
@@ -197,6 +198,10 @@ class AppHarness {
         greaterThanOrEqualTo(12 - precisionErrorTolerance),
         reason: 'above "$label"',
       );
+    }
+
+    if (tester.view.physicalSize.width >= 800) {
+      expect(wideProblems(tester), isEmpty);
     }
   }
 

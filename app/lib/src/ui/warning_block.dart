@@ -61,7 +61,10 @@ class WarningBlock extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      WholeWords(title, style: bold),
+                      AtMost(
+                        width: AtMost.line,
+                        child: WholeWords(title, style: bold),
+                      ),
                       if (text case final text?)
                         AtMost(
                           width: AtMost.line,

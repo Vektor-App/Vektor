@@ -118,7 +118,10 @@ class _CorrectPayoutScreenState extends State<CorrectPayoutScreen> {
                 onChanged: () => setState(() {}),
               ),
             ),
-            ButtonNote(texts.payoutCorrectNote),
+            AtMost(
+              width: AtMost.line,
+              child: ButtonNote(texts.payoutCorrectNote),
+            ),
           ],
         ),
         if (isBack) WarningBlock(tone: Tone.info, title: texts.payoutCutsBack),

@@ -6,6 +6,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../import/pdf_reader.dart';
 import '../../parse/statement_trial.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../screen_layout.dart';
 import '../theme.dart';
@@ -194,7 +195,7 @@ class _PageColumnsState extends State<PageColumns> {
           ),
           // The chips and the buttons below do the same.
           ExcludeSemantics(child: _buildPage(starts, selected)),
-          Text(texts.statementPageText, style: muted),
+          AtMost.of(Text(texts.statementPageText, style: muted)),
           Wrap(
             spacing: AppSpace.inline,
             runSpacing: AppSpace.inline,
@@ -208,7 +209,9 @@ class _PageColumnsState extends State<PageColumns> {
             ],
           ),
           if (columns.elementAtOrNull(selected) case final column?)
-            Text(texts.statementColumnHas(samplesText(texts, column))),
+            AtMost.of(
+              Text(texts.statementColumnHas(samplesText(texts, column))),
+            ),
           Wrap(
             spacing: AppSpace.inline,
             runSpacing: AppSpace.inline,

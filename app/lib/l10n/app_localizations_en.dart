@@ -1271,8 +1271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get duplicateKeptWaits =>
-      'Both count. Say below what the second one was.';
+  String get duplicateKeptWaits => 'Both count. Say what the second one was.';
 
   @override
   String duplicateMoved(String amount) {

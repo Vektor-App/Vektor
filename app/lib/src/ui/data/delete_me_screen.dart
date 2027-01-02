@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/auth.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../app_scope.dart';
 import '../control.dart';
 import '../labeled_field.dart';
@@ -11,7 +12,6 @@ import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
 import '../single_action.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
@@ -128,9 +128,7 @@ class _DeleteMeScreenState extends State<DeleteMeScreen> with SingleAction {
                   text: texts.signOutUnsentText,
                 ),
               AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                child: CardGroup(
                   children: [
                     for (final text in [
                       texts.dataDeleteText,

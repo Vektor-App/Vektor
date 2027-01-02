@@ -5,6 +5,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../../parse/bank_text.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../entry.dart';
 import '../theme.dart';
@@ -90,9 +91,11 @@ class _SavedNotificationsState extends State<SavedNotifications> {
               onTap: () => onUse(one),
             ),
           if (saved.length > _count)
-            TextButton(
-              onPressed: () => setState(() => _count += 4 * _page),
-              child: Text(texts.savedMore),
+            AtMost.of(
+              TextButton(
+                onPressed: () => setState(() => _count += 4 * _page),
+                child: Text(texts.savedMore),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppCard.rowPadding),

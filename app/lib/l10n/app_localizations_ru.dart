@@ -1275,7 +1275,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get duplicateKeptWaits =>
-      'Учтены обе. Скажите ниже, что это была за вторая операция.';
+      'Учтены обе. Скажите, что это была за вторая операция.';
 
   @override
   String duplicateMoved(String amount) {

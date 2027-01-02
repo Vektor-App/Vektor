@@ -8,6 +8,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../../parse/statement_text.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../entry.dart';
 import '../labeled_field.dart';
@@ -97,7 +98,7 @@ class StatementChoice extends StatelessWidget {
                     texts.statementChoose,
                     style: textTheme.titleLarge!,
                   ),
-                  Text(texts.statementFormats),
+                  AtMost.of(Text(texts.statementFormats)),
                   if (loaded != null && loaded.isNotEmpty)
                     LabeledField.choice(
                       label: texts.statementAccount,

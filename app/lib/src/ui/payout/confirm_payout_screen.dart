@@ -818,10 +818,18 @@ class _ConfirmPayoutScreenState extends State<ConfirmPayoutScreen> {
               ),
             CardGroup(
               children: [
-                Text(
-                  texts.payoutEditHint,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                // In line with the texts above it, which have no card either.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.screenEdge,
+                  ),
+                  child: AtMost.of(
+                    Text(
+                      texts.payoutEditHint,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
                 AllocationCard(

@@ -2108,7 +2108,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateKeptWaits.
   ///
   /// In en, this message translates to:
-  /// **'Both count. Say below what the second one was.'**
+  /// **'Both count. Say what the second one was.'**
   String get duplicateKeptWaits;
 
   /// No description provided for @duplicateMoved.

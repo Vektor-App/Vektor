@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_app/main.dart';
@@ -933,22 +934,58 @@ void main() {
     await app.waitFor(find.text('Choose the file from your bank'));
   });
 
-  testApp('on a wide window the import needs no scrolling', (
+  testApp('a long statement does not forget which lines are shown', (
     tester,
     app,
   ) async {
     app.server
       ..addAccount('Card')
       ..addTemplate(table);
-    await openStatement(app, size: const Size(1280, 800));
-
+    await openStatement(app);
     await choose(
       app,
-      csv([...rows, for (var i = 0; i < 20; i++) '2026-12-32;Bus $i;-18.00']),
+      csv([
+        for (var i = 1; i <= 150; i++) '2026-12-01;Shop $i;-$i.00',
+        for (var i = 1; i <= 20; i++) '2026-12-32;Bus $i;-1.00',
+      ]),
       check(),
     );
+    await app.tap(find.text('Show 100 more'));
+    await tester.scrollUntilVisible(find.text('Show 12 more'), 1000);
+    await app.tap(find.text('Show 12 more'));
+    expect(find.textContaining('Bus 20;'), findsOneWidget);
 
-    expect(find.text('Import the rest').hitTestable(), findsOneWidget);
+    final list = find.byType(Scrollable);
+    await tester.drag(list, const Offset(0, 20000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bus 20;'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Import the rest'), 1000);
+
+    expect(find.textContaining('Bus 20;'), findsOneWidget);
+  });
+
+  testApp('the button for more lines keeps the focus', (tester, app) async {
+    app.server
+      ..addAccount('Card')
+      ..addTemplate(table);
+    await openStatement(app);
+    await choose(
+      app,
+      csv([for (var i = 1; i <= 250; i++) '2026-12-01;Shop $i;-$i.00']),
+      check(),
+    );
+    Focus.of(tester.element(find.text('Show 100 more'))).requestFocus();
+    await tester.pump();
+
+    for (final next in ['Show 100 more', 'Show 42 more']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // It is far below the window now.
+      final label = find.text(next, skipOffstage: false);
+      expect(label, findsOneWidget);
+      expect(Focus.of(tester.element(label)).hasPrimaryFocus, isTrue);
+    }
   });
 
   testApp('the name of a file is one line of plain text', (tester, app) async {
@@ -1007,8 +1044,14 @@ void main() {
     await choose(app, csv(rows), check());
 
     expect(
-      tester.getTopLeft(find.text('Pharmacy')).dx,
-      greaterThan(tester.getTopRight(find.text('Import the rest')).dx),
+      tester.getTopLeft(find.text('Not read, will be left out')).dx,
+      greaterThan(tester.getTopRight(find.text('Pharmacy')).dx),
+    );
+    // It scrolls as a whole, the button is after all cards.
+    expect(tester.getSize(find.byType(Scrollable)), const Size(1440, 900));
+    expect(
+      tester.getTopLeft(find.byType(FilledButton)).dy,
+      greaterThan(tester.getBottomLeft(find.text('Refund')).dy),
     );
   });
 }

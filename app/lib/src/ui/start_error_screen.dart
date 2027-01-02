@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/no_storage.dart';
 import 'app_scope.dart';
+import 'card_columns.dart';
 import 'more/sign_out_screen.dart';
 import 'theme.dart';
 import 'tone.dart';
@@ -65,7 +66,7 @@ class ProblemScreen extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpace.screenEdge),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390),
+            constraints: const BoxConstraints(maxWidth: AtMost.field),
             child: WarningBlock(
               tone: Tone.bad,
               title: title,

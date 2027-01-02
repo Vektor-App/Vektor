@@ -195,12 +195,16 @@ void main() {
     // In two columns the list is not below.
     expect(find.textContaining('elow'), findsNothing);
     expect(find.text('57.50'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.textContaining('Tap an amount')).dx,
+      closeTo(tester.getTopLeft(find.text('Short by 42.50')).dx, 0.01),
+    );
     // The hint stays above its card in any window.
     tester.view.physicalSize = const Size(1920, 1080);
     await tester.pump();
     final hint = tester.getRect(find.textContaining('Tap an amount'));
     final card = tester.getRect(find.byType(AllocationCard));
-    expect(card.left, closeTo(hint.left, 0.01));
+    expect(hint.left, closeTo(card.left + 12, 0.01));
     expect(card.top, closeTo(hint.bottom + 8, 0.01));
     expectButtonUnder(tester, find.byType(AllocationCard));
     await app.tap(find.text('Confirm without cuts'));

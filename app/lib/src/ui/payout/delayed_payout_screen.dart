@@ -4,6 +4,7 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../money_text.dart';
@@ -162,7 +163,7 @@ class _DelayedPayoutScreenState extends State<DelayedPayoutScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: textTheme.titleMedium),
-                      Text(text, style: textTheme.bodyMedium),
+                      AtMost.of(Text(text, style: textTheme.bodyMedium)),
                     ],
                   ),
               ],

@@ -976,6 +976,53 @@ void main() {
       expect(await anna.waits('$other'), isTrue);
     });
 
+    test('stays in its currency while it waits', () async {
+      await twice();
+      final [[later, _]] = await server.rows(
+        'SELECT from_tx::text, to_tx::text FROM exchanges',
+      );
+
+      await refused(
+        () => anna.command('editTransaction', {
+          ...of('$later'),
+          'accountId': anna.purse,
+          'amount': _czk(-400),
+        }),
+        'invalidPayload',
+        field('accountId'),
+      );
+    });
+
+    for (final isMoved in [true, false]) {
+      test('${isMoved ? 'is moved' : 'becomes an inflow'} when its exchange is '
+          'taken apart', () async {
+        await twice();
+        final [[later, other]] = await server.rows(
+          'SELECT from_tx::text, to_tx::text FROM exchanges',
+        );
+        await anna.send('assign', {
+          ...of('$other'),
+          'assignment': {'type': 'otherIncome'},
+        });
+        expect(await anna.exchanges(), isEmpty);
+
+        await anna.send('editTransaction', {
+          ...of('$later'),
+          if (isMoved) 'accountId': anna.purse,
+          'amount': isMoved ? _czk(-400) : _eur(400),
+        });
+        expect(
+          await server.rows(
+            'SELECT account_id::text, amount FROM transactions '
+            "WHERE id = '$later'",
+          ),
+          [
+            if (isMoved) [anna.purse, -40000] else [anna.card, 40000],
+          ],
+        );
+      });
+    }
+
     test('takes the amount of the bank', () async {
       await anna.addSources();
       final (_, from, _) = await anna.trade();

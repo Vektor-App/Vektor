@@ -9,6 +9,7 @@ import '../engine/state_loader.dart';
 import '../engine/user_state.dart';
 import '../store/account_store.dart';
 import '../store/debt_store.dart';
+import '../store/duplicate_store.dart';
 import '../store/exchange_store.dart';
 import '../store/ledger_store.dart';
 import '../store/period_store.dart';
@@ -476,15 +477,46 @@ class AssignmentService {
     }
   }
 
+  /// What the possible duplicate [id] is for: that waits with it, and it has no
+  /// assignment until then. Null when its record does not fit any more: it may be
+  /// deleted, or the other one may have said who has paid.
+  static Future<Assignment?> waitingPurpose(ScopedDb db, String id) async {
+    final pairs = await findWaitingDuplicates(db, id);
+    final purpose = pairs
+        .where((pair) => pair.laterId == id)
+        .firstOrNull
+        ?.purpose
+        ?.assignment;
+
+    final error = await db.attempt(
+      () async => switch (purpose) {
+        Debt() => await _checkDebt(db, id, purpose),
+        Exchange() => await _checkExchange(db, id, purpose),
+        Shared() || Settlement() => await _checkShared(db, id, purpose!),
+        _ => null,
+      },
+    );
+
+    return error == null ? purpose : null;
+  }
+
   /// Whether the transaction [id] can be on [accountId] with what it is for: a
   /// transfer keeps its two different accounts and that of its goals and the
-  /// cushion, and the plan is in the primary currency.
+  /// cushion, the plan is in the primary currency, and a shared record in that of
+  /// its ledger.
   Future<bool> canMove(ScopedDb db, String id, String accountId) async {
     final transaction = (await findTransaction(db, id))!;
     final transfer = await findTransferOf(db, id);
-    final assignment = await findAssignment(db, id);
+    final assignment =
+        await findAssignment(db, id) ?? await waitingPurpose(db, id);
 
     if (transfer == null && isPlain(assignment)) return true;
+
+    if (assignment?.sharedRecordId case final recordId?) {
+      final entry = (await findSharedEntry(db, recordId))!;
+
+      return isIn(db, accountId, entry.amount.currency);
+    }
 
     final from = (await findAccount(db, transaction.accountId))!;
     final to = (await findAccount(db, accountId))!;

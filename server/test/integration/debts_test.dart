@@ -1252,6 +1252,61 @@ void main() {
       }
     });
 
+    test('stays in the primary currency while it waits', () async {
+      await anna.send('updateSettings', {
+        'secondCurrency': 'USD',
+        'modules': ['debts', 'secondCurrency'],
+      });
+      await twice();
+      final purse = await anna.account('Purse', 100, role: 'second');
+      final [[later]] = await server.rows(
+        'SELECT transaction_id::text FROM debt_records',
+      );
+
+      await refused(
+        () => anna.command('editTransaction', {
+          'transactionId': later,
+          'accountId': purse,
+          'amount': {..._money(-300), 'currency': 'USD'},
+        }),
+        'invalidPayload',
+        field('accountId'),
+      );
+    });
+
+    for (final isMoved in [true, false]) {
+      test('${isMoved ? 'is moved' : 'becomes an inflow'} when its record is '
+          'deleted', () async {
+        await anna.send('updateSettings', {
+          'secondCurrency': 'USD',
+          'modules': ['debts', 'secondCurrency'],
+        });
+        final (_, record) = await twice();
+        final purse = await anna.account('Purse', 100, role: 'second');
+        final [[later]] = await server.rows(
+          'SELECT transaction_id::text FROM debt_records',
+        );
+        await anna.send('deleteDebtRecord', {'recordId': record});
+
+        await anna.send('editTransaction', {
+          'transactionId': later,
+          if (isMoved) 'accountId': purse,
+          'amount': isMoved
+              ? {..._money(-300), 'currency': 'USD'}
+              : _money(300),
+        });
+        expect(
+          await server.rows(
+            'SELECT account_id::text, amount FROM transactions '
+            "WHERE id = '$later'",
+          ),
+          [
+            if (isMoved) [purse, -30000] else [anna.card, 30000],
+          ],
+        );
+      });
+    }
+
     test('a record deleted while it waits leaves no debt', () async {
       final (first, record) = await twice();
       await anna.send('deleteDebtRecord', {'recordId': record});

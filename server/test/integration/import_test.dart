@@ -932,6 +932,96 @@ void main() {
     expect((await numbers()).$1, 700);
   });
 
+  group('#172: a late expense that is all of the unknown one leaves nothing of '
+      'it', () {
+    Future<void> say(num euros, String at, {bool isPosted = false}) =>
+        send('recordBalance', {
+          'accountId': card,
+          'amount': _money(euros),
+          'kind': isPosted ? 'posted' : 'available',
+          'at': '2026-12-${at.replaceFirst(' ', 'T')}:00.000Z',
+        });
+    Future<void> sayPosted() => say(1000, '25 12:00', isPosted: true);
+    Future<void> importPosted() => import(statement([], balance: (1000, 25)));
+    Future<void> importLine({String? at}) =>
+        import(statement([line(1, -150, 25, at: at)]));
+
+    Future<void> hold(Future<void> Function() record) async {
+      final purchase = server.random.uuid();
+      await notify(-150, '25 11:00', isHold: true, of: purchase);
+      await record();
+      await resolve(await notify(-150, '26 09:00', of: purchase), 'merge');
+    }
+
+    // (what, how there are 1000 and then 150 less, whether an earlier balance
+    // comes before the expense)
+    for (final (name, prepare, hasBetween) in [
+      (
+        'a line without a time after a posted balance',
+        () async {
+          await sayPosted();
+          await importLine();
+        },
+        true,
+      ),
+      (
+        'a line of the day of a statement in the next one',
+        () async {
+          await importPosted();
+          await importLine();
+        },
+        true,
+      ),
+      ('a hold posted after a posted balance', () => hold(sayPosted), true),
+      ('a hold posted after a statement', () => hold(importPosted), true),
+      (
+        'a line without a time after an available balance',
+        () async {
+          await say(1000, '25 12:00');
+          await importLine();
+        },
+        true,
+      ),
+      (
+        'a line with a time',
+        () async {
+          await sayPosted();
+          await importLine(at: '13:00');
+        },
+        true,
+      ),
+      (
+        'an open hold',
+        () async {
+          await notify(-150, '25 11:00', isHold: true);
+          await sayPosted();
+        },
+        true,
+      ),
+      (
+        'without a balance between',
+        () async {
+          await sayPosted();
+          await importLine();
+        },
+        false,
+      ),
+    ]) {
+      test(name, () async {
+        await prepare();
+        await say(550, '28 12:00');
+        // 1000 - 150 - 550.
+        expect(await queue(), [('discrepancy', -300)]);
+
+        if (hasBetween) await say(550, '27 12:00');
+        await notify(-300, '27 10:00');
+
+        expect(await queue(), [('large', -300)]);
+        expect(await numbers(), (550, 450, 1));
+      });
+    }
+  });
+
   group('a line with only a date and the balances of its day', () {
     Future<void> say(num euros, String at) => send('recordBalance', {
       'accountId': card,

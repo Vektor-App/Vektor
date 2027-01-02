@@ -608,7 +608,9 @@ class _Between {
               .where(
                 (t) =>
                     DiscrepancyResolver.hasSurely(state, snapshot, t) &&
-                    !BalanceCalculator.isIncluded(state, base, t),
+                    !BalanceCalculator.isIncluded(state, base, t) &&
+                    // Taken off in what is available in it already.
+                    !BalanceCalculator.isHoldAt(state, base, t),
               )
               .fold(0, (sum, t) => sum + t.amount.minor);
 

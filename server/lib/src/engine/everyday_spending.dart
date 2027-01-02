@@ -107,8 +107,11 @@ abstract final class EverydaySpending {
       )!;
       // One that is a part of a later difference was made after it.
       final later = DiscrepancyResolver.explainingLines(state, accountId);
-      isAtStart = (t) =>
-          BalanceCalculator.isIncluded(state, first, t) && !later.contains(t);
+      isAtStart = (t) => BalanceCalculator.isIncluded(state, first, t)
+          ? !later.contains(t)
+          // Taken off already: a posted balance lacks what was a hold then.
+          : state.purchaseOf(t).posting != null &&
+                BalanceCalculator.isBefore(state, t, first.moment);
     }
 
     final labelled = state

@@ -340,6 +340,40 @@ void main() {
       expect(await numbers(), (946, 54, 0));
     });
 
+    test('#168: is not taken off again from a first balance without the '
+        'hold', () async {
+      // At 18:00, without the hold of the day before.
+      final account = await createAccount('everyday', balance: _money(800));
+      await send('saveNotificationSource', {
+        'package': _bank,
+        'appLabel': 'Bank',
+        'accountId': account,
+        'silenceDays': 3,
+        'warningHidden': false,
+      });
+      final hold = await notify(-50, '27 10:00', isHold: true);
+      await send('assign', {'transactionId': hold, 'assignment': _largeOther});
+      // An earlier one that comes later.
+      await send('recordBalance', {
+        'accountId': account,
+        'amount': _money(1000),
+        'kind': 'posted',
+        'at': '2026-12-27T11:00:00.000Z',
+      });
+      // 1000 - 50 - 800.
+      expect((await numbers()).$2, 150);
+
+      final [posting] = await import(
+        statement([line(1, -54, 27)], on: account),
+      );
+      await resolve(posting, 'merge');
+      // 1000 - 54 - 800.
+      expect((await numbers()).$2, 146);
+
+      await send('deleteTransaction', {'transactionId': hold});
+      expect((await numbers()).$2, 200);
+    });
+
     test('of another amount or day is another purchase', () async {
       await notify(-50, '24 12:00', isHold: true);
 

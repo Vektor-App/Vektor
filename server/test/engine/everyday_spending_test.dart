@@ -328,6 +328,223 @@ void main() {
     expect(EverydaySpending.actual(created, initialPeriod('12-03')), eur(20));
   });
 
+  group('#168: a hold of 50 before the first balance, a posted one of 1000, is '
+      'taken off once', () {
+    Transaction hold({
+      num amount = -50,
+      String when = '12-05 11:00',
+      TransactionStatus status = TransactionStatus.hold,
+      Assignment? assignment = const LargeOther(),
+      String? transferId,
+      bool isDeleted = false,
+    }) => tx(
+      amount,
+      when,
+      id: 'hold',
+      status: status,
+      assignment: assignment,
+      transferId: transferId,
+      isDeleted: isDeleted,
+    );
+    Transaction posting({num amount = -50, String when = '12-07 09:00'}) => tx(
+      amount,
+      when,
+      id: 'posting',
+      source: when.contains(' ')
+          ? BalanceSource.notification
+          : BalanceSource.statement,
+      mergedInto: 'hold',
+    );
+    UserState with_(
+      List<Transaction> transactions, {
+      BalanceSnapshot? first,
+      BalanceSnapshot? last,
+      List<Transfer> transfers = const [],
+      List<SharedRecord> shared = const [],
+      List<ReviewItem> reviewItems = const [],
+    }) => state(
+      accounts: _accounts,
+      snapshots: [
+        first ?? balance(1000, '12-05 12:00', id: 'first', isPosted: true),
+        last ?? balance(800, '12-10 12:00', id: 'last'),
+      ],
+      transactions: transactions,
+      transfers: transfers,
+      shared: shared,
+      reviewItems: reviewItems,
+    );
+    Money spent(UserState state, {bool withWaiting = true}) =>
+        EverydaySpending.actual(
+          state,
+          initialPeriod('12-03'),
+          withWaiting: withWaiting,
+        );
+
+    // (what, its records, how much is spent until the balance of 800)
+    for (final (name, transactions, expected) in [
+      ('that is open', [hold()], 150),
+      ('that was posted', [hold(), posting()], 150),
+      (
+        'that was posted as a line of a statement',
+        [hold(), posting(when: '12-06')],
+        150,
+      ),
+      // It has the amount of its posting then: 1000 - 60 - 800.
+      ('that was posted as 60', [hold(amount: -60), posting(amount: -60)], 140),
+      // The money never left.
+      ('that was cancelled', [hold(status: TransactionStatus.cancelled)], 200),
+      ('that was deleted', [hold(isDeleted: true), posting()], 200),
+      ('without a purpose', [hold(assignment: null), posting()], 150),
+      (
+        'that is everyday',
+        [hold(assignment: const Everyday()), posting()],
+        150,
+      ),
+      (
+        'for people',
+        [hold(assignment: const PeopleUnexpected()), posting()],
+        150,
+      ),
+      // 1000 + 50 - 800.
+      (
+        'that is an income',
+        [
+          hold(amount: 50, assignment: const OtherIncome()),
+          posting(amount: 50),
+        ],
+        250,
+      ),
+      // Not in the balance at the start.
+      ('but after the balance', [hold(when: '12-05 13:00'), posting()], 150),
+      (
+        'but after the balance and everyday',
+        [hold(when: '12-05 13:00', assignment: null), posting()],
+        200,
+      ),
+    ]) {
+      test(name, () => expect(spent(with_(transactions)), eur(expected)));
+    }
+
+    test('of which a half is of the joint payer', () {
+      final state = with_(
+        [hold(assignment: const Shared('record')), posting()],
+        shared: [_record(25, '12-05', of: 'hold')],
+      );
+
+      expect(spent(state), eur(150));
+    });
+
+    test('that is a transfer to savings', () {
+      final state = with_(
+        [hold(assignment: null, transferId: 'x'), posting()],
+        transfers: const [Transfer(id: 'x', assignment: _pot)],
+      );
+
+      expect(spent(state), eur(150));
+    });
+
+    test('that waits in the review', () {
+      final state = with_(
+        [hold(assignment: null), posting()],
+        reviewItems: const [
+          ReviewItem(
+            id: 'item',
+            kind: ReviewItemKind.large,
+            transactionId: 'hold',
+          ),
+        ],
+      );
+
+      expect(spent(state), eur(150));
+      expect(spent(state, withWaiting: false), eur(150));
+    });
+
+    test('with no other balance yet', () {
+      final state = with_([
+        hold(),
+        posting(),
+        tx(-30, '12-08 10:00', id: 'food'),
+      ], last: balance(150, '12-10 12:00', id: 'last', account: cash));
+
+      expect(spent(state), eur(30));
+    });
+
+    test('with another posted balance', () {
+      final last = balance(800, '12-10 12:00', id: 'last', isPosted: true);
+
+      // The bank has not taken the 50 off yet: 950 - 750.
+      expect(spent(with_([hold()], last: last)), eur(200));
+      expect(spent(with_([hold(), posting()], last: last)), eur(150));
+    });
+
+    test('when the first balance has it', () {
+      for (final first in [
+        balance(950, '12-05 12:00', id: 'first'),
+        // Of the notification of the posting.
+        balance(
+          950,
+          '12-07 08:59',
+          id: 'first',
+          isPosted: true,
+          transactionId: 'posting',
+        ),
+        balance(950, '12-08 10:00', id: 'first', isPosted: true),
+      ]) {
+        expect(spent(with_([hold(), posting()], first: first)), eur(150));
+      }
+    });
+
+    test('in the next period too', () {
+      final next = PeriodRef(
+        id: 'next',
+        kind: PeriodKind.regular,
+        start: day('12-08'),
+      );
+
+      expect(
+        EverydaySpending.actual(with_([hold(), posting()]), next),
+        eur(150),
+      );
+    });
+
+    test('but not a line without a time of that day', () {
+      BalanceSnapshot first({Map<String, String?> unseen = const {}}) =>
+          BalanceSnapshot(
+            id: 'first',
+            accountId: card,
+            amount: eur(1000),
+            isPosted: true,
+            source: BalanceSource.manual,
+            moment: SnapshotMoment(at('12-05 12:00'), 1),
+            recordedAt: at('12-05 12:00'),
+            unseen: unseen,
+          );
+      final line = tx(
+        -50,
+        '12-05',
+        id: 'line',
+        source: BalanceSource.statement,
+        assignment: const LargeOther(),
+      );
+
+      // The balance has it.
+      expect(spent(with_([line], first: first())), eur(200));
+      // It came after the balance: nothing is taken off at the start.
+      expect(
+        spent(with_([line], first: first(unseen: {'line': 'line'}))),
+        eur(150),
+      );
+      // It explains a part of the difference of the last balance.
+      final unknown = tx(
+        -200,
+        '12-10 12:00',
+        id: 'unknown',
+        discrepancyOf: 'last',
+      );
+      expect(spent(with_([line, unknown], first: first())), eur(150));
+    });
+  });
+
   test('a transfer marked as everyday is everyday', () {
     UserState with_(Assignment? assignment) => _month(
       more: [tx(-50, '12-14 21:00', id: 'out', transferId: 'x')],

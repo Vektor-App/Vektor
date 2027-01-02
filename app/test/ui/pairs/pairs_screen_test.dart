@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
+import 'package:vektor_app/src/ui/chip_field.dart';
 import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/pairs/invite_screen.dart';
 import 'package:vektor_app/src/ui/pairs/pairs_screen.dart';
@@ -44,7 +45,7 @@ void main() {
     await app.waitFor(find.byType(PairsScreen));
 
     expect(app.server.applied.single['type'], 'invitePartner');
-    expect(app.lastPayload, {'login': 'sam'});
+    expect(app.lastPayload, {'login': 'sam', 'currency': 'EUR'});
     expect(find.text('The invitation is sent'), findsOneWidget);
     await app.waitFor(find.text('sam'));
     expect(find.text('waiting for an answer, sent on Dec 24'), findsOneWidget);
@@ -77,7 +78,7 @@ void main() {
       'S-23b',
       'invitationRejected',
       const {'reason': 'currency'},
-      'You can only link with a person whose main currency is the same as yours',
+      'This person does not have EUR in the app. Ask them to add it.',
     ),
   ]) {
     testApp('$id: the field says "$text"', (tester, app) async {
@@ -97,7 +98,17 @@ void main() {
           ),
           matching: find.text(text),
         ),
-        findsOneWidget,
+        params['reason'] == 'currency' ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Currency of the ledger'),
+            matching: find.byType(ChipField),
+          ),
+          matching: find.text(text),
+        ),
+        params['reason'] == 'currency' ? findsOneWidget : findsNothing,
       );
       expect(find.byType(InviteScreen), findsOneWidget);
 
@@ -169,7 +180,11 @@ void main() {
       await app.settle();
 
       expect(app.server.applied.single['type'], 'answerInvitation');
-      expect(app.lastPayload, {'pairId': id, 'accept': accept});
+      expect(app.lastPayload, {
+        'pairId': id,
+        'accept': accept,
+        'currency': 'EUR',
+      });
       expect(
         find.text(
           accept
@@ -195,7 +210,7 @@ void main() {
     await app.tap(find.bySemanticsLabel('Accept: sam'));
     await app.waitFor(find.text('you are linked'));
 
-    expect(app.lastPayload, {'pairId': sam, 'accept': true});
+    expect(app.lastPayload, {'pairId': sam, 'accept': true, 'currency': 'EUR'});
     expect(find.text('kim'), findsOneWidget);
     expect(find.text('Accept'), findsOneWidget);
   });
@@ -213,14 +228,12 @@ void main() {
     await app.tap(find.text('Accept'));
 
     await app.waitFor(
-      find.text(
-        'You can only link with a person whose main currency is the same as yours',
-      ),
+      find.text('You do not have EUR, the currency of this ledger with sam'),
     );
     expect(
       find.text(
-        'Decline the invitation. The main currency can be changed only while '
-        'there is nothing in the app yet.',
+        'Add it as the second currency in the settings, or decline the '
+        'invitation.',
       ),
       findsOneWidget,
     );
@@ -232,7 +245,7 @@ void main() {
       'Accept: sam',
       'invitationRejected',
       'currency',
-      'You can only link with a person whose main currency is the same as yours',
+      'You do not have EUR, the currency of this ledger with sam',
     ),
     ('Decline: sam', 'busy', null, 'The server has refused the request'),
     (
@@ -466,7 +479,7 @@ void main() {
     await app.waitFor(find.text('waiting for an answer, sent on Dec 24'));
 
     await app.waitFor(find.text('The invitation is sent'));
-    expect(app.lastPayload, {'login': 'max'});
+    expect(app.lastPayload, {'login': 'max', 'currency': 'EUR'});
     expect(find.text('declined'), findsNothing);
   });
 

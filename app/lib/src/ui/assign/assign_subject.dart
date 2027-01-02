@@ -120,12 +120,12 @@ class AssignSubject {
   /// The record that another answer deletes, or takes the transaction from.
   LinkedRecord? get linked => ledger?.linkedTo(purpose);
 
-  /// It can be of a ledger with a joint payer, in their common currency.
+  /// It can be of a ledger with a joint payer, in the currency of the account.
   bool get canBeShared =>
       (ledger?.isOn ?? false) &&
-      ledger!.active.isNotEmpty &&
+      ledger!.activeIn(currency).isNotEmpty &&
       !isWhole &&
-      (account?.isPrimary ?? false);
+      account != null;
 
   /// It can be a side of an exchange, but not of one that is there already.
   bool get canBeExchange =>

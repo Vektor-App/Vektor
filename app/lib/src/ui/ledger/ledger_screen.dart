@@ -14,12 +14,14 @@ import '../feed/feed_notes.dart';
 import '../history/history_road.dart';
 import '../money_text.dart';
 import '../pairs/pair_text.dart';
+import '../pairs/pairs_off_block.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import '../whole_words.dart';
+import 'break_link_screen.dart';
 import 'ledger_builder.dart';
 import 'ledger_text.dart';
 import 'record_form_screen.dart';
@@ -60,23 +62,18 @@ class _LedgerScreenState extends State<LedgerScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
-  void _handleNew({required bool isSettlement}) => _open(
+  void _handleNew(Pair pair, {required bool isSettlement}) => _open(
     RecordFormScreen(
       data: widget.data,
-      currency: widget.currency,
+      currency: pair.currency,
       timeZone: widget.timeZone,
       isSettlement: isSettlement,
-      pairId: widget.pairId,
+      pairId: pair.id,
     ),
   );
 
   void _handleShares(Pair pair) => _open(
-    SharesScreen(
-      data: widget.data,
-      currency: widget.currency,
-      timeZone: widget.timeZone,
-      pair: pair,
-    ),
+    SharesScreen(data: widget.data, timeZone: widget.timeZone, pair: pair),
   );
 
   void _handleRecord(SharedRecord record) => _open(
@@ -88,13 +85,29 @@ class _LedgerScreenState extends State<LedgerScreen> {
     ),
   );
 
+  Future<void> _handleBreak() async {
+    final LedgerScreen(:data, :timeZone, :pairId) = widget;
+    final isBroken = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            BreakLinkScreen(data: data, timeZone: timeZone, pairId: pairId),
+      ),
+    );
+
+    if (isBroken == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).ledgerBroken)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => LedgerBuilder(
     data: widget.data,
     timeZone: widget.timeZone,
     builder: (context, ledger) {
       final texts = AppLocalizations.of(context);
-      final LedgerScreen(:data, :currency, :timeZone, :pairId) = widget;
+      final LedgerScreen(:data, :timeZone, :pairId) = widget;
       final pair = ledger?.pair(pairId);
 
       if (ledger == null || pair == null) {
@@ -114,12 +127,41 @@ class _LedgerScreenState extends State<LedgerScreen> {
       final isActive = pair.status == PairStatus.active;
       final records = ledger.recordsOf(pairId);
       final name = partnerText(texts, pair);
+      final header = BackHeader(
+        title: name,
+        subtitle: isActive ? texts.ledgerText : texts.ledgerReadOnly,
+      );
+      final broken = WarningBlock(
+        tone: Tone.info,
+        title: texts.ledgerBroken,
+        text: brokenText(texts, pair),
+      );
+
+      if (ledger.offFor(pair.currency) case final off?) {
+        final scheme = Theme.of(context).colorScheme;
+
+        return ScreenLayout(
+          header: header,
+          actions: !isActive
+              ? const []
+              : [
+                  TextButton(
+                    onPressed: isOffline ? null : _handleBreak,
+                    style: controlStyle(scheme, content: scheme.error),
+                    child: Text(texts.ledgerBreak),
+                  ),
+                  if (isOffline) ButtonNote(texts.connectionNeeded),
+                ],
+          children: [
+            if (isOffline) OfflineMark(shown: shown),
+            PairsOffBlock(data: data, module: off),
+            if (!isActive) broken,
+          ],
+        );
+      }
 
       return ScreenLayout(
-        header: BackHeader(
-          title: name,
-          subtitle: isActive ? texts.ledgerText : texts.ledgerReadOnly,
-        ),
+        header: header,
         actions: !isActive
             ? const []
             : [
@@ -127,13 +169,13 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   label: texts.ledgerRecordExpense,
                   onPressed: isOffline
                       ? null
-                      : () => _handleNew(isSettlement: false),
+                      : () => _handleNew(pair, isSettlement: false),
                 ),
                 SecondaryButton(
                   label: texts.ledgerSettleUp,
                   onPressed: isOffline
                       ? null
-                      : () => _handleNew(isSettlement: true),
+                      : () => _handleNew(pair, isSettlement: true),
                 ),
                 if (isOffline) ButtonNote(texts.connectionNeeded),
                 TextButton(
@@ -147,22 +189,22 @@ class _LedgerScreenState extends State<LedgerScreen> {
             NoFeedBlock(
               isUnreadable: shown.isUnreadable,
               data: data,
-              currency: currency,
+              currency: widget.currency,
               timeZone: timeZone,
             )
           else
             _Balance(
-              balance: ledger.balanceOf(pairId, currency),
+              balance: ledger.balanceOf(pair),
               name: name,
+              note: !isActive
+                  ? texts.ledgerFinalBalance
+                  : pair.currency == ledger.settings.primaryCurrency
+                  ? texts.ledgerNotInCanSpend
+                  : texts.ledgerSecond,
               isEmpty: records.isEmpty,
-              isFinal: !isActive,
+              showsCode: ledger.showsCode(pair.currency),
             ),
-          if (!isActive)
-            WarningBlock(
-              tone: Tone.info,
-              title: texts.ledgerBroken,
-              text: brokenText(texts, pair),
-            ),
+          if (!isActive) broken,
           if (records.isEmpty)
             AppCard(
               child: Column(
@@ -200,10 +242,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         context,
                         ledger,
                         record,
+                        pair.currency,
                         name: name,
                         balanceAfter: balanceAfter(
                           records.sublist(index),
-                          currency,
+                          pair.currency,
                         ),
                       ),
                   ],
@@ -224,13 +267,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
   RoadEvent _event(
     BuildContext context,
     LedgerData ledger,
-    SharedRecord record, {
+    SharedRecord record,
+    Currency currency, {
     required String name,
     required Money balanceAfter,
   }) {
     final texts = AppLocalizations.of(context);
     final now = ledger.shown.now;
-    final title = recordText(context, name, record, widget.currency);
+    final title = recordText(context, name, record, currency);
     final day = dayText(context, record.date, today: dayOf(now));
 
     // The last change says the most about it.
@@ -256,7 +300,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
     return RoadEvent(
       title: record.isDeleted ? texts.ledgerDeletedTitle(title) : title,
-      end: claimText(context, claimOfRecord(record, widget.currency)),
+      end: claimText(context, claimOfRecord(record, currency)),
       time: [
         ?record.whatFor,
         day,
@@ -279,18 +323,18 @@ class _Balance extends StatelessWidget {
   const _Balance({
     required this.balance,
     required this.name,
+    required this.note,
     required this.isEmpty,
-    required this.isFinal,
+    required this.showsCode,
   });
 
   final Money balance;
   final String name;
+  final String note;
 
   /// Nothing was recorded yet.
   final bool isEmpty;
-
-  /// The pair is broken.
-  final bool isFinal;
+  final bool showsCode;
 
   @override
   Widget build(BuildContext context) => SunBlock(
@@ -298,29 +342,27 @@ class _Balance extends StatelessWidget {
       builder: (context) {
         final texts = AppLocalizations.of(context);
         final textTheme = Theme.of(context).textTheme;
+        final label = isEmpty
+            ? texts.ledgerBalance
+            : balance.minor == 0
+            ? texts.debtSettled
+            : balance.isNegative
+            ? texts.debtNamedByMe(name)
+            : texts.debtNamedToMe(name);
 
         return MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                isEmpty
-                    ? texts.ledgerBalance
-                    : balance.minor == 0
-                    ? texts.debtSettled
-                    : balance.isNegative
-                    ? texts.debtNamedByMe(name)
-                    : texts.debtNamedToMe(name),
+                showsCode ? currencyLabel(label, balance.currency) : label,
                 style: textTheme.bodyLarge,
               ),
               MainNumber(
                 amount: Money(balance.minor.abs(), balance.currency),
                 style: textTheme.displayMedium,
               ),
-              Text(
-                isFinal ? texts.ledgerFinalBalance : texts.ledgerNotInCanSpend,
-                style: textTheme.bodyMedium,
-              ),
+              Text(note, style: textTheme.bodyMedium),
             ],
           ),
         );

@@ -17,16 +17,12 @@ import 'ledger_text.dart';
 class BreakLinkScreen extends StatelessWidget {
   const BreakLinkScreen({
     required this.data,
-    required this.currency,
     required this.timeZone,
     required this.pairId,
     super.key,
   });
 
   final UserData data;
-
-  /// The primary one.
-  final Currency currency;
 
   /// Of the user.
   final String timeZone;
@@ -54,6 +50,8 @@ class BreakLinkScreen extends StatelessWidget {
       }
 
       final LedgerData(:shown, :isOn) = ledger;
+      // A ledger that is only hidden can be ended too.
+      final isHidden = ledger.offFor(pair.currency) != null;
       final name = partnerText(texts, pair);
       final isOffline = shown.offlineSince != null;
       final missing = isOffline ? texts.connectionNeeded : null;
@@ -82,12 +80,13 @@ class BreakLinkScreen extends StatelessWidget {
               children: [
                 Text(texts.ledgerBreakText),
                 Text(texts.ledgerBreakFinal),
-                if (shown.feed != null)
+                if (shown.feed != null && !isHidden)
                   Text(
                     ledgerBalanceText(
                       context,
                       name,
-                      ledger.balanceOf(pairId, currency),
+                      ledger.balanceOf(pair),
+                      showsCode: ledger.showsCode(pair.currency),
                     ),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),

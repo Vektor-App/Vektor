@@ -5,9 +5,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/duplicate.dart';
 import '../../local/pair.dart';
+import '../../local/settings.dart';
 import '../../local/shared_record.dart';
 import '../../local/user_data.dart';
 import '../feed/feed_builder.dart';
+import '../pairs/pair_text.dart';
 import '../pairs/pairs_off_block.dart';
 import '../screen_layout.dart';
 
@@ -35,7 +37,7 @@ class LedgerData {
     required this.transactionChanges,
     required this.duplicates,
     required this.shown,
-    required this.isOn,
+    required this.settings,
   });
 
   final List<Pair> pairs;
@@ -56,13 +58,26 @@ class LedgerData {
   final List<DuplicateItem> duplicates;
   final FeedData shown;
 
-  /// The module. While it is off nobody is named (UC-24).
-  final bool isOn;
+  final Settings settings;
 
-  /// Those in whose ledger something can be recorded.
-  List<Pair> get active => [
+  /// The module. While it is off nobody is named (UC-24).
+  bool get isOn => settings.hasSharedExpenses;
+
+  /// The module that hides a ledger in [currency] while it is off. Null: the
+  /// ledger is shown.
+  Module? offFor(Currency currency) => !isOn
+      ? Module.sharedExpenses
+      : settings.hides(currency)
+      ? Module.secondCurrency
+      : null;
+
+  /// See [showsLedgerCode].
+  bool showsCode(Currency currency) => showsLedgerCode(settings, currency);
+
+  /// Those in whose ledger something in [currency] can be recorded.
+  List<Pair> activeIn(Currency currency) => [
     for (final pair in pairs)
-      if (pair.status == PairStatus.active) pair,
+      if (pair.status == PairStatus.active && pair.currency == currency) pair,
   ];
 
   Pair? pair(String id) => pairs.where((pair) => pair.id == id).firstOrNull;
@@ -81,12 +96,12 @@ class LedgerData {
   ];
 
   /// Above zero the other one owes the user.
-  Money balanceOf(String pairId, Currency currency) =>
+  Money balanceOf(Pair pair) =>
       shown.feed?.shared
-          .where((view) => view.pairId == pairId)
+          .where((view) => view.pairId == pair.id)
           .firstOrNull
           ?.balance ??
-      Money(0, currency);
+      Money(0, pair.currency);
 
   /// Whether this user has made the record, not the other one.
   bool isOwn(String recordId) =>
@@ -172,16 +187,16 @@ class LedgerData {
       follows: pair.status == PairStatus.active
           ? transactionOf(record.id)?.isRecordAuthor
           : false,
-      balance: shown.feed == null
-          ? null
-          : balanceOf(pair.id, shown.feed!.canSpend.untilPayout.currency),
+      balance: shown.feed == null ? null : balanceOf(pair),
     );
   }
 
   /// The records that [transaction] can be the money of: no other one of the user
-  /// is there. The nearest amount goes first.
+  /// is there. They are in the [currency] of its account. The nearest amount goes
+  /// first.
   List<SharedRecord> candidatesFor(
-    AccountTransaction transaction, {
+    AccountTransaction transaction,
+    Currency currency, {
     required bool isSettlement,
   }) {
     int apart(SharedRecord record) =>
@@ -190,6 +205,7 @@ class LedgerData {
     return [
       for (final record in records)
         if (record.isSettlement == isSettlement &&
+            pair(record.pairId)?.currency == currency &&
             (record.payer == Payer.me) == (transaction.minor < 0) &&
             (isFree(record) ||
                 transaction.assignment?.sharedRecordId == record.id))
@@ -294,7 +310,7 @@ class LedgerDataBuilder extends StatelessWidget {
                         transactionChanges: transactionChanges,
                         duplicates: duplicates,
                         shown: shown,
-                        isOn: settings.hasSharedExpenses,
+                        settings: settings,
                       ),
                     _ => null,
                   }),

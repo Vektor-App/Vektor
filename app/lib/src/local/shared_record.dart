@@ -17,7 +17,7 @@ class SharedRecord {
   final String id;
   final String pairId;
 
-  /// Always positive, in the primary currency.
+  /// Always positive, in the currency of the pair.
   final int minor;
   final LocalDate date;
 

@@ -9,6 +9,7 @@ class Pair {
     required this.status,
     required this.isInviter,
     required this.invitedAt,
+    required this.currency,
     required this.defaultShares,
   });
 
@@ -21,6 +22,9 @@ class Pair {
   /// This user has invited the other one.
   final bool isInviter;
   final DateTime invitedAt;
+
+  /// Of every amount in their ledger.
+  final Currency currency;
 
   /// Of a new shared expense, as this user sees them. Never amounts.
   final ShareSpec defaultShares;
@@ -44,6 +48,7 @@ Pair readPair(Map<String, Object?> json) => switch (json) {
     'status': final String status,
     'is_inviter': final bool isInviter,
     'invited_at': final String invitedAt,
+    'currency': final currency,
     'default_shares': final defaultShares,
   } =>
     Pair(
@@ -56,6 +61,11 @@ Pair readPair(Map<String, Object?> json) => switch (json) {
       ),
       isInviter: isInviter,
       invitedAt: DateTime.parse(invitedAt),
+      // A server before the currencies of the ledgers does not say that of an
+      // invitation, and takes no answer of this app.
+      currency:
+          currencies[currency] ??
+          (throw const FormatException('Not a known currency')),
       defaultShares: ShareSpec.fromJson(defaultShares),
     ),
   _ => throw const FormatException('Not a pair'),

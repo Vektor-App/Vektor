@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/settings.dart';
 import '../../local/shared_record.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
@@ -24,16 +25,12 @@ import 'ledger_text.dart';
 class DeleteRecordScreen extends StatefulWidget {
   const DeleteRecordScreen({
     required this.data,
-    required this.currency,
     required this.timeZone,
     required this.record,
     super.key,
   });
 
   final UserData data;
-
-  /// The primary one.
-  final Currency currency;
 
   /// Of the user.
   final String timeZone;
@@ -60,8 +57,11 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
           (final settings?, final items?, final live?) => _build(
             context,
             _sent ?? live,
-            settings.threshold,
-            isOn: live.isOn,
+            settings,
+            off: live.offFor(
+              live.pair(widget.record.pairId)?.currency ??
+                  settings.primaryCurrency!,
+            ),
             asked: {for (final item in items) item.transactionId},
           ),
           _ => ScreenLayout(
@@ -80,22 +80,24 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
   Widget _build(
     BuildContext context,
     LedgerData ledger,
-    Money? threshold, {
-    required bool isOn,
+    Settings settings, {
+    // See `LedgerData.offFor`.
+    required Module? off,
     // The transactions that are or were in the review.
     required Set<String> asked,
   }) {
     final texts = AppLocalizations.of(context);
-    final DeleteRecordScreen(:data, :currency) = widget;
+    final data = widget.data;
     final shown = ledger.shown;
     // The other one can have changed it.
     final record = ledger.record(widget.record.id) ?? widget.record;
     final pair = ledger.pair(record.pairId);
+    final currency = pair?.currency ?? settings.primaryCurrency!;
     final name = pair == null ? null : partnerText(texts, pair);
     final isActive = pair?.status == PairStatus.active;
     final own = ledger.transactionOf(record.id);
     final isOffline = shown.offlineSince != null;
-    final balance = ledger.balanceOf(record.pairId, currency);
+    final threshold = settings.thresholdIn(currency);
     // It waits again when it is large or was decided there, whatever its amount.
     final waits =
         own != null &&
@@ -116,15 +118,18 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
           : (id) => record.isSettlement
                 ? DeleteSettlement(id, settlementId: record.id)
                 : DeleteSharedExpense(id, expenseId: record.id),
-      missing: isOn ? missing : texts.moduleOff(texts.sharedExpenses),
-      moduleOff: isOn ? null : [PairsOffBlock(data: data)],
+      missing: off == null ? missing : ledgerOffText(texts, off),
+      moduleOff: off == null ? null : [PairsOffBlock(data: data, module: off)],
       header: (_) => BackHeader(
         title: texts.debtDeleteTitle,
-        subtitle: !isOn
+        subtitle: off != null
             ? null
             : [
                 recordName(texts, record),
-                moneyText(context, Money(record.minor, currency)),
+                (ledger.showsCode(currency) ? moneyCodeText : moneyText)(
+                  context,
+                  Money(record.minor, currency),
+                ),
                 dayText(context, record.date, today: dayOf(shown.now)),
               ].join(', '),
       ),
@@ -166,12 +171,13 @@ class _DeleteRecordScreenState extends State<DeleteRecordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.betweenCards,
               children: [
-                if (name != null && shown.feed != null)
-                  LedgerChange(
-                    name: name,
-                    was: balance,
-                    becomes: balance - claimOfRecord(record, currency),
-                  ),
+                if (pair != null && shown.feed != null)
+                  if (ledger.balanceOf(pair) case final balance)
+                    LedgerChange(
+                      name: partnerText(texts, pair),
+                      was: balance,
+                      becomes: balance - claimOfRecord(record, currency),
+                    ),
                 Text(texts.transactionDeleteText),
                 if (name != null) Text(texts.ledgerDeleteSeen(name)),
                 Text(

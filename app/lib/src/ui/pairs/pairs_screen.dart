@@ -3,21 +3,23 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/pair.dart';
+import '../../local/settings.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../card_columns.dart';
 import '../day_text.dart';
-import '../debts/debt_text.dart';
 import '../empty_state.dart';
 import '../entry.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../ledger/ledger_screen.dart';
+import '../money_text.dart';
 import '../pill.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
+import '../settings/settings_screen.dart';
 import '../single_action.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -57,6 +59,17 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
     MaterialPageRoute<void>(builder: (_) => InviteScreen(data: widget.data)),
   );
 
+  Future<void> _handleSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(data: widget.data),
+      ),
+    );
+
+    // The reason of the last refusal can be gone now.
+    if (mounted) setState(() => _tapped = null);
+  }
+
   void _handleLedger(Pair pair) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => LedgerScreen(
@@ -73,7 +86,12 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
 
     _send(
       pair,
-      (id) => AnswerInvitation(id, pairId: pair.id, accept: accept),
+      (id) => AnswerInvitation(
+        id,
+        pairId: pair.id,
+        accept: accept,
+        currency: pair.currency,
+      ),
       accept
           ? texts.pairsAccepted(partnerText(texts, pair))
           : texts.pairsDeclined,
@@ -82,7 +100,7 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
 
   void _handleAgain(Pair pair) => _send(
     pair,
-    (id) => InvitePartner(id, login: pair.partner!),
+    (id) => InvitePartner(id, login: pair.partner!, currency: pair.currency),
     AppLocalizations.of(context).pairsInviteSent,
   );
 
@@ -121,19 +139,39 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
                 ),
                 children: [PairsOffBlock(data: widget.data)],
               )
-            : _build(context, pairs.data, shown),
+            : StreamBuilder(
+                stream: widget.data.secondCurrencyUse,
+                builder: (context, use) => _build(
+                  context,
+                  settings.data,
+                  pairs.data,
+                  shown,
+                  isSecondFixed: switch (use.data) {
+                    (:final hasAccount, :final pair) =>
+                      hasAccount || pair != null,
+                    null => false,
+                  },
+                ),
+              ),
       ),
     ),
   );
 
-  Widget _build(BuildContext context, List<Pair>? pairs, FeedData? shown) {
+  Widget _build(
+    BuildContext context,
+    Settings? settings,
+    List<Pair>? pairs,
+    FeedData? shown, {
+    // The second currency cannot be changed.
+    required bool isSecondFixed,
+  }) {
     final texts = AppLocalizations.of(context);
     final header = BackHeader(
       title: texts.sharedExpenses,
       subtitle: texts.pairsText,
     );
 
-    if (pairs == null || shown == null) {
+    if (settings == null || pairs == null || shown == null) {
       return ScreenLayout(
         header: header,
         children: [AppCard(child: Text(texts.devicesLoading))],
@@ -156,12 +194,25 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
       final tapped = error == null ? null : _tapped;
       final refusal = tapped == null
           ? null
-          : _Refusal(error: error!, pair: tapped);
+          : _Refusal(
+              error: error!,
+              pair: tapped,
+              hasChoice: settings.hasSecondCurrency,
+              fixedSecond:
+                  isSecondFixed && settings.secondCurrency != tapped.currency
+                  ? settings.secondCurrency
+                  : null,
+              onSettings: _handleSettings,
+            );
+      final isChanged =
+          error?.params['reason'] == InvitationRefusal.changed.name;
 
       // Not when the data shows that the tap has done its work, or that another
       // device did.
       Widget? refusalOf(Pair pair) =>
-          pair.id == tapped?.id && pair.status == tapped?.status
+          pair.id == tapped?.id &&
+              pair.status == tapped?.status &&
+              (isChanged || pair.currency == tapped?.currency)
           ? refusal
           : null;
 
@@ -177,11 +228,20 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
         ],
         children: [
           if (isOffline) OfflineMark(shown: shown),
-          if (refusal != null && pairs.every((pair) => pair.id != tapped?.id))
+          // Also when the answer was given in another currency meanwhile.
+          if (refusal != null &&
+              pairs.every(
+                (pair) => pair.id != tapped?.id || isChanged && pair.isLinked,
+              ))
             refusal,
           for (final pair in received)
             _ReceivedCard(
               login: partnerText(texts, pair),
+              currency: pair.currency,
+              isSecond: pair.currency == settings.secondCurrency,
+              onSettings: settings.hides(pair.currency)
+                  ? _handleSettings
+                  : null,
               refusal: refusalOf(pair),
               onAnswer: canTap
                   ? (accept) => _handleAnswer(pair, accept: accept)
@@ -202,6 +262,8 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
                   for (final pair in linked)
                     _LinkedEntry(
                       pair: pair,
+                      isHidden: settings.hides(pair.currency),
+                      showsCode: showsLedgerCode(settings, pair.currency),
                       balance: shown.feed?.shared
                           .where((view) => view.pairId == pair.id)
                           .firstOrNull
@@ -219,6 +281,10 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
                 dayOf(inTimeZone(pair.invitedAt, widget.timeZone)),
                 today: dayOf(shown.now),
               ),
+              showsCurrency: showsLedgerCode(settings, pair.currency),
+              hasCurrency:
+                  pair.currency == settings.primaryCurrency ||
+                  pair.currency == settings.secondCurrency,
               refusal: refusalOf(pair),
               onAgain: canTap ? () => _handleAgain(pair) : null,
             ),
@@ -232,11 +298,17 @@ class _PairsScreenState extends State<PairsScreen> with SingleAction {
 class _LinkedEntry extends StatelessWidget {
   const _LinkedEntry({
     required this.pair,
+    required this.isHidden,
+    required this.showsCode,
     required this.balance,
     required this.onTap,
   });
 
   final Pair pair;
+
+  /// It is in the second currency, and that module is off.
+  final bool isHidden;
+  final bool showsCode;
 
   /// Null: nothing was recorded yet, or there are no numbers.
   final Money? balance;
@@ -245,13 +317,15 @@ class _LinkedEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
-    final balance = this.balance;
+    final balance = isHidden ? null : this.balance;
     final isBroken = pair.status == PairStatus.broken;
 
     return Entry(
       title: partnerText(texts, pair),
       text: [
-        if (balance != null)
+        if (isHidden)
+          texts.ledgerHidden
+        else if (balance != null)
           balance.minor == 0
               ? texts.ledgerSettled
               : balance.isNegative
@@ -260,8 +334,13 @@ class _LinkedEntry extends StatelessWidget {
         else if (!isBroken)
           texts.pairsActive,
         if (isBroken) texts.pairsBroken,
-      ].join(', '),
-      value: balance == null ? null : debtMoneyText(context, balance),
+      ].join(isHidden ? '\n' : ', '),
+      value: balance == null
+          ? null
+          : (showsCode ? moneyCodeText : moneyText)(
+              context,
+              Money(balance.minor.abs(), balance.currency),
+            ),
       onTap: onTap,
     );
   }
@@ -269,10 +348,24 @@ class _LinkedEntry extends StatelessWidget {
 
 /// Why nothing came of the tap on the [pair].
 class _Refusal extends StatelessWidget {
-  const _Refusal({required this.error, required this.pair});
+  const _Refusal({
+    required this.error,
+    required this.pair,
+    required this.hasChoice,
+    required this.fixedSecond,
+    required this.onSettings,
+  });
 
   final DomainError error;
   final Pair pair;
+
+  /// This user has another currency to ask in.
+  final bool hasChoice;
+
+  /// The second currency of this user, when it cannot give way to the one of the
+  /// ledger.
+  final Currency? fixedSecond;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -281,34 +374,82 @@ class _Refusal extends StatelessWidget {
       texts,
       error,
       partnerText(texts, pair),
+      currency: pair.currency,
       isInList: true,
+      isInvited: pair.isReceived,
     );
     if (title == null) {
       return RefusalBlock(code: error.code, params: error.params);
     }
 
+    final isCurrency =
+        error.params['reason'] == InvitationRefusal.currency.name;
+    final canAdd = isCurrency && pair.isReceived && fixedSecond == null;
+
     return SeenWhole(
-      child: Semantics(
-        liveRegion: true,
-        child: WarningBlock(
-          tone: Tone.bad,
-          title: title,
-          text: pair.isReceived ? texts.pairsOtherCurrencyText : null,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.inline,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: WarningBlock(
+              tone: Tone.bad,
+              title: title,
+              text: canAdd
+                  ? texts.pairsOtherCurrencyText
+                  : isCurrency && pair.isReceived
+                  ? texts.pairsSecondFixed(fixedSecond!.code)
+                  : isCurrency && hasChoice
+                  ? texts.pairsInviteOther
+                  : null,
+            ),
+          ),
+          // Inside the block a long word would not fit.
+          if (canAdd) _SettingsButton(onPressed: onSettings),
+        ],
       ),
     );
   }
+}
+
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton(
+      onPressed: onPressed,
+      child: Text(AppLocalizations.of(context).connectOpenSettings),
+    ),
+  );
 }
 
 /// An invitation that waits for the answer of this user.
 class _ReceivedCard extends StatelessWidget {
   const _ReceivedCard({
     required this.login,
+    required this.currency,
+    required this.isSecond,
+    required this.onSettings,
     required this.refusal,
     required this.onAnswer,
   });
 
   final String login;
+
+  /// Of the ledger.
+  final Currency currency;
+
+  /// It is the second one of this user.
+  final bool isSecond;
+
+  /// Opens the settings: the module of this currency is off, and without it the
+  /// user cannot accept. Null: it is on.
+  final VoidCallback? onSettings;
 
   /// Of the last answer.
   final Widget? refusal;
@@ -321,8 +462,9 @@ class _ReceivedCard extends StatelessWidget {
     final texts = AppLocalizations.of(context);
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final onAnswer = this.onAnswer;
+    final isOff = onSettings != null;
     final accept = FilledButton(
-      onPressed: onAnswer == null ? null : () => onAnswer(true),
+      onPressed: onAnswer == null || isOff ? null : () => onAnswer(true),
       // As high as the other one.
       style: FilledButton.styleFrom(
         minimumSize: const Size.square(AppSize.touchTarget),
@@ -358,11 +500,27 @@ class _ReceivedCard extends StatelessWidget {
             ),
           ),
           Text(
-            texts.pairsReceivedText,
+            texts.pairsLedgerIn(currency.code),
+            style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            [
+              texts.pairsReceivedText,
+              if (isSecond) texts.pairsSecond,
+            ].join('\n'),
             style: textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
+          if (isOff) ...[
+            Text(
+              texts.pairsAcceptOff,
+              style: textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            _SettingsButton(onPressed: onSettings),
+          ],
           ?refusal,
 
           // In a column when half of the card is not enough for a label. The
@@ -395,12 +553,19 @@ class _SentCard extends StatelessWidget {
   const _SentCard({
     required this.pair,
     required this.sentOn,
+    required this.showsCurrency,
+    required this.hasCurrency,
     required this.refusal,
     required this.onAgain,
   });
 
   final Pair pair;
   final String sentOn;
+  final bool showsCurrency;
+
+  /// This user still has the currency of the ledger. Without it the same
+  /// invitation cannot be sent again.
+  final bool hasCurrency;
 
   /// Of the last tap on "Invite again".
   final Widget? refusal;
@@ -439,6 +604,11 @@ class _SentCard extends StatelessWidget {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (showsCurrency)
+                      Text(
+                        texts.pairsLedgerIn(pair.currency.code),
+                        style: textTheme.bodyMedium,
+                      ),
                   ],
                 ),
                 if (isDeclined)
@@ -452,13 +622,21 @@ class _SentCard extends StatelessWidget {
               ],
             ),
           ),
-          ?refusal,
-          if (isDeclined)
-            SecondaryButton(
-              label: texts.pairsInviteAgain,
-              semanticsLabel: '${texts.pairsInviteAgain}: $login',
-              onPressed: onAgain,
-            ),
+          if (isDeclined && !hasCurrency)
+            WholeWords(
+              '${texts.pairsAgainGone(pair.currency.code)} '
+              '${texts.pairsInviteOther}',
+              style: textTheme.bodyMedium!,
+            )
+          else ...[
+            ?refusal,
+            if (isDeclined)
+              SecondaryButton(
+                label: texts.pairsInviteAgain,
+                semanticsLabel: '${texts.pairsInviteAgain}: $login',
+                onPressed: onAgain,
+              ),
+          ],
         ],
       ),
     );

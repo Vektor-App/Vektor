@@ -116,9 +116,21 @@ class UserData {
     (accounts) => accounts.isNotEmpty,
   );
 
-  /// The same for the second currency.
-  late final Stream<bool> hasSecondAccounts = everyAccount.map(
-    (accounts) => accounts.any((account) => !account.isPrimary),
+  /// What keeps the second currency: an account in it, also an archived or a
+  /// hidden one, or an active link whose ledger is in it.
+  late final Stream<({bool hasAccount, Pair? pair})> secondCurrencyUse = _both(
+    _both(everyAccount, pairs, (accounts, pairs) => (accounts, pairs)),
+    settings,
+    (used, settings) => (
+      hasAccount: used.$1.any((account) => !account.isPrimary),
+      pair: used.$2
+          .where(
+            (pair) =>
+                pair.status == PairStatus.active &&
+                pair.currency == settings?.secondCurrency,
+          )
+          .firstOrNull,
+    ),
   );
 
   /// With all their versions, also the deleted ones.

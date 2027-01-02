@@ -8,12 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/accounts/accounts_screen.dart';
 import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
+import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/settings/language_screen.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 import 'package:vektor_app/src/ui/settings/time_zone_screen.dart';
+import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
@@ -591,6 +593,79 @@ void main() {
     await app.settle();
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('Debts'));
+  });
+
+  group('AC-206: the second currency', () {
+    const ofAccount = 'An account is in this currency';
+    const ofLedger =
+        'The ledger with sam is in this currency. Break the link to change it.';
+
+    Entry second(WidgetTester tester) => tester.widget<Entry>(
+      find.widgetWithText(Entry, 'Second currency').first,
+    );
+
+    testApp('is fixed by an active link whose ledger is in it, until the link '
+        'is broken', (tester, app) async {
+      app.server.turnOnSecond();
+      final sam = app.server.addPair('sam', PairStatus.active, currency: 'CZK');
+      await openSettings(app);
+      await app.waitFor(find.text(ofLedger));
+      expect(second(tester).onTap, isNull);
+
+      app.server
+        ..addAccount('Crowns', isSecond: true)
+        ..change();
+      await app.waitFor(find.text(ofAccount));
+      expect(find.text(ofLedger), findsNothing);
+      app.server.deleteAccount(app.server.accounts.keys.last);
+      await app.waitFor(find.text(ofLedger));
+
+      app.server.setPairStatus(sam, PairStatus.broken);
+      await app.waitUntil(() => second(tester).onTap != null);
+      expect(second(tester).text, isNull);
+      await app.tap(find.text('CZK Kč'));
+      await app.waitFor(find.byType(CurrencyScreen));
+      await app.settle();
+      await app.tap(find.text('CZK Kč'));
+      await app.waitFor(find.byType(ChoiceScreen));
+    });
+
+    testApp('is not fixed by an invitation or by a ledger in the main one', (
+      tester,
+      app,
+    ) async {
+      app.server
+        ..turnOnSecond()
+        ..addPair('kim', PairStatus.active)
+        ..addPair('sam', PairStatus.invited, currency: 'CZK');
+      await openSettings(app);
+      await app.waitUntil(() => second(tester).onTap != null);
+      expect(second(tester).text, isNull);
+    });
+
+    testApp('cannot be changed when the other one accepts meanwhile', (
+      tester,
+      app,
+    ) async {
+      app.server.turnOnSecond();
+      final sam = app.server.addPair(
+        'sam',
+        PairStatus.invited,
+        currency: 'CZK',
+      );
+      await openSettings(app);
+      await app.waitUntil(() => second(tester).onTap != null);
+      await app.tap(find.text('CZK Kč'));
+      await app.waitFor(find.byType(CurrencyScreen));
+      await app.settle();
+      expect(find.text(ofLedger), findsNothing);
+
+      app.server.setPairStatus(sam, PairStatus.active);
+      await app.waitFor(find.text(ofLedger));
+      await app.tap(find.text('CZK Kč'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceScreen), findsNothing);
+    });
   });
 
   // The last ones: the real letters stay for the whole file.

@@ -146,30 +146,41 @@ class CurrencyField extends StatelessWidget {
       spacing: AppSpace.betweenFields,
       children: [
         StreamBuilder(
-          stream: isSecond ? data.hasSecondAccounts : data.hasAccounts,
-          builder: (context, snapshot) {
-            // Another one, chosen before the account came, can be changed back.
-            final isLocked =
-                snapshot.data == true && currency == choice._savedCurrency;
+          stream: data.secondCurrencyUse,
+          builder: (_, secondUse) => StreamBuilder(
+            stream: data.hasAccounts,
+            builder: (context, hasAccounts) {
+              final reason = isSecond
+                  ? switch (secondUse.data) {
+                      (hasAccount: true, pair: _) => texts.secondCurrencyLocked,
+                      (hasAccount: _, :final pair?) =>
+                        texts.secondCurrencyLedger(pair.partner!),
+                      _ => null,
+                    }
+                  : hasAccounts.data == true
+                  ? texts.mainCurrencyLocked
+                  : null;
+              // Another one, chosen before the account came, can be changed back.
+              final isLocked =
+                  reason != null && currency == choice._savedCurrency;
 
-            return LabeledField.choice(
-              label: _label(texts),
-              value: currency == null
-                  ? texts.choose
-                  : currencyName(currency.code),
-              hint: isLocked
-                  ? isSecond
-                        ? texts.secondCurrencyLocked
-                        : texts.mainCurrencyLocked
-                  : isSecond
-                  ? texts.secondCurrencyHint
-                  : texts.mainCurrencyHint,
-              error: isLocked
-                  ? null
-                  : errorOf(isSecond ? 'secondCurrency' : 'primaryCurrency'),
-              onTap: isLocked ? null : () => _handleTap(context),
-            );
-          },
+              return LabeledField.choice(
+                label: _label(texts),
+                value: currency == null
+                    ? texts.choose
+                    : currencyName(currency.code),
+                hint: isLocked
+                    ? reason
+                    : isSecond
+                    ? texts.secondCurrencyHint
+                    : texts.mainCurrencyHint,
+                error: isLocked
+                    ? null
+                    : errorOf(isSecond ? 'secondCurrency' : 'primaryCurrency'),
+                onTap: isLocked ? null : () => _handleTap(context),
+              );
+            },
+          ),
         ),
         if (choice.needsThreshold)
           AmountField(

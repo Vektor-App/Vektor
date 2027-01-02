@@ -41,7 +41,7 @@ Future<void> _walk(
   await isShown(PairsScreen, 'received');
   server.commandRefusal = ('invitationRejected', const {'reason': 'currency'});
   await app.tap(find.text(texts.pairsAccept));
-  await app.waitFor(find.text(texts.pairsOtherCurrency));
+  await app.waitFor(find.text(texts.pairsOwnCurrency('EUR', 'sam')));
   await isShown(PairsScreen, 'refused');
   server.commandRefusal = null;
 

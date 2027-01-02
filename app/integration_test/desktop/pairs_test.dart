@@ -22,7 +22,7 @@ void main() {
     final alex = 'alex-${SecureRandomSource().uuid()}';
     final sam = 'sam-${SecureRandomSource().uuid()}';
     final kim = 'kim-${SecureRandomSource().uuid()}';
-    await seed(client, alex);
+    final own = await seed(client, alex);
     final other = await seed(client, sam);
     final third = await seed(client, kim);
     CommandId id() => CommandId.random(SecureRandomSource());
@@ -36,8 +36,20 @@ void main() {
       );
     }
 
+    for (final user in [own, third]) {
+      await user.command(
+        UpdateSettings(
+          id(),
+          module: (module: Module.secondCurrency, isOn: true),
+          secondCurrency: currencies['CZK'],
+        ),
+      );
+    }
+
     // The module of the first user is off.
-    await third.command(InvitePartner(id(), login: alex));
+    await third.command(
+      InvitePartner(id(), login: alex, currency: currencies['CZK']),
+    );
 
     /// What the other user has of [entity].
     Future<List<Map<String, Object?>>> rowsOf(String entity) async => [
@@ -73,6 +85,7 @@ void main() {
     );
     await tap(find.text('Answer'));
     await waitFor(tester, find.text(kim));
+    expect(find.text('The ledger will be in CZK'), findsOneWidget);
     await tap(find.text('Accept'));
     await waitFor(tester, find.text('you are linked'));
 
@@ -84,6 +97,15 @@ void main() {
     await tap(find.widgetWithText(FilledButton, 'Invite'));
     await tester.enterText(field('Login of the other person'), sam);
     await tester.pumpAndSettle();
+    // The other one has only the main one of both.
+    await tap(find.text('CZK Kč'));
+    await tap(find.widgetWithText(FilledButton, 'Send the invitation'));
+    await waitFor(
+      tester,
+      find.textContaining('This person does not have CZK in the app.'),
+    );
+    expect(await rowsOf('pairs'), isEmpty);
+    await tap(find.text('EUR €'));
     await tap(find.widgetWithText(FilledButton, 'Send the invitation'));
     await waitFor(tester, find.textContaining('waiting for an answer'));
     expect(find.text(sam), findsOneWidget);
@@ -95,10 +117,16 @@ void main() {
         containsPair('partner', alex),
         containsPair('status', 'invited'),
         containsPair('is_inviter', false),
+        containsPair('currency', 'EUR'),
       ]),
     );
     await other.command(
-      AnswerInvitation(id(), pairId: invitation['id']! as String, accept: true),
+      AnswerInvitation(
+        id(),
+        pairId: invitation['id']! as String,
+        accept: true,
+        currency: currencies['EUR'],
+      ),
     );
 
     // It comes by itself.
@@ -112,6 +140,10 @@ void main() {
     // Nothing else of the first user: one account each, of their own.
     expect(await rowsOf('accounts'), hasLength(1));
     expect((await rowsOf('users')).single['login'], sam);
+
+    await tap(find.text(kim));
+    await waitFor(tester, find.text('Balance, CZK'));
+    await tap(find.byTooltip('Back'));
 
     await tap(find.byTooltip('Back'));
     await tap(find.byTooltip('Back'));

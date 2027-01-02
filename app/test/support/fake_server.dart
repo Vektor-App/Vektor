@@ -1086,6 +1086,11 @@ class FakeServer {
         });
       }
 
+      if (body['type'] == 'answerInvitation' &&
+          payload['currency'] != pairs[payload['pairId']]!['currency']) {
+        return _error(422, 'invitationRejected', {'reason': 'changed'});
+      }
+
       if (_reviewed(body['type']! as String, payload)) {
         return _error(422, 'alreadyReviewed');
       }
@@ -1251,7 +1256,7 @@ class FakeServer {
           : const [],
       shared:
           (settings['modules']! as List).contains(Module.sharedExpenses.name)
-          ? _shared(currency)
+          ? _shared()
           : const [],
     );
 
@@ -1360,6 +1365,8 @@ class FakeServer {
     PairStatus status, {
     bool isInviter = true,
     String invitedAt = '2026-12-20T09:00:00.000Z',
+    // Null: the primary one of this user.
+    String? currency,
   }) {
     final id = '00000000-0000-4000-a0f1-${'${pairs.length}'.padLeft(12, '0')}';
     pairs[id] = {
@@ -1368,7 +1375,7 @@ class FakeServer {
       'status': status.name,
       'is_inviter': isInviter,
       'invited_at': invitedAt,
-      'currency': null,
+      'currency': currency ?? settings['primary_currency'],
       'default_shares': {'type': 'equal'},
     };
 
@@ -1388,21 +1395,26 @@ class FakeServer {
     change();
   }
 
-  /// Of the pairs with records.
-  List<SharedView> _shared(Currency currency) => [
-    for (final id in pairs.keys)
-      if ([
-            ...sharedExpenses.values,
-            ...settlements.values,
-          ].where((row) => row['pair_id'] == id)
-          case final rows when rows.isNotEmpty)
-        SharedView(
-          pairId: id,
-          balance: rows
-              .where((row) => row['deleted'] == false)
-              .map((row) => _claimOf(row, currency))
-              .fold(Money(0, currency), (sum, claim) => sum + claim),
-        ),
+  /// Of the pairs with records. Those in the second currency only while its module
+  /// is on.
+  List<SharedView> _shared() => [
+    for (final MapEntry(key: id, value: pair) in pairs.entries)
+      if ((_hasSecond || pair['currency'] != settings['second_currency'])
+              ? currencies[pair['currency']]
+              : null
+          case final currency?)
+        if ([
+              ...sharedExpenses.values,
+              ...settlements.values,
+            ].where((row) => row['pair_id'] == id)
+            case final rows when rows.isNotEmpty)
+          SharedView(
+            pairId: id,
+            balance: rows
+                .where((row) => row['deleted'] == false)
+                .map((row) => _claimOf(row, currency))
+                .fold(Money(0, currency), (sum, claim) => sum + claim),
+          ),
   ];
 
   static Money _claimOf(Map<String, Object?> row, Currency currency) {
@@ -1451,7 +1463,7 @@ class FakeServer {
       at: at ?? '${date}T18:00:00.000Z',
       was: null,
       became: {
-        'amount': _primary(minor),
+        'amount': _ofPair(pairId, minor),
         'date': date,
         'payer': payer.name,
         'shares': ?shares?.toJson(),
@@ -1483,8 +1495,9 @@ class FakeServer {
     String columnOf(String key) => key == 'whatFor' ? 'what_for' : key;
     Object? stored(String key, Object? value) =>
         key == 'amount' ? (value! as Map)['minor'] : value;
-    Object? shown(String key, Object? value) =>
-        key == 'amount' ? _primary(value! as int) : value;
+    Object? shown(String key, Object? value) => key == 'amount'
+        ? _ofPair(row['pair_id']! as String, value! as int)
+        : value;
 
     _addSharedHistory(
       id,
@@ -1537,9 +1550,9 @@ class FakeServer {
     'became': became,
   });
 
-  Map<String, Object?> _primary(int minor) => {
+  Map<String, Object?> _ofPair(String id, int minor) => {
     'minor': minor,
-    'currency': settings['primary_currency'],
+    'currency': pairs[id]!['currency'],
   };
 
   Map<String, Object?> _sharedRow(String id) =>
@@ -1856,7 +1869,11 @@ class FakeServer {
 
     if (_sharedOf(id) case final shared?) {
       _follow(shared, {
-        if (amount != null) 'amount': _primary((amount['minor']! as int).abs()),
+        if (amount != null)
+          'amount': _ofPair(
+            _sharedRow(shared)['pair_id']! as String,
+            (amount['minor']! as int).abs(),
+          ),
         'date': ?payload['date'],
       });
     }
@@ -2170,6 +2187,7 @@ class FakeServer {
           ...pairs[id]!,
           'status': PairStatus.invited.name,
           'is_inviter': true,
+          'currency': ?payload['currency'],
           'invited_at': '2026-12-24T12:00:00.000Z',
         };
         change();

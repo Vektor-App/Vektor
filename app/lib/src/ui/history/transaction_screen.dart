@@ -418,13 +418,16 @@ class TransactionScreen extends StatelessWidget {
                                   context,
                                   partnerText(texts, linked.pair),
                                   balance,
+                                  showsCode: ledger!.showsCode(
+                                    balance.currency,
+                                  ),
                                 ),
                               },
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => RecordScreen(
                                     data: data,
-                                    currency: currency,
+                                    currency: this.currency,
                                     timeZone: timeZone,
                                     id: linked.record.id,
                                   ),

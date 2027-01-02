@@ -59,7 +59,11 @@ class VektorActivity : FlutterActivity() {
         val palette = wantedIcon
 
         if (palette != null && !isChangingConfigurations && !isCovered) {
-            LauncherIcon(this).change(palette)
+            val icon = LauncherIcon(this)
+
+            // Android does it a second after the change, when the user can be back.
+            if (intent.component?.className in icon.toDisable(palette)) finishAndRemoveTask()
+            icon.change(palette)
         }
     }
 

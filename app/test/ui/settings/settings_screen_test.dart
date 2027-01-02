@@ -10,6 +10,7 @@ import 'package:vektor_app/src/ui/auth/devices_screen.dart';
 import 'package:vektor_app/src/ui/choice_screen.dart';
 import 'package:vektor_app/src/ui/entry.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
+import 'package:vektor_app/src/ui/module_switch.dart';
 import 'package:vektor_app/src/ui/auth/new_password_screen.dart';
 import 'package:vektor_app/src/ui/refusal_block.dart';
 import 'package:vektor_app/src/ui/settings/language_screen.dart';
@@ -529,11 +530,29 @@ void main() {
 
     await app.tap(find.text('Shared expenses'));
     await app.waitUntil(
-      () => tester.widget<Switch>(find.byType(Switch).last).value,
+      () => tester.widget<Switch>(find.byType(Switch).at(2)).value,
     );
 
     expect(app.server.applied.single['payload'], {
       'module': {'name': 'sharedExpenses', 'isOn': true},
+    });
+  });
+
+  testApp('S-3: the scenarios are turned on with one press', (
+    tester,
+    app,
+  ) async {
+    await openSettings(app);
+
+    await app.tap(find.text('Scenarios'));
+    await app.waitUntil(
+      () => tester
+          .widget<ModuleSwitch>(find.widgetWithText(ModuleSwitch, 'Scenarios'))
+          .value,
+    );
+
+    expect(app.server.applied.single['payload'], {
+      'module': {'name': 'scenarios', 'isOn': true},
     });
   });
 

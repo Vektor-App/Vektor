@@ -94,6 +94,7 @@ class _ModulesStepState extends State<ModulesStep> {
                   texts.sharedExpenses,
                   texts.modulesSharedText,
                 ),
+                (Module.scenarios, texts.scenarios, texts.modulesScenariosText),
               ])
                 ModuleSwitch(
                   title: title,

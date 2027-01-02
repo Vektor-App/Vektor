@@ -354,6 +354,7 @@ abstract final class StateLoader {
       claim: payer == Payer.me ? owed : Money(-owed.minor, owed.currency),
       date: date,
       transactionId: row['transaction_id'] as String?,
+      isOtherCurrency: row['is_other_currency']! as bool,
     );
   }
 

@@ -240,6 +240,21 @@ void main() {
       _sharedExpense({'whatFor': 'Dinner', 'accountId': _id}),
       _sharedExpense({'transactionId': _id, 'expectStatus': 'waiting'}),
       _command('editSharedExpense', {'expenseId': _id}),
+      for (final isOther in [true, false]) ...[
+        _sharedExpense({'isOtherCurrency': isOther}),
+        _settlement({'isOtherCurrency': isOther}),
+        _command('editSharedExpense', {
+          'expenseId': _id,
+          'isOtherCurrency': isOther,
+        }),
+        _command('editSettlement', {
+          'settlementId': _id,
+          'isOtherCurrency': isOther,
+        }),
+      ],
+      _sharedExpense({'payer': 'partner', 'isOtherCurrency': false}),
+      _sharedExpense({'accountId': _id, 'isOtherCurrency': false}),
+      _settlement({'transactionId': _id, 'isOtherCurrency': false}),
       _command('editSharedExpense', {
         'expenseId': _id,
         'amount': _money(1),
@@ -1008,6 +1023,19 @@ void main() {
         _command('editSharedExpense', {'expenseId': _id, 'transactionId': _id}),
         'payload.transactionId',
       ),
+      // The user has not paid it, or its own transaction says the account.
+      (
+        _sharedExpense({'payer': 'partner', 'isOtherCurrency': true}),
+        'payload.isOtherCurrency',
+      ),
+      for (final record in [_sharedExpense, _settlement]) ...[
+        for (final name in ['transactionId', 'accountId'])
+          (
+            record({name: _id, 'isOtherCurrency': true}),
+            'payload.isOtherCurrency',
+          ),
+        (record({'isOtherCurrency': 1}), 'payload.isOtherCurrency'),
+      ],
       (_scenario({'name': ' '}), 'payload.name'),
       (_scenario({'changes': null}), 'payload.changes'),
       (

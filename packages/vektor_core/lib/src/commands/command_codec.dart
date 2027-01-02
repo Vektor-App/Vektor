@@ -432,6 +432,7 @@ abstract final class CommandCodec {
           'transactionId': ?command.transactionId,
           'accountId': ?command.accountId,
           'expectStatus': ?command.expectStatus?.name,
+          'isOtherCurrency': ?command.isOtherCurrency,
         },
       ),
       EditSharedExpense() => (
@@ -443,6 +444,7 @@ abstract final class CommandCodec {
           'payer': ?command.payer?.name,
           'shares': ?command.shares?.toJson(),
           'whatFor': ?command.whatFor,
+          'isOtherCurrency': ?command.isOtherCurrency,
         },
       ),
       DeleteSharedExpense() => (
@@ -459,6 +461,7 @@ abstract final class CommandCodec {
           'transactionId': ?command.transactionId,
           'accountId': ?command.accountId,
           'expectStatus': ?command.expectStatus?.name,
+          'isOtherCurrency': ?command.isOtherCurrency,
         },
       ),
       EditSettlement() => (
@@ -468,6 +471,7 @@ abstract final class CommandCodec {
           'amount': ?command.amount?.toJson(),
           'date': ?command.date?.toString(),
           'payer': ?command.payer?.name,
+          'isOtherCurrency': ?command.isOtherCurrency,
         },
       ),
       DeleteSettlement() => (
@@ -1043,6 +1047,13 @@ Command _recordSharedExpense(CommandId id, JsonFields payload) {
     if (accountId != null) throw payload.invalid('accountId');
   }
 
+  final isOtherCurrency = payload.optional('isOtherCurrency', readBool);
+
+  if ((isOtherCurrency ?? false) &&
+      (payer == Payer.partner || transactionId != null || accountId != null)) {
+    throw payload.invalid('isOtherCurrency');
+  }
+
   return RecordSharedExpense(
     id,
     pairId: payload.required('pairId', readUuid),
@@ -1054,6 +1065,7 @@ Command _recordSharedExpense(CommandId id, JsonFields payload) {
     transactionId: transactionId,
     accountId: accountId,
     expectStatus: expectStatus,
+    isOtherCurrency: isOtherCurrency,
   );
 }
 
@@ -1066,6 +1078,7 @@ Command _editSharedExpense(CommandId id, JsonFields payload) =>
       payer: payload.optional('payer', readEnum(Payer.values)),
       shares: payload.optional('shares', ShareSpec.fromJson),
       whatFor: payload.optional('whatFor', _readWhatFor),
+      isOtherCurrency: payload.optional('isOtherCurrency', readBool),
     );
 
 Command _deleteSharedExpense(CommandId id, JsonFields payload) =>
@@ -1077,6 +1090,12 @@ String _readWhatFor(Object? json, JsonPlace at) =>
 
 Command _recordSettlement(CommandId id, JsonFields payload) {
   final (:transactionId, :accountId, :expectStatus) = _readOwnSide(payload);
+  final isOtherCurrency = payload.optional('isOtherCurrency', readBool);
+
+  if ((isOtherCurrency ?? false) &&
+      (transactionId != null || accountId != null)) {
+    throw payload.invalid('isOtherCurrency');
+  }
 
   return RecordSettlement(
     id,
@@ -1087,6 +1106,7 @@ Command _recordSettlement(CommandId id, JsonFields payload) {
     transactionId: transactionId,
     accountId: accountId,
     expectStatus: expectStatus,
+    isOtherCurrency: isOtherCurrency,
   );
 }
 
@@ -1096,6 +1116,7 @@ Command _editSettlement(CommandId id, JsonFields payload) => EditSettlement(
   amount: payload.optional('amount', readPositiveAmount),
   date: payload.optional('date', _readDay),
   payer: payload.optional('payer', readEnum(Payer.values)),
+  isOtherCurrency: payload.optional('isOtherCurrency', readBool),
 );
 
 Command _deleteSettlement(CommandId id, JsonFields payload) => DeleteSettlement(

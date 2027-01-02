@@ -228,6 +228,7 @@ class SharingHandler implements CommandHandler {
       transactionId: command.transactionId,
       accountId: command.accountId,
       expectStatus: command.expectStatus,
+      isOtherCurrency: command.isOtherCurrency ?? false,
     );
 
     return {'expenseId': id, 'transactionId': ?transactionId};
@@ -252,6 +253,7 @@ class SharingHandler implements CommandHandler {
       transactionId: command.transactionId,
       accountId: command.accountId,
       expectStatus: command.expectStatus,
+      isOtherCurrency: command.isOtherCurrency ?? false,
     );
 
     return {'settlementId': id, 'transactionId': ?transactionId};
@@ -266,6 +268,7 @@ class SharingHandler implements CommandHandler {
     required String? transactionId,
     required String? accountId,
     required ExpectedStatus? expectStatus,
+    required bool isOtherCurrency,
   }) async {
     final pair = await _requireActive(db, entry.pairId);
     _checkCurrency(pair, entry.amount);
@@ -280,6 +283,7 @@ class SharingHandler implements CommandHandler {
         : await _checkAccount(db, accountId, entry.amount.currency);
 
     await _ledger.save(db, entry, was: null);
+    if (isOtherCurrency) await setOtherCurrency(db, entry, isOther: true);
 
     if (transactionId != null) {
       await _assignments.choose(db, transactionId, purpose);
@@ -371,6 +375,7 @@ class SharingHandler implements CommandHandler {
     isSettlement: false,
     amount: command.amount,
     date: command.date,
+    isOtherCurrency: command.isOtherCurrency,
     (was) => was.copyWith(
       amount: command.amount,
       date: command.date,
@@ -386,6 +391,7 @@ class SharingHandler implements CommandHandler {
     isSettlement: true,
     amount: command.amount,
     date: command.date,
+    isOtherCurrency: command.isOtherCurrency,
     (was) => was.copyWith(
       amount: command.amount,
       date: command.date,
@@ -400,6 +406,7 @@ class SharingHandler implements CommandHandler {
     required bool isSettlement,
     required Money? amount,
     required LocalDate? date,
+    required bool? isOtherCurrency,
   }) async {
     final was = await _find(db, id, isSettlement: isSettlement);
     // The other one may have deleted it just now.
@@ -409,7 +416,20 @@ class SharingHandler implements CommandHandler {
     if (amount != null) _checkCurrency(pair, amount);
     if (date != null) await _checkDate(db, date);
 
-    await _ledger.save(db, change(was), was: was);
+    final next = change(was);
+
+    // The money of the other one, or of a transaction: its account is known.
+    if ((isOtherCurrency ?? false) &&
+        (!next.isSettlement && next.payer == Payer.partner ||
+            (await findSharedLink(db, id))?.transactionId != null)) {
+      throw DomainError.invalidPayload('payload.isOtherCurrency');
+    }
+
+    await _ledger.save(db, next, was: was);
+
+    if (isOtherCurrency != null) {
+      await setOtherCurrency(db, next, isOther: isOtherCurrency);
+    }
 
     return null;
   }

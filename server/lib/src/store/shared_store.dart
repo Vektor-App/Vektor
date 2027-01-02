@@ -277,13 +277,32 @@ Future<String> _sideOf(ScopedDb db, String pairId) async {
   return rows.single.single! as String;
 }
 
-/// The transaction of the user whose money the record is.
-typedef SharedLink = ({String? transactionId, bool isAuthor});
+/// Whether the money of the record `e` of the pair `p` went from an account of
+/// the user `$1` in another currency, or came to one: what the link `l` says of
+/// it counts only without a transaction, and not for an expense that the other
+/// one has paid. A settlement has no `e.shares`.
+const isOtherCurrencySql = r'''
+  coalesce(l.is_other_currency AND l.transaction_id IS NULL AND (
+    e.shares IS NULL
+    OR e.payer = CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END
+  ), false)
+''';
+
+/// The transaction of the user whose money the record is. One with neither a
+/// transaction nor an [amount] is there only for [isOtherCurrency], as it is
+/// stored: see [isOtherCurrencySql].
+typedef SharedLink = ({
+  String? transactionId,
+  int amount,
+  bool isAuthor,
+  bool isOtherCurrency,
+});
 
 Future<SharedLink?> findSharedLink(ScopedDb db, String recordId) async {
   final rows = await db.query(
     r'''
-    SELECT transaction_id::text, is_author FROM shared_links
+    SELECT transaction_id::text, amount, is_author, is_other_currency
+    FROM shared_links
     WHERE user_id = $1::uuid AND record_id = $2::uuid
     ''',
     [db.userId.value, recordId],
@@ -291,13 +310,18 @@ Future<SharedLink?> findSharedLink(ScopedDb db, String recordId) async {
 
   return rows
       .map(
-        (row) => (transactionId: row[0] as String?, isAuthor: row[1]! as bool),
+        (row) => (
+          transactionId: row[0] as String?,
+          amount: row[1]! as int,
+          isAuthor: row[2]! as bool,
+          isOtherCurrency: row[3]! as bool,
+        ),
       )
       .firstOrNull;
 }
 
-/// With the amount and the date that the transaction has now. Null as
-/// [isAuthor]: as before.
+/// With the amount and the date that the transaction has now, whose account is
+/// in the currency of the ledger. Null as [isAuthor]: as before.
 Future<void> setSharedLink(
   ScopedDb db,
   SharedEntry entry,
@@ -314,7 +338,8 @@ Future<void> setSharedLink(
     ON CONFLICT (user_id, record_id) DO UPDATE SET
       transaction_id = excluded.transaction_id, amount = excluded.amount,
       date = excluded.date,
-      is_author = coalesce($5, shared_links.is_author)
+      is_author = coalesce($5, shared_links.is_author),
+      is_other_currency = false
     ''',
     [
       db.userId.value,
@@ -332,7 +357,7 @@ Future<void> clearSharedLink(ScopedDb db, String recordId) =>
     _changeLink(db, recordId, () async {
       await db.query(
         r'''
-    UPDATE shared_links SET transaction_id = NULL
+    UPDATE shared_links SET transaction_id = NULL, is_other_currency = false
     WHERE user_id = $1::uuid AND record_id = $2::uuid
     ''',
         [db.userId.value, recordId],
@@ -348,8 +373,43 @@ Future<void> deleteSharedLink(ScopedDb db, String recordId) =>
       );
     });
 
-/// `is_record_author` of a transaction is read from its link, so the
-/// transaction is another row after a [change] of that.
+/// What only the user knows of the [entry]. A link that is there only for that
+/// goes with it.
+Future<void> setOtherCurrency(
+  ScopedDb db,
+  SharedEntry entry, {
+  required bool isOther,
+}) => _changeLink(db, entry.id, () async {
+  final ids = [db.userId.value, entry.id];
+
+  if (isOther) {
+    await db.query(
+      r'''
+      INSERT INTO shared_links
+        (user_id, record_id, pair_id, amount, date, is_author,
+          is_other_currency)
+      VALUES ($1::uuid, $2::uuid, $3::uuid, 0, $4::text::date, false, true)
+      ON CONFLICT (user_id, record_id) DO UPDATE SET is_other_currency = true
+      ''',
+      [...ids, entry.pairId, '${entry.date}'],
+    );
+
+    return;
+  }
+
+  await db.query(r'''
+    DELETE FROM shared_links WHERE user_id = $1::uuid AND record_id = $2::uuid
+      AND transaction_id IS NULL AND amount = 0
+    ''', ids);
+  await db.query(r'''
+    UPDATE shared_links SET is_other_currency = false
+    WHERE user_id = $1::uuid AND record_id = $2::uuid
+    ''', ids);
+});
+
+/// `is_record_author` of a transaction and `is_other_currency` of a record are
+/// read from the link, so each is another row after a [change] of that. Only for
+/// the user: the other one does not learn that there is a link.
 Future<void> _changeLink(
   ScopedDb db,
   String recordId,
@@ -358,7 +418,19 @@ Future<void> _changeLink(
   final was = await findSharedLink(db, recordId);
   await change();
   final became = await findSharedLink(db, recordId);
-  if (was == became) return;
+
+  if ((was?.isOtherCurrency ?? false) != (became?.isOtherCurrency ?? false)) {
+    final entry = (await findSharedEntry(db, recordId))!;
+    final entity = entry.isSettlement
+        ? Entity.settlements
+        : Entity.sharedExpenses;
+    await db.record(entity, recordId, ChangeOp.upsert);
+  }
+
+  if (was?.transactionId == became?.transactionId &&
+      was?.isAuthor == became?.isAuthor) {
+    return;
+  }
 
   for (final id in {?was?.transactionId, ?became?.transactionId}) {
     await db.record(Entity.transactions, id, ChangeOp.upsert);

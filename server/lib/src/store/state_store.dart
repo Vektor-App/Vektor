@@ -1,6 +1,7 @@
 import 'package:postgres/postgres.dart';
 
 import 'scoped_db.dart';
+import 'shared_store.dart';
 
 /// The rows the engine computes from, as they are in the database.
 typedef StateRows = ({
@@ -46,6 +47,26 @@ Future<FeedUser> loadFeedUser(ScopedDb db) async {
     primaryCurrency: row[2] as String?,
   );
 }
+
+/// The records of the ledgers, with the own links.
+const _shared =
+    '''
+  SELECT e.*, p.currency, l.transaction_id::text,
+    $isOtherCurrencySql AS is_other_currency,
+    CASE p.user_a WHEN \$1::uuid THEN 'a' ELSE 'b' END AS side
+  FROM pairs p
+  JOIN (
+    SELECT id::text, pair_id, amount, date, payer, shares, NULL AS what_for,
+      deleted FROM shared_expenses
+    UNION ALL
+    SELECT id::text, pair_id, amount, date, payer, NULL, NULL, deleted
+    FROM settlements
+  ) e ON e.pair_id = p.id
+  LEFT JOIN shared_links l
+    ON l.user_id = \$1::uuid AND l.record_id = e.id::uuid
+  WHERE \$1::uuid IN (p.user_a, p.user_b) AND NOT e.deleted
+  ORDER BY p.id
+''';
 
 /// One query for each table, whatever the number of rows. The order is that of
 /// the records: among equal ones the last counts.
@@ -190,24 +211,7 @@ Future<StateRows> loadStateRows(ScopedDb db) async {
       WHERE r.user_id = $1::uuid ORDER BY r.counterparty_id
       ''', user),
     ),
-    shared: _rows(
-      await db.query(r'''
-      SELECT e.*, p.currency, l.transaction_id::text,
-        CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
-      FROM pairs p
-      JOIN (
-        SELECT id::text, pair_id, amount, date, payer, shares, NULL AS what_for,
-          deleted FROM shared_expenses
-        UNION ALL
-        SELECT id::text, pair_id, amount, date, payer, NULL, NULL, deleted
-        FROM settlements
-      ) e ON e.pair_id = p.id
-      LEFT JOIN shared_links l
-        ON l.user_id = $1::uuid AND l.record_id = e.id::uuid
-      WHERE $1::uuid IN (p.user_a, p.user_b) AND NOT e.deleted
-      ORDER BY p.id
-      ''', user),
-    ),
+    shared: _rows(await db.query(_shared, user)),
     scenarios: _rows(
       await db.query(r'''
       SELECT id::text, name, changes FROM scenarios

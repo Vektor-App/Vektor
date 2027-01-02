@@ -252,7 +252,8 @@ abstract final class ReplicaCodec {
       'currency',
       'default_shares',
     ],
-    // As the reader sees them. Never that they are of a transaction.
+    // As the reader sees them. Never that they are of a transaction, and only
+    // the own one is from an account in another currency.
     Entity.sharedExpenses => const [
       'id',
       'pair_id',
@@ -262,6 +263,7 @@ abstract final class ReplicaCodec {
       'shares',
       'what_for',
       'deleted',
+      'is_other_currency',
     ],
     Entity.settlements => const [
       'id',
@@ -270,6 +272,7 @@ abstract final class ReplicaCodec {
       'date',
       'payer',
       'deleted',
+      'is_other_currency',
     ],
     Entity.sharedHistory => const [
       'id',

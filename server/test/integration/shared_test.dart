@@ -38,25 +38,44 @@ void main() {
         {'isOwn': row['is_own'], 'was': row['was'], 'became': row['became']},
   ];
 
+  /// What [anna] sees of her money without the account [besides] and without
+  /// the ledgers.
+  Future<Json> numbers([String? besides]) async {
+    final feed = (await anna.feed()).toJson()
+      ..remove('rev')
+      ..remove('shared');
+    (feed['current']! as Json).update(
+      'balances',
+      (balances) => [
+        for (final balance in balances! as List<Object?>)
+          if ((balance! as Json)['accountId'] != besides) balance,
+      ],
+    );
+
+    return feed;
+  }
+
   /// What a device of [anna] knows, which reads only what is new.
-  var known = <Object?, Object?>{};
+  var known = <Object?, Json?>{};
   var knownRev = 0;
 
-  /// Whether the record of the transaction [id] was made of it.
-  Future<Object?> isAuthor(Object? id) async {
+  /// The [column] of a row of [anna], which that device has got too.
+  Future<Object?> toldOf(String entity, Object? id, String column) async {
     final batch = await anna.sync(knownRev);
     knownRev = batch.rev;
     for (final change in batch.changes) {
-      if (change.entity == 'transactions') {
-        known[change.id] = change.row!['is_record_author'];
-      }
+      known[change.id] = change.row;
     }
-    final row = await anna.rowOf('transactions', id);
-    expect(row, contains('is_record_author'));
-    expect(known[id], row['is_record_author'], reason: 'no change says it');
+    final row = await anna.rowOf(entity, id);
+    expect(row, contains(column));
+    expect(known[id]![column], row[column], reason: 'no change says it');
 
-    return known[id];
+    return row[column];
   }
+
+  /// Whether the record of the transaction [id] was made of it.
+  Future<Object?> isAuthor(Object? id) =>
+      toldOf('transactions', id, 'is_record_author');
 
   setUp(() async {
     final (started, [a, b]) = await startMembers(['anna', 'boris']);
@@ -90,6 +109,7 @@ void main() {
       'shares': {'type': 'percent', 'own': 50},
       'what_for': 'Groceries',
       'deleted': false,
+      'is_other_currency': false,
     });
     expect(await expenseOf(boris, id), containsPair('payer', 'partner'));
     expect(await history(anna, id), [
@@ -378,23 +398,6 @@ void main() {
       ledger = await link(anna, chris, currency: 'CZK');
     });
 
-    /// What [anna] sees of her money without the account [besides] and without
-    /// the ledgers.
-    Future<Json> numbers([String? besides]) async {
-      final feed = (await anna.feed()).toJson()
-        ..remove('rev')
-        ..remove('shared');
-      (feed['current']! as Json).update(
-        'balances',
-        (balances) => [
-          for (final balance in balances! as List<Object?>)
-            if ((balance! as Json)['accountId'] != besides) balance,
-        ],
-      );
-
-      return feed;
-    }
-
     /// In the currency of the ledger, above zero [chris] owes.
     Future<int> owed() async {
       final [own, other] = [
@@ -469,6 +472,29 @@ void main() {
       await anna.expense(pair, 6000);
       expect(await owed(), 0);
       expect(await balance(), 3000);
+    });
+
+    test('S-24g: AC-205: the mark of another currency changes no number of '
+        'it', () async {
+      final before = await numbers();
+      final result = await anna.expense(ledger, 14000, {
+        'amount': czk(14000),
+        'isOtherCurrency': true,
+      });
+
+      for (final isOther in [true, false]) {
+        await anna.send('editSharedExpense', {
+          'expenseId': result['expenseId'],
+          'isOtherCurrency': isOther,
+        });
+        expect(
+          (await expenseOf(anna, result['expenseId']))['is_other_currency'],
+          isOther,
+        );
+        expect(await numbers(), before);
+        expect(await chris.spent(), 7000);
+        expect(await owed(), 7000);
+      }
     });
 
     test('S-24f: the threshold is that of the account', () async {
@@ -742,6 +768,328 @@ void main() {
       await anna.turn(isOn: false, module: Module.secondCurrency);
       expect(await anna.balance(ledger), isNull);
       expect(await numbers(), before);
+    });
+  });
+
+  group('S-24g: AC-205: paid from an account in another currency', () {
+    const marked = {'isOtherCurrency': true};
+
+    /// The type of the record [result], for the commands and for the replica.
+    (String, String, Object?) kindOf(Json result) =>
+        switch (result['expenseId']) {
+          null => ('Settlement', 'settlements', result['settlementId']),
+          final id => ('SharedExpense', 'shared_expenses', id),
+        };
+
+    Future<Object?> isMarked(Json result) {
+      final (_, entity, id) = kindOf(result);
+
+      return toldOf(entity, id, 'is_other_currency');
+    }
+
+    Future<Reply> edit(Json result, Json changes) {
+      final (type, _, id) = kindOf(result);
+
+      return anna.command('edit$type', {
+        type == 'Settlement' ? 'settlementId' : 'expenseId': id,
+        ...changes,
+      });
+    }
+
+    Future<void> mark(Json result, {bool isOther = true}) async {
+      final reply = await edit(result, {'isOtherCurrency': isOther});
+      expect(reply.status, 200, reason: '${reply.json}');
+    }
+
+    /// The links of [anna], of which only she knows.
+    Future<List<List<Object?>>> links() => server.rows(
+      'SELECT transaction_id::text, amount, is_author, is_other_currency '
+      'FROM shared_links l JOIN users u ON u.id = l.user_id '
+      "WHERE u.login = 'anna'",
+    );
+
+    /// An outflow of [anna] on an account that is archived since.
+    Future<String> archived(int amount) async {
+      final cash = await anna.addAccount();
+      server.clock.advance(const Duration(seconds: 1));
+      final id = (await anna.send('recordTransaction', {
+        'accountId': cash,
+        'amount': eur(-amount),
+        'occurredAt': server.clock.now().toIso8601String(),
+        'intent': 'everyday',
+      }))['transactionId'];
+      await anna.send('archiveAccount', {
+        'accountId': cash,
+        'balanceConfirmed': true,
+      });
+
+      return id! as String;
+    }
+
+    test('counts in the ledger and not in the own spending', () async {
+      final before = await numbers();
+
+      final expense = await anna.expense(pair, 10000, marked);
+      expect(await numbers(), before);
+      expect(await boris.spent(), 5000);
+      expect(await balance(), 5000);
+
+      final settlement = await anna.settlement(pair, 5000, {
+        'payer': 'partner',
+        ...marked,
+      });
+      expect(await numbers(), before);
+      expect(await boris.spent(), 0);
+      expect(await balance(), 0);
+
+      for (final result in [expense, settlement]) {
+        expect(await isMarked(result), isTrue);
+        final (_, entity, _) = kindOf(result);
+
+        for (final member in [anna, boris]) {
+          final export = await server.request(
+            'GET',
+            '/v1/export',
+            token: member.token,
+          );
+          final name = entity == 'settlements' ? entity : 'sharedExpenses';
+          expect(export.json![name], [
+            containsPair('is_other_currency', member == anna),
+          ], reason: '${member.login} $name');
+        }
+      }
+    });
+
+    test('without the mark it is cash, as before', () async {
+      final expense = await anna.expense(pair, 10000);
+      expect(await anna.spent(), -5000);
+      expect(await isMarked(expense), isFalse);
+
+      await anna.settlement(pair, 5000, {
+        'payer': 'partner',
+        'isOtherCurrency': false,
+      });
+      expect(await anna.spent(), 0);
+      expect(await balance(), 0);
+      expect(await links(), isEmpty);
+    });
+
+    for (final (name, record, amount) in [
+      ('an own expense', () => anna.expense(pair, 10000), 12000),
+      (
+        'an expense that the other one has made',
+        () => boris.expense(pair, 10000, {'payer': 'partner'}),
+        12000,
+      ),
+      ('an own settlement', () => anna.settlement(pair, 5000), 6000),
+      (
+        'a settlement that the other one has made',
+        () => boris.settlement(pair, 5000),
+        6000,
+      ),
+    ]) {
+      test('can be said of $name later, and taken back', () async {
+        final result = await record();
+        final (_, _, id) = kindOf(result);
+        final spent = await anna.spent();
+        expect(spent, isNot(0));
+        expect(await isMarked(result), isFalse);
+        final told = await history(anna, id);
+
+        await mark(result);
+        await mark(result);
+        expect(await anna.spent(), 0);
+        expect(await isMarked(result), isTrue);
+        expect(await links(), [
+          [null, 0, false, true],
+        ]);
+        expect(await history(anna, id), told);
+
+        // An edit without the field leaves it, as that of v1.0.0.
+        expect((await edit(result, {'amount': eur(amount)})).status, 200);
+        expect(await anna.spent(), 0);
+        expect(await isMarked(result), isTrue);
+
+        await mark(result, isOther: false);
+        expect(await anna.spent(), spent * 6 ~/ 5);
+        expect(await isMarked(result), isFalse);
+        expect(await links(), isEmpty);
+        expect(await history(anna, id), hasLength(told.length + 1));
+      });
+    }
+
+    test('the other one says to have paid it: the own part counts', () async {
+      final result = await anna.expense(pair, 10000, marked);
+      expect(await isMarked(result), isTrue);
+
+      await boris.send('editSharedExpense', {
+        'expenseId': result['expenseId'],
+        'payer': 'me',
+      });
+
+      expect(await anna.spent(), 5000);
+      expect(await isMarked(result), isFalse);
+      expect(await balance(), -5000);
+    });
+
+    test('is refused where the money is known or is that of the other '
+        'one', () async {
+      final bought = await boris.expense(pair, 10000);
+      final own = await anna.expense(pair, 10000);
+      final linked = await anna.expense(pair, 500, {'accountId': anna.account});
+      final given = await anna.settlement(pair, 500, {
+        'accountId': anna.account,
+      });
+      final id = await anna.transaction(-500);
+      final before = await server.dump();
+
+      for (final (what, send) in [
+        for (final own in [
+          {'accountId': anna.account},
+          {'transactionId': id},
+        ]) ...[
+          (
+            'an expense with $own',
+            () => anna.command(
+              'recordSharedExpense',
+              anna.expenseOf(pair, 500, {...own, ...marked}),
+            ),
+          ),
+          (
+            'a settlement with $own',
+            () => anna.command(
+              'recordSettlement',
+              {
+                ...anna.expenseOf(pair, 500, {...own, ...marked}),
+              }..remove('shares'),
+            ),
+          ),
+        ],
+        (
+          'a new expense of the other one',
+          () => anna.command(
+            'recordSharedExpense',
+            anna.expenseOf(pair, 500, {'payer': 'partner', ...marked}),
+          ),
+        ),
+        ('one of the other one', () => edit(bought, marked)),
+        (
+          'one that is of the other one now',
+          () => edit(own, {'payer': 'partner', ...marked}),
+        ),
+        ('an expense with a transaction', () => edit(linked, marked)),
+        ('a settlement with a transaction', () => edit(given, marked)),
+      ]) {
+        expect(
+          await send(),
+          isError(422, 'invalidPayload', {'field': 'payload.isOtherCurrency'}),
+          reason: what,
+        );
+        expect(await server.dump(), before, reason: what);
+      }
+
+      for (final result in [bought, linked, given]) {
+        await mark(result, isOther: false);
+      }
+      await edit(bought, {'payer': 'me', ...marked});
+      expect(await isMarked(bought), isTrue);
+    });
+
+    for (final isTakenOff in [true, false]) {
+      test(
+        'a transaction takes ${isTakenOff ? 'no mark' : 'the mark'} off, and '
+        'the record does not follow it',
+        () async {
+          final result = await anna.expense(pair, 10000, marked);
+          expect(await isMarked(result), isTrue);
+          if (isTakenOff) await mark(result, isOther: false);
+          final id = await anna.transaction(-9000);
+
+          await anna.assign(id, _shared(result['expenseId']));
+          expect(await isMarked(result), isFalse);
+          expect(await isAuthor(id), isFalse);
+          expect(await links(), [
+            [id, 9000, false, false],
+          ]);
+          final told = await history(boris, result['expenseId']);
+
+          await anna.send('editTransaction', {
+            'transactionId': id,
+            'amount': eur(-8000),
+            'date': '2026-12-22',
+          });
+          expect(await expenseOf(boris, result['expenseId']), {
+            ...await expenseOf(boris, result['expenseId']),
+            'amount': 10000,
+            'date': Member.today,
+            'deleted': false,
+          });
+          expect(await history(boris, result['expenseId']), told);
+
+          await anna.send('deleteTransaction', {'transactionId': id});
+          expect(await isMarked(result), isFalse);
+          expect(await anna.spent(), -5000);
+          expect(await balance(), 5000);
+        },
+      );
+    }
+
+    for (final changes in [const <String, Object?>{}, marked]) {
+      test('a transaction of an archived account is refused for a record '
+          '${changes.isEmpty ? 'without' : 'with'} the mark', () async {
+        final id = await archived(10000);
+        final result = await anna.expense(pair, 10000, changes);
+        final before = await server.dump();
+
+        expect(
+          await anna.command('assign', {
+            'transactionId': id,
+            'assignment': _shared(result['expenseId']),
+          }),
+          isError(422, 'invalidPayload', {'field': 'payload.transactionId'}),
+        );
+        expect(await server.dump(), before);
+      });
+    }
+
+    test('a record that was of a transaction stays that of it', () async {
+      final first = await anna.notified(-20000);
+      final result = await anna.expense(pair, 20000, {
+        'accountId': anna.account,
+      });
+      final later = result['transactionId'];
+      await anna.assign(first, _outside);
+      final item = (await anna.rowsOf('review_items')).singleWhere(
+        (item) => item['kind'] == 'duplicate' && item['status'] == 'waiting',
+      );
+      // The server of v1.0.0 links one and leaves the mark.
+      Future<void> leaveMark() => server.rows(
+        'UPDATE shared_links SET is_other_currency = true '
+        'WHERE transaction_id IS NOT NULL',
+      );
+      await leaveMark();
+      expect(await isMarked(result), isFalse);
+
+      await anna.send('resolveDuplicate', {
+        'reviewItemId': item['id'],
+        'decision': 'merge',
+      });
+      expect(await isMarked(result), isFalse);
+      expect(await anna.spent(), -10000);
+
+      for (final isOther in [true, false, true]) {
+        await mark(result, isOther: isOther);
+        expect(await isMarked(result), isOther);
+        expect(await anna.spent(), isOther ? 0 : -10000);
+        expect(await links(), [
+          [null, 20000, true, isOther],
+        ]);
+      }
+
+      await anna.send('unmerge', {'transactionId': later});
+      expect(await isMarked(result), isFalse);
+      expect(await isAuthor(later), isTrue);
+      expect(await anna.spent(), 10000);
     });
   });
 

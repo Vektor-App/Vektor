@@ -185,8 +185,11 @@ class AssignmentService {
     }
 
     final link = await findSharedLink(db, entry.id);
+    // One that says only what the account of the money was is none.
+    final isNew =
+        link == null || link.transactionId == null && link.amount == 0;
 
-    if (link == null && await _isInArchive(db, id)) {
+    if (isNew && await _isInArchive(db, id)) {
       throw DomainError.invalidPayload('payload.transactionId');
     }
 

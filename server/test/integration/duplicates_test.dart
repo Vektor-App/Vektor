@@ -310,6 +310,21 @@ void main() {
       expect(await numbers(), (99300, 99300, 700, 0));
     });
 
+    test('without a purpose is moved and becomes an inflow', () async {
+      final first = await notify(-4500);
+      final later = await enter(-4500);
+      expect(await pairs(), [(later, first)]);
+
+      await send('editTransaction', {
+        'transactionId': later,
+        'accountId': savings,
+        'amount': _money(4500),
+      });
+
+      expect(await pairs(), isEmpty);
+      expect(await row(later, 'account_id::text, amount'), [savings, 4500]);
+    });
+
     test('one called different can be the same as another one', () async {
       final a = await enter(-350, at: '09:00');
       final b = await enter(-350, at: '09:01');

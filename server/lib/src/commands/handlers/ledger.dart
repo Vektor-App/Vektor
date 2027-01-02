@@ -137,7 +137,9 @@ class LedgerHandler implements CommandHandler {
 
     // The rest is only of an expense, or only of an inflow.
     if (amount.isNegative != was.isNegative &&
-        (old.isInTransfer || assignment is! Everyday?)) {
+        (old.isInTransfer ||
+            (assignment ?? await AssignmentService.waitingPurpose(db, id))
+                is! Everyday?)) {
       throw DomainError.invalidPayload('payload.amount');
     }
 

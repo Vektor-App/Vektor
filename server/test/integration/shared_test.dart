@@ -431,6 +431,55 @@ void main() {
           as String;
     }
 
+    test('a possible duplicate stays in the currency of its ledger', () async {
+      final purse = await anna.addAccount(role: 'second');
+      await anna.send('saveNotificationSource', {
+        'package': 'com.example.bank',
+        'appLabel': 'Bank',
+        'accountId': purse,
+        'silenceDays': 3,
+        'warningHidden': false,
+      });
+      server.clock.advance(const Duration(seconds: 1));
+      await anna.send('recordNotification', {
+        'sourceRef': server.random.uuid(),
+        'notificationKey': 'a' * 64,
+        'package': 'com.example.bank',
+        'postedAt': server.clock.now().toIso8601String(),
+        'parsed': {
+          'amount': czk(-14000),
+          'isHold': false,
+          'balanceKind': 'available',
+        },
+      });
+      final later = (await anna.expense(ledger, 14000, {
+        'amount': czk(14000),
+        'accountId': purse,
+      }))['transactionId'];
+      expect(
+        await anna.rowsOf('review_items'),
+        contains(
+          allOf(
+            containsPair('transaction_id', later),
+            containsPair('kind', 'duplicate'),
+            containsPair('status', 'waiting'),
+          ),
+        ),
+      );
+      final before = await server.dump();
+
+      expect(
+        await anna.command('editTransaction', {
+          'transactionId': later,
+          'accountId': anna.account,
+          'amount': eur(-14000),
+        }),
+        isError(422, 'invalidPayload', {'field': 'payload.accountId'}),
+      );
+      expect(await server.dump(), before);
+      expect(await owed(), 7000);
+    });
+
     test('S-24f: AC-205: counts for the one whose primary one it is', () async {
       final purse = await anna.addAccount(role: 'second');
       final before = await numbers(purse);
@@ -1964,6 +2013,96 @@ void main() {
       expect(await anna.isWaiting(result['transactionId']! as String), isTrue);
       expect(await balance(), 10000);
       expect(await anna.spent(), 30000);
+    });
+
+    test('does not become an inflow', () async {
+      await enter();
+      final owed = await balance();
+      await item();
+      final before = await server.dump();
+
+      expect(
+        await anna.command('editTransaction', {
+          'transactionId': result['transactionId'],
+          'amount': eur(20000),
+        }),
+        isError(422, 'invalidPayload', {'field': 'payload.amount'}),
+      );
+      expect(await server.dump(), before);
+      expect(await isAuthor(result['transactionId']), isTrue);
+      expect(await balance(), owed);
+    });
+
+    group('and is moved to an account', () {
+      late String purse;
+
+      setUp(() async {
+        await anna.send('updateSettings', {
+          'secondCurrency': 'CZK',
+          'module': {'name': 'secondCurrency', 'isOn': true},
+        });
+        purse = await anna.addAccount(role: 'second');
+      });
+
+      Json moved(String account, Json amount) => {
+        'transactionId': result['transactionId'],
+        'accountId': account,
+        'amount': amount,
+      };
+
+      for (final (name, type, idOf, purposeOf) in [
+        ('a purchase', 'shared_expenses', 'expenseId', _shared),
+        ('a settlement', 'settlements', 'settlementId', _settled),
+      ]) {
+        test('$name stays in the currency of the ledger', () async {
+          final first = await anna.notified(-20000);
+          final changes = {'accountId': anna.account};
+          result = type == 'settlements'
+              ? await anna.settlement(pair, 20000, changes)
+              : await anna.expense(pair, 20000, changes);
+          final later = result['transactionId']! as String;
+          final id = result[idOf];
+          final owed = await balance();
+          await item();
+          final before = await server.dump();
+
+          expect(
+            await anna.command('editTransaction', moved(purse, czk(-20000))),
+            isError(422, 'invalidPayload', {'field': 'payload.accountId'}),
+          );
+          expect(await server.dump(), before);
+
+          final other = await anna.addAccount();
+          await anna.send('editTransaction', moved(other, eur(-20000)));
+          expect(await anna.assignmentOf(later), purposeOf(id));
+          expect(await anna.assignmentOf(first), isNull);
+          expect(await boris.rowOf(type, id), containsPair('deleted', false));
+          expect(await balance(), owed);
+        });
+      }
+
+      for (final (name, type, changes) in [
+        (
+          'has deleted its record',
+          'deleteSharedExpense',
+          const <String, Object?>{},
+        ),
+        ('has paid', 'editSharedExpense', {'payer': 'me'}),
+      ]) {
+        test('goes to any one when the other one $name', () async {
+          await enter();
+          await boris.send(type, {
+            'expenseId': result['expenseId'],
+            ...changes,
+          });
+          await anna.send('editTransaction', moved(purse, czk(-20000)));
+
+          expect(
+            await anna.rowOf('transactions', result['transactionId']),
+            containsPair('account_id', purse),
+          );
+        });
+      }
     });
 
     test('was deleted from the ledger while it waited', () async {

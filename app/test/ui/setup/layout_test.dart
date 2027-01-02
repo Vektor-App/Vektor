@@ -213,7 +213,11 @@ void main() {
 
       await walk(tester, app, (screen) async {
         for (final word in brokenWords(tester)) {
-          broken.add('$screen: $word');
+          // The name of a currency may go on after its hyphen.
+          if (screen != 'currencies' ||
+              !word.contains(RegExp(r'\p{L}-\p{L}', unicode: true))) {
+            broken.add('$screen: $word');
+          }
         }
         await expectTextsReadable(tester, reason: screen);
       });

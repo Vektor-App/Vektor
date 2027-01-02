@@ -44,7 +44,7 @@ class MainActivityWakeTest {
 
         try {
             context.startActivity(
-                Intent(context, MainActivity::class.java)
+                Intent(context, VektorActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
             val activity = shown.get(60, TimeUnit.SECONDS)

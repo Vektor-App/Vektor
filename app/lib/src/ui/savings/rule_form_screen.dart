@@ -7,6 +7,7 @@ import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../choice_screen.dart';
@@ -264,81 +265,90 @@ class _RuleFormScreenState extends State<RuleFormScreen> {
             onChanged: (_) => _handleChange(),
           ),
         ),
-        if (similar != null)
-          WarningBlock(
-            tone: Tone.info,
-            title: texts.ruleSimilar,
-            text: texts.ruleSimilarText(
-              ruleRouteText(texts, accounts, similar),
-              targetName(texts, items, similar.target),
-            ),
-          ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              AccountField(
-                label: texts.entryTo,
-                accounts: [
-                  for (final account in accounts)
-                    if (account.type == AccountType.savings) account,
-                ],
-                value: isToGone
-                    ? Account(
-                        id: rule.toAccountId,
-                        name: accountName(texts, accounts, rule.toAccountId),
-                        type: AccountType.savings,
-                        isPrimary: true,
-                        isArchived: true,
-                      )
-                    : to,
-                error: isToGone
-                    ? texts.entryAccountGone
-                    : errorOf('toAccountId'),
-                onChanged: (account) => setState(() => _toId = account.id),
+        CardGroup(
+          children: [
+            if (similar != null)
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.ruleSimilar,
+                text: texts.ruleSimilarText(
+                  ruleRouteText(texts, accounts, similar),
+                  targetName(texts, items, similar.target),
+                ),
               ),
-              _FromField(
-                accounts: [
-                  for (final account in accounts)
-                    if (account.id != to.id) account,
-                ],
-                value: _fromId,
-                name: switch (_fromId) {
-                  null => texts.ruleAnyAccount,
-                  final id => accountName(texts, accounts, id),
-                },
-                hint: _fromId == null && !isToGone
-                    ? texts.ruleAnyHint(to.name)
-                    : null,
-                error: fromError ?? errorOf('fromAccountId'),
-                onChanged: (id) => setState(() => _fromId = id),
-              ),
-              if (_fromId case final from? when fromError == null && !isToGone)
-                WarningBlock(
-                  tone: Tone.warn,
-                  title: texts.ruleFromAll(accountName(texts, accounts, from)),
-                  text: texts.ruleFromWhen(
-                    accountName(texts, accounts, from),
-                    to.name,
+            AppCard(
+              child: CardFields(
+                children: [
+                  AccountField(
+                    label: texts.entryTo,
+                    accounts: [
+                      for (final account in accounts)
+                        if (account.type == AccountType.savings) account,
+                    ],
+                    value: isToGone
+                        ? Account(
+                            id: rule.toAccountId,
+                            name: accountName(
+                              texts,
+                              accounts,
+                              rule.toAccountId,
+                            ),
+                            type: AccountType.savings,
+                            isPrimary: true,
+                            isArchived: true,
+                          )
+                        : to,
+                    error: isToGone
+                        ? texts.entryAccountGone
+                        : errorOf('toAccountId'),
+                    onChanged: (account) => setState(() => _toId = account.id),
                   ),
-                ),
-              if (pots.isEmpty && !isToGone)
-                Text(texts.ruleNoPots)
-              else if (!isToGone)
-                ChipField(
-                  label: texts.ruleFor,
-                  chips: [
-                    for (final pot in pots)
-                      Chip(
-                        label: targetName(texts, items, pot),
-                        isSelected: pot == target,
-                        onTap: () => setState(() => _target = pot),
+                  _FromField(
+                    accounts: [
+                      for (final account in accounts)
+                        if (account.id != to.id) account,
+                    ],
+                    value: _fromId,
+                    name: switch (_fromId) {
+                      null => texts.ruleAnyAccount,
+                      final id => accountName(texts, accounts, id),
+                    },
+                    hint: _fromId == null && !isToGone
+                        ? texts.ruleAnyHint(to.name)
+                        : null,
+                    error: fromError ?? errorOf('fromAccountId'),
+                    onChanged: (id) => setState(() => _fromId = id),
+                  ),
+                  if (_fromId case final from?
+                      when fromError == null && !isToGone)
+                    WarningBlock(
+                      tone: Tone.warn,
+                      title: texts.ruleFromAll(
+                        accountName(texts, accounts, from),
                       ),
-                  ],
-                ),
-            ],
-          ),
+                      text: texts.ruleFromWhen(
+                        accountName(texts, accounts, from),
+                        to.name,
+                      ),
+                    ),
+                  if (pots.isEmpty && !isToGone)
+                    Text(texts.ruleNoPots)
+                  else if (!isToGone)
+                    ChipField(
+                      label: texts.ruleFor,
+                      chips: [
+                        for (final pot in pots)
+                          Chip(
+                            label: targetName(texts, items, pot),
+                            isSelected: pot == target,
+                            onTap: () => setState(() => _target = pot),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
         WarningBlock(tone: Tone.info, title: texts.ruleOnlyNew),
       ],

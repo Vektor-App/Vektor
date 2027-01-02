@@ -41,7 +41,7 @@ class ScheduleFields extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         Builder(
           builder: (context) => LabeledField.choice(

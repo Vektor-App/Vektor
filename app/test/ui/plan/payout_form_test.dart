@@ -9,11 +9,12 @@ import 'package:vektor_app/src/ui/accounts/account_list.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
 import 'package:vektor_app/src/ui/setup/setup_screen.dart';
-import 'package:vektor_app/src/ui/theme.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/field_gaps.dart';
 import '../../support/forecast.dart';
 import '../import/statement_support.dart';
 import 'plan_support.dart' show chooseDay;
@@ -167,6 +168,18 @@ void main() {
     expect(find.text('Each payout'), findsNothing);
 
     Finder fields(String label) => app.field(label);
+    expect(
+      tester.getTopLeft(fields('Hours').first).dx,
+      closeTo(tester.getTopRight(fields('Rate').first).dx + 12, 0.01),
+    );
+    // One under another in a large font.
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pump();
+    final gaps = {for (final (:label, :gap) in fieldGaps(tester)) label: gap};
+    expect(gaps['Hours'], closeTo(12, 0.01));
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await tester.pump();
+
     await tester.enterText(fields('Rate').first, '20,50');
     await tester.enterText(fields('Hours').first, '120');
     await tester.enterText(fields('Rate').last, '20.');
@@ -314,7 +327,7 @@ void main() {
       });
       await tester.pumpWidget(
         MaterialApp(
-          theme: lightTheme,
+          theme: AppPalette.warmRoad.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: SetupScreen(data: data, settings: settings),
         ),

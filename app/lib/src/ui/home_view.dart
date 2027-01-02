@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../local/auth.dart';
 import '../local/settings.dart';
 import 'app_scope.dart';
+import 'card_columns.dart';
 import 'main_screen.dart';
 import 'more/sign_out_screen.dart';
 import 'notifications/connect_screen.dart';
@@ -62,7 +63,7 @@ class _LoadingScreen extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpace.screenEdge),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390),
+            constraints: const BoxConstraints(maxWidth: AtMost.field),
             child: Column(
               spacing: AppSpace.betweenCards,
               children: [

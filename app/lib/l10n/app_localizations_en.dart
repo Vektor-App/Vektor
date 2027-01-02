@@ -398,6 +398,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNote => 'only on this device';
 
   @override
+  String get themeMode => 'Mode';
+
+  @override
   String get themeSystem => 'Same as the system';
 
   @override
@@ -405,6 +408,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDark => 'Dark';
+
+  @override
+  String get palette => 'Palette';
+
+  @override
+  String get paletteWarmRoad => 'Warm road';
+
+  @override
+  String get paletteSea => 'Sea';
+
+  @override
+  String get paletteForest => 'Forest';
+
+  @override
+  String get paletteGraphite => 'Graphite';
+
+  @override
+  String get iconFollowsTheme => 'Icon follows the theme';
+
+  @override
+  String get iconFollowsThemeAndroid =>
+      'The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.';
+
+  @override
+  String get iconFollowsThemeWeb => 'The icon of the tab changes.';
 
   @override
   String get mainCurrency => 'Main currency';
@@ -1243,8 +1271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get duplicateKeptWaits =>
-      'Both count. Say below what the second one was.';
+  String get duplicateKeptWaits => 'Both count. Say what the second one was.';
 
   @override
   String duplicateMoved(String amount) {
@@ -1999,6 +2026,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payoutsFree => 'Free after the payout';
 
   @override
+  String payoutsShowAll(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get payoutsShowFewer => 'Show fewer';
+
+  @override
   String payoutFreeOf(String day) {
     return '$day, free after the payout';
   }
@@ -2032,7 +2067,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payoutLine => 'For people and the unexpected';
 
   @override
-  String get payoutContributions => 'Contributions to savings';
+  String get payoutContributions =>
+      'Contributions to savings pots and the cushion';
 
   @override
   String payoutOn(String date) {
@@ -2565,21 +2601,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get planUnconfirmed =>
       'It may have been added already. Try again to find out: it will not be added twice.';
-
-  @override
-  String get planCover => 'Each payout has to cover';
-
-  @override
-  String get planCoverNoEvents => 'Without yearly events.';
-
-  @override
-  String get planCoverNoPayments =>
-      'Without payments that do not come every period.';
-
-  @override
-  String planCoverIncome(String cautious, String usual) {
-    return 'Expected $cautious to $usual.';
-  }
 
   @override
   String get planGone => 'It is not in the plan any more';
@@ -3858,7 +3879,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payoutCutText =>
-      'Below is what can be less this time, from the end of your priorities. The plan itself does not change.';
+      'Some amounts can be less this time, from the end of your priorities. The plan itself does not change.';
 
   @override
   String get payoutNoCutText =>

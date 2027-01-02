@@ -9,6 +9,7 @@ import '../../local/auth.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../entry.dart';
 import '../more/sign_out_screen.dart';
 import '../refusal_block.dart';
@@ -118,9 +119,7 @@ class _DataScreenState extends State<DataScreen> with SingleAction {
                 Semantics(
                   liveRegion: true,
                   child: AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppSpace.betweenCards,
+                    child: CardGroup(
                       children: [
                         WholeWords(
                           texts.dataExportRunning,
@@ -154,33 +153,35 @@ class _DataScreenState extends State<DataScreen> with SingleAction {
                 child: Text(texts.dataDelete, textAlign: TextAlign.center),
               ),
             ],
+            notice: error != null
+                ? RefusalBlock(
+                    code: error.code,
+                    unavailableText: error.code == DomainErrorCode.loginBusy
+                        ? texts.dataExportBusy
+                        : null,
+                  )
+                : switch (_isSaved) {
+                    null => null,
+                    final isSaved => SeenWhole(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: isSaved
+                            // A browser does not tell whether it was saved.
+                            ? WarningBlock(
+                                tone: Tone.ok,
+                                title: kIsWeb
+                                    ? texts.dataExportInBrowser
+                                    : texts.templateExported,
+                              )
+                            : WarningBlock(
+                                tone: Tone.bad,
+                                title: texts.templateNotExported,
+                                text: texts.templateNotExportedText,
+                              ),
+                      ),
+                    ),
+                  },
             children: [
-              if (error != null)
-                RefusalBlock(
-                  code: error.code,
-                  unavailableText: error.code == DomainErrorCode.loginBusy
-                      ? texts.dataExportBusy
-                      : null,
-                )
-              else if (_isSaved case final isSaved?)
-                SeenWhole(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: isSaved
-                        // A browser does not tell whether it was saved.
-                        ? WarningBlock(
-                            tone: Tone.ok,
-                            title: kIsWeb
-                                ? texts.dataExportInBrowser
-                                : texts.templateExported,
-                          )
-                        : WarningBlock(
-                            tone: Tone.bad,
-                            title: texts.templateNotExported,
-                            text: texts.templateNotExportedText,
-                          ),
-                  ),
-                ),
               if (unsent > 0)
                 WarningBlock(
                   tone: Tone.bad,
@@ -188,9 +189,7 @@ class _DataScreenState extends State<DataScreen> with SingleAction {
                   text: texts.signOutUnsentText,
                 ),
               AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                child: CardGroup(
                   children: [
                     WholeWords(texts.dataYours, style: textTheme.titleMedium!),
                     Text(texts.dataExportText, style: muted),

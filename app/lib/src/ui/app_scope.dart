@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../app_icon/app_icon.dart';
 import '../capture/notification_channel.dart';
 import '../import/file_access.dart';
 import '../local/auth.dart';
@@ -16,6 +17,7 @@ class AppScope extends InheritedNotifier<ThemeSetting> {
     required this.parser,
     required this.files,
     required this.notifications,
+    required this.appIcon,
     required ThemeSetting theme,
     required super.child,
     super.key,
@@ -36,6 +38,9 @@ class AppScope extends InheritedNotifier<ThemeSetting> {
   /// Null where no notifications are read.
   final NotificationChannel? notifications;
 
+  /// Null where it cannot change.
+  final AppIcon? appIcon;
+
   ThemeSetting get theme => notifier!;
 
   @override
@@ -46,5 +51,6 @@ class AppScope extends InheritedNotifier<ThemeSetting> {
       deviceTimeZone != oldWidget.deviceTimeZone ||
       parser != oldWidget.parser ||
       files != oldWidget.files ||
-      notifications != oldWidget.notifications;
+      notifications != oldWidget.notifications ||
+      appIcon != oldWidget.appIcon;
 }

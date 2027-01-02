@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../choice_screen.dart';
@@ -16,7 +17,6 @@ import '../money_text.dart';
 import '../payout/payout_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 import 'change_scope.dart';
 import 'date_field.dart';
 import 'delete_item_screen.dart';
@@ -251,9 +251,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
           ),
         ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardFields(
             children: [
               LabeledField(
                 label: texts.accountName,

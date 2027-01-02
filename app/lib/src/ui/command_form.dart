@@ -6,12 +6,12 @@ import 'package:vektor_sync/vektor_sync.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../local/user_data.dart';
+import 'card_columns.dart';
 import 'control.dart';
 import 'refusal_block.dart';
 import 'screen_layout.dart';
 import 'seen_whole.dart';
 import 'single_action.dart';
-import 'theme.dart';
 import 'tone.dart';
 import 'warning_block.dart';
 
@@ -450,23 +450,17 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         ?widget.secondary?.call(mayBeApplied: isRunning || _isUnconfirmed),
       ];
 
-      Widget locked(List<Widget> children) => ExcludeFocus(
+      Widget locked(Widget child) => ExcludeFocus(
         excluding: isLocked,
         child: IgnorePointer(
           ignoring: isLocked,
-          child: Locked(
-            isLocked: isLocked,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
-              children: children,
-            ),
-          ),
+          child: Locked(isLocked: isLocked, child: child),
         ),
       );
 
       final screen = ScreenLayout(
         header: widget.header(isRunning),
+        isForm: true,
         actions: [?note, ?main, ?button, ...rest],
         isHeld: isHeld,
         keyboardAction: isHeld
@@ -477,29 +471,32 @@ class _CommandFormState extends State<CommandForm> with SingleAction {
         keyboardNote: isHeld || widget.staysAboveKeyboard ? note : null,
         // Else they would come to the place where the main one was.
         heldActions: isHeld ? rest : const [],
-        side: [if (widget.side.isNotEmpty) locked(widget.side)],
-        children: [
-          if (finalRefusal != null)
-            SeenWhole(child: finalRefusal)
-          else if (code != null && !isCorrected && _refusedField(error) == null)
-            RefusalBlock(
-              code: code,
-              params: error!.params,
-              unavailableText: unconfirmedText,
-            )
-          // Why the fields are still locked.
-          else if (isReconnected && unconfirmedText != null)
-            WarningBlock(tone: Tone.warn, title: unconfirmedText),
-          ...moduleOff ??
-              [
-                locked(
-                  widget.builder(
-                    (name) => name == field ? widget.fieldErrors[name] : null,
-                    _handleSubmit,
-                  ),
-                ),
-              ],
+        side: [
+          if (widget.side.isNotEmpty) locked(CardGroup(children: widget.side)),
         ],
+        notice: finalRefusal != null
+            ? SeenWhole(child: finalRefusal)
+            : code != null && !isCorrected && _refusedField(error) == null
+            ? RefusalBlock(
+                code: code,
+                params: error!.params,
+                unavailableText: unconfirmedText,
+              )
+            // Why the fields are still locked.
+            : isReconnected && unconfirmedText != null
+            ? WarningBlock(tone: Tone.warn, title: unconfirmedText)
+            : null,
+        children:
+            moduleOff ??
+            [
+              for (final (key, child) in keyed(
+                widget.builder(
+                  (name) => name == field ? widget.fieldErrors[name] : null,
+                  _handleSubmit,
+                ),
+              ))
+                KeyedSubtree(key: key, child: locked(child)),
+            ],
       );
 
       // Always, or the fields would be built anew when it comes or goes.

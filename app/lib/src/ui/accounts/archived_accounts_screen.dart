@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../entry.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
@@ -48,17 +49,26 @@ class ArchivedAccountsScreen extends StatelessWidget {
 
         return ScreenLayout(
           header: BackHeader(title: texts.accountsArchived),
+          notice: shown == null || archived == null || archived.isEmpty
+              ? null
+              : CardGroup(
+                  children: [
+                    if (isOffline) ...[
+                      OfflineMark(shown: shown),
+                      WarningBlock(
+                        tone: Tone.warn,
+                        title: texts.connectionNeeded,
+                      ),
+                    ],
+                    Text(texts.accountsArchivedText),
+                  ],
+                ),
           children: [
             if (shown == null || archived == null)
               AppCard(child: Text(texts.devicesLoading))
             else if (archived.isEmpty)
               AppCard(child: Text(texts.archiveEmpty))
-            else ...[
-              if (isOffline) ...[
-                OfflineMark(shown: shown),
-                WarningBlock(tone: Tone.warn, title: texts.connectionNeeded),
-              ],
-              Text(texts.accountsArchivedText),
+            else
               for (final account in archived)
                 _ArchivedAccount(
                   key: ValueKey(account.id),
@@ -68,7 +78,6 @@ class ArchivedAccountsScreen extends StatelessWidget {
                   account: account,
                   shown: shown,
                 ),
-            ],
           ],
         );
       },

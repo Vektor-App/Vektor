@@ -11,6 +11,7 @@ import '../../local/template_row.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
+import '../card_columns.dart';
 import '../choice_screen.dart';
 import '../command_form.dart';
 import '../done_message.dart';
@@ -221,28 +222,35 @@ class _ImportScreenState extends State<ImportScreen> {
       },
       onDone: () => closeWith(context, texts.templateImported),
       builder: (_, _) => [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              Text(appLabel, style: Theme.of(context).textTheme.titleMedium),
-              Text(texts.templateImportText),
-              if (accounts != null && accounts.isNotEmpty)
-                LabeledField.choice(
-                  label: texts.templateImportAccount,
-                  value: account?.name ?? texts.choose,
-                  onTap: () => _handleAccount(accounts, account?.id),
-                ),
-            ],
-          ),
+        CardGroup(
+          children: [
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.betweenFields,
+                children: [
+                  Text(
+                    appLabel,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(texts.templateImportText),
+                  if (accounts != null && accounts.isNotEmpty)
+                    LabeledField.choice(
+                      label: texts.templateImportAccount,
+                      value: account?.name ?? texts.choose,
+                      onTap: () => _handleAccount(accounts, account?.id),
+                    ),
+                ],
+              ),
+            ),
+            if (isThere && !_isTried)
+              WarningBlock(
+                tone: Tone.warn,
+                title: texts.templateImportThere,
+                text: texts.templateImportThereText,
+              ),
+          ],
         ),
-        if (isThere && !_isTried)
-          WarningBlock(
-            tone: Tone.warn,
-            title: texts.templateImportThere,
-            text: texts.templateImportThereText,
-          ),
         WarningBlock(
           tone: Tone.info,
           title: texts.templateImportTry,

@@ -7,6 +7,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import 'one_off_support.dart';
 import 'plan_support.dart' show loseAnswer, payloadOf, type;
@@ -137,6 +138,11 @@ void main() {
     // Only 20 of the payout are free.
     await type(app, {'Amount': '200'});
     expect(find.text('5.00 more than is left of the payout'), findsOneWidget);
+    await expectTogether(
+      tester,
+      'Another amount',
+      '5.00 more than is left of the payout',
+    );
     await type(app, {'Amount': '195'});
     expect(find.textContaining('more than is left'), findsNothing);
     await type(app, {'Amount': '120'});
@@ -323,6 +329,7 @@ void main() {
 
     await app.tap(find.text(_line));
     await app.tap(find.text('Only for this period'));
+    await tester.pumpAndSettle();
     await app.tap(find.text('Skip'));
     await app.waitFor(find.text('Skip it this time'));
     await app.submit();

@@ -10,6 +10,7 @@ import 'package:vektor_app/src/ui/review/review_section.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import '../entry/entry_support.dart' show archive;
 import '../history/history_support.dart' show became;
 import 'exchange_support.dart';
@@ -328,6 +329,11 @@ void main() {
     await tester.enterText(app.field('Amount given, EUR'), '400');
     await tester.pump();
     expect(find.text('22.5'), findsOneWidget);
+    await expectTogether(
+      tester,
+      '22.5',
+      'Exchange into the second currency: 400.00\u00A0EUR',
+    );
     await app.submit();
     await app.waitFor(find.text('+9,000.00\u00A0CZK: exchange'));
     expect(

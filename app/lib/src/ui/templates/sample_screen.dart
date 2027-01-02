@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../parse/bank_text.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../labeled_field.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'saved_notifications.dart';
@@ -86,6 +86,7 @@ class _SampleScreenState extends State<SampleScreen> {
     ];
 
     return ScreenLayout(
+      isForm: true,
       header: BackHeader(
         title: list.isEmpty ? widget.title : texts.sampleChoose,
       ),
@@ -112,9 +113,7 @@ class _SampleScreenState extends State<SampleScreen> {
         Locked(
           isLocked: _isRunning,
           child: AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+            child: CardFields(
               children: [
                 Text(widget.text),
                 LabeledField(

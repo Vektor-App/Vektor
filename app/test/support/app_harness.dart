@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/main.dart';
+import 'package:vektor_app/src/app_icon/app_icon.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/local/server_url.dart';
 import 'package:vektor_app/src/local/theme_setting.dart';
@@ -16,7 +18,9 @@ import 'package:vektor_app/testing.dart';
 import 'package:vektor_core/testing.dart';
 
 import 'fake_server.dart';
+import 'field_gaps.dart';
 import 'test_storage.dart';
+import 'wide.dart';
 
 const password = 'correct horse';
 final serverUrl = ServerUrl.parse('https://vektor.example.org');
@@ -59,6 +63,9 @@ class AppHarness {
 
   /// Null: a device that reads no notifications.
   FakeNotificationChannel? notifications;
+
+  /// Null: a device whose icon cannot change.
+  AppIcon? appIcon;
   final clock = FakeClock(DateTime.utc(2026, 12, 24, 12));
   late Auth auth = _start();
 
@@ -97,11 +104,13 @@ class AppHarness {
         parser: parser,
         files: files,
         notifications: notifications,
+        appIcon: appIcon,
         child: AuthView(
           app: (key, locale, home) => VektorApp(
             key: key,
             locale: locale,
-            themeMode: theme.value,
+            themeMode: theme.value.mode,
+            palette: theme.value.palette,
             home: home,
           ),
         ),
@@ -181,6 +190,19 @@ class AppHarness {
     await tester.pump(const Duration(seconds: 1));
     // A Russian or Ukrainian date can end with a full stop of its own.
     expect(find.textContaining('..', findRichText: true), findsNothing);
+
+    // With less a label reads as a part of the field above it.
+    for (final (:label, :gap) in fieldGaps(tester)) {
+      expect(
+        gap,
+        greaterThanOrEqualTo(12 - precisionErrorTolerance),
+        reason: 'above "$label"',
+      );
+    }
+
+    if (tester.view.physicalSize.width >= 800) {
+      expect(wideProblems(tester), isEmpty);
+    }
   }
 
   Future<void> waitUntil(

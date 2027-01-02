@@ -138,6 +138,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
           : texts.newPasswordHint;
 
       return ScreenLayout(
+        isAlone: isForced,
         header: isForced
             ? Padding(
                 padding: const EdgeInsets.only(left: 12),
@@ -172,7 +173,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen>
               child: AutofillGroup(
                 onDisposeAction: AutofillContextAction.cancel,
                 child: Column(
-                  spacing: AppSpace.betweenCards,
+                  spacing: AppSpace.betweenFields,
                   children: [
                     if (_asksCurrent)
                       LabeledField(

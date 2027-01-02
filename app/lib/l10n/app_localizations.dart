@@ -731,6 +731,12 @@ abstract class AppLocalizations {
   /// **'only on this device'**
   String get themeNote;
 
+  /// No description provided for @themeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get themeMode;
+
   /// No description provided for @themeSystem.
   ///
   /// In en, this message translates to:
@@ -748,6 +754,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeDark;
+
+  /// No description provided for @palette.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette'**
+  String get palette;
+
+  /// No description provided for @paletteWarmRoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm road'**
+  String get paletteWarmRoad;
+
+  /// No description provided for @paletteSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Sea'**
+  String get paletteSea;
+
+  /// No description provided for @paletteForest.
+  ///
+  /// In en, this message translates to:
+  /// **'Forest'**
+  String get paletteForest;
+
+  /// No description provided for @paletteGraphite.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get paletteGraphite;
+
+  /// No description provided for @iconFollowsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon follows the theme'**
+  String get iconFollowsTheme;
+
+  /// No description provided for @iconFollowsThemeAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.'**
+  String get iconFollowsThemeAndroid;
+
+  /// No description provided for @iconFollowsThemeWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon of the tab changes.'**
+  String get iconFollowsThemeWeb;
 
   /// No description provided for @mainCurrency.
   ///
@@ -2054,7 +2108,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateKeptWaits.
   ///
   /// In en, this message translates to:
-  /// **'Both count. Say below what the second one was.'**
+  /// **'Both count. Say what the second one was.'**
   String get duplicateKeptWaits;
 
   /// No description provided for @duplicateMoved.
@@ -3204,6 +3258,18 @@ abstract class AppLocalizations {
   /// **'Free after the payout'**
   String get payoutsFree;
 
+  /// No description provided for @payoutsShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count}'**
+  String payoutsShowAll(int count);
+
+  /// No description provided for @payoutsShowFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get payoutsShowFewer;
+
   /// No description provided for @payoutFreeOf.
   ///
   /// In en, this message translates to:
@@ -3261,7 +3327,7 @@ abstract class AppLocalizations {
   /// No description provided for @payoutContributions.
   ///
   /// In en, this message translates to:
-  /// **'Contributions to savings'**
+  /// **'Contributions to savings pots and the cushion'**
   String get payoutContributions;
 
   /// No description provided for @payoutOn.
@@ -4114,30 +4180,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It may have been added already. Try again to find out: it will not be added twice.'**
   String get planUnconfirmed;
-
-  /// No description provided for @planCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Each payout has to cover'**
-  String get planCover;
-
-  /// No description provided for @planCoverNoEvents.
-  ///
-  /// In en, this message translates to:
-  /// **'Without yearly events.'**
-  String get planCoverNoEvents;
-
-  /// No description provided for @planCoverNoPayments.
-  ///
-  /// In en, this message translates to:
-  /// **'Without payments that do not come every period.'**
-  String get planCoverNoPayments;
-
-  /// No description provided for @planCoverIncome.
-  ///
-  /// In en, this message translates to:
-  /// **'Expected {cautious} to {usual}.'**
-  String planCoverIncome(String cautious, String usual);
 
   /// No description provided for @planGone.
   ///
@@ -6206,7 +6248,7 @@ abstract class AppLocalizations {
   /// No description provided for @payoutCutText.
   ///
   /// In en, this message translates to:
-  /// **'Below is what can be less this time, from the end of your priorities. The plan itself does not change.'**
+  /// **'Some amounts can be less this time, from the end of your priorities. The plan itself does not change.'**
   String get payoutCutText;
 
   /// No description provided for @payoutNoCutText.

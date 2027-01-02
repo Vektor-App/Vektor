@@ -6,6 +6,7 @@ import '../../local/confirmed_payout.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../money_text.dart';
@@ -108,14 +109,21 @@ class _CorrectPayoutScreenState extends State<CorrectPayoutScreen> {
             onChanged: (_) => setState(() {}),
           ),
         ),
-        AppCard(
-          child: ReasonField(
-            controller: _reason,
-            error: errorOf('reason'),
-            onChanged: () => setState(() {}),
-          ),
+        CardGroup(
+          children: [
+            AppCard(
+              child: ReasonField(
+                controller: _reason,
+                error: errorOf('reason'),
+                onChanged: () => setState(() {}),
+              ),
+            ),
+            AtMost(
+              width: AtMost.line,
+              child: ButtonNote(texts.payoutCorrectNote),
+            ),
+          ],
         ),
-        ButtonNote(texts.payoutCorrectNote),
         if (isBack) WarningBlock(tone: Tone.info, title: texts.payoutCutsBack),
         if (after != null)
           WarningBlock(

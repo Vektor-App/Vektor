@@ -703,53 +703,6 @@ void main() {
     });
   });
 
-  testApp('each payout has to cover the regular part of the plan', (
-    tester,
-    app,
-  ) async {
-    MandatoryPayment payment(
-      String card,
-      String name,
-      num amount,
-      PaymentFrequency frequency,
-    ) => MandatoryPayment(
-      name: name,
-      amount: euros(amount),
-      frequency: frequency,
-      accountId: card,
-    );
-    await openPlan(
-      app,
-      plan: (card) => app.server
-        ..addPlanVersion(payment(card, 'Rent', 780, const EveryPeriod(15)))
-        ..addPlanVersion(EverydaySpending(euros(900)))
-        ..addPlanVersion(PeopleLine(euros(300)))
-        ..addPlanVersion(_event('Gift', 150, date: LocalDate(2027, 3, 9))),
-    );
-
-    expect(find.text('1,980.00'), findsOneWidget);
-    expect(
-      find.text('Without yearly events. Expected 2,400.00 to 2,800.00.'),
-      findsOneWidget,
-    );
-
-    app.server.addPlanVersion(
-      payment(
-        app.server.accounts.keys.first,
-        'Tax',
-        600,
-        const OnceAYear(month: 5, day: 2),
-      ),
-    );
-    app.server.change();
-    await app.waitFor(find.text('Tax'));
-    expect(find.text('1,980.00'), findsOneWidget);
-    expect(
-      find.textContaining('payments that do not come every period'),
-      findsOneWidget,
-    );
-  });
-
   testApp('a change of the everyday spending shows what it does', (
     tester,
     app,

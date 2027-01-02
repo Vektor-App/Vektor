@@ -4,12 +4,12 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../feed/feed_notes.dart';
 import '../pairs/pair_text.dart';
 import '../pairs/pairs_off_block.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import 'ledger_builder.dart';
 import 'ledger_text.dart';
 
@@ -78,9 +78,7 @@ class BreakLinkScreen extends StatelessWidget {
         builder: (_, _) => [
           if (isOffline) OfflineMark(shown: shown),
           AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+            child: CardGroup(
               children: [
                 Text(texts.ledgerBreakText),
                 Text(texts.ledgerBreakFinal),

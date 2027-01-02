@@ -7,6 +7,7 @@ import '../../local/debt.dart';
 import '../../local/user_data.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../feed/feed_notes.dart';
 import '../screen_layout.dart';
@@ -177,18 +178,24 @@ class _DeleteDebtScreenState extends State<DeleteDebtScreen> {
         if (isOffline) OfflineMark(shown: debts.shown),
         if (isInArchive)
           WarningBlock(tone: Tone.info, title: texts.debtInArchive),
-        if (archivedPerson case Counterparty(:final id, :final name)) ...[
-          WarningBlock(tone: Tone.info, title: texts.debtPersonInArchive(name)),
-          RestoreButton(
-            data: data,
-            kind: ArchivedKind.counterparty,
-            id: id,
-            name: name,
-            label: texts.archiveRestore,
-            done: texts.personRestored,
-            isOffline: isOffline,
+        if (archivedPerson case Counterparty(:final id, :final name))
+          CardGroup(
+            children: [
+              WarningBlock(
+                tone: Tone.info,
+                title: texts.debtPersonInArchive(name),
+              ),
+              RestoreButton(
+                data: data,
+                kind: ArchivedKind.counterparty,
+                id: id,
+                name: name,
+                label: texts.archiveRestore,
+                done: texts.personRestored,
+                isOffline: isOffline,
+              ),
+            ],
           ),
-        ],
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

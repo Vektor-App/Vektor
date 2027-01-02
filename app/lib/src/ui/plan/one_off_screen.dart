@@ -6,6 +6,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -18,7 +19,6 @@ import '../labeled_field.dart';
 import '../money_text.dart';
 import '../payment/payment_text.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import 'change_scope.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -460,62 +460,64 @@ class _OneOffFormState extends State<_OneOffForm> {
         ?scope?.question,
         ?offline,
         ?_changed(context, text),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              if (_choices.length > 1)
-                ChipField(
-                  label: item.occurrence == null
-                      ? texts.oneOffPeriod
-                      : texts.oneOffTime,
-                  chips: [
-                    for (final choice in _choices)
-                      Chip(
-                        label: switch (choice) {
-                          _Choice.move => texts.oneOffMove,
-                          _Choice.skip => texts.oneOffSkip,
-                          _Choice.amount => texts.oneOffAmount,
-                        },
-                        isSelected: choice == _choice,
-                        onTap: () => setState(() => _choice = choice),
-                      ),
-                  ],
-                ),
-              if (_choice == _Choice.move)
-                DateField(
-                  label: texts.oneOffNewDay,
-                  value: _day,
-                  initial: day,
-                  today: today,
-                  first: oneOffs.firstDay,
-                  onChanged: (day) => setState(() => _day = day),
-                ),
-              if (_choice == _Choice.amount)
-                _Amount(
-                  key: ValueKey(_typed?.was ?? widget.amountText),
-                  text: _typed?.text ?? widget.amountText,
-                  currency: currency,
-                  hint: planned == null
-                      ? null
-                      : texts.payoutItemPlannedHint(
-                          moneyText(context, planned),
-                        ),
-                  onChanged: _handleAmount,
-                ),
-              LabeledField(
-                label: texts.oneOffReason,
-                controller: _reason,
-                error: errorOf('reason'),
-                maxLines: 3,
-                onChanged: (_) => _handleChange(),
+        CardGroup(
+          children: [
+            AppCard(
+              child: CardFields(
+                children: [
+                  if (_choices.length > 1)
+                    ChipField(
+                      label: item.occurrence == null
+                          ? texts.oneOffPeriod
+                          : texts.oneOffTime,
+                      chips: [
+                        for (final choice in _choices)
+                          Chip(
+                            label: switch (choice) {
+                              _Choice.move => texts.oneOffMove,
+                              _Choice.skip => texts.oneOffSkip,
+                              _Choice.amount => texts.oneOffAmount,
+                            },
+                            isSelected: choice == _choice,
+                            onTap: () => setState(() => _choice = choice),
+                          ),
+                      ],
+                    ),
+                  if (_choice == _Choice.move)
+                    DateField(
+                      label: texts.oneOffNewDay,
+                      value: _day,
+                      initial: day,
+                      today: today,
+                      first: oneOffs.firstDay,
+                      onChanged: (day) => setState(() => _day = day),
+                    ),
+                  if (_choice == _Choice.amount)
+                    _Amount(
+                      key: ValueKey(_typed?.was ?? widget.amountText),
+                      text: _typed?.text ?? widget.amountText,
+                      currency: currency,
+                      hint: planned == null
+                          ? null
+                          : texts.payoutItemPlannedHint(
+                              moneyText(context, planned),
+                            ),
+                      onChanged: _handleAmount,
+                    ),
+                  LabeledField(
+                    label: texts.oneOffReason,
+                    controller: _reason,
+                    error: errorOf('reason'),
+                    maxLines: 3,
+                    onChanged: (_) => _handleChange(),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            ?_tooMuch(context, amount),
+            ?_effect(context, amount),
+          ],
         ),
-        ?_tooMuch(context, amount),
-        ?_effect(context, amount),
       ],
     );
   }

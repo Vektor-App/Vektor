@@ -9,6 +9,7 @@ import '../accounts/account_form_screen.dart';
 import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../feed/feed_builder.dart';
 import '../feed/feed_notes.dart';
 import '../money_text.dart';
@@ -56,20 +57,26 @@ class ArchivedPotsScreen extends StatelessWidget {
 
             return ScreenLayout(
               header: BackHeader(title: texts.potsArchived),
+              notice: shown == null || all == null || (days?.isEmpty ?? true)
+                  ? null
+                  : CardGroup(
+                      children: [
+                        if (isOffline) ...[
+                          OfflineMark(shown: shown),
+                          WarningBlock(
+                            tone: Tone.warn,
+                            title: texts.connectionNeeded,
+                          ),
+                        ],
+                        Text(texts.potBackEmpty),
+                      ],
+                    ),
               children: [
                 if (shown == null || days == null || all == null)
                   AppCard(child: Text(texts.devicesLoading))
                 else if (days.isEmpty)
                   AppCard(child: Text(texts.archiveEmpty))
-                else ...[
-                  if (isOffline) ...[
-                    OfflineMark(shown: shown),
-                    WarningBlock(
-                      tone: Tone.warn,
-                      title: texts.connectionNeeded,
-                    ),
-                  ],
-                  Text(texts.potBackEmpty),
+                else
                   for (final item in all)
                     if (days[item.id] case final at?)
                       AppCard(
@@ -83,7 +90,6 @@ class ArchivedPotsScreen extends StatelessWidget {
                           events.data ?? const [],
                         ),
                       ),
-                ],
               ],
             );
           },

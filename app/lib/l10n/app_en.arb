@@ -200,9 +200,18 @@
   "language": "Language",
   "theme": "Theme",
   "themeNote": "only on this device",
+  "themeMode": "Mode",
   "themeSystem": "Same as the system",
   "themeLight": "Light",
   "themeDark": "Dark",
+  "palette": "Palette",
+  "paletteWarmRoad": "Warm road",
+  "paletteSea": "Sea",
+  "paletteForest": "Forest",
+  "paletteGraphite": "Graphite",
+  "iconFollowsTheme": "Icon follows the theme",
+  "iconFollowsThemeAndroid": "The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.",
+  "iconFollowsThemeWeb": "The icon of the tab changes.",
   "mainCurrency": "Main currency",
   "mainCurrencyHint": "The plan and the forecast are counted in it. It can be changed only while there is nothing in the app yet.",
   "mainCurrencyFixed": "there is already an account",
@@ -759,7 +768,7 @@
       }
     }
   },
-  "duplicateKeptWaits": "Both count. Say below what the second one was.",
+  "duplicateKeptWaits": "Both count. Say what the second one was.",
   "duplicateMoved": "The first one, {amount}, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.",
   "@duplicateMoved": {
     "placeholders": {
@@ -1382,6 +1391,15 @@
   "roadUnsent": "The forecast does not have the records that are not sent yet.",
   "payouts": "Payouts",
   "payoutsFree": "Free after the payout",
+  "payoutsShowAll": "Show all\u00A0{count}",
+  "@payoutsShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "payoutsShowFewer": "Show fewer",
   "payoutFreeOf": "{day}, free after the payout",
   "@payoutFreeOf": {
     "placeholders": {
@@ -1415,7 +1433,7 @@
   "payoutEveryday": "Everyday spending",
   "payoutEvents": "Yearly events",
   "payoutLine": "For people and the unexpected",
-  "payoutContributions": "Contributions to savings",
+  "payoutContributions": "Contributions to savings pots and the cushion",
   "payoutOn": "Payout on {date}",
   "@payoutOn": {
     "placeholders": {
@@ -1803,20 +1821,6 @@
   "planNote": "Changes here do not rewrite closed periods.",
   "planSaved": "The plan is saved",
   "planUnconfirmed": "It may have been added already. Try again to find out: it will not be added twice.",
-  "planCover": "Each payout has to cover",
-  "planCoverNoEvents": "Without yearly events.",
-  "planCoverNoPayments": "Without payments that do not come every period.",
-  "planCoverIncome": "Expected {cautious} to {usual}.",
-  "@planCoverIncome": {
-    "placeholders": {
-      "cautious": {
-        "type": "String"
-      },
-      "usual": {
-        "type": "String"
-      }
-    }
-  },
   "planGone": "It is not in the plan any more",
   "planGoneText": "It or its account was deleted on another device.",
   "planDelete": "Delete from the plan",
@@ -2868,7 +2872,7 @@
       }
     }
   },
-  "payoutCutText": "Below is what can be less this time, from the end of your priorities. The plan itself does not change.",
+  "payoutCutText": "Some amounts can be less this time, from the end of your priorities. The plan itself does not change.",
   "payoutNoCutText": "There is nothing here to cut. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
   "payoutStillShort": "Even with these, {amount} is missing. The app does not cut payments: you can change their amounts under “Mandatory payments”.",
   "@payoutStillShort": {

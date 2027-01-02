@@ -4,10 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'card_columns.dart';
 import 'theme.dart';
-
-/// The content has room for two columns from this width on.
-const _twoColumnsFrom = 800.0;
 
 /// Opens the [DayGrid]: at the field of [context], on a narrow window from the
 /// bottom of the screen. Null when it is closed without a tap on a day.
@@ -18,8 +16,9 @@ Future<int?> pickDayOfMonth(
 }) {
   final grid = DayGrid(selected: selected, days: days);
 
-  if (MediaQuery.sizeOf(context).width <
-      MediaQuery.textScalerOf(context).scale(_twoColumnsFrom)) {
+  final width = MediaQuery.sizeOf(context).width;
+
+  if (columnsFor(width, textScaleOf(context), 2) == 1) {
     return showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,

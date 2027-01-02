@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/ui/logo.dart';
-import 'package:vektor_app/src/ui/theme.dart';
+
+import '../support/palettes.dart';
 
 void main() {
-  for (final (name, theme, tile, road, payout) in [
-    ('light', lightTheme, 0xFF6D2460, 0xFFFFFFFF, 0xFFFFC95C),
-    ('dark', darkTheme, 0xFF4A2B47, 0xFFF2B5E1, 0xFFF5BC4B),
-  ]) {
+  for (final (:name, palette: _, :mode, :theme) in paletteVariants) {
+    final roles = rolesOf(theme);
+    final (tile, road) = mode == 'light'
+        ? ('accent', 'onAccent')
+        : ('accentSoft', 'accent');
+
     testWidgets('the mark takes the colours of the theme, $name', (
       tester,
     ) async {
@@ -21,10 +24,10 @@ void main() {
       expect(
         find.byType(Logo),
         paints
-          ..rrect(color: Color(tile))
+          ..rrect(color: roles[tile])
           ..line()
-          ..line(color: Color(road))
-          ..circle(color: Color(payout)),
+          ..line(color: roles[road])
+          ..circle(color: roles['sun']),
       );
     });
   }

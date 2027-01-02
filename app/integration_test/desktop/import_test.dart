@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
-import 'package:material_ui/material_ui.dart' show Size, SnackBar;
+import 'package:material_ui/material_ui.dart' show Scrollable, Size, SnackBar;
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -103,6 +103,14 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
+  /// Below the edge of the window a long statement is not built yet.
+  Future<void> scrollTo(WidgetTester tester, String text) =>
+      tester.scrollUntilVisible(
+        find.text(text),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+
   /// Saves the form, which goes on with the import.
   Future<void> nameTemplate(WidgetTester tester) async {
     await tester.enterText(field('Name in the list'), 'My bank');
@@ -142,11 +150,12 @@ void main() {
       'line 51: date not recognized',
       'line 91: another currency',
     ]) {
-      await waitFor(tester, find.text(line));
+      await scrollTo(tester, line);
       expect(find.text(line), findsOneWidget);
     }
     expect(await rowsOf(other, 'transactions'), isEmpty);
 
+    await scrollTo(tester, 'Import the rest');
     await tap(tester, 'Import the rest');
     await waitFor(tester, find.text('97 transactions recorded'));
 

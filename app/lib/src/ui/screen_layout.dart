@@ -3,34 +3,37 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'card_columns.dart';
 import 'read_whole.dart';
-import 'section.dart';
 import 'theme.dart';
 import 'whole_words.dart';
 
-/// Blocks from the top and the main action at the bottom. When they do not fit,
-/// the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay above
-/// the keyboard, with [isHeld] also without one, and then the [heldActions] too.
-/// On a wide window it is a column of phone size, with the [side] beside it.
+/// Cards from the top in [CardColumns] and the main action at the bottom, on a
+/// wide window after the cards, of a form under the last one. When they do not
+/// fit, the whole screen scrolls; only [keyboardAction] and [keyboardNote] stay
+/// above the keyboard, with [isHeld] also without one, and then the
+/// [heldActions] too.
 class ScreenLayout extends StatelessWidget {
   const ScreenLayout({
     required this.children,
     this.header,
+    this.notice,
     this.actions = const [],
     this.keyboardAction,
     this.keyboardNote,
     this.isHeld = false,
     this.heldActions = const [],
     this.side = const [],
+    this.isForm = false,
+    this.isAlone = false,
     super.key,
   });
 
-  /// From this width there is room for two columns: the second one is at least
-  /// as wide as a phone.
-  static const twoColumnsFrom =
-      2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
-
   final Widget? header;
+
+  /// The result of the last action. Above all columns, so the cards stay in
+  /// theirs when it comes.
+  final Widget? notice;
   final List<Widget> children;
   final List<Widget> actions;
 
@@ -48,8 +51,15 @@ class ScreenLayout extends StatelessWidget {
   /// take more than a half of the screen, they scroll by themselves.
   final List<Widget> heldActions;
 
-  /// The second column. Only from [twoColumnsFrom].
+  /// Stays in sight beside all the rest and is read after it, only for the editor
+  /// of a statement template. Only where [columnsFor] gives two columns.
   final List<Widget> side;
+
+  /// On a wide window the [actions] stand under the last card.
+  final bool isForm;
+
+  /// Before the first screen of the app: one card in the centre.
+  final bool isAlone;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +79,9 @@ class ScreenLayout extends StatelessWidget {
       for (final action in actions)
         if (!held.contains(action)) action,
     ];
+    final textScale = textScaleOf(context);
+    final isCentred =
+        isAlone && MediaQuery.sizeOf(context).width > AtMost.field;
 
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,28 +90,51 @@ class ScreenLayout extends StatelessWidget {
         // layout, which the `LayoutBuilder` of a title cannot tell.
         Expanded(
           child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.screenEdge,
-                vertical: AppSpace.cardPadding,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: max(
-                    0,
-                    constraints.maxHeight - 2 * AppSpace.cardPadding,
+            builder: (context, constraints) {
+              final isWide = columnsFor(constraints.maxWidth, textScale, 2) > 1;
+              final isInColumn = isForm && isWide && rest.isNotEmpty;
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.screenEdge,
+                  vertical: AppSpace.cardPadding,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: max(
+                      0,
+                      constraints.maxHeight - 2 * AppSpace.cardPadding,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: isCentred
+                        ? MainAxisAlignment.center
+                        : isWide
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 2 * AppSpace.betweenCards,
+                    children: [
+                      CardGroup(
+                        children: [
+                          ?header,
+                          ?notice,
+                          CardColumns(
+                            end: isInColumn ? CardGroup(children: rest) : null,
+                            children: children,
+                          ),
+                        ],
+                      ),
+                      if (rest.isNotEmpty && !isInColumn)
+                        AtMost(
+                          width: AtMost.field,
+                          child: CardGroup(children: rest),
+                        ),
+                    ],
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  spacing: 2 * AppSpace.betweenCards,
-                  children: [
-                    _Blocks([?header, ...children]),
-                    if (rest.isNotEmpty) _Blocks(rest),
-                  ],
-                ),
-              ),
-            ),
+              );
+            },
           ),
         ),
         if (held.isNotEmpty)
@@ -118,7 +154,10 @@ class ScreenLayout extends StatelessWidget {
                 ),
                 child: SingleChildScrollView(
                   primary: false,
-                  child: _Blocks(held),
+                  child: AtMost(
+                    width: AtMost.field,
+                    child: CardGroup(children: held),
+                  ),
                 ),
               ),
             ),
@@ -131,39 +170,30 @@ class ScreenLayout extends StatelessWidget {
         child: Center(
           child: side.isEmpty
               ? ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: Section.width,
-                    maxHeight: 844,
+                  constraints: BoxConstraints(
+                    maxWidth: isAlone ? AtMost.field : double.infinity,
                   ),
                   child: column,
                 )
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 3 * Section.width,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: Section.width,
-                        child: ReadWhole(child: column),
-                      ),
-                      Expanded(
-                        child: ReadWhole(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: SingleChildScrollView(
-                              primary: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.screenEdge,
-                                vertical: AppSpace.cardPadding,
-                              ),
-                              child: _Blocks(side),
+              : Row(
+                  children: [
+                    Expanded(child: ReadWhole(child: column)),
+                    Expanded(
+                      child: ReadWhole(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.screenEdge,
+                              vertical: AppSpace.cardPadding,
                             ),
+                            child: CardGroup(children: side),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
         ),
       ),
@@ -171,16 +201,51 @@ class ScreenLayout extends StatelessWidget {
   }
 }
 
-class _Blocks extends StatelessWidget {
-  const _Blocks(this.children);
+/// A screen with a long list: its title and the blocks of the list under one
+/// another, see [blocksOf]. Only what is near the window is built.
+class LongScreen extends StatelessWidget {
+  const LongScreen({required this.children, this.end, super.key});
 
   final List<Widget> children;
 
+  /// Under the list. It is always built: a button in it keeps the focus, and a
+  /// card its state, however long the list becomes.
+  final Widget? end;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.betweenCards,
-    children: children,
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: CustomScrollView(
+        primary: true,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.screenEdge,
+              vertical: AppSpace.cardPadding,
+            ),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverList.separated(
+                  itemCount: children.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpace.betweenCards),
+                  itemBuilder: (_, index) => children[index],
+                ),
+                if (end case final end?)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSpace.betweenCards,
+                      ),
+                      child: end,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -237,10 +302,13 @@ class ScreenTitle extends StatelessWidget {
           child: WholeWords(title, style: textTheme.titleLarge!),
         ),
         if (subtitle case final subtitle?)
-          WholeWords(
-            subtitle,
-            style: textTheme.bodySmall!.copyWith(
-              color: colorScheme.onSurfaceVariant,
+          AtMost(
+            width: AtMost.line,
+            child: WholeWords(
+              subtitle,
+              style: textTheme.bodySmall!.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
       ],
@@ -278,7 +346,10 @@ class MainButton extends StatelessWidget {
   final bool isDestructive;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AtMost(width: AtMost.field, child: _build(context));
+
+  Widget _build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     return FilledButton(
@@ -335,7 +406,10 @@ class SecondaryButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AtMost(width: AtMost.field, child: _build(context));
+
+  Widget _build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     return TextButton(

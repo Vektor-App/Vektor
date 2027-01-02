@@ -7931,6 +7931,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Вести общие расходы можно только с человеком, у которого та же основная валюта';
 
   @override
+  String pairsInviterCurrency(String login) {
+    return '$login больше не может вести учёт в этой валюте. Приглашение можно отклонить.';
+  }
+
+  @override
+  String get pairsChanged =>
+      'Приглашение изменилось, посмотрите на него ещё раз';
+
+  @override
   String get pairsReceived => 'приглашает вас вести общие расходы';
 
   @override

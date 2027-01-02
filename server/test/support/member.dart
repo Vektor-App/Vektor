@@ -7,30 +7,35 @@ typedef Json = Map<String, Object?>;
 
 Json eur(int minor) => {'minor': minor, 'currency': 'EUR'};
 
+Json czk(int minor) => {'minor': minor, 'currency': 'CZK'};
+
 const equalShares = {'type': 'equal'};
 
 /// A user who keeps shared expenses, with one account, payouts of 2000 on the
-/// 15th and 500 for everyday.
+/// 15th and 500 for everyday, all in the primary [currency].
 class Member {
-  Member(this.server, this.login);
+  Member(this.server, this.login, {this.currency = 'EUR'});
 
   static const password = 'correct horse';
 
   final AuthHarness server;
   final String login;
+  final String currency;
   late final String token;
   late final String account;
 
   static const today = '2026-12-24';
+
+  Json _money(int minor) => {'minor': minor, 'currency': currency};
 
   /// With the [balance], and a review of everything from [threshold] on.
   Future<void> start({int balance = 100000, int threshold = 10000}) async {
     await server.createUser(login, password);
     token = await server.token(login, password);
     await send('updateSettings', {
-      'primaryCurrency': 'EUR',
+      'primaryCurrency': currency,
       'timeZone': 'Europe/Berlin',
-      'thresholds': {'primary': eur(threshold)},
+      'thresholds': {'primary': _money(threshold)},
       'modules': ['sharedExpenses'],
     });
     account = await addAccount(balance: balance);
@@ -40,9 +45,9 @@ class Member {
       {
         'type': 'expectedIncome',
         for (final kind in ['usual', 'cautious'])
-          kind: {'type': 'incomeAmount', 'value': eur(200000)},
+          kind: {'type': 'incomeAmount', 'value': _money(200000)},
       },
-      {'type': 'everydaySpending', 'amount': eur(50000)},
+      {'type': 'everydaySpending', 'amount': _money(50000)},
     ]) {
       await send('addPlanItem', {
         'kind': data['type'],
@@ -65,7 +70,7 @@ class Member {
             'currencyRole': role,
             'balance': {
               'minor': balance,
-              'currency': role == 'primary' ? 'EUR' : 'CZK',
+              'currency': role == 'primary' ? currency : 'CZK',
             },
           }))['accountId']!
           as String;
@@ -90,7 +95,7 @@ class Member {
 
   Json expenseOf(String pair, int amount, [Json changes = const {}]) => {
     'pairId': pair,
-    'amount': eur(amount),
+    'amount': _money(amount),
     'date': today,
     'payer': 'me',
     'shares': equalShares,
@@ -102,7 +107,7 @@ class Member {
 
     return send('recordSettlement', {
       'pairId': pair,
-      'amount': eur(amount),
+      'amount': _money(amount),
       'date': today,
       'payer': 'me',
       ...changes,
@@ -155,8 +160,11 @@ class Member {
     'assignment': assignment,
   });
 
-  Future<void> turn({required bool isOn}) => send('updateSettings', {
-    'module': {'name': 'sharedExpenses', 'isOn': isOn},
+  Future<void> turn({
+    required bool isOn,
+    Module module = Module.sharedExpenses,
+  }) => send('updateSettings', {
+    'module': {'name': module.name, 'isOn': isOn},
   });
 
   Future<SyncBatch> sync([int since = 0, String on = today]) async {
@@ -205,11 +213,19 @@ class Member {
       );
 }
 
-Future<String> link(Member inviter, Member other) async {
+/// Without a [currency] as the app of v1.0.0 does it.
+Future<String> link(Member inviter, Member other, {String? currency}) async {
   final pair =
-      (await inviter.send('invitePartner', {'login': other.login}))['pairId']!
+      (await inviter.send('invitePartner', {
+            'login': other.login,
+            'currency': ?currency,
+          }))['pairId']!
           as String;
-  await other.send('answerInvitation', {'pairId': pair, 'accept': true});
+  await other.send('answerInvitation', {
+    'pairId': pair,
+    'accept': true,
+    'currency': ?currency,
+  });
 
   return pair;
 }

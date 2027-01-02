@@ -12797,6 +12797,18 @@ abstract class AppLocalizations {
   /// **'You can only link with a person whose main currency is the same as yours'**
   String get pairsOtherCurrency;
 
+  /// No description provided for @pairsInviterCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'{login} cannot keep the ledger in this currency any more. You can decline the invitation.'**
+  String pairsInviterCurrency(String login);
+
+  /// No description provided for @pairsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation has changed, look at it again'**
+  String get pairsChanged;
+
   /// No description provided for @pairsReceived.
   ///
   /// In en, this message translates to:

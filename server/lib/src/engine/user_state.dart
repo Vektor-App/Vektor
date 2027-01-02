@@ -91,7 +91,8 @@ class UserState {
   /// With the people outside the app, also with the archived ones.
   final List<DebtRecord> debts;
 
-  /// What counts in the ledgers with the joint payers.
+  /// What counts in the ledgers with the joint payers, each in the currency of
+  /// its ledger, which need not be [currency].
   final List<SharedRecord> shared;
 
   /// Else only the own transactions among [shared] are known, and nobody sees

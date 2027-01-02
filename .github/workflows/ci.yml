@@ -570,6 +570,48 @@ jobs:
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/health \
             || { docker logs previous; exit 1; }
 
+      # Two users with one primary currency, as its apps do it: without the
+      # currency of the ledger (docs/design.md, D-21).
+      - name: Invitation and acceptance in the previous release
+        if: steps.release.outputs.image != ''
+        env:
+          POSTGRES: ${{ job.services.postgres.id }}
+        run: |
+          query() {
+            docker exec -i "$POSTGRES" psql -U postgres -d vektor_test -v ON_ERROR_STOP=1 -qtA
+          }
+          # The token of a user is the login, stored as its SHA-256.
+          send() {
+            curl -sS --fail-with-body http://127.0.0.1:3000/v1/commands \
+              -H "Authorization: Bearer $1" -H 'Content-Type: application/json' -d "$2" \
+              || { docker logs previous >&2; return 1; }
+          }
+
+          query <<'SQL'
+          INSERT INTO users (id, login, password_hash, password_temporary,
+            primary_currency, time_zone, modules)
+          SELECT gen_random_uuid(), login, '', false, 'EUR', 'Europe/Berlin',
+            '{sharedExpenses}'
+          FROM unnest(ARRAY['anna', 'boris']) AS login;
+          INSERT INTO sessions (id, token_hash, user_id, device_id, device_name,
+            temporary, created_at, last_seen_at)
+          SELECT gen_random_uuid(), sha256(convert_to(login, 'UTF8')), id,
+            gen_random_uuid(), 'Phone', false, now(), now()
+          FROM users;
+          SQL
+
+          invited=$(send anna '{"id": "00000000-0000-4000-8000-000000000001",
+            "type": "invitePartner", "payload": {"login": "boris"}}')
+          pair=$(jq -er .result.pairId <<< "$invited")
+          send boris '{"id": "00000000-0000-4000-8000-000000000002",
+            "type": "answerInvitation",
+            "payload": {"pairId": "'"$pair"'", "accept": true}}'
+
+          found=$(query <<< "SELECT status, currency FROM pairs")
+          if [ "$found" != 'active|EUR' ]; then
+            echo "The pair must be active in EUR, found: $found"; exit 1
+          fi
+
   # Packages come to the macOS app also through SwiftPM, which only this build
   # and that of a release use. Not required for a merge: a macOS runner can take
   # long to start.

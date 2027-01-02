@@ -232,6 +232,22 @@ void main() {
     }
   });
 
+  test('S-24f: a ledger in another currency is in no sum', () {
+    final state = _month(
+      shared: [
+        _record(-50, '12-14'),
+        SharedRecord(
+          id: 'other',
+          pairId: 'another',
+          claim: Money(-7000, currencies['CZK']!),
+          date: day('12-14'),
+        ),
+      ],
+    );
+
+    expect(EverydaySpending.actual(state, _regular), eur(850));
+  });
+
   test('what is outside the period does not count', () {
     final state = _month(
       more: [

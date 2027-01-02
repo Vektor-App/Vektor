@@ -5530,6 +5530,15 @@
     }
   },
   "pairsOtherCurrency": "You can only link with a person whose main currency is the same as yours",
+  "pairsInviterCurrency": "{login} cannot keep the ledger in this currency any more. You can decline the invitation.",
+  "@pairsInviterCurrency": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsChanged": "The invitation has changed, look at it again",
   "pairsReceived": "invites you to keep shared expenses",
   "pairsReceivedText": "The other person will see only the shared ledger, nothing else.",
   "pairsAccept": "Accept",

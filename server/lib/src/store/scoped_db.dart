@@ -8,12 +8,13 @@ import 'change_log.dart';
 import 'db.dart';
 
 /// A pair of joint payers as one of its members has it. [partner] is null after
-/// the deletion of that account.
+/// the deletion of that account. [currency] is that of the ledger.
 typedef StoredPair = ({
   String id,
   UserId? partner,
   PairStatus status,
   bool isInviter,
+  String currency,
 });
 
 /// A transaction in the name of one user (D-17).
@@ -100,7 +101,10 @@ class ScopedDb {
     final rows = await _tx.execute(
       r'''
       SELECT (CASE user_a WHEN $2::uuid THEN user_b ELSE user_a END)::text,
-        status, coalesce(invited_by = $2::uuid, false)
+        status, coalesce(invited_by = $2::uuid, false),
+        coalesce(
+          currency, (SELECT primary_currency FROM users WHERE id = invited_by)
+        )
       FROM pairs WHERE id = $1::uuid AND $2::uuid IN (user_a, user_b)
       ''',
       parameters: [pairId, userId.value],
@@ -115,6 +119,7 @@ class ScopedDb {
       partner: partner == null ? null : UserId(partner),
       status: PairStatus.values.byName(row[1]! as String),
       isInviter: row[2]! as bool,
+      currency: row[3]! as String,
     );
   }
 

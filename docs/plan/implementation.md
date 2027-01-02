@@ -1884,7 +1884,7 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 **Files / modules:**
 - `packages/vektor_core` — `InvitePartner(login, currency?)`, `AnswerInvitation(pairId, accept, currency?)`, `CommandCodec`, `InvitationRefusal.inviterCurrency`, `.changed`
 - `server/migrations/021_ledger_currency.sql`
-- `server/lib/src/commands/handlers/sharing.dart`, `settings.dart`; `store/pair_store.dart`; `engine/state_loader.dart`, `user_state.dart`, `everyday_spending.dart`, `feed_builder.dart`; `ledger/shared_ledger.dart`, `assignment_service.dart`
+- `server/lib/src/commands/handlers/sharing.dart`, `settings.dart`; `store/pair_store.dart`, `scoped_db.dart` (`StoredPair.currency`), `change_log.dart` (null is the primary currency of the sender); `engine/state_loader.dart`, `user_state.dart`, `everyday_spending.dart`, `feed_builder.dart`; `ledger/shared_ledger.dart`, `assignment_service.dart`
 - `app/lib/src/ui/pairs/pair_text.dart`, the three ARB files — only the texts of the two new reasons, so that the app compiles
 - `.github/workflows/ci.yml` (job `compat`)
 

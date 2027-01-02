@@ -60,7 +60,15 @@ enum InvitationRefusal {
 
   /// The other one has invited the user: the invitation waits for an answer.
   received,
+
+  /// The one who is invited does not have that of the ledger.
   currency,
+
+  /// The one who has invited does not have it any more.
+  inviterCurrency,
+
+  /// The ledger is in another currency than the one that was answered.
+  changed,
 }
 
 class DomainError implements Exception {

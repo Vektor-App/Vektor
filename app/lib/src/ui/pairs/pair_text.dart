@@ -30,6 +30,8 @@ String? pairRefusalText(
           ? texts.pairsAlreadyInvitedHere(login)
           : texts.pairsAlreadyInvited(login),
     InvitationRefusal.currency => texts.pairsOtherCurrency,
+    InvitationRefusal.inviterCurrency => texts.pairsInviterCurrency(login),
+    InvitationRefusal.changed => texts.pairsChanged,
     null => null,
   },
   _ => null,

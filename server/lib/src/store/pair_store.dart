@@ -7,11 +7,13 @@ import 'db.dart';
 import 'scoped_db.dart';
 
 /// Another user of the server: all that a command may know about one.
-typedef OtherUser = ({UserId id, String? primaryCurrency});
+/// [currencies]: the primary and the second one, whatever its module.
+typedef OtherUser = ({UserId id, Set<String> currencies});
 
 Future<OtherUser?> findUserByLogin(ScopedDb db, String login) async {
   final rows = await db.query(
-    r'SELECT id::text, primary_currency FROM users WHERE login = $1',
+    'SELECT id::text, primary_currency, second_currency FROM users '
+    r'WHERE login = $1',
     [login],
   );
 
@@ -23,7 +25,7 @@ Future<OtherUser?> findUserByLogin(ScopedDb db, String login) async {
 Future<OtherUser?> findPartner(ScopedDb db, String pairId) async {
   final rows = await db.query(
     r'''
-    SELECT u.id::text, u.primary_currency FROM pairs p
+    SELECT u.id::text, u.primary_currency, u.second_currency FROM pairs p
     JOIN users u ON u.id IN (p.user_a, p.user_b) AND u.id <> $1::uuid
     WHERE p.id = $2::uuid AND $1::uuid IN (p.user_a, p.user_b)
     ''',
@@ -33,8 +35,10 @@ Future<OtherUser?> findPartner(ScopedDb db, String pairId) async {
   return rows.map(_otherUser).firstOrNull;
 }
 
-OtherUser _otherUser(ResultRow row) =>
-    (id: UserId(row[0]! as String), primaryCurrency: row[1] as String?);
+OtherUser _otherUser(ResultRow row) => (
+  id: UserId(row[0]! as String),
+  currencies: {?row[1] as String?, ?row[2] as String?},
+);
 
 /// The pair with [partner] that is not broken: there is one at most.
 Future<StoredPair?> findPairWith(ScopedDb db, UserId partner) async {
@@ -52,7 +56,7 @@ Future<StoredPair?> findPairWith(ScopedDb db, UserId partner) async {
 }
 
 /// Whether the user has a ledger with somebody, also one that can only be read:
-/// its amounts are in the primary currency.
+/// the primary currency is fixed then.
 Future<bool> hasLedgers(ScopedDb db) async {
   final rows = await db.query(
     r'''
@@ -66,18 +70,35 @@ Future<bool> hasLedgers(ScopedDb db) async {
   return rows.isNotEmpty;
 }
 
+/// Whether an active pair of the user has its ledger in [currency]. That of a
+/// broken one stays in it, whatever the user has then.
+Future<bool> hasActiveLedgerIn(ScopedDb db, String currency) async {
+  final rows = await db.query(
+    r'''
+    SELECT 1 FROM pairs
+    WHERE $1::uuid IN (user_a, user_b) AND status = 'active' AND currency = $2
+    LIMIT 1
+    ''',
+    [db.userId.value, currency],
+  );
+
+  return rows.isNotEmpty;
+}
+
 Future<void> insertInvitation(
   ScopedDb db,
   UserId partner, {
   required String id,
+  required String currency,
   required DateTime at,
 }) async {
   await db.query(
     r'''
-    INSERT INTO pairs (id, user_a, user_b, status, invited_by, invited_at)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, 'invited', $2::uuid, $4)
+    INSERT INTO pairs
+      (id, user_a, user_b, status, invited_by, invited_at, currency)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, 'invited', $2::uuid, $4, $5)
     ''',
-    [id, db.userId.value, partner.value, at],
+    [id, db.userId.value, partner.value, at, currency],
   );
   await db.recordShared(Entity.pairs, id, pairId: id);
 }
@@ -86,19 +107,21 @@ Future<void> insertInvitation(
 Future<void> repeatInvitation(
   ScopedDb db,
   StoredPair pair, {
+  required String currency,
   required DateTime at,
 }) async {
   await db.query(
     r'''
-    UPDATE pairs SET status = 'invited', invited_by = $2::uuid, invited_at = $3
+    UPDATE pairs SET status = 'invited', invited_by = $2::uuid, invited_at = $3,
+      currency = $4
     WHERE id = $1::uuid AND $2::uuid IN (user_a, user_b)
     ''',
-    [pair.id, db.userId.value, at],
+    [pair.id, db.userId.value, at, currency],
   );
   await db.recordShared(Entity.pairs, pair.id, pairId: pair.id);
 }
 
-/// A [currency] only with the acceptance.
+/// Without a [currency] that of the ledger stays.
 Future<void> setPairStatus(
   ScopedDb db,
   StoredPair pair,
